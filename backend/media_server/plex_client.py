@@ -168,6 +168,24 @@ class PlexClient(MediaServerClient):
         r = plex_session.post(url, headers=headers, data=image_bytes, timeout=20)
         r.raise_for_status()
 
+        # One readable line per upload, like JellyfinClient's. Overlay Refresh,
+        # Media Mirror and linked-server syncs upload through here and wrote no
+        # log line for Plex at all, so their Plex sends were invisible.
+        title = None
+        try:
+            from .. import database as db
+            title, year = db.get_title_for_rating_key(str(item_id))
+            if title and year:
+                title = f"{title} ({year})"
+        except Exception:
+            pass
+        from .registry import get_server_label
+        logger.info(
+            "[PLEX] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s)",
+            image_type.value.replace("_", " "), get_server_label(self.server_id),
+            title or "untitled item", len(image_bytes) / 1048576, item_id, r.status_code,
+        )
+
         _record_art_sent(self.server_id, item_id, image_type, image_bytes)
 
     def download_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
