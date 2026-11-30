@@ -169,6 +169,46 @@ async function testSource(provider: ListProvider) {
 
 // ---- MediUX (poster sets). The key is personal; nothing is filled in by default.
 const mdxTesting = ref(false)
+
+// MediUX creator ranking (Quirk #250). Edits the store directly like the key above;
+// the page-wide Save sends it.
+const MAX_CREATORS = 5
+const newCreator = ref('')
+const mdxRanking = computed(() => settingsStore.mediux.value.creatorRanking || [])
+const mediuxNotFirst = computed(() => settingsStore.apiOrder.value[0] !== 'mediux')
+function setRanking(list: string[]) {
+  settingsStore.mediux.value = { ...settingsStore.mediux.value, creatorRanking: list }
+}
+function addCreator() {
+  const name = newCreator.value.trim()
+  if (!name || mdxRanking.value.length >= MAX_CREATORS) return
+  if (mdxRanking.value.some(c => c.toLowerCase() === name.toLowerCase())) { newCreator.value = ''; return }
+  setRanking([...mdxRanking.value, name])
+  newCreator.value = ''
+}
+function removeCreator(i: number) {
+  setRanking(mdxRanking.value.filter((_, j) => j !== i))
+}
+function moveCreator(i: number, dir: -1 | 1) {
+  const j = i + dir
+  const list = [...mdxRanking.value]
+  if (j < 0 || j >= list.length) return
+  const a = list[i] as string
+  list[i] = list[j] as string
+  list[j] = a
+  setRanking(list)
+}
+const retryUnrankedDays = computed({
+  get: () => settingsStore.mediux.value.retryUnrankedDays ?? 90,
+  set: (v: number) => {
+    const n = Math.max(1, Math.min(365, Math.round(Number(v) || 90)))
+    settingsStore.mediux.value = { ...settingsStore.mediux.value, retryUnrankedDays: n }
+  },
+})
+const retryUnranked = computed({
+  get: () => !!settingsStore.mediux.value.retryUnranked,
+  set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, retryUnranked: v } },
+})
 const mdxTest = ref<{ ok: boolean; message: string } | null>(null)
 async function testMediux() {
   mdxTesting.value = true
@@ -523,6 +563,31 @@ const timezones = computed(() => {
           </span>
           <span class="help-text">Optional. Adds MediUX poster sets as a poster source; set where it comes in Settings → Advanced → API Priority Order. Create a key in your MediUX account, or use the shared key pinned in MediUX's Discord.</span>
         </label>
+
+        <div v-if="settingsStore.mediux.value.apiKey" class="mdx-ranking">
+          <span class="label-text">Preferred MediUX creators</span>
+          <ol v-if="mdxRanking.length" class="mdx-ranking-list">
+            <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
+              <span class="mdx-rank">#{{ i + 1 }}</span>
+              <span class="mdx-name">{{ c }}</span>
+              <button type="button" class="mdx-btn" :disabled="i === 0" title="Move up" @click="moveCreator(i, -1)">↑</button>
+              <button type="button" class="mdx-btn" :disabled="i === mdxRanking.length - 1" title="Move down" @click="moveCreator(i, 1)">↓</button>
+              <button type="button" class="mdx-btn" title="Remove" @click="removeCreator(i)">✕</button>
+            </li>
+          </ol>
+          <div v-if="mdxRanking.length < MAX_CREATORS" class="input-with-button">
+            <input v-model="newCreator" type="text" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
+            <button type="button" class="secondary" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
+          </div>
+          <span class="help-text">Up to 5, best first. Their sets are tried first, and titles keep retrying until they get your highest-ranked creator available. Retrying needs "Retry until template is met" on (Settings → Automation).</span>
+          <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">Ranked creators are only used when MediUX comes before the source that has a poster (Settings → Advanced → API Priority Order).</span>
+          <label class="mdx-unranked">
+            <input v-model="retryUnranked" type="checkbox" />
+            Also keep retrying titles that don't have a ranked creator's poster yet, for
+            <input v-model.number="retryUnrankedDays" type="number" min="1" max="365" class="mdx-days" :disabled="!retryUnranked" />
+            days
+          </label>
+        </div>
       </div>
 
       <div class="api-test-section">
@@ -1104,5 +1169,66 @@ button:disabled {
 .section.section-unsaved {
   background: rgba(255, 200, 0, 0.08);
   border-color: rgba(255, 200, 0, 0.4);
+}
+
+/* MediUX creator ranking (Quirk #250) */
+.mdx-ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.mdx-ranking-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mdx-ranking-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.mdx-rank {
+  color: var(--accent);
+  font-weight: 600;
+  min-width: 24px;
+}
+.mdx-name {
+  flex: 1;
+  color: var(--text-primary);
+}
+.mdx-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.mdx-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.mdx-warning {
+  color: #e5a00d;
+}
+.mdx-unranked {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-primary);
+  margin-bottom: 0;
+}
+.mdx-days {
+  width: 64px;
 }
 </style>

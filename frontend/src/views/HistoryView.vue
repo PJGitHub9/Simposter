@@ -44,6 +44,10 @@ interface RetryQueueItem {
   last_attempted_at: string | null
   retry_count: number
   status: string
+  // MediUX creator ranking (Quirk #250)
+  creator_wait?: number | null
+  sent_creator?: string | null
+  sent_source?: string | null
 }
 
 const apiBase = getApiBase()
@@ -574,6 +578,7 @@ const getRetryReasonLabel = (reason: string | null): string => {
     case 'poster_fallback': return 'No textless poster'
     case 'no_logo_and_poster_fallback': return 'No logo + textless'
     case 'manual_textless_pending': return 'Waiting for textless poster (manual)'
+    case 'mediux_creator': return 'Waiting for a better MediUX creator'
     default: return reason || 'Unknown'
   }
 }
@@ -585,6 +590,7 @@ const getRetryReasonClass = (reason: string | null): string => {
     case 'poster_fallback': return 'reason-poster'
     case 'no_logo_and_poster_fallback': return 'reason-both'
     case 'manual_textless_pending': return 'reason-poster'
+    case 'mediux_creator': return 'reason-poster'
     default: return 'reason-unknown'
   }
 }
@@ -1167,6 +1173,10 @@ onMounted(async () => {
                 <span :class="['reason-badge', getRetryReasonClass(item.reason)]">
                   {{ getRetryReasonLabel(item.reason) }}
                 </span>
+                <div v-if="item.creator_wait" class="creator-wait-note">
+                  {{ item.reason === 'mediux_creator' ? 'Now' : 'Also waiting for a better MediUX creator; now' }}:
+                  {{ item.sent_creator || item.sent_source || 'none' }}
+                </div>
               </td>
               <td class="year-cell">{{ item.retry_count }}</td>
               <td class="date-cell">
@@ -2317,5 +2327,11 @@ onMounted(async () => {
   .history-main-table .path-cell:not(:has(.error-message-text, .path-text)) {
     display: none;
   }
+}
+
+.creator-wait-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted, #888);
 }
 </style>

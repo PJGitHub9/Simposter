@@ -795,6 +795,8 @@ def _run_poster_retry():
 
         logger.info("[RETRY] Running retry job — %d pending items (max_attempts=%s)", len(pending), max_attempts or "unlimited")
         _job_start = time.time()
+        from . import mediux_ranking
+        _mdx = {"waiting": 0, "upgraded": 0, "skipped": 0}
 
         for item in pending:
             rating_key = item["rating_key"]
@@ -808,6 +810,8 @@ def _run_poster_retry():
             # Abandon if max_attempts exceeded -- removed outright, not just marked, so a
             # later delete-then-re-add of the same title (which arrives under a brand-new
             # rating_key, see CLAUDE.md Quirk #41) can't show up as two rows in the queue.
+            # Creator-only rows count only real renders (skipped checks never call
+            # update_retry_attempt), so the cap applies to them too (Quirk #250).
             if max_attempts > 0 and retry_count >= max_attempts:
                 db.remove_from_retry_queue(rating_key)
                 logger.info("[RETRY] Abandoned %s after %d attempts — removed from retry queue", title, retry_count)
@@ -821,6 +825,18 @@ def _run_poster_retry():
                 db.remove_from_retry_queue(rating_key)
                 logger.info("[RETRY] Removed %s from the retry queue (poster mode: %s)", title, _mode)
                 continue
+
+            # MediUX creator wait (Quirk #250): a cheap check of MediUX's cached sets
+            # first; no render (and no attempt counted) until a better creator exists.
+            if mediux_ranking._is_creator_only(item):
+                _mdx["waiting"] += 1
+                _pre = mediux_ranking.before_retry(item)
+                if _pre is not None:
+                    if _pre == "skip":
+                        _mdx["skipped"] += 1
+                        logger.debug("[RETRY] %s: no better-ranked MediUX creator yet", title)
+                    continue
+                _mdx["upgraded"] += 1
 
             logger.info("[RETRY] Retrying %s (%s) attempt #%d", title, media_type, retry_count + 1)
             db.update_retry_attempt(rating_key)
@@ -849,6 +865,7 @@ def _run_poster_retry():
                         send_logos_to_plex=send_logos,
                         send_only_if_ideal=True,
                         require_textless_poster=require_textless_poster,
+                        **mediux_ranking.retry_kwargs(item),
                     )
                     # A dict without a populated "results" list means the render errored out
                     # before producing per-season results (e.g. a transient TMDb/network failure) —
@@ -869,6 +886,7 @@ def _run_poster_retry():
                         send_logos_to_plex=send_logos,
                         send_only_if_ideal=True,
                         require_textless_poster=require_textless_poster,
+                        **mediux_ranking.retry_kwargs(item),
                     )
                     # Default True: an error dict (e.g. TMDb request failure) has no "needs_retry"
                     # key, and must NOT be read as "ideal conditions met" — that silently drops the
@@ -876,8 +894,7 @@ def _run_poster_retry():
                     still_needs_retry = result.get("needs_retry", True) if isinstance(result, dict) else True
 
                 _retry_elapsed = time.time() - _retry_item_start
-                if not still_needs_retry:
-                    db.resolve_retry_queue_item(rating_key, "resolved")
+                if mediux_ranking.after_retry(item, result, still_needs_retry):
                     logger.info("[RETRY] Successfully resolved %s in %.1fs — ideal template conditions met", title, _retry_elapsed)
                     continue
 
@@ -917,6 +934,9 @@ def _run_poster_retry():
                         title, rating_key
                     )
 
+        if _mdx["waiting"]:
+            logger.info("[RETRY] MediUX creator check: %d waiting, %d with a better set, %d skipped (no better set yet)",
+                        _mdx["waiting"], _mdx["upgraded"], _mdx["skipped"])
         logger.info("[RETRY] Retry job complete — %d items in %.1fs", len(pending), time.time() - _job_start)
 
     except Exception as e:

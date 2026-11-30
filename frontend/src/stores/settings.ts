@@ -150,7 +150,13 @@ export type WeTrakrSettings = { clientId: string }
 export type SimklSettings = { clientId: string }
 export type FloppySettings = { url: string; token: string }
 export type MaintainerrSettings = { url: string; apiKey: string }
-export type MediuxSettings = { apiKey: string }
+export type MediuxSettings = {
+  apiKey: string
+  // Creator ranking (Quirk #250): up to 5 usernames, best first.
+  creatorRanking: string[]
+  retryUnranked: boolean
+  retryUnrankedDays: number
+}
 
 export type FanartSettings = {
   apiKey: string
@@ -338,7 +344,7 @@ const wetrakr = ref<WeTrakrSettings>({ clientId: '' })
 const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
-const mediux = ref<MediuxSettings>({ apiKey: '' })
+const mediux = ref<MediuxSettings>({ apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
@@ -478,7 +484,12 @@ async function doLoadSettings() {
     simkl.value = { clientId: data.simkl?.clientId ?? '' }
     floppy.value = { url: data.floppy?.url ?? '', token: data.floppy?.token ?? '' }
     maintainerr.value = { url: data.maintainerr?.url ?? '', apiKey: data.maintainerr?.apiKey ?? '' }
-    mediux.value = { apiKey: data.mediux?.apiKey ?? '' }
+    mediux.value = {
+      apiKey: data.mediux?.apiKey ?? '',
+      creatorRanking: Array.isArray(data.mediux?.creatorRanking) ? data.mediux!.creatorRanking!.map(String) : [],
+      retryUnranked: !!data.mediux?.retryUnranked,
+      retryUnrankedDays: Number(data.mediux?.retryUnrankedDays ?? 90) || 90,
+    }
     imageQuality.value = {
       outputFormat: data.imageQuality?.outputFormat ?? 'jpg',
       jpgQuality: data.imageQuality?.jpgQuality ?? 95,

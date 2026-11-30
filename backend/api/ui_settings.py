@@ -513,6 +513,13 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             merged["maintainerr"] = current.get("maintainerr") or defaults.get("maintainerr")
         if "mediux" not in payload.model_fields_set:
             merged["mediux"] = current.get("mediux") or defaults.get("mediux")
+        else:
+            # A client from before creator ranking (Quirk #250) sends only apiKey; the
+            # model fills the other fields with defaults, which mustn't wipe them.
+            _mdx_set = getattr(payload.mediux, "model_fields_set", set())
+            for _f in ("creatorRanking", "retryUnranked", "retryUnrankedDays"):
+                if _f not in _mdx_set and _f in (current.get("mediux") or {}):
+                    merged["mediux"][_f] = current["mediux"][_f]
 
         # mediaServers/libraryGroups are top-level LIST fields, unlike the dict-shaped
         # keys above -- {**current, **incoming} means `incoming`'s value wins outright

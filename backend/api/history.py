@@ -184,6 +184,15 @@ def api_retry_now(rating_key: str):
         logger.info("[RETRY] Removed %s from the retry queue (poster mode: %s)", title, mode)
         return {"status": "skipped", "reason": f"poster mode: {mode}", "resolved": True}
 
+    from .. import mediux_ranking
+    _pre = mediux_ranking.before_retry(item)
+    if _pre is not None:
+        if _pre == "skip":
+            return {"status": "skipped", "resolved": False,
+                    "reason": "No set from a better-ranked MediUX creator yet"}
+        return {"status": "skipped", "resolved": True,
+                "reason": "No longer waiting for a better MediUX creator"}
+
     db.update_retry_attempt(rating_key)
     _retry_start = time.time()
     require_textless_poster = item.get("reason") == db.RETRY_REASON_MANUAL_TEXTLESS
@@ -202,6 +211,7 @@ def api_retry_now(rating_key: str):
                 send_logos_to_plex=send_logos,
                 send_only_if_ideal=True,
                 require_textless_poster=require_textless_poster,
+                **mediux_ranking.retry_kwargs(item),
             )
             # A dict without a populated "results" list means the render errored out
             # before producing per-season results (e.g. no poster art available at
@@ -225,11 +235,14 @@ def api_retry_now(rating_key: str):
                 send_logos_to_plex=send_logos,
                 send_only_if_ideal=True,
                 require_textless_poster=require_textless_poster,
+                **mediux_ranking.retry_kwargs(item),
             )
             still_needs_retry = result.get("needs_retry", True) if isinstance(result, dict) else True
 
-        if not still_needs_retry:
-            db.resolve_retry_queue_item(rating_key, "resolved")
+        if mediux_ranking.after_retry(item, result, still_needs_retry):
+            still_needs_retry = False
+        else:
+            still_needs_retry = True
 
         _elapsed = time.time() - _retry_start
         logger.info(

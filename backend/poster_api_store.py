@@ -202,9 +202,10 @@ def preset_hash(template_id: str, preset_id: str) -> str:
         stamps[oid] = (cfg or {}).get("updated_at")
     # The poster source order changes which poster a render picks, so a changed
     # order makes cached renders stale too.
-    from . import poster_sources
+    from . import poster_sources, mediux_ranking
     payload = json.dumps({"o": options, "s": preset.get("season_options") or {}, "ov": stamps,
-                          "src": poster_sources.source_order()},
+                          "src": poster_sources.source_order(),
+                          "rank": mediux_ranking.ranking()},
                          sort_keys=True, default=str)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

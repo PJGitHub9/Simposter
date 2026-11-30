@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.100',
+    date: '2026-11-29',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Preferred MediUX creators. In Settings → General, under your MediUX key, list up to 5 MediUX creators, best first. Their sets are tried first, and a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available posts a set, then the poster is replaced (a whole show switches to the new set). Retries need \"Retry until template is met\" (Settings → Automation). Simposter only checks MediUX's cached sets between retries and only renders when a better creator has a set, and a poster is never replaced by a lower-ranked creator.",
+          "Optional: also keep retrying titles whose poster isn't from any of your ranked creators (TMDb or an unranked creator), for a number of days you choose (90 by default).",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "Ranked creators only apply when MediUX comes before the source that supplied the poster in Settings → Advanced → API Priority Order; Settings says so when MediUX isn't first. Textless presets never wait for a MediUX creator, since MediUX posters count as having text.",
+          "History → Retry Queue shows which creator a title is waiting to replace.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.99',
     date: '2026-11-26',
     sections: [

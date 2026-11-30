@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.100 (2026-11-29) — `dev-mediux` branch
+
+### New Features
+- **MediUX creator ranking** (stage 2, Quirk #250) — `mediux.creatorRanking` (up to 5 usernames, best first, case-insensitive), `mediux.retryUnranked` (default off) and `mediux.retryUnrankedDays` (default 90, 1-365). New `backend/mediux_ranking.py`: ranked creators' sets come first in every MediUX candidate list (language-first inside each rank), `wait_for()`/`is_upgrade()`, and `precheck()` for the retry job. Batch results carry `mediux_wait`/`mediux_creator`/`mediux_source`/`mediux_sent` (series poster only for TV); a creator-wait retry passes `mediux_guard`/`mediux_sent_creator`, and the render won't upload anything not strictly better ranked. The retry job and Retry Now check MediUX's 24 h cache first and only render when a better-ranked set exists; skipped checks don't count as attempts. Ranked creators only apply when MediUX comes at or before the poster's source in `apiOrder`; textless picks never wait.
+- **Retry queue** — new columns `creator_wait`, `sent_creator`, `sent_source`; reason `mediux_creator` for rows that only wait for a creator. New `backend/retry_queue.py` (`apply_result()`) is used by batch, webhooks and auto-generate instead of each building rows itself. Batch Edit now also removes a row whose new render needs nothing, when the batch uploads something (webhooks/auto-generate already did); a save-only batch leaves the queue alone.
+- Settings → General: preferred creators list and the unranked option; History → Retry Queue shows the creator a title waits to replace. Poster API render hash includes the ranking.
+
 ## v1.8.99 (2026-11-26) — `dev-mediux` branch
 
 ### New Features

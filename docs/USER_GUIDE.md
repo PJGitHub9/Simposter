@@ -219,7 +219,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 
 | Tab | Use it to |
 |-----|-----------|
-| **General** | Theme, posters per page, timezone, TMDb/TVDB/Fanart.tv/MediUX keys. A MediUX key adds MediUX poster sets as a source; its place in the order is set in **Advanced → API Priority Order**, which every poster pick follows (editor, Batch Edit, webhooks, automation). |
+| **General** | Theme, posters per page, timezone, TMDb/TVDB/Fanart.tv/MediUX keys. A MediUX key adds MediUX poster sets as a source; its place in the order is set in **Advanced → API Priority Order**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under the key, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until template is met* on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. |
 | **Ratings & Lists** | Where audience/critic ratings come from, and MDBList, WeTrakr, SIMKL, Floppy and Maintainerr |
 | **Libraries** | Library groups: which libraries belong together, auto-generate preset, merge items, poster mode rules, labels to remove |
 | **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr, and turn on the Poster API |

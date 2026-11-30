@@ -9,7 +9,7 @@ from typing import Any, List, Optional
 
 from . import database as db
 from .config import logger, settings
-from . import tmdb_client, tvdb_client, fanart_client, mediux_client
+from . import tmdb_client, tvdb_client, fanart_client, mediux_client, mediux_ranking
 from .assets.selection import pick_poster
 
 DEFAULT_ORDER = ["tmdb", "tvdb", "fanart", "mediux"]
@@ -70,10 +70,6 @@ def _language_first(entries: List[dict], details: dict, language_pref: str) -> L
             + [e for e in entries if lang(e) not in good])
 
 
-def _mediux_entries(sets: Optional[list], key: str) -> List[dict]:
-    return [s[key] for s in (sets or []) if s.get(key)]
-
-
 def _prefetched(prefetched: Optional[dict], src: str):
     """(True, imgs) when the caller already fetched ``src``'s images, else (False, None)."""
     if prefetched and src in prefetched:
@@ -115,7 +111,7 @@ def movie_posters(tmdb_id: int, details: dict, tmdb_imgs: Optional[dict] = None,
                                    _safe("Fanart", fanart_client.get_images_for_movie, tmdb_id))
         elif src == "mediux":
             sets = _safe("MediUX", mediux_client.get_movie_sets, tmdb_id)
-            result += _language_first(_mediux_entries(sets, "poster"), details, language_pref)
+            result += mediux_ranking.ranked_entries(sets, "poster", details, language_pref)
         if _enough(result, stop_when):
             break
     return result
@@ -145,7 +141,7 @@ def series_posters(tmdb_id: int, tvdb_id: Optional[int], details: dict,
                                    _safe("Fanart", fanart_client.get_images_for_tv_show, int(tvdb_id)))
         elif src == "mediux":
             sets = _safe("MediUX", mediux_client.get_show_sets, tmdb_id)
-            result += _language_first(_mediux_entries(sets, "poster"), details, language_pref)
+            result += mediux_ranking.ranked_entries(sets, "poster", details, language_pref)
         if _enough(result, stop_when):
             break
     return result
@@ -185,7 +181,7 @@ def season_posters(tmdb_id: int, tvdb_id: Optional[int], season: int, details: d
                     same_set.append(p)
                 else:
                     others.append(p)
-            result += _language_first(others, details, language_pref)
+            result += mediux_ranking.rank_entries(others, details, language_pref)
         if _enough(same_set + result, stop_when):
             break
     return same_set + result + list(series_list or [])
@@ -199,4 +195,4 @@ def mediux_backdrops(media_type: str, tmdb_id: int, details: Optional[dict] = No
         return []
     fetch = mediux_client.get_movie_sets if media_type == "movie" else mediux_client.get_show_sets
     sets = _safe("MediUX", fetch, tmdb_id)
-    return _language_first(_mediux_entries(sets, "backdrop"), details or {}, language_pref)
+    return mediux_ranking.ranked_entries(sets, "backdrop", details or {}, language_pref)

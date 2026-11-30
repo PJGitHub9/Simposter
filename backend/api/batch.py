@@ -22,6 +22,7 @@ from ..save_paths import SaveContext, resolve_save_path, resolve_library_label, 
 from datetime import datetime, timezone
 from PIL import Image, PngImagePlugin
 from .. import database as db
+from .. import mediux_ranking, retry_queue
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
 from typing import Optional, List, Dict, Any, Union
@@ -480,6 +481,13 @@ def _process_single_movie(
             needs_retry = True
         # Retry-queue runs only want to upload once the render actually meets the template spec
         skip_send_not_ideal = getattr(req, 'send_only_if_ideal', False) and needs_retry
+        # A creator-wait retry (Quirk #250) never uploads a pick that isn't better ranked
+        # than the MediUX creator already on the server.
+        if getattr(req, 'mediux_guard', False) and not mediux_ranking.is_upgrade(
+                poster, getattr(req, 'mediux_sent_creator', None)):
+            logger.info("[BATCH] Not uploading %s: no better-ranked MediUX creator than %s",
+                        title_hint, getattr(req, 'mediux_sent_creator', None) or "the current poster")
+            skip_send_not_ideal = True
 
         # Whether this rating_key is genuinely a Plex item -- req.send_to_plex being
         # checked doesn't mean it's *applicable* to this specific batch item. A batch
@@ -923,6 +931,10 @@ def _process_single_movie(
             # final run summary's "Also synced to" notification field, which
             # previously had no visibility into cross-server sync at all.
             "synced_server_ids": [s["server_id"] for s in synced],
+            # MediUX creator ranking (Quirk #250): which creator this poster came from,
+            # whether it should wait for a better one, and whether a poster was uploaded.
+            **mediux_ranking.result_fields(
+                poster, (not skip_send_not_ideal) and ((req.send_to_plex and is_plex_item) or bool(synced))),
         }
 
         if save_path:
@@ -1305,6 +1317,7 @@ def _render_tv_series_poster(
         tmdb_id=tmdb_id,
         tvdb_id=tvdb_id,
         logo_was_expected=str(logo_mode).lower() != "none",
+        series_poster=poster,
     )
 
 
@@ -1489,6 +1502,7 @@ def _render_all_tv_seasons(
                     tmdb_id=tmdb_id,
                     tvdb_id=tvdb_id,
                     logo_was_expected=str(logo_mode).lower() != "none",
+                    series_poster=series_choice.poster,
                 )
                 results.append({
                     **series_result,
@@ -1744,8 +1758,12 @@ def _render_and_save_poster(
     poster_is_textless: Optional[bool] = None,
     server_id_hint: Optional[str] = None,
     tvdb_id: Optional[int] = None,
+    series_poster: Optional[dict] = None,
 ):
-    """Common rendering and saving logic for both movies and TV shows."""
+    """Common rendering and saving logic for both movies and TV shows.
+
+    ``series_poster`` (the chosen poster dict) is passed by the two series call
+    sites only, for the MediUX creator ranking (Quirk #250)."""
     _render_start = time.time()
     # Whether rating_key is genuinely a Plex item -- see the identical is_plex_item
     # comment in _process_single_movie() (Quirk #106) for the full rationale. A
@@ -1790,6 +1808,12 @@ def _render_and_save_poster(
         needs_retry = True
     # Retry-queue runs only want to upload once the render actually meets the template spec
     skip_send_not_ideal = getattr(req, 'send_only_if_ideal', False) and needs_retry
+    # Creator-wait retry (Quirk #250): series renders only (seasons follow the series set).
+    if (season_index is None and getattr(req, 'mediux_guard', False)
+            and not mediux_ranking.is_upgrade(series_poster, getattr(req, 'mediux_sent_creator', None))):
+        logger.info("[BATCH] Not uploading %s: no better-ranked MediUX creator than %s",
+                    title, getattr(req, 'mediux_sent_creator', None) or "the current poster")
+        skip_send_not_ideal = True
 
     # Reuse a recently-sent poster for this TMDb ID (+season) instead of rendering fresh,
     # if configured — same rationale/scoping as the equivalent check in
@@ -2256,6 +2280,10 @@ def _render_and_save_poster(
     # the batch aggregator to build the final run summary's "Also synced to"
     # notification field.
     result["synced_server_ids"] = [s["server_id"] for s in synced]
+    # MediUX creator ranking (Quirk #250): decided on the series poster only.
+    result.update(mediux_ranking.result_fields(
+        series_poster if season_index is None else None,
+        (not skip_send_not_ideal) and ((req.send_to_plex and is_plex_item) or bool(synced))))
     if season_title:
         result["season"] = season_title
     # Needed by webhooks.py's cross-server sync (Phase 6c season-level follow-up)
@@ -2541,38 +2569,19 @@ def _execute_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchReques
                             batch_synced_server_ids.append(_sid)
                 # Enqueue for retry if ideal template conditions weren't met
                 if retry_enabled and _retry_allowed(result.get("rating_key", ""), is_tv_batch, req.library_id):
-                    if result.get("needs_retry"):
-                        # Movie path: needs_retry is at the top level
+                    # One helper for the ordinary retry reason and the MediUX creator wait
+                    # (Quirk #250). Only an ok result queues; errors are left alone.
+                    if result.get("status") == "ok" and retry_queue.batch_updates_queue(req):
                         try:
-                            db.add_to_retry_queue(
+                            retry_queue.apply_result(
+                                result, media_type="tv" if is_tv_batch else "movie",
                                 rating_key=result.get("rating_key", ""),
-                                media_type="movie",
-                                library_id=str(req.library_id or ""),
-                                template_id=req.template_id,
+                                library_id=str(req.library_id or ""), template_id=req.template_id,
                                 preset_id=req.preset_id or "",
-                                title=result.get("title", ""),
-                                reason=result.get("retry_reason", "unknown"),
-                            )
-                            logger.info("[BATCH] Queued %s for retry (reason=%s)", result.get("title"), result.get("retry_reason"))
+                                title=result.get("show_title" if is_tv_batch else "title", ""),
+                                log_tag="[BATCH]")
                         except Exception as queue_err:
-                            logger.debug("[BATCH] Failed to enqueue retry for %s: %s", result.get("rating_key"), queue_err)
-                    elif is_tv_batch and result.get("status") == "ok":
-                        # TV path: needs_retry lives in sub-results; enqueue the show once if any sub needs retry
-                        sub_needing_retry = next((s for s in result.get("results", []) if s.get("needs_retry")), None)
-                        if sub_needing_retry:
-                            try:
-                                db.add_to_retry_queue(
-                                    rating_key=result.get("rating_key", ""),
-                                    media_type="tv",
-                                    library_id=str(req.library_id or ""),
-                                    template_id=req.template_id,
-                                    preset_id=req.preset_id or "",
-                                    title=result.get("show_title", ""),
-                                    reason=sub_needing_retry.get("retry_reason", "unknown"),
-                                )
-                                logger.info("[BATCH] Queued TV show %s for retry (reason=%s)", result.get("show_title"), sub_needing_retry.get("retry_reason"))
-                            except Exception as queue_err:
-                                logger.debug("[BATCH] Failed to enqueue TV retry for %s: %s", result.get("rating_key"), queue_err)
+                            logger.debug("[BATCH] Failed to update the retry queue for %s: %s", result.get("rating_key"), queue_err)
                 # Track fallback usage (direct flags for movies, nested results for TV shows)
                 if result.get("poster_fallback"):
                     poster_fallback_count += 1
@@ -2780,6 +2789,8 @@ def process_single_movie_poster(
     send_only_if_ideal: bool = False,
     require_textless_poster: bool = False,
     targets: list = None,
+    mediux_guard: bool = False,
+    mediux_sent_creator: str = None,
     source_server_id: str = None,
 ) -> bool:
     """
@@ -2817,6 +2828,8 @@ def process_single_movie_poster(
             send_logos_to_plex=send_logos_to_plex,
             send_only_if_ideal=send_only_if_ideal,
             require_textless_poster=require_textless_poster,
+            mediux_guard=mediux_guard,
+            mediux_sent_creator=mediux_sent_creator,
         )
         _route_to_item_servers(req, rating_key, library_id, "movie")
         if targets is not None:
@@ -2882,6 +2895,8 @@ def process_single_tv_show_poster(
     send_only_if_ideal: bool = False,
     require_textless_poster: bool = False,
     targets: list = None,
+    mediux_guard: bool = False,
+    mediux_sent_creator: str = None,
     source_server_id: str = None,
 ) -> bool:
     """
@@ -2919,6 +2934,8 @@ def process_single_tv_show_poster(
             send_logos_to_plex=send_logos_to_plex,
             send_only_if_ideal=send_only_if_ideal,
             require_textless_poster=require_textless_poster,
+            mediux_guard=mediux_guard,
+            mediux_sent_creator=mediux_sent_creator,
         )
         _route_to_item_servers(req, rating_key, library_id, "tv")
         if targets is not None:

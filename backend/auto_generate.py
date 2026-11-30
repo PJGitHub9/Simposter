@@ -4,6 +4,7 @@ Automatic poster generation for new content detected during library scans.
 import logging
 from typing import List, Dict, Any, Optional
 from . import database as db
+from . import retry_queue
 from .api.batch import process_single_movie_poster, process_single_tv_show_poster
 from .api.webhooks import _get_item_labels, _get_default_remove_labels, _webhook_cooldowns, _webhook_cooldown_lock, WEBHOOK_COOLDOWN_SECONDS
 from .api.notifications import send_apprise_notification, send_discord_notification
@@ -236,26 +237,15 @@ def process_new_content_for_library(
                                 results["movies_succeeded"] += 1
                                 logger.info(f"[AUTO_GEN] Successfully generated poster for {title}")
                                 # Enqueue for retry if ideal template conditions weren't met
-                                if retry_enabled and result.get("needs_retry"):
+                                if retry_enabled:
+                                    # Ordinary retry reason + MediUX creator wait (Quirk #250).
                                     try:
-                                        db.add_to_retry_queue(
-                                            rating_key=rating_key,
-                                            media_type="movie",
-                                            library_id=library_id,
-                                            template_id=template_id,
-                                            preset_id=preset_id,
-                                            title=title,
-                                            reason=result.get("retry_reason", "unknown"),
-                                        )
-                                        logger.info("[AUTO_GEN] Queued %s for retry (reason=%s)", title, result.get("retry_reason"))
+                                        retry_queue.apply_result(
+                                            result, media_type="movie", rating_key=rating_key,
+                                            library_id=library_id, template_id=template_id,
+                                            preset_id=preset_id, title=title, log_tag="[AUTO_GEN]")
                                     except Exception as queue_err:
-                                        logger.debug("[AUTO_GEN] Failed to enqueue retry for %s: %s", title, queue_err)
-                                elif retry_enabled:
-                                    # Ideal conditions met — remove from queue if it was previously pending
-                                    try:
-                                        db.remove_from_retry_queue(rating_key)
-                                    except Exception:
-                                        pass
+                                        logger.debug("[AUTO_GEN] Failed to update the retry queue for %s: %s", title, queue_err)
                                 # Send per-item notification with poster preview
                                 _notif_kwargs = dict(
                                     title=title or result.get("title", "Unknown"),
@@ -410,27 +400,14 @@ def process_new_content_for_library(
                                 logger.info(f"[AUTO_GEN] Successfully generated posters for {title}")
                                 # Enqueue for retry if ideal template conditions weren't met
                                 if retry_enabled:
-                                    sub_results = result.get("results", [])
-                                    needs_retry_items = [r for r in sub_results if r.get("needs_retry")]
-                                    if needs_retry_items:
-                                        try:
-                                            db.add_to_retry_queue(
-                                                rating_key=rating_key,
-                                                media_type="tv",
-                                                library_id=library_id,
-                                                template_id=template_id,
-                                                preset_id=preset_id,
-                                                title=title,
-                                                reason=needs_retry_items[0].get("retry_reason", "unknown"),
-                                            )
-                                            logger.info("[AUTO_GEN] Queued TV show %s for retry", title)
-                                        except Exception as queue_err:
-                                            logger.debug("[AUTO_GEN] Failed to enqueue TV retry for %s: %s", title, queue_err)
-                                    else:
-                                        try:
-                                            db.remove_from_retry_queue(rating_key)
-                                        except Exception:
-                                            pass
+                                    # Ordinary retry reason + MediUX creator wait (Quirk #250).
+                                    try:
+                                        retry_queue.apply_result(
+                                            result, media_type="tv", rating_key=rating_key,
+                                            library_id=library_id, template_id=template_id,
+                                            preset_id=preset_id, title=title, log_tag="[AUTO_GEN]")
+                                    except Exception as queue_err:
+                                        logger.debug("[AUTO_GEN] Failed to update the retry queue for %s: %s", title, queue_err)
                                 # Send per-item notification with poster preview
                                 _notif_kwargs = dict(
                                     title=title or result.get("title", "Unknown"),

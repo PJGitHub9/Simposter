@@ -188,6 +188,11 @@ class MaintainerrSettings(BaseModel):
 
 class MediuxSettings(BaseModel):
     apiKey: str = ""  # MediUX API key (Settings -> Ratings & Lists); only sent to images.mediux.io
+    # Stage 2 (Quirk #250): up to 5 creator usernames, best first; titles retry until
+    # they get the best-ranked creator available.
+    creatorRanking: List[str] = Field(default_factory=list)
+    retryUnranked: bool = False
+    retryUnrankedDays: int = 90
 
 
 class ImageQualitySettings(BaseModel):
@@ -592,6 +597,10 @@ class MovieBatchRequest(BaseModel):
     fallbackLogoPreset: Optional[str] = None
     send_logos_to_plex: bool = False
     send_only_if_ideal: bool = False  # Skip Plex upload if the render still needs_retry (used by the retry queue)
+    # MediUX creator ranking (Quirk #250): set by the retry job for a creator wait --
+    # don't upload unless the pick is better ranked than mediux_sent_creator.
+    mediux_guard: bool = False
+    mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # Forces needs_retry=True until the selected poster is genuinely
     # textless, regardless of fallbackPosterAction -- set only when resolving a manually-queued
     # RETRY_REASON_MANUAL_TEXTLESS retry item (database.py), since the ordinary needs_retry check
@@ -635,6 +644,10 @@ class TVShowBatchRequest(BaseModel):
     fallbackPosterPreset: Optional[str] = None
     send_logos_to_plex: bool = False
     send_only_if_ideal: bool = False  # Skip Plex upload if the render still needs_retry (used by the retry queue)
+    # MediUX creator ranking (Quirk #250): set by the retry job for a creator wait --
+    # don't upload unless the pick is better ranked than mediux_sent_creator.
+    mediux_guard: bool = False
+    mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten

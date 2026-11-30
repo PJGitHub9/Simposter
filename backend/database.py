@@ -1135,6 +1135,13 @@ def init_database():
             # See the matching movie_cache 'server_id' migration comment (CLAUDE.md Quirk #57).
             cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN server_id TEXT NOT NULL DEFAULT 'plex-1'")
             logger.info("[DB] Added 'server_id' column to poster_retry_queue")
+        # MediUX creator ranking (Quirk #250): the creator wait and what was last sent.
+        if "creator_wait" not in retry_cols:
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN creator_wait INTEGER NOT NULL DEFAULT 0")
+        if "sent_creator" not in retry_cols:
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN sent_creator TEXT")
+        if "sent_source" not in retry_cols:
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN sent_source TEXT")
 
         # One-time cleanup for DBs created before "abandoned" retry items were deleted
         # outright instead of just marked -- see scheduler.py's _run_poster_retry(). A
@@ -5597,6 +5604,13 @@ def get_poster_status(
 RETRY_REASON_MANUAL_TEXTLESS = "manual_textless_pending"
 
 
+# A retry row that only waits for a better-ranked MediUX creator (Quirk #250). The
+# creator wait itself lives in the creator_wait column, so a row can also carry any
+# other reason; this value is only used when there's no other reason.
+RETRY_REASON_MEDIUX_CREATOR = "mediux_creator"
+_KEEP = object()
+
+
 def add_to_retry_queue(
     rating_key: str,
     media_type: str,
@@ -5604,24 +5618,62 @@ def add_to_retry_queue(
     template_id: str,
     preset_id: str,
     title: Optional[str],
-    reason: str,
+    reason: Optional[str],
+    creator_wait: Optional[bool] = None,
+    sent_creator: Any = _KEEP,
+    sent_source: Any = _KEEP,
 ) -> None:
-    """Add or update an item in the poster retry queue."""
+    """Add or update an item in the poster retry queue.
+
+    ``reason`` None keeps an existing row's reason; ``""`` (or the creator placeholder)
+    clears the ordinary reason. ``creator_wait`` None keeps the
+    existing MediUX creator wait; True/False sets it. ``sent_creator``/``sent_source``
+    are only written when given. A row left with no reason and no creator wait is
+    deleted."""
     with get_db() as conn:
         cursor = conn.cursor()
+        cursor.execute("SELECT reason, creator_wait, sent_creator, sent_source FROM poster_retry_queue "
+                       "WHERE rating_key = ?", (rating_key,))
+        old = cursor.fetchone()
+        old_reason = old["reason"] if old else None
+        if old_reason == RETRY_REASON_MEDIUX_CREATOR:
+            old_reason = None
+        wait = bool(old["creator_wait"]) if (old and creator_wait is None) else bool(creator_wait)
+        if reason == RETRY_REASON_MEDIUX_CREATOR:
+            reason = ""
+        new_reason = reason if reason is not None else old_reason
+        if not new_reason and wait:
+            new_reason = RETRY_REASON_MEDIUX_CREATOR
+        if not new_reason:
+            cursor.execute("DELETE FROM poster_retry_queue WHERE rating_key = ?", (rating_key,))
+            logger.debug("[RETRY] Removed %s (nothing left to wait for)", rating_key)
+            return
+        creator = (old["sent_creator"] if old else None) if sent_creator is _KEEP else sent_creator
+        src = (old["sent_source"] if old else None) if sent_source is _KEEP else sent_source
         cursor.execute("""
             INSERT INTO poster_retry_queue
                 (rating_key, media_type, library_id, template_id, preset_id, title, reason,
-                 first_queued_at, last_attempted_at, retry_count, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 'pending')
+                 first_queued_at, last_attempted_at, retry_count, status,
+                 creator_wait, sent_creator, sent_source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 'pending', ?, ?, ?)
             ON CONFLICT(rating_key) DO UPDATE SET
                 template_id = excluded.template_id,
                 preset_id = excluded.preset_id,
                 reason = excluded.reason,
                 status = 'pending',
-                last_attempted_at = CURRENT_TIMESTAMP
-        """, (rating_key, media_type, library_id, template_id, preset_id, title, reason))
-    logger.debug("[RETRY] Queued %s (%s) reason=%s", rating_key, media_type, reason)
+                last_attempted_at = CURRENT_TIMESTAMP,
+                creator_wait = excluded.creator_wait,
+                sent_creator = excluded.sent_creator,
+                sent_source = excluded.sent_source
+        """, (rating_key, media_type, library_id, template_id, preset_id, title, new_reason,
+              1 if wait else 0, creator, src))
+    logger.debug("[RETRY] Queued %s (%s) reason=%s creator_wait=%s", rating_key, media_type, new_reason, wait)
+
+
+def set_creator_sent(rating_key: str, creator: Optional[str], source: Optional[str]) -> None:
+    with get_db() as conn:
+        conn.execute("UPDATE poster_retry_queue SET sent_creator = ?, sent_source = ? WHERE rating_key = ?",
+                     (creator, source, rating_key))
 
 
 def update_retry_attempt(rating_key: str) -> None:
@@ -5750,9 +5802,9 @@ def get_pending_retry_items(max_attempts: int = 0) -> List[Dict[str, Any]]:
         if max_attempts > 0:
             cursor.execute("""
                 SELECT * FROM poster_retry_queue
-                WHERE status = 'pending' AND retry_count < ?
+                WHERE status = 'pending' AND (retry_count < ? OR reason = ?)
                 ORDER BY last_attempted_at ASC
-            """, (max_attempts,))
+            """, (max_attempts, RETRY_REASON_MEDIUX_CREATOR))
         else:
             cursor.execute("""
                 SELECT * FROM poster_retry_queue

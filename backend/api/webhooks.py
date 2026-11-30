@@ -26,6 +26,7 @@ import threading
 from ..config import logger, settings, plex_headers, plex_session, load_presets, load_render_cache, plex_remove_label, plex_add_label, get_label_to_add
 from ..schemas import MovieBatchRequest, TVShowBatchRequest, Movie
 from .. import database as db
+from .. import retry_queue
 from .. import cache
 from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
@@ -1658,21 +1659,10 @@ def process_webhook_poster_generation(
                 try:
                     _ui = db.get_ui_settings() or {}
                     if _ui.get("automation", {}).get("retryUntilTemplateMet", False):
-                        sub_results = result.get("results", [])
-                        needs_retry_items = [r for r in sub_results if r.get("needs_retry")]
-                        if needs_retry_items:
-                            db.add_to_retry_queue(
-                                rating_key=rating_key,
-                                media_type="tv",
-                                library_id=library_id,
-                                template_id=template_id,
-                                preset_id=preset_id,
-                                title=show_title,
-                                reason=needs_retry_items[0].get("retry_reason", "unknown"),
-                            )
-                            logger.info("[WEBHOOK] Queued TV show %s for retry", show_title)
-                        else:
-                            db.remove_from_retry_queue(rating_key)
+                        retry_queue.apply_result(
+                            result, media_type="tv", rating_key=rating_key, library_id=library_id,
+                            template_id=template_id, preset_id=preset_id, title=show_title,
+                            log_tag="[WEBHOOK]")
                 except Exception as q_err:
                     logger.debug("[WEBHOOK] TV retry queue update failed for %s [%s]: %s", rating_key, show_title, q_err)
                 # Update cache so the show appears in library view. Plex-only --
@@ -1820,19 +1810,10 @@ def process_webhook_poster_generation(
                 try:
                     _ui = db.get_ui_settings() or {}
                     if _ui.get("automation", {}).get("retryUntilTemplateMet", False):
-                        if result.get("needs_retry"):
-                            db.add_to_retry_queue(
-                                rating_key=rating_key,
-                                media_type="movie",
-                                library_id=library_id,
-                                template_id=template_id,
-                                preset_id=preset_id,
-                                title=movie_title,
-                                reason=result.get("retry_reason", "unknown"),
-                            )
-                            logger.info("[WEBHOOK] Queued %s for retry (reason=%s)", movie_title, result.get("retry_reason"))
-                        else:
-                            db.remove_from_retry_queue(rating_key)
+                        retry_queue.apply_result(
+                            result, media_type="movie", rating_key=rating_key, library_id=library_id,
+                            template_id=template_id, preset_id=preset_id, title=movie_title,
+                            log_tag="[WEBHOOK]")
                 except Exception as q_err:
                     logger.debug("[WEBHOOK] Retry queue update failed for %s [%s]: %s", rating_key, movie_title, q_err)
                 # Update cache so the movie appears in library view. Plex-only --
