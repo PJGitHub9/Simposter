@@ -22,6 +22,9 @@ const props = defineProps<{
   // Ratings & Lists (rating sources and list services). One component so the
   // key test / sign-in logic isn't duplicated.
   part?: 'general' | 'ratings'
+  // The page's staged API Priority Order (unsaved edits included), for the
+  // MediUX creator note.
+  apiOrder?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -175,7 +178,7 @@ const mdxTesting = ref(false)
 const MAX_CREATORS = 5
 const newCreator = ref('')
 const mdxRanking = computed(() => settingsStore.mediux.value.creatorRanking || [])
-const mediuxNotFirst = computed(() => settingsStore.apiOrder.value[0] !== 'mediux')
+const mediuxNotFirst = computed(() => (props.apiOrder ?? settingsStore.apiOrder.value)[0] !== 'mediux')
 function setRanking(list: string[]) {
   settingsStore.mediux.value = { ...settingsStore.mediux.value, creatorRanking: list }
 }

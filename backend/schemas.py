@@ -600,6 +600,7 @@ class MovieBatchRequest(BaseModel):
     # MediUX creator ranking (Quirk #250): set by the retry job for a creator wait --
     # don't upload unless the pick is better ranked than mediux_sent_creator.
     mediux_guard: bool = False
+    mediux_no_downgrade: bool = False  # rows with another reason too: never a lower-ranked creator
     mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # Forces needs_retry=True until the selected poster is genuinely
     # textless, regardless of fallbackPosterAction -- set only when resolving a manually-queued
@@ -647,6 +648,7 @@ class TVShowBatchRequest(BaseModel):
     # MediUX creator ranking (Quirk #250): set by the retry job for a creator wait --
     # don't upload unless the pick is better ranked than mediux_sent_creator.
     mediux_guard: bool = False
+    mediux_no_downgrade: bool = False  # rows with another reason too: never a lower-ranked creator
     mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)

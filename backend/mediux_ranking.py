@@ -139,6 +139,18 @@ def is_upgrade(poster: Optional[dict], sent_creator: Optional[str],
     return poster_rank(poster, rk) < rank_of(sent_creator, rk)
 
 
+def guard_blocks(req: Any, poster: Optional[dict]) -> bool:
+    """A retry render must not upload ``poster``: ``mediux_guard`` (creator-only
+    rows) needs a strictly better-ranked creator; ``mediux_no_downgrade`` (rows
+    with another reason too) only refuses a lower-ranked one."""
+    sent = getattr(req, "mediux_sent_creator", None)
+    if getattr(req, "mediux_guard", False):
+        return not is_upgrade(poster, sent)
+    if getattr(req, "mediux_no_downgrade", False):
+        return poster_rank(poster) > rank_of(sent)
+    return False
+
+
 def result_fields(poster: Optional[dict], sent: bool) -> Dict[str, Any]:
     """The creator keys a batch result carries (Task 3's retry_queue reads them)."""
     is_mdx = bool(poster) and poster.get("source") == "mediux"
@@ -230,7 +242,9 @@ def before_retry(item: Dict[str, Any]) -> Optional[str]:
 
 def retry_kwargs(item: Dict[str, Any]) -> Dict[str, Any]:
     """Extra arguments for the batch render of a retry row."""
-    return {"mediux_guard": _is_creator_only(item),
+    creator_only = _is_creator_only(item)
+    return {"mediux_guard": creator_only,
+            "mediux_no_downgrade": bool(item.get("creator_wait")) and not creator_only,
             "mediux_sent_creator": item.get("sent_creator")}
 
 

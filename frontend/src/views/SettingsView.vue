@@ -1662,6 +1662,7 @@ onMounted(() => {
     <div class="tab-content-wrapper">
       <GeneralTab
         :changed="sectionsWithChanges"
+        :apiOrder="apiOrder"
         v-if="activeTab === 'general'"
         :theme="localTheme"
         :posterDensity="localPosterDensity"
@@ -1688,6 +1689,7 @@ onMounted(() => {
 
       <GeneralTab
         :changed="sectionsWithChanges"
+        :apiOrder="apiOrder"
         v-if="activeTab === 'ratings'"
         part="ratings"
         :theme="localTheme"

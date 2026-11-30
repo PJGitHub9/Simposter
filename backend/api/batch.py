@@ -483,8 +483,8 @@ def _process_single_movie(
         skip_send_not_ideal = getattr(req, 'send_only_if_ideal', False) and needs_retry
         # A creator-wait retry (Quirk #250) never uploads a pick that isn't better ranked
         # than the MediUX creator already on the server.
-        if getattr(req, 'mediux_guard', False) and not mediux_ranking.is_upgrade(
-                poster, getattr(req, 'mediux_sent_creator', None)):
+        _creator_blocked = mediux_ranking.guard_blocks(req, poster)
+        if _creator_blocked:
             logger.info("[BATCH] Not uploading %s: no better-ranked MediUX creator than %s",
                         title_hint, getattr(req, 'mediux_sent_creator', None) or "the current poster")
             skip_send_not_ideal = True
@@ -681,7 +681,8 @@ def _process_single_movie(
             sync_targets.append("plex-1")
         do_multiserver_send = bool(sync_targets)
         if skip_send_not_ideal:
-            logger.info("[BATCH] Skipping Plex upload for %s [%s] — still needs_retry and send_only_if_ideal is set", rating_key, title_hint)
+            if not _creator_blocked:
+                logger.info("[BATCH] Skipping Plex upload for %s [%s] — still needs_retry and send_only_if_ideal is set", rating_key, title_hint)
         elif req.send_to_plex or do_multiserver_send:
             # PNG when the user's output format is PNG (lossless, matches a manual
             # Plex upload of the saved file), otherwise a high-quality JPEG. Computed
@@ -1809,8 +1810,8 @@ def _render_and_save_poster(
     # Retry-queue runs only want to upload once the render actually meets the template spec
     skip_send_not_ideal = getattr(req, 'send_only_if_ideal', False) and needs_retry
     # Creator-wait retry (Quirk #250): series renders only (seasons follow the series set).
-    if (season_index is None and getattr(req, 'mediux_guard', False)
-            and not mediux_ranking.is_upgrade(series_poster, getattr(req, 'mediux_sent_creator', None))):
+    _creator_blocked = season_index is None and mediux_ranking.guard_blocks(req, series_poster)
+    if _creator_blocked:
         logger.info("[BATCH] Not uploading %s: no better-ranked MediUX creator than %s",
                     title, getattr(req, 'mediux_sent_creator', None) or "the current poster")
         skip_send_not_ideal = True
@@ -2028,7 +2029,7 @@ def _render_and_save_poster(
     # into the result dict further down (see the matching movie-path comment
     # in _process_single_movie()).
     synced: List[Dict[str, str]] = []
-    if skip_send_not_ideal:
+    if skip_send_not_ideal and not _creator_blocked:
         logger.info("[BATCH] Skipping Plex upload for %s — still needs_retry and send_only_if_ideal is set", display_title)
     elif req.send_to_plex or do_multiserver_send:
         # PNG when the user's output format is PNG (lossless, matches a manual Plex
@@ -2790,6 +2791,7 @@ def process_single_movie_poster(
     require_textless_poster: bool = False,
     targets: list = None,
     mediux_guard: bool = False,
+    mediux_no_downgrade: bool = False,
     mediux_sent_creator: str = None,
     source_server_id: str = None,
 ) -> bool:
@@ -2829,6 +2831,7 @@ def process_single_movie_poster(
             send_only_if_ideal=send_only_if_ideal,
             require_textless_poster=require_textless_poster,
             mediux_guard=mediux_guard,
+            mediux_no_downgrade=mediux_no_downgrade,
             mediux_sent_creator=mediux_sent_creator,
         )
         _route_to_item_servers(req, rating_key, library_id, "movie")
@@ -2896,6 +2899,7 @@ def process_single_tv_show_poster(
     require_textless_poster: bool = False,
     targets: list = None,
     mediux_guard: bool = False,
+    mediux_no_downgrade: bool = False,
     mediux_sent_creator: str = None,
     source_server_id: str = None,
 ) -> bool:
@@ -2935,6 +2939,7 @@ def process_single_tv_show_poster(
             send_only_if_ideal=send_only_if_ideal,
             require_textless_poster=require_textless_poster,
             mediux_guard=mediux_guard,
+            mediux_no_downgrade=mediux_no_downgrade,
             mediux_sent_creator=mediux_sent_creator,
         )
         _route_to_item_servers(req, rating_key, library_id, "tv")

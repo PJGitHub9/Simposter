@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.101 (2026-11-29) — `dev-mediux` branch
+
+### Improvements
+- **No downgrade for mixed retry rows** — a retry row with another reason plus a MediUX creator wait now passes `mediux_no_downgrade` (`mediux_ranking.retry_kwargs()`), and `mediux_ranking.guard_blocks()` refuses a lower-ranked creator's poster for it (creator-only rows still need a strictly better one, `mediux_guard`). Both render paths use `guard_blocks()`.
+- The "still needs_retry and send_only_if_ideal" log line is no longer printed when only the creator guard held the upload back.
+- Settings → General's "MediUX isn't first" note reads the page's staged API Priority Order (new `apiOrder` prop on `GeneralTab.vue`), so it follows unsaved edits.
+- `tests/test_mediux_client.py` sample data uses MediUX's real `iso_639_1` field name (the code was fixed in `da36125`, the test wasn't).
+
 ## v1.8.100 (2026-11-29) — `dev-mediux` branch
 
 ### New Features

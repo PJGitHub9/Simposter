@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.101',
+    date: '2026-11-29',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "A title waiting for both a better MediUX creator and something else (for example a missing logo) is never given a poster from a lower-ranked creator when it retries.",
+          "The note in Settings → General about MediUX's place in API Priority Order now follows unsaved changes to the order.",
+          "Retry logs no longer say \"still needs_retry\" when an upload was held back only because no better MediUX creator was available.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.100',
     date: '2026-11-29',
     sections: [
