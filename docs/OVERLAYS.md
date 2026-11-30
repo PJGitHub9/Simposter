@@ -400,6 +400,13 @@ Rules you add to the whole overlay ("Show overlay when") are kept when the file 
 
 ## Sharing overlays
 
+To give an overlay to another Simposter user, use the **share** button on it in Overlays (or tick several and use **Share selected**). You get:
+
+- a **.yml** file when nothing else is needed. It's plain text, so it can also be opened in a text editor or pasted into a post;
+- a **.zip** when the overlay uses images you uploaded or fonts Simposter can't download by itself: `overlay.yml`, the images and the fonts.
+
+Linked images (image links, simposter-assets badges) stay links. The other install uses **Import overlay** (next to Import Kometa) and picks the file or pastes the YAML. Nothing of theirs is overwritten: an overlay they already have with the same layers is reused, and a different overlay with the same id is saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (presets using it pick up the new version). Fonts with a name they already have are kept. The imported overlay still has to be ticked in a preset (poster editor → Extras → Overlays) to be drawn.
+
 To give someone a preset with its overlays, use the **share** button on the preset in Template Manager (or **Share selected** for several). Tick **Include overlays** and download:
 
 - a **.zip** when the overlays use images or fonts Simposter can't download by itself: `presets.json`, the images, and the fonts from your `config/fonts`;

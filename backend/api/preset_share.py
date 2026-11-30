@@ -24,15 +24,15 @@ from typing import Any, Dict, List, Optional, Set
 from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from ..config import logger, settings
+from ..config import logger
 from .. import database as db
 from starlette.concurrency import run_in_threadpool
 
+from ..share_fonts import FONT_EXTS, font_names_in_elements, save_font_file, shareable_font_files
 from .presets import _compact_export, _full_export, _selected_presets, api_presets_import
 
 router = APIRouter()
 
-_FONT_EXTS = (".ttf", ".otf", ".ttc")
 _OVERLAY_KEYS = ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id")
 _MAX_UPLOAD = 200 * 1024 * 1024
 _MAX_ENTRY = 50 * 1024 * 1024
@@ -72,35 +72,8 @@ def _font_names(export: dict) -> Set[str]:
                 if isinstance(font, str) and font.strip():
                     names.add(font.strip())
     for cfg in (export.get("_overlays") or {}).get("configs") or []:
-        for el in cfg.get("elements") or []:
-            for k in ("font_family", "font_path"):
-                v = el.get(k) if isinstance(el, dict) else None
-                if isinstance(v, str) and v.strip():
-                    names.add(Path(v.strip().replace("\\", "/")).stem)
+        names |= font_names_in_elements(cfg.get("elements") or [])
     return names
-
-
-def _font_files(names: Set[str]) -> List[Path]:
-    """Font files in config/fonts for these names, skipping fonts the other
-    install can download itself (Simposter's font set, Kometa's fonts)."""
-    from ..templates.universal import _asset_font_entry, _KOMETA_REMOTE_FONTS, _KOMETA_REPO_FONTS, _normalize_font_token
-    folder = Path(settings.CONFIG_DIR) / "fonts"
-    if not folder.is_dir():
-        return []
-    by_stem = {f.stem.lower(): f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in _FONT_EXTS}
-    out = []
-    for name in sorted(names):
-        path = by_stem.get(name.lower())
-        if not path:
-            continue
-        token = _normalize_font_token(name)
-        try:
-            downloadable = bool(_asset_font_entry(name)) or token in _KOMETA_REMOTE_FONTS or token in _KOMETA_REPO_FONTS
-        except Exception:
-            downloadable = False
-        if not downloadable:
-            out.append(path)
-    return out
 
 
 def _build(req: dict) -> Dict[str, Any]:
@@ -110,7 +83,7 @@ def _build(req: dict) -> Dict[str, Any]:
     export = _compact_export(data) if req.get("compact", True) else _full_export(data)
     if not req.get("include_overlays", True):
         export = _strip_overlays(export)
-    fonts = _font_files(_font_names(export))
+    fonts = shareable_font_files(_font_names(export))
     assets = [a for a in (export.get("_overlays") or {}).get("assets") or [] if a.get("data")]
     return {"export": export, "fonts": fonts, "assets": assets, "data": data}
 
@@ -127,7 +100,7 @@ def api_preset_share_info(req: dict = Body(...)):
     with_overlays = _build({**req, "include_overlays": True})
     overlays = [{"id": c["id"], "name": c.get("name") or c["id"]}
                 for c in (with_overlays["export"].get("_overlays") or {}).get("configs") or []]
-    fonts_without = _font_files(_font_names(_strip_overlays(json.loads(json.dumps(with_overlays["export"])))))
+    fonts_without = shareable_font_files(_font_names(_strip_overlays(json.loads(json.dumps(with_overlays["export"])))))
     return {
         "overlays": overlays,
         "images": len(with_overlays["assets"]),
@@ -199,20 +172,13 @@ def _read_zip(raw: bytes) -> Dict[str, Any]:
             asset["data"] = base64.b64encode(data).decode("ascii") if data else None
 
     fonts_saved = 0
-    folder = Path(settings.CONFIG_DIR) / "fonts"
     for font in payload.pop("_font_files", None) or []:
         file_name = Path(str((font or {}).get("file") or "")).name
-        if not file_name or Path(file_name).suffix.lower() not in _FONT_EXTS:
+        if not file_name or Path(file_name).suffix.lower() not in FONT_EXTS:
             continue
         data = read(f"fonts/{file_name}")
-        if not data:
-            continue
-        folder.mkdir(parents=True, exist_ok=True)
-        target = folder / file_name
-        if target.exists():
-            continue  # a font of that name is already here: keep it
-        target.write_bytes(data)
-        fonts_saved += 1
+        if data and save_font_file(file_name, data):  # an existing font of that name is kept
+            fonts_saved += 1
     payload["_fonts_saved"] = fonts_saved
     return payload
 

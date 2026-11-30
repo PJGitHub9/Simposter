@@ -23,6 +23,7 @@ from . import (
     notifications,
     backup,
     overlay_config,
+    overlay_share,
     kometa_import,
     overlay_starters,
     live_kometa,
@@ -68,6 +69,7 @@ router.include_router(database.router)
 router.include_router(notifications.router)
 router.include_router(backup.router)
 router.include_router(overlay_config.router)
+router.include_router(overlay_share.router)
 router.include_router(kometa_import.router)
 router.include_router(live_kometa.router)
 router.include_router(mdblist.router)

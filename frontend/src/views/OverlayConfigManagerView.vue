@@ -6,6 +6,8 @@ import DateRangeInput from '@/components/overlay/DateRangeInput.vue'
 import KometaPlacementEditor from '@/components/overlay/KometaPlacementEditor.vue'
 import KometaImportModal from '@/components/overlay/KometaImportModal.vue'
 import StarterOverlaysModal from '@/components/overlay/StarterOverlaysModal.vue'
+import OverlayShareModal from '@/components/overlay/OverlayShareModal.vue'
+import OverlayImportModal from '@/components/overlay/OverlayImportModal.vue'
 import OverlayPositionEditor from '@/components/overlay/OverlayPositionEditor.vue'
 import OverlayBadgeSets from '@/components/overlay/OverlayBadgeSets.vue'
 import LiveKometaFiles from '@/components/overlay/LiveKometaFiles.vue'
@@ -273,6 +275,32 @@ const onKometaImported = async (ids: string[]) => {
   const first = configs.value.find(c => c.id === ids[0])
   if (first) editConfig(first)
 }
+
+// Sharing overlays with other Simposter installs (.yml / .zip)
+const showOverlayImport = ref(false)
+const shareTarget = ref<{ ids: string[]; title: string } | null>(null)
+const shareSelected = ref<Set<string>>(new Set())
+const toggleShareSelected = (id: string) => {
+  const next = new Set(shareSelected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  shareSelected.value = next
+}
+const openShare = (config: OverlayConfig) => {
+  shareTarget.value = { ids: [config.id], title: `"${config.name || config.id}"` }
+}
+const openShareSelected = () => {
+  const ids = configs.value.filter(c => shareSelected.value.has(c.id)).map(c => c.id)
+  if (ids.length) shareTarget.value = { ids, title: `${ids.length} overlay${ids.length === 1 ? '' : 's'}` }
+}
+const onOverlayImported = async () => {
+  await Promise.all([loadConfigs(), loadAssets(), loadFonts()])
+}
+watch(() => configs.value.map(c => c.id).join('|'), () => {
+  const ids = new Set(configs.value.map(c => c.id))
+  const kept = [...shareSelected.value].filter(id => ids.has(id))
+  if (kept.length !== shareSelected.value.size) shareSelected.value = new Set(kept)
+})
 
 // Asset upload state
 const uploadFileName = ref('')
@@ -2495,6 +2523,15 @@ onMounted(() => {
             </svg>
             Starter overlays
           </button>
+          <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
+            Share {{ shareSelected.size }} selected
+          </button>
+          <button class="btn-secondary-sm" title="Import an overlay shared from another Simposter (.yml or .zip)" @click="showOverlayImport = true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Import overlay
+          </button>
           <button class="btn-secondary-sm" title="Import Kometa overlay files" @click="showKometaImport = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
@@ -2516,6 +2553,13 @@ onMounted(() => {
         </div>
         <div v-else class="configs-list">
           <div v-for="config in configs" :key="config.id" class="config-item">
+            <input
+              type="checkbox"
+              class="share-check"
+              :checked="shareSelected.has(config.id)"
+              title="Tick to share several overlays at once"
+              @change="toggleShareSelected(config.id)"
+            />
             <div class="config-info">
               <div class="config-name">
                 {{ config.name }}
@@ -2532,6 +2576,12 @@ onMounted(() => {
               </div>
             </div>
             <div class="config-actions">
+              <button class="btn-icon" @click="openShare(config)" title="Share with another Simposter (.yml / .zip)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                </svg>
+              </button>
               <button class="btn-icon" @click="editConfig(config)" title="Edit">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -3856,6 +3906,8 @@ onMounted(() => {
     />
     <StarterOverlaysModal v-if="showStarters" @close="showStarters = false" @added="onStarterAdded" />
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
+    <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
+    <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
   </div>
 </template>
 
@@ -3881,7 +3933,8 @@ onMounted(() => {
 .configs-list { display: flex; flex-direction: column; gap: 0.5rem; }
 .config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
-.config-info { flex: 1; }
+.config-info { flex: 1; min-width: 0; }
+.share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
 .config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: 0.95rem; }
 .config-meta { color: var(--text-secondary, #777); font-size: 0.8rem; margin-top: 2px; }
 .live-badge { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.8.102 (2026-11-30) — `dev-mediux` branch
+
+### New Features
+- **Overlay sharing** (Quirk #251) — new `backend/api/overlay_share.py`: `POST /api/overlay-configs/share-info`, `/share` (a `.yml`, or a `.zip` with `overlay.yml`, `assets/`, `fonts/` when uploaded images or fonts Simposter can't download are needed), `/import-file` (multipart `file`, form `replace`) and `/import-text` (`{yaml, replace}`). Format: top-level `simposter_overlays: 1`, `exported_with`, `overlays` (id, name, streaming_region, notes, conditions, elements), `assets`, `fonts`. A Kometa file is refused with a pointer to Import Kometa; a newer format version is refused. Import reuses an identical overlay or existing image, saves a different overlay with the same id as a copy named "(imported)", or overwrites it in place with `replace` (their notes included). Importing the same conflicting file again reuses the copy made last time. Every overlay entry is checked before anything is written (string ids/names, layers and rules must be lists of objects, YAML aliases refused), so a bad file is a 400 with nothing saved. Zip import only reads the files the YAML names (200 MB upload, 50 MB per entry); a font already present is never overwritten.
+- Overlay Manager: a Share button per overlay, checkboxes with "Share N selected", and an Import overlay button (file or pasted YAML).
+
+### Improvements
+- `overlay_bundle.restore_bundle()` is split into `restore_assets()` and `restore_config()` (preset import behaves as before). Font helpers shared by preset and overlay sharing moved to `backend/share_fonts.py`.
+
 ## v1.8.101 (2026-11-29) — `dev-mediux` branch
 
 ### Improvements

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.102',
+    date: '2026-11-30',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Share overlays: each overlay in Overlays has a Share button (or tick several and use Share selected). You get a .yml file you can open in a text editor or paste into a post, or a .zip when the overlay needs your uploaded images or fonts.",
+          "Import overlay (next to Import Kometa) takes a shared .yml or .zip, or pasted YAML. Nothing of yours is overwritten: an overlay you already have is reused, a different version is saved as a copy named \"(imported)\", unless you tick Replace my copy.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.101',
     date: '2026-11-29',
     sections: [
