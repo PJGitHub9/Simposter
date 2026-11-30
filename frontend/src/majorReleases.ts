@@ -385,4 +385,36 @@ export const majorReleases: MajorRelease[] = [
       },
     ],
   },
+  {
+    version: 'v1.8.99',
+    title: 'MediUX posters',
+    intro: "Simposter can now pick posters from MediUX. Here's the short version; the full changelog is one click away below.",
+    highlights: [
+      {
+        icon: '🖼️',
+        title: 'MediUX as a poster source',
+        description: 'Poster sets from MediUX now show up in the editor, Batch Edit, webhooks and auto-generate, with the creator’s name on each one. TV seasons follow the same set as the show.',
+      },
+      {
+        icon: '🔑',
+        title: 'Needs your own MediUX API key',
+        description: 'MediUX gives out API keys in the MediUX Discord server. Add yours in Settings → General → MediUX and press Test. Without a key, nothing changes.',
+      },
+      {
+        icon: '↕️',
+        title: 'Choose where posters come from',
+        description: 'Settings → Advanced → API Priority Order now decides every poster pick (TMDb, TVDB, Fanart.tv, MediUX). Put MediUX first to prefer it.',
+      },
+      {
+        icon: '⭐',
+        title: 'Favourite creators',
+        description: 'Rank up to 5 MediUX creators. Their sets are picked first, and titles that got a lower-ranked creator are upgraded automatically when your favourite adds a set.',
+      },
+      {
+        icon: '📤',
+        title: 'Share overlays',
+        description: 'Overlays can now be shared as a file (with their images and fonts) and added with Import overlay in the Overlay Manager.',
+      },
+    ],
+  },
 ]
