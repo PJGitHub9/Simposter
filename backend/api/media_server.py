@@ -81,10 +81,11 @@ def api_purge_media_server_cache(server_id: str):
 
 
 class MediaServerTestRequest(BaseModel):
-    type: str  # "plex" | "jellyfin" | "emby"
+    type: str  # "plex" | "jellyfin" | "emby" | "silo"
     url: str
     token: Optional[str] = None    # Plex
     apiKey: Optional[str] = None   # Jellyfin/Emby
+    pin: Optional[str] = None      # Silo main profile PIN
     # The id of the already-saved mediaServers entry being (re-)tested, if any --
     # needed so a masked credential (see below) can be resolved back to its real
     # stored value. Omitted/blank for a brand-new, not-yet-saved server.
@@ -111,7 +112,8 @@ def api_test_media_server_connection(payload: MediaServerTestRequest):
     credential for `server_id`, when one is given."""
     token = payload.token
     api_key = payload.apiKey
-    if payload.server_id and (token == SECRET_MASK or api_key == SECRET_MASK):
+    pin = payload.pin
+    if payload.server_id and SECRET_MASK in (token, api_key, pin):
         from .. import database as db
         stored = next(
             (s for s in (db.get_ui_settings() or {}).get("mediaServers") or []
@@ -121,7 +123,7 @@ def api_test_media_server_connection(payload: MediaServerTestRequest):
         if stored:
             # The stored credential only goes to the stored address.
             from ..config import same_origin
-            has_stored = bool(stored.get("token") or stored.get("apiKey"))
+            has_stored = bool(stored.get("token") or stored.get("apiKey") or stored.get("pin"))
             if has_stored and not same_origin(payload.url, stored.get("url")):
                 return {"connected": False, "sections": [],
                         "error": "The address changed, so enter the API key again"}
@@ -129,6 +131,8 @@ def api_test_media_server_connection(payload: MediaServerTestRequest):
                 token = stored.get("token") or ""
             if api_key == SECRET_MASK:
                 api_key = stored.get("apiKey") or ""
+            if pin == SECRET_MASK:
+                pin = stored.get("pin") or ""
 
     if payload.type == "plex":
         # PlexClient.test_connection() reads the global settings.PLEX_URL/
@@ -171,6 +175,24 @@ def api_test_media_server_connection(payload: MediaServerTestRequest):
             except Exception:
                 sections = []
         return {"connected": connected, "sections": sections}
+
+    if payload.type == "silo":
+        from ..media_server.silo_client import SiloClient
+        client = SiloClient("test", url=payload.url, api_key=api_key or token or "", pin=pin or None)
+        connected = client.test_connection()
+        sections = []
+        if connected:
+            try:
+                sections = [{"title": lib.name, "key": lib.id, "type": "movie" if lib.media_type == "movie" else "show"}
+                            for lib in client.list_libraries()]
+            except Exception:
+                sections = []
+        result = {"connected": connected, "sections": sections}
+        if connected and getattr(client, "profile_name", None):
+            result["profile"] = client.profile_name
+        if client.last_error:
+            result["error"] = client.last_error
+        return result
 
     raise HTTPException(400, f"Unknown server type: {payload.type}")
 
@@ -223,7 +245,8 @@ def _update_scan_status(message: str) -> None:
         pass
 
 
-def _scan_one_library(client, server_id: str, library_id: str, media_type: str, library_name: str = "") -> dict:
+def _scan_one_library(client, server_id: str, library_id: str, media_type: str, library_name: str = "",
+                      progress=None) -> dict:
     """Scan exactly one library on one non-Plex server and upsert its items.
     The shared building block for both the per-library scan (the normal UI
     path, per CLAUDE.md's Quirk about not scanning a whole server
@@ -262,7 +285,7 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
     # The server's own ratings, for overlay audience/critic rating rules.
     from .. import server_ratings
     server_ratings.store(
-        server_id, "jellyfin",  # Jellyfin and Emby; Plex has its own scan
+        server_id, server_ratings.kind_for_client(client),  # Plex has its own scan
         "movie" if media_type == "movie" else "tv",
         [(i.id, i.tmdb_id, getattr(i, "audience_rating", None), getattr(i, "critic_rating", None)) for i in items],
     )
@@ -281,8 +304,10 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
     # square-art concept at all (Quirk #59), and this app's label-based
     # dedup/removal mechanism doesn't apply to non-Plex items either
     # (Quirk #59's remove_label()/add_label() no-ops).
+    if progress is not None:
+        progress.resize(len(items))  # the real size, now that the library is listed
     if items:
-        _fetch_art_and_media_info_for_scan(items, media_type, client)
+        _fetch_art_and_media_info_for_scan(items, media_type, client, progress)
 
     # Poster mode rules apply to the whole library group; re-apply them now
     # that this member's rows are current. Never fails the scan.
@@ -341,7 +366,39 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
     }
 
 
-def _scan_one_collection_library(client, server_id: str, library_id: str, library_name: str = "") -> dict:
+def _cache_collection_posters(server_id: str, items: list, label: str) -> None:
+    """Download (or re-check) each collection's poster during the scan, so the
+    Collections page loads from disk and a poster changed on the server is
+    picked up (Quirk #248). Sets item["poster"] to the cached URL; items the
+    server says have no poster are skipped. Never raises."""
+    from concurrent.futures import ThreadPoolExecutor
+    from ..config import logger
+    from ..media_server import get_server_label
+    from .movies import cache_collection_poster
+    todo = [i for i in items if i.get("key") and i.get("has_poster") is not False]
+    if not todo:
+        return
+    stats = {"downloaded": 0}
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            urls = list(pool.map(
+                lambda i: cache_collection_poster(i["key"], server_id, i.get("image_version"), stats), todo))
+    except Exception as e:
+        logger.warning("[SCAN] %s: collection posters not cached: %s", label, e)
+        return
+    failed = 0
+    for item, url in zip(todo, urls):
+        if url:
+            item["poster"] = url
+        else:
+            failed += 1
+    if stats["downloaded"] or failed:
+        logger.info("[SCAN] %s %s: %d collection poster(s) downloaded%s", get_server_label(server_id), label,
+                    stats["downloaded"], f", {failed} couldn't be fetched" if failed else "")
+
+
+def _scan_one_collection_library(client, server_id: str, library_id: str, library_name: str = "",
+                                 progress=None) -> dict:
     """Collections mirror of _scan_one_library() above -- a genuinely separate
     function rather than a media_type="collection" branch inside it, since
     list_items()/upsert_media_server_movies()/_tv_shows() all have no concept
@@ -356,22 +413,27 @@ def _scan_one_collection_library(client, server_id: str, library_id: str, librar
     collection_cache the same way it already populates movie_cache/tv_cache,
     instead of only ever getting collections on first page visit.
     User-reported directly: "it did not scan jellyfins collections when i
-    scanned a group." No art-fetching here (Collections' own poster/logo come
-    from TMDb/Fanart via the Simposter/Kometa Creator editors, not from the
-    source server itself, unlike movies/TV -- see Quirk #128)."""
+    scanned a group." Each collection's poster is cached here too, and
+    re-downloaded when the server reports a new version (Quirk #248)."""
     if not hasattr(client, "list_collections"):
         return {"library_id": library_id, "library_name": library_name, "media_type": "collection", "item_count": 0}
     from .. import database as db
 
     items = client.list_collections(library_id)
+    _cache_collection_posters(server_id, items, library_name or library_id)
     rows = [
         {
             "rating_key": i["key"], "title": i.get("title") or "", "year": i.get("year"),
-            "added_at": i.get("addedAt"), "poster_url": i.get("poster"),
+            "added_at": i.get("addedAt"),
+            # "" overwrites a stored URL for a collection with no poster (None keeps it).
+            "poster_url": "" if i.get("has_poster") is False else i.get("poster"),
         }
         for i in items
     ]
     counts = db.upsert_media_server_collections(server_id, library_id, rows)
+    if progress is not None:
+        progress.resize(len(items))
+        progress.finish()
     return {
         "library_id": library_id,
         "library_name": library_name,
@@ -381,7 +443,7 @@ def _scan_one_collection_library(client, server_id: str, library_id: str, librar
     }
 
 
-def _fetch_art_and_media_info_for_scan(items, media_type: str, client) -> None:
+def _fetch_art_and_media_info_for_scan(items, media_type: str, client, progress=None) -> None:
     """Concurrently fetches poster/logo/backdrop + video/audio media info for
     a just-upserted batch of Jellyfin/Emby items, mirroring the exact
     concurrent-fetch pattern movies.py's Plex scan already uses (same
@@ -390,7 +452,22 @@ def _fetch_art_and_media_info_for_scan(items, media_type: str, client) -> None:
     Poster/logo/backdrop use the same disk-cache functions the live serve
     endpoints use (no new "download this asset" logic); media info comes
     from MediaServerClient.get_item_metadata(), already built in Phase 3
-    (CLAUDE.md Quirk #59)."""
+    (CLAUDE.md Quirk #59).
+
+    This is usually the single slowest part of a Jellyfin/Emby/Silo scan (up
+    to 4 requests per item, and on a rate-limited server like Silo -- Quirk
+    #240 -- that can genuinely take minutes for a large library) -- but
+    nothing in here ever reported progress, so the shared scan-progress
+    overlay just kept showing whatever processed/total a PRIOR phase (often
+    the Plex scan that ran right before a linked-library scan, or this
+    endpoint's own coarse step counter) had left behind for the entire
+    duration. User-reported directly: a Silo scan looked "stuck" at
+    "1187/1187 (100%)" the whole time it was actually still fetching art --
+    that 1187/1187 was the just-finished Plex scan's own final numbers,
+    never touched again once the Silo linked-library phase (which only ever
+    updated the "current" text, see _update_scan_status()) took over.
+    Resets and owns processed/total for the duration of this one phase; the
+    caller's own coarse counter (if any) picks back up once this returns."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from .. import database as db
     from ..config import logger
@@ -398,7 +475,24 @@ def _fetch_art_and_media_info_for_scan(items, media_type: str, client) -> None:
         fetch_and_cache_poster, fetch_and_cache_logo, fetch_and_cache_backdrop,
         _poster_cache_url as _movie_poster_cache_url, _logo_cache_url, _art_cache_url,
         poster_changed_on_server, record_poster_version, asset_changed_on_server, record_asset_version,
+        scan_status,
     )
+
+    progress_total = len(items)
+    progress_done = 0
+
+    def _report_progress() -> None:
+        # Called once per completed future, from the single thread driving
+        # as_completed() below -- never from a worker thread -- so the plain
+        # nonlocal counter needs no lock. Best-effort, matches
+        # _update_scan_status()'s own "never allowed to fail the scan" rule.
+        nonlocal progress_done
+        progress_done += 1
+        if progress is not None:
+            try:
+                progress.advance(1, f"{progress.label} ({progress_done}/{progress_total})" if progress.label else None)
+            except Exception:
+                pass
 
     is_tv = media_type != "movie"
     if is_tv:
@@ -541,7 +635,8 @@ def _fetch_art_and_media_info_for_scan(items, media_type: str, client) -> None:
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = [executor.submit(_one, item) for item in items]
         for _ in as_completed(futures):
-            pass
+            if progress_total:
+                _report_progress()
 
     if skipped:
         logger.info("[MEDIA_SERVER_SCAN] Fetched art + media info for %d %s item(s); %d unchanged since the last scan were skipped",
@@ -602,19 +697,19 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
         # against a concurrent Plex scan the same way movies.py's own
         # api_scan_library() guards against a concurrent run of itself.
         from .movies import scan_status
-        from datetime import datetime, timezone
+        from .. import database as db, scan_progress
         if scan_status.get("state") == "running":
             raise HTTPException(409, "A scan is already in progress")
-        total_steps = 2 if media_type == "movie" else 1
-        scan_status.update({
-            "state": "running", "total": total_steps, "processed": 0,
-            "current": f"Scanning {server_label}: {display_name} ({'TV shows' if media_type == 'tv' else 'movies'})",
-            "started_at": datetime.now(timezone.utc).isoformat(), "finished_at": None, "error": None,
-        })
+        # One bar for the whole scan (Quirk #244): the library's items and, for a
+        # movie library, its collections; sized from the last scan, then corrected.
+        item_label = f"Scanning {server_label}: {display_name} ({'TV shows' if media_type == 'tv' else 'movies'})"
+        est_items = db.count_cached_items(server_id, library_id, media_type, include_collections=False)
+        est_colls = db.count_cached_items(server_id, library_id, "movie") - est_items if media_type == "movie" else 0
+        scan_progress.start(est_items + est_colls, item_label)
         try:
-            result = _scan_one_library(client, server_id, library_id, media_type, display_name)
+            result = _scan_one_library(client, server_id, library_id, media_type, display_name,
+                                       progress=scan_progress.phase(est_items, item_label))
             results = [result]
-            scan_status.update({"processed": 1})
             # Collections have no media_type of their own in this app's model
             # (Quirk #21) -- scan them alongside a movie library, same as
             # api_scan_linked_libraries() does for a Plex-anchored group. Was
@@ -622,14 +717,14 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             # scan path never wired up" gap -- user-reported directly for a
             # Plex-less (standalone) movie group specifically.
             if media_type == "movie":
-                _update_scan_status(f"Scanning {server_label}: {display_name} (collections)")
-                results.append(_scan_one_collection_library(client, server_id, library_id, display_name))
-                scan_status.update({"processed": 2})
+                coll_label = f"Scanning {server_label}: {display_name} (collections)"
+                results.append(_scan_one_collection_library(client, server_id, library_id, display_name,
+                                                            progress=scan_progress.phase(est_colls, coll_label)))
             from .. import poster_drift
             poster_drift.flush_notifications()
-            scan_status.update({"state": "done", "finished_at": datetime.now(timezone.utc).isoformat()})
+            scan_progress.finish_scan("done")
         except Exception as e:
-            scan_status.update({"state": "error", "error": str(e), "finished_at": datetime.now(timezone.utc).isoformat()})
+            scan_progress.finish_scan("error", str(e))
             raise
         return {
             "server_id": server_id,
@@ -723,6 +818,7 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
     making a real, working Jellyfin movie/TV scan look like it never ran."""
     from ..config import get_library_group_for
     from ..media_server import get_client, get_server_label
+    from .. import database as db, scan_progress
 
     scanned = []
     errors = []
@@ -742,30 +838,78 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
                 errors.append({"server_id": member_server_id, "library_id": member_library_id, "error": "server not configured or unsupported"})
                 continue
             server_label = get_server_label(member_server_id)
+            # This library's share of the scan's progress bar (Quirk #244),
+            # added to the total up front by linked_scan_budget().
+            est_items = db.count_cached_items(member_server_id, member_library_id, media_type, include_collections=False)
+            # Sized before scanning, the same way linked_scan_budget() sized them.
+            est_colls = (db.count_cached_items(member_server_id, member_library_id, "movie") - est_items
+                         if media_type == "movie" else 0)
+            item_label = f"Scanning {server_label}: {member_library_name} ({'TV shows' if media_type == 'tv' else 'movies'})"
+            item_phase = scan_progress.phase(est_items, item_label)
             try:
-                _update_scan_status(f"Scanning {server_label}: {member_library_name} ({'TV shows' if media_type == 'tv' else 'movies'})")
-                result = _scan_one_library(client, member_server_id, member_library_id, media_type, member_library_name)
+                result = _scan_one_library(client, member_server_id, member_library_id, media_type, member_library_name,
+                                           progress=item_phase)
                 scanned.append({"server_id": member_server_id, **result})
             except Exception as e:
                 errors.append({"server_id": member_server_id, "library_id": member_library_id, "error": str(e)})
+            item_phase.finish()
             # Collections are a movie-only Plex concept (Quirk #21) with no
             # media_type of their own in the Library Group model -- scan them
             # alongside a linked member's movie library, not as a separate
             # loop iteration. See _scan_one_collection_library()'s own
             # docstring for why this was missing entirely until now.
             if media_type == "movie":
+                coll_phase = scan_progress.phase(est_colls, f"Scanning {server_label}: {member_library_name} (collections)")
                 try:
-                    _update_scan_status(f"Scanning {server_label}: {member_library_name} (collections)")
-                    coll_result = _scan_one_collection_library(client, member_server_id, member_library_id, member_library_name)
+                    coll_result = _scan_one_collection_library(client, member_server_id, member_library_id,
+                                                               member_library_name, progress=coll_phase)
                     scanned.append({"server_id": member_server_id, **coll_result})
                 except Exception as e:
                     errors.append({"server_id": member_server_id, "library_id": member_library_id, "media_type": "collection", "error": str(e)})
+                coll_phase.finish()
         # A Plex library_id only ever belongs to one media type's groups (movie
         # libraries and TV libraries are tracked in separate lists) -- once a
         # match is found, the other media_type has nothing left to check.
         break
 
     return {"scanned": scanned, "errors": errors}
+
+
+def _linked_members(library_id: Optional[str]) -> list:
+    """[(plex library id, media type, member)] for every non-Plex member linked
+    to a Plex library (all of them, or one `library_id`), in the order
+    scan_all_linked_plex_libraries() scans them."""
+    from .. import database as db
+    from ..config import get_library_group_for
+    groups = (db.get_ui_settings() or {}).get("libraryGroups") or []
+    plex_ids = []
+    for group in groups:
+        for member in group.get("members") or []:
+            if member.get("serverId") == "plex-1" and member.get("libraryId"):
+                lid = str(member["libraryId"])
+                if (library_id is None or lid == str(library_id)) and lid not in plex_ids:
+                    plex_ids.append(lid)
+    out = []
+    for lid in plex_ids:
+        for media_type in ("movie", "tv"):
+            group = get_library_group_for("plex-1", lid, media_type)
+            members = (group or {}).get("members") or []
+            if len(members) <= 1:
+                continue
+            for m in members:
+                if m.get("serverId") == "plex-1" and str(m.get("libraryId")) == lid:
+                    continue
+                out.append((lid, media_type, m))
+            break
+    return out
+
+
+def linked_scan_budget(library_id: Optional[str] = None) -> int:
+    """Progress units for the linked libraries a Plex scan also scans: each
+    one's item count from the last scan (scan_progress, Quirk #244)."""
+    from .. import database as db
+    return sum(db.count_cached_items(m.get("serverId"), m.get("libraryId"), media_type)
+               for _lid, media_type, m in _linked_members(library_id))
 
 
 def scan_all_linked_plex_libraries(library_id: Optional[str] = None) -> dict:

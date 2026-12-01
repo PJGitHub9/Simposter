@@ -168,6 +168,24 @@ class PlexClient(MediaServerClient):
         r = plex_session.post(url, headers=headers, data=image_bytes, timeout=20)
         r.raise_for_status()
 
+        # One readable line per upload, like JellyfinClient's. Overlay Refresh,
+        # Media Mirror and linked-server syncs upload through here and wrote no
+        # log line for Plex at all, so their Plex sends were invisible.
+        title = None
+        try:
+            from .. import database as db
+            title, year = db.get_title_for_rating_key(str(item_id))
+            if title and year:
+                title = f"{title} ({year})"
+        except Exception:
+            pass
+        from .registry import get_server_label
+        logger.info(
+            "[PLEX] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s)",
+            image_type.value.replace("_", " "), get_server_label(self.server_id),
+            title or "untitled item", len(image_bytes) / 1048576, item_id, r.status_code,
+        )
+
         _record_art_sent(self.server_id, item_id, image_type, image_bytes)
 
     def download_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
@@ -227,11 +245,13 @@ class PlexClient(MediaServerClient):
                                   media_type: str, library_id: Optional[str] = None) -> Optional[str]:
         try:
             if media_type == "movie" and tmdb_id:
-                guid_target = f"tmdb://{tmdb_id}"
+                guid_targets = {f"tmdb://{tmdb_id}"}
                 item_tag = "Video"
                 section_type = "movie"
-            elif media_type == "tv" and tvdb_id:
-                guid_target = f"tvdb://{tvdb_id}"
+            elif media_type == "tv" and (tvdb_id or tmdb_id):
+                # TVDB or TMDb: Plex stops using TheTVDB on Dec 3, 2026, so
+                # shows it matches after that may have no tvdb:// id.
+                guid_targets = {f"{k}://{v}" for k, v in (("tvdb", tvdb_id), ("tmdb", tmdb_id)) if v}
                 item_tag = "Directory"
                 section_type = "show"
             else:
@@ -258,7 +278,7 @@ class PlexClient(MediaServerClient):
                 for el in root.findall(f".//{item_tag}"):
                     rating_key = el.get("ratingKey")
                     for guid in el.findall("Guid"):
-                        if guid.get("id", "") == guid_target:
+                        if guid.get("id", "") in guid_targets:
                             return rating_key
             return None
         except Exception as e:

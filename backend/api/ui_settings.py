@@ -55,8 +55,7 @@ def _mask_media_server_secrets(data: dict) -> dict:
         return data
     masked = dict(data)
     masked["mediaServers"] = [
-        {**s, "token": SECRET_MASK} if isinstance(s, dict) and s.get("token") else
-        ({**s, "apiKey": SECRET_MASK} if isinstance(s, dict) and s.get("apiKey") else s)
+        {**s, **{f: SECRET_MASK for f in ("token", "apiKey", "pin") if s.get(f)}} if isinstance(s, dict) else s
         for s in servers
     ]
     return masked
@@ -77,6 +76,8 @@ def _restore_unchanged_media_server_secrets(incoming: dict, current: dict) -> di
             entry["token"] = existing.get("token", "") if same else ""
         if entry.get("apiKey") == SECRET_MASK:
             entry["apiKey"] = existing.get("apiKey", "") if same else ""
+        if entry.get("pin") == SECRET_MASK:
+            entry["pin"] = existing.get("pin", "") if same else ""
     return incoming
 
 
@@ -404,7 +405,7 @@ def _read_settings(include_env: bool = True) -> UISettings:
         # Merge with defaults so newly added fields are included
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False)
         merged = {**defaults, **data}
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {**defaults.get(nested_key, {}), **data.get(nested_key, {})}
 
         # ENV variables are now copied to DB on container startup instead of runtime overrides
@@ -459,6 +460,10 @@ def api_ping():
 
 @router.post("/ui-settings")
 def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bool = False):
+    # Silo rating keys carry no server part (CLAUDE.md Quirk #240), so only one
+    # Silo server can be configured.
+    if sum(1 for s in (payload.mediaServers or []) if getattr(s, "type", None) == "silo") > 1:
+        raise HTTPException(400, "Only one Silo server can be added")
     try:
         # Merge defaults + current + incoming payload to avoid losing fields
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False, exclude_unset=False)
@@ -493,7 +498,7 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         # older client, or a page loaded before one was added) keeps the stored one.
         if "arrInstances" not in payload.model_fields_set:
             merged["arrInstances"] = current.get("arrInstances") or []
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {
                 **defaults.get(nested_key, {}),
                 **current.get(nested_key, {}),
@@ -506,6 +511,15 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             merged["posterApi"] = current.get("posterApi") or defaults.get("posterApi")
         if "maintainerr" not in payload.model_fields_set:
             merged["maintainerr"] = current.get("maintainerr") or defaults.get("maintainerr")
+        if "mediux" not in payload.model_fields_set:
+            merged["mediux"] = current.get("mediux") or defaults.get("mediux")
+        else:
+            # A client from before creator ranking (Quirk #250) sends only apiKey; the
+            # model fills the other fields with defaults, which mustn't wipe them.
+            _mdx_set = getattr(payload.mediux, "model_fields_set", set())
+            for _f in ("creatorRanking", "retryUnranked", "retryUnrankedDays"):
+                if _f not in _mdx_set and _f in (current.get("mediux") or {}):
+                    merged["mediux"][_f] = current["mediux"][_f]
 
         # mediaServers/libraryGroups are top-level LIST fields, unlike the dict-shaped
         # keys above -- {**current, **incoming} means `incoming`'s value wins outright

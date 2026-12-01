@@ -17,12 +17,13 @@ export type LibraryMapping = {
 
 export type MediaServerEntry = {
   id: string
-  type: 'plex' | 'jellyfin' | 'emby'
+  type: 'plex' | 'jellyfin' | 'emby' | 'silo'
   name?: string    // user-supplied display label, e.g. "jellyfin-main" -- falls back to
                     // a generic type label everywhere it's shown when unset/blank
   url: string
   token?: string   // Plex
-  apiKey?: string  // Jellyfin/Emby
+  apiKey?: string  // Jellyfin/Emby/Silo
+  pin?: string     // Silo: PIN of the main profile, if it has one
   enabled: boolean
 }
 
@@ -149,6 +150,13 @@ export type WeTrakrSettings = { clientId: string }
 export type SimklSettings = { clientId: string }
 export type FloppySettings = { url: string; token: string }
 export type MaintainerrSettings = { url: string; apiKey: string }
+export type MediuxSettings = {
+  apiKey: string
+  // Creator ranking (Quirk #250): up to 5 usernames, best first.
+  creatorRanking: string[]
+  retryUnranked: boolean
+  retryUnrankedDays: number
+}
 
 export type FanartSettings = {
   apiKey: string
@@ -167,6 +175,7 @@ export type PerformanceSettings = {
   tvdbRateLimit: number
   memoryLimit: number
   useOverlayCache: boolean
+  trustedProxies: string
 }
 
 export type SchedulerSettings = {
@@ -243,6 +252,7 @@ export type UISettings = {
   simkl?: Partial<SimklSettings>
   floppy?: Partial<FloppySettings>
   maintainerr?: Partial<MaintainerrSettings>
+  mediux?: Partial<MediuxSettings>
   imageQuality?: ImageQualitySettings
   performance?: PerformanceSettings
   apiOrder?: string[]
@@ -307,6 +317,7 @@ function clearKeysWithChangedAddress() {
     const next = { ...s }
     if (next.token === SECRET_MASK) next.token = ''
     if (next.apiKey === SECRET_MASK) next.apiKey = ''
+    if (next.pin === SECRET_MASK) next.pin = ''
     return next
   })
   arrInstances.value = arrInstances.value.map(i =>
@@ -333,9 +344,13 @@ const wetrakr = ref<WeTrakrSettings>({ clientId: '' })
 const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
+const mediux = ref<MediuxSettings>({ apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
-const performance = ref<PerformanceSettings>({ concurrentRenders: 2, tmdbRateLimit: 40, tvdbRateLimit: 20, memoryLimit: 2048, useOverlayCache: true })
-const apiOrder = ref<string[]>(['tmdb', 'fanart', 'tvdb'])
+// trustedProxies default mirrors backend/database.py's init_database() seed (every
+// private/local IP range) -- the real persisted default for every install comes from
+// that one-time DB seed, this is only the in-memory value before settings.load() resolves.
+const performance = ref<PerformanceSettings>({ concurrentRenders: 2, tmdbRateLimit: 40, tvdbRateLimit: 20, memoryLimit: 2048, useOverlayCache: true, trustedProxies: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128' })
+const apiOrder = ref<string[]>(['tmdb', 'tvdb', 'fanart', 'mediux'])
 export const DEFAULT_CLEANUP_CATEGORIES = [
   'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
   'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
@@ -469,6 +484,12 @@ async function doLoadSettings() {
     simkl.value = { clientId: data.simkl?.clientId ?? '' }
     floppy.value = { url: data.floppy?.url ?? '', token: data.floppy?.token ?? '' }
     maintainerr.value = { url: data.maintainerr?.url ?? '', apiKey: data.maintainerr?.apiKey ?? '' }
+    mediux.value = {
+      apiKey: data.mediux?.apiKey ?? '',
+      creatorRanking: Array.isArray(data.mediux?.creatorRanking) ? data.mediux!.creatorRanking!.map(String) : [],
+      retryUnranked: !!data.mediux?.retryUnranked,
+      retryUnrankedDays: Number(data.mediux?.retryUnrankedDays ?? 90) || 90,
+    }
     imageQuality.value = {
       outputFormat: data.imageQuality?.outputFormat ?? 'jpg',
       jpgQuality: data.imageQuality?.jpgQuality ?? 95,
@@ -480,9 +501,10 @@ async function doLoadSettings() {
       tmdbRateLimit: data.performance?.tmdbRateLimit ?? 40,
       tvdbRateLimit: data.performance?.tvdbRateLimit ?? 20,
       memoryLimit: data.performance?.memoryLimit ?? 2048,
-      useOverlayCache: data.performance?.useOverlayCache ?? true
+      useOverlayCache: data.performance?.useOverlayCache ?? true,
+      trustedProxies: data.performance?.trustedProxies ?? '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128'
     }
-    apiOrder.value = data.apiOrder ?? ['tmdb', 'fanart', 'tvdb']
+    apiOrder.value = data.apiOrder ?? ['tmdb', 'tvdb', 'fanart', 'mediux']
     scheduler.value = {
       enabled: data.scheduler?.enabled ?? false,
       cronExpression: data.scheduler?.cronExpression ?? '0 1 * * *',
@@ -581,6 +603,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       simkl: { ...simkl.value },
       floppy: { ...floppy.value },
       maintainerr: { ...maintainerr.value },
+      mediux: { ...mediux.value },
       imageQuality: { ...imageQuality.value },
       performance: { ...performance.value },
       apiOrder: apiOrder.value,
@@ -638,6 +661,7 @@ export function useSettingsStore() {
     simkl,
     floppy,
     maintainerr,
+    mediux,
     imageQuality,
     performance,
     apiOrder,

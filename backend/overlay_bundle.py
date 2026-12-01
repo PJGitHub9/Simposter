@@ -13,7 +13,7 @@ import json
 import re
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import database as db
 from .config import settings, logger
@@ -146,6 +146,84 @@ def _write_asset_file(file_name: str, data: bytes, overwrite: bool) -> str:
     return f"assets/{target.name}"
 
 
+def restore_assets(assets: list, replace: bool = False) -> Dict[str, int]:
+    """Save bundle assets into config/assets and the overlay_assets table.
+    Without replace, an asset whose id exists (with its file) is reused.
+    Returns counts: saved, reused, missing (no file data in the bundle)."""
+    counts = {"saved": 0, "reused": 0, "missing": 0}
+    for a in assets or []:
+        if not isinstance(a, dict) or not a.get("id"):
+            continue
+        aid = str(a["id"])
+        if not replace:
+            existing = db.get_overlay_asset(aid)
+            if existing and _asset_file(existing):
+                counts["reused"] += 1
+                continue
+        raw = a.get("data")
+        if not raw:
+            logger.warning("[OVERLAY_BUNDLE] Asset %s has no file data; skipped", aid)
+            counts["missing"] += 1
+            continue
+        try:
+            data = base64.b64decode(raw)
+        except Exception:
+            logger.warning("[OVERLAY_BUNDLE] Asset %s has invalid file data; skipped", aid)
+            counts["missing"] += 1
+            continue
+        rel = _write_asset_file(_safe_file_name(a.get("file_name") or a.get("name") or aid, a.get("file_type")), data, overwrite=replace)
+        db.save_overlay_asset(
+            aid,
+            a.get("name") or Path(rel).stem,
+            rel,
+            (a.get("file_type") or Path(rel).suffix.lstrip(".")),
+            a.get("width"),
+            a.get("height"),
+        )
+        counts["saved"] += 1
+    return counts
+
+
+def _same_layers(existing: Dict[str, Any], c: Dict[str, Any]) -> bool:
+    return (json.dumps(existing.get("elements") or [], sort_keys=True) == json.dumps(c.get("elements") or [], sort_keys=True)
+            and json.dumps(existing.get("conditions") or [], sort_keys=True) == json.dumps(c.get("conditions") or [], sort_keys=True))
+
+
+def restore_config(c: Dict[str, Any], mode: str = "copy", copy_suffix: str = "") -> Tuple[str, str]:
+    """Save one bundle overlay config. Returns (final_id, outcome).
+
+    outcome "imported": the id was new. "reused": an overlay with that id and
+    the same layers/conditions already exists (nothing written). With
+    mode="copy", a different overlay with that id is kept and this one is saved
+    under a new id ("copied", copy_suffix appended to its name). mode="replace"
+    overwrites the overlay with that id ("replaced")."""
+    cid = str(c["id"])
+    elements = c.get("elements") or []
+    name = c.get("name") or cid
+    new_id, outcome = cid, "imported"
+    existing = db.get_overlay_config(cid)
+    if existing:
+        if mode != "replace" and _same_layers(existing, c):
+            return cid, "reused"
+        if mode == "replace":
+            outcome = "replaced"
+        else:
+            name = f"{name}{copy_suffix}"
+            if copy_suffix:
+                # The same file imported again: reuse the copy made last time.
+                for other in db.get_all_overlay_configs():
+                    if other.get("name") == name and _same_layers(other, c):
+                        return str(other["id"]), "reused"
+            new_id, outcome = f"overlay-{uuid.uuid4().hex[:12]}", "copied"
+    notes = c.get("notes") if isinstance(c.get("notes"), str) else None
+    if mode == "replace" and notes is None:
+        notes = ""  # replacing takes their version, credits included
+    db.save_overlay_config(new_id, name, elements, c.get("streaming_region") or "US",
+                           conditions=c.get("conditions") if isinstance(c.get("conditions"), list) else [],
+                           notes=notes)
+    return new_id, outcome
+
+
 def restore_bundle(bundle: Optional[Dict[str, Any]], replace: bool = False) -> Dict[str, str]:
     """
     Recreate overlay configs and assets from a bundle.
@@ -169,50 +247,14 @@ def restore_bundle(bundle: Optional[Dict[str, Any]], replace: bool = False) -> D
             conn.execute("DELETE FROM overlay_configs")
             conn.execute("DELETE FROM overlay_assets")
 
-    for a in assets:
-        if not isinstance(a, dict) or not a.get("id"):
-            continue
-        aid = str(a["id"])
-        if not replace:
-            existing = db.get_overlay_asset(aid)
-            if existing and _asset_file(existing):
-                continue
-        raw = a.get("data")
-        if not raw:
-            logger.warning("[OVERLAY_BUNDLE] Asset %s has no file data; skipped", aid)
-            continue
-        try:
-            data = base64.b64decode(raw)
-        except Exception:
-            logger.warning("[OVERLAY_BUNDLE] Asset %s has invalid file data; skipped", aid)
-            continue
-        rel = _write_asset_file(_safe_file_name(a.get("file_name") or a.get("name") or aid, a.get("file_type")), data, overwrite=replace)
-        db.save_overlay_asset(
-            aid,
-            a.get("name") or Path(rel).stem,
-            rel,
-            (a.get("file_type") or Path(rel).suffix.lstrip(".")),
-            a.get("width"),
-            a.get("height"),
-        )
+    restore_assets(assets, replace=replace)
 
     for c in configs:
         if not isinstance(c, dict) or not c.get("id"):
             continue
-        cid = str(c["id"])
-        elements = c.get("elements") or []
-        new_id = cid
-        if not replace:
-            existing = db.get_overlay_config(cid)
-            if existing:
-                if (json.dumps(existing.get("elements") or [], sort_keys=True) == json.dumps(elements, sort_keys=True)
-                        and json.dumps(existing.get("conditions") or [], sort_keys=True) == json.dumps(c.get("conditions") or [], sort_keys=True)):
-                    continue
-                new_id = f"overlay-{uuid.uuid4().hex[:12]}"
-                remap[cid] = new_id
-        db.save_overlay_config(new_id, c.get("name") or new_id, elements, c.get("streaming_region") or "US",
-                               conditions=c.get("conditions") if isinstance(c.get("conditions"), list) else [],
-                               notes=c.get("notes") if isinstance(c.get("notes"), str) else None)
+        new_id, _outcome = restore_config(c, mode="replace" if replace else "copy")
+        if new_id != str(c["id"]):
+            remap[str(c["id"])] = new_id
 
     logger.info(
         "[OVERLAY_BUNDLE] Restored %d overlay config(s), %d asset(s)%s",

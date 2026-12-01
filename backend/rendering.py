@@ -39,6 +39,19 @@ def fetch_logo_for_upload(url: str) -> "tuple[bytes, str]":
     return buf.getvalue(), "image/png"
 
 
+class _BytesResponse:
+    """Stands in for a requests response when the bytes came from disk."""
+
+    def __init__(self, content: bytes):
+        self.content = content
+        self.headers: dict = {}
+
+
+def _mediux_auth_headers(url: str) -> dict:
+    from . import mediux_client
+    return mediux_client.auth_headers_for(url)
+
+
 def _download_image(url: str) -> Image.Image:
     """
     Fetch an image from a URL and return a PIL Image (RGBA).
@@ -67,14 +80,26 @@ def _download_image(url: str) -> Image.Image:
                 _IMAGE_BYTE_CACHE.pop(url, None)
             raw = None  # fall through to re-download
 
+    # Kometa Creator textures/logos are also kept on disk (kometa_assets.py),
+    # so a restart doesn't download them again.
+    from . import kometa_assets
+    is_kometa_asset = kometa_assets.is_kometa_asset_url(url)
+    disk_raw = kometa_assets.read_image(url) if is_kometa_asset else None
+    if disk_raw is None:
+        # Posters imported through Tools -> Poster Import are kept on disk too.
+        from . import custom_posters
+        disk_raw = custom_posters.read_cached(url)
+
     # Retry with backoff on timeouts and connection errors. Connection errors
     # include "Temporary failure in name resolution", which a container's DNS
     # resolver returns now and then during a busy batch.
-    max_retries = 3
+    max_retries = 0 if disk_raw is not None else 3
+    resp = _BytesResponse(disk_raw) if disk_raw is not None else None
     for attempt in range(max_retries):
         try:
             # Increase timeout from 20s to 60s for slow connections
-            resp = safe_get(url, timeout=60, headers=EXTERNAL_IMAGE_FETCH_HEADERS)
+            resp = safe_get(url, timeout=60, headers=EXTERNAL_IMAGE_FETCH_HEADERS,
+                            headers_for=_mediux_auth_headers)
             resp.raise_for_status()
             break
         except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
@@ -85,11 +110,22 @@ def _download_image(url: str) -> Image.Image:
                 import time
                 time.sleep(wait_time)
             else:
+                stale = kometa_assets.read_image(url, allow_stale=True) if is_kometa_asset else None
+                if stale is not None:
+                    resp = _BytesResponse(stale)
+                    break
                 logger.warning("Failed to download image after %d attempts: %s (%s)", max_retries, url, e)
                 raise ValueError(f"Failed to download image after {max_retries} attempts: {url}") from e
         except Exception as e:
+            stale = kometa_assets.read_image(url, allow_stale=True) if is_kometa_asset else None
+            if stale is not None:
+                logger.debug("Using the cached copy of %s after a failed download: %s", url, e)
+                resp = _BytesResponse(stale)
+                break
             logger.exception("Failed to download image: %s", url)
             raise ValueError(f"Failed to download image: {url}") from e
+    if is_kometa_asset and not isinstance(resp, _BytesResponse) and resp is not None:
+        kometa_assets.write_image(url, resp.content)
 
     # Store in cache (evict LRU if over limit)
     with _IMAGE_BYTE_CACHE_LOCK:
@@ -245,6 +281,11 @@ def render_poster_image(
     """
     if options is None:
         options = {}
+    # "No Logo" means no logo, whatever logo_url a caller passes. /api/preview
+    # always did this; /api/plex/send and the other render paths didn't, so a
+    # season whose preset says No Logo got the series logo when sent (Quirk #242).
+    if str(options.get("logo_mode") or "").lower() == "none":
+        logo_url = None
 
     if template_id == "kometa":
         # Collections have no photo background source (no TMDb/Fanart art for a
@@ -330,6 +371,9 @@ def render_with_overlay_cache(
 
     from .templates.universal import _resize_cover, _hex_to_rgb, _solid_color_logo, _render_text_overlay, _add_grain
     from PIL import ImageOps
+
+    if str((render_options or {}).get("logo_mode") or "").lower() == "none":
+        logo_url = None
 
     # Keyed by preset AND the effect settings + canvas (backend/overlay_cache.py),
     # so a season config or a square canvas never reuses another variant's layer.

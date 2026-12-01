@@ -133,7 +133,7 @@ Every layer, and every overlay as a whole, can have rules. All of a layer's rule
 | **Ratings** | Audience rating (0–10) and critic rating (0–10), from your media server or MDBList ([Ratings](#ratings)). MDBList score, IMDb, Rotten Tomatoes (critics and audience), Metacritic, TMDb, Trakt, Letterboxd need an [MDBList key](#mdblist-ratings-and-lists). |
 | **Lists** | On a list from MDBList, WeTrakr, SIMKL or Floppy (see [Lists from other services](#lists-from-wetrakr-simkl-and-floppy)) |
 | **Dates** | Today's date, date added, days since added, release date, days since release |
-| **Item** | Label (Plex only), movie or show, year, show status (TV), TMDb ID, TVDB ID, title, studio, streaming platform, content rating, network (TV), streaming service |
+| **Item** | Label (Plex only), movie or show, media server, year, show status (TV), TMDb ID, TVDB ID, title, studio, streaming platform, content rating, network (TV), streaming service |
 
 Operators depend on the field:
 
@@ -149,6 +149,7 @@ Notes on some fields:
 - **Days since added** and **Date added** come from the date your last library scan recorded. Use "is at most 7" for a "NEW" badge.
 - **Release date** and **Days since release** come from TMDb (movie release date, or a show's first air date), stored for 30 days. Days since release is below 0 before release.
 - **Show status** is continuing, ended, canceled or upcoming, from TMDb. TV shows only.
+- **Media server** is the server the poster is being sent to: pick a server by name, or any server of a type (any Plex, any Jellyfin, any Emby, any Silo). Use it to leave badges off on a server that draws its own (Silo shows quality badges on its cards): "Media server is none of Any Silo server" on the badge layers. When a poster goes to several servers in one send (Batch Edit, webhooks, the editor's send picker, Media Mirror), Simposter draws it once per different result, so Plex and Jellyfin share one render and Silo gets its own. Overlays without this rule are drawn once, as before. In the preview, **Sending to** picks the server to preview for.
 - **Content rating** is the certification in a country, from TMDb (PG-13 or R in the US, 12A or 15 in GB, TV-MA for US shows). Set the country under the rule (US by default). Plex's spelling with a country prefix (`gb/12A`) matches too.
 - **Network** is a TV show's network from TMDb (HBO, Netflix, AMC; a show can have several).
 - **Streaming service** is a subscription service the title is on in a country, from TMDb's watch providers (rent/buy doesn't count). Use the service's name or TMDb's provider id (Netflix is 8); set the country under the rule.
@@ -386,6 +387,8 @@ Overlay Refresh keeps overlay-only posters up to date from the clean copy. If a 
 Some tools rewrite their Kometa overlay files every day (UMTK and TSSK update their item lists). **📐 Overlays → Advanced → Live Kometa files** (beta) keeps an overlay in step with such a file:
 
 - **File path on the Simposter server**: the `.yml` file. **Browse…** lists the folders on the Simposter server so you can pick it. In Docker, mount the folder with the file into the Simposter container (for example `- /mnt/user/appdata/kometa/config:/kometa/config:ro`) and use the path inside the container.
+- **Or a link**: a file someone shares, such as a GitHub file (`https://github.com/…/overlays.yml`; the page link is turned into the raw file) or Kometa's `git: Path/To/File` shorthand (Kometa's Community-Configs repo, as in a Kometa config). `repo:` needs your Kometa `custom_repo`, so paste the full link instead. Each check asks GitHub whether the file changed, so an unchanged file isn't downloaded again. Images the file names by path are looked for relative to the link.
+- **Ask before applying changes**: a change is shown as **Changes waiting** and only imported when you press **Apply changes**. Recommended for a link someone else edits, since their changes would otherwise reach your posters at the next check.
 - **Overlay name** (optional), **Library type** (Movies / TV shows / Movies and TV shows), and **Check the file** (every hour to once a day).
 - **When it changes, re-render posters whose overlay now looks different**: runs Overlay Refresh for every library of that type after the file changes.
 
@@ -396,6 +399,13 @@ Rules you add to the whole overlay ("Show overlay when") are kept when the file 
 ---
 
 ## Sharing overlays
+
+To give an overlay to another Simposter user, use the **share** button on it in Overlays (or tick several and use **Share selected**). You get:
+
+- a **.yml** file when nothing else is needed. It's plain text, so it can also be opened in a text editor or pasted into a post;
+- a **.zip** when the overlay uses images you uploaded or fonts Simposter can't download by itself: `overlay.yml`, the images and the fonts.
+
+Linked images (image links, simposter-assets badges) stay links. The other install uses **Import overlay** (next to Import Kometa) and picks the file or pastes the YAML. Nothing of theirs is overwritten: an overlay they already have with the same layers is reused, and a different overlay with the same id is saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (presets using it pick up the new version). Fonts with a name they already have are kept. The imported overlay still has to be ticked in a preset (poster editor → Extras → Overlays) to be drawn.
 
 To give someone a preset with its overlays, use the **share** button on the preset in Template Manager (or **Share selected** for several). Tick **Include overlays** and download:
 

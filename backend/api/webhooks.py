@@ -26,6 +26,7 @@ import threading
 from ..config import logger, settings, plex_headers, plex_session, load_presets, load_render_cache, plex_remove_label, plex_add_label, get_label_to_add
 from ..schemas import MovieBatchRequest, TVShowBatchRequest, Movie
 from .. import database as db
+from .. import retry_queue
 from .. import cache
 from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
@@ -413,9 +414,11 @@ def find_plex_movie_by_tmdb_id(tmdb_id: int, library_id: Optional[str] = None) -
         return None
 
 
-def find_plex_show_by_tvdb_id(tvdb_id: int, library_id: Optional[str] = None) -> Optional[tuple]:
+def find_plex_show_by_tvdb_id(tvdb_id: int, library_id: Optional[str] = None, tmdb_id: Optional[int] = None) -> Optional[tuple]:
     """
-    Find a Plex TV show's rating_key by its TVDb ID.
+    Find a Plex TV show's rating_key by its TVDb ID, or by the show's TMDb ID
+    (given, or looked up from the TVDB id). Plex stops using TheTVDB on
+    December 3, 2026, so shows it matches after that may have no tvdb:// id.
 
     Args:
         tvdb_id: The TVDb ID to search for
@@ -424,6 +427,15 @@ def find_plex_show_by_tvdb_id(tvdb_id: int, library_id: Optional[str] = None) ->
     Returns:
         Tuple of (rating_key, library_id) if found, None otherwise
     """
+    if not tmdb_id:
+        try:
+            from ..tmdb_client import find_tmdb_tv_id_by_tvdb
+            tmdb_id = find_tmdb_tv_id_by_tvdb(tvdb_id)
+        except Exception:
+            tmdb_id = None
+    wanted = {f"tvdb://{tvdb_id}"}
+    if tmdb_id:
+        wanted.add(f"tmdb://{tmdb_id}")
     try:
         # Get Plex library to search
         if library_id:
@@ -454,8 +466,8 @@ def find_plex_show_by_tvdb_id(tvdb_id: int, library_id: Optional[str] = None) ->
                 # fix/comment in find_plex_movie_by_tmdb_id() above.
                 for guid in video.findall("Guid"):
                     guid_id = guid.get("id", "")
-                    if guid_id == f"tvdb://{tvdb_id}":
-                        logger.info("[WEBHOOK] Found TV show rating_key=%s [%s] in library=%s for TVDb ID %s", rating_key, video.get("title", "?"), lib_key, tvdb_id)
+                    if guid_id in wanted:
+                        logger.info("[WEBHOOK] Found TV show rating_key=%s [%s] in library=%s for TVDb ID %s (matched %s)", rating_key, video.get("title", "?"), lib_key, tvdb_id, guid_id)
                         return (rating_key, lib_key)
 
         logger.warning(f"[WEBHOOK] Could not find Plex TV show with TVDb ID {tvdb_id}")
@@ -1089,11 +1101,15 @@ def _deliver_pending_posters(client, entry: Dict[str, Any], series_item_id: str)
         if db.poster_already_sent(server_id, item_id):
             delivered.append((season_index, item_id, None))
             continue
-        client.upload_image(item_id, ImageType.POSTER, image_bytes, "image/jpeg")
+        ct = "image/png" if image_bytes[1:4] == b"PNG" else "image/jpeg"
+        client.upload_image(item_id, ImageType.POSTER, image_bytes, ct)
         try:
-            _cache_poster_after_upload(item_id, image_bytes, "image/jpeg", is_tv=is_tv)
+            _cache_poster_after_upload(item_id, image_bytes, ct, is_tv=is_tv)
         except Exception:
             pass
+        from ..overlay_refresh import track_synced_copy
+        track_synced_copy("plex-1", None, season_index, server_id, item_id, tmdb_id=entry["tmdb_id"],
+                          media_type=entry["media_type"], library_id=entry.get("member_library_id"))
         history_title = entry["title"]
         if season_index is not None:
             history_title = f"{history_title} - {season_title or ('Specials' if season_index == 0 else f'Season {season_index}')}"
@@ -1171,7 +1187,7 @@ def _run_pending_sync(key: tuple) -> None:
                     entry["server_id"], entry["title"], get_server_label(entry["server_id"]))
 
 
-def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title_hint: str = "?", library_id: Optional[str] = None, season_index: Optional[int] = None, tvdb_id: Optional[int] = None, template_id: Optional[str] = None, preset_id: Optional[str] = None, year: Optional[int] = None, season_title: Optional[str] = None, image_bytes: Optional[bytes] = None, report: Optional[Dict[str, List[str]]] = None, history_action: str = "sent_to_media_server") -> List[str]:
+def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title_hint: str = "?", library_id: Optional[str] = None, season_index: Optional[int] = None, tvdb_id: Optional[int] = None, template_id: Optional[str] = None, preset_id: Optional[str] = None, year: Optional[int] = None, season_title: Optional[str] = None, image_bytes: Optional[bytes] = None, report: Optional[Dict[str, List[str]]] = None, history_action: str = "sent_to_media_server", source_rating_key: Optional[str] = None) -> List[str]:
     """Phase 6 (webhooks) -- after a webhook-triggered Plex render+send
     succeeds, check whether the same title also exists on any OTHER server
     that's actually linked to this Plex library via a Library Group
@@ -1292,6 +1308,13 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
                 item_id = None
                 if series_item_id:
                     item_id = series_item_id if season_index is None else client.find_season_by_index(series_item_id, season_index)
+                send_bytes, send_type = image_bytes, "image/jpeg"
+                # "Media server" overlay rule: render for this server when it differs from Plex's.
+                from ..overlay_refresh import render_for_server
+                alt = render_for_server("plex-1", source_rating_key, season_index, client.server_id,
+                                        tmdb_id=tmdb_id, media_type=find_media_type)
+                if alt:
+                    send_bytes, send_type = alt
                 if not item_id:
                     # Usually the server hasn't imported the file yet (an upgrade
                     # often gets a new item id there). A follow-up looks again a
@@ -1303,18 +1326,22 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
                         report.setdefault("pending", []).append(get_server_label(client.server_id))
                     _queue_pending_sync(client.server_id, allowed_servers.get(client.server_id), str(library_id), find_media_type,
                                         tmdb_id, tvdb_id, title_hint, year, template_id, preset_id, history_action,
-                                        season_index, season_title, image_bytes)
+                                        season_index, season_title, send_bytes)
                     continue
-                client.upload_image(item_id, ImageType.POSTER, image_bytes, "image/jpeg")
+                client.upload_image(item_id, ImageType.POSTER, send_bytes, send_type)
                 logger.info("[WEBHOOK_SYNC:%s] Synced poster for tmdb_id=%s [%s]%s -> item_id=%s", client.server_id, tmdb_id, title_hint,
                             f" season {season_index}" if season_index is not None else "", item_id)
+                from ..overlay_refresh import track_synced_copy
+                track_synced_copy("plex-1", source_rating_key, season_index, client.server_id, item_id,
+                                  tmdb_id=tmdb_id, media_type=find_media_type,
+                                  library_id=allowed_servers.get(client.server_id))
                 # Keep the local disk cache/DB row in sync too, so the merged
                 # grid (Quirk #65/#67) reflects this without needing a rescan --
                 # mirrors media_server_send.py's identical post-upload pattern.
                 try:
                     # TV shows/seasons use the TV poster cache (see _cache_poster_after_upload)
                     from .media_server_send import _cache_poster_after_upload
-                    _cache_poster_after_upload(item_id, image_bytes, "image/jpeg", is_tv=(media_type == "tv-show"))
+                    _cache_poster_after_upload(item_id, send_bytes, send_type, is_tv=(media_type == "tv-show"))
                 except Exception as cache_err:
                     logger.debug("[WEBHOOK_SYNC:%s] Failed to update local cache for item_id=%s: %s", client.server_id, item_id, cache_err)
                 try:
@@ -1331,7 +1358,7 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
                         preset_id=preset_id,
                         action=history_action,
                         source="webhook",
-                        poster_data=image_bytes,
+                        poster_data=send_bytes,
                         server_id=client.server_id,
                     )
                 except Exception as history_err:
@@ -1450,7 +1477,7 @@ def process_webhook_poster_generation(
                             _sync_poster_to_other_servers(
                                 _tmdb, "tv-show" if is_tv else "movie", title_hint, library_id=library_id,
                                 tvdb_id=_tvdb, template_id=template_id, preset_id=preset_id, year=_year,
-                                image_bytes=cached, report=_report,
+                                image_bytes=cached, report=_report, source_rating_key=str(rating_key),
                             )
                         except Exception as sync_err:
                             logger.debug("[WEBHOOK] Resend to linked servers failed for %s [%s]: %s", rating_key, title_hint, sync_err)
@@ -1632,21 +1659,10 @@ def process_webhook_poster_generation(
                 try:
                     _ui = db.get_ui_settings() or {}
                     if _ui.get("automation", {}).get("retryUntilTemplateMet", False):
-                        sub_results = result.get("results", [])
-                        needs_retry_items = [r for r in sub_results if r.get("needs_retry")]
-                        if needs_retry_items:
-                            db.add_to_retry_queue(
-                                rating_key=rating_key,
-                                media_type="tv",
-                                library_id=library_id,
-                                template_id=template_id,
-                                preset_id=preset_id,
-                                title=show_title,
-                                reason=needs_retry_items[0].get("retry_reason", "unknown"),
-                            )
-                            logger.info("[WEBHOOK] Queued TV show %s for retry", show_title)
-                        else:
-                            db.remove_from_retry_queue(rating_key)
+                        retry_queue.apply_result(
+                            result, media_type="tv", rating_key=rating_key, library_id=library_id,
+                            template_id=template_id, preset_id=preset_id, title=show_title,
+                            log_tag="[WEBHOOK]")
                 except Exception as q_err:
                     logger.debug("[WEBHOOK] TV retry queue update failed for %s [%s]: %s", rating_key, show_title, q_err)
                 # Update cache so the show appears in library view. Plex-only --
@@ -1706,6 +1722,7 @@ def process_webhook_poster_generation(
                                 template_id=template_id, preset_id=preset_id,
                                 year=_sync_info.get("year") if _sync_info else None,
                                 season_title=_r.get("season") if _r.get("season_index") is not None else None,
+                                source_rating_key=_r.get("rating_key"),
                             )
                             for _sid in _synced:
                                 if _sid not in _tv_synced_server_ids:
@@ -1793,19 +1810,10 @@ def process_webhook_poster_generation(
                 try:
                     _ui = db.get_ui_settings() or {}
                     if _ui.get("automation", {}).get("retryUntilTemplateMet", False):
-                        if result.get("needs_retry"):
-                            db.add_to_retry_queue(
-                                rating_key=rating_key,
-                                media_type="movie",
-                                library_id=library_id,
-                                template_id=template_id,
-                                preset_id=preset_id,
-                                title=movie_title,
-                                reason=result.get("retry_reason", "unknown"),
-                            )
-                            logger.info("[WEBHOOK] Queued %s for retry (reason=%s)", movie_title, result.get("retry_reason"))
-                        else:
-                            db.remove_from_retry_queue(rating_key)
+                        retry_queue.apply_result(
+                            result, media_type="movie", rating_key=rating_key, library_id=library_id,
+                            template_id=template_id, preset_id=preset_id, title=movie_title,
+                            log_tag="[WEBHOOK]")
                 except Exception as q_err:
                     logger.debug("[WEBHOOK] Retry queue update failed for %s [%s]: %s", rating_key, movie_title, q_err)
                 # Update cache so the movie appears in library view. Plex-only --
@@ -1834,7 +1842,7 @@ def process_webhook_poster_generation(
                     try:
                         _sync_cached = db.get_cached_movies()
                         _sync_info = next((m for m in _sync_cached if m.get("key") == rating_key or m.get("rating_key") == rating_key), None)
-                        _movie_synced_server_ids = _sync_poster_to_other_servers(_sync_info.get("tmdb_id") if _sync_info else None, "movie", movie_title, library_id=library_id, template_id=template_id, preset_id=preset_id, year=_sync_info.get("year") if _sync_info else None)
+                        _movie_synced_server_ids = _sync_poster_to_other_servers(_sync_info.get("tmdb_id") if _sync_info else None, "movie", movie_title, library_id=library_id, template_id=template_id, preset_id=preset_id, year=_sync_info.get("year") if _sync_info else None, source_rating_key=str(rating_key))
                     except Exception as sync_err:
                         logger.debug("[WEBHOOK] Cross-server poster sync failed for %s [%s]: %s", rating_key, movie_title, sync_err)
                 # Send Discord notification (include poster image)

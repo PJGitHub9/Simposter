@@ -89,6 +89,7 @@ const sectionsWithChanges = ref({
   mediaServersPlex: false,
   mediaServersJellyfin: false,
   mediaServersEmby: false,
+  mediaServersSilo: false,
   arrRadarr: false,
   arrSonarr: false,
   // One flag per Settings section, all computed in checkForChanges() from the
@@ -157,7 +158,7 @@ const localTmdbApiKey = ref('')
 const localTvdbApiKey = ref('')
 const localFanartApiKey = ref('')
 const apiOrderLocked = ref(true)
-const apiOrder = ref<string[]>(['tmdb', 'fanart', 'tvdb'])
+const apiOrder = ref<string[]>(['tmdb', 'tvdb', 'fanart', 'mediux'])
 const draggingSource = ref<string | null>(null)
 // Image Quality
 const localOutputFormat = ref('jpg')
@@ -170,6 +171,7 @@ const localTmdbRateLimit = ref(40)
 const localTvdbRateLimit = ref(20)
 const localMemoryLimit = ref(2048)
 const localUseOverlayCache = ref(true)
+const localTrustedProxies = ref('')
 // Scan polling itself now lives entirely in App.vue, driven by the shared
 // scan store's own visibility (see its own comment on this) -- this page
 // only ever needs to flip scan.visible.value on/off, never run its own
@@ -338,6 +340,7 @@ const loadLocalSettings = async () => {
   localTvdbRateLimit.value = settings.performance.value.tvdbRateLimit
   localMemoryLimit.value = settings.performance.value.memoryLimit
   localUseOverlayCache.value = settings.performance.value.useOverlayCache
+  localTrustedProxies.value = settings.performance.value.trustedProxies
   localSchedulerEnabled.value = settings.scheduler.value.enabled
   localSchedulerCronExpression.value = settings.scheduler.value.cronExpression
   localSchedulerLibraryIds.value = settings.scheduler.value.libraryIds || []
@@ -418,6 +421,7 @@ const captureSettingsSnapshot = () => {
     tvdbRateLimit: localTvdbRateLimit.value,
     memoryLimit: localMemoryLimit.value,
     useOverlayCache: localUseOverlayCache.value,
+    trustedProxies: localTrustedProxies.value,
     schedulerEnabled: localSchedulerEnabled.value,
     schedulerCronExpression: localSchedulerCronExpression.value,
     schedulerLibraryIds: localSchedulerLibraryIds.value,
@@ -472,6 +476,7 @@ const captureSettingsSnapshot = () => {
     simkl: JSON.parse(JSON.stringify(settings.simkl.value)),
     floppy: JSON.parse(JSON.stringify(settings.floppy.value)),
     maintainerr: JSON.parse(JSON.stringify(settings.maintainerr.value)),
+    mediux: JSON.parse(JSON.stringify(settings.mediux.value)),
     // Poster API on/off (MediaServersTab), bound to the store.
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
@@ -491,6 +496,7 @@ const captureSettingsSnapshot = () => {
   sectionsWithChanges.value.mediaServersPlex = false
   sectionsWithChanges.value.mediaServersJellyfin = false
   sectionsWithChanges.value.mediaServersEmby = false
+  sectionsWithChanges.value.mediaServersSilo = false
   sectionsWithChanges.value.arrRadarr = false
   sectionsWithChanges.value.arrSonarr = false
   for (const key of Object.keys(sectionsWithChanges.value) as Array<keyof typeof sectionsWithChanges.value>) {
@@ -535,6 +541,7 @@ const checkForChanges = () => {
     tvdbRateLimit: localTvdbRateLimit.value,
     memoryLimit: localMemoryLimit.value,
     useOverlayCache: localUseOverlayCache.value,
+    trustedProxies: localTrustedProxies.value,
     schedulerEnabled: localSchedulerEnabled.value,
     schedulerCronExpression: localSchedulerCronExpression.value,
     schedulerLibraryIds: localSchedulerLibraryIds.value,
@@ -583,6 +590,7 @@ const checkForChanges = () => {
     simkl: settings.simkl.value,
     floppy: settings.floppy.value,
     maintainerr: settings.maintainerr.value,
+    mediux: settings.mediux.value,
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
   hasUnsavedChanges.value = currentSnapshot !== initialSettingsSnapshot.value
@@ -635,6 +643,8 @@ const checkForChanges = () => {
     JSON.stringify(byType(settings.mediaServers.value, 'jellyfin')) !== JSON.stringify(byType(initialMediaServers, 'jellyfin'))
   sectionsWithChanges.value.mediaServersEmby =
     JSON.stringify(byType(settings.mediaServers.value, 'emby')) !== JSON.stringify(byType(initialMediaServers, 'emby'))
+  sectionsWithChanges.value.mediaServersSilo =
+    JSON.stringify(byType(settings.mediaServers.value, 'silo')) !== JSON.stringify(byType(initialMediaServers, 'silo'))
   const initialArr: any[] = initial.arrInstances || []
   sectionsWithChanges.value.arrRadarr =
     JSON.stringify(byType(settings.arrInstances.value, 'radarr')) !== JSON.stringify(byType(initialArr, 'radarr'))
@@ -662,12 +672,12 @@ const checkForChanges = () => {
   }
   sectionsWithChanges.value.appearance = differs(['theme', 'posterDensity', 'timezone'])
   sectionsWithChanges.value.libraryDisplay = differs(['deduplicateMovies', 'defaultSort'])
-  sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder'])
+  sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
   sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
   sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
-  sectionsWithChanges.value.rateLimits = differs(['tmdbRateLimit', 'tvdbRateLimit'])
+  sectionsWithChanges.value.rateLimits = differs(['tmdbRateLimit', 'tvdbRateLimit', 'trustedProxies'])
   sectionsWithChanges.value.automation = differs([
     'webhookAutoSend', 'webhookAutoLabels', 'labelToAdd', 'webhookAlwaysRegenerateSeason', 'webhookSecret',
     'existingContentMode', 'retryUntilTemplateMet', 'retryIntervalHours', 'retryMaxAttempts', 'reuseCachedPosterDays',
@@ -749,7 +759,8 @@ const saveSettings = async () => {
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
     memoryLimit: localMemoryLimit.value,
-    useOverlayCache: localUseOverlayCache.value
+    useOverlayCache: localUseOverlayCache.value,
+    trustedProxies: localTrustedProxies.value
   }
   settings.scheduler.value = {
     enabled: localSchedulerEnabled.value,
@@ -1130,38 +1141,19 @@ const scanLibrary = async (libraryId?: string, forceRefresh = false) => {
       }
     }
 
-    // If this Plex library is linked to another server's library via a Library
-    // Group (Settings -> Libraries -> "Linked Libraries", see CLAUDE.md's
-    // merged-grid Quirk), scan that linked library too -- a single "Scan" click
-    // on a linked row covers Plex AND Jellyfin/Emby, instead of needing a
-    // separate whole-server import from Media Servers. A silent no-op for any
-    // library that isn't linked to anything (the common case).
-    if (libraryId) {
-      try {
-        const linkedRes = await fetch(`${apiBase}/api/media-server/scan-linked?server_id=plex-1&library_id=${encodeURIComponent(libraryId)}`, { method: 'POST' })
-        if (linkedRes.ok) {
-          const linkedData = await linkedRes.json()
-          // A non-empty errors array (e.g. the linked server_id no longer
-          // resolves to any configured server -- Quirk #70, found live when
-          // re-adding a server issued it a new id and silently orphaned an
-          // existing link) previously had nothing surfacing it at all; the
-          // scan looked like it succeeded while quietly doing nothing for
-          // the linked side. Surface it the same way other scan failures on
-          // this page already are.
-          if (Array.isArray(linkedData.errors) && linkedData.errors.length) {
-            const detail = linkedData.errors.map((e: any) => `${e.server_id}: ${e.error}`).join('; ')
-            saved.value = `Linked library scan had errors: ${detail}`
-            setTimeout(() => (saved.value = ''), 6000)
-          }
-        }
-      } catch (err) {
-        console.error('Failed to scan linked libraries', err)
-      }
+    // /api/scan-library already scanned the libraries linked to this one (a
+    // second /scan-linked call here scanned them again after the popup said
+    // done, Quirk #244); it returns their errors (e.g. a linked server that's
+    // no longer configured, Quirk #70).
+    if (Array.isArray(data.linked_errors) && data.linked_errors.length) {
+      const detail = data.linked_errors.map((e: any) => `${e.server_id}: ${e.error}`).join('; ')
+      saved.value = `Linked library scan had errors: ${detail}`
+      setTimeout(() => (saved.value = ''), 6000)
+    } else {
+      saved.value = `Rescanned ${data.count || 0} items`
+      setTimeout(() => (saved.value = ''), 2000)
     }
-
-    saved.value = `Rescanned ${data.count || 0} items`
-    setTimeout(() => (saved.value = ''), 2000)
-    scan.log.value = [`Done: ${scan.progress.value.processed || data.count || 0} items`]
+    scan.log.value = ['Done']
     scan.running.value = false
     scanCooldown.value = false
     setTimeout(() => {
@@ -1464,6 +1456,7 @@ watch([
   localTvdbRateLimit,
   localMemoryLimit,
   localUseOverlayCache,
+  localTrustedProxies,
   localSchedulerEnabled,
   localSchedulerCronExpression,
   localSchedulerLibraryIds,
@@ -1504,6 +1497,7 @@ watch([
   () => settings.simkl.value,
   () => settings.floppy.value,
   () => settings.maintainerr.value,
+  () => settings.mediux.value,
   () => settings.posterApi.value.enabled
 ], () => {
   if (watchersEnabled.value) {
@@ -1668,6 +1662,7 @@ onMounted(() => {
     <div class="tab-content-wrapper">
       <GeneralTab
         :changed="sectionsWithChanges"
+        :apiOrder="apiOrder"
         v-if="activeTab === 'general'"
         :theme="localTheme"
         :posterDensity="localPosterDensity"
@@ -1694,6 +1689,7 @@ onMounted(() => {
 
       <GeneralTab
         :changed="sectionsWithChanges"
+        :apiOrder="apiOrder"
         v-if="activeTab === 'ratings'"
         part="ratings"
         :theme="localTheme"
@@ -1768,6 +1764,7 @@ onMounted(() => {
         :plexServersChanged="sectionsWithChanges.mediaServersPlex"
         :jellyfinServersChanged="sectionsWithChanges.mediaServersJellyfin"
         :embyServersChanged="sectionsWithChanges.mediaServersEmby"
+        :siloServersChanged="sectionsWithChanges.mediaServersSilo"
         :radarrChanged="sectionsWithChanges.arrRadarr"
         :sonarrChanged="sectionsWithChanges.arrSonarr"
         :posterApiChanged="sectionsWithChanges.posterApi"
@@ -1817,12 +1814,14 @@ onMounted(() => {
         :tmdbRateLimit="localTmdbRateLimit"
         :tvdbRateLimit="localTvdbRateLimit"
         :memoryLimit="localMemoryLimit"
+        :trustedProxies="localTrustedProxies"
         :performanceChanged="sectionsWithChanges.performance"
         @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
         @clear-frontend-cache="clearCache"
         @clear-backend-cache="clearBackendCache"
         @save="saveSettings"

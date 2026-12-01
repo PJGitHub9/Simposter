@@ -109,7 +109,7 @@ class PresetDeleteRequest(BaseModel):
 
 class MediaServerEntry(BaseModel):
     id: str
-    type: str  # "plex" | "jellyfin" | "emby"
+    type: str  # "plex" | "jellyfin" | "emby" | "silo"
     name: Optional[str] = None  # user-supplied display label (e.g. "jellyfin-main") so
                                  # multiple same-type servers can be told apart in the UI --
                                  # falls back to a generic type label ("Jellyfin"/"Emby")
@@ -117,6 +117,7 @@ class MediaServerEntry(BaseModel):
     url: str = ""
     token: Optional[str] = None    # Plex
     apiKey: Optional[str] = None   # Jellyfin/Emby
+    pin: Optional[str] = None      # Silo: PIN of the main profile, if it has one
     enabled: bool = True
 
 
@@ -155,7 +156,7 @@ class MDBListSettings(BaseModel):
     apiKey: str = ""
     # What fills the overlay fields audience_rating / critic_rating (0-10, like
     # Kometa's): "server" (the first enabled media server that has a rating),
-    # "plex", "jellyfin" (Jellyfin or Emby), or an MDBList source: imdb, tmdb,
+    # "plex", "jellyfin" (Jellyfin or Emby), "silo", or an MDBList source: imdb, tmdb,
     # trakt, tomatoes, tomatoesaudience, metacritic, metacriticuser, letterboxd,
     # myanimelist, score. See server_ratings.py.
     audienceRatingSource: str = "server"
@@ -185,6 +186,15 @@ class MaintainerrSettings(BaseModel):
     apiKey: str = ""  # optional; Maintainerr's API doesn't check it, a proxy might
 
 
+class MediuxSettings(BaseModel):
+    apiKey: str = ""  # MediUX API key (Settings -> Ratings & Lists); only sent to images.mediux.io
+    # Stage 2 (Quirk #250): up to 5 creator usernames, best first; titles retry until
+    # they get the best-ranked creator available.
+    creatorRanking: List[str] = Field(default_factory=list)
+    retryUnranked: bool = False
+    retryUnrankedDays: int = 90
+
+
 class ImageQualitySettings(BaseModel):
     outputFormat: str = "jpg"  # jpg, png, webp
     jpgQuality: int = 95
@@ -198,6 +208,22 @@ class PerformanceSettings(BaseModel):
     tvdbRateLimit: int = 20
     memoryLimit: int = 2048  # MB
     useOverlayCache: bool = True  # Pre-generate overlay effects for faster batch rendering
+    trustedProxies: str = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                                # Comma/newline-separated IPs or CIDR ranges that bypass
+                                # Simposter's own internal per-IP API rate limiter entirely
+                                # -- see RateLimitMiddleware._is_trusted(). Defaults to every
+                                # private/local IP range: this app's whole security model is
+                                # a trusted local network with no auth gate (CLAUDE.md Quirk
+                                # #11), so a request from anywhere on the LAN -- a reverse
+                                # proxy in front of Simposter especially -- should never trip
+                                # a limit meant for one over-eager browser tab (the Logs
+                                # page's auto-refresh being the case that was user-reported).
+                                # This Pydantic default only matters for a brand-new
+                                # UISettings() object built in-process before any DB row
+                                # exists; the real, persisted default every existing/fresh
+                                # install actually gets comes from init_database()'s
+                                # one-time seed (database.py), which the rate limiter's own
+                                # direct db.get_setting() read relies on.
 
 
 _DEFAULT_CLEANUP_CATEGORIES = [
@@ -486,12 +512,13 @@ class UISettings(BaseModel):
     simkl: SimklSettings = Field(default_factory=SimklSettings)
     floppy: FloppySettings = Field(default_factory=FloppySettings)
     maintainerr: MaintainerrSettings = Field(default_factory=MaintainerrSettings)
+    mediux: MediuxSettings = Field(default_factory=MediuxSettings)
     imageQuality: ImageQualitySettings = Field(default_factory=ImageQualitySettings)
     performance: PerformanceSettings = Field(default_factory=PerformanceSettings)
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     automation: AutomationSettings = Field(default_factory=AutomationSettings)
     notifications: NotificationSettings = Field(default_factory=NotificationSettings)
-    apiOrder: List[str] = Field(default_factory=lambda: ["tmdb", "fanart", "tvdb"])
+    apiOrder: List[str] = Field(default_factory=lambda: ["tmdb", "tvdb", "fanart", "mediux"])
     onboarding_completed: bool = False
     mediaServers: List[MediaServerEntry] = Field(default_factory=list)
     libraryGroups: List[LibraryGroup] = Field(default_factory=list)
@@ -570,6 +597,11 @@ class MovieBatchRequest(BaseModel):
     fallbackLogoPreset: Optional[str] = None
     send_logos_to_plex: bool = False
     send_only_if_ideal: bool = False  # Skip Plex upload if the render still needs_retry (used by the retry queue)
+    # MediUX creator ranking (Quirk #250): set by the retry job for a creator wait --
+    # don't upload unless the pick is better ranked than mediux_sent_creator.
+    mediux_guard: bool = False
+    mediux_no_downgrade: bool = False  # rows with another reason too: never a lower-ranked creator
+    mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # Forces needs_retry=True until the selected poster is genuinely
     # textless, regardless of fallbackPosterAction -- set only when resolving a manually-queued
     # RETRY_REASON_MANUAL_TEXTLESS retry item (database.py), since the ordinary needs_retry check
@@ -613,6 +645,11 @@ class TVShowBatchRequest(BaseModel):
     fallbackPosterPreset: Optional[str] = None
     send_logos_to_plex: bool = False
     send_only_if_ideal: bool = False  # Skip Plex upload if the render still needs_retry (used by the retry queue)
+    # MediUX creator ranking (Quirk #250): set by the retry job for a creator wait --
+    # don't upload unless the pick is better ranked than mediux_sent_creator.
+    mediux_guard: bool = False
+    mediux_no_downgrade: bool = False  # rows with another reason too: never a lower-ranked creator
+    mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten

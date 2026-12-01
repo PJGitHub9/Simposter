@@ -3,6 +3,7 @@ from typing import Dict, List, Optional
 from pathlib import Path
 import os
 import sqlite3
+import threading
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request, Body, Query
@@ -12,7 +13,7 @@ from PIL import Image
 
 import requests
 from ..config import settings, plex_headers, logger, get_plex_movies, get_movie_tmdb_id, plex_session, POSTER_CACHE_DIR, LOGO_CACHE_DIR, ART_CACHE_DIR, SQUARE_ART_CACHE_DIR, THUMB_ART_CACHE_DIR, get_reuse_cached_poster_days, purge_stale_render_cache_by_tmdb, get_library_group_members, get_library_group_preferred_server, get_library_group_merge_enabled, extract_tmdb_id_from_metadata, extract_media_paths_from_metadata, extract_tvdb_id_from_metadata, normalize_collection_title
-from .. import cache, database as db, poster_drift
+from .. import cache, database as db, poster_drift, scan_progress
 from .art_cache import make_art_cache
 from ..schemas import Movie, MovieTMDbResponse, LabelsResponse, LabelsRemoveRequest
 from ..tmdb_client import get_images_for_movie, get_movie_details, get_movie_external_ids, search_collection, get_collection_images, TMDBError
@@ -371,6 +372,32 @@ def record_poster_version(rating_key: str, version: Optional[str]) -> None:
     record_asset_version("poster", rating_key, version)
 
 
+_collection_stats_lock = threading.Lock()
+
+
+def cache_collection_poster(rating_key: str, server_id: str, version: Optional[str],
+                            stats: Optional[dict] = None) -> Optional[str]:
+    """Scan-time poster cache for one collection (Quirk #248): keeps the cached
+    copy while the server reports the same poster version, otherwise downloads
+    it. Returns the cached poster's URL, or None when nothing could be fetched
+    (the caller keeps its fetch-on-view URL). Never raises."""
+    try:
+        cached = _poster_cache_path(rating_key)
+        if cached and not poster_changed_on_server(rating_key, version):
+            return _poster_cache_url(rating_key, cached)
+        path = fetch_and_cache_poster(rating_key, force_refresh=bool(cached), server_id_hint=server_id)
+        if not path:
+            return None
+        record_poster_version(rating_key, version)
+        if stats is not None:
+            with _collection_stats_lock:
+                stats["downloaded"] = stats.get("downloaded", 0) + 1
+        return _poster_cache_url(rating_key, path)
+    except Exception as e:
+        logger.debug("[SCAN] Collection poster %s (%s) failed: %s", rating_key, server_id, e)
+        return None
+
+
 def fetch_and_cache_poster(rating_key: str, force_refresh: bool = False, server_id_hint: Optional[str] = None) -> Optional[Path]:
     """
     Fetch poster from cache or Plex and store it. Returns cached file path or None.
@@ -632,6 +659,9 @@ def _get_plex_collections(lib_ids: Optional[List[str]] = None) -> List[dict]:
                         "addedAt": int(added_at) if added_at else None,
                         "poster": poster_url,
                         "library_id": lib_id,
+                        # Ends in the collection's update timestamp, so it
+                        # changes when its poster does (Quirk #248).
+                        "image_version": thumb,
                     }
                 )
         except Exception as e:
@@ -804,6 +834,14 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
         cached = _poster_cache_path(rating_key)
         return _poster_cache_url(rating_key, cached) if cached else f"/api/movie/{rating_key}/poster"
 
+    def _collection_poster(i: dict):
+        """"" for a collection the server says has no poster (Silo), so the
+        grid shows a placeholder instead of requesting one that 404s. Not
+        None: the cache write keeps the stored URL when given None."""
+        if i.get("has_poster") is False:
+            return ""
+        return i.get("poster") or _resolve_non_plex_collection_poster(i["key"])
+
     group_members = get_library_group_members(server_id, library_id, "movie") if library_id else None
     # Same per-group toggle movies/TV already use (Quirk #120/#121) -- "merge
     # items" now also controls whether a collection present on more than one
@@ -860,7 +898,7 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
                             {
                                 "rating_key": i["key"], "title": i.get("title") or "", "year": i.get("year"),
                                 "added_at": i.get("addedAt"),
-                                "poster_url": i.get("poster") or _resolve_non_plex_collection_poster(i["key"]),
+                                "poster_url": _collection_poster(i),
                             }
                             for i in member_items
                         ])
@@ -901,7 +939,7 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
                 "title": i.get("title") or "",
                 "year": i.get("year"),
                 "added_at": i.get("addedAt"),
-                "poster_url": i.get("poster") or _resolve_non_plex_collection_poster(i["key"]),
+                "poster_url": _collection_poster(i),
             }
             for i in items
         ])
@@ -914,7 +952,7 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
         # fetch_and_cache_poster() (which WOULD correctly route to this
         # server) never runs. See _resolve_non_plex_collection_poster()'s own
         # docstring for the full story.
-        item["poster"] = item.get("poster") or _resolve_non_plex_collection_poster(item["key"])
+        item["poster"] = _collection_poster(item)
     return items
 
 
@@ -1323,14 +1361,26 @@ def api_tmdb_images(tmdb_id: int):
 
         # Merge images based on API order
         merged_logos = []
-        merged_posters = []
         merged_backdrops = []
+        from .. import poster_sources
+        language_pref = db.get_setting("pref.language") or "en"
+        mediux_backdrops = poster_sources.mediux_backdrops(
+            "movie", tmdb_id, details, language_pref=language_pref)
 
         for source in api_order:
             if source in image_sources:
                 merged_logos.extend(image_sources[source]["logos"])
-                merged_posters.extend(image_sources[source]["posters"])
                 merged_backdrops.extend(image_sources[source]["backdrops"])
+            elif source == "mediux":
+                merged_backdrops.extend(mediux_backdrops)
+        if "mediux" not in api_order:
+            merged_backdrops.extend(mediux_backdrops)
+
+        # Posters: the same ordered list batch/webhook renders pick from (all sources).
+        merged_posters = poster_sources.movie_posters(
+            tmdb_id, details, tmdb_imgs, language_pref=language_pref,
+            prefetched={"tvdb": tvdb_imgs, "fanart": fanart_imgs or {}},
+        )
 
         logger.info(
             "[IMAGES] Movie tmdb_id=%s posters=%d backdrops=%d logos=%d",
@@ -1391,12 +1441,28 @@ def api_movie_poster(rating_key: str, request: Request, meta: bool = False, raw:
 
 
 @router.get("/logo/{rating_key}")
-def api_logo(rating_key: str, force_refresh: bool = False):
-    """Serve cached clearlogo file. Pass force_refresh=1 to re-fetch from Plex first."""
+def api_logo(rating_key: str, force_refresh: bool = False, meta: bool = False, is_tv: Optional[bool] = None):
+    """Serve cached clearlogo file. Pass force_refresh=1 to re-fetch from the
+    item's server first; that also updates the saved logo_url (its v= stamp),
+    as api_backdrop() does, so the Logos grid shows the new file. meta=1
+    returns {"url": ...} instead of the bytes (a single card refreshing itself)."""
+    new_url = None
     if force_refresh:
-        fetch_and_cache_logo(rating_key, force_refresh=True)
+        logo_path = fetch_and_cache_logo(rating_key, force_refresh=True)
+        if logo_path:
+            new_url = _logo_cache_url(rating_key, logo_path)
+            try:
+                from .. import database as db_mod
+                if is_tv is None:
+                    with db_mod.get_db() as conn:
+                        is_tv = conn.execute("SELECT 1 FROM tv_cache WHERE rating_key = ?", (rating_key,)).fetchone() is not None
+                (db_mod.update_tv_logo_url if is_tv else db_mod.update_movie_logo_url)(rating_key, new_url)
+            except Exception as e:
+                logger.debug("[LOGO] Failed to update cache after refresh for %s: %s", rating_key, e)
     cached = _logo_cache_path(rating_key)
     if cached:
+        if meta:
+            return JSONResponse({"url": new_url or _logo_cache_url(rating_key, cached)})
         resp = FileResponse(cached)
         # Safe to cache forever, same as posters (_return_file() above): every
         # caller builds this URL via _logo_cache_url()/etc with a `v=<mtime>`
@@ -1608,12 +1674,15 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
     explicitly (the "Force Refresh All Art" action, Settings -> Libraries) to
     get the old always-refetch behavior when actually wanted (e.g. after
     bulk-changing posters directly in Plex)."""
+    # Prevent multiple simultaneous scans (outside the try: the error handler
+    # below would otherwise mark the scan that IS running as failed).
+    if scan_status.get("state") == "running":
+        logger.warning("[SCAN] Scan already in progress, rejecting new scan request")
+        raise HTTPException(status_code=409, detail="Scan already in progress")
+    # Running from the start, so the popup's first poll doesn't see the
+    # previous scan's "done" while Plex is still listing (scan_progress, Quirk #244).
+    scan_progress.start(0, "Reading the library list from Plex")
     try:
-        # Prevent multiple simultaneous scans
-        if scan_status.get("state") == "running":
-            logger.warning("[SCAN] Scan already in progress, rejecting new scan request")
-            raise HTTPException(status_code=409, detail="Scan already in progress")
-        
         # Normalize library_id
         if library_id in ("default", ""):
             library_id = None
@@ -1639,15 +1708,19 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         
         total_items = len(movies) + len(tv_shows) + len(collections_list)
         logger.info(f"[SCAN] Starting full library sync: {len(movies)} movies, {len(tv_shows)} TV shows, {len(collections_list)} collections")
-        scan_status.update({
-            "state": "running",
-            "total": total_items,
-            "processed": 0,
-            "current": "",
-            "started_at": datetime.now(timezone.utc).isoformat(),
-            "finished_at": None,
-            "error": None,
-        })
+        # One bar for the whole scan (Quirk #244): a movie is 5 units (labels +
+        # four images), a show or collection 1, plus the linked Jellyfin/Emby/Silo
+        # libraries scanned afterwards (their last scan's item counts).
+        try:
+            from .media_server import linked_scan_budget
+            linked_units = linked_scan_budget(library_id)
+        except Exception:
+            linked_units = 0
+        scan_progress.add_budget(5 * len(movies) + len(tv_shows) + len(collections_list) + linked_units)
+        label_phase = scan_progress.phase(len(movies))
+        art_phase = scan_progress.phase(4 * len(movies))
+        tv_phase = scan_progress.phase(len(tv_shows))
+        coll_phase = scan_progress.phase(len(collections_list))
 
         result = {
             "status": "ok",
@@ -1729,7 +1802,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
                         label_done += 1
                         # Without this, scan_status stayed unchanged (looking stalled)
                         # for the entire label-fetch phase.
-                        scan_status.update({"current": f"Fetching labels ({label_done}/{len(movie_keys)})"})
+                        label_phase.advance(1, f"Fetching labels ({label_done}/{len(movie_keys)})")
                 logger.debug(f"[SCAN] Successfully fetched labels for {len(bulk_labels)} movies")
             except Exception as e:
                 logger.warning(f"[SCAN] Bulk label fetch failed, will skip labels: {e}")
@@ -1831,34 +1904,22 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
                     movie_key, poster_url = future.result()
                     poster_results[movie_key] = poster_url
                     poster_logo_done += 1
-                    scan_status.update({
-                        "processed": min(len(movies), round(len(movies) * poster_logo_done / poster_logo_total)),
-                        "current": f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})",
-                    })
+                    art_phase.advance(1, f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})")
                 for future in as_completed(logo_futures):
                     movie_key, logo_url_result = future.result()
                     logo_results[movie_key] = logo_url_result
                     poster_logo_done += 1
-                    scan_status.update({
-                        "processed": min(len(movies), round(len(movies) * poster_logo_done / poster_logo_total)),
-                        "current": f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})",
-                    })
+                    art_phase.advance(1, f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})")
                 for future in as_completed(art_futures):
                     movie_key, art_url_result = future.result()
                     art_results[movie_key] = art_url_result
                     poster_logo_done += 1
-                    scan_status.update({
-                        "processed": min(len(movies), round(len(movies) * poster_logo_done / poster_logo_total)),
-                        "current": f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})",
-                    })
+                    art_phase.advance(1, f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})")
                 for future in as_completed(square_art_futures):
                     movie_key, square_art_url_result = future.result()
                     square_art_results[movie_key] = square_art_url_result
                     poster_logo_done += 1
-                    scan_status.update({
-                        "processed": min(len(movies), round(len(movies) * poster_logo_done / poster_logo_total)),
-                        "current": f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})",
-                    })
+                    art_phase.advance(1, f"Fetching posters/logos/backdrops/square art ({poster_logo_done}/{poster_logo_total})")
             logo_count = sum(1 for v in logo_results.values() if v)
             art_count = sum(1 for v in art_results.values() if v)
             square_art_count = sum(1 for v in square_art_results.values() if v)
@@ -1890,7 +1951,9 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             processed += 1
 
         logger.debug("[SCAN] Movies progress %d/%d", processed, len(movies))
-        scan_status.update({"processed": processed, "current": ""})
+        label_phase.finish()
+        art_phase.finish()
+        scan_progress.set_current("")
 
         # Bulk refresh movie cache per library and detect new content
         from .. import auto_generate
@@ -2097,7 +2160,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
                     processed += 1
                     if processed % 50 == 0 or processed == total_items:
                         logger.debug("[SCAN] Overall progress %d/%d", processed, total_items)
-                    scan_status.update({"processed": processed, "current": show_result.get("title") or ""})
+                    tv_phase.advance(1, show_result.get("title") or "")
         
         # Bulk refresh TV cache per library and detect new content
         for lib_id, cached_shows in tv_cache_by_lib.items():
@@ -2165,14 +2228,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             if lib_id not in coll_cache_by_lib:
                 coll_cache_by_lib[lib_id] = []
             
-            # Fetch poster
-            poster_url = None
-            try:
-                poster_path = fetch_and_cache_poster(coll.get("key"), force_refresh=False)
-                if poster_path:
-                    poster_url = _poster_cache_url(coll.get("key"), poster_path)
-            except Exception as e:
-                logger.debug(f"[SCAN] Failed to fetch poster for collection {coll.get('key')}: {e}")
+            # Fetch poster; re-downloaded when Plex reports a new version.
+            poster_url = cache_collection_poster(coll.get("key"), "plex-1", coll.get("image_version"))
             
             coll_cache_by_lib[lib_id].append({
                 "rating_key": coll.get("key"),
@@ -2186,7 +2243,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             processed += 1
             if processed % 50 == 0 or processed == total_items:
                 logger.debug("[SCAN] Overall progress %d/%d", processed, total_items)
-            scan_status.update({"processed": processed, "current": coll.get("title") or ""})
+            coll_phase.advance(1, coll.get("title") or "")
         
         # Bulk refresh collection cache per library. cache.refresh_collections_from_list()
         # expects the *raw* _get_plex_collections() shape (a "key" field, etc.) and
@@ -2235,6 +2292,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
                                 entry.get("library_name") or entry.get("library_id"), entry.get("item_count") or 0,
                                 kind, f" ({', '.join(extra)})" if extra else "")
             if linked_result.get("errors"):
+                result["linked_errors"] = linked_result["errors"]
                 logger.warning(f"[SCAN] Linked library scan errors: {linked_result['errors']}")
         except Exception as e:
             logger.error(f"[SCAN] Failed to scan linked libraries: {e}")
@@ -2242,18 +2300,14 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         _log_changed_in_plex(changed_in_plex)
         logger.info(f"[SCAN] Completed full library sync")
         poster_drift.flush_notifications()
-        scan_status.update({
-            "state": "done",
-            "finished_at": datetime.now(timezone.utc).isoformat(),
-        })
+        scan_progress.finish_scan("done")
         return result
+    except HTTPException as e:
+        scan_progress.finish_scan("error", str(e.detail))
+        raise
     except Exception as e:
         logger.error(f"[SCAN] Failed to scan library: {e}")
-        scan_status.update({
-            "state": "error",
-            "error": str(e),
-            "finished_at": datetime.now(timezone.utc).isoformat(),
-        })
+        scan_progress.finish_scan("error", str(e))
         raise HTTPException(status_code=500, detail=f"Failed to scan library: {e}")
 
 

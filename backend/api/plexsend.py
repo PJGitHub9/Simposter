@@ -17,6 +17,11 @@ from .save import encode_poster_for_plex, normalize_logo_for_plex, normalize_bac
 from .movies import fetch_and_cache_poster, fetch_and_cache_logo, _logo_cache_url, _read_image_metadata, _find_asset_under_roots
 from .notifications import send_discord_notification, send_apprise_notification
 
+def _mx_headers(url):
+    from .. import mediux_client
+    return mediux_client.auth_headers_for(url)
+
+
 router = APIRouter()
 
 
@@ -51,8 +56,14 @@ def api_plex_send(req: PlexSendRequest):
         template_presets = presets_data.get(req.template_id, {}).get("presets", [])
         preset = next((p for p in template_presets if p.get("id") == req.preset_id), None)
         if preset:
-            # Use preset options, but allow req.options to override
+            # Use preset options, but allow req.options to override. A season
+            # uses the preset's season options, as /api/preview does, so a
+            # season sent from the editor renders the same as its preview.
             preset_options = preset.get("options", {})
+            is_season = req.season_index is not None or bool(str(options.get("season_text") or "").strip())
+            if is_season and isinstance(preset.get("season_options"), dict):
+                from .. import database as _db_season
+                preset_options = _db_season.resolve_season_options(preset_options, preset.get("season_options", {}))
             options = {**preset_options, **options}
             logger.debug("[PLEX] Using preset '%s' options for template '%s'", req.preset_id, req.template_id)
         else:
@@ -188,6 +199,22 @@ def api_plex_send(req: PlexSendRequest):
     except Exception:
         cache_ctx = None
     save_or_cache_render(req.rating_key, payload, cache_ctx)
+    # Also under the TMDb id, marked manual: if the item comes back under a new
+    # id, the reuse-cached-poster shortcut sends this one and doesn't re-queue it.
+    # Not for seasons: a season's own Plex metadata may carry the season's TMDb
+    # id rather than the show's, which would file it under the wrong title.
+    if not req.is_collection and not (is_tv and req.season_index is not None):
+        try:
+            from ..config import save_render_cache_by_tmdb
+            _tmdb = (options.get("metadata") or {}).get("tmdb_id")
+            if _tmdb:
+                save_render_cache_by_tmdb(
+                    "tv-show" if is_tv else "movie", int(_tmdb), payload, None,
+                    info={"template_id": req.template_id, "preset_id": req.preset_id, "source": "manual",
+                          "needs_retry": False, "retry_reason": None},
+                )
+        except Exception as e:
+            logger.debug("[PLEX] Couldn't save the by-tmdb cache for %s: %s", req.rating_key, e)
 
     # Manual send always resolves any pending retry — the user chose this poster
     try:
@@ -332,7 +359,7 @@ def api_plex_send_logo(req: PlexLogoSendRequest):
         from ..middleware.validation import validate_url, safe_get
         req.logo_url = validate_url(req.logo_url)
         try:
-            r = safe_get(req.logo_url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS)
+            r = safe_get(req.logo_url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
             r.raise_for_status()
             content_type = r.headers.get("content-type", "image/png").split(";")[0].strip()
             logo_bytes = r.content
@@ -426,7 +453,7 @@ def api_plex_send_backdrop(req: PlexBackdropSendRequest):
         from ..middleware.validation import validate_url, safe_get
         req.art_url = validate_url(req.art_url)
         try:
-            r = safe_get(req.art_url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS)
+            r = safe_get(req.art_url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
             r.raise_for_status()
             content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
             art_bytes = r.content
@@ -534,7 +561,7 @@ def api_plex_send_square_art(req: PlexSquareArtSendRequest):
         from ..middleware.validation import validate_url, safe_get
         req.art_url = validate_url(req.art_url)
         try:
-            r = safe_get(req.art_url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS)
+            r = safe_get(req.art_url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
             r.raise_for_status()
             content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
             art_bytes = r.content

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from ..schemas import BatchRequest, MovieBatchRequest, TVShowBatchRequest
-from ..config import settings, plex_remove_label, plex_add_label, get_label_to_add, logger, get_movie_tmdb_id, get_movie_folder_name, get_media_folder_name, save_render_cache_by_tmdb, load_render_cache_by_tmdb, get_reuse_cached_poster_days
+from ..config import settings, plex_remove_label, plex_add_label, get_label_to_add, logger, get_movie_tmdb_id, get_movie_folder_name, get_media_folder_name, save_render_cache_by_tmdb, load_render_cache_by_tmdb, load_render_cache_info_by_tmdb, get_reuse_cached_poster_days
 from ..config import load_presets
 from .notifications import send_batch_notification, send_apprise_notification, start_batch_progress_notification, update_batch_progress_notification, complete_batch_progress_notification
 import time
@@ -10,7 +10,7 @@ from io import BytesIO
 import requests
 from backend.assets.selection import map_logo_mode_to_preference
 from ..tmdb_render import (
-    fetch_tv_series_images,
+    fetch_tv_series_images, series_set_id_for_seasons,
     NoPosterAvailableError, PresetContext, load_preset_context, select_movie_assets,
     select_tv_series_assets, select_tv_season_assets,
 )
@@ -22,6 +22,7 @@ from ..save_paths import SaveContext, resolve_save_path, resolve_library_label, 
 from datetime import datetime, timezone
 from PIL import Image, PngImagePlugin
 from .. import database as db
+from .. import mediux_ranking, retry_queue
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
 from typing import Optional, List, Dict, Any, Union
@@ -83,7 +84,7 @@ def _server_type_label(server_id: str) -> str:
     user-set server name -- generic "Jellyfin"/"Emby" is enough context for
     "what's currently happening," and avoids a settings read per batch item."""
     server_type = (server_id or "").split("-")[0]
-    return {"plex": "Plex", "jellyfin": "Jellyfin", "emby": "Emby"}.get(server_type, server_type.capitalize() or "linked server")
+    return {"plex": "Plex", "jellyfin": "Jellyfin", "emby": "Emby", "silo": "Silo"}.get(server_type, server_type.capitalize() or "linked server")
 
 
 @router.get("/batch-progress")
@@ -93,7 +94,61 @@ def api_batch_progress():
         return dict(batch_status)
 
 
-def _resend_cached_bytes_for_movie(rating_key: str, title_hint: str, cached_bytes: bytes, req, source: str) -> dict:
+def _retry_reason(logo_missing: bool, poster_fallback: bool, logo_fallback: bool) -> Optional[str]:
+    if logo_missing and poster_fallback:
+        return "no_logo_and_poster_fallback"
+    if logo_missing:
+        return "no_logo"
+    if poster_fallback:
+        return "poster_fallback"
+    if logo_fallback:
+        return "logo_fallback"
+    return None
+
+
+def _cached_render_info(template_id, preset_id, source, needs_retry: bool, retry_reason: Optional[str]) -> dict:
+    """Stored next to the by-tmdb cached poster (config.save_render_cache_by_tmdb)."""
+    return {"template_id": template_id, "preset_id": preset_id, "source": source,
+            "needs_retry": bool(needs_retry), "retry_reason": retry_reason if needs_retry else None}
+
+
+def _log_reuse_retry(title: str, reuse: tuple, wanted_preset: Optional[str]) -> None:
+    needs, reason, made_with = reuse
+    if needs:
+        logger.info("[BATCH] %s: the reused poster was made with preset '%s' (%s), not '%s' as asked; "
+                    "it still needs a retry", title, made_with[1] or "unknown", reason, wanted_preset)
+
+
+# A poster sent by hand (the editor) is what the user chose: reusing it for a
+# re-added item never puts the item in the retry queue.
+_MANUAL_SOURCES = ("manual",)
+
+
+def reused_poster_retry(info: Optional[dict], template_id: Optional[str], preset_id: Optional[str],
+                        media_type: str, tmdb_id, season_index: Optional[int] = None) -> tuple:
+    """(needs_retry, retry_reason, made_with) for a by-tmdb cached poster about
+    to be reused for a re-added item. needs_retry when it was a fallback render
+    or was made with another template/preset than the one asked for, unless it
+    was a manual send. made_with = (template_id, preset_id) it was rendered with,
+    or (None, None) when unknown."""
+    if info is None:
+        info = db.get_last_render_info_for_tmdb(media_type, tmdb_id, season_index)
+    if not info:
+        # Nothing says what the image is: treat it like a fallback so the retry
+        # queue gets another look rather than silently accepting it.
+        return True, "unknown_cached_poster", (None, None)
+    made_with = (info.get("template_id"), info.get("preset_id"))
+    if info.get("source") in _MANUAL_SOURCES:
+        return False, None, made_with
+    if info.get("needs_retry"):
+        return True, info.get("retry_reason") or "poster_fallback", made_with
+    if template_id and preset_id and made_with != (template_id, preset_id):
+        return True, "cached_other_preset", made_with
+    return False, None, made_with
+
+
+def _resend_cached_bytes_for_movie(rating_key: str, title_hint: str, cached_bytes: bytes, req, source: str,
+                                   reuse: tuple = (False, None, (None, None))) -> dict:
     """Upload previously-rendered poster bytes to a movie's (possibly brand-new)
     rating_key instead of rendering fresh — the "reuseCachedPosterDays" path, see the
     call site in _process_single_movie(). Deliberately mirrors the shape of the
@@ -139,7 +194,7 @@ def _resend_cached_bytes_for_movie(rating_key: str, title_hint: str, cached_byte
         try:
             db.record_poster_history(
                 rating_key=rating_key, library_id=str(req.library_id or ""), title=title_hint,
-                year=None, template_id=req.template_id, preset_id=req.preset_id,
+                year=None, template_id=reuse[2][0] or req.template_id, preset_id=reuse[2][1] or req.preset_id,
                 action="resent_to_plex", source=source, poster_data=cached_bytes,
             )
         except Exception as history_err:
@@ -151,9 +206,10 @@ def _resend_cached_bytes_for_movie(rating_key: str, title_hint: str, cached_byte
             pass
 
         logger.info("[BATCH] Reused cached poster sent to Plex for %s [%s]", rating_key, title_hint)
+        _log_reuse_retry(title_hint, reuse, req.preset_id)
         result = {
             "rating_key": rating_key, "title": title_hint, "status": "ok",
-            "poster_fallback": False, "logo_fallback": False, "needs_retry": False, "retry_reason": None,
+            "poster_fallback": False, "logo_fallback": False, "needs_retry": reuse[0], "retry_reason": reuse[1],
         }
         if source in ("webhook", "auto_generate"):
             result["poster_data"] = cached_bytes
@@ -182,6 +238,37 @@ def _record_overlay_send(server_id, item_id, req, template_id, render_options, b
         )
     except Exception as e:
         logger.debug("[BATCH] overlay refresh record failed for %s: %s", item_id, e)
+
+
+def _per_server_poster(template_id, preset_id, poster_url, logo_url, render_options, use_cache,
+                       own_server, payload, content_type):
+    """For overlays with a "Media server" rule: a function giving the poster to
+    send to a given server, rendering again only when the rule comes out
+    differently for that server (renders are reused per outcome). None when no
+    overlay uses the rule, so the shared render goes everywhere as before."""
+    from ..overlay_engine import overlay_elements_for_options, media_server_outcome
+    from .save import encode_poster_for_plex
+    elements = overlay_elements_for_options(render_options, template_id)
+    if not any(str(c.get("field") or "").lower() == "media_server"
+               for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):
+        return None
+    cache = {media_server_outcome(elements, own_server): (payload, content_type)}
+
+    def poster_for(server_id):
+        outcome = media_server_outcome(elements, server_id)
+        if outcome not in cache:
+            opts = dict(render_options)
+            opts["metadata"] = dict(render_options.get("metadata") or {}, media_server=server_id)
+            try:
+                img = render_with_overlay_cache(template_id, preset_id, poster_url, logo_url, opts, use_cache=use_cache)
+                cache[outcome] = encode_poster_for_plex(img, for_plex=str(server_id).startswith("plex"))
+                logger.info("[BATCH] Rendered a separate poster for %s (its overlays use a Media server rule)", server_id)
+            except Exception as e:
+                logger.warning("[BATCH] Separate render for %s failed, sending the shared poster: %s", server_id, e)
+                cache[outcome] = (payload, content_type)
+        return cache[outcome]
+
+    return poster_for
 
 
 def _process_single_movie(
@@ -296,6 +383,13 @@ def _process_single_movie(
         if source in ("webhook", "auto_generate") and req.send_to_plex and not getattr(req, "send_only_if_ideal", False):
             reuse_days = get_reuse_cached_poster_days()
             if reuse_days > 0:
+                from ..resend_policy import reuse_check
+                _reuse_ok, _reuse_why = reuse_check(template_id, preset_id)
+                if not _reuse_ok:
+                    logger.info("[BATCH] Not reusing the cached poster for tmdb_id=%s [%s]: %s; rendering fresh",
+                                tmdb_id, title_hint, _reuse_why)
+                    reuse_days = 0
+            if reuse_days > 0:
                 cached_bytes = load_render_cache_by_tmdb("movie", tmdb_id, reuse_days)
                 if cached_bytes:
                     logger.info(
@@ -304,7 +398,14 @@ def _process_single_movie(
                         "within the last %.0f day(s))",
                         tmdb_id, rating_key, title_hint, reuse_days,
                     )
-                    return _resend_cached_bytes_for_movie(rating_key, title_hint, cached_bytes, req, source)
+                    if title_hint == rating_key:
+                        try:
+                            title_hint = get_movie_details(tmdb_id).get("title") or title_hint
+                        except Exception:
+                            pass
+                    reuse = reused_poster_retry(load_render_cache_info_by_tmdb("movie", tmdb_id),
+                                                template_id, preset_id, "movie", tmdb_id)
+                    return _resend_cached_bytes_for_movie(rating_key, title_hint, cached_bytes, req, source, reuse)
 
         # Fetch movie details for template variables
         movie_details = get_movie_details(tmdb_id)
@@ -380,6 +481,13 @@ def _process_single_movie(
             needs_retry = True
         # Retry-queue runs only want to upload once the render actually meets the template spec
         skip_send_not_ideal = getattr(req, 'send_only_if_ideal', False) and needs_retry
+        # A creator-wait retry (Quirk #250) never uploads a pick that isn't better ranked
+        # than the MediUX creator already on the server.
+        _creator_blocked = mediux_ranking.guard_blocks(req, poster)
+        if _creator_blocked:
+            logger.info("[BATCH] Not uploading %s: no better-ranked MediUX creator than %s",
+                        title_hint, getattr(req, 'mediux_sent_creator', None) or "the current poster")
+            skip_send_not_ideal = True
 
         # Whether this rating_key is genuinely a Plex item -- req.send_to_plex being
         # checked doesn't mean it's *applicable* to this specific batch item. A batch
@@ -431,6 +539,8 @@ def _process_single_movie(
         ui_settings = db.get_ui_settings()
         use_overlay_cache = ui_settings.get("performance", {}).get("useOverlayCache", True)
 
+        # "Media server" overlay rule: this render is for the item's own server.
+        render_options["metadata"] = dict(render_options.get("metadata") or {}, media_server=item_source_server_id or "plex-1")
         img = render_with_overlay_cache(
             template_id,
             preset_id,
@@ -571,7 +681,8 @@ def _process_single_movie(
             sync_targets.append("plex-1")
         do_multiserver_send = bool(sync_targets)
         if skip_send_not_ideal:
-            logger.info("[BATCH] Skipping Plex upload for %s [%s] — still needs_retry and send_only_if_ideal is set", rating_key, title_hint)
+            if not _creator_blocked:
+                logger.info("[BATCH] Skipping Plex upload for %s [%s] — still needs_retry and send_only_if_ideal is set", rating_key, title_hint)
         elif req.send_to_plex or do_multiserver_send:
             # PNG when the user's output format is PNG (lossless, matches a manual
             # Plex upload of the saved file), otherwise a high-quality JPEG. Computed
@@ -607,6 +718,9 @@ def _process_single_movie(
                     title_hint=title_hint,
                     source_server_id=getattr(req, 'source_server_id', None) or "plex-1",
                     known_item_ids={item_source_server_id: rating_key} if not is_plex_item and item_source_server_id else None,
+                    poster_for_server=_per_server_poster(
+                        template_id, preset_id, poster_url, logo_url if logo_mode != "none" else None,
+                        render_options, use_overlay_cache, item_source_server_id or "plex-1", payload, content_type),
                 )
                 if synced:
                     logger.info("[BATCH] Synced to linked server(s) %s for %s [%s]", [s["server_id"] for s in synced], rating_key, title_hint)
@@ -679,7 +793,10 @@ def _process_single_movie(
             # reuse this poster — see reuseCachedPosterDays / config.py's by-tmdb cache.
             # Populated on every successful send, not just auto-generate ones, so a
             # manually-tuned poster is exactly as reusable as an auto-generated one.
-            save_render_cache_by_tmdb("movie", tmdb_id, payload)
+            save_render_cache_by_tmdb("movie", tmdb_id, payload, info=_cached_render_info(
+                template_id, preset_id, source, bool(needs_retry),
+                _retry_reason(logo_was_expected and logo_url is None,
+                              poster_fallback_action_used == "template", logo_fallback_used)))
 
             # Manual batch send resolves any pending retry for this item
             if source == "batch":
@@ -815,6 +932,10 @@ def _process_single_movie(
             # final run summary's "Also synced to" notification field, which
             # previously had no visibility into cross-server sync at all.
             "synced_server_ids": [s["server_id"] for s in synced],
+            # MediUX creator ranking (Quirk #250): which creator this poster came from,
+            # whether it should wait for a better one, and whether a poster was uploaded.
+            **mediux_ranking.result_fields(
+                poster, (not skip_send_not_ideal) and ((req.send_to_plex and is_plex_item) or bool(synced))),
         }
 
         if save_path:
@@ -1001,7 +1122,7 @@ def _process_single_tv_show(
         if tmdb_id and not tvdb_id:
             try:
                 external_ids = get_tv_external_ids(tmdb_id)
-                tvdb_id = external_ids.get("tvdb_id") or external_ids.get("id")
+                tvdb_id = external_ids.get("tvdb_id")
             except Exception:
                 pass
 
@@ -1136,7 +1257,8 @@ def _render_tv_series_poster(
     })
 
     # Get series-level images, merged with TVDB/Fanart if available
-    show_imgs = fetch_tv_series_images(tmdb_id, tvdb_id, show_details, log_label="[BATCH TV]")
+    show_imgs = fetch_tv_series_images(tmdb_id, tvdb_id, show_details, log_label="[BATCH TV]",
+                                       language_pref=language_pref, stop_when=poster_filter)
     posters = show_imgs.get("posters", [])
     logos = show_imgs.get("logos", [])
 
@@ -1196,6 +1318,7 @@ def _render_tv_series_poster(
         tmdb_id=tmdb_id,
         tvdb_id=tvdb_id,
         logo_was_expected=str(logo_mode).lower() != "none",
+        series_poster=poster,
     )
 
 
@@ -1297,7 +1420,10 @@ def _render_all_tv_seasons(
 
     # Get series-level logos (reused for all seasons), merged with TVDB/Fanart.
     # log_label=None: this caller has always swallowed TVDB/Fanart failures silently.
-    show_imgs = fetch_tv_series_images(tmdb_id, tvdb_id, show_details, log_label=None)
+    # stop_when=None: the season picks fall back to these series posters with the
+    # season filter, so they need every source's posters, not just the first match.
+    show_imgs = fetch_tv_series_images(tmdb_id, tvdb_id, show_details, log_label=None,
+                                       language_pref=language_pref)
     series_logos = show_imgs.get("logos", [])
     series_posters = show_imgs.get("posters", [])
 
@@ -1326,6 +1452,12 @@ def _render_all_tv_seasons(
     # - not in webhook mode with affected_seasons (webhooks with affected_seasons target specific seasons only)
     should_render_series = include_series and not affected_seasons
 
+    # The MediUX set every season follows: the series render's own pick, or (no
+    # series render this run) the set the series pick would choose.
+    series_set_id = None
+    if not should_render_series:
+        series_set_id = series_set_id_for_seasons(tmdb_id, series_posters, poster_filter)
+
     if should_render_series:
         # Render series poster first before processing seasons
         logger.info("[BATCH TV] Rendering series poster for %s before seasons", show_title)
@@ -1346,6 +1478,7 @@ def _render_all_tv_seasons(
             except NoPosterAvailableError:
                 series_choice = None
             series_poster = series_choice.poster if series_choice else None
+            series_set_id = series_choice.mediux_set_id if series_choice else None
 
             if series_poster:
                 series_poster_url = series_choice.poster_url
@@ -1370,6 +1503,7 @@ def _render_all_tv_seasons(
                     tmdb_id=tmdb_id,
                     tvdb_id=tvdb_id,
                     logo_was_expected=str(logo_mode).lower() != "none",
+                    series_poster=series_choice.poster,
                 )
                 results.append({
                     **series_result,
@@ -1381,6 +1515,12 @@ def _render_all_tv_seasons(
                 logger.warning("[BATCH TV] No series poster found for %s", show_title)
         except Exception as e:
             logger.error("[BATCH TV] Failed to render series poster for %s: %s", show_title, e)
+            if series_set_id is None:
+                # No series pick to follow: the seasons use the set the series pick would choose.
+                try:
+                    series_set_id = series_set_id_for_seasons(tmdb_id, series_posters, poster_filter)
+                except Exception:
+                    series_set_id = None
             results.append({
                 "rating_key": rating_key,
                 "season": "Series",
@@ -1444,6 +1584,7 @@ def _render_all_tv_seasons(
             tmdb_id, season_index, show_details, series_posters, series_logos,
             tv_ctx, req_fallbacks, "[BATCH TV]",
             tvdb_id=tvdb_id, season_title=season_title,
+            series_set_id=series_set_id,
         )
         poster = season_choice.poster
 
@@ -1517,7 +1658,8 @@ def _render_all_tv_seasons(
     }
 
 
-def _resend_cached_bytes_for_tv(rating_key: str, display_title: str, title: str, cached_bytes: bytes, req, source: str, is_tv: bool, season_index: Optional[int]) -> dict:
+def _resend_cached_bytes_for_tv(rating_key: str, display_title: str, title: str, cached_bytes: bytes, req, source: str, is_tv: bool, season_index: Optional[int],
+                                reuse: tuple = (False, None, (None, None))) -> dict:
     """TV/season counterpart to _resend_cached_bytes_for_movie() — see that function's
     docstring for the rationale. Uploads previously-rendered bytes to a (possibly
     brand-new) rating_key instead of rendering fresh."""
@@ -1561,7 +1703,7 @@ def _resend_cached_bytes_for_tv(rating_key: str, display_title: str, title: str,
         try:
             db.record_poster_history(
                 rating_key=rating_key, library_id=str(req.library_id or ""), title=display_title,
-                year=None, template_id=req.template_id, preset_id=req.preset_id,
+                year=None, template_id=reuse[2][0] or req.template_id, preset_id=reuse[2][1] or req.preset_id,
                 action="resent_to_plex", source=source, poster_data=cached_bytes,
             )
         except Exception as history_err:
@@ -1578,10 +1720,11 @@ def _resend_cached_bytes_for_tv(rating_key: str, display_title: str, title: str,
             pass
 
         logger.info("[BATCH] Reused cached poster sent to Plex for %s [%s]", rating_key, display_title)
+        _log_reuse_retry(display_title, reuse, req.preset_id)
         return {
             "rating_key": rating_key, "season": title if season_index is None else f"Season {season_index}",
             "title": display_title, "status": "ok",
-            "poster_fallback": False, "logo_fallback": False, "needs_retry": False,
+            "poster_fallback": False, "logo_fallback": False, "needs_retry": reuse[0], "retry_reason": reuse[1],
         }
     except Exception as e:
         logger.error("[BATCH] Reused-cached-poster send failed for %s [%s]: %s", rating_key, display_title, e)
@@ -1616,8 +1759,12 @@ def _render_and_save_poster(
     poster_is_textless: Optional[bool] = None,
     server_id_hint: Optional[str] = None,
     tvdb_id: Optional[int] = None,
+    series_poster: Optional[dict] = None,
 ):
-    """Common rendering and saving logic for both movies and TV shows."""
+    """Common rendering and saving logic for both movies and TV shows.
+
+    ``series_poster`` (the chosen poster dict) is passed by the two series call
+    sites only, for the MediUX creator ranking (Quirk #250)."""
     _render_start = time.time()
     # Whether rating_key is genuinely a Plex item -- see the identical is_plex_item
     # comment in _process_single_movie() (Quirk #106) for the full rationale. A
@@ -1662,6 +1809,12 @@ def _render_and_save_poster(
         needs_retry = True
     # Retry-queue runs only want to upload once the render actually meets the template spec
     skip_send_not_ideal = getattr(req, 'send_only_if_ideal', False) and needs_retry
+    # Creator-wait retry (Quirk #250): series renders only (seasons follow the series set).
+    _creator_blocked = season_index is None and mediux_ranking.guard_blocks(req, series_poster)
+    if _creator_blocked:
+        logger.info("[BATCH] Not uploading %s: no better-ranked MediUX creator than %s",
+                    title, getattr(req, 'mediux_sent_creator', None) or "the current poster")
+        skip_send_not_ideal = True
 
     # Reuse a recently-sent poster for this TMDb ID (+season) instead of rendering fresh,
     # if configured — same rationale/scoping as the equivalent check in
@@ -1676,6 +1829,13 @@ def _render_and_save_poster(
             and not getattr(req, "send_only_if_ideal", False)):
         reuse_days = get_reuse_cached_poster_days()
         if reuse_days > 0:
+            from ..resend_policy import reuse_check
+            _reuse_ok, _reuse_why = reuse_check(template_id, preset_id)
+            if not _reuse_ok:
+                logger.info("[BATCH] Not reusing the cached poster for tmdb_id=%s [%s]: %s; rendering fresh",
+                            tmdb_id, display_title, _reuse_why)
+                reuse_days = 0
+        if reuse_days > 0:
             cached_bytes = load_render_cache_by_tmdb("tv-show" if is_tv else "movie", tmdb_id, reuse_days, season_index if is_tv else None)
             if cached_bytes:
                 logger.info(
@@ -1683,7 +1843,10 @@ def _render_and_save_poster(
                     "(rating_key=%s [%s] looked new, but a poster was sent within the last %.0f day(s))",
                     tmdb_id, f" season={season_index}" if season_index is not None else "", rating_key, display_title, reuse_days,
                 )
-                return _resend_cached_bytes_for_tv(rating_key, display_title, title, cached_bytes, req, source, is_tv, season_index)
+                _media = "tv-show" if is_tv else "movie"
+                reuse = reused_poster_retry(load_render_cache_info_by_tmdb(_media, tmdb_id, season_index if is_tv else None),
+                                            template_id, preset_id, _media, tmdb_id, season_index if is_tv else None)
+                return _resend_cached_bytes_for_tv(rating_key, display_title, title, cached_bytes, req, source, is_tv, season_index, reuse)
 
     # Inject Plex media metadata (resolution/codec/audio/edition) plus
     # tmdb_id/media_type for studio/streaming-platform badges
@@ -1724,6 +1887,8 @@ def _render_and_save_poster(
     ui_settings = db.get_ui_settings()
     use_overlay_cache = ui_settings.get("performance", {}).get("useOverlayCache", True)
 
+    # "Media server" overlay rule: this render is for the item's own server.
+    render_options["metadata"] = dict(render_options.get("metadata") or {}, media_server=item_server_id or "plex-1")
     # Use overlay cache rendering (takes URLs directly)
     rendered = render_with_overlay_cache(
         template_id,
@@ -1864,7 +2029,7 @@ def _render_and_save_poster(
     # into the result dict further down (see the matching movie-path comment
     # in _process_single_movie()).
     synced: List[Dict[str, str]] = []
-    if skip_send_not_ideal:
+    if skip_send_not_ideal and not _creator_blocked:
         logger.info("[BATCH] Skipping Plex upload for %s — still needs_retry and send_only_if_ideal is set", display_title)
     elif req.send_to_plex or do_multiserver_send:
         # PNG when the user's output format is PNG (lossless, matches a manual Plex
@@ -1897,6 +2062,9 @@ def _render_and_save_poster(
                 tvdb_id=tvdb_id,
                 source_server_id=getattr(req, 'source_server_id', None) or "plex-1",
                 known_item_ids={item_server_id: rating_key} if not is_plex_item and item_server_id else None,
+                poster_for_server=_per_server_poster(
+                    template_id, preset_id, poster_url, logo_url, render_options, use_overlay_cache,
+                    item_server_id or "plex-1", payload, content_type),
             )
             if synced:
                 logger.info("[BATCH] Synced to linked server(s) %s for %s", [s["server_id"] for s in synced], display_title)
@@ -1969,7 +2137,11 @@ def _render_and_save_poster(
             # still find and reuse this poster — see reuseCachedPosterDays / config.py's
             # by-tmdb cache. Populated on every successful send, not just auto-generate
             # ones, so a manually-tuned poster is exactly as reusable as an auto-generated one.
-            save_render_cache_by_tmdb("tv-show" if is_tv else "movie", tmdb_id, payload, season_index if is_tv else None)
+            save_render_cache_by_tmdb("tv-show" if is_tv else "movie", tmdb_id, payload, season_index if is_tv else None,
+                                      info=_cached_render_info(
+                                          template_id, preset_id, source, bool(needs_retry),
+                                          _retry_reason(logo_was_expected and logo_url is None,
+                                                        poster_fallback_used, logo_fallback_used)))
 
             # Manual batch send resolves any pending retry for this item
             if source == "batch":
@@ -2109,6 +2281,10 @@ def _render_and_save_poster(
     # the batch aggregator to build the final run summary's "Also synced to"
     # notification field.
     result["synced_server_ids"] = [s["server_id"] for s in synced]
+    # MediUX creator ranking (Quirk #250): decided on the series poster only.
+    result.update(mediux_ranking.result_fields(
+        series_poster if season_index is None else None,
+        (not skip_send_not_ideal) and ((req.send_to_plex and is_plex_item) or bool(synced))))
     if season_title:
         result["season"] = season_title
     # Needed by webhooks.py's cross-server sync (Phase 6c season-level follow-up)
@@ -2394,38 +2570,19 @@ def _execute_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchReques
                             batch_synced_server_ids.append(_sid)
                 # Enqueue for retry if ideal template conditions weren't met
                 if retry_enabled and _retry_allowed(result.get("rating_key", ""), is_tv_batch, req.library_id):
-                    if result.get("needs_retry"):
-                        # Movie path: needs_retry is at the top level
+                    # One helper for the ordinary retry reason and the MediUX creator wait
+                    # (Quirk #250). Only an ok result queues; errors are left alone.
+                    if result.get("status") == "ok" and retry_queue.batch_updates_queue(req):
                         try:
-                            db.add_to_retry_queue(
+                            retry_queue.apply_result(
+                                result, media_type="tv" if is_tv_batch else "movie",
                                 rating_key=result.get("rating_key", ""),
-                                media_type="movie",
-                                library_id=str(req.library_id or ""),
-                                template_id=req.template_id,
+                                library_id=str(req.library_id or ""), template_id=req.template_id,
                                 preset_id=req.preset_id or "",
-                                title=result.get("title", ""),
-                                reason=result.get("retry_reason", "unknown"),
-                            )
-                            logger.info("[BATCH] Queued %s for retry (reason=%s)", result.get("title"), result.get("retry_reason"))
+                                title=result.get("show_title" if is_tv_batch else "title", ""),
+                                log_tag="[BATCH]")
                         except Exception as queue_err:
-                            logger.debug("[BATCH] Failed to enqueue retry for %s: %s", result.get("rating_key"), queue_err)
-                    elif is_tv_batch and result.get("status") == "ok":
-                        # TV path: needs_retry lives in sub-results; enqueue the show once if any sub needs retry
-                        sub_needing_retry = next((s for s in result.get("results", []) if s.get("needs_retry")), None)
-                        if sub_needing_retry:
-                            try:
-                                db.add_to_retry_queue(
-                                    rating_key=result.get("rating_key", ""),
-                                    media_type="tv",
-                                    library_id=str(req.library_id or ""),
-                                    template_id=req.template_id,
-                                    preset_id=req.preset_id or "",
-                                    title=result.get("show_title", ""),
-                                    reason=sub_needing_retry.get("retry_reason", "unknown"),
-                                )
-                                logger.info("[BATCH] Queued TV show %s for retry (reason=%s)", result.get("show_title"), sub_needing_retry.get("retry_reason"))
-                            except Exception as queue_err:
-                                logger.debug("[BATCH] Failed to enqueue TV retry for %s: %s", result.get("rating_key"), queue_err)
+                            logger.debug("[BATCH] Failed to update the retry queue for %s: %s", result.get("rating_key"), queue_err)
                 # Track fallback usage (direct flags for movies, nested results for TV shows)
                 if result.get("poster_fallback"):
                     poster_fallback_count += 1
@@ -2632,6 +2789,11 @@ def process_single_movie_poster(
     send_logos_to_plex: bool = False,
     send_only_if_ideal: bool = False,
     require_textless_poster: bool = False,
+    targets: list = None,
+    mediux_guard: bool = False,
+    mediux_no_downgrade: bool = False,
+    mediux_sent_creator: str = None,
+    source_server_id: str = None,
 ) -> bool:
     """
     Process a single movie poster programmatically.
@@ -2668,8 +2830,15 @@ def process_single_movie_poster(
             send_logos_to_plex=send_logos_to_plex,
             send_only_if_ideal=send_only_if_ideal,
             require_textless_poster=require_textless_poster,
+            mediux_guard=mediux_guard,
+            mediux_no_downgrade=mediux_no_downgrade,
+            mediux_sent_creator=mediux_sent_creator,
         )
         _route_to_item_servers(req, rating_key, library_id, "movie")
+        if targets is not None:
+            # The caller already knows every server that should get it (poster import).
+            req.targets = list(targets)
+            req.source_server_id = source_server_id or "plex-1"
 
         # Load presets for options
         from ..config import load_presets
@@ -2728,6 +2897,11 @@ def process_single_tv_show_poster(
     send_logos_to_plex: bool = False,
     send_only_if_ideal: bool = False,
     require_textless_poster: bool = False,
+    targets: list = None,
+    mediux_guard: bool = False,
+    mediux_no_downgrade: bool = False,
+    mediux_sent_creator: str = None,
+    source_server_id: str = None,
 ) -> bool:
     """
     Process a single TV show poster programmatically.
@@ -2764,8 +2938,15 @@ def process_single_tv_show_poster(
             send_logos_to_plex=send_logos_to_plex,
             send_only_if_ideal=send_only_if_ideal,
             require_textless_poster=require_textless_poster,
+            mediux_guard=mediux_guard,
+            mediux_no_downgrade=mediux_no_downgrade,
+            mediux_sent_creator=mediux_sent_creator,
         )
         _route_to_item_servers(req, rating_key, library_id, "tv")
+        if targets is not None:
+            # The caller already knows every server that should get it (poster import).
+            req.targets = list(targets)
+            req.source_server_id = source_server_id or "plex-1"
 
         # Load presets for options
         from ..config import load_presets

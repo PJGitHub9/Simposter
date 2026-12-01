@@ -9,7 +9,7 @@ A page-by-page tour of Simposter, followed by step-by-step guides for the things
 - [Batch Edit](#batch-edit)
 - [Collections](#collections)
 - [Artwork: logos, backdrops, square art, thumb art](#artwork-logos-backdrops-square-art-thumb-art)
-- [Tools: Overlay Refresh, Media Mirror, Local Assets, Backup](#tools-overlay-refresh-media-mirror-local-assets-backup)
+- [Tools: Overlay Refresh, Media Mirror, Poster Import, Local Assets, Backup](#tools-overlay-refresh-media-mirror-poster-import-local-assets-backup)
 - [Template Manager](#template-manager)
 - [Overlays](#overlays)
 - [History](#history)
@@ -38,7 +38,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 - **Sort / Order / Filter by Label / Poster mode**: narrow down what's shown. "Generated" shows only titles Simposter has made a poster for.
 - **Show posters from**: when a title is on more than one server, which server's poster the card shows.
 - **Refresh Cache** re-reads the library from Simposter's cache; **Force Poster Refresh** downloads every poster from the server again.
-- The small icons under each card show which servers have the title (Plex, Jellyfin, Emby). A **Changed** badge means the poster was changed on the server after Simposter sent it (see [History](#history)).
+- The small icons under each card show which servers have the title (Plex, Jellyfin, Emby, Silo). A **Changed** badge means the poster was changed on the server after Simposter sent it (see [History](#history)).
 - Cards Simposter has made a poster for have a resend arrow: it sends that poster again, without rendering, to the servers you pick.
 - Click a card to open the editor.
 
@@ -54,7 +54,7 @@ The editor has three columns.
 
 | Tab | What's in it |
 |-----|--------------|
-| **Image** | Posters or backdrops as the background, a text filter (textless only, with text, any), which sources to use (TMDb, Fanart.tv, TVDB), the thumbnails to choose from, **View all**, and **Upload** (a file or a link). Cards below set position and zoom, top fade, bottom fade, vignette and grain. |
+| **Image** | Posters or backdrops as the background, a text filter (textless only, with text, any), which sources to use (TMDb, Fanart.tv, TVDB, and MediUX once a key is set, with the creator's name on each poster), the thumbnails to choose from, **View all**, and **Upload** (a file or a link). Cards below set position and zoom, top fade, bottom fade, vignette and grain. |
 | **Logo** | Logo mode (none, first available, white, color...), style, source, the logo to use, the logo box (size and position), and a drop shadow. |
 | **Text** | Custom text, such as `{title}` or `{season}`, with font, size, color, alignment, shadow and outline. The text sits in its own box. |
 | **Extras** | Border and the overlays to draw on this poster. |
@@ -138,9 +138,9 @@ Click a tile to choose a new one from TMDb/Fanart.tv (or make one from a preset,
 
 ---
 
-## Tools: Overlay Refresh, Media Mirror, Local Assets, Backup
+## Tools: Overlay Refresh, Media Mirror, Poster Import, Local Assets, Backup
 
-The **Tools** page of each library group has four tabs.
+The **Tools** page of each library group has these tabs.
 
 **Overlay Refresh** re-renders posters whose overlay would now look different, for example when a rating changed, a movie was upgraded to 4K or a title joined a list. **Check for changes** lists them without sending anything; **Refresh changed posters** sends them. Turn on **Refresh on a schedule** to do it automatically. See [Overlay Refresh](OVERLAYS.md#overlay-refresh).
 
@@ -149,6 +149,14 @@ The **Tools** page of each library group has four tabs.
 **Media Mirror** copies artwork from one server to the others in the group (for example Plex → Jellyfin), once or on a schedule. The table below confirms which title on each server matches. See [Media Mirror](MEDIA_SERVERS.md#media-mirror).
 
 ![Media Mirror](images/media-mirror.png)
+
+**Poster Import** applies posters you've picked elsewhere, from a Kometa-style file with `url_poster` links: a Kometa metadata file (titles keyed by TMDb id, shows by TVDB id) or TPDbCollectionMaker's output (titles, seasons and collections). Paste or load the file, press **Check** to see which titles were found in this library group, then **Import**. Choose what happens to each poster:
+
+- **Render with a preset**: the poster becomes the background of a normal Simposter render (logo, text, effects, overlays).
+- **Overlays only**: the title is set to Overlay only and the preset's overlays are drawn on the poster.
+- **Use as-is and leave alone**: the poster is uploaded unchanged and the title is set to Leave alone.
+
+Collections are always uploaded as-is. Each linked image is downloaded once and kept, and stays that title's poster: later renders and Overlay Refresh keep using it (the **Imported posters** tab lists them and can remove one). Under **Live files** you can point at a file on the Simposter server, such as one of your Kometa metadata files, or at a link to a file someone shares (a GitHub file or Kometa's `git:` shorthand). It's read again on a schedule and titles that are new or whose link changed are imported. Tick **Ask before applying** to see the new or changed titles first and import them with **Apply**; that's recommended for a file someone else edits.
 
 **Local Assets** lists the posters saved to your output folder, with resend, rename and delete.
 
@@ -203,7 +211,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 
 ![Retry Queue](images/history-retry.png)
 
-**Changed Outside Simposter** lists posters, logos and backdrops that were replaced on the server after Simposter sent them (by Kometa, another app or by hand). For each one you can put Simposter's back or keep the server's. You can also choose what happens automatically: list them, notify you, or put Simposter's back.
+**Changed Outside Simposter** lists posters, logos and backdrops that were replaced on the server after Simposter sent them (by Kometa, another app or by hand). For each one you can put Simposter's back or keep the server's. Switch to **List** to see one row per title with its servers as tags: tick several titles (or a whole heading) and put back or keep them all at once, or open a row to act on one server. You can also choose what happens automatically: list them, notify you, or put Simposter's back.
 
 ---
 
@@ -211,7 +219,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 
 | Tab | Use it to |
 |-----|-----------|
-| **General** | Theme, posters per page, timezone, TMDb/TVDB/Fanart.tv keys |
+| **General** | Theme, posters per page, timezone, TMDb/TVDB/Fanart.tv/MediUX keys. A MediUX key adds MediUX poster sets as a source; its place in the order is set in **Advanced → API Priority Order**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under the key, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until template is met* on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. |
 | **Ratings & Lists** | Where audience/critic ratings come from, and MDBList, WeTrakr, SIMKL, Floppy and Maintainerr |
 | **Libraries** | Library groups: which libraries belong together, auto-generate preset, merge items, poster mode rules, labels to remove |
 | **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr, and turn on the Poster API |

@@ -10,6 +10,288 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.103',
+    date: '2026-12-01',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Updated libraries (FastAPI, Vue and others) to their latest versions.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.102',
+    date: '2026-11-30',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Share overlays: each overlay in Overlays has a Share button (or tick several and use Share selected). You get a .yml file you can open in a text editor or paste into a post, or a .zip when the overlay needs your uploaded images or fonts.",
+          "Import overlay (next to Import Kometa) takes a shared .yml or .zip, or pasted YAML. Nothing of yours is overwritten: an overlay you already have is reused, a different version is saved as a copy named \"(imported)\", unless you tick Replace my copy.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.101',
+    date: '2026-11-29',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "A title waiting for both a better MediUX creator and something else (for example a missing logo) is never given a poster from a lower-ranked creator when it retries.",
+          "The note in Settings → General about MediUX's place in API Priority Order now follows unsaved changes to the order.",
+          "Retry logs no longer say \"still needs_retry\" when an upload was held back only because no better MediUX creator was available.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.100',
+    date: '2026-11-29',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Preferred MediUX creators. In Settings → General, under your MediUX key, list up to 5 MediUX creators, best first. Their sets are tried first, and a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available posts a set, then the poster is replaced (a whole show switches to the new set). Retries need \"Retry until template is met\" (Settings → Automation). Simposter only checks MediUX's cached sets between retries and only renders when a better creator has a set, and a poster is never replaced by a lower-ranked creator.",
+          "Optional: also keep retrying titles whose poster isn't from any of your ranked creators (TMDb or an unranked creator), for a number of days you choose (90 by default).",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "Ranked creators only apply when MediUX comes before the source that supplied the poster in Settings → Advanced → API Priority Order; Settings says so when MediUX isn't first. Textless presets never wait for a MediUX creator, since MediUX posters count as having text.",
+          "History → Retry Queue shows which creator a title is waiting to replace.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.99',
+    date: '2026-11-26',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "MediUX poster sets as a poster source. Add a MediUX API key in Settings → General (create one in your MediUX account, or use the shared key pinned in MediUX's Discord); the field stays empty until you add one. MediUX then appears in the editor's poster picker with the creator's name on each poster, and in Settings → Advanced → API Priority Order, where you choose where it comes. For TV, once a show's poster comes from a MediUX set, its seasons use that same set's season posters when it has them. MediUX posters count as posters with text, so textless presets skip them.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "API Priority Order now applies to every poster Simposter picks: Batch Edit, webhooks, auto-generate, the retry queue, the live preview and the Poster API, not only the editor's list. If you never changed it, it becomes TMDb, TVDB, Fanart.tv, MediUX, so your posters stay the same. If you did change it, your order is kept with MediUX added at the end, and automated posters now follow it.",
+          "When TMDb (and for TV, TVDB) has no poster that matches a preset's text filter, Simposter now tries the next sources in your order (for example a textless Fanart.tv poster) before using the preset's fallback.",
+          "Poster API posters render again after you add a MediUX key or change the source order. The \"Reuse cached poster\" setting is unchanged.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.98',
+    date: '2026-11-25',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Fewer Auto-Generate notifications: when several titles are auto-generated close together (for example a scan that finds new posters from another app on overlay-only titles), you now get one summary listing them and the servers each reached, instead of one notification per title per server. A single title still gets its normal notification, with every server it reached in one message. Auto-generate notifications now arrive about a minute and a half after the last poster is sent.",
+          "Scans now download Jellyfin, Emby and Silo collection posters, like Plex's, so the Collections page loads them straight away.",
+        ]
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          "Silo collection posters now show on the Collections page. Silo only provides them at 300 pixels wide, so they look softer than Plex or Jellyfin posters.",
+          "Collection posters changed on Plex, Jellyfin, Emby or Silo now update in Simposter after the next scan. Before, a collection kept the first poster it was shown with until you pressed Refresh Cache.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.97',
+    date: '2026-11-24',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          "Collections: the server filter now lists every server a collection is on. Collections with the same name on several servers are shown as one card (the preferred server's copy), so a server whose collections all matched another's, like Silo's, never appeared in the filter. Picking a server now shows each of its collections as that server's own copy.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.96',
+    date: '2026-11-24',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          'Overlay Refresh now keeps every server in a library group up to date, not only the copy it was first sent to. A poster that reached Jellyfin, Emby or Silo another way (sent before v1.8.93, or copied by Media Mirror) used to keep its old overlay while the Plex copy was updated. On the next run, copies that already match are just tracked; copies that differ are sent the current poster once.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.95',
+    date: '2026-11-24',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          'Live files can be a link instead of a path, for both Poster Import and live Kometa overlay files: a GitHub file (page links work) or Kometa’s git: shorthand. An unchanged file isn’t downloaded again.',
+          'History → Changed Outside Simposter has a List view: one row per title with its servers as tags. Tick several titles, or a whole heading, and put Simposter’s back or keep the server’s for all of them at once; open a row to act on one server.',
+          'Ask before applying: a live file can hold its changes until you press Apply, so a file someone else edits can’t change your posters or overlays without you seeing it first.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.8.94',
+    date: '2026-11-24',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          'Poster Import (Tools, in each library): paste or load a Kometa-style file with url_poster links, such as a Kometa metadata file or TPDbCollectionMaker’s output, and Simposter matches each title in the library group (by TMDb/TVDB id or title), downloads each linked image once and applies it. Choose per file, or per title: render with a preset over the imported poster, overlays only, or use it as-is and leave the title alone. Season posters and collection posters are included.',
+          'Live poster files: point Poster Import at a file on the server and it’s read again on a schedule; titles that are new or whose link changed are imported.',
+          'Sending an Overlay only poster to several servers (editor, webhooks, Poster Import) now sends to all of them at the same time instead of one after another.',
+          'Remove overlays in the editor now removes them from every server in the library group that has the title with Simposter’s overlays, not only the one being previewed.',
+          'An imported poster stays the title’s art: later renders (webhooks, Batch Edit, retries, Overlay Refresh, the Poster API) use it instead of TMDb’s posters, and Overlay only draws on it. The Imported posters tab lists them and can remove one.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.8.93',
+    date: '2026-11-23',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          'The scan popup’s percentage is now for the whole scan. It used to start again from 0% for each linked Jellyfin, Emby or Silo library, and stayed at 0% while movie labels were read.',
+          'Scanning a library from Settings scanned its linked Jellyfin/Emby/Silo libraries twice, the second time after the popup said done.',
+          'Starting a scan while one was running marked the running scan as failed.',
+          'The popup could freeze at the start of a scan, before Plex had listed its libraries.',
+          'A webhook for a movie that came back under a new id (for example a UMTK placeholder replaced by the real file) re-sent its old poster instead of rendering a new one, so a released movie could keep its "upcoming" overlay. With "Reuse cached poster" on, a preset that uses overlays now always renders fresh.',
+          'When \"Reuse cached poster\" sends a cached poster to a re-added item, Simposter now checks what that poster was made with. A fallback preset, or a different preset than the one asked for, puts the item back in the retry queue (if retrying is on); a poster you sent by hand from the editor is kept as is. History now names the preset the reused poster was really made with, and the movie’s title instead of its id.',
+          'Posters a webhook or scan sent to Jellyfin, Emby or Silo copies were not tracked by Overlay Refresh, so only the Plex copy got updated when an overlay changed. They are now tracked too.',
+        ],
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'The scan popup updates every second and shows a percentage, with the library it is working on.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.8.92',
+    date: '2026-11-23',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          'Silo: if your main Silo profile has a PIN, enter it in the new PIN field so Simposter can read your libraries. Test Connection now says which profile Simposter reads as.',
+          'Silo: audio language for movies (language badges and rules now work on Silo copies). Your next Silo scan fetches it for every movie once, so it takes a little longer.',
+        ],
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          'Silo TV shows had no folder, so {folder} in save paths and file-name overlay rules didn’t work for them.',
+          'Silo collections without a poster showed broken tiles. They now show a plain tile until they have a poster.',
+          'A scan could send a season poster to a server again right after a webhook had already sent it.',
+          'Overlay only: every Sonarr episode import re-sent the same poster to every server, with one notification per server. An unchanged poster is no longer re-sent, and you get one notification per title.',
+        ],
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Silo setup explains which API key to create (admin account, no permissions ticked), and Test Connection says so when a key with permissions ticked can’t upload images.',
+          'Settings shows a note when Silo libraries are in more than one library group: Silo keeps one poster per title for all its libraries.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.8.91',
+    date: '2026-11-22',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          'Silo collections: the Collections page lists the collections you made in Silo, and you can send a poster to them.',
+        ],
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          'TV editor: sending several seasons at once sent the series poster to seasons you hadn’t opened. Each season now gets the poster shown for it under Rendered Posters, to every server you pick, Silo included.',
+          'A season sent to Plex from the editor now uses the preset’s season settings, the same as its preview, including No Logo (seasons got the series logo on top of their text).',
+          'Collections from Silo never appeared (Simposter asked Silo for box sets in a way Silo doesn’t support).',
+        ],
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Ready for Plex dropping TheTVDB on December 3: Sonarr webhooks, Batch Edit and webhook syncing also find a show by its TMDb id when Plex has no TVDB id for it.',
+          'A show TMDb has no TVDB id for no longer gets TMDb’s own id used as a TVDB id.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.8.90',
+    date: '2026-11-20',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          'Silo is now a supported media server: add it in Settings → Media Servers, link its libraries in library groups, and send posters, logos and backdrops to it.',
+          'A title Silo has in two libraries (for example HD and 4K) shows in both, each with its own quality badges. Silo keeps one poster per title, so sending from either library updates it for both.',
+          'Scans notice a logo or backdrop changed in Silo and download the new one.',
+          'If you use Simposter’s overlays, turn off Silo’s own card overlays so badges don’t appear twice.',
+          'New overlay rule "Media server": show or hide a layer depending on the server the poster is sent to, for example no badges on Silo. A poster going to several servers is drawn once per different result.',
+        ],
+      },
+      {
+        title: 'Known limits',
+        items: [
+          'Silo can’t take square art, thumb art, season logos or collection artwork from other apps, so those can’t be sent to Silo; the Send buttons for Silo collections are turned off.',
+          'Silo lists at most 20 box sets per library, so Collections shows no more than that.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.8.88',
+    date: '2026-11-19',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          'Sign in with Plex: in Settings → Media Servers (main Plex server and Add Another Plex Server) and the setup wizard, sign in through plex.tv instead of pasting a URL and token. Simposter lists your servers, checks which of each server’s addresses it can reach, and fills in the one you pick. The address and token fields are still there for entering them by hand.',
+          'Settings → Advanced lists the settings that live on other pages (Changed outside Simposter, Media Mirror, Overlay Refresh, ratings and lists refresh, Live Kometa files, Poster API), with their current values and a link to each.',
+        ],
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          'Compact preset exports (Share with "compact" on) could leave out values the preset really used, such as a 0.22 matte, the border width or the logo mode, so the preset looked different after importing. Compact exports now only leave out values that match what Simposter uses when a value is missing, and importing puts them back. Compact exports made by earlier versions can’t be repaired; export them again.',
+        ],
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'The Kometa Creator’s textures, logo lists and logo images are now kept on disk, so they aren’t downloaded again after a restart, and still work if GitHub can’t be reached.',
+          'Phones: the overlay editor and the Kometa import window now use the whole screen, fit its width, and keep Save/Cancel (or Check/Import) at the bottom.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.8.87',
     date: '2026-11-19',
     sections: [

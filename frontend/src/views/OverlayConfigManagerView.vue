@@ -6,6 +6,8 @@ import DateRangeInput from '@/components/overlay/DateRangeInput.vue'
 import KometaPlacementEditor from '@/components/overlay/KometaPlacementEditor.vue'
 import KometaImportModal from '@/components/overlay/KometaImportModal.vue'
 import StarterOverlaysModal from '@/components/overlay/StarterOverlaysModal.vue'
+import OverlayShareModal from '@/components/overlay/OverlayShareModal.vue'
+import OverlayImportModal from '@/components/overlay/OverlayImportModal.vue'
 import OverlayPositionEditor from '@/components/overlay/OverlayPositionEditor.vue'
 import OverlayBadgeSets from '@/components/overlay/OverlayBadgeSets.vue'
 import LiveKometaFiles from '@/components/overlay/LiveKometaFiles.vue'
@@ -19,6 +21,7 @@ import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { fetchTmdbTrending, searchTmdb, isTmdbKey } from '@/services/tmdbPreview'
 import { useServerless } from '@/composables/useServerless'
+import { useRoute } from 'vue-router'
 import {
   buildContext, selectElementIndices, fillText, placeBox, offsetsFromBox, cssColor, blurAmount, queuePlacements,
   KOMETA_W, KOMETA_H, referencedLists, checkCondition, type OverlayRuleFields, type OverlayCondition,
@@ -26,6 +29,7 @@ import {
   usesCountdown as usesCountdownText, countdownWarning, localToday,
 } from '@/services/overlayEngine'
 
+const route = useRoute()
 const apiBase = getApiBase()
 
 // --- Types ---
@@ -231,6 +235,8 @@ const previewItemLists = ref<string[]>([])
 const previewCriticRating = ref('7.5')
 const previewDaysAdded = ref('3')
 const previewShowStatus = ref('continuing')
+// Example "Media server" the poster is being sent to (rule field media_server).
+const previewMediaServer = ref('')
 const previewContentRating = ref('PG-13')
 const previewNetwork = ref('HBO')
 const previewStreaming = ref('Netflix, 8')
@@ -269,6 +275,32 @@ const onKometaImported = async (ids: string[]) => {
   const first = configs.value.find(c => c.id === ids[0])
   if (first) editConfig(first)
 }
+
+// Sharing overlays with other Simposter installs (.yml / .zip)
+const showOverlayImport = ref(false)
+const shareTarget = ref<{ ids: string[]; title: string } | null>(null)
+const shareSelected = ref<Set<string>>(new Set())
+const toggleShareSelected = (id: string) => {
+  const next = new Set(shareSelected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  shareSelected.value = next
+}
+const openShare = (config: OverlayConfig) => {
+  shareTarget.value = { ids: [config.id], title: `"${config.name || config.id}"` }
+}
+const openShareSelected = () => {
+  const ids = configs.value.filter(c => shareSelected.value.has(c.id)).map(c => c.id)
+  if (ids.length) shareTarget.value = { ids, title: `${ids.length} overlay${ids.length === 1 ? '' : 's'}` }
+}
+const onOverlayImported = async () => {
+  await Promise.all([loadConfigs(), loadAssets(), loadFonts()])
+}
+watch(() => configs.value.map(c => c.id).join('|'), () => {
+  const ids = new Set(configs.value.map(c => c.id))
+  const kept = [...shareSelected.value].filter(id => ids.has(id))
+  if (kept.length !== shareSelected.value.size) shareSelected.value = new Set(kept)
+})
 
 // Asset upload state
 const uploadFileName = ref('')
@@ -1288,8 +1320,16 @@ watch(showHiddenInPreview, v => {
 })
 
 /** Context from a real item's data. */
+/** [server id, server type] for the example "Sending to" server. */
+const previewServerValues = (): string[] => {
+  const servers = settingsStore.savedMediaServers.value || []
+  const id = previewMediaServer.value || servers[0]?.id || 'plex-1'
+  const type = servers.find(s => s.id === id)?.type || id.split('-')[0] || 'plex'
+  return [id, type]
+}
+
 const itemContext = (d: ItemData, mediaType: string, title?: string) => buildContext({
-  ...d.metadata, media_type: mediaType, labels: d.labels, file_paths: d.file_paths, lists: d.lists,
+  ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
 })
@@ -1304,6 +1344,7 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (String(previewCriticRating.value).trim() !== '') meta.critic_rating = Number(previewCriticRating.value)
   if (String(previewDaysAdded.value).trim() !== '') meta.days_since_added = Number(previewDaysAdded.value)
   if (previewShowStatus.value) meta.show_status = previewShowStatus.value
+  meta.media_server = previewServerValues()
   if (previewNetwork.value.trim()) meta.network = [previewNetwork.value.trim()]
   // Example content rating / streaming service, for every country a rule asks about.
   for (const c of [...(selectedConfig.value?.elements || []).flatMap(el => el.conditions || []), ...(selectedConfig.value?.conditions || [])]) {
@@ -2186,7 +2227,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
@@ -2216,7 +2257,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   audio_channels: 'audio_channels', audio_language: 'audio_language', edition: 'edition', label: 'labels', labels: 'labels',
   filepath: 'filepath', file_path: 'filepath', filename: 'filepath', audience_rating: 'audience_rating',
   critic_rating: 'critic_rating', list: 'list', mdblist_list: 'list', streaming_platform: 'platform', studio: 'studio',
-  days_since_added: 'days_since_added', show_status: 'show_status',
+  days_since_added: 'days_since_added', show_status: 'show_status', media_server: 'media_server',
   added_date: 'added_date', release_date: 'release_date', days_since_release: 'release_date',
   content_rating: 'content_rating', network: 'network', streaming: 'streaming',
   removal_date: 'removal_date', days_until_removal: 'removal_date', leaving: 'removal_date', leaving_date: 'removal_date',
@@ -2453,6 +2494,9 @@ onMounted(() => {
   loadAssets()
   loadFonts()
   loadSimposterAssets()
+  // Links from Settings → Advanced ("Settings on other pages") open a section.
+  const section = route.query.section
+  if (section === 'scheduler' || section === 'advanced') openSection(section)
 })
 </script>
 
@@ -2479,6 +2523,15 @@ onMounted(() => {
             </svg>
             Starter overlays
           </button>
+          <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
+            Share {{ shareSelected.size }} selected
+          </button>
+          <button class="btn-secondary-sm" title="Import an overlay shared from another Simposter (.yml or .zip)" @click="showOverlayImport = true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Import overlay
+          </button>
           <button class="btn-secondary-sm" title="Import Kometa overlay files" @click="showKometaImport = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
@@ -2500,6 +2553,13 @@ onMounted(() => {
         </div>
         <div v-else class="configs-list">
           <div v-for="config in configs" :key="config.id" class="config-item">
+            <input
+              type="checkbox"
+              class="share-check"
+              :checked="shareSelected.has(config.id)"
+              title="Tick to share several overlays at once"
+              @change="toggleShareSelected(config.id)"
+            />
             <div class="config-info">
               <div class="config-name">
                 {{ config.name }}
@@ -2516,6 +2576,12 @@ onMounted(() => {
               </div>
             </div>
             <div class="config-actions">
+              <button class="btn-icon" @click="openShare(config)" title="Share with another Simposter (.yml / .zip)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                </svg>
+              </button>
               <button class="btn-icon" @click="editConfig(config)" title="Edit">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -3538,6 +3604,12 @@ onMounted(() => {
 
                 <!-- Preview value switchers -->
                 <div v-if="previewMode === 'item' && selectedMovie" class="preview-values item-values">
+                  <label v-if="showTest('media_server')" class="preview-value-field">
+                    <span>Sending to</span>
+                    <select v-model="previewMediaServer">
+                      <option v-for="s in settingsStore.savedMediaServers.value || []" :key="s.id" :value="s.id">{{ mediaServerLabel(s.id, settingsStore.savedMediaServers.value || []) }}</option>
+                    </select>
+                  </label>
                   <div v-for="[field, label] in [['video_resolution','Res'],['video_codec','VCodec'],['audio_codec','ACodec'],['audio_channels','Ch'],['audio_language','Lang'],['edition','Edition']]" :key="field" class="preview-value-field">
                     <span>{{ label }}</span>
                     <span class="item-val">{{ previewItemMetadata[(field as string)] || '—' }}</span>
@@ -3642,6 +3714,12 @@ onMounted(() => {
                     <label v-if="showTest('maintainerr_collection')" class="preview-value-field">
                       <span>Maintainerr collection</span>
                       <input type="text" v-model="previewMaintainerrCollection" placeholder="Leaving Soon" />
+                    </label>
+                    <label v-if="showTest('media_server')" class="preview-value-field">
+                      <span>Sending to</span>
+                      <select v-model="previewMediaServer">
+                        <option v-for="s in settingsStore.savedMediaServers.value || []" :key="s.id" :value="s.id">{{ mediaServerLabel(s.id, settingsStore.savedMediaServers.value || []) }}</option>
+                      </select>
                     </label>
                     <label v-if="showTest('show_status')" class="preview-value-field">
                       <span>Show status</span>
@@ -3828,6 +3906,8 @@ onMounted(() => {
     />
     <StarterOverlaysModal v-if="showStarters" @close="showStarters = false" @added="onStarterAdded" />
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
+    <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
+    <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
   </div>
 </template>
 
@@ -3853,7 +3933,8 @@ onMounted(() => {
 .configs-list { display: flex; flex-direction: column; gap: 0.5rem; }
 .config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
-.config-info { flex: 1; }
+.config-info { flex: 1; min-width: 0; }
+.share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
 .config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: 0.95rem; }
 .config-meta { color: var(--text-secondary, #777); font-size: 0.8rem; margin-top: 2px; }
 .live-badge { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
@@ -4262,7 +4343,7 @@ onMounted(() => {
   .overlay-manager { padding: 1rem; }
   .content-grid { grid-template-columns: minmax(0, 1fr); }
   .editor-modal { width: 96%; height: 94vh; }
-  .editor-columns { grid-template-columns: 1fr; }
+  .editor-columns { grid-template-columns: minmax(0, 1fr); }
   .preview-column { position: static; order: -1; }
   .upload-modal { width: 96%; }
 }
@@ -4283,5 +4364,25 @@ onMounted(() => {
 @media (max-width: 600px) {
   .overlay-manager { padding: 0.25rem; }
   .section-card { padding: 1rem; }
+
+  /* Editor on phones: full screen, one scroll for the whole editor (the
+     header scrolls away), Save/Cancel pinned at the bottom, and a preview
+     small enough to see the layers below it. */
+  .modal-overlay:has(> .editor-modal) { align-items: stretch; }
+  .editor-modal { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border: none; border-radius: 0; overflow-y: auto; }
+  .editor-header { padding: 0.75rem 0.75rem 0.6rem; }
+  .editor-body { flex: none; overflow: visible; padding: 0.75rem; }
+  .editor-footer { position: sticky; bottom: 0; z-index: 5; background: var(--surface, #1a1f2e); padding: 0.6rem 0.75rem; }
+  .preview-panel { max-height: none; overflow: visible; padding: 0.6rem; }
+  .preview-top-row, .preview-toggles { flex-wrap: wrap; gap: 0.4rem; }
+  .preview-canvas { width: auto !important; height: min(48vh, calc((100vw - 3.5rem) * 1.5)) !important; max-width: 100%; }
+  .left-tabs { overflow-x: auto; }
+  .left-tabs button { padding: 0.4rem 0.5rem; font-size: 0.85rem; white-space: nowrap; }
+  /* Layer cards: the name gets the first line, status pills and the
+     move/duplicate/remove buttons wrap below it. */
+  .element-header { flex-wrap: wrap; row-gap: 0.3rem; }
+  .element-header-left { flex: 1 1 100%; flex-wrap: wrap; row-gap: 0.25rem; }
+  .element-title { flex: 1 1 150px; }
+  .element-actions { margin-left: auto; }
 }
 </style>

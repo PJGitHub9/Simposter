@@ -534,6 +534,26 @@ def init_database():
                     cursor.execute("UPDATE settings SET value = 'server' WHERE key = ? AND value = ?", (skey, old))
             cursor.execute("INSERT INTO applied_migrations (name) VALUES ('rating_source_server')")
 
+        # MediUX joins the image source order. Untouched/absent order -> the new
+        # default; any other stored order keeps its order with "mediux" appended.
+        if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'api_order_mediux'").fetchone():
+            row = cursor.execute("SELECT value FROM settings WHERE key = 'apiOrder'").fetchone()
+            order = None
+            if row and row[0]:
+                try:
+                    order = json.loads(row[0])
+                except (ValueError, TypeError):
+                    order = None
+            if not isinstance(order, list) or order == ["tmdb", "fanart", "tvdb"]:
+                result = ["tmdb", "tvdb", "fanart", "mediux"]
+            else:
+                result = order + ([] if "mediux" in order else ["mediux"])
+            cursor.execute(
+                "INSERT OR REPLACE INTO settings (key, value, category) VALUES ('apiOrder', ?, NULL)",
+                (json.dumps(result),),
+            )
+            cursor.execute("INSERT INTO applied_migrations (name) VALUES ('api_order_mediux')")
+
         # Create indexes for better query performance
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_presets_template
@@ -1055,6 +1075,12 @@ def init_database():
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        lk_cols = {r[1] for r in cursor.execute("PRAGMA table_info(live_kometa_files)").fetchall()}
+        if "require_approval" not in lk_cols:
+            # Ask before applying a changed file (mainly for files from a link someone else edits).
+            cursor.execute("ALTER TABLE live_kometa_files ADD COLUMN require_approval INTEGER NOT NULL DEFAULT 0")
+        if "pending_hash" not in lk_cols:
+            cursor.execute("ALTER TABLE live_kometa_files ADD COLUMN pending_hash TEXT")
 
         # Streaming provider cache — stores TMDb watch/providers results per item
         cursor.execute("""
@@ -1109,6 +1135,13 @@ def init_database():
             # See the matching movie_cache 'server_id' migration comment (CLAUDE.md Quirk #57).
             cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN server_id TEXT NOT NULL DEFAULT 'plex-1'")
             logger.info("[DB] Added 'server_id' column to poster_retry_queue")
+        # MediUX creator ranking (Quirk #250): the creator wait and what was last sent.
+        if "creator_wait" not in retry_cols:
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN creator_wait INTEGER NOT NULL DEFAULT 0")
+        if "sent_creator" not in retry_cols:
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN sent_creator TEXT")
+        if "sent_source" not in retry_cols:
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN sent_source TEXT")
 
         # One-time cleanup for DBs created before "abandoned" retry items were deleted
         # outright instead of just marked -- see scheduler.py's _run_poster_retry(). A
@@ -1190,6 +1223,17 @@ def init_database():
         # skips the (expensive) re-encode + upload when nothing changed. Keyed
         # by target_rating_key too, so a target item that gets re-created under
         # a new id is always copied again.
+        # Overlay only (backend/overlay_only.py): hash of the poster last sent
+        # to each server copy, so an identical re-render isn't uploaded again.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS overlay_only_hashes (
+                server_id TEXT NOT NULL,
+                rating_key TEXT NOT NULL,
+                sha256 TEXT NOT NULL,
+                sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (server_id, rating_key)
+            )
+        """)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS mirror_sync_state (
                 source_server_id TEXT NOT NULL,
@@ -1717,6 +1761,17 @@ def init_database():
         except Exception as library_groups_err:
             logger.warning(f"[DB] Could not seed libraryGroups: {library_groups_err}")
 
+        # Silo items got an audio language in v1.8.92; scans skip items whose
+        # Etag hasn't changed, so forget Silo's once and the next scan fetches
+        # every item's details again.
+        try:
+            if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'silo_audio_language_v1'").fetchone():
+                cursor.execute("DELETE FROM media_server_item_etags WHERE server_id LIKE 'silo-%'")
+                cursor.execute("INSERT INTO applied_migrations (name) VALUES ('silo_audio_language_v1')")
+                conn.commit()
+        except Exception as silo_etag_err:
+            logger.warning(f"[DB] silo_audio_language_v1 migration failed: {silo_etag_err}")
+
         # Plex "webhook ignore labels" become Leave alone poster-mode rules on
         # the library's group (created here for an ungrouped Plex library).
         try:
@@ -1728,6 +1783,34 @@ def init_database():
                     _evaluate_groups_async(touched)
         except Exception as ignore_mig_err:
             logger.warning(f"[DB] ignore_labels_to_modes migration failed: {ignore_mig_err}")
+
+        # Default Trusted Proxies to every private/local IP range, for every
+        # install (fresh and existing alike -- unlike cleanupEnabled/mediaServers
+        # above, there's no "existing vs. fresh" distinction here: this app's own
+        # whole security model is a trusted local network with no auth gate
+        # (CLAUDE.md Quirk #11), so defaulting to "trust every private address"
+        # matches that model from the start rather than leaving a fresh install
+        # with nothing trusted and the internal API rate limiter tripping on
+        # perfectly normal LAN traffic (e.g. the Logs page's own auto-refresh,
+        # user-reported directly). Same once-only, never-overwrite-a-value-the-
+        # user-already-set pattern as every other settings seed above -- the
+        # key's mere presence means this already ran (or the user has already
+        # edited the field themselves, even to an empty string), either way
+        # never touched again.
+        try:
+            existing_trusted_proxies = cursor.execute(
+                "SELECT value FROM settings WHERE key = 'performance.trustedProxies' LIMIT 1"
+            ).fetchone()
+            if existing_trusted_proxies is None:
+                cursor.execute("""
+                    INSERT INTO settings (key, value, category)
+                    VALUES ('performance.trustedProxies', ?, 'performance')
+                    ON CONFLICT(key) DO NOTHING
+                """, ("10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128",))
+                conn.commit()
+                logger.info("[DB] Seeded performance.trustedProxies with the default private/local IP ranges")
+        except Exception as trusted_proxies_err:
+            logger.warning(f"[DB] Could not seed performance.trustedProxies: {trusted_proxies_err}")
     except Exception as e:
         logger.error(f"[DB] Initialization/migration failed: {e}")
         conn.rollback()
@@ -1821,6 +1904,7 @@ _STRING_ONLY_SETTINGS_KEYS = {
     "floppy.token",
     "maintainerr.url",
     "maintainerr.apiKey",
+    "mediux.apiKey",
     "automation.webhookSecret",
     "posterApi.key",
     "posterApi.defaultMoviePreset",
@@ -2226,6 +2310,7 @@ def _overlay_conditions(raw: Optional[str]) -> List[Dict[str, Any]]:
 _LIVE_KOMETA_COLUMNS = (
     "id", "path", "name", "library_type", "config_id", "interval_hours", "enabled", "refresh_posters",
     "last_hash", "last_checked_at", "last_changed_at", "last_status", "last_message", "created_at",
+    "require_approval", "pending_hash",
 )
 
 
@@ -2233,6 +2318,7 @@ def _live_kometa_row(row) -> Dict[str, Any]:
     d = {k: row[k] for k in _LIVE_KOMETA_COLUMNS}
     d["enabled"] = bool(d["enabled"])
     d["refresh_posters"] = bool(d["refresh_posters"])
+    d["require_approval"] = bool(d["require_approval"])
     return d
 
 
@@ -2249,25 +2335,28 @@ def get_live_kometa_file(file_id: str) -> Optional[Dict[str, Any]]:
 
 
 def save_live_kometa_file(file_id: str, path: str, name: str, library_type: str, interval_hours: float,
-                          enabled: bool, refresh_posters: bool) -> None:
+                          enabled: bool, refresh_posters: bool, require_approval: bool = False) -> None:
     """Create or update the user-editable part of a live Kometa file."""
     with get_db() as conn:
         conn.execute("""
-            INSERT INTO live_kometa_files (id, path, name, library_type, interval_hours, enabled, refresh_posters)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO live_kometa_files (id, path, name, library_type, interval_hours, enabled, refresh_posters,
+                                           require_approval)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 path = excluded.path, name = excluded.name, library_type = excluded.library_type,
                 interval_hours = excluded.interval_hours, enabled = excluded.enabled,
-                refresh_posters = excluded.refresh_posters,
+                refresh_posters = excluded.refresh_posters, require_approval = excluded.require_approval,
                 last_hash = CASE WHEN live_kometa_files.path = excluded.path
                                   AND live_kometa_files.library_type = excluded.library_type
                                  THEN live_kometa_files.last_hash ELSE NULL END
-        """, (file_id, path, name, library_type, interval_hours, int(enabled), int(refresh_posters)))
+        """, (file_id, path, name, library_type, interval_hours, int(enabled), int(refresh_posters),
+              int(require_approval)))
 
 
 def update_live_kometa_status(file_id: str, **fields: Any) -> None:
     """Set sync results (config_id, last_hash, last_checked_at, last_changed_at, last_status, last_message)."""
-    allowed = {"config_id", "last_hash", "last_checked_at", "last_changed_at", "last_status", "last_message"}
+    allowed = {"config_id", "last_hash", "last_checked_at", "last_changed_at", "last_status", "last_message",
+               "pending_hash"}
     sets = {k: v for k, v in fields.items() if k in allowed}
     if not sets:
         return
@@ -2840,6 +2929,21 @@ def _overlay_state_row(r) -> Dict[str, Any]:
         d["summary"] = []
     d["is_collection"] = bool(d.get("is_collection"))
     return d
+
+
+def get_overlay_state_by_tmdb(server_id: str, media_type: str, tmdb_id, season_index: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """The most recently sent tracked poster for a TMDb id on a server, or None."""
+    if not tmdb_id:
+        return None
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT server_id, rating_key, season_index FROM overlay_state WHERE server_id = ? AND media_type = ? "
+            "AND tmdb_id = ? AND season_index = ? AND is_collection = 0 ORDER BY updated_at DESC LIMIT 1",
+            (server_id, media_type, int(tmdb_id), _season_db(season_index)),
+        ).fetchone()
+    if not row:
+        return None
+    return get_overlay_state(row["server_id"], row["rating_key"], season_index)
 
 
 def get_overlay_states(pairs: List[tuple]) -> List[Dict[str, Any]]:
@@ -4933,6 +5037,48 @@ def get_cached_item_identity(rating_key: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def get_silo_sibling_keys(server_id: str, rating_key: str) -> List[str]:
+    """Silo keeps one title (and one poster) per content id, shown in several
+    libraries; Simposter stores one row per library, keyed
+    `<content_id>@silo-<library>` (Quirk #240). Returns the other libraries'
+    keys for the same title on this server. A season key
+    (`season-<series part>-<n>@silo-<lib>`) has no cache row of its own, so its
+    siblings are the same season under each other library its series row is in."""
+    key = str(rating_key or "")
+    if "@" not in key:
+        return []
+    content_id, lib = key.rsplit("@", 1)
+    out: List[str] = []
+    try:
+        with get_db() as conn:
+            if content_id.startswith("season-"):
+                m = re.match(r"^season-(.+)-(\d+)$", content_id)
+                if not m:
+                    return []
+                series_id = f"series-{m.group(1)}"
+                rows = conn.execute(
+                    "SELECT rating_key FROM tv_cache WHERE server_id = ? AND rating_key LIKE ? ESCAPE '\\'",
+                    (server_id, _like_prefix(series_id + "@"))).fetchall()
+                for (rk,) in rows:
+                    other = rk.rsplit("@", 1)[1]
+                    if other != lib:
+                        out.append(f"{content_id}@{other}")
+            else:
+                for table in ("movie_cache", "tv_cache"):
+                    rows = conn.execute(
+                        f"SELECT rating_key FROM {table} WHERE server_id = ? AND rating_key LIKE ? ESCAPE '\\'",
+                        (server_id, _like_prefix(content_id + "@"))).fetchall()
+                    out.extend(rk for (rk,) in rows if rk != key)
+    except sqlite3.Error as e:
+        logger.debug("[DB] get_silo_sibling_keys(%s) failed: %s", key, e)
+        return []
+    return sorted(set(out))
+
+
+def _like_prefix(prefix: str) -> str:
+    return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 def rekey_media_server_item(server_id: str, old_key: str, new_key: str) -> bool:
     """Move a Jellyfin/Emby item's cached rows from its old item id to a new
     one (the server re-imported the file under a new id). Covers the cache
@@ -5210,6 +5356,50 @@ def get_poster_history_by_id(history_id: int) -> Optional[Dict[str, Any]]:
     }
 
 
+def count_cached_items(server_id: str, library_id: str, media_type: str,
+                       include_collections: bool = True) -> int:
+    """How many items the last scan cached for one server library (movies plus
+    collections for a movie library, shows for a TV library). Used to estimate
+    a linked library's share of the scan progress bar before it's listed."""
+    try:
+        with get_db() as conn:
+            if media_type == "movie":
+                n = conn.execute("SELECT COUNT(*) FROM movie_cache WHERE server_id = ? AND library_id = ?",
+                                 (server_id, str(library_id))).fetchone()[0]
+                if not include_collections:
+                    return int(n)
+                n += conn.execute("SELECT COUNT(*) FROM collection_cache WHERE server_id = ? AND library_id = ?",
+                                  (server_id, str(library_id))).fetchone()[0]
+                return int(n)
+            return int(conn.execute("SELECT COUNT(*) FROM tv_cache WHERE server_id = ? AND library_id = ?",
+                                    (server_id, str(library_id))).fetchone()[0])
+    except Exception:
+        return 0
+
+
+def get_overlay_only_hash(server_id: str, rating_key: str) -> Optional[str]:
+    """sha256 of the overlay-only poster last uploaded to this server copy."""
+    try:
+        with get_db() as conn:
+            row = conn.execute("SELECT sha256 FROM overlay_only_hashes WHERE server_id = ? AND rating_key = ?",
+                               (server_id, str(rating_key))).fetchone()
+        return row[0] if row else None
+    except Exception:
+        return None
+
+
+def set_overlay_only_hash(server_id: str, rating_key: str, sha256: str) -> None:
+    try:
+        with get_db() as conn:
+            conn.execute(
+                "INSERT INTO overlay_only_hashes (server_id, rating_key, sha256, sent_at) "
+                "VALUES (?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(server_id, rating_key) "
+                "DO UPDATE SET sha256 = excluded.sha256, sent_at = excluded.sent_at",
+                (server_id, str(rating_key), sha256))
+    except Exception as e:
+        logger.debug(f"[DB] Couldn't store the overlay-only hash for {rating_key}: {e}")
+
+
 def poster_already_sent(server_id: str, rating_key: str) -> bool:
     """True if History has a successful poster send to this item on this server.
 
@@ -5218,21 +5408,77 @@ def poster_already_sent(server_id: str, rating_key: str) -> bool:
     the scan sees it for the first time."""
     if not server_id or not rating_key:
         return False
+    # Silo has one poster per title, shared by every library copy (Quirk #240):
+    # a send to any copy counts for all of them.
+    keys = [str(rating_key)]
+    if "@silo-" in keys[0]:
+        keys += get_silo_sibling_keys(server_id, keys[0])
     try:
         with get_db() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                """SELECT 1 FROM poster_history
-                   WHERE server_id = ? AND rating_key = ?
+                f"""SELECT 1 FROM poster_history
+                   WHERE server_id = ? AND rating_key IN ({",".join("?" * len(keys))})
                      AND action IN ('sent_to_plex', 'resent_to_plex', 'sent_to_media_server', 'resent_to_media_server', 'overlay_refresh',
                                     'overlay_only_sent')
                      AND COALESCE(status, 'success') = 'success'
                    LIMIT 1""",
-                (server_id, str(rating_key)),
+                (server_id, *keys),
             )
             return cursor.fetchone() is not None
     except Exception:
         return False
+
+
+def get_last_render_info_for_tmdb(media_type: str, tmdb_id, season_index: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """What the last real render of this TMDb id (any server, any item id it has
+    had) was made with, from History: {template_id, preset_id, source,
+    needs_retry, retry_reason}, or None. Used when a by-tmdb cached poster has
+    no stored info (cached before v1.8.93). Matches by the cached title too,
+    since an item that came back under a new id has lost its old cache row.
+    Resends are skipped (they only re-upload an older image)."""
+    if not tmdb_id:
+        return None
+    table = "tv_cache" if media_type in ("tv", "tv-show", "show") else "movie_cache"
+    try:
+        with get_db() as conn:
+            rows = conn.execute(f"SELECT rating_key, title, year FROM {table} WHERE tmdb_id = ?", (tmdb_id,)).fetchall()
+            keys = [r["rating_key"] for r in rows if r["rating_key"]]
+            titles = sorted({r["title"] for r in rows if r["title"]})
+            if season_index is not None:
+                label = "Specials" if season_index == 0 else f"Season {season_index}"
+                titles = [f"{t} - {label}" for t in titles]
+                keys = []  # a season's own id isn't in the cache; match by title
+            if not keys and not titles:
+                return None
+            where, params = [], []
+            if keys:
+                where.append(f"rating_key IN ({','.join('?' * len(keys))})")
+                params += keys
+            if titles:
+                where.append(f"title IN ({','.join('?' * len(titles))})")
+                params += titles
+            row = conn.execute(
+                f"""SELECT template_id, preset_id, source, COALESCE(poster_fallback_used, 0) AS pfb,
+                           COALESCE(logo_fallback_used, 0) AS lfb
+                    FROM poster_history
+                    WHERE ({' OR '.join(where)})
+                      AND action IN ('sent_to_plex', 'sent_to_media_server', 'overlay_refresh', 'overlay_only_sent')
+                      AND COALESCE(status, 'success') = 'success'
+                      AND (template_id IS NOT NULL OR preset_id IS NOT NULL)
+                    ORDER BY datetime(created_at) DESC LIMIT 1""",
+                params,
+            ).fetchone()
+            if not row:
+                return None
+            pfb, lfb = bool(row["pfb"]), bool(row["lfb"])
+            return {
+                "template_id": row["template_id"], "preset_id": row["preset_id"], "source": row["source"],
+                "needs_retry": pfb or lfb,
+                "retry_reason": "poster_fallback" if pfb else "logo_fallback" if lfb else None,
+            }
+    except Exception:
+        return None
 
 
 def get_last_plex_send_preset(media_type: str, tmdb_id: Optional[int]) -> Optional[Dict[str, Any]]:
@@ -5358,6 +5604,13 @@ def get_poster_status(
 RETRY_REASON_MANUAL_TEXTLESS = "manual_textless_pending"
 
 
+# A retry row that only waits for a better-ranked MediUX creator (Quirk #250). The
+# creator wait itself lives in the creator_wait column, so a row can also carry any
+# other reason; this value is only used when there's no other reason.
+RETRY_REASON_MEDIUX_CREATOR = "mediux_creator"
+_KEEP = object()
+
+
 def add_to_retry_queue(
     rating_key: str,
     media_type: str,
@@ -5365,24 +5618,62 @@ def add_to_retry_queue(
     template_id: str,
     preset_id: str,
     title: Optional[str],
-    reason: str,
+    reason: Optional[str],
+    creator_wait: Optional[bool] = None,
+    sent_creator: Any = _KEEP,
+    sent_source: Any = _KEEP,
 ) -> None:
-    """Add or update an item in the poster retry queue."""
+    """Add or update an item in the poster retry queue.
+
+    ``reason`` None keeps an existing row's reason; ``""`` (or the creator placeholder)
+    clears the ordinary reason. ``creator_wait`` None keeps the
+    existing MediUX creator wait; True/False sets it. ``sent_creator``/``sent_source``
+    are only written when given. A row left with no reason and no creator wait is
+    deleted."""
     with get_db() as conn:
         cursor = conn.cursor()
+        cursor.execute("SELECT reason, creator_wait, sent_creator, sent_source FROM poster_retry_queue "
+                       "WHERE rating_key = ?", (rating_key,))
+        old = cursor.fetchone()
+        old_reason = old["reason"] if old else None
+        if old_reason == RETRY_REASON_MEDIUX_CREATOR:
+            old_reason = None
+        wait = bool(old["creator_wait"]) if (old and creator_wait is None) else bool(creator_wait)
+        if reason == RETRY_REASON_MEDIUX_CREATOR:
+            reason = ""
+        new_reason = reason if reason is not None else old_reason
+        if not new_reason and wait:
+            new_reason = RETRY_REASON_MEDIUX_CREATOR
+        if not new_reason:
+            cursor.execute("DELETE FROM poster_retry_queue WHERE rating_key = ?", (rating_key,))
+            logger.debug("[RETRY] Removed %s (nothing left to wait for)", rating_key)
+            return
+        creator = (old["sent_creator"] if old else None) if sent_creator is _KEEP else sent_creator
+        src = (old["sent_source"] if old else None) if sent_source is _KEEP else sent_source
         cursor.execute("""
             INSERT INTO poster_retry_queue
                 (rating_key, media_type, library_id, template_id, preset_id, title, reason,
-                 first_queued_at, last_attempted_at, retry_count, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 'pending')
+                 first_queued_at, last_attempted_at, retry_count, status,
+                 creator_wait, sent_creator, sent_source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 'pending', ?, ?, ?)
             ON CONFLICT(rating_key) DO UPDATE SET
                 template_id = excluded.template_id,
                 preset_id = excluded.preset_id,
                 reason = excluded.reason,
                 status = 'pending',
-                last_attempted_at = CURRENT_TIMESTAMP
-        """, (rating_key, media_type, library_id, template_id, preset_id, title, reason))
-    logger.debug("[RETRY] Queued %s (%s) reason=%s", rating_key, media_type, reason)
+                last_attempted_at = CURRENT_TIMESTAMP,
+                creator_wait = excluded.creator_wait,
+                sent_creator = excluded.sent_creator,
+                sent_source = excluded.sent_source
+        """, (rating_key, media_type, library_id, template_id, preset_id, title, new_reason,
+              1 if wait else 0, creator, src))
+    logger.debug("[RETRY] Queued %s (%s) reason=%s creator_wait=%s", rating_key, media_type, new_reason, wait)
+
+
+def set_creator_sent(rating_key: str, creator: Optional[str], source: Optional[str]) -> None:
+    with get_db() as conn:
+        conn.execute("UPDATE poster_retry_queue SET sent_creator = ?, sent_source = ? WHERE rating_key = ?",
+                     (creator, source, rating_key))
 
 
 def update_retry_attempt(rating_key: str) -> None:
@@ -5485,6 +5776,7 @@ def purge_server_cache(server_id: str) -> Dict[str, Any]:
         cursor.execute("DELETE FROM overlay_state WHERE server_id = ?", (server_id,))
         counts["overlay_state"] = cursor.rowcount
         cursor.execute("DELETE FROM overlay_state_parked WHERE server_id = ?", (server_id,))
+        cursor.execute("DELETE FROM overlay_only_hashes WHERE server_id = ?", (server_id,))
 
     logger.info("[MEDIA_SERVER] Purged DB cache for removed server %s: %s", server_id, counts)
     try:
@@ -5510,9 +5802,9 @@ def get_pending_retry_items(max_attempts: int = 0) -> List[Dict[str, Any]]:
         if max_attempts > 0:
             cursor.execute("""
                 SELECT * FROM poster_retry_queue
-                WHERE status = 'pending' AND retry_count < ?
+                WHERE status = 'pending' AND (retry_count < ? OR reason = ?)
                 ORDER BY last_attempted_at ASC
-            """, (max_attempts,))
+            """, (max_attempts, RETRY_REASON_MEDIUX_CREATOR))
         else:
             cursor.execute("""
                 SELECT * FROM poster_retry_queue

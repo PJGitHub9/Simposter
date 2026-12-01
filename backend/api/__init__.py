@@ -23,12 +23,15 @@ from . import (
     notifications,
     backup,
     overlay_config,
+    overlay_share,
     kometa_import,
     overlay_starters,
     live_kometa,
     mdblist,
     list_sources,
     maintainerr,
+    mediux,
+    plex_auth,
     arr,
     version_info,
     cleanup,
@@ -39,6 +42,7 @@ from . import (
     poster_api,
     poster_modes,
     overlay_only,
+    poster_import,
 )
 
 router = APIRouter()
@@ -65,17 +69,21 @@ router.include_router(database.router)
 router.include_router(notifications.router)
 router.include_router(backup.router)
 router.include_router(overlay_config.router)
+router.include_router(overlay_share.router)
 router.include_router(kometa_import.router)
 router.include_router(live_kometa.router)
 router.include_router(mdblist.router)
 router.include_router(list_sources.router)
 router.include_router(maintainerr.router)
+router.include_router(mediux.router)
+router.include_router(plex_auth.router)
 router.include_router(arr.router)
 router.include_router(version_info.router)
 router.include_router(cleanup.router)
 router.include_router(media_server.router)
 router.include_router(media_server_send.router)
 router.include_router(media_mirror.router)
+router.include_router(poster_import.router)
 router.include_router(overlay_refresh.router)
 router.include_router(overlay_starters.router)
 router.include_router(poster_api.router)

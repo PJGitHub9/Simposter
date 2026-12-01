@@ -5,7 +5,7 @@
     <div class="area-head">
       <h3 class="area-title">Media servers</h3>
       <p class="hint">
-        Where Simposter reads your libraries and sends posters. Connect Plex, Jellyfin and/or Emby;
+        Where Simposter reads your libraries and sends posters. Connect Plex, Jellyfin, Emby and/or Silo;
         more than one can be enabled at once.
       </p>
     </div>
@@ -35,6 +35,10 @@
         {{ group.label }}
         <span v-if="group.type === 'emby'" class="coming-soon-badge testing-badge">Testing required</span>
       </h3>
+      <p v-if="group.type === 'silo' && siloSharedNote" class="scan-hint silo-shared-hint">{{ siloSharedNote }}</p>
+      <p v-if="group.type === 'silo'" class="scan-hint">
+        Needs an API key from Silo's admin API keys page: create it on an admin account, leave every permission unticked (that gives full access; a key with permissions ticked can't upload images), and don't tie it to a profile. Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't appear twice.
+      </p>
       <p v-if="group.type === 'emby'" class="scan-hint">
         Emby support uses the same calls as Jellyfin and hasn't been tested on a real Emby server yet.
         Please report anything that doesn't work.
@@ -53,6 +57,7 @@
               <input type="checkbox" v-model="primaryPlexEnabled" /> Enabled
             </label>
           </div>
+          <PlexSignIn @connected="onPlexSignedIn" />
           <div class="server-card-row">
             <input v-model="localPlexUrl" placeholder="http://localhost:32400" class="server-url-input" />
             <input v-model="localPlexToken" type="password" placeholder="X-Plex-Token" class="server-credential-input" />
@@ -111,6 +116,10 @@
               class="server-credential-input"
             />
           </div>
+          <div v-if="server.type === 'silo'" class="server-card-row">
+            <input v-model="server.pin" type="password" autocomplete="off" placeholder="Profile PIN" class="server-credential-input" />
+            <span class="scan-hint pin-hint">Only if Silo's main profile has a PIN. Simposter reads your libraries as that profile.</span>
+          </div>
           <p
             v-if="keyNeedsReentry(server.url, server.type === 'plex' ? server.token : server.apiKey, settingsStore.savedServerUrls.value[`ms:${server.id}`])"
             class="reentry-hint"
@@ -164,6 +173,7 @@
       >
         + Add Plex Server
       </button>
+      <p v-else-if="group.type === 'silo' && group.servers.length" class="scan-hint">Only one Silo server can be added.</p>
       <button
         v-else-if="!addFormOpen[group.type]"
         type="button"
@@ -186,6 +196,7 @@
           Simposter currently only renders/sends through your primary Plex connection above —
           an additional Plex entry can be tested and linked for browsing, but won't receive sends yet.
         </p>
+        <PlexSignIn v-if="group.type === 'plex'" @connected="onNewPlexSignedIn" />
         <div class="add-server-row">
           <input v-model="newServerState[group.type].name" :placeholder="`Name (e.g. ${nameExample(group.type)})`" class="server-name-input" />
           <input v-model="newServerState[group.type].url" placeholder="Server URL" class="server-url-input" />
@@ -195,6 +206,10 @@
             :placeholder="group.type === 'plex' ? 'Plex Token' : 'API Key'"
             class="server-credential-input"
           />
+        </div>
+        <div v-if="group.type === 'silo'" class="add-server-row">
+          <input v-model="newServerState.silo.pin" type="password" autocomplete="off" placeholder="Profile PIN (optional)" class="server-credential-input" />
+          <span class="scan-hint pin-hint">Only if Silo's main profile has a PIN.</span>
         </div>
         <div class="add-server-row">
           <button
@@ -216,12 +231,6 @@
       </div>
     </div>
 
-    <!-- Placeholder for a planned server type; nothing here is functional. -->
-    <div class="section section-coming-soon" aria-disabled="true">
-      <h3>Silo <span class="coming-soon-badge">Future update</span></h3>
-      <p class="empty-state">Silo support is planned for a future update.</p>
-      <button type="button" class="secondary-small add-server-toggle" disabled>+ Add a Silo Server</button>
-    </div>
     </div>
 
     <!-- Radarr / Sonarr: optional, read only; their tags feed poster mode rules. -->
@@ -263,7 +272,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
+import PlexSignIn from '@/components/PlexSignIn.vue'
+import { siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
 import { useSettingsStore, type MediaServerEntry } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
@@ -294,6 +305,7 @@ const props = defineProps<{
   plexServersChanged?: boolean
   jellyfinServersChanged?: boolean
   embyServersChanged?: boolean
+  siloServersChanged?: boolean
   radarrChanged?: boolean
   sonarrChanged?: boolean
   posterApiChanged?: boolean
@@ -324,6 +336,16 @@ const localPlexToken = computed({
 const apiBase = getApiBase()
 const settingsStore = useSettingsStore()
 
+// "Sign in with Plex" filled in a server: put it in the fields (saved with
+// the page's Save like a pasted token), name it if unnamed, and test it.
+const onPlexSignedIn = async (v: { url: string; token: string; name: string }) => {
+  localPlexUrl.value = v.url
+  localPlexToken.value = v.token
+  if (!primaryPlexName.value && v.name) primaryPlexName.value = v.name
+  await nextTick()
+  emit('test-connection')
+}
+
 // Poster API on/off. Only changes the settings store; the page-wide Save sends
 // it (posterApi is part of the /api/ui-settings payload), and SettingsView's
 // unsaved-changes check picks it up (posterApiEnabled in both snapshots).
@@ -332,6 +354,10 @@ function togglePosterApi(enabled: boolean) {
   settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
 }
 const servers = settingsStore.mediaServers
+const siloSharedNote = computed(() => {
+  const names = siloGroupNames(settingsStore.libraryGroups.value, servers.value)
+  return names.length > 1 ? siloSharedImageNote(names) : ''
+})
 
 // The primary Plex connection can be named too, same as any other server --
 // stored on its own 'plex-1' entry inside the mediaServers list (not a new
@@ -401,13 +427,14 @@ function cancelPrimaryPlex() {
 }
 
 interface ServerGroupDef {
-  type: 'plex' | 'jellyfin' | 'emby'
+  type: 'plex' | 'jellyfin' | 'emby' | 'silo'
   label: string
 }
 const groupDefs: ServerGroupDef[] = [
   { type: 'plex', label: 'Plex' },
   { type: 'jellyfin', label: 'Jellyfin' },
   { type: 'emby', label: 'Emby' },
+  { type: 'silo', label: 'Silo' },
 ]
 
 const serverGroups = computed(() =>
@@ -420,19 +447,20 @@ const serverGroups = computed(() =>
     changed:
       g.type === 'plex' ? !!props.plexServersChanged
       : g.type === 'jellyfin' ? !!props.jellyfinServersChanged
+      : g.type === 'silo' ? !!props.siloServersChanged
       : !!props.embyServersChanged,
   }))
 )
 
 function typeLabel(type: string): string {
-  return ({ plex: 'Plex', jellyfin: 'Jellyfin', emby: 'Emby' } as Record<string, string>)[type] || type
+  return ({ plex: 'Plex', jellyfin: 'Jellyfin', emby: 'Emby', silo: 'Silo' } as Record<string, string>)[type] || type
 }
 
 // Type-appropriate example for the optional "Name" field's placeholder --
 // generic, not tied to any one person's real server naming (this field is a
 // shared, multi-user app's UI, not a personal config file).
 function nameExample(type: string): string {
-  return ({ plex: 'plex-secondary', jellyfin: 'jellyfin-main', emby: 'emby-main' } as Record<string, string>)[type] || `${type}-main`
+  return ({ plex: 'plex-secondary', jellyfin: 'jellyfin-main', emby: 'emby-main', silo: 'silo-main' } as Record<string, string>)[type] || `${type}-main`
 }
 
 interface ServerSection {
@@ -465,11 +493,12 @@ function buildConnectionMessage(sections: ServerSection[]): string {
 // docstring on /api/media-server/test-connection) back to the real stored
 // value -- harmless to always send even for a brand-new, not-yet-saved
 // server (no matching id, so nothing to resolve).
-async function testConnectionRequest(type: string, url: string, credential: string, serverId?: string): Promise<{ ok: boolean; message: string }> {
+async function testConnectionRequest(type: string, url: string, credential: string, serverId?: string, pin?: string): Promise<{ ok: boolean; message: string }> {
   const body: Record<string, string> = { type, url }
   if (type === 'plex') body.token = credential
   else body.apiKey = credential
   if (serverId) body.server_id = serverId
+  if (pin) body.pin = pin
   try {
     const res = await fetch(`${apiBase}/api/media-server/test-connection`, {
       method: 'POST',
@@ -479,7 +508,8 @@ async function testConnectionRequest(type: string, url: string, credential: stri
     if (!res.ok) return { ok: false, message: '✗ Could not connect' }
     const data = await res.json()
     if (!data.connected) return { ok: false, message: `✗ ${data.error || 'Could not connect'}` }
-    return { ok: true, message: buildConnectionMessage(data.sections || []) }
+    const profile = data.profile ? ` Reading Silo as the profile ${data.profile}.` : ''
+    return { ok: true, message: buildConnectionMessage(data.sections || []) + profile }
   } catch {
     return { ok: false, message: '✗ Could not connect' }
   }
@@ -501,7 +531,7 @@ async function testServerConnection(server: MediaServerEntry) {
   testingId.value = server.id
   try {
     const credential = server.type === 'plex' ? (server.token || '') : (server.apiKey || '')
-    testResults[server.id] = await testConnectionRequest(server.type, server.url, credential, server.id)
+    testResults[server.id] = await testConnectionRequest(server.type, server.url, credential, server.id, server.pin)
   } catch {
     testResults[server.id] = { ok: false, message: '✗ Could not connect' }
   } finally {
@@ -513,41 +543,53 @@ interface NewServerState {
   name: string
   url: string
   credential: string
+  pin: string
   testing: boolean
   testResult: { ok: boolean; message: string } | null
 }
 function freshNewServerState(): NewServerState {
-  return { name: '', url: '', credential: '', testing: false, testResult: null }
+  return { name: '', url: '', credential: '', pin: '', testing: false, testResult: null }
 }
 // One independent add-a-server form per type now, instead of a single shared
 // form with a type dropdown -- the type is implied by which section the form
 // sits in.
-const newServerState = reactive<Record<'plex' | 'jellyfin' | 'emby', NewServerState>>({
+const newServerState = reactive<Record<'plex' | 'jellyfin' | 'emby' | 'silo', NewServerState>>({
   plex: freshNewServerState(),
   jellyfin: freshNewServerState(),
   emby: freshNewServerState(),
+  silo: freshNewServerState(),
 })
 
 // Whether each type's add-server form is expanded -- collapsed by default
 // (a small "+ Add a Server" button instead) so a section with nothing to add
 // right now doesn't permanently show three empty text fields.
-const addFormOpen = reactive<Record<'plex' | 'jellyfin' | 'emby', boolean>>({
+const addFormOpen = reactive<Record<'plex' | 'jellyfin' | 'emby' | 'silo', boolean>>({
   plex: false,
   jellyfin: false,
   emby: false,
+  silo: false,
 })
 
-function cancelAddServer(type: 'plex' | 'jellyfin' | 'emby') {
+function cancelAddServer(type: 'plex' | 'jellyfin' | 'emby' | 'silo') {
   newServerState[type] = freshNewServerState()
   addFormOpen[type] = false
 }
 
-async function testNewServer(type: 'plex' | 'jellyfin' | 'emby') {
+// "Sign in with Plex" in the "Add another Plex server" form: fill it in and test it.
+function onNewPlexSignedIn(v: { url: string; token: string; name: string }) {
+  const state = newServerState.plex
+  state.url = v.url
+  state.credential = v.token
+  if (!state.name && v.name) state.name = v.name
+  testNewServer('plex')
+}
+
+async function testNewServer(type: 'plex' | 'jellyfin' | 'emby' | 'silo') {
   const state = newServerState[type]
   state.testing = true
   state.testResult = null
   try {
-    state.testResult = await testConnectionRequest(type, state.url, state.credential)
+    state.testResult = await testConnectionRequest(type, state.url, state.credential, undefined, state.pin)
   } catch {
     state.testResult = { ok: false, message: '✗ Could not connect' }
   } finally {
@@ -573,7 +615,7 @@ async function testNewServer(type: 'plex' | 'jellyfin' | 'emby') {
 // Jellyfin after the earlier data-loss incident, Quirk #64's last bullet).
 // FNV-1a is deliberately simple/dependency-free -- this only needs to be a
 // stable, short, URL-safe fingerprint, not cryptographically strong.
-function addServer(type: 'plex' | 'jellyfin' | 'emby') {
+function addServer(type: 'plex' | 'jellyfin' | 'emby' | 'silo') {
   const state = newServerState[type]
   const id = mediaServerId(type, state.url)
   const entry: MediaServerEntry = {
@@ -585,6 +627,7 @@ function addServer(type: 'plex' | 'jellyfin' | 'emby') {
   }
   if (type === 'plex') entry.token = state.credential
   else entry.apiKey = state.credential
+  if (type === 'silo' && state.pin) entry.pin = state.pin
   servers.value = [...servers.value, entry]
   newServerState[type] = freshNewServerState()
   addFormOpen[type] = false
@@ -831,12 +874,8 @@ h3 {
 .server-type-badge.plex { background: rgba(229, 160, 13, 0.15); color: #e5a00d; }
 .server-type-badge.jellyfin { background: rgba(170, 92, 195, 0.15); color: #aa5cc3; }
 .server-type-badge.emby { background: rgba(82, 181, 75, 0.15); color: #52b54b; }
+.server-type-badge.silo { background: rgba(79, 143, 214, 0.15); color: #4f8fd6; }
 
-.section-coming-soon {
-  opacity: 0.5;
-  pointer-events: none;
-  user-select: none;
-}
 .coming-soon-badge {
   margin-left: 8px;
   padding: 2px 8px;
@@ -901,6 +940,14 @@ h3 {
   color: var(--text-secondary);
   font-size: 12px;
   margin: 4px 0 0 0;
+}
+
+.silo-shared-hint { color: #e5a00d; }
+
+.pin-hint {
+  margin: 0;
+  flex: 1;
+  min-width: 180px;
 }
 
 /* Bottom row for the "Remove Server" action -- deliberately separated from

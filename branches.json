@@ -33,6 +33,16 @@
       "status": "merged",
       "move_to": "webui-overhaul-dev",
       "message": "Poster modes and Radarr/Sonarr tag rules are now part of webui-overhaul-dev (v1.8.84 and later)."
+    },
+    "dev-silo": {
+      "status": "merged",
+      "move_to": "webui-overhaul-dev",
+      "message": "Silo support is now part of webui-overhaul-dev (v1.8.98 and later)."
+    },
+    "dev-mediux": {
+      "status": "merged",
+      "move_to": "webui-overhaul-dev",
+      "message": "MediUX posters, creator ranking and overlay sharing are now part of webui-overhaul-dev (v1.8.102 and later)."
     }
   }
 }

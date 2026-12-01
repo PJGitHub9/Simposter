@@ -70,7 +70,7 @@ const serverBadges = computed(() => {
 })
 
 function displayServerLabel(type: string): string {
-  return type === 'jellyfin' ? 'Jellyfin' : type === 'emby' ? 'Emby' : type === 'plex' ? 'Plex' : type
+  return type === 'jellyfin' ? 'Jellyfin' : type === 'emby' ? 'Emby' : type === 'plex' ? 'Plex' : type === 'silo' ? 'Silo' : type
 }
 
 // Real official brand marks (simple-icons, MIT-licensed for exactly this kind
@@ -139,7 +139,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 <template>
   <article class="card glass" @click="emit('select')">
-    <div class="thumb" :style="{ backgroundImage: `url(${posterThumbUrl(poster)})` }">
+    <div class="thumb" :style="poster ? { backgroundImage: `url(${posterThumbUrl(poster)})` } : undefined">
       <button
         v-if="posterChanged"
         class="changed-badge"

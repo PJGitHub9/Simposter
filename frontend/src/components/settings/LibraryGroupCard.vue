@@ -87,6 +87,7 @@
         </select>
       </div>
       <p class="link-hint">Picking a library adds it to this group. Click Save Changes to keep it.</p>
+      <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
       <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
         No media servers configured yet, or none reachable — add one in Settings → Media Servers.
       </p>
@@ -243,6 +244,7 @@
 // consumers to LibraryGroup directly is real, separate, larger work).
 import { computed, nextTick, ref, watch } from 'vue'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
+import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
@@ -337,9 +339,9 @@ const labelChoices = computed(() => {
   return [...set].sort((a, b) => a.localeCompare(b))
 })
 
-// Plex, then Jellyfin, then Emby, as in the edit view.
+// Plex, then Jellyfin, Emby and Silo, as in the edit view.
 const summaryMembers = computed(() => {
-  const order = ['plex', 'jellyfin', 'emby']
+  const order = ['plex', 'jellyfin', 'emby', 'silo']
   const rank = (m: LibraryGroupMember) => { const i = order.indexOf(serverTypeFor(m.serverId)); return i === -1 ? 9 : i }
   return [...props.group.members].sort((x, y) => rank(x) - rank(y))
 })
@@ -427,6 +429,14 @@ const emit = defineEmits<{
 
 const settingsStore = useSettingsStore()
 const groups = settingsStore.libraryGroups
+// Silo shares one image per title across its libraries; say so when this
+// group's Silo library isn't the only one in a group.
+const siloSharedNote = computed(() => {
+  const servers = settingsStore.mediaServers.value
+  if (!props.group.members.some(m => isSiloServer(m.serverId, servers))) return ''
+  const names = siloGroupNames(groups.value, servers)
+  return names.length > 1 ? siloSharedImageNote(names) : ''
+})
 const apiBase = getApiBase()
 const scan = useScanStore()
 
@@ -454,6 +464,7 @@ const serverRowDefs = [
   { type: 'plex', label: 'Plex' },
   { type: 'jellyfin', label: 'Jellyfin' },
   { type: 'emby', label: 'Emby' },
+  { type: 'silo', label: 'Silo' },
 ] as const
 const serverRows = computed(() =>
   serverRowDefs
@@ -811,6 +822,7 @@ function removeGroup() {
 .summary-type.plex { color: #e5a00d; background: rgba(229, 160, 13, 0.14); }
 .summary-type.jellyfin { color: #aa5cc3; background: rgba(170, 92, 195, 0.14); }
 .summary-type.emby { color: #52b54b; background: rgba(82, 181, 75, 0.14); }
+.summary-type.silo { color: #4f8fd6; background: rgba(79, 143, 214, 0.14); }
 .summary-muted { color: var(--text-secondary); font-size: 0.85rem; }
 .summary-text {
   margin: 0;
@@ -945,6 +957,7 @@ function removeGroup() {
 .server-type-badge.plex { background: rgba(229, 160, 13, 0.15); color: #e5a00d; }
 .server-type-badge.jellyfin { background: rgba(170, 92, 195, 0.15); color: #aa5cc3; }
 .server-type-badge.emby { background: rgba(82, 181, 75, 0.15); color: #52b54b; }
+.server-type-badge.silo { background: rgba(79, 143, 214, 0.15); color: #4f8fd6; }
 
 .add-linked-row {
   display: flex;
@@ -1078,6 +1091,7 @@ function removeGroup() {
   margin: 0;
   padding: 0 12px 10px;
 }
+.silo-shared-hint { color: #e5a00d; }
 
 .group-status {
   display: flex;

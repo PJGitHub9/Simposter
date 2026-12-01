@@ -1,5 +1,159 @@
 # Changelog
 
+## v1.8.103 (2026-12-01)
+
+### Improvements
+- **Dependency updates** (the open Dependabot PRs): fastapi 0.162.3 → 0.165.0 (starlette 1.10.0), numpy 2.5.5, pydantic-settings 2.16.3, python-multipart 0.0.34, PyYAML 6.0.4; vue 3.5.46, postcss 8.5.34, prettier 3.10.1 (still pinned exactly), @tsconfig/node24 24.0.6, @types/node 26.6.11; `npm audit fix` cleared cross-spawn (via npm-run-all) and minimatch, dev tooling only. Checked on Python 3.12 with the local tests (133 passed), a backend start against an empty config (settings, presets, version, overlays, movies, upload all 200), `vue-tsc --build --force` and `npm run build`.
+
+## v1.8.102 (2026-11-30) — `dev-mediux` branch
+
+### New Features
+- **Overlay sharing** (Quirk #251) — new `backend/api/overlay_share.py`: `POST /api/overlay-configs/share-info`, `/share` (a `.yml`, or a `.zip` with `overlay.yml`, `assets/`, `fonts/` when uploaded images or fonts Simposter can't download are needed), `/import-file` (multipart `file`, form `replace`) and `/import-text` (`{yaml, replace}`). Format: top-level `simposter_overlays: 1`, `exported_with`, `overlays` (id, name, streaming_region, notes, conditions, elements), `assets`, `fonts`. A Kometa file is refused with a pointer to Import Kometa; a newer format version is refused. Import reuses an identical overlay or existing image, saves a different overlay with the same id as a copy named "(imported)", or overwrites it in place with `replace` (their notes included). Importing the same conflicting file again reuses the copy made last time. Every overlay entry is checked before anything is written (string ids/names, layers and rules must be lists of objects, YAML aliases refused), so a bad file is a 400 with nothing saved. Zip import only reads the files the YAML names (200 MB upload, 50 MB per entry); a font already present is never overwritten.
+- Overlay Manager: a Share button per overlay, checkboxes with "Share N selected", and an Import overlay button (file or pasted YAML).
+
+### Improvements
+- `overlay_bundle.restore_bundle()` is split into `restore_assets()` and `restore_config()` (preset import behaves as before). Font helpers shared by preset and overlay sharing moved to `backend/share_fonts.py`.
+
+## v1.8.101 (2026-11-29) — `dev-mediux` branch
+
+### Improvements
+- **No downgrade for mixed retry rows** — a retry row with another reason plus a MediUX creator wait now passes `mediux_no_downgrade` (`mediux_ranking.retry_kwargs()`), and `mediux_ranking.guard_blocks()` refuses a lower-ranked creator's poster for it (creator-only rows still need a strictly better one, `mediux_guard`). Both render paths use `guard_blocks()`.
+- The "still needs_retry and send_only_if_ideal" log line is no longer printed when only the creator guard held the upload back.
+- Settings → General's "MediUX isn't first" note reads the page's staged API Priority Order (new `apiOrder` prop on `GeneralTab.vue`), so it follows unsaved edits.
+- `tests/test_mediux_client.py` sample data uses MediUX's real `iso_639_1` field name (the code was fixed in `da36125`, the test wasn't).
+
+## v1.8.100 (2026-11-29) — `dev-mediux` branch
+
+### New Features
+- **MediUX creator ranking** (stage 2, Quirk #250) — `mediux.creatorRanking` (up to 5 usernames, best first, case-insensitive), `mediux.retryUnranked` (default off) and `mediux.retryUnrankedDays` (default 90, 1-365). New `backend/mediux_ranking.py`: ranked creators' sets come first in every MediUX candidate list (language-first inside each rank), `wait_for()`/`is_upgrade()`, and `precheck()` for the retry job. Batch results carry `mediux_wait`/`mediux_creator`/`mediux_source`/`mediux_sent` (series poster only for TV); a creator-wait retry passes `mediux_guard`/`mediux_sent_creator`, and the render won't upload anything not strictly better ranked. The retry job and Retry Now check MediUX's 24 h cache first and only render when a better-ranked set exists; skipped checks don't count as attempts. Ranked creators only apply when MediUX comes at or before the poster's source in `apiOrder`; textless picks never wait.
+- **Retry queue** — new columns `creator_wait`, `sent_creator`, `sent_source`; reason `mediux_creator` for rows that only wait for a creator. New `backend/retry_queue.py` (`apply_result()`) is used by batch, webhooks and auto-generate instead of each building rows itself. Batch Edit now also removes a row whose new render needs nothing, when the batch uploads something (webhooks/auto-generate already did); a save-only batch leaves the queue alone.
+- Settings → General: preferred creators list and the unranked option; History → Retry Queue shows the creator a title waits to replace. Poster API render hash includes the ranking.
+
+## v1.8.99 (2026-11-26) — `dev-mediux` branch
+
+### New Features
+- **MediUX as a poster source** — `UISettings.mediux.apiKey` (masked, string-only, redacted in logs; blank by default, no key shipped), `POST /api/test-mediux` (`GET images.mediux.io/users/me`). New `backend/mediux_client.py`: GraphQL `POST https://images.mediux.io/graphql` with a Bearer key (query shapes from mediux-team/AURA), sets sorted by popularity then `date_updated`, 24 h cache in table `mediux_sets` (empty results cached, errors not), one request per title under concurrency, 429 retry (2 s, 5 s, `Retry-After` ≤ 15 s). MediUX entries have `has_text: true`, `source: "mediux"`, `mediux_creator`, `mediux_set_id`. Images: `rendering._download_image()` adds the key only on `images.mediux.io` hops (`safe_get(headers_for=...)`, so a redirect elsewhere never gets it; also wired into overlay-only source art and media-server/Plex sends from a URL); the browser loads them through `GET /api/mediux/image` (disk cache `config/cache/mediux/`, 15 MB cap, rate limit 1500/min). Frontend: key + Test in Settings → General, MediUX in the API Priority Order (greyed until a key is saved), a MediUX source checkbox and creator badge in the editors and image pickers.
+
+### Improvements
+- **Source order drives every poster pick** — new `backend/poster_sources.py` (`source_order()`, `movie_posters()`, `series_posters()`, `season_posters()`) builds candidates in `apiOrder`; used by `tmdb_render` (batch, webhooks, auto-generate, retries, Poster API), `preview.py`, the editor image endpoints and `GET /tv-show/{key}/select-poster` (Batch Edit TV preview). Automated paths pass `stop_when=<filter>` so later sources are only fetched when needed. TMDb errors still fail the render as before. Logos unchanged.
+- **Order migration** (`applied_migrations` `api_order_mediux`): the untouched default `["tmdb","fanart","tvdb"]` (or none) becomes `["tmdb","tvdb","fanart","mediux"]`, matching what automation used before; any other order keeps its order with `mediux` appended.
+- **TV seasons follow the show's MediUX set** — the series pick's set id is passed to season renders; a season rendered alone re-derives it from the series pick with the preset's series filter (none when the show has a Poster Import poster).
+- **Poster API** `preset_hash()` includes the source order, so cached renders refresh after a key or order change.
+
+## v1.8.98 (2026-11-25) — `dev-silo` branch
+
+### Improvements
+- **Auto-generate notifications merged** — from the user's Unraid log: Aura regenerates its "next episode" posters on ~20 overlay-only shows twice a day, and each scan put the overlays back on Plex, Jellyfin and Silo with one notification per title per server (37 at 00:55). `send_discord_notification()`/`send_apprise_notification()` (`backend/api/notifications.py`) now queue `source="auto_generate"` sends per channel, merged by title+year (servers combined); after 90 s with nothing new (at most 10 min after the first) one title sends the normal notification and several send one summary (`_auto_summary()`: titles with their servers, Library/Preset/Action, first poster attached). The old functions are `_send_discord_single()`/`_send_apprise_single()`; other sources are unchanged. Queued notifications are flushed at shutdown (`atexit`).
+
+### Bug Fixes
+- **Silo collection posters never loaded** (v1.8.97 only fixed the filter) — checked live against the user's Silo: `GET /admin/collections/{id}` returns an empty `poster_url`/`backdrop_url`, so `SiloClient.download_image()` never had a link and all 55 collections kept the fetch-on-demand URL. Only the list (`GET /admin/collections?library_id=`) carries the signed links (poster `w300` webp, backdrop `w1280`; other sizes 404 and `image_size` is refused with 422). `download_image()` now falls back to the list entry (`_collection_from_list()`, cached 60 s per server+library, so a page of posters makes one list call). Verified: 55/55 downloaded with one list call.
+- **Collection posters cached and kept up to date by scans** — the Plex scan downloaded a collection poster once and never re-checked it; Jellyfin/Emby/Silo scans didn't download them at all (fetched on first view, then never re-checked). New `movies.cache_collection_poster()` keeps the cached copy while the server's poster version is unchanged, else downloads it. Versions come from the collection listings: Plex `thumb` path, Jellyfin `ImageTags.Primary`, Silo artwork path hash (`image_version` on each listing entry). Used by the Plex scan's collection loop and by `_cache_collection_posters()` in `_scan_one_collection_library()` (6 at a time, one log line per library). Verified on a DB copy against the user's Jellyfin and Silo: 147/147 cached, second scan 0.3 s with no downloads, a changed version re-downloaded once.
+
+## v1.8.97 (2026-11-24) — `dev-silo` branch
+
+### Bug Fixes
+- **Silo collections missing from the Collections page** — on the user's Unraid DB all 55 Silo collections are stored, but each has the same title as a Plex collection, so with the group's Merge items on `_dedupe_collections_by_title()` folds them into the Plex cards (Silo only in `also_on`). The page's server filter (`CollectionsView.vue`) only offered servers that won a card, so Silo never appeared. It now offers every server in a card's `server_id` + `also_on`, and filtering to one shows each matching card as that server's copy (`asServerCopy()`: its key from `other_servers`, its poster, the shown copy moved into `also_on`/`other_servers`). Frontend only.
+
+## v1.8.96 (2026-11-24) — `dev-silo` branch
+
+### Bug Fixes
+- **Overlay Refresh covers every copy in a library group** — it only refreshed copies with an `overlay_state` row, and copies sent before v1.8.93 (scan/webhook syncs) or by Media Mirror had none, so they kept an old overlay (e.g. The Debut on Jellyfin without its "upcoming" frame). New `overlay_refresh.adopt_group_copies()`, run at the start of every refresh/check run: for each tracked movie or show, every same-TMDb-id copy on the group's other members without a row gets one copied from the tracked copy. When both copies' recorded poster fingerprints match it's stored as up to date; otherwise it's marked `_adopted` and the run sends it once (reason "wasn't kept up to date before"). Seasons, collections and overlay-only titles are not copied. On the user's Unraid DB copy: 704 copies picked up, 71 to send.
+
+## v1.8.95 (2026-11-24) — `dev-silo` branch
+
+### New Features
+- **Live files from a link** — new `backend/remote_files.py`: a live file (Poster Import or live Kometa overlay file) can be `https://…` (GitHub `blob` links turned into raw files) or Kometa's `git: <path>` (`raw.githubusercontent.com/Kometa-Team/Community-Configs/master/<path>.yml`, as Kometa's `modules/github.py` builds it; `repo:` is refused, it needs Kometa's `custom_repo`). Fetched with `safe_get(strict=True)`, 5 MB cap, HTML pages rejected, `If-None-Match` with the stored ETag (table `remote_file_cache` keeps the last copy). Overlay files' images named by path are looked for relative to the link (`remote_files.image_finder()`). `live_kometa.validate_source()/read_source()/source_name()` are shared by both.
+- **Changed Outside Simposter list view** — Cards/List toggle (`localStorage` `simposter-drift-view`). List rows group a title's server copies per library group and asset type (`frontend/src/services/driftRows.ts` `buildDriftRows()`); multi-select with bulk Put back (asks first) and Keep, run 3 at a time through the existing per-item endpoints (`runLimited()`), with a summary naming each failure. The card moved to `components/history/DriftCopyCard.vue` and is shared by both views. No backend change.
+- **Ask before applying** — `require_approval` on both live-file types. Overlay files: a changed file sets `pending_hash` and keeps the current overlay until `POST /live-kometa-files/{id}/sync?approve=true`. Poster Import files: new/changed titles are stored in `pending_json` and listed; `?approve=true` imports them. A first import of a new overlay file is not held (there's no overlay yet).
+
+## v1.8.94 (2026-11-24) — `dev-silo` branch
+
+### New Features
+- **Poster Import** — Tools → Poster Import per library (`PosterImportView.vue`, routes `poster-import`/`tv-poster-import`). Reads Kometa metadata files (`metadata:`/`collections:`, keyed by TMDb id, shows by TVDB id, or by title with `title:`/`year:`) and TPDbCollectionMaker output (keyed by title, `seasons:`); matches titles in the library group (id, else normalized title + year; ambiguous titles are reported) and collections by name. Each linked image is downloaded once (spaced 0.5 s apart, SSRF-checked, 25 MB cap) into `config/cache/custom_posters/`. Modes: render with a preset (Full), Overlay only, or upload as-is and set Leave alone; collections are always uploaded as-is. Backend `backend/custom_posters.py`, `backend/api/poster_import.py`.
+- **Imported posters stay the title's art** — table `custom_posters`; `tmdb_render.custom_poster_override()` makes every movie/series/season selection use the imported poster over TMDb's (filters and poster fallbacks don't apply to it), `rendering._download_image()` reads it from disk, and `overlay_only.resolve_base()` uses it as the base.
+- **Live poster files** — table `poster_import_files`, scheduler jobs `poster_import_<id>` (restored at startup). A changed file applies only entries that are new or whose links changed; failed entries are tried again next time; removed entries are left as they are.
+- `process_single_movie_poster()`/`process_single_tv_show_poster()` take explicit `targets`/`source_server_id`.
+- History shows these sends as source "Import".
+
+### Improvements
+- **Overlay only sends run per server in parallel** — `overlay_only.apply_for_title()` rendered, uploaded and verified each server copy one after another (~5 s each for a 5.5 MB poster, so ~15 s for Plex + Silo + Jellyfin). Copies now run in a thread pool (up to 4); results keep the copies' order. Rendering and encoding are unchanged.
+- **Remove overlays covers every server** — `/api/overlay-only/remove-overlays` only removed the overlays on the copy shown in the editor. It now also finds the other tracked copies of the same title/season in the library group (`overlay_state` by TMDb id + season, limited to the group's member libraries) and removes them in parallel; the response lists `removed_from`/`failed`.
+- **Editor Overlay only send in parallel** — `/api/overlay-only/send` had its own one-at-a-time loop over targets (not `apply_for_title()`); it now uses a thread pool too.
+- **Poster Import progress** — the status is set to running before the worker thread starts (`custom_posters.mark_starting()`), so the page's first poll no longer sees "idle" and stops polling; the Import button shows the count and a progress bar sits under it.
+
+## v1.8.93 (2026-11-23) — `dev-silo` branch
+
+### Bug Fixes
+- **Scan progress** — every stage of a scan overwrote `scan_status.total/processed` with its own scale: the bar stayed at 0% during Plex label fetching, and each linked Jellyfin/Emby/Silo library reset it to 0% (`_fetch_art_and_media_info_for_scan()` set `total` to its item count); a Jellyfin/Silo-only scan went "1/2" → item counts → "1/2". New `backend/scan_progress.py` is the only writer of `total`/`processed`: a scan starts with a total in work units (Plex movie 5, show/collection/linked item 1, linked libraries sized from their last scan's counts via `db.count_cached_items()`/`media_server.linked_scan_budget()`), each stage takes a `phase()` that `resize()`s to its real size, and `processed` only moves forward.
+- **Linked libraries scanned twice from Settings** — `SettingsView.scanLibrary()` called `/scan-linked` after `/api/scan-library`, which already scans them (Quirk #146), so they were scanned again after the popup said done. Removed; `/api/scan-library` returns `linked_errors` for Settings to show.
+- **A second scan request failed the running scan** — the 409 was raised inside the scan's `try`, whose error handler set the shared status to "error". The check is now outside it.
+- **Popup froze at scan start** — the Plex scan only set "running" after listing every library, so the popup's first poll could see the previous scan's "done" and stop polling. It now reports running immediately.
+- **Reuse cached poster ignored overlays** — `batch.py`'s reuse-by-TMDb-id shortcut (Quirk #41) re-sent a render cached under an older item id, untouched. When the new id is a different file (UMTK placeholder replaced by the real file, a Radarr upgrade), overlays like "upcoming", quality and ratings can differ. New `resend_policy.reuse_check()` refuses the shortcut when the preset draws overlays (same rule as the resend shortcut, Quirk #199), in both the movie and TV paths.
+- **Reused cached posters skipped the retry queue** — the reuse shortcut always reported `needs_retry: False`. `save_render_cache_by_tmdb(..., info=)` now writes a `.json` next to the cached poster (template, preset, source, needs_retry, reason); batch sends and manual Plex sends (source `manual`, not seasons) write it. `reused_poster_retry()` (batch.py) marks a reuse as needing a retry when the cached poster was a fallback or another template/preset, unless it was manual; posters cached before this read the same from History (`db.get_last_render_info_for_tmdb()`, by item id or cached title). The reuse's History row records the preset the poster was really made with, and a reuse with only a rating key for a title now looks the title up.
+- **Synced copies not tracked by Overlay Refresh** — `_sync_poster_to_other_servers()`, its follow-up queue and `auto_generate._deliver_cached_plex_render()` uploaded the Plex poster to Jellyfin/Emby/Silo without an `overlay_state` row, so Overlay Refresh never updated those copies. New `overlay_refresh.track_synced_copy()` records each copy from the Plex copy's tracked render.
+
+### Improvements
+- Scan popup shows a percentage (the counts are work units now) and polls every second.
+
+## v1.8.92 (2026-11-23) — `dev-silo` branch
+
+### New Features
+- **Silo profile PIN** — Silo reads the catalog as the primary profile (`X-Profile-Id`); a profile with `has_pin` also needs `X-Profile-Token` from `POST /profiles/{id}/verify-pin`. Optional `pin` on the Silo media server entry (masked on read, kept only for the same address, removed from database exports without keys). The client verifies once, caches the token per server and profile until `expires_at`, never sends a PIN Silo rejected again (Silo locks the profile for 5 minutes after 5 wrong tries) and reports a 429 lock. Test Connection names the profile.
+- **Silo audio language** — the admin listing has no audio tracks; `get_item_metadata()` reads `/catalog/items/{id}` and takes this library's file (matched by `file_id`), default track else first. A one-time migration (`silo_audio_language_v1`) clears Silo's stored scan Etags so the next scan fetches it for every movie.
+
+### Bug Fixes
+- **Silo TV shows had no file path** — Silo lists no files for a series. `list_items()` and `get_folder_name()` take the show folder from an episode's path (one level up from a `Season N`/`Specials` folder).
+- **Silo collections without a poster** — `list_collections()` reports `has_poster` (Silo's `poster_url`); a collection without one is stored and returned with poster `""` (not `None`, which the cache write ignores), so the grid shows its placeholder instead of requesting a poster that 404s. `MovieCard` no longer sets `url(null)` as a background.
+- **Scan re-sent a season a webhook already sent** — `_deliver_cached_plex_render()` now skips targets `poster_already_sent()` covers.
+- **Overlay only on every episode import** — `apply_for_item()` skips the upload when the server still shows Simposter's own overlaid poster and the new render's sha256 equals the last one sent there (new table `overlay_only_hashes`); `apply_for_title()` sends one notification per title (servers in "Also synced to"); Overlay Refresh's per-item overlay-only call no longer notifies (the run has its own summary).
+
+### Improvements
+- **Silo API keys** — the Silo section says to create the key on an admin account with no permissions ticked (full access) and not tied to a profile; a key with permissions ticked can't upload images (Silo admits scoped keys only to the routes their scopes name). Test Connection reports such a key (403 on `admin/collections/capabilities`); listings retry without `include_file_paths` after a 403.
+- **Silo ids checked before they go into a URL** — the Silo client refuses an item id with anything but letters, digits, `-` and `_` (a `/` or `..` could have reached another Silo admin route).
+- **Silo in more than one library group** — Settings → Media Servers and the library group cards note that Silo keeps one poster, logo and backdrop per title for all its libraries.
+
+## v1.8.91 (2026-11-22) — `dev-silo` branch
+
+### New Features
+- **Silo collections** — Silo's `/catalog/box-sets` is a search (`q` is required), so the old listing always failed (error swallowed) and Collections stayed empty; Silo also has no upload route for TMDb box sets. `SiloClient.list_collections()` now lists Silo's curated library collections (`GET /admin/collections?library_id=`), keyed `collection-<id>@silo-<lib>`; members come from `GET /library/{lib}/collections/{id}/items`; posters/backdrops upload with `PUT /admin/collections/{id}/poster|backdrop` (multipart `image`) and download from the collection's `poster_url`/`backdrop_url`. Send is enabled for Silo collections in the Simposter and Kometa Creators (Send Logo stays off: no logo slot). A list failure is logged as a warning. Checked against Silo's source (2026-11-22); Posterizarr uses the same routes.
+
+### Bug Fixes
+- **TV editor multi-season send sent the series poster** — the send loops switched the editor to each season and read the live `selectedPoster`/`lastPreview`; `restoreSettingsForKey()` only sets a poster for a season opened before, so others kept the previous item's (series) poster, and the `watch(currentSeason)` handler re-rendered in the middle of the loop. New `seasonRenderInputs()` (what `renderAllSelectedSeasons()` renders for a season, now shared) and `sendItemFor()`: each item is sent from its own background/logo/options and its strip image (cached, or rendered from the same inputs); the editor no longer switches context. Both the multi-server loop and the Plex-only loop.
+- **`/api/plex/send` ignored a preset's season options** — it merged only the base options, while `/api/preview` uses `resolve_season_options()` for a season. Now the same when `season_index` or `season_text` is set.
+- **No Logo was only honored by `/api/preview`** — the renderer draws any `logo_url` it gets; only `/api/preview` dropped it for `logo_mode: none`. `render_poster_image()` and `render_with_overlay_cache()` now do it themselves, so Plex sends, editor re-renders for other servers, Overlay Refresh and Save to Disk match the preview (seasons sent with the strip's inputs got the series logo over their text).
+- **TMDb id used as a TVDB id** — five `external_ids.get("tvdb_id") or external_ids.get("id")` fallbacks (`batch.py`, `preview.py`, `tv_shows.py` ×3) used TMDb's own id when TMDb has no TVDB id (Quirk #217's "pre-existing bug 2").
+
+### Improvements
+- **Plex dropping TheTVDB (Dec 3, 2026)** — shows Plex matches afterwards may have no `tvdb://` id. `find_plex_show_by_tvdb_id()` also matches `tmdb://` (id passed in or from new `tmdb_client.find_tmdb_tv_id_by_tvdb()`, TMDb `/find?external_source=tvdb_id`); `PlexClient`/`JellyfinClient.find_item_by_external_id()` match a show by TVDB id, else TMDb id.
+
+## v1.8.90 (2026-11-20) — `dev-silo` branch
+
+### New Features
+- **Silo media server** — new `backend/media_server/silo_client.py` (`SiloClient`), on Silo's own `/api/v2` with an admin API key (`Authorization: Bearer`, plus `X-Profile-Id` on catalog reads). Libraries are reported as `silo-<id>` and items as `<content_id>@silo-<library>`, so a title in two Silo libraries gets one cache row per library (media info from that library's version) while Silo keeps one shared poster; after an upload the sibling copies get the same drift fingerprint and cached image (`db.get_silo_sibling_keys()`). Scans read `admin/catalog/items` (paged, 200 max) with a listing-based etag, episodes once per library for show/season quality, and ratings as server type `silo`. Uploads: poster/backdrop/logo (seasons poster/backdrop); square art, thumb art, season logos and box sets raise `NotImplementedError`. Requests are paced to 15/s per server and a 429 waits `Retry-After` (Silo's default API-key limit is 20/s, 1200/min). Registry, Test Connection, ratings source `silo`, and a 400 for a second Silo server.
+- **Logo/backdrop changes in Silo** — the admin listing has no logo/backdrop links, so `list_items()` also pages `POST /catalog/query` (100 per request, `logo_url`/`backdrop_url`) for `logo_version`/`backdrop_version`, also part of the etag. Checked on the owner's server: 593 movies in 0.6 s.
+- **Frontend** — Silo section in Settings → Media Servers (replacing the "Future update" placeholder; one server only), the wizard's Connect step, library group cards, labels and Silo's own app icon (`frontend/public/icons/silo.svg`, a rounded tile of Silo's `silo-icon-1024.png`). Thumb Art (page, Artwork tab, Media Mirror) only counts Jellyfin/Emby copies. Send/Send Logo are disabled with an explanation for Silo collections. The Silo section notes turning off Silo's own card overlays.
+- **"Media server" overlay rule** — new condition field `media_server` (values: a server id, or a type `plex`/`jellyfin`/`emby`/`silo`; the context holds `[id, type]`). Only evaluated when an overlay uses it (`needed_data()`; derived from the render's `metadata.media_server`, else the rating key's server). Every multi-server send draws once per distinct result (`overlay_engine.media_server_outcome()`): Batch Edit (`batch._per_server_poster()` → `sync_render_to_linked_servers(poster_for_server=…)`), webhook cross-sync, its follow-up queue and the scan's cached-Plex delivery (`overlay_refresh.render_for_server()`, from the Plex copy's tracked render), Media Mirror posters, and the editor's Jellyfin/Emby/Silo sends (`_editor_render_for_server()`). Overlay Refresh records and checks each server copy with its own server. Overlay Manager: field under Item (servers by name, then "Any … server"), and a **Sending to** preview value.
+
+### Bug Fixes
+- **Logos page couldn't fetch a logo again** — its Refresh only re-reads the list, and `/api/logo/{key}?force_refresh=1` re-downloaded the file but never updated the saved `logo_url` (its `v=` stamp), so the browser kept the old image. `api_logo()` now updates it (like `api_backdrop()`) and has `meta=1`; the Logos page gained a per-card refresh button like Backdrops.
+- **Media Mirror's copies didn't show in Simposter** — after uploading to the target server, the mirror never updated Simposter's own cached poster/logo/backdrop for the target item, so the Movies/Logos/Backdrops pages kept the old image until the target's next scan (any target type; reported with a Silo target, where the images were confirmed on Silo). New `media_server_send.refresh_local_art_cache()`, called after each successful mirror upload and by the Silo client for sibling copies.
+- **Silo items wouldn't open in the editor** — `validate_rating_key()` only allowed letters, digits, `-` and `_`, so every `@` Silo key got a 400 from `/api/movie/{key}/tmdb` and `/labels`; without the TMDb id the editor loaded no images and never previewed. `@` is now allowed.
+- **Silo box sets** — the client asked for 200 box sets; Silo's maximum is 20 (larger is rejected), so Collections was always empty for a Silo library with box sets on. Now 20, with a log line when the cap is reached. Library ids compared as strings.
+- **Silo ratings** — a TMDb score is no longer stored as Silo's audience rating (it was credited to "Silo" in the overlay log); the TMDb rating source covers it.
+
+## v1.8.88 (2026-11-19) — `webui-overhaul-dev` branch
+
+### New Features
+- **Sign in with Plex** — new `backend/api/plex_auth.py` (`POST /api/plex-auth/pin`, `GET /api/plex-auth/pin/{id}`, `GET /api/plex-auth/pin/{id}/servers`, `POST /api/plex-auth/pin/{id}/use`) and `PlexSignIn.vue`, in the main Plex card and the "Add another Plex server" form of Settings → Media Servers, and the wizard's Connect step. Plex's PIN flow (`plex.tv/api/v2/pins`, `app.plex.tv/auth`), then the account's servers from `plex.tv/api/v2/resources`; Simposter's server tests every connection (`/identity`, 4 s) and the best reachable one is preselected. The account token stays in server memory (15 minutes) and is never returned; only the chosen server's own token fills the token field, saved with Save. A stable client id is kept in `config/settings/plex_client_id`.
+- **Settings on other pages** — new `OtherPagesSettings.vue` at the top of Settings → Advanced: the Changed-outside-Simposter action, Media Mirror and Overlay Refresh counts per group, ratings/lists refresh times, Live Kometa files and the Poster API, each with a link. The Overlays page accepts `?section=scheduler|advanced` to open those sections.
+
+### Bug Fixes
+- **Compact preset exports dropped real values** — the old hand-written defaults list came from editor defaults, so values like `matte_height_ratio: 0.22`, `border_px: 14`, `logo_mode: original` or `poster_shift_y: -0.04` were left out and the renderer then used its own default (0, 0, `stock`, 0). New `backend/preset_compact.py`: only the 36 keys with one literal default everywhere in the backend are left out, the export carries `_compact: 2`, and `/presets/import` puts them back (`expand_payload()`). Checked by rendering all 16 of the dev DB's preset configs stored, compacted and restored: identical pixels. Float rounding was dropped: even 10 decimals moved text by a pixel.
+
+### Improvements
+- **Kometa Creator disk cache** — new `backend/kometa_assets.py`: texture/logo listings (6 h) and Kometa-Team/Defaults-Image-Creation images (30 days) are kept in `config/cache/kometa_creator/`; `rendering._download_image()` reads/writes the image cache and falls back to a stale copy when a download fails.
+- **Phone layout** — overlay editor full screen with one scroll, sticky Save/Cancel, a smaller preview and wrapping layer cards (`.editor-columns` used `1fr`, which let the layer column grow past the screen); Kometa import full screen, no nested scroll, sticky buttons.
+
 ## v1.8.87 (2026-11-19) — `webui-overhaul-dev` branch
 
 ### Improvements
