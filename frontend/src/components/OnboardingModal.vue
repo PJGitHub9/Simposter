@@ -138,6 +138,7 @@ const addedEmbyServer = ref<MediaServerEntry | null>(null)
 
 const siloUrl = ref('')
 const siloApiKey = ref('')
+const siloPin = ref('')  // only when Silo's main profile has a PIN
 const testingSilo = ref(false)
 const siloError = ref('')
 const siloOk = ref(false)
@@ -159,6 +160,8 @@ const onServerUrlInput = (type: 'jellyfin' | 'emby' | 'silo') => {
       : [savedEmby.value, embyUrl.value, embyApiKey, embyOk]
   okRef.value = false
   if (saved && keyNeedsReentry(url, keyRef.value, saved.url)) keyRef.value = ''
+  // A saved PIN is masked too and is only kept for the saved address.
+  if (type === 'silo' && saved && keyNeedsReentry(url, siloPin.value, saved.url)) siloPin.value = ''
 }
 
 // Shared test logic for both forms above -- the two are otherwise fully
@@ -168,6 +171,7 @@ async function testMediaServerGeneric(
   type: 'jellyfin' | 'emby' | 'silo', url: string, apiKey: string,
   testingRef: typeof testingJellyfin, errorRef: typeof jellyfinError,
   okRef: typeof jellyfinOk, addedRef: typeof addedJellyfinServer, saved: SavedServer,
+  pin = '',
 ) {
   testingRef.value = true
   errorRef.value = ''
@@ -179,12 +183,13 @@ async function testMediaServerGeneric(
     const res = await fetch(`${apiBase}/api/media-server/test-connection`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, url: url.trim(), apiKey: apiKey.trim(), server_id: sameServer ? saved!.id : undefined }),
+      body: JSON.stringify({ type, url: url.trim(), apiKey: apiKey.trim(), pin: pin.trim() || undefined, server_id: sameServer ? saved!.id : undefined }),
     })
     const data = await res.json()
     if (data.connected) {
       okRef.value = true
       addedRef.value = { id: sameServer ? saved!.id : mediaServerId(type, url), type, url: url.trim(), apiKey: apiKey.trim(), enabled: true }
+      if (pin.trim()) addedRef.value.pin = pin.trim()
     } else {
       errorRef.value = data.error || 'Could not connect — check the URL and API key'
     }
@@ -196,7 +201,7 @@ async function testMediaServerGeneric(
 }
 const testJellyfin = () => testMediaServerGeneric('jellyfin', jellyfinUrl.value, jellyfinApiKey.value, testingJellyfin, jellyfinError, jellyfinOk, addedJellyfinServer, savedJellyfin.value)
 const testEmby = () => testMediaServerGeneric('emby', embyUrl.value, embyApiKey.value, testingEmby, embyError, embyOk, addedEmbyServer, savedEmby.value)
-const testSilo = () => testMediaServerGeneric('silo', siloUrl.value, siloApiKey.value, testingSilo, siloError, siloOk, addedSiloServer, savedSilo.value)
+const testSilo = () => testMediaServerGeneric('silo', siloUrl.value, siloApiKey.value, testingSilo, siloError, siloOk, addedSiloServer, savedSilo.value, siloPin.value)
 
 // ── Libraries step ─────────────────────────────────────────────────────────
 const movieLibSections = computed(() => plexSections.value.filter(s => s.type === 'movie'))
@@ -1116,6 +1121,7 @@ onMounted(() => {
     siloUrl.value = existingSilo.url
     savedSilo.value = { id: existingSilo.id, url: existingSilo.url }
     if (existingSilo.apiKey) siloApiKey.value = existingSilo.apiKey  // masked
+    if (existingSilo.pin) siloPin.value = existingSilo.pin  // masked
   }
 })
 </script>
@@ -1258,6 +1264,9 @@ onMounted(() => {
             <input v-model="siloUrl" class="ob-input" type="url" placeholder="http://192.168.1.100:8090" @keyup.enter="testSilo" @input="onServerUrlInput('silo')" />
             <label class="ob-label">API Key</label>
             <input v-model="siloApiKey" class="ob-input" type="password" placeholder="Silo admin → API keys" @keyup.enter="testSilo" @input="siloOk = false" />
+            <p class="ob-hint-text">Create the key on an admin account and leave every permission unticked (a key with permissions ticked can't upload images). Don't tie it to a profile.</p>
+            <label class="ob-label">Profile PIN (optional)</label>
+            <input v-model="siloPin" class="ob-input" type="password" autocomplete="off" placeholder="Only if Silo's main profile has a PIN" @keyup.enter="testSilo" @input="siloOk = false" />
             <div v-if="siloError" class="ob-error">{{ siloError }}</div>
             <div v-if="siloOk" class="ob-success">Connected!</div>
             <div class="ob-actions ob-server-actions">

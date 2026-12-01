@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.104 (2026-12-01)
+
+### Improvements
+- **Setup wizard Silo form**: a Profile PIN field (sent as `pin` to `/api/media-server/test-connection` and saved on the server entry; a masked PIN is prefilled on a re-run and cleared when the address changes, like the API key) and a line saying to create the key on an admin account with no permissions ticked and not tied to a profile. Settings → Media Servers already had both (Quirk #243).
+
 ## v1.8.103 (2026-12-01)
 
 ### Improvements
