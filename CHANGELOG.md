@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.103 (2026-12-01)
+
+### Improvements
+- **Dependency updates** (the open Dependabot PRs): fastapi 0.162.3 → 0.165.0 (starlette 1.10.0), numpy 2.5.5, pydantic-settings 2.16.3, python-multipart 0.0.34, PyYAML 6.0.4; vue 3.5.46, postcss 8.5.34, prettier 3.10.1 (still pinned exactly), @tsconfig/node24 24.0.6, @types/node 26.6.11; `npm audit fix` cleared cross-spawn (via npm-run-all) and minimatch, dev tooling only. Checked on Python 3.12 with the local tests (133 passed), a backend start against an empty config (settings, presets, version, overlays, movies, upload all 200), `vue-tsc --build --force` and `npm run build`.
+
 ## v1.8.102 (2026-11-30) — `dev-mediux` branch
 
 ### New Features
