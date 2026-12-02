@@ -10,6 +10,32 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.106',
+    date: '2026-12-02',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Batch Edit results are kept on the server: they're still there after a reload, on another device or after a restart, and a run still going shows up when it finishes. The last 10 runs per library can be picked.",
+          "Batch Results now say which servers didn't get a poster or logo and why (for example not linked to the library's group, or the upload failed), and list failing TV seasons under their show.",
+          "Only one batch runs at a time; starting a second one while the first is running is refused instead of mixing up the progress.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.105',
+    date: '2026-12-01',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Overlay only titles now get their overlays the first time another app changes their poster, even if Simposter never sent them anything before. Season posters aren't checked yet.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.104',
     date: '2026-12-01',
     sections: [

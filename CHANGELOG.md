@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.8.106 (2026-12-02)
+
+### Improvements
+- **Batch Edit run summary on the server** (Quirk #253, spec `ai_repo/simposter/specs/2026-12-01-batch-run-summary-design.md`): new table `batch_runs` (`backend/batch_runs.py`), one row per Batch Edit run, written as `running` at the start of `_execute_batch()` and updated at the end with counts and a per-item summary (`items_json`); leftover `running` rows become `interrupted` at startup; the newest 10 per (media type, library, server) are kept. `GET /api/batch-runs?media_type=&library_id=&server_id=` and `GET /api/batch-runs/{id}`; `batch-progress` and the batch POST responses include `run_id`. A second batch while one is running is a 409. Each item records every requested server's poster and logo outcome (sent / not sent / not on server / failed, with the reason): `sync_render_to_linked_servers()` gained an optional `report` list (return value unchanged; poster and logo are now uploaded in separate tries, so a failed poster no longer stops the logo), the direct Plex uploads record theirs, and overlay-only items are converted from `apply_for_title()`'s results. TV seasons carry their own entries. Recording failures only log.
+- Both Batch Edit pages use a new shared `BatchRunSummary.vue` instead of the browser-only results panel (`localStorage` keys dropped): latest run for the library, run picker, "needs attention" view by default, Show all / Fallbacks / Skipped / Stopped toggles, a note while a batch is running and for interrupted runs.
+- A Plex logo upload that answers an error status is now treated as failed (it used to be recorded as sent).
+
+## v1.8.105 (2026-12-01)
+
+### Improvements
+- **Overlay only titles with no earlier send** (Quirk #252): when a scan sees a new poster version on an Overlay only title that has no drift fingerprint (Simposter never sent it anything), `poster_drift.check_after_download()` now calls `overlay_only.on_external_poster()`: the poster is assumed clean, kept as the clean copy, and the overlays are applied with the group's auto-generate preset (or the last send's). Runs even with the drift action set to Off, never lists the title under Changed Outside Simposter. The first scan after upgrading only records versions, so nothing fires on upgrade. Season posters aren't checked by scans, so they aren't covered. A title Simposter sent before drift fingerprints existed (pre-v1.8.11) is skipped, since its poster is Simposter's own and may already carry overlays.
+
 ## v1.8.104 (2026-12-01)
 
 ### Improvements

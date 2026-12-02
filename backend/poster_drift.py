@@ -306,7 +306,9 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
     Poster modes (posters only): leave_alone is never compared (and an old
     mark is cleared); for overlay_only a difference is the other app's new
     poster, so the overlays go back on it (overlay_only.on_external_poster)
-    instead of the configured action -- no mark, list entry or notification."""
+    instead of the configured action -- no mark, list entry or notification.
+    The same applies to an overlay_only poster Simposter never sent (no
+    fingerprint): the other app's poster is assumed clean."""
     server_id = server_id or "plex-1"
     try:
         poster_mode, season_index = ("full", None)
@@ -329,6 +331,17 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
             )
             row = cur.fetchone()
         if not row:
+            # Simposter never sent this poster. For an overlay-only title the
+            # new version is the other app's poster, assumed clean: apply the
+            # overlays to it (the upload then records a fingerprint).
+            # A History send without a fingerprint is Simposter's own poster
+            # from before fingerprints (pre-v1.8.11), possibly with overlays:
+            # not the other app's clean poster.
+            if poster_mode == "overlay_only" and not db.poster_already_sent(server_id, str(rating_key)):
+                from . import overlay_only
+                logger.info("[OVERLAY_ONLY] %s: new poster on %s and nothing sent before; applying overlays",
+                            _title(rating_key), server_id)
+                overlay_only.on_external_poster(server_id, str(rating_key), season_index)
             return None
         current = fingerprint(poster_path)
         if not current:

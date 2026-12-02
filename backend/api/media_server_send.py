@@ -696,6 +696,7 @@ def sync_render_to_linked_servers(
     source_server_id: str = "plex-1",
     known_item_ids: Optional[Dict[str, str]] = None,
     poster_for_server=None,
+    report: Optional[List[Dict]] = None,
 ) -> List[Dict[str, str]]:
     """Sends already-rendered poster/logo bytes (whichever are given -- both
     are optional and independent) to whichever of `target_ids` are BOTH
@@ -767,9 +768,24 @@ def sync_render_to_linked_servers(
     batch item's own rating_key on its own server. Used as-is instead of a
     TMDb/TVDB lookup, and that server is always allowed (it's where the item
     came from). Without this, an item browsed under its Jellyfin copy only
-    reached Jellyfin if the TMDb lookup there succeeded."""
+    reached Jellyfin if the TMDb lookup there succeeded.
+
+    `report`: when given, gets one entry per requested server with the poster
+    (and logo) outcome -- sent / not_sent / not_on_server / failed and why
+    (batch_runs.add_report()), for the Batch Edit run summary (Quirk #253).
+    The return value is unchanged."""
+    from ..batch_runs import add_report as _add_report
+
+    def _note(sid, outcome, reason=None):
+        _add_report(report, sid,
+                    (outcome, reason) if poster_bytes else None,
+                    (outcome, reason) if logo_bytes else None)
+
     known_item_ids = {k: str(v) for k, v in (known_item_ids or {}).items() if k and v}
     if not target_ids or (not tmdb_id and not known_item_ids):
+        for t in target_ids or []:
+            if t:
+                _note(t, "not_sent", "no TMDb id for this title")
         return []
     from ..config import get_library_group_members
     linked = get_library_group_members(source_server_id, str(library_id or ""), media_type) if library_id else None
@@ -799,12 +815,16 @@ def sync_render_to_linked_servers(
                 "[MEDIA_SERVER_SEND] Nothing sent for [%s]: requested %s, but only %s are linked to library %s",
                 title_hint, sorted(requested), sorted(allowed.keys()), library_id,
             )
+        for t in requested:
+            _note(t, "not_sent", "not linked to this library's group")
         return []
 
     skipped = sorted(requested - to_sync)
     if skipped:
         logger.info("[MEDIA_SERVER_SEND] Not sending [%s] to %s: not linked to library %s",
                     title_hint, ", ".join(get_server_label(s) for s in skipped), library_id)
+        for t in skipped:
+            _note(t, "not_sent", "not linked to this library's group")
 
     synced: List[Dict[str, str]] = []
     for server_id in to_sync:
@@ -812,6 +832,7 @@ def sync_render_to_linked_servers(
         if not client:
             logger.info("[MEDIA_SERVER_SEND] Not sending [%s] to %s: that server isn't configured or is disabled",
                         title_hint, server_id)
+            _note(server_id, "not_sent", "server isn't configured or is disabled")
             continue
         try:
             if server_id in known_item_ids:
@@ -823,6 +844,8 @@ def sync_render_to_linked_servers(
                 if not series_item_id:
                     logger.info("[MEDIA_SERVER_SEND:%s] Not sending [%s]: no item with TMDb %s%s in its linked library",
                                 server_id, title_hint, tmdb_id, f" / TVDB {tvdb_id}" if tvdb_id else "")
+                    _note(server_id, "not_on_server",
+                          f"no item with {'TVDB ' + str(tvdb_id) if media_type == 'tv' and tvdb_id else 'TMDb ' + str(tmdb_id)} in its linked library")
                     continue
                 item_id = _resolve_season_item_id(client, series_item_id, season_index, title_hint)
             if not item_id:
@@ -830,8 +853,15 @@ def sync_render_to_linked_servers(
                 # skip this server for this sync rather than falling back to
                 # the series item (which would silently overwrite the show's
                 # own poster with a season's).
+                _note(server_id, "not_sent", f"season {season_index} not found on this server")
                 continue
-            did_something = False
+        except Exception as e:
+            logger.warning("[MEDIA_SERVER_SEND:%s] Sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            _note(server_id, "failed", str(e))
+            continue
+        did_something = False
+        poster_res = logo_res = None
+        try:
             if poster_bytes:
                 # A poster whose overlays use the "Media server" rule may need
                 # its own render for this server (poster_for_server returns it).
@@ -843,15 +873,23 @@ def sync_render_to_linked_servers(
                 _upload_poster_and_verify(client, server_id, item_id, p_bytes, p_ct)
                 _cache_poster_after_upload(item_id, p_bytes, p_ct, is_tv=(media_type == "tv"))
                 did_something = True
+                poster_res = ("sent", None)
+        except Exception as e:
+            logger.warning("[MEDIA_SERVER_SEND:%s] Poster sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            poster_res = ("failed", str(e))
+        try:
             if logo_bytes:
                 client.upload_image(item_id, ImageType.LOGO, logo_bytes, logo_content_type or "image/png")
                 _cache_logo_after_upload(item_id, logo_bytes, logo_content_type or "image/png", is_tv=(media_type == "tv"))
                 did_something = True
-            if did_something:
-                synced.append({"server_id": server_id, "item_id": item_id})
-                logger.info("[MEDIA_SERVER_SEND:%s] Synced poster/logo for tmdb_id=%s [%s] -> item_id=%s", server_id, tmdb_id, title_hint, item_id)
+                logo_res = ("sent", None)
         except Exception as e:
-            logger.warning("[MEDIA_SERVER_SEND:%s] Sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            logger.warning("[MEDIA_SERVER_SEND:%s] Logo sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            logo_res = ("failed", str(e))
+        _add_report(report, server_id, poster_res, logo_res)
+        if did_something:
+            synced.append({"server_id": server_id, "item_id": item_id})
+            logger.info("[MEDIA_SERVER_SEND:%s] Synced poster/logo for tmdb_id=%s [%s] -> item_id=%s", server_id, tmdb_id, title_hint, item_id)
     return synced
 
 

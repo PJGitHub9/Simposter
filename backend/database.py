@@ -1151,6 +1151,11 @@ def init_database():
         # no-op once these rows are gone), safe to run every startup.
         cursor.execute("DELETE FROM poster_retry_queue WHERE status = 'abandoned'")
 
+        # Batch Edit run summaries (backend/batch_runs.py, Quirk #253). Also turns
+        # runs a restart cut short into 'interrupted'.
+        from . import batch_runs as _batch_runs
+        _batch_runs.init_table(cursor)
+
         # Tracks the last time each TMDb ID was confirmed present in the Plex library,
         # independent of Plex's own rating_key (which changes on a Radarr/Sonarr re-grab
         # or similar). Upserted on every scan for every currently-present item with a

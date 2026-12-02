@@ -100,7 +100,9 @@ Batch Edit applies a preset to many titles at once.
 2. Choose where the posters go: **Send to** each of the group's servers, **Send logos**, and/or **Save locally**.
 3. Tick the Plex labels to remove when sending.
 4. Select titles in the grid below. Filters help: sort, label, poster mode, "sent" and "saved" state, and a search box. **Select All** selects every title the filters show.
-5. Click **Process**. A progress pop-up shows each title as it's done, and the results list what was sent, skipped or failed.
+5. Click **Process**. A progress pop-up shows each title as it's done.
+
+**Batch Results** above the grid shows the last run for this library, kept on the server, so it's still there after a reload, on another device or after a restart, and a run still going when you open the page shows up when it finishes. It lists only what needs attention: titles that failed (and why), and titles a ticked server didn't get, per server ("Plex ✓, Jellyfin — not linked to this library's group"). A failed logo is listed even when its poster went through. For TV, the failing seasons are listed under their show. Tick **Show all items** for the full list, including servers that simply don't have the title (shown grey, not counted as a problem), or **Fallbacks**, **Skipped** and **Stopped** for those. The last 10 runs for each library can be picked from the list at the top right. Only one batch runs at a time; starting another while one is going is refused.
 
 Titles set to **Leave alone** are skipped unless you tick "Include Leave alone titles". **Set mode...** changes the poster mode of every selected title.
 

@@ -22,7 +22,7 @@ from ..save_paths import SaveContext, resolve_save_path, resolve_library_label, 
 from datetime import datetime, timezone
 from PIL import Image, PngImagePlugin
 from .. import database as db
-from .. import mediux_ranking, retry_queue
+from .. import mediux_ranking, retry_queue, batch_runs
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
 from typing import Optional, List, Dict, Any, Union
@@ -85,6 +85,48 @@ def _server_type_label(server_id: str) -> str:
     "what's currently happening," and avoids a settings read per batch item."""
     server_type = (server_id or "").split("-")[0]
     return {"plex": "Plex", "jellyfin": "Jellyfin", "emby": "Emby", "silo": "Silo"}.get(server_type, server_type.capitalize() or "linked server")
+
+
+def _requested_servers(req) -> List[str]:
+    """Servers this batch was asked to send to (Plex when ticked, then targets)."""
+    out = ["plex-1"] if getattr(req, "send_to_plex", False) else []
+    for t in getattr(req, "targets", None) or []:
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _report_unreported(report: List[Dict], server_ids, outcome: str, reason: Optional[str]) -> None:
+    """Record `outcome` for each server that has no entry yet (Batch Edit run summary)."""
+    have = {e.get("server_id") for e in report}
+    for sid in server_ids or []:
+        if sid and sid not in have:
+            batch_runs.add_report(report, sid, (outcome, reason))
+
+
+def _report_logo(report: List[Dict], server_id: str, res: tuple) -> None:
+    for e in report:
+        if e.get("server_id") == server_id:
+            e["logo"] = {"outcome": res[0], "reason": res[1]}
+            return
+    report.append(batch_runs.server_entry(server_id, None, res))
+
+
+@router.get("/batch-runs")
+def api_batch_runs(media_type: str = "movie", library_id: Optional[str] = None, server_id: Optional[str] = None):
+    """Recent Batch Edit runs for one library, newest first (no item list)."""
+    if media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    return {"runs": batch_runs.list_runs(media_type, library_id or None, server_id or "plex-1")}
+
+
+@router.get("/batch-runs/{run_id}")
+def api_batch_run(run_id: int):
+    """One Batch Edit run with its per-item summary."""
+    run = batch_runs.get_run(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    return run
 
 
 @router.get("/batch-progress")
@@ -318,6 +360,9 @@ def _process_single_movie(
             # free variables at call time, so this is safe.
             _folder_name_cache.append(get_movie_folder_name(rating_key) if is_plex_item else None)
         return _folder_name_cache[0]
+
+    # Per-server outcomes for the Batch Edit run summary (batch_runs.py, Quirk #253).
+    server_report: List[Dict] = []
 
     try:
         template_id = req.template_id
@@ -681,6 +726,8 @@ def _process_single_movie(
             sync_targets.append("plex-1")
         do_multiserver_send = bool(sync_targets)
         if skip_send_not_ideal:
+            _report_unreported(server_report, _requested_servers(req), "not_sent",
+                               "held back until the render meets the preset")
             if not _creator_blocked:
                 logger.info("[BATCH] Skipping Plex upload for %s [%s] — still needs_retry and send_only_if_ideal is set", rating_key, title_hint)
         elif req.send_to_plex or do_multiserver_send:
@@ -721,6 +768,7 @@ def _process_single_movie(
                     poster_for_server=_per_server_poster(
                         template_id, preset_id, poster_url, logo_url if logo_mode != "none" else None,
                         render_options, use_overlay_cache, item_source_server_id or "plex-1", payload, content_type),
+                    report=server_report,
                 )
                 if synced:
                     logger.info("[BATCH] Synced to linked server(s) %s for %s [%s]", [s["server_id"] for s in synced], rating_key, title_hint)
@@ -759,6 +807,7 @@ def _process_single_movie(
                         )
             except Exception as sync_err:
                 logger.warning("[BATCH] Multi-server sync failed for %s [%s]: %s", rating_key, title_hint, sync_err)
+                _report_unreported(server_report, sync_targets, "failed", str(sync_err))
 
         if req.send_to_plex and not is_plex_item:
             logger.info("[BATCH] Direct Plex upload not applicable for %s [%s] (server_id=%s) — attempted via linked-group resolution instead (see the preceding 'Synced to linked server(s)' line, if any)",
@@ -774,8 +823,13 @@ def _process_single_movie(
                 "Content-Type": content_type,
             }
 
-            r = plex_session.post(plex_url, headers=headers, data=payload, timeout=20)
-            r.raise_for_status()
+            try:
+                r = plex_session.post(plex_url, headers=headers, data=payload, timeout=20)
+                r.raise_for_status()
+            except Exception as plex_err:
+                batch_runs.add_report(server_report, "plex-1", ("failed", str(plex_err)))
+                raise
+            batch_runs.add_report(server_report, "plex-1", ("sent", None))
             try:
                 cache_ctx = SaveContext(
                     media_type="movie",
@@ -848,7 +902,9 @@ def _process_single_movie(
                     if logo_bytes:
                         plex_logo_url = f"{settings.PLEX_URL}/library/metadata/{rating_key}/clearLogos"
                         logo_hdrs = {"X-Plex-Token": settings.PLEX_TOKEN, "Content-Type": ct}
-                        plex_session.post(plex_logo_url, headers=logo_hdrs, data=logo_bytes, timeout=20)
+                        _logo_resp = plex_session.post(plex_logo_url, headers=logo_hdrs, data=logo_bytes, timeout=20)
+                        _logo_resp.raise_for_status()
+                        _report_logo(server_report, "plex-1", ("sent", None))
                         from .. import poster_drift
                         poster_drift.record_sent("plex-1", rating_key, logo_bytes, "logo")
                         logger.info("[BATCH] Uploaded logo to Plex for %s [%s]", rating_key, title_hint)
@@ -867,6 +923,7 @@ def _process_single_movie(
                             logo_url_for_cache = _logo_cache_url(rating_key, cached_logo_path)
                 except Exception as logo_err:
                     logger.warning("[BATCH] Logo send to Plex failed for %s [%s]: %s", rating_key, title_hint, logo_err)
+                    _report_logo(server_report, "plex-1", ("failed", str(logo_err)))
 
             try:
                 db.record_poster_history(
@@ -932,6 +989,7 @@ def _process_single_movie(
             # final run summary's "Also synced to" notification field, which
             # previously had no visibility into cross-server sync at all.
             "synced_server_ids": [s["server_id"] for s in synced],
+            "servers": server_report,
             # MediUX creator ranking (Quirk #250): which creator this poster came from,
             # whether it should wait for a better one, and whether a poster was uploaded.
             **mediux_ranking.result_fields(
@@ -1001,6 +1059,7 @@ def _process_single_movie(
             "error": str(e),
             "poster_fallback": False,
             "logo_fallback": False,
+            "servers": server_report,
         }
 
 
@@ -1216,6 +1275,7 @@ def _process_single_tv_show(
             "error": str(e),
             "poster_fallback": False,
             "logo_fallback": False,
+            "servers": getattr(e, "batch_servers", []),
         }
 
 
@@ -1529,6 +1589,7 @@ def _render_all_tv_seasons(
                 "error": str(e),
                 "poster_fallback": False,
                 "logo_fallback": False,
+                "servers": getattr(e, "batch_servers", []),
             })
     else:
         # Webhook mode with affected_seasons - skip series poster
@@ -1565,6 +1626,7 @@ def _render_all_tv_seasons(
             results.append({
                 "rating_key": season_key,
                 "season": season_title,
+                "season_index": season_index,
                 "status": "skipped_existing",
                 "poster_fallback": False,
                 "logo_fallback": False,
@@ -1593,6 +1655,7 @@ def _render_all_tv_seasons(
             results.append({
                 "rating_key": season_key,
                 "season": season_title,
+                "season_index": season_index,
                 "status": "skipped_no_poster",
                 "poster_fallback": False,
                 "logo_fallback": False,
@@ -1640,10 +1703,12 @@ def _render_all_tv_seasons(
             results.append({
                 "rating_key": season_key,
                 "season": season_title,
+                "season_index": season_index,
                 "status": "error",
                 "error": str(season_err),
                 "poster_fallback": False,
                 "logo_fallback": False,
+                "servers": getattr(season_err, "batch_servers", []),
             })
 
     logger.info("[BATCH TV] '%s' done in %.1fs (rating_key=%s, %d season(s))",
@@ -1777,6 +1842,8 @@ def _render_and_save_poster(
     # by fetch_and_cache_poster()/_resolve_non_plex_client() (Quirk #90).
     item_server_id = server_id_hint or db.get_server_id_for_rating_key(rating_key)
     is_plex_item = item_server_id == "plex-1"
+    # Per-server outcomes for the Batch Edit run summary (batch_runs.py, Quirk #253).
+    server_report: List[Dict] = []
     # Create a combined display title for history (e.g., "Show Name - Season 1" for TV seasons)
     display_title = f"{title} - {season_title}" if season_title else title
 
@@ -2029,6 +2096,9 @@ def _render_and_save_poster(
     # into the result dict further down (see the matching movie-path comment
     # in _process_single_movie()).
     synced: List[Dict[str, str]] = []
+    if skip_send_not_ideal:
+        _report_unreported(server_report, _requested_servers(req), "not_sent",
+                           "held back until the render meets the preset")
     if skip_send_not_ideal and not _creator_blocked:
         logger.info("[BATCH] Skipping Plex upload for %s — still needs_retry and send_only_if_ideal is set", display_title)
     elif req.send_to_plex or do_multiserver_send:
@@ -2065,6 +2135,7 @@ def _render_and_save_poster(
                 poster_for_server=_per_server_poster(
                     template_id, preset_id, poster_url, logo_url, render_options, use_overlay_cache,
                     item_server_id or "plex-1", payload, content_type),
+                report=server_report,
             )
             if synced:
                 logger.info("[BATCH] Synced to linked server(s) %s for %s", [s["server_id"] for s in synced], display_title)
@@ -2094,6 +2165,7 @@ def _render_and_save_poster(
                     )
         except Exception as sync_err:
             logger.warning("[BATCH] Multi-server sync failed for %s: %s", display_title, sync_err)
+            _report_unreported(server_report, sync_targets, "failed", str(sync_err))
 
     if req.send_to_plex and not is_plex_item:
         # Deliberately not re-querying db.get_server_id_for_rating_key(rating_key)
@@ -2118,6 +2190,7 @@ def _render_and_save_poster(
             }
             upload_resp = plex_session.post(upload_url, headers=headers, data=payload, timeout=20)
             upload_resp.raise_for_status()
+            batch_runs.add_report(server_report, "plex-1", ("sent", None))
             logger.info("[BATCH] Uploaded poster to Plex for %s", title)
             try:
                 cache_ctx = SaveContext(
@@ -2159,7 +2232,9 @@ def _render_and_save_poster(
                     if logo_bytes:
                         plex_logo_url = f"{settings.PLEX_URL}/library/metadata/{rating_key}/clearLogos"
                         logo_hdrs = {"X-Plex-Token": settings.PLEX_TOKEN, "Content-Type": ct}
-                        plex_session.post(plex_logo_url, headers=logo_hdrs, data=logo_bytes, timeout=20)
+                        _logo_resp = plex_session.post(plex_logo_url, headers=logo_hdrs, data=logo_bytes, timeout=20)
+                        _logo_resp.raise_for_status()
+                        _report_logo(server_report, "plex-1", ("sent", None))
                         from .. import poster_drift
                         poster_drift.record_sent("plex-1", rating_key, logo_bytes, "logo")
                         logger.info("[BATCH] Uploaded logo to Plex for %s [%s]", rating_key, display_title)
@@ -2177,6 +2252,7 @@ def _render_and_save_poster(
                             logo_url_for_cache = _logo_cache_url(rating_key, cached_logo_path)
                 except Exception as logo_err:
                     logger.warning("[BATCH] Logo send to Plex failed for %s [%s]: %s", rating_key, display_title, logo_err)
+                    _report_logo(server_report, "plex-1", ("failed", str(logo_err)))
 
             # Invalidate poster cache so UI shows updated poster
             if is_tv:
@@ -2249,6 +2325,15 @@ def _render_and_save_poster(
 
         except Exception as upload_err:
             logger.error("[BATCH] Plex upload failed for %s: %s", display_title, upload_err)
+            if not any(e.get("server_id") == "plex-1" and (e.get("poster") or {}).get("outcome") == "sent"
+                       for e in server_report):
+                batch_runs.add_report(server_report, "plex-1", ("failed", str(upload_err)))
+            # The season/series caller records this as the sub-result's error; keep
+            # what each server got with it.
+            try:
+                upload_err.batch_servers = server_report
+            except Exception:
+                pass
             raise
 
     try:
@@ -2281,6 +2366,7 @@ def _render_and_save_poster(
     # the batch aggregator to build the final run summary's "Also synced to"
     # notification field.
     result["synced_server_ids"] = [s["server_id"] for s in synced]
+    result["servers"] = server_report
     # MediUX creator ranking (Quirk #250): decided on the series poster only.
     result.update(mediux_ranking.result_fields(
         series_poster if season_index is None else None,
@@ -2391,9 +2477,40 @@ def _batch_poster_mode_item(idx, rating_key, req, is_tv_batch, fn, *args):
                                          title, year, is_tv_batch, r.get("season_index"))
     status = {"ok": "ok", "skipped": "skipped_overlay_only"}.get(res["status"], "error")
     out = {"status": status, "rating_key": rating_key, "title": title, "show_title": title, "poster_mode": "overlay_only"}
+    try:
+        out.update(_overlay_only_servers(res.get("results") or []))
+    except Exception as e:
+        logger.debug("[BATCH] Couldn't summarise overlay-only results for %s: %s", rating_key, e)
     if status != "ok":
         reasons = [r.get("reason") for r in res["results"] if r.get("reason")]
         out["error" if status == "error" else "reason"] = "; ".join(dict.fromkeys(reasons)) or res["status"]
+    return out
+
+
+def _overlay_only_servers(results: List[Dict]) -> Dict[str, Any]:
+    """overlay_only.apply_for_title() results as the Batch Edit run summary's
+    per-server entries: {"servers": [...], "results": [per-season sub-results]}.
+    "Unchanged" counts as sent; a copy only rendered for a local save is left out."""
+    by_season: Dict[Any, List[Dict]] = {}
+    for r in results:
+        sid = r.get("server_id")
+        if not sid:
+            continue
+        st = r.get("status")
+        if st == "ok" and r.get("uploaded") is False:
+            continue
+        if st == "ok":
+            res = ("sent", "unchanged" if r.get("unchanged") else None)
+        elif st == "skipped":
+            res = ("not_sent", r.get("reason") or "skipped")
+        else:
+            res = ("failed", r.get("reason") or "failed")
+        batch_runs.add_report(by_season.setdefault(r.get("season_index"), []), sid, res)
+    out: Dict[str, Any] = {"servers": by_season.pop(None, [])}
+    if by_season:
+        out["results"] = [{"season": f"Season {idx}" if idx else "Specials", "season_index": idx,
+                           "status": "ok", "servers": rep}
+                          for idx, rep in sorted(by_season.items(), key=lambda kv: kv[0] or 0)]
     return out
 
 
@@ -2408,6 +2525,34 @@ def _retry_allowed(rating_key, is_tv_batch, library_id) -> bool:
 
 
 def _execute_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], is_tv_batch: bool):
+    """One Batch Edit run: refuses a second run while one is going (409), records
+    the run in batch_runs (Quirk #253) and returns {"results": [...], "run_id": id}."""
+    with batch_status_lock:
+        if batch_status.get("state") == "running":
+            raise HTTPException(409, "A batch is already running")
+        batch_status.update({
+            "state": "running", "total": len(req.rating_keys), "processed": 0,
+            "current_movie": "", "current_step": "", "error": None, "cancel_requested": False,
+            "started_at": datetime.now(timezone.utc).isoformat(), "finished_at": None, "run_id": None,
+        })
+    run_id = batch_runs.start_run(req, is_tv_batch)
+    _update_batch_status({"run_id": run_id})
+    try:
+        out = _run_batch(req, is_tv_batch)
+    except BaseException as e:
+        logger.error("[BATCH] Batch stopped by an unexpected error: %s", e)
+        _update_batch_status({"state": "error", "error": str(e),
+                              "finished_at": datetime.now(timezone.utc).isoformat(),
+                              "current_step": "Failed", "cancel_requested": False})
+        batch_runs.finish_run(run_id, "interrupted", [], is_tv_batch)
+        raise
+    state = out.pop("_state", "done")
+    batch_runs.finish_run(run_id, state, out.get("results") or [], is_tv_batch)
+    out["run_id"] = run_id
+    return out
+
+
+def _run_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], is_tv_batch: bool):
     """
     Shared batch processing logic for both movies and TV shows.
 
@@ -2716,7 +2861,7 @@ def _execute_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchReques
     except Exception as notif_err:
         logger.debug("[BATCH] Failed to send Apprise notification: %s", notif_err)
 
-    return {"results": results}
+    return {"results": results, "_state": "cancelled" if was_cancelled else "done"}
 
 
 @router.post("/batch-movies")

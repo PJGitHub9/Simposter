@@ -6,6 +6,7 @@ import { compareTitles } from '@/services/sortTitle'
 import { useNotification } from '@/composables/useNotification'
 import { useMovies } from '../composables/useMovies'
 import { useSettingsStore } from '@/stores/settings'
+import BatchRunSummary from '@/components/batch/BatchRunSummary.vue'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
 import PosterModeMenu from '@/components/PosterModeMenu.vue'
 import { MODE_FILTER_OPTIONS, groupIdFor, type PosterMode } from '@/services/posterModes'
@@ -46,73 +47,9 @@ type PosterStatus = {
   saved: PosterStatusEntry | null
 }
 
-type BatchResult = {
-  rating_key: string
-  title: string
-  status: 'ok' | 'error' | 'cancelled' | 'skipped_leave_alone' | 'skipped_overlay_only'
-  reason?: string
-  error?: string
-  poster_fallback?: boolean
-  logo_fallback?: boolean
-}
-
 const { success, error: showError } = useNotification()
 const { movies: moviesCache, moviesLoaded: moviesLoadedFlag } = useMovies()
-
-const BATCH_RESULTS_KEY = 'simposter-batch-results-movies'
-const batchResults = ref<BatchResult[]>([])
-const showBatchResults = ref(false)
-const batchResultsShowFailed = ref(true)
-const batchResultsShowCancelled = ref(false)
-const batchResultsShowFallback = ref(false)
-const batchResultsTimestamp = ref<number | null>(null)
-
-const batchFailed = computed(() => batchResults.value.filter(r => r.status === 'error'))
-const batchSucceeded = computed(() => batchResults.value.filter(r => r.status === 'ok'))
-// A "cancelled" result only ever comes from the batch being stopped mid-run
-// (Stop button in the top-right progress overlay) -- distinct from a real
-// failure, so it gets its own bucket rather than silently disappearing from
-// every count.
-const batchCancelled = computed(() => batchResults.value.filter(r => r.status === 'cancelled'))
-// Poster modes: skipped on purpose (Leave alone / Overlay only with nothing to send to) -- not failures.
-const batchSkipped = computed(() => batchResults.value.filter(r => r.status === 'skipped_leave_alone' || r.status === 'skipped_overlay_only'))
-const batchResultsShowSkipped = ref(false)
-const batchPosterFallback = computed(() => batchResults.value.filter(r => r.status === 'ok' && r.poster_fallback))
-const batchLogoFallback = computed(() => batchResults.value.filter(r => r.status === 'ok' && r.logo_fallback))
-
-const batchResultsAge = computed(() => {
-  if (!batchResultsTimestamp.value) return ''
-  const mins = Math.floor((Date.now() - batchResultsTimestamp.value) / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  return hrs < 24 ? `${hrs}h ago` : `${Math.floor(hrs / 24)}d ago`
-})
-
-function saveBatchResultsToStorage() {
-  try {
-    localStorage.setItem(BATCH_RESULTS_KEY, JSON.stringify({
-      results: batchResults.value,
-      timestamp: batchResultsTimestamp.value,
-      library_id: currentLibrary.value
-    }))
-  } catch { /* ignore */ }
-}
-
-function dismissBatchResults() {
-  showBatchResults.value = false
-  try { localStorage.removeItem(BATCH_RESULTS_KEY) } catch { /* ignore */ }
-}
-
-function shortError(msg: string, ratingKey?: string): string {
-  if (!msg) return 'Unknown error'
-  if (msg.includes('NameResolutionError') || msg.includes('Failed to resolve') || msg.includes('Max retries exceeded'))
-    return 'TMDb unreachable — network/DNS failure'
-  if (msg.includes('Failed to download image')) return 'Image download failed'
-  if (msg.includes('No poster found') || msg.includes('no poster')) return 'No poster available'
-  if (msg.includes('No TMDb')) return `No TMDb match found${ratingKey ? ` (${ratingKey})` : ''}`
-  return msg.length > 100 ? msg.slice(0, 100) + '…' : msg
-}
+const runSummary = ref<InstanceType<typeof BatchRunSummary> | null>(null)
 const settings = useSettingsStore()
 
 // Parse defaultSort from settings (format: "field-order" like "title-asc" or "added-desc")
@@ -843,6 +780,7 @@ const processBatch = async () => {
       (window as any).startBatchPolling()
     }
 
+    runSummary.value?.markRunning()
     const response = await fetch(`${apiBase}/api/batch-movies`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -850,21 +788,18 @@ const processBatch = async () => {
     })
 
     if (!response.ok) {
+      if (response.status === 409) throw new Error('A batch is already running. Wait for it to finish (see Batch Results).')
       throw new Error('Failed to process batch')
     }
 
     const data = await response.json()
-    batchResults.value = data.results || []
-    batchResultsTimestamp.value = Date.now()
-    showBatchResults.value = true
-    batchResultsShowFailed.value = true
-    batchResultsShowFallback.value = false
-    saveBatchResultsToStorage()
+    await runSummary.value?.refresh(data.run_id)
 
-    const failedCount = batchFailed.value.length
-    const succeededCount = batchSucceeded.value.length
+    const results: any[] = data.results || []
+    const failedCount = results.filter(r => r.status === 'error').length
+    const succeededCount = results.filter(r => r.status === 'ok').length
     let message = `Batch complete: ${succeededCount} succeeded`
-    if (failedCount > 0) message += `, ${failedCount} failed — see results below`
+    if (failedCount > 0) message += `, ${failedCount} failed — see Batch Results`
     success(message)
 
     // Refresh status for sent/saved indicators
@@ -1093,20 +1028,6 @@ onMounted(async () => {
   movies.value = []
   selectedMovies.value.clear()
 
-  // Restore last batch results for this library if available
-  try {
-    const raw = localStorage.getItem(BATCH_RESULTS_KEY)
-    if (raw) {
-      const saved = JSON.parse(raw)
-      if (saved.library_id === currentLibrary.value && Array.isArray(saved.results) && saved.results.length) {
-        batchResults.value = saved.results
-        batchResultsTimestamp.value = saved.timestamp || null
-        showBatchResults.value = true
-        batchResultsShowFailed.value = true
-        batchResultsShowFallback.value = false
-      }
-    }
-  } catch { /* ignore */ }
 
   // Only proceed if we have a valid library context
   if (currentLibrary.value) {
@@ -1245,105 +1166,8 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- Batch Results Panel -->
-    <div v-if="showBatchResults" class="batch-results-panel">
-      <div class="batch-results-header">
-        <div>
-          <h3>Batch Results</h3>
-          <span v-if="batchResultsAge" class="batch-results-age">{{ batchResultsAge }}</span>
-        </div>
-        <button class="btn-dismiss" @click="dismissBatchResults">✕ Dismiss</button>
-      </div>
-
-      <!-- Summary row -->
-      <div class="batch-summary-row">
-        <div class="summary-stat ok">
-          <span class="stat-num">{{ batchSucceeded.length }}</span>
-          <span class="stat-label">Succeeded</span>
-        </div>
-        <div class="summary-stat error" v-if="batchFailed.length">
-          <span class="stat-num">{{ batchFailed.length }}</span>
-          <span class="stat-label">Failed</span>
-        </div>
-        <div class="summary-stat cancelled" v-if="batchCancelled.length">
-          <span class="stat-num">{{ batchCancelled.length }}</span>
-          <span class="stat-label">Stopped</span>
-        </div>
-        <div class="summary-stat cancelled" v-if="batchSkipped.length">
-          <span class="stat-num">{{ batchSkipped.length }}</span>
-          <span class="stat-label">Skipped</span>
-        </div>
-        <div class="summary-stat fallback" v-if="batchPosterFallback.length">
-          <span class="stat-num">{{ batchPosterFallback.length }}</span>
-          <span class="stat-label">Poster Fallback</span>
-        </div>
-        <div class="summary-stat fallback" v-if="batchLogoFallback.length">
-          <span class="stat-num">{{ batchLogoFallback.length }}</span>
-          <span class="stat-label">Logo Fallback</span>
-        </div>
-      </div>
-
-      <!-- Failed items -->
-      <div v-if="batchFailed.length" class="results-section">
-        <button class="section-toggle" @click="batchResultsShowFailed = !batchResultsShowFailed">
-          <span class="toggle-icon">{{ batchResultsShowFailed ? '▾' : '▸' }}</span>
-          Failed ({{ batchFailed.length }})
-        </button>
-        <div v-if="batchResultsShowFailed" class="results-list">
-          <div v-for="item in batchFailed" :key="item.rating_key" class="result-item result-error">
-            <span class="result-title">{{ item.title || 'Unknown' }}</span>
-            <span class="result-reason">{{ shortError(item.error || '', item.rating_key) }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Poster modes: skipped on purpose -->
-      <div v-if="batchSkipped.length" class="results-section">
-        <button class="section-toggle" @click="batchResultsShowSkipped = !batchResultsShowSkipped">
-          <span class="toggle-icon">{{ batchResultsShowSkipped ? '▾' : '▸' }}</span>
-          Skipped ({{ batchSkipped.length }})
-        </button>
-        <div v-if="batchResultsShowSkipped" class="results-list">
-          <div v-for="item in batchSkipped" :key="item.rating_key" class="result-item result-cancelled">
-            <span class="result-title">{{ item.title || 'Unknown' }}</span>
-            <span class="result-reason">{{ item.status === 'skipped_leave_alone' ? 'Leave alone: Simposter does not touch this poster' : ('Overlay only: ' + (item.reason || 'nothing to send')) }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Stopped items (only ever populated when the batch was cancelled mid-run) -->
-      <div v-if="batchCancelled.length" class="results-section">
-        <button class="section-toggle" @click="batchResultsShowCancelled = !batchResultsShowCancelled">
-          <span class="toggle-icon">{{ batchResultsShowCancelled ? '▾' : '▸' }}</span>
-          Stopped ({{ batchCancelled.length }})
-        </button>
-        <div v-if="batchResultsShowCancelled" class="results-list">
-          <div v-for="item in batchCancelled" :key="item.rating_key" class="result-item result-cancelled">
-            <span class="result-title">{{ item.title || 'Unknown' }}</span>
-            <span class="result-reason">Skipped -- batch was stopped before this item started</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fallback items -->
-      <div v-if="batchPosterFallback.length || batchLogoFallback.length" class="results-section">
-        <button class="section-toggle" @click="batchResultsShowFallback = !batchResultsShowFallback">
-          <span class="toggle-icon">{{ batchResultsShowFallback ? '▾' : '▸' }}</span>
-          Used Fallback ({{ batchPosterFallback.length + batchLogoFallback.length }})
-        </button>
-        <div v-if="batchResultsShowFallback" class="results-list">
-          <div v-for="item in batchPosterFallback" :key="'pf-' + item.rating_key" class="result-item result-fallback">
-            <span class="result-title">{{ item.title }}</span>
-            <span class="result-reason">Poster fallback applied</span>
-          </div>
-          <div v-for="item in batchLogoFallback" :key="'lf-' + item.rating_key" class="result-item result-fallback">
-            <span class="result-title">{{ item.title }}</span>
-            <span class="result-reason">Logo fallback applied</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
+    <!-- Batch run summary (saved on the server, Quirk #253) -->
+    <BatchRunSummary ref="runSummary" media-type="movie" :library-id="currentLibrary || ''" :server-id="currentServer || 'plex-1'" />
     <!-- Movie Selection Controls -->
     <div class="movie-controls">
       <div class="filter-row">
@@ -1595,145 +1419,6 @@ onMounted(async () => {
 }
 
 /* Batch Results Panel */
-.batch-results-panel {
-  background: var(--surface, #1a1f2e);
-  border: 1px solid var(--border, #2a2f3e);
-  border-radius: 8px;
-  padding: 1.25rem 1.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.batch-results-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.batch-results-header h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: #d8e3ff;
-}
-
-.batch-results-age {
-  display: block;
-  font-size: 11px;
-  color: var(--muted, #7a8ab0);
-  margin-top: 2px;
-}
-
-.btn-dismiss {
-  background: transparent;
-  border: 1px solid var(--border, #2a2f3e);
-  border-radius: 6px;
-  color: var(--muted, #7a8ab0);
-  font-size: 12px;
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.btn-dismiss:hover { color: #d8e3ff; border-color: #4a5580; }
-
-.batch-summary-row {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-
-.summary-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 10px 18px;
-  border-radius: 8px;
-  min-width: 80px;
-}
-.summary-stat.ok    { background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.3); }
-.summary-stat.error { background: rgba(239, 68, 68, 0.12);  border: 1px solid rgba(239, 68, 68, 0.3); }
-.summary-stat.cancelled { background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.3); }
-.summary-stat.fallback { background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); }
-
-.stat-num {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1;
-}
-.summary-stat.ok .stat-num     { color: #3dd6b7; }
-.summary-stat.error .stat-num  { color: #ef4444; }
-.summary-stat.cancelled .stat-num { color: #94a3b8; }
-.summary-stat.fallback .stat-num { color: #fbbf24; }
-
-.stat-label {
-  font-size: 11px;
-  color: var(--muted, #7a8ab0);
-  margin-top: 4px;
-  white-space: nowrap;
-}
-
-.results-section {
-  border-top: 1px solid var(--border, #2a2f3e);
-  padding-top: 0.75rem;
-  margin-top: 0.75rem;
-}
-
-.section-toggle {
-  background: transparent;
-  border: none;
-  color: #d8e3ff;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 0.5rem;
-}
-.section-toggle:hover { color: #fff; }
-.toggle-icon { font-size: 11px; color: var(--muted, #7a8ab0); }
-
-.results-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.result-item {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-.result-error   { background: rgba(239, 68, 68, 0.08); }
-.result-cancelled { background: rgba(148, 163, 184, 0.08); }
-.result-fallback { background: rgba(251, 191, 36, 0.07); }
-
-.result-title {
-  font-weight: 500;
-  color: #d8e3ff;
-  min-width: 180px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 280px;
-}
-.result-error .result-title   { color: #fca5a5; }
-.result-cancelled .result-title { color: #cbd5e1; }
-.result-fallback .result-title { color: #fde68a; }
-
-.result-reason {
-  color: var(--muted, #7a8ab0);
-  font-size: 12px;
-}
-
 .controls-panel h2 {
   margin: 0 0 1rem 0;
   color: var(--text-primary, #fff);
