@@ -25,6 +25,13 @@ ENV PYTHONUNBUFFERED=1 \
     PUID=1000 \
     PGID=1000 \
     UMASK=0000 \
+    # Memory: renders allocate 20-150 MB image/numpy buffers on many threads. glibc keeps
+    # those in per-thread arenas after they are freed, so RSS climbs to ~1 GB and stays there.
+    # Fewer arenas + mmap for big blocks (returned to the OS on free) fixes that without
+    # touching rendering. Override with -e MALLOC_ARENA_MAX=... if ever needed.
+    MALLOC_ARENA_MAX=2 \
+    MALLOC_MMAP_THRESHOLD_=1048576 \
+    MALLOC_TRIM_THRESHOLD_=4194304 \
     # Force paths under /config
     CONFIG_DIR=/config \
     OUTPUT_ROOT=/config/output \
