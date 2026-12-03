@@ -10,6 +10,7 @@ import { getApiBase } from '@/services/apiBase'
 const props = defineProps<{
   serverId: string
   libraryId: string
+  mediaType?: string
 }>()
 
 const emit = defineEmits<{
@@ -79,7 +80,7 @@ async function load() {
   error.value = ''
   try {
     const res = await fetch(
-      `${apiBase}/api/media-server/collection-matching?server_id=${encodeURIComponent(props.serverId)}&library_id=${encodeURIComponent(props.libraryId)}`
+      `${apiBase}/api/media-server/collection-matching?server_id=${encodeURIComponent(props.serverId)}&library_id=${encodeURIComponent(props.libraryId)}&media_type=${props.mediaType || 'movie'}`
     )
     if (!res.ok) throw new Error(`Failed to load (${res.status})`)
     state.value = await res.json()

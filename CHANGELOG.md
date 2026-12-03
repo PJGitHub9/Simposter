@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.107 (2026-12-03)
+
+### New Features
+- **TV library collections** (Quirk #250): `/api/collections` takes `media_type` (`movie`/`tv`), the Plex scan reads TV libraries' collections, Jellyfin/Emby/Silo TV scans get a collections pass, scan progress counts them, and `/collection-matching` takes `media_type`. New `tv-collections` route and sidebar entry; `CollectionsView.vue` uses the TV library list and TV library group on it.
+
+### Bug Fixes
+- History shows `scheduled` Overlay Refresh rows as "Scheduled" (styled like Auto, included in the Auto filter) and user-started runs as "Refresh (manual)"; they fell through to "Manual".
+
 ## v1.8.106 (2026-12-02)
 
 ### Improvements

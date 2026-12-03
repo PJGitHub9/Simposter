@@ -628,7 +628,9 @@ def _collections_cache_fresh(max_age_seconds: int, library_id: Optional[str] = N
 def _get_plex_collections(lib_ids: Optional[List[str]] = None) -> List[dict]:
     """Fetch collections from Plex libraries."""
     if lib_ids is None:
-        lib_ids = getattr(settings, "PLEX_MOVIE_LIB_IDS", []) or [settings.PLEX_MOVIE_LIBRARY_NAME]
+        lib_ids = list(getattr(settings, "PLEX_MOVIE_LIB_IDS", []) or [settings.PLEX_MOVIE_LIBRARY_NAME])
+        # TV libraries have collections too.
+        lib_ids += [str(i) for i in (getattr(settings, "PLEX_TV_SHOW_LIB_IDS", []) or []) if str(i) not in lib_ids]
 
     items: List[dict] = []
     for lib_id in lib_ids:
@@ -785,7 +787,7 @@ def api_all_movie_labels(library_id: str = None):
 
 
 @router.get("/collections")
-def api_collections(force_refresh: bool = False, library_id: str = None, server_id: str = "plex-1"):
+def api_collections(force_refresh: bool = False, library_id: str = None, server_id: str = "plex-1", media_type: str = "movie"):
     """Return collections for the specified library (or all movie libraries by
     default).
 
@@ -810,6 +812,9 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
     looked at what it wrote for anything beyond the one `server_id` queried."""
     if library_id in ("default", ""):
         library_id = None
+    # "tv" for a TV library's own Collections page: only decides which Library
+    # Group (movie or TV) the library belongs to; the cache is keyed by library id.
+    media_type = "tv" if media_type == "tv" else "movie"
 
     lib_ids = [library_id] if library_id else None
     is_plex = server_id == "plex-1"
@@ -842,22 +847,22 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
             return ""
         return i.get("poster") or _resolve_non_plex_collection_poster(i["key"])
 
-    group_members = get_library_group_members(server_id, library_id, "movie") if library_id else None
+    group_members = get_library_group_members(server_id, library_id, media_type) if library_id else None
     # Same per-group toggle movies/TV already use (Quirk #120/#121) -- "merge
     # items" now also controls whether a collection present on more than one
     # linked server (matched by normalized title, _dedupe_collections_by_title())
     # collapses into one card or shows each server's own copy separately.
-    merge_enabled = get_library_group_merge_enabled(server_id, library_id, "movie") if group_members else True
+    merge_enabled = get_library_group_merge_enabled(server_id, library_id, media_type) if group_members else True
     # Same "Show posters from" dropdown Movies/TV already have (Quirk #85/#121),
     # now wired up for Collections too -- the merge-winner when merge_enabled,
     # or a genuine per-server filter when it isn't.
-    preferred_server_id = get_library_group_preferred_server(server_id, library_id, "movie") if group_members else None
+    preferred_server_id = get_library_group_preferred_server(server_id, library_id, media_type) if group_members else None
     # Manual cross-server matches from the Collections page's "Collection
     # matching" window (LibraryGroup.collectionMatchOverrides).
     match_overrides = {}
     if group_members:
         from ..config import get_library_group_for
-        match_overrides = (get_library_group_for(server_id, library_id, "movie") or {}).get("collectionMatchOverrides") or {}
+        match_overrides = (get_library_group_for(server_id, library_id, media_type) or {}).get("collectionMatchOverrides") or {}
 
     if not force_refresh and _collections_cache_fresh(max_age_seconds=900, library_id=library_id):
         cached = db.get_cached_collections_multi(group_members, preferred_server_id, merge_enabled, match_overrides) if group_members else cache.get_cached_collections(library_id=library_id)

@@ -39,6 +39,7 @@ export const router = createRouter({
     { path: '/movies/overlay-refresh', name: 'overlay-refresh', component: OverlayRefreshView },
     { path: '/tv-shows', name: 'tv-shows', component: TvShowsView },
     { path: '/tv-shows/batch-edit', name: 'tv-batch-edit', component: TvBatchEditView },
+    { path: '/tv-shows/collections', name: 'tv-collections', component: CollectionsView },
     { path: '/tv-shows/local-assets', name: 'tv-local-assets', component: LocalAssetsView },
     { path: '/tv-shows/logos', name: 'tv-logos', component: LogosView },
     { path: '/tv-shows/backdrops', name: 'tv-backdrops', component: BackdropsView },
@@ -64,7 +65,7 @@ export const router = createRouter({
 export const LIBRARY_ROUTE_NAMES = new Set([
   'movies', 'batch-edit', 'collections', 'local-assets', 'logos', 'backdrops', 'square-art',
   'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import',
-  'tv-shows', 'tv-batch-edit', 'tv-local-assets', 'tv-logos', 'tv-backdrops', 'tv-square-art',
+  'tv-shows', 'tv-batch-edit', 'tv-collections', 'tv-local-assets', 'tv-logos', 'tv-backdrops', 'tv-square-art',
   'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import',
   'history', 'backup'  // backup = per-library server artwork, nothing to do without a server
 ])

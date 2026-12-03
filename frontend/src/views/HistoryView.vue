@@ -414,7 +414,7 @@ const filteredRecords = computed(() => {
 
   if (selectedSource.value !== 'all') {
     filtered = filtered.filter(r => {
-      if (selectedSource.value === 'auto') return r.source === 'auto' || r.source === 'auto_generate'
+      if (selectedSource.value === 'auto') return r.source === 'auto' || r.source === 'auto_generate' || r.source === 'scheduled'
       return r.source === selectedSource.value
     })
   }
@@ -688,6 +688,10 @@ const getSourceLabel = (source: string | null) => {
       return 'Manual'
     case 'poster_import':
       return 'Import'
+    case 'scheduled':
+      return 'Scheduled'
+    case 'overlay_refresh':
+      return 'Refresh (manual)'
     default:
       return 'Manual'
   }
@@ -697,6 +701,7 @@ const getSourceClass = (source: string | null) => {
   switch (source) {
     case 'auto':
     case 'auto_generate':
+    case 'scheduled':
       return 'source-auto'
     case 'batch':
       return 'source-batch'

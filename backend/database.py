@@ -5376,8 +5376,14 @@ def count_cached_items(server_id: str, library_id: str, media_type: str,
                 n += conn.execute("SELECT COUNT(*) FROM collection_cache WHERE server_id = ? AND library_id = ?",
                                   (server_id, str(library_id))).fetchone()[0]
                 return int(n)
-            return int(conn.execute("SELECT COUNT(*) FROM tv_cache WHERE server_id = ? AND library_id = ?",
-                                    (server_id, str(library_id))).fetchone()[0])
+            n = conn.execute("SELECT COUNT(*) FROM tv_cache WHERE server_id = ? AND library_id = ?",
+                             (server_id, str(library_id))).fetchone()[0]
+            if not include_collections:
+                return int(n)
+            # TV libraries have collections too (cached under the TV library id).
+            n += conn.execute("SELECT COUNT(*) FROM collection_cache WHERE server_id = ? AND library_id = ?",
+                              (server_id, str(library_id))).fetchone()[0]
+            return int(n)
     except Exception:
         return 0
 

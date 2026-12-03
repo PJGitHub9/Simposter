@@ -704,7 +704,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
         # movie library, its collections; sized from the last scan, then corrected.
         item_label = f"Scanning {server_label}: {display_name} ({'TV shows' if media_type == 'tv' else 'movies'})"
         est_items = db.count_cached_items(server_id, library_id, media_type, include_collections=False)
-        est_colls = db.count_cached_items(server_id, library_id, "movie") - est_items if media_type == "movie" else 0
+        est_colls = db.count_cached_items(server_id, library_id, media_type) - est_items
         scan_progress.start(est_items + est_colls, item_label)
         try:
             result = _scan_one_library(client, server_id, library_id, media_type, display_name,
@@ -716,7 +716,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             # missing entirely here too, the same "on-demand endpoint built,
             # scan path never wired up" gap -- user-reported directly for a
             # Plex-less (standalone) movie group specifically.
-            if media_type == "movie":
+            if True:  # TV libraries have collections too
                 coll_label = f"Scanning {server_label}: {display_name} (collections)"
                 results.append(_scan_one_collection_library(client, server_id, library_id, display_name,
                                                             progress=scan_progress.phase(est_colls, coll_label)))
@@ -746,6 +746,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             library_results.append(_scan_one_collection_library(client, server_id, lib.id, lib.name))
         else:
             total_shows += result["item_count"]
+            library_results.append(_scan_one_collection_library(client, server_id, lib.id, lib.name))
 
     return {
         "server_id": server_id,
@@ -842,8 +843,7 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
             # added to the total up front by linked_scan_budget().
             est_items = db.count_cached_items(member_server_id, member_library_id, media_type, include_collections=False)
             # Sized before scanning, the same way linked_scan_budget() sized them.
-            est_colls = (db.count_cached_items(member_server_id, member_library_id, "movie") - est_items
-                         if media_type == "movie" else 0)
+            est_colls = db.count_cached_items(member_server_id, member_library_id, media_type) - est_items
             item_label = f"Scanning {server_label}: {member_library_name} ({'TV shows' if media_type == 'tv' else 'movies'})"
             item_phase = scan_progress.phase(est_items, item_label)
             try:
@@ -858,7 +858,7 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
             # alongside a linked member's movie library, not as a separate
             # loop iteration. See _scan_one_collection_library()'s own
             # docstring for why this was missing entirely until now.
-            if media_type == "movie":
+            if True:  # TV libraries have collections too
                 coll_phase = scan_progress.phase(est_colls, f"Scanning {server_label}: {member_library_name} (collections)")
                 try:
                     coll_result = _scan_one_collection_library(client, member_server_id, member_library_id,
@@ -1007,11 +1007,11 @@ def _collection_matching_state(group: dict) -> dict:
 
 
 @router.get("/collection-matching")
-def api_get_collection_matching(server_id: str, library_id: str):
-    """Collection matching for the movie Library Group that (server_id,
+def api_get_collection_matching(server_id: str, library_id: str, media_type: str = "movie"):
+    """Collection matching for the Library Group (movie or TV) that (server_id,
     library_id) belongs to. Returns {"group": None} when it's in no group."""
     from ..config import get_library_group_for
-    group = get_library_group_for(server_id, library_id, "movie")
+    group = get_library_group_for(server_id, library_id, "tv" if media_type == "tv" else "movie")
     if not group:
         return {"group": None}
     return _collection_matching_state(group)

@@ -102,11 +102,17 @@ const displayCollections = computed(() => {
   return list
 })
 
+// The TV shows route shows a TV library's own collections (Plex, Jellyfin/Emby
+// BoxSets, Silo): same page, TV library list and TV library group.
+const isTV = computed(() => route.name === 'tv-collections')
+const mediaTypeParam = computed(() => (isTV.value ? 'tv' : 'movie'))
+const routeName = computed(() => (isTV.value ? 'tv-collections' : 'collections'))
+
 const movieLibraries = computed(() => {
-  const libs = settings.plex.value.libraryMappings
+  const libs = isTV.value ? settings.plex.value.tvShowLibraryMappings : settings.plex.value.libraryMappings
   return libs && libs.length
     ? libs
-    : [{ id: settings.plex.value.movieLibraryName || 'default', displayName: 'Movies', title: 'Movies' }]
+    : [{ id: (isTV.value ? '' : settings.plex.value.movieLibraryName) || 'default', displayName: isTV.value ? 'TV Shows' : 'Movies', title: isTV.value ? 'TV Shows' : 'Movies' }]
 })
 
 const defaultLibraryId = computed(() => movieLibraries.value[0]?.id || 'default')
@@ -175,7 +181,7 @@ const fetchGroup = async () => {
   if (!lib) return
   try {
     const res = await fetch(
-      `${apiBase}/api/media-server/library-group?server_id=${encodeURIComponent(currentServer.value)}&library_id=${encodeURIComponent(lib)}&media_type=movie`
+      `${apiBase}/api/media-server/library-group?server_id=${encodeURIComponent(currentServer.value)}&library_id=${encodeURIComponent(lib)}&media_type=${mediaTypeParam.value}`
     )
     if (res.ok) {
       const data = await res.json()
@@ -196,7 +202,7 @@ const onPreferredServerChange = async (serverId: string) => {
       body: JSON.stringify({
         server_id: currentServer.value,
         library_id: currentLibrary.value,
-        media_type: 'movie',
+        media_type: mediaTypeParam.value,
         preferred_server_id: serverId,
       }),
     })
@@ -224,6 +230,7 @@ const fetchCollections = async (forceRefresh = false) => {
     const url = new URL(`${apiBase}/api/collections`)
     if (lib) url.searchParams.set('library_id', lib)
     url.searchParams.set('server_id', currentServer.value)
+    url.searchParams.set('media_type', mediaTypeParam.value)
     if (forceRefresh) url.searchParams.set('force_refresh', 'true')
     const res = await fetch(url.toString())
     if (!res.ok) throw new Error(`Failed to load collections (${res.status})`)
@@ -276,15 +283,15 @@ const cancelCreatorChoice = () => {
 }
 
 onMounted(() => {
-  if (!route.query.library && route.name === 'collections' && defaultLibraryId.value) {
-    router.replace({ name: 'collections', query: { library: defaultLibraryId.value } })
+  if (!route.query.library && (route.name === 'collections' || route.name === 'tv-collections') && defaultLibraryId.value) {
+    router.replace({ name: routeName.value, query: { library: defaultLibraryId.value } })
   }
   fetchCollections()
   fetchGroup()
 })
 
 watch(
-  () => route.query.library,
+  () => [route.query.library, route.query.server, route.name],
   () => {
     fetchCollections()
     fetchGroup()
@@ -292,8 +299,8 @@ watch(
 )
 
 watch(defaultLibraryId, (val, oldVal) => {
-  if (!route.query.library && val && val !== oldVal && route.name === 'collections') {
-    router.replace({ name: 'collections', query: { library: val } })
+  if (!route.query.library && val && val !== oldVal && (route.name === 'collections' || route.name === 'tv-collections')) {
+    router.replace({ name: routeName.value, query: { library: val } })
   }
 })
 </script>
@@ -369,6 +376,7 @@ watch(defaultLibraryId, (val, oldVal) => {
       v-if="showMatching && currentLibrary"
       :server-id="currentServer"
       :library-id="currentLibrary"
+      :media-type="mediaTypeParam"
       @close="showMatching = false"
       @changed="fetchCollections()"
     />

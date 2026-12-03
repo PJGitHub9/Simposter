@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.107',
+    date: '2026-12-03',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "TV libraries now have a Collections tab, like movie libraries: Plex collections, Jellyfin/Emby collections and Silo collections for shows, merged across linked servers by name.",
+        ]
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          "History now labels scheduled Overlay Refresh runs as Scheduled (they showed as Manual).",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.106',
     date: '2026-12-02',
     sections: [

@@ -58,6 +58,7 @@ const nonPlexGroupTabs = (mediaType: 'movie' | 'tv'): MenuItem[] => {
   ]
   const tvItems: [string, string][] = [
     ['tv-batch', '\u{270F}\uFE0F Batch Edit'],
+    ['tv-collections', '\u{1F4DA} Collections'],
     ['tv-artwork', '\u{1F5BC}\uFE0F Artwork'],
     ['tv-tools', '\u{1F9F0} Tools'],
   ]
@@ -149,6 +150,7 @@ const tabs = computed<MenuItem[]>(() => {
     label: `\u{1F4FA} ${lib.displayName || lib.title || `TV Library ${idx + 1}`}`,
     submenu: [
       { key: `tv-batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
+      { key: `tv-collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
       { key: `tv-artwork-${lib.id || idx}`, label: '\u{1F5BC}\uFE0F Artwork' },
       { key: `tv-tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
     ]
@@ -542,7 +544,7 @@ const resolveTabSuffix = (libQuery: string, serverQuery: string): string => {
 // highlighted the first tab. Fill in that first tab's library so the page matches
 // the sidebar and the library group's merge applies.
 const MOVIE_LIBRARY_ROUTES = new Set(['movies', 'batch-edit', 'collections', 'logos', 'backdrops', 'square-art', 'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import', 'local-assets'])
-const TV_LIBRARY_ROUTES = new Set(['tv-shows', 'tv-batch-edit', 'tv-logos', 'tv-backdrops', 'tv-square-art', 'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-local-assets'])
+const TV_LIBRARY_ROUTES = new Set(['tv-shows', 'tv-batch-edit', 'tv-collections', 'tv-logos', 'tv-backdrops', 'tv-square-art', 'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-local-assets'])
 watch(
   [() => route.name, () => route.query.library, () => settings.loaded.value, tabs],
   () => {
@@ -640,7 +642,7 @@ const activeTab = computed<TabKey>(() => {
     const firstLib = settings.plex.value.libraryMappings && settings.plex.value.libraryMappings[0]
     return `movies-${firstLib?.id || 'default'}`
   }
-  if (route.name === 'tv-shows' || route.name === 'tv-batch-edit' || route.name === 'tv-local-assets' || route.name === 'tv-logos' || route.name === 'tv-backdrops' || route.name === 'tv-square-art' || route.name === 'tv-thumb-art' || route.name === 'tv-media-mirror' || route.name === 'tv-overlay-refresh' || route.name === 'tv-poster-import') {
+  if (route.name === 'tv-shows' || route.name === 'tv-batch-edit' || route.name === 'tv-collections' || route.name === 'tv-local-assets' || route.name === 'tv-logos' || route.name === 'tv-backdrops' || route.name === 'tv-square-art' || route.name === 'tv-thumb-art' || route.name === 'tv-media-mirror' || route.name === 'tv-overlay-refresh' || route.name === 'tv-poster-import') {
     if (libQuery) return `tv-shows-${libQuery}`
     // fallback to first TV lib key
     const firstTvLib = settings.plex.value.tvShowLibraryMappings && settings.plex.value.tvShowLibraryMappings[0]
@@ -654,6 +656,7 @@ const activeSubmenu = computed<string>(() => {
   if (route.name === 'batch-edit') return `batch-${libQuery || 'default'}`
   if (route.name === 'tv-batch-edit') return `tv-batch-${libQuery || 'default'}`
   if (route.name === 'collections') return `collections-${libQuery || 'default'}`
+  if (route.name === 'tv-collections') return `tv-collections-${libQuery || 'default'}`
   const lib = libQuery || 'default'
   const name = String(route.name || '')
   if (ARTWORK_ROUTES.movie.includes(name)) return `artwork-${lib}`
@@ -1114,6 +1117,8 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
       router.push({ name: 'tv-overlay-refresh', query: target })
     } else if (submenuKey.startsWith('tv-batch-')) {
       router.push({ name: 'tv-batch-edit', query: target })
+    } else if (submenuKey.startsWith('tv-collections-')) {
+      router.push({ name: 'tv-collections', query: target })
     } else if (submenuKey.startsWith('tv-logos-')) {
       router.push({ name: 'tv-logos', query: target })
     } else if (submenuKey.startsWith('tv-backdrops-')) {
