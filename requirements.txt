@@ -1,5 +1,5 @@
 fastapi==0.165.0
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
 requests==2.34.2
 python-dotenv==1.2.4
 pydantic-settings==2.16.3
