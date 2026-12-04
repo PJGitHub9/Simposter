@@ -246,6 +246,28 @@ const fetchFanartCollectionLogos = async () => {
   loadingFanartLogos.value = true
   fanartCollectionLogos.value = []
   try {
+    if (props.movie.collectionOf === 'tv') {
+      // A collection of shows has no TMDb collection or franchise logos: offer the
+      // logos of its first few member shows instead.
+      const memRes = await fetch(`${apiBase}/api/collection/${props.movie.key}/movies`)
+      if (!memRes.ok) return
+      const members = ((await memRes.json()).movies || []).slice(0, 6)
+      const found: typeof fanartCollectionLogos.value = []
+      for (const m of members) {
+        const isTv = m.media_type !== 'movie'
+        const tr = await fetch(`${apiBase}/api/${isTv ? 'tv-show' : 'movie'}/${m.key}/tmdb`)
+        if (!tr.ok) continue
+        const id = (await tr.json()).tmdb_id
+        if (!id) continue
+        const ir = await fetch(`${apiBase}/api/tmdb/${isTv ? 'tv/' : ''}${id}/images`)
+        if (!ir.ok) continue
+        for (const l of ((await ir.json()).logos || []).slice(0, 3)) {
+          if (!found.some(f => f.url === l.url)) found.push({ ...l, type: m.title })
+        }
+      }
+      fanartCollectionLogos.value = found
+      return
+    }
     const tmdbRes = await fetch(`${apiBase}/api/collection/${props.movie.key}/tmdb`)
     if (!tmdbRes.ok) return
     const tmdb = await tmdbRes.json()
@@ -927,14 +949,14 @@ onMounted(async () => {
 
             <div v-if="loadingFanartLogos" class="field-hint">Loading franchise logos from Fanart.tv…</div>
             <template v-if="fanartCollectionLogos.length">
-              <div class="sub-section-title">Or Use a Franchise Logo (Fanart.tv)</div>
+              <div class="sub-section-title">{{ movie.collectionOf === 'tv' ? 'Or Use a Logo From a Show in This Collection' : 'Or Use a Franchise Logo (Fanart.tv)' }}</div>
               <div class="texture-grid logo-grid">
                 <button
                   v-for="(fl, idx) in fanartCollectionLogos"
                   :key="fl.url"
                   class="texture-swatch logo-swatch"
                   :class="{ active: uploadedLogoUrl === fl.url }"
-                  :title="fl.language ? `Fanart logo (${fl.language})` : 'Fanart logo'"
+                  :title="movie.collectionOf === 'tv' ? (fl.type || 'Show logo') : (fl.language ? `Fanart logo (${fl.language})` : 'Fanart logo')"
                   @click="uploadedLogoUrl = fl.url"
                 >
                   <img :src="fl.thumb || fl.url" :alt="`Fanart logo ${idx + 1}`" loading="lazy" />

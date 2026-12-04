@@ -117,7 +117,7 @@ def _resolve_mapping(group: dict, media_type: str, source_server_id: str, target
     pairs = [(m.get("serverId"), m.get("libraryId")) for m in (group.get("members") or [])]
     if not pairs:
         return []
-    if media_type == "collection":
+    if media_type in ("collection", "tv_collection"):
         return db.get_collection_mirror_mapping(pairs, source_server_id, target_server_ids, group.get("collectionMatchOverrides") or {})
     fn = db.get_movie_mirror_mapping if media_type == "movie" else db.get_tv_mirror_mapping
     return fn(pairs, source_server_id, target_server_ids)
@@ -129,7 +129,11 @@ def _group_lookup_media_type(media_type: str) -> str:
     so any endpoint that needs to actually FIND the group (not just pick
     which mapping function to run) must look it up as "movie" even when the
     caller's real media_type is "collection"."""
-    return "movie" if media_type == "collection" else media_type
+    if media_type == "collection":
+        return "movie"
+    if media_type == "tv_collection":
+        return "tv"  # a TV library group's collections (media_type "tv_collection")
+    return media_type
 
 
 @router.get("/mapping")
@@ -435,7 +439,7 @@ def _run_mirror(server_id: str, library_id: str, media_type: str, force: bool = 
         # (movie assetTypes deliberately empty) is a valid, real configuration,
         # not an error. See schemas.py's MediaMirrorConfig docstring for the
         # user report that drove this.
-        mirror_collections = media_type == "movie" and bool(mirror.get("mirrorCollections"))
+        mirror_collections = media_type in ("movie", "tv") and bool(mirror.get("mirrorCollections"))
         collection_asset_types = [a for a in (mirror.get("collectionAssetTypes") or []) if a in _ASSET_TYPE_MAP]
         if not source_server_id or not target_server_ids or (
             not asset_types and not (mirror_collections and collection_asset_types)
@@ -643,7 +647,7 @@ def api_send_mirror_item(req: MirrorSendItemRequest):
     # not the movie `assetTypes` -- mirrors the exact split `_run_mirror()`
     # makes (Quirk #123's follow-up: collections-only mirroring is a real,
     # valid configuration, not an error).
-    is_collection_item = req.media_type == "collection"
+    is_collection_item = req.media_type in ("collection", "tv_collection")
     asset_types = [
         a for a in (mirror.get("collectionAssetTypes" if is_collection_item else "assetTypes") or [])
         if a in _ASSET_TYPE_MAP

@@ -230,7 +230,7 @@ class JellyfinClient(MediaServerClient):
         endpoint needs no shape-translation step for the Jellyfin branch."""
         params = {
             "ParentId": collection_item_id,
-            "IncludeItemTypes": "Movie",
+            "IncludeItemTypes": "Movie,Series",  # a collection can hold shows too
             "Recursive": "true",
             "Fields": "ProductionYear",
         }

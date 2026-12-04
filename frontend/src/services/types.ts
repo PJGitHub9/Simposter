@@ -28,6 +28,8 @@ export type MovieInput = {
   poster_mode?: string | null
   poster_mode_reason?: string | null
   poster_mode_warning?: string | null
+  // A collection's library type: 'tv' for a collection in a TV library (its members are shows).
+  collectionOf?: 'movie' | 'tv'
 }
 
 export type Movie = {

@@ -262,7 +262,7 @@ function applyConfigFromGroup() {
   assetTypes.value = new Set(Array.isArray(mirror?.assetTypes) ? mirror.assetTypes : ['poster'])
   scheduleEnabled.value = !!mirror?.scheduleEnabled
   scheduleCron.value = mirror?.scheduleCron || '0 3 * * 0'
-  mirrorCollections.value = !isTV.value && !!mirror?.mirrorCollections
+  mirrorCollections.value = !!mirror?.mirrorCollections
   collectionAssetTypes.value = new Set(Array.isArray(mirror?.collectionAssetTypes) ? mirror.collectionAssetTypes : ['poster'])
 }
 
@@ -319,7 +319,7 @@ async function saveConfig() {
           assetTypes: Array.from(assetTypes.value),
           scheduleEnabled: scheduleEnabled.value,
           scheduleCron: scheduleCron.value || null,
-          mirrorCollections: !isTV.value && mirrorCollections.value,
+          mirrorCollections: mirrorCollections.value,
           collectionAssetTypes: Array.from(collectionAssetTypes.value),
         },
       }),
@@ -369,7 +369,7 @@ async function fetchMapping() {
 }
 
 async function fetchCollectionMapping() {
-  if (isTV.value || !mirrorCollections.value || !libraryId.value || !sourceServerId.value || targetServerIds.value.size === 0) {
+  if (!mirrorCollections.value || !libraryId.value || !sourceServerId.value || targetServerIds.value.size === 0) {
     collectionMapping.value = []
     return
   }
@@ -378,7 +378,7 @@ async function fetchCollectionMapping() {
     const params = new URLSearchParams({
       server_id: serverId.value,
       library_id: libraryId.value,
-      media_type: 'collection',
+      media_type: isTV.value ? 'tv_collection' : 'collection',
       source_server_id: sourceServerId.value,
       target_server_ids: Array.from(targetServerIds.value).join(','),
     })
@@ -414,7 +414,7 @@ const PAGE_SIZES = [25, 50, 100] as const
 const pageSize = ref<number>(50)
 const page = ref(1)
 
-const showCollectionsTab = computed(() => !isTV.value && mirrorCollections.value)
+const showCollectionsTab = computed(() => mirrorCollections.value)
 // Falls back to the main tab if Collections gets switched off while open.
 const currentTab = computed<MappingTab>(() =>
   activeTab.value === 'collections' && showCollectionsTab.value ? 'collections' : 'items'
@@ -668,7 +668,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div v-if="!isTV" class="config-field">
+          <div class="config-field">
             <label class="field-label checkbox-field-label">
               <input type="checkbox" v-model="mirrorCollections" @change="fetchCollectionMapping" />
               Also mirror Collections
@@ -847,7 +847,7 @@ onUnmounted(() => {
                       <button
                         class="secondary-small"
                         :disabled="!entry.source_rating_key || sendingKeys.has(entry.source_rating_key) || !rowHasAnyMatch(entry)"
-                        @click="sendItem(entry, isCollectionsTab ? 'collection' : undefined)"
+                        @click="sendItem(entry, isCollectionsTab ? (isTV ? 'tv_collection' : 'collection') : undefined)"
                       >
                         {{ entry.source_rating_key && sendingKeys.has(entry.source_rating_key) ? 'Sending...' : 'Send' }}
                       </button>

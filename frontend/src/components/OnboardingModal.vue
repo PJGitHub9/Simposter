@@ -13,6 +13,7 @@ import ArrStep from '@/components/onboarding/ArrStep.vue'
 import ExtrasStep from '@/components/onboarding/ExtrasStep.vue'
 import GroupsStep from '@/components/onboarding/GroupsStep.vue'
 import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
+import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
@@ -46,7 +47,7 @@ const isRerun = settings.onboardingCompleted.value
 // 'servers' picks any combination of Plex/Jellyfin/Emby; 'connect' then shows
 // one identical section per picked server (all three treated the same), and
 // 'libraries' lists every connected server's libraries together.
-const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'performance', 'notifications', 'finish'] as const
+const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'performance', 'notifications', 'firstrun', 'finish'] as const
 type Step = typeof STEPS[number]
 const step = ref<Step>('welcome')
 
@@ -75,7 +76,8 @@ const visibleSteps = computed<Step[]>(() =>
     ? NO_SERVER_STEPS
     : STEPS.filter(s => s !== 'posterapi'
       && (s !== 'groups' || groupDraft.value.length > 0)
-      && (s !== 'grouprules' || showGroupRules.value)))
+      && (s !== 'grouprules' || showGroupRules.value)
+      && (s !== 'firstrun' || (!!defaultPresetId.value && settings.libraryGroups.value.some(g => g.members.length > 0)))))
 const stepIndex = computed(() => visibleSteps.value.indexOf(step.value))
 
 // ── Plex step ──────────────────────────────────────────────────────────────
@@ -494,6 +496,8 @@ const extrasRef = ref<InstanceType<typeof ExtrasStep> | null>(null)
 // the group rules step.
 const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
+// First run: what to do with the titles already in each library group (started after Finish).
+const firstRunChoices = ref<Record<string, FirstRunMode>>({})
 // Shown when there's a group and something to link or match on: a Radarr/
 // Sonarr instance, or a Plex library (label rules).
 const showGroupRules = computed(() => {
@@ -1008,7 +1012,24 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     if (saveWizardSettings) await saveSettings()
     settings.onboardingCompleted.value = true
     await settings.save()
+    if (saveWizardSettings) await startFirstRun()
   } catch { /* non-fatal */ }
+}
+
+// Start the chosen whole-library runs (one Batch Edit per group, in the
+// background). The backend waits for the library scan to finish first.
+const startFirstRun = async () => {
+  const preset = defaultPresetId.value
+  const choices = Object.entries(firstRunChoices.value)
+    .filter(([id, mode]) => mode !== 'new_only' && settings.libraryGroups.value.some(g => g.id === id))
+    .map(([group_id, mode]) => ({ group_id, mode, preset_id: preset }))
+  if (!preset || !choices.length) return
+  try {
+    await fetch(`${getApiBase()}/api/first-run/start`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices }),
+    })
+    ;(window as any).watchFirstRun?.()
+  } catch { /* the run just doesn't start; Batch Edit still does the same by hand */ }
 }
 
 const close = async () => {
@@ -1470,6 +1491,18 @@ onMounted(() => {
           </div>
         </template>
 
+        <!-- ── First run: what to do with the titles already in each group ── -->
+        <template v-else-if="step === 'firstrun'">
+          <div class="ob-icon">🚀</div>
+          <h2 class="ob-title">Your existing titles</h2>
+          <p class="ob-sub">Choose what Simposter does with what's already in each library.</p>
+          <FirstRunStep v-model:choices="firstRunChoices" :preset-id="defaultPresetId" />
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="!canAdvance" @click="goNext">Next</button>
+          </div>
+        </template>
+
         <!-- ── Extras: Maintainerr, ratings and lists ── -->
         <template v-else-if="step === 'extras'">
           <div class="ob-icon">⭐</div>
@@ -1762,7 +1795,10 @@ onMounted(() => {
             <div v-if="!noServer">New movies and shows get their poster automatically.</div>
           </div>
 
-          <div v-if="!noServer" class="ob-info-box">
+          <div v-if="!noServer && Object.values(firstRunChoices).some(m => m !== 'new_only')" class="ob-info-box">
+            Your existing titles will be processed in the background once the library scan finishes. Progress shows in the corner; you can keep using Simposter.
+          </div>
+          <div v-else-if="!noServer" class="ob-info-box">
             For your existing posters to be made and managed by Simposter, run a Batch Edit.
             <button class="ob-link-btn" @click="goToBatchEdit">Open Batch Edit →</button>
           </div>

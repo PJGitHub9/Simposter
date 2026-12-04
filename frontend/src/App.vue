@@ -944,6 +944,38 @@ const stopBatchPolling = () => {
 // Export for use by BatchEditModal
 ;(window as any).startBatchPolling = startBatchPolling
 
+// The setup wizard's whole-library first run is several batches in a row. The batch
+// poller stops when one finishes, so re-attach it whenever the next group starts.
+let firstRunWatcher: number | null = null
+const watchFirstRun = () => {
+  if (firstRunWatcher !== null) return
+  const tick = async () => {
+    try {
+      const res = await fetch(`${getApiBase()}/api/first-run/status`)
+      if (!res.ok) return
+      const data = await res.json()
+      const running = (data.groups || []).some((g: { state: string }) => g.state === 'running')
+      if (running && batchPoller === null) startBatchPolling()
+      if (data.state !== 'waiting' && data.state !== 'running' && firstRunWatcher !== null) {
+        clearInterval(firstRunWatcher)
+        firstRunWatcher = null
+      }
+    } catch { /* keep trying */ }
+  }
+  firstRunWatcher = window.setInterval(tick, 2000)
+  void tick()
+}
+;(window as any).watchFirstRun = watchFirstRun
+// A first run still going after a page reload: pick the progress popup back up.
+onMounted(async () => {
+  try {
+    const res = await fetch(`${getApiBase()}/api/first-run/status`)
+    if (!res.ok) return
+    const data = await res.json()
+    if (data.state === 'waiting' || data.state === 'running') watchFirstRun()
+  } catch { /* nothing running */ }
+})
+
 const batchStopping = ref(false)
 const stopBatch = async () => {
   if (batchStopping.value) return

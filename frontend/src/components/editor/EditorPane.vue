@@ -297,7 +297,10 @@ const POSTER_CACHE_KEY = 'simposter-poster-cache'
 // posters/backdrops only) — this lets the user borrow a logo from one of the
 // collection's member movies instead (works for a franchise's shared logo,
 // not for studio/curated collections with no single representative movie).
-const collectionMovies = ref<{ key: string; title: string; year?: number | null }[]>([])
+const collectionMovies = ref<{ key: string; title: string; year?: number | null; media_type?: 'movie' | 'tv' }[]>([])
+// A collection in a TV library holds shows: no TMDb collection exists for it, so
+// posters, backdrops and logos come from the member shows instead.
+const isTvCollection = computed(() => props.movie.mediaType === 'collection' && props.movie.collectionOf === 'tv')
 const selectedCollectionMovieKey = ref<string | null>(null)
 const loadingCollectionLogo = ref(false)
 
@@ -1233,6 +1236,17 @@ const fetchTmdbAssets = async () => {
       // collection ID in its /v3/movies/{id} namespace (verified live against
       // the LOTR collection). Falls back to an empty list if Fanart has none
       // for this collection; the "Import Logo From Movie" picker still covers that case.
+      if (isTvCollection.value) {
+        // TV collection: load the member shows and start from the first one.
+        tmdbId.value = null
+        await fetchCollectionMovies()
+        const first = collectionMovies.value[0]
+        if (first) {
+          selectedCollectionMovieKey.value = first.key
+          await importLogoFromMovie(first.key)
+        }
+        return
+      }
       fetchCollectionMovies()
 
       const tmdbRes = await fetch(`${apiBase}/api/collection/${props.movie.key}/tmdb`)
@@ -1305,16 +1319,24 @@ const importLogoFromMovie = async (movieKey: string | null) => {
   if (!movieKey) return
   loadingCollectionLogo.value = true
   try {
-    const tmdbRes = await fetch(`${apiBase}/api/movie/${movieKey}/tmdb`)
+    const member = collectionMovies.value.find(m => m.key === movieKey)
+    const memberIsTv = member?.media_type === 'tv'
+    const tmdbRes = await fetch(`${apiBase}/api/${memberIsTv ? 'tv-show' : 'movie'}/${movieKey}/tmdb`)
     const tmdb = await tmdbRes.json()
     const movieTmdbId = tmdb.tmdb_id || null
     if (!movieTmdbId) {
       logos.value = []
       return
     }
-    const imgRes = await fetch(`${apiBase}/api/tmdb/${movieTmdbId}/images`)
+    const imgRes = await fetch(`${apiBase}/api/tmdb/${memberIsTv ? 'tv/' : ''}${movieTmdbId}/images`)
     const imgs = await imgRes.json()
     logos.value = imgs.logos || []
+    if (isTvCollection.value) {
+      // No collection of its own to take posters from: use the member's.
+      posters.value = imgs.posters || []
+      backdrops.value = imgs.backdrops || []
+      applyPosterFilter()
+    }
     applyLogoPreference()
   } catch (e) {
     console.error(e)
@@ -2221,23 +2243,27 @@ watch(
 
           <template v-if="!isLogoNone">
             <template v-if="props.movie.mediaType === 'collection'">
-              <p class="muted-text" v-if="logos.length">
+              <p class="muted-text" v-if="isTvCollection">
+                A collection of shows has no artwork of its own on TMDb. Pick a show in it to use that show's posters, backdrops and logos.
+              </p>
+              <p class="muted-text" v-else-if="logos.length">
                 Showing {{ logos.length }} franchise logo{{ logos.length === 1 ? '' : 's' }} from Fanart.tv, or import one from a specific movie below.
               </p>
               <label class="field-label">
-                Import Logo From Movie {{ logos.length ? '(overrides the list above)' : '' }}
+                {{ isTvCollection ? 'Use artwork from' : 'Import Logo From Movie' }} {{ logos.length && !isTvCollection ? '(overrides the list above)' : '' }}
                 <select
                   v-model="selectedCollectionMovieKey"
                   @change="importLogoFromMovie(selectedCollectionMovieKey)"
                 >
-                  <option :value="null">Select a movie in this collection…</option>
+                  <option :value="null">{{ isTvCollection ? 'Select a show in this collection…' : 'Select a movie in this collection…' }}</option>
                   <option v-for="m in collectionMovies" :key="m.key" :value="m.key">
                     {{ m.title }}{{ m.year ? ` (${m.year})` : '' }}
                   </option>
                 </select>
               </label>
               <p class="muted-text" v-if="loadingCollectionLogo">Loading logo options…</p>
-              <p class="muted-text" v-else-if="!logos.length && collectionMovies.length === 0">No movies found in this collection.</p>
+              <p class="muted-text" v-else-if="!logos.length && collectionMovies.length === 0">{{ isTvCollection ? 'No shows found in this collection.' : 'No movies found in this collection.' }}</p>
+              <p class="muted-text" v-else-if="isTvCollection && !logos.length">No logo found for this show; try another, or upload one.</p>
               <p class="muted-text" v-else-if="!logos.length">No franchise logo found on Fanart.tv for this collection — try importing one from a movie instead.</p>
             </template>
             <div class="inline-controls">

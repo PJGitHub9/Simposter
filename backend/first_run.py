@@ -1,0 +1,220 @@
+"""First run for a library group: one background Batch Edit of a whole group,
+started from the setup wizard's last step (Quirk #254).
+
+Per group the user picks:
+  new_only      nothing is touched now; only new titles get posters later
+  full          a normal Batch Edit of every title with the chosen preset
+  overlay_only  every title is set to Overlay only (poster modes, Quirk #224)
+                and the preset's overlays are drawn on the current posters
+
+The groups run one after another through the same `_execute_batch()` Batch
+Edit uses, so progress shows in the usual batch popup, the run is kept in
+Batch Edit's run summary, and every poster mode / multi-server rule applies.
+It waits for a running library scan first (the wizard starts one), because
+the title list comes from the scan cache.
+"""
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from . import database as db
+from .config import logger
+
+MODES = ("new_only", "full", "overlay_only")
+
+_lock = threading.Lock()
+_status: Dict[str, Any] = {"state": "idle", "groups": [], "current": None, "error": None}
+_WAIT_SECONDS = 3 * 3600  # longest wait for a scan or another batch
+
+
+def get_status() -> Dict[str, Any]:
+    with _lock:
+        return {**_status, "groups": [dict(g) for g in _status["groups"]]}
+
+
+def _find_group(group_id: str) -> Optional[dict]:
+    for g in (db.get_ui_settings() or {}).get("libraryGroups") or []:
+        if g.get("id") == group_id:
+            return g
+    return None
+
+
+def _titles(group: dict) -> List[dict]:
+    """The group's titles the way its Movies/TV Shows page lists them (linked
+    servers merged by TMDb/TVDB id, the group's own "show from" choice)."""
+    pairs = [(m.get("serverId"), m.get("libraryId")) for m in group.get("members") or []
+             if m.get("serverId") and m.get("libraryId")]
+    if not pairs:
+        return []
+    preferred = group.get("preferredServerId") or None
+    merge = group.get("mergeItems") is not False
+    if group.get("mediaType") == "tv":
+        return db.get_cached_tv_shows_multi(pairs, preferred, merge)
+    return db.get_cached_movies_multi(pairs, preferred, merge)
+
+
+def _preset_overlay_count(template_id: str, preset_id: str) -> int:
+    from .config import load_presets
+    for p in (load_presets().get(template_id, {}).get("presets") or []):
+        if p.get("id") == preset_id:
+            o = p.get("options") or {}
+            ids = list(o.get("overlay_config_ids") or []) + list(o.get("overlay_config_ids_below") or [])
+            if o.get("overlay_config_id"):
+                ids.append(o["overlay_config_id"])
+            return len(ids)
+    return 0
+
+
+def _template_of(preset_id: str) -> Optional[str]:
+    from .config import load_presets
+    for template_id, data in load_presets().items():
+        if any(p.get("id") == preset_id for p in (data.get("presets") or [])):
+            return template_id
+    return None
+
+
+def plan(group_id: str, preset_id: Optional[str] = None) -> Dict[str, Any]:
+    """What a first run of this group would touch."""
+    group = _find_group(group_id)
+    if not group:
+        return {"found": False}
+    from .media_server import get_server_label
+    items = _titles(group)
+    servers = []
+    for m in group.get("members") or []:
+        label = get_server_label(m.get("serverId") or "")
+        if label not in servers:
+            servers.append(label)
+    template_id = _template_of(preset_id) if preset_id else None
+    return {
+        "found": True,
+        "group_id": group_id,
+        "name": group.get("name") or "",
+        "media_type": group.get("mediaType") or "movie",
+        "titles": len(items),
+        "servers": servers,
+        "preset_overlays": _preset_overlay_count(template_id, preset_id) if template_id else 0,
+    }
+
+
+def _wait_idle(what: str) -> bool:
+    """Wait for a library scan / another batch to finish. False when it never did."""
+    from .api.batch import batch_status
+    from .api.movies import scan_status
+    deadline = time.time() + _WAIT_SECONDS
+    while time.time() < deadline:
+        busy = scan_status.get("state") == "running" if what == "scan" else batch_status.get("state") == "running"
+        if not busy:
+            return True
+        time.sleep(3)
+    return False
+
+
+def _build_request(group: dict, preset_id: str, template_id: str, keys: List[str]):
+    from .schemas import MovieBatchRequest, TVShowBatchRequest
+    is_tv = group.get("mediaType") == "tv"
+    members = group.get("members") or []
+    plex = next((m for m in members if m.get("serverId") == "plex-1"), None)
+    anchor = plex or members[0]
+    targets: List[str] = []
+    for m in members:
+        sid = m.get("serverId")
+        if sid and sid != "plex-1" and sid not in targets:
+            targets.append(sid)
+    labels: List[str] = []
+    if plex:
+        try:
+            from .api.webhooks import _get_default_remove_labels
+            labels = _get_default_remove_labels(str(plex.get("libraryId")))
+        except Exception:
+            labels = []
+    send_logos = bool(((db.get_ui_settings() or {}).get("plex") or {}).get("sendLogosToPlex"))
+    common = dict(
+        rating_keys=keys, template_id=template_id, preset_id=preset_id, options={},
+        send_to_plex=bool(plex), save_locally=False, labels=labels,
+        library_id=str(anchor.get("libraryId")), send_logos_to_plex=send_logos,
+        targets=targets, source_server_id=anchor.get("serverId") or "plex-1",
+    )
+    return (TVShowBatchRequest(include_series=True, include_seasons=True, **common) if is_tv
+            else MovieBatchRequest(**common)), is_tv
+
+
+def _set(index: int, **fields) -> None:
+    with _lock:
+        _status["groups"][index].update(fields)
+
+
+def _run(choices: List[dict]) -> None:
+    from fastapi import HTTPException
+    from . import poster_mode
+    from .api.batch import _execute_batch
+    with _lock:
+        _status.update({"state": "waiting", "error": None, "current": None})
+    try:
+        if not _wait_idle("scan"):
+            raise RuntimeError("the library scan never finished")
+        with _lock:
+            _status["state"] = "running"
+        for i, c in enumerate(choices):
+            group = _find_group(c["group_id"])
+            mode = c["mode"]
+            if not group or mode == "new_only":
+                _set(i, state="skipped")
+                continue
+            with _lock:
+                _status["current"] = i
+            try:
+                preset_id = c["preset_id"]
+                template_id = _template_of(preset_id)
+                if not template_id:
+                    raise RuntimeError(f"preset {preset_id!r} not found")
+                titles = _titles(group)
+                keys = [t["rating_key"] for t in titles if t.get("rating_key")]
+                if not keys:
+                    _set(i, state="done", total=0)
+                    continue
+                if mode == "overlay_only":
+                    if not _preset_overlay_count(template_id, preset_id):
+                        _set(i, state="skipped", error="The preset has no overlays, so there is nothing to draw.")
+                        continue
+                    n = poster_mode.set_manual(group["id"], group.get("mediaType") or "movie", titles, "overlay_only")
+                    logger.info("[FIRST_RUN] %s: %d title(s) set to Overlay only", group.get("name"), n)
+                req, is_tv = _build_request(group, preset_id, template_id, keys)
+                _set(i, state="running", total=len(keys))
+                if not _wait_idle("batch"):
+                    raise RuntimeError("another batch kept running")
+                logger.info("[FIRST_RUN] %s: running %s on %d title(s) with %s", group.get("name"), mode, len(keys), preset_id)
+                _execute_batch(req, is_tv)
+                _set(i, state="done")
+            except HTTPException as e:
+                _set(i, state="error", error=str(e.detail))
+            except Exception as e:
+                logger.error("[FIRST_RUN] %s failed: %s", group.get("name"), e, exc_info=True)
+                _set(i, state="error", error=str(e))
+        with _lock:
+            _status.update({"state": "done", "current": None})
+    except Exception as e:
+        logger.error("[FIRST_RUN] Stopped: %s", e)
+        with _lock:
+            _status.update({"state": "error", "error": str(e), "current": None})
+
+
+def start(choices: List[dict]) -> bool:
+    """Run the chosen groups in the background. False if a run is going."""
+    clean = []
+    for c in choices:
+        if c.get("mode") in MODES and c.get("mode") != "new_only" and c.get("group_id") and c.get("preset_id"):
+            clean.append({"group_id": c["group_id"], "mode": c["mode"], "preset_id": c["preset_id"]})
+    if not clean:
+        return False
+    with _lock:
+        if _status["state"] in ("waiting", "running"):
+            return False
+        names = {g["id"]: g for g in ((db.get_ui_settings() or {}).get("libraryGroups") or [])}
+        _status.update({
+            "state": "waiting", "error": None, "current": None,
+            "groups": [{"group_id": c["group_id"], "name": (names.get(c["group_id"]) or {}).get("name") or "",
+                        "mode": c["mode"], "state": "queued", "total": 0, "error": None} for c in clean],
+        })
+    threading.Thread(target=_run, args=(clean,), name="first-run", daemon=True).start()
+    return True

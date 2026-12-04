@@ -43,6 +43,7 @@ from . import (
     poster_modes,
     overlay_only,
     poster_import,
+    first_run,
 )
 
 router = APIRouter()
@@ -89,3 +90,4 @@ router.include_router(overlay_starters.router)
 router.include_router(poster_api.router)
 router.include_router(poster_modes.router)
 router.include_router(overlay_only.router)
+router.include_router(first_run.router)

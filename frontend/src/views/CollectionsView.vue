@@ -23,7 +23,7 @@ type Collection = {
 type CreatorMode = 'simposter' | 'kometa'
 
 const emit = defineEmits<{
-  (e: 'select', collection: Collection & { mediaType?: 'movie' | 'tv-show' | 'collection'; creatorMode?: CreatorMode }): void
+  (e: 'select', collection: Collection & { mediaType?: 'movie' | 'tv-show' | 'collection'; creatorMode?: CreatorMode; collectionOf?: 'movie' | 'tv' }): void
 }>()
 
 const apiBase = getApiBase()
@@ -274,7 +274,7 @@ const handleSelect = (collection: Collection) => {
 
 const chooseCreator = (mode: CreatorMode) => {
   if (!pendingCollection.value) return
-  emit('select', { ...pendingCollection.value, mediaType: 'collection', creatorMode: mode })
+  emit('select', { ...pendingCollection.value, mediaType: 'collection', creatorMode: mode, collectionOf: isTV.value ? 'tv' : 'movie' })
   pendingCollection.value = null
 }
 

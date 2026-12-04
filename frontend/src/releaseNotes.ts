@@ -16,7 +16,8 @@ export const releaseNotes: ReleaseNote[] = [
       {
         title: 'New Features',
         items: [
-          "TV libraries now have a Collections tab, like movie libraries: Plex collections, Jellyfin/Emby collections and Silo collections for shows, merged across linked servers by name.",
+          "The setup wizard has a new last step: for each library group choose what happens to the titles already there (new titles only, make posters for everything, or draw only your overlays on the current posters). It runs in the background after Finish with the usual progress popup.",
+          "TV libraries now have a Collections tab, like movie libraries: Plex collections, Jellyfin/Emby collections and Silo collections for shows, merged across linked servers by name. Media Mirror can mirror them, and a TV collection's poster creators use the artwork of the shows in it.",
         ]
       },
       {

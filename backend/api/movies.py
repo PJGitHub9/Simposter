@@ -1179,6 +1179,17 @@ def api_tmdb_collection_fanart_logos(collection_id: int):
     return {"logos": logos}
 
 
+def _tag_member_types(members: List[dict]) -> List[dict]:
+    """Mark each member of a non-Plex collection as a movie or a show (a show is
+    one the scan cached in tv_cache), so the editors know which images to load."""
+    out = []
+    for m in members or []:
+        m = dict(m)
+        m.setdefault("media_type", "tv" if db.get_cached_tv_show(str(m.get("key"))) else "movie")
+        out.append(m)
+    return out
+
+
 @router.get("/collection/{rating_key}/movies")
 def api_collection_movies(rating_key: str):
     """List the movies belonging to a Plex collection — same Plex '/children'
@@ -1207,7 +1218,7 @@ def api_collection_movies(rating_key: str):
         client = get_client(server_id)
         if not client or not hasattr(client, "list_collection_members"):
             return {"movies": []}
-        return {"movies": client.list_collection_members(rating_key)}
+        return {"movies": _tag_member_types(client.list_collection_members(rating_key))}
 
     url = f"{settings.PLEX_URL}/library/metadata/{rating_key}/children"
     try:
@@ -1219,12 +1230,14 @@ def api_collection_movies(rating_key: str):
         raise HTTPException(status_code=502, detail=f"Failed to fetch collection movies: {e}")
 
     movies = []
-    for video in root.findall(".//Video"):
-        key = video.get("ratingKey")
-        title = video.get("title") or ""
-        year = video.get("year")
+    # Movies are <Video>; a collection in a TV library holds shows (<Directory>).
+    for el in root.findall(".//Video") + root.findall(".//Directory"):
+        key = el.get("ratingKey")
+        title = el.get("title") or ""
+        year = el.get("year")
         if key and title:
-            movies.append({"key": key, "title": title, "year": int(year) if year and year.isdigit() else None})
+            movies.append({"key": key, "title": title, "year": int(year) if year and year.isdigit() else None,
+                           "media_type": "movie" if el.tag == "Video" else "tv"})
 
     return {"movies": movies}
 
