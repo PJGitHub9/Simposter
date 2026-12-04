@@ -208,6 +208,23 @@ def sent_copy_path(server_id: str, rating_key: str, asset_type: str) -> Path:
     return _sent_dir() / f"{_safe(server_id)}__{_safe(rating_key)}.{asset_type}"
 
 
+def orphan_sent_copies() -> list:
+    """Kept sent copies whose item is in no cache table any more (it left the
+    library, or the server gave it a new id). For Settings -> Cleanup."""
+    known_safe = {_safe(k) for k in db.get_all_item_keys()}
+    orphans = []
+    try:
+        for f in _sent_dir().iterdir():
+            if not f.is_file() or f.name.endswith(".tmp"):
+                continue
+            parts = f.stem.split("__")
+            if len(parts) < 2 or parts[1] not in known_safe:
+                orphans.append(f)
+    except OSError:
+        pass
+    return orphans
+
+
 def remove_sent_copies(server_id: str) -> None:
     """Drop the kept logo/backdrop copies of a removed media server."""
     try:
@@ -238,7 +255,11 @@ def record_sent(server_id: Optional[str], rating_key: Optional[str], image: Any,
                 (server_id, str(rating_key), asset_type, fp),
             )
         if asset_type != "poster" and isinstance(image, (bytes, bytearray)):
-            sent_copy_path(server_id, str(rating_key), asset_type).write_bytes(bytes(image))
+            # Shrunk: it only has to go back onto the server, and full-size
+            # copies of every logo/backdrop added up to gigabytes.
+            from .cache_images import shrink_display
+            data, _ext = shrink_display(bytes(image), "sent_logo" if asset_type == "logo" else "sent_backdrop")
+            sent_copy_path(server_id, str(rating_key), asset_type).write_bytes(data)
     except Exception as e:
         logger.debug("[DRIFT] Couldn't store %s fingerprint for %s: %s", asset_type, rating_key, e)
 

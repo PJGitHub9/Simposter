@@ -1,11 +1,12 @@
 # Changelog
 
-## v1.8.107 (2026-12-03)
+## v1.8.108 (2026-12-04)
 
 ### New Features
 - **TV library collections** (Quirk #250): `/api/collections` takes `media_type` (`movie`/`tv`), the Plex scan reads TV libraries' collections, Jellyfin/Emby/Silo TV scans get a collections pass, scan progress counts them, and `/collection-matching` takes `media_type`. New `tv-collections` route and sidebar entry; `CollectionsView.vue` uses the TV library list and TV library group on it.
 
 ### Bug Fixes
+- **Cache growth** (Quirk #251): Cleanup gains `poster_renders` (resend copies), `drift_sent` (kept Put back copies) and `history_thumbnails` categories, all orphan-based (`db.get_all_item_keys()` also counts collections, seasons and tracked overlay posters; thumbnails newer than an hour are skipped); trimming old History entries moves their thumbnails to the trash batch and restore puts them back. The three are in the scheduled-cleanup defaults (an existing schedule keeps its own ticked list). `drift_sent` copies are stored shrunk (`sent_backdrop` 1920 px JPEG, `sent_logo` 800 px PNG) and existing ones shrunk once (`drift_sent_shrink_v1`).
 - History shows `scheduled` Overlay Refresh rows as "Scheduled" (styled like Auto, included in the Auto filter) and user-started runs as "Refresh (manual)"; they fell through to "Manual".
 
 ## v1.8.106 (2026-12-02)

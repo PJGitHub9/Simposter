@@ -29,6 +29,10 @@ _LIMITS = {
     "square_art": (1280, 1280, False),
     "thumb_art": (1280, 1280, False),
     "logo": (800, 800, True),
+    # Copies kept so "Put back" can re-upload them: larger than the display
+    # caches, since they go back onto the server.
+    "sent_backdrop": (1920, 1920, False),
+    "sent_logo": (800, 800, True),
 }
 _DISPLAY_QUALITY = 85
 _RENDER_QUALITY = 95
@@ -220,5 +224,55 @@ def shrink_existing(force: bool = False) -> dict:
     return totals
 
 
+_SENT_MARKER = "drift_sent_shrink_v1"
+
+
+def shrink_sent_copies(force: bool = False) -> dict:
+    """Once: shrink the logo/backdrop copies kept in cache/drift_sent (full
+    size until now). They are named {server}__{key}.logo / .backdrop."""
+    from . import database as db
+    if not force:
+        try:
+            with db.get_db() as conn:
+                if conn.execute("SELECT 1 FROM applied_migrations WHERE name = ?", (_SENT_MARKER,)).fetchone():
+                    return {"skipped": True}
+        except Exception:
+            pass
+    folder = _cache_root() / "drift_sent"
+    changed = before = after = 0
+    if folder.is_dir():
+        for path in list(folder.iterdir()):
+            kind = {".logo": "sent_logo", ".backdrop": "sent_backdrop"}.get(path.suffix.lower())
+            if not kind or not path.is_file():
+                continue
+            try:
+                content = path.read_bytes()
+                stat = path.stat()
+                data, _ext = shrink_display(content, kind)
+                if len(data) >= len(content):
+                    continue
+                tmp = path.with_name(path.name + ".tmp")
+                tmp.write_bytes(data)
+                tmp.replace(path)
+                os.utime(path, (stat.st_atime, stat.st_mtime))
+                changed += 1
+                before += len(content)
+                after += len(data)
+            except Exception as e:
+                logger.debug("[CACHE] Could not shrink %s: %s", path, e)
+    try:
+        with db.get_db() as conn:
+            conn.execute("INSERT OR IGNORE INTO applied_migrations (name) VALUES (?)", (_SENT_MARKER,))
+            conn.commit()
+    except Exception:
+        pass
+    if changed:
+        logger.info("[CACHE] Shrank %d kept sent copy(ies): %.0f MB -> %.0f MB", changed, before / 1e6, after / 1e6)
+    return {"files": changed, "before": before, "after": after}
+
+
 def start_shrink_existing() -> None:
-    threading.Thread(target=shrink_existing, name="cache-shrink", daemon=True).start()
+    def _run():
+        shrink_existing()
+        shrink_sent_copies()
+    threading.Thread(target=_run, name="cache-shrink", daemon=True).start()

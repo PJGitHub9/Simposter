@@ -1587,6 +1587,7 @@ def init_database():
                         ("scheduler.cleanupCategories", json.dumps([
                             "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
                             "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
+                            "poster_renders", "drift_sent", "history_thumbnails",
                         ])),
                         ("scheduler.cleanupHistoryDays", "180"),
                     ):
@@ -5919,6 +5920,33 @@ def get_all_known_rating_keys() -> set:
         cursor.execute("SELECT rating_key FROM tv_cache")
         keys.update(row["rating_key"] for row in cursor.fetchall())
     return keys
+
+
+def get_all_item_keys() -> set:
+    """Every item id any cache table knows: movies, shows, collections, seasons
+    and tracked overlay posters. The reference set for the resend cache and the
+    kept sent copies, which are keyed by item id and (unlike the display caches)
+    also hold seasons and collections."""
+    keys = set(get_all_known_rating_keys())
+    try:
+        with get_db() as conn:
+            for table in ("collection_cache", "season_media_info", "overlay_state"):
+                try:
+                    keys.update(r[0] for r in conn.execute(f"SELECT rating_key FROM {table}").fetchall() if r[0])
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return keys
+
+
+def get_referenced_history_thumbnails() -> set:
+    """File names of the History thumbnails some row still points at."""
+    names = set()
+    with get_db() as conn:
+        for (p,) in conn.execute("SELECT thumbnail_path FROM poster_history WHERE thumbnail_path IS NOT NULL AND thumbnail_path != ''").fetchall():
+            names.add(Path(p).name)
+    return names
 
 
 def get_all_preset_reference_blob() -> str:

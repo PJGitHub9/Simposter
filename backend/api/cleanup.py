@@ -74,6 +74,25 @@ def _scan_dir_orphans(cache_dir: Path, known_keys: set) -> List[Path]:
     return orphans
 
 
+def _history_thumbnail_orphans() -> List[Path]:
+    """History thumbnails no poster_history row points at. Files from the last
+    hour are skipped: the thumbnail is written just before its row."""
+    from ..config import HISTORY_THUMBNAIL_DIR
+    d = Path(HISTORY_THUMBNAIL_DIR)
+    if not d.is_dir():
+        return []
+    referenced = db.get_referenced_history_thumbnails()
+    cutoff = time.time() - 3600
+    out: List[Path] = []
+    for f in d.iterdir():
+        try:
+            if f.is_file() and f.name not in referenced and f.stat().st_mtime < cutoff:
+                out.append(f)
+        except OSError:
+            pass
+    return out
+
+
 def _poster_api_thumb(row_id) -> Path:
     from ..poster_api_store import cache_dir
     return cache_dir() / "thumbs" / f"{row_id}.jpg"
@@ -173,6 +192,41 @@ def api_cleanup_scan(history_days: int = 180):
         "kind": "files",
         "count": len(clean_orphans),
         "bytes": _dir_size(clean_orphans),
+    })
+
+    # --- Resend cache, kept sent copies, History thumbnails ------------------
+    all_item_keys = db.get_all_item_keys()
+    resend_orphans = _scan_dir_orphans(Path(settings.CONFIG_DIR) / "cache" / "poster_renders", all_item_keys)
+    scan["poster_renders"] = [str(p) for p in resend_orphans]
+    categories.append({
+        "id": "poster_renders",
+        "label": "Orphaned resend copies",
+        "description": "Saved posters for the resend arrow whose item is no longer in your library "
+                        "(for example a Jellyfin or Silo item that was re-imported under a new id).",
+        "kind": "files",
+        "count": len(resend_orphans),
+        "bytes": _dir_size(resend_orphans),
+    })
+    from .. import poster_drift
+    sent_orphans = poster_drift.orphan_sent_copies()
+    scan["drift_sent"] = [str(p) for p in sent_orphans]
+    categories.append({
+        "id": "drift_sent",
+        "label": "Orphaned sent logo/backdrop copies",
+        "description": "Copies kept for \"Put back\" (Changed Outside Simposter) whose item is no longer in your library.",
+        "kind": "files",
+        "count": len(sent_orphans),
+        "bytes": _dir_size(sent_orphans),
+    })
+    thumb_orphans = _history_thumbnail_orphans()
+    scan["history_thumbnails"] = [str(p) for p in thumb_orphans]
+    categories.append({
+        "id": "history_thumbnails",
+        "label": "Orphaned History thumbnails",
+        "description": "Thumbnails no History entry points to any more (left behind by trimmed or removed entries).",
+        "kind": "files",
+        "count": len(thumb_orphans),
+        "bytes": _dir_size(thumb_orphans),
     })
 
     # --- Overlay effect cache (config/overlays/{template_id}/{preset_id}--{sig}.png)
@@ -323,6 +377,23 @@ def api_cleanup_clean(req: CleanRequest):
                 (batch_dir / "poster_history.json").write_text(json.dumps(rows, default=str))
                 manifest["categories"]["poster_history"] = {"kind": "rows", "count": len(rows)}
                 deleted_rows += len(rows)
+                # Their thumbnails go to the trash too (restored with the rows).
+                still_used = db.get_referenced_history_thumbnails()
+                thumb_dir = batch_dir / "history_thumbs"
+                moved_thumbs = []
+                for r in rows:
+                    tp = r.get("thumbnail_path")
+                    if not tp or Path(tp).name in still_used:
+                        continue
+                    src = Path(tp)
+                    if src.exists():
+                        thumb_dir.mkdir(exist_ok=True)
+                        dest = thumb_dir / src.name
+                        shutil.move(str(src), str(dest))
+                        moved_thumbs.append({"original_path": str(src), "trashed_path": str(dest)})
+                        moved_files += 1
+                if moved_thumbs:
+                    manifest["categories"]["poster_history_thumbnails"] = {"kind": "files", "files": moved_thumbs}
             continue
 
         if cid == "overlay_assets":

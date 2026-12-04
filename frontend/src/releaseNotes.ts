@@ -10,8 +10,8 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: 'v1.8.107',
-    date: '2026-12-03',
+    version: 'v1.8.108',
+    date: '2026-12-04',
     sections: [
       {
         title: 'New Features',
@@ -23,6 +23,13 @@ export const releaseNotes: ReleaseNote[] = [
         title: 'Bug Fixes',
         items: [
           "History now labels scheduled Overlay Refresh runs as Scheduled (they showed as Manual).",
+          "The cache folder no longer creeps up unnoticed: Settings → Cleanup has new categories for orphaned resend copies, orphaned Put-back copies and orphaned History thumbnails, and trimming old History entries now takes their thumbnails with it.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "The logo/backdrop copies kept for Put back (Changed Outside Simposter) are now stored smaller (backdrops at most 1920 px wide). Existing ones are shrunk once at startup.",
         ]
       }
     ]
