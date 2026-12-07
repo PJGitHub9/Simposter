@@ -137,11 +137,19 @@ _ONLY_REASON = {"square_art": "Square art is Plex only", "thumb": "Thumb art is 
 
 
 def _server_type(server_id: str) -> str:
-    from .media_server.registry import _load_media_servers
-    for e in _load_media_servers():
-        if e.get("id") == server_id:
-            return str(e.get("type") or "")
-    return "plex" if server_id == "plex-1" else ""
+    """plex, jellyfin, emby, silo, or "" for a server that isn't configured."""
+    from . import media_server
+    from .media_server.jellyfin_client import JellyfinClient
+    from .media_server.plex_client import PlexClient
+    from .media_server.silo_client import SiloClient
+    client = media_server.get_client(server_id)
+    if isinstance(client, PlexClient):
+        return "plex"
+    if isinstance(client, JellyfinClient):
+        return "emby" if getattr(client, "is_emby", False) else "jellyfin"
+    if isinstance(client, SiloClient):
+        return "silo"
+    return ""
 
 
 def _copies(server_id: str, library_id: str, media_type: str, tmdb_id, tvdb_id):
@@ -339,3 +347,81 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
                with_overlays, title)
     if done:
         sent.append("poster")
+
+
+# --------------------------------------------------------------------------
+# Manual changes stop following
+# --------------------------------------------------------------------------
+
+# History sources that mean the user changed the piece by hand.
+MANUAL_SOURCES = frozenset({"manual", "batch", "poster_import"})
+# Automatic sources: never stop following. Anything else is treated the same
+# way and logged once, so a new source can be sorted into one of these lists.
+AUTOMATIC_SOURCES = frozenset({
+    "webhook", "auto_generate", "overlay_refresh", "media_mirror", "resend", "drift_putback",
+    "first_run", SOURCE, "rendered", "library", "pinned", "scheduled",
+})
+# Actions that didn't change the image on the server.
+_NO_CHANGE_ACTIONS = frozenset({"saved_local", "failed"})
+_logged_unknown: set = set()
+
+
+def _season_from_title(title: Optional[str]) -> Optional[int]:
+    """The season number from a History title's " - Season N" / " - Specials"
+    suffix (the convention every season send uses), else None."""
+    import re
+    t = str(title or "")
+    if t.endswith(" - Specials"):
+        return 0
+    m = re.search(r" - Season (\d+)$", t)
+    return int(m.group(1)) if m else None
+
+
+def on_history(rating_key: str, server_id: str, action: str, source: str, piece: str = "poster",
+               title: Optional[str] = None, library_id: Optional[str] = None,
+               status: str = "success") -> None:
+    """Called by record_poster_history(): a successful manual send of a piece
+    stops following that piece (that season only, for a season poster).
+    Never raises."""
+    try:
+        if source not in MANUAL_SOURCES:
+            if source not in AUTOMATIC_SOURCES and source not in _logged_unknown:
+                _logged_unknown.add(source)
+                logger.info("[MEDIUX_FOLLOW] History source %r is not known; treating it as automatic "
+                            "(following is kept)", source)
+            return
+        if status != "success" or action in _NO_CHANGE_ACTIONS:
+            return
+        ensure_tables()
+        with db.get_db() as conn:
+            if not conn.execute("SELECT 1 FROM mediux_follows WHERE status='following' LIMIT 1").fetchone():
+                return
+            season_row = conn.execute("SELECT show_rating_key FROM season_media_info WHERE rating_key=?",
+                                      (str(rating_key),)).fetchone()
+        key, season = str(rating_key), -1
+        if season_row and season_row[0]:
+            key = str(season_row[0])
+            season = _season_from_title(title)
+        tmdb_id, tvdb_id = db.get_ids_for_rating_key(key)
+        if not tmdb_id and not tvdb_id:
+            return
+        with db.get_db() as conn:
+            is_tv = conn.execute("SELECT 1 FROM tv_cache WHERE rating_key=?", (key,)).fetchone() is not None
+        media_type = "tv" if is_tv else "movie"
+        from . import custom_posters, poster_mode
+        item_key = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        lib = (db.get_library_id_for_rating_key(key) if season_row else None) or library_id \
+            or db.get_library_id_for_rating_key(key)
+        if not item_key or not lib:
+            return
+        gid = poster_mode.group_id_for(server_id or "plex-1", str(lib), media_type)
+        if season is None:
+            # A season we couldn't place: stop following every season (never
+            # the show poster), rather than overwrite the user's change later.
+            for r in list_for_item(gid, media_type, item_key):
+                if r["piece"] == piece and r["season_index"] >= 0:
+                    drop(gid, media_type, item_key, piece, r["season_index"])
+            return
+        drop(gid, media_type, item_key, piece, season)
+    except Exception as e:
+        logger.debug("[MEDIUX_FOLLOW] on_history failed for %s: %s", rating_key, e)

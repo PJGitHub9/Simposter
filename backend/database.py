@@ -5192,8 +5192,11 @@ def record_poster_history(
     status: str = 'success',
     error_message: Optional[str] = None,
     server_id: str = 'plex-1',
+    piece: str = 'poster',
 ) -> None:
-    """Record a poster-related action for tracking, including fallback information."""
+    """Record a poster-related action for tracking, including fallback information.
+    `piece` (poster, logo, backdrop, square_art, thumb) says what was sent, so
+    a manual send stops MediUX following only for that piece."""
     from .config import HISTORY_THUMBNAIL_DIR
     from PIL import Image
     from io import BytesIO
@@ -5271,6 +5274,14 @@ def record_poster_history(
                 server_id,
             ),
         )
+
+    # A manual change stops MediUX following for that piece (backend/mediux_follow.py).
+    try:
+        from . import mediux_follow
+        mediux_follow.on_history(rating_key, server_id, action, source, piece,
+                                 title=title, library_id=library_id, status=status)
+    except Exception as e:
+        logger.debug(f"[HISTORY] MediUX follow check failed for {rating_key}: {e}")
 
 
 def get_poster_history(
