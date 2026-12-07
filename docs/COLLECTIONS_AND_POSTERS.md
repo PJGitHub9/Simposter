@@ -44,6 +44,49 @@ A logo drop shadow (Photoshop-style — angle, distance, size, opacity) is also 
 
 ---
 
+## How a poster and logo are picked
+
+Every automatic render (Batch Edit, webhooks, auto-generate, the retry queue, the Poster API) goes through the same steps. The manual editor shows exactly what you pick and never switches to a fallback preset.
+
+![How fallbacks work](images/how-fallbacks-work.png)
+
+The full flow, including where the artwork comes from:
+
+```mermaid
+flowchart TD
+    A{"Imported poster for this title?<br/>(Poster Import)"} -- yes --> L
+    A -- no --> B["1. Collect candidates<br/>sources in your order: TMDb, TVDB, Fanart.tv, MediUX<br/>MediUX sets sorted by your creator ranking"]
+    B --> C{"2. A poster matches the<br/>preset's filter?<br/>(Textless / Text / All)"}
+    C -- yes --> L
+    C -- no --> F{"3. Poster fallback"}
+    F -- Skip --> X(["Nothing sent"])
+    F -- Continue --> F1["Same preset,<br/>first poster of any kind"] --> L
+    F -- Use another preset --> F2["Switch to the fallback preset,<br/>first poster of any kind"] --> L
+    L{"4. Logo found?<br/>(by the preset's logo style)"} -- yes --> S
+    L -- no --> W{"Preset wants a logo,<br/>and step 3 didn't<br/>switch presets?"}
+    W -- no --> S
+    W -- yes --> G{"5. Logo fallback"}
+    G -- Skip --> X
+    G -- Continue --> S
+    G -- Use another preset --> G1["Switch to the fallback preset,<br/>pick the poster again with its filter,<br/>use its logo setting"] --> S
+    S(["6. Render and send"]) -.-> R["Stays in the retry queue if a fallback was used,<br/>a wanted logo was missing, or a better-ranked<br/>MediUX creator could still post a set"]
+```
+
+**Rules worth knowing**
+- Only one fallback hop: a fallback preset's own fallbacks are never followed.
+- The poster fallback comes first. If it already switched presets, a missing logo just renders without one.
+- The logo fallback applies to movies, TV series posters and season posters. A season set to No Logo never triggers it.
+- Overlays on a fallback poster follow the original preset's **Use current overlays on fallback poster** option.
+- MediUX posters always count as having text, so a preset with the Textless filter never picks one.
+- With the All filter, the first source in your order wins: put MediUX first to have it picked over TMDb.
+- The retry queue redoes the title later with the **original** preset, so once a textless poster or a logo appears, it gets the intended look.
+
+**Example: a textless preset with a logo fallback.** A textless poster is found but no logo exists anywhere, so the logo fallback switches to the fallback preset (say, a stock poster with no logo). That poster is sent and the title stays in the retry queue; once a logo appears, the retry renders it with the original preset.
+
+**Example: a stock-poster preset using MediUX creators.** Set its filter to All (MediUX posters have text) and put MediUX first in the source order. Your rank-1 creator's set is picked first; if a lower-ranked creator's poster is sent, the title stays in the retry queue until a better-ranked creator posts a set.
+
+---
+
 ## Overlay Badges
 
 Badges pull live metadata from your media server (resolution, codec, audio channels; edition title on Plex) or TMDb (studio, streaming platform) and render on top of the poster:

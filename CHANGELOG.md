@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.109 (2026-12-07)
+
+### Bug Fixes
+- **Logo fallback for TV series and seasons** (Quirk #257): `select_tv_series_assets()` and `select_tv_season_assets()` (`backend/tmdb_render.py`) now apply `fallbackLogoAction` (template / skip / continue) when no logo is found, the logo mode isn't "none" and the poster step didn't already switch presets, like `select_movie_assets()`. Template: fallback preset's options merged with `merge_fallback_options()` (seasons resolve the fallback preset's season options against its base), poster re-picked with its filter, logo re-picked with its logo mode. Skip returns `skipped_no_logo`. Both TV call sites in `batch.py` pass `logo_fallback_used/template/preset` to `_render_and_save_poster()` (so the title stays in the retry queue); the season loop reports `skip_status`. The Poster API gets it through the shared function.
+
+### Improvements
+- `docs/COLLECTIONS_AND_POSTERS.md`: "How a poster and logo are picked" section with `images/how-fallbacks-work.png` and a Mermaid flowchart.
+
 ## v1.8.108 (2026-12-04)
 
 ### New Features

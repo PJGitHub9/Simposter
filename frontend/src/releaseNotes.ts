@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.109',
+    date: '2026-12-07',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          "TV shows now follow the preset's logo fallback. When a show or season wants a logo and none exists, Simposter switches to the fallback preset (or skips, or carries on) as set, the same as movies. Before, shows were always made with no logo. A season set to No Logo never triggers it.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "New \"How a poster and logo are picked\" section in the Collections & Poster guide, with a diagram of how presets, sources and fallbacks work together.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.108',
     date: '2026-12-04',
     sections: [
