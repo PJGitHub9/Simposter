@@ -525,6 +525,21 @@ const fetchHistory = async () => {
   }
 }
 
+const retryNextRun = ref<string | null>(null)
+
+// What each reason means for the user: what the item is waiting for.
+const getRetryReasonHelp = (reason: string | null): string => {
+  switch (reason) {
+    case 'no_logo': return 'Sent without a logo. Redone once TMDb/Fanart has one.'
+    case 'logo_fallback': return 'Sent with the fallback preset (no logo yet). Redone with this preset once a logo exists.'
+    case 'poster_fallback': return 'No poster matched the preset’s filter, so another was used. Redone once one matches.'
+    case 'no_logo_and_poster_fallback': return 'Missing both a matching poster and a logo. Redone once both exist.'
+    case 'manual_textless_pending': return 'Added by hand: redone once a textless poster exists.'
+    case 'mediux_creator': return 'Redone if a higher-ranked MediUX creator posts a set.'
+    default: return ''
+  }
+}
+
 const fetchRetryQueue = async () => {
   retryLoading.value = true
   try {
@@ -533,6 +548,7 @@ const fetchRetryQueue = async () => {
     const data = await res.json()
     retryItems.value = data.items || []
     retryCount.value = data.pending_count || 0
+    retryNextRun.value = data.next_run || null
   } catch (e: any) {
     console.error('[RETRY_QUEUE] Error:', e)
   } finally {
@@ -1120,7 +1136,10 @@ onMounted(async () => {
             {{ retryCount }} item{{ retryCount !== 1 ? 's' : '' }} pending retry
           </span>
           <span v-else class="retry-pending-count retry-none">No items pending retry</span>
-          <span class="retry-info-hint">Items are retried automatically on your configured interval.</span>
+          <span class="retry-info-hint">
+            <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. Each item is redone with its own preset when the missing artwork appears.</template>
+            <template v-else>Automatic retrying is off (Settings → Automation). Use Retry Now to try an item.</template>
+          </span>
         </div>
         <button @click="fetchRetryQueue" class="btn-refresh" :disabled="retryLoading">
           {{ retryLoading ? 'Loading...' : 'Refresh' }}
@@ -1178,6 +1197,7 @@ onMounted(async () => {
                 <span :class="['reason-badge', getRetryReasonClass(item.reason)]">
                   {{ getRetryReasonLabel(item.reason) }}
                 </span>
+                <div v-if="getRetryReasonHelp(item.reason)" class="retry-reason-help">{{ getRetryReasonHelp(item.reason) }}</div>
                 <div v-if="item.creator_wait" class="creator-wait-note">
                   {{ item.reason === 'mediux_creator' ? 'Now' : 'Also waiting for a better MediUX creator; now' }}:
                   {{ item.sent_creator || item.sent_source || 'none' }}
@@ -2022,6 +2042,13 @@ onMounted(async () => {
 .btn-dismiss:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.retry-reason-help {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #9aa);
+  max-width: 280px;
 }
 
 .reason-badge {

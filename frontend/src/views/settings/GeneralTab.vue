@@ -220,7 +220,7 @@ async function testMediux() {
     const res = await fetch(`${getApiBase()}/api/test-mediux`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ api_key: settingsStore.mediux.value.apiKey }),
+      body: JSON.stringify({}),
     })
     const data = await res.json()
     mdxTest.value = { ok: !!data.ok, message: (data.ok ? '✓ ' : 'Error: ') + (data.message || 'No answer') }
@@ -544,18 +544,17 @@ const timezones = computed(() => {
           <span class="help-text">Optional, but recommended. Provides high-quality clearlogos and artwork — and it's the <strong>only</strong> source of franchise/collection logos, since TMDb doesn't offer any artwork for Collections at all. Without a Fanart key, Collection posters won't be able to auto-find a logo. Get one at <a href="https://fanart.tv/api/" target="_blank">fanart.tv</a></span>
         </label>
 
-        <label>
-          <span class="label-text">MediUX API Key</span>
+        <div class="mdx-block">
+          <span class="label-text">MediUX</span>
           <div class="input-with-button">
-            <input
-              v-model="settingsStore.mediux.value.apiKey"
-              type="password"
-              placeholder="Enter your MediUX API key"
-            />
+            <label class="mdx-toggle">
+              <input v-model="settingsStore.mediux.value.enabled" type="checkbox" />
+              Use MediUX poster sets
+            </label>
             <button
               @click="testMediux"
               class="secondary"
-              :disabled="!settingsStore.mediux.value.apiKey || mdxTesting"
+              :disabled="mdxTesting"
               type="button"
             >
               {{ mdxTesting ? 'Testing...' : 'Test' }}
@@ -564,10 +563,10 @@ const timezones = computed(() => {
           <span v-if="mdxTest" :class="['api-test-result', mdxTest.ok ? 'success' : 'error']">
             {{ mdxTest.message }}
           </span>
-          <span class="help-text">Optional. Adds MediUX poster sets as a poster source; set where it comes in Settings → Advanced → API Priority Order. Create a key in your MediUX account, or use the shared key pinned in MediUX's Discord.</span>
-        </label>
+          <span class="help-text">Optional. Adds MediUX poster sets as a poster source; set where it comes in Settings → Advanced → API Priority Order. No account or key is needed.</span>
+        </div>
 
-        <div v-if="settingsStore.mediux.value.apiKey" class="mdx-ranking">
+        <div v-if="settingsStore.mediux.value.enabled" class="mdx-ranking">
           <span class="label-text">Preferred MediUX creators</span>
           <ol v-if="mdxRanking.length" class="mdx-ranking-list">
             <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
@@ -1175,6 +1174,8 @@ button:disabled {
 }
 
 /* MediUX creator ranking (Quirk #250) */
+.mdx-block { display: flex; flex-direction: column; gap: 6px; }
+.mdx-toggle { display: flex; align-items: center; gap: 8px; flex: 1; }
 .mdx-ranking {
   display: flex;
   flex-direction: column;

@@ -121,7 +121,17 @@ def api_get_retry_queue(include_resolved: bool = Query(default=False)):
     """Return the poster retry queue for UI display."""
     items = db.get_retry_queue(include_resolved=include_resolved)
     count = db.get_retry_queue_count()
-    return {"items": items, "pending_count": count}
+    # When the retry job runs next (None when retrying is off), shown above the table.
+    next_run = None
+    try:
+        from .. import scheduler as sched
+        retry_on = bool(((db.get_ui_settings() or {}).get("automation") or {}).get("retryUntilTemplateMet"))
+        job = sched._scheduler.get_job(sched._retry_job_id) if (retry_on and sched._scheduler) else None
+        if job and job.next_run_time:
+            next_run = job.next_run_time.isoformat()
+    except Exception:
+        pass
+    return {"items": items, "pending_count": count, "next_run": next_run}
 
 
 @router.delete("/retry-queue/{rating_key}")

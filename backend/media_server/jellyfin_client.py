@@ -135,7 +135,9 @@ class JellyfinClient(MediaServerClient):
             "IncludeItemTypes": item_type,
             # Etag = MD5 of the item's DateLastSaved (BaseItem.GetEtag() in
             # Jellyfin's source); it changes whenever the server saves the item.
-            "Fields": "ProviderIds,Path,ProductionYear,DateCreated,Etag,CommunityRating,CriticRating",
+            # ProductionYear, CommunityRating, CriticRating and IndexNumber are always
+            # returned; they aren't Jellyfin ItemFields names, so they aren't asked for.
+            "Fields": "ProviderIds,Path,DateCreated,Etag",
             "CollapseBoxSetItems": "false",
         }
         try:
@@ -232,7 +234,6 @@ class JellyfinClient(MediaServerClient):
             "ParentId": collection_item_id,
             "IncludeItemTypes": "Movie,Series",  # a collection can hold shows too
             "Recursive": "true",
-            "Fields": "ProductionYear",
         }
         try:
             r = requests.get(f"{self.url}/Items", headers=self._headers(), params=params, timeout=15)
@@ -605,7 +606,6 @@ class JellyfinClient(MediaServerClient):
                 "ParentId": series_item_id,
                 "IncludeItemTypes": "Season",
                 "Recursive": "true",
-                "Fields": "IndexNumber",
             }
             r = requests.get(f"{self.url}/Items", headers=self._headers(), params=params, timeout=15)
             r.raise_for_status()
@@ -635,7 +635,6 @@ class JellyfinClient(MediaServerClient):
                 "ParentId": series_item_id,
                 "IncludeItemTypes": "Season",
                 "Recursive": "true",
-                "Fields": "IndexNumber",
             }
             r = requests.get(f"{self.url}/Items", headers=self._headers(), params=params, timeout=15)
             r.raise_for_status()

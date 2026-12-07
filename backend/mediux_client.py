@@ -1,15 +1,25 @@
 # backend/mediux_client.py
 """MediUX (mediux.io community poster sets) client.
 
-One GraphQL request per title, cached 24 h in `mediux_sets`. The key is only
-sent to images.mediux.io, never follows a redirect, and is never logged.
-No key = no request.
+Uses MediUX's public REST API (https://api.mediux.io, docs at
+https://docs.mediux.io/api; the old images.mediux.io GraphQL API is gone).
+Reading public artwork needs no key: plain GET requests with no query string.
+Images are built on https://img.mediux.io from the ids the API returns.
+
+Per title: a lookup by TMDb id, the title's assets and its sets (download
+counts for ranking; for a film also its collection's sets); for a show also the
+show (its season ids) and each
+season's assets. The result is cached 24 h in `mediux_sets`.
+
+MediUX is only used when it's switched on (Settings -> Ratings & Lists,
+`mediux.enabled`) and in the source order.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -21,118 +31,239 @@ from . import database as db
 
 logger = logging.getLogger("simposter")
 
-BASE = "https://images.mediux.io"
-GRAPHQL_URL = BASE + "/graphql"
-ME_URL = BASE + "/users/me"
+API = "https://api.mediux.io"
+IMG = "https://img.mediux.io"
+BASE = IMG  # kept for older callers
 CACHE_SECONDS = 24 * 3600
 _RETRY_WAITS = (2, 5)
 _RETRY_AFTER_CAP = 15
 _TIMEOUT = 20
-
-_FIELDS = "id modified_on language{iso_639_1}"
-_SET_FIELDS = "id set_title user_created{username} date_updated popularity"
-
-_MOVIE_QUERY = (
-    "query($tmdb_id: ID!) { movies_by_id(id: $tmdb_id) { movie_sets { "
-    + _SET_FIELDS + " movie_poster{" + _FIELDS + "} movie_backdrop{" + _FIELDS + "} } } }"
-)
-_SHOW_QUERY = (
-    "query($tmdb_id: ID!) { shows_by_id(id: $tmdb_id) { show_sets { "
-    + _SET_FIELDS + " show_poster{" + _FIELDS + "} show_backdrop{" + _FIELDS + "} "
-    "season_posters{season{season_number} " + _FIELDS + "} } } }"
-)
+_MAX_SEASONS = 60
+# Originals a renderer can read as-is; anything else (e.g. avif) uses MediUX's JPG copy.
+_RENDERABLE = {"png", "jpg", "jpeg", "webp"}
+_ID_RE = re.compile(r"^[A-Za-z0-9-]+$")
+_LOC_RE = re.compile(r"/(movies|shows)/(\d+)/?$")
 
 _locks: Dict[Tuple[str, int], threading.Lock] = {}
 _locks_guard = threading.Lock()
 _session = requests.Session()
 
 
-def get_mediux_key() -> str:
+def is_enabled() -> bool:
     try:
         s = db.get_ui_settings() or {}
-        return str((s.get("mediux") or {}).get("apiKey") or "").strip()
+        return bool((s.get("mediux") or {}).get("enabled"))
     except Exception:
-        return ""
+        return False
 
 
-def _headers(key: str) -> Dict[str, str]:
-    return {
-        "Authorization": "Bearer " + key,
-        "Content-Type": "application/json",
-        "User-Agent": config.api_user_agent(),
-    }
+def get_mediux_key() -> str:
+    """Kept for older callers: a non-empty value means MediUX is switched on."""
+    return "on" if is_enabled() else ""
 
 
-def _stamp(modified_on: Any) -> str:
-    return "".join(c for c in str(modified_on or "")[:19] if c.isdigit())
+def _headers() -> Dict[str, str]:
+    return {"Accept": "application/json", "User-Agent": config.api_user_agent()}
 
 
 def is_mediux_image_url(url: str) -> bool:
-    """True only for https URLs whose host is exactly images.mediux.io."""
+    """True only for https URLs on MediUX's image hosts."""
     from urllib.parse import urlparse
     try:
         u = urlparse(url)
-        return u.scheme == "https" and (u.hostname or "").lower() == "images.mediux.io"
+        return u.scheme == "https" and (u.hostname or "").lower() in ("img.mediux.io", "images.mediux.io")
     except ValueError:
         return False
 
 
 def auth_headers_for(url: str) -> Dict[str, str]:
-    """Bearer header for images.mediux.io hops only (use as safe_get headers_for)."""
-    if not is_mediux_image_url(url):
-        return {}
-    key = get_mediux_key()
-    return {"Authorization": "Bearer " + key} if key else {}
+    """MediUX images are public now; no header is needed."""
+    return {}
 
 
-def asset_url(asset_id: str, modified_on: str, size: Optional[str] = None) -> str:
-    url = "%s/assets/%s?v=%s" % (BASE, asset_id, _stamp(modified_on))
-    return url + "&key=" + size if size else url
+_LEGACY_RE = re.compile(r"^https://images\.mediux\.io/assets/([A-Za-z0-9-]+)")
+_legacy_cache: Dict[str, str] = {}
+
+
+def translate_legacy(url: str) -> str:
+    """An old images.mediux.io asset URL (saved in presets, History, Overlay
+    Refresh records) as its img.mediux.io address; the image ids carried over.
+    The original's type isn't in the old URL, so try PNG, then JPG, then fall
+    back to MediUX's JPG copy. Any other URL is returned unchanged."""
+    m = _LEGACY_RE.match(url or "")
+    if not m:
+        return url
+    iid = m.group(1)
+    if iid in _legacy_cache:
+        return _legacy_cache[iid]
+    found = None
+    for ext in ("png", "jpg", "webp"):
+        cand = "%s/assets/original/%s.%s" % (IMG, iid, ext)
+        try:
+            r = _session.head(cand, headers=_headers(), timeout=_TIMEOUT, allow_redirects=False)
+        except requests.RequestException:
+            break
+        if r.status_code == 200:
+            found = cand
+            break
+    result = found or "%s/assets/jpg/%s.jpg" % (IMG, iid)
+    if found or len(_legacy_cache) < 5000:
+        _legacy_cache[iid] = result
+    return result
+
+
+def image_url(image_id: str, extension: str) -> str:
+    ext = str(extension or "").lower()
+    if ext in _RENDERABLE:
+        return "%s/assets/original/%s.%s" % (IMG, image_id, ext)
+    return "%s/assets/jpg/%s.jpg" % (IMG, image_id)
+
+
+def thumb_url(image_id: str) -> str:
+    return "%s/assets/w300/%s.avif" % (IMG, image_id)
 
 
 def _entry(raw: Any, set_id: str, creator: str) -> Optional[Dict[str, Any]]:
-    if isinstance(raw, list):
-        raw = raw[0] if raw else None
-    if not isinstance(raw, dict) or not raw.get("id"):
+    if not isinstance(raw, dict):
         return None
-    url = asset_url(raw["id"], raw.get("modified_on"))
-    lang = (raw.get("language") or {}).get("iso_639_1") if isinstance(raw.get("language"), dict) else None
-    return {"url": url, "thumb": url + "&key=thumb", "source": "mediux", "has_text": True,
-            "language": lang or None, "mediux_set_id": set_id, "mediux_creator": creator}
+    iid = str(raw.get("id") or "")
+    if not _ID_RE.match(iid):
+        return None
+    lang = raw.get("language")
+    lang = None if not lang or lang == "xx" else str(lang)
+    entry = {"url": image_url(iid, raw.get("extension")), "thumb": thumb_url(iid), "source": "mediux",
+             "has_text": True, "language": lang, "mediux_set_id": set_id, "mediux_creator": creator}
+    for k in ("width", "height"):
+        if isinstance(raw.get(k), int):
+            entry[k] = raw[k]
+    return entry
 
 
-def _normalize(raw_sets: List[Dict[str, Any]], poster_key: str, backdrop_key: str) -> List[Dict[str, Any]]:
-    out = []
-    for s in raw_sets or []:
-        if not isinstance(s, dict):
-            continue
-        sid = str(s.get("id") or "")
-        creator = str((s.get("user_created") or {}).get("username") or "")
-        poster = _entry(s.get(poster_key), sid, creator)
-        if not poster:
-            continue
-        seasons = {}
-        for sp in s.get("season_posters") or []:
-            try:
-                n = int((sp.get("season") or {}).get("season_number"))
-            except (TypeError, ValueError, AttributeError):
-                continue
-            e = _entry(sp, sid, creator)
-            if e:
-                seasons[n] = e
+class _Failed(Exception):
+    pass
+
+
+def _get(path: str, *, follow: bool = False) -> requests.Response:
+    """GET api.mediux.io<path> with 429/503 retries. 404 is returned, other
+    errors raise _Failed. Redirects are never followed (lookups read Location)."""
+    waits = list(_RETRY_WAITS)
+    while True:
         try:
-            pop = float(s.get("popularity") or 0)
-        except (TypeError, ValueError):
-            pop = 0.0
-        out.append({"set_id": sid, "title": str(s.get("set_title") or ""), "creator": creator,
-                    "popularity": pop, "date_updated": str(s.get("date_updated") or ""),
-                    "poster": poster, "backdrop": _entry(s.get(backdrop_key), sid, creator),
-                    "season_posters": seasons})
+            r = _session.get(API + path, headers=_headers(), timeout=_TIMEOUT, allow_redirects=False)
+        except requests.RequestException as e:
+            raise _Failed(config.redact_secrets(str(e)))
+        if r.status_code in (429, 503):
+            if not waits:
+                raise _Failed("MediUX rate limit" if r.status_code == 429 else "MediUX is temporarily unavailable")
+            wait = waits.pop(0)
+            try:
+                wait = min(float(r.headers.get("Retry-After")), _RETRY_AFTER_CAP)
+            except (TypeError, ValueError):
+                pass
+            time.sleep(wait)
+            continue
+        if r.status_code == 404 or (r.status_code in (301, 302, 307, 308) and not follow):
+            return r
+        if r.status_code >= 300:
+            raise _Failed("MediUX returned HTTP %d" % r.status_code)
+        return r
+
+
+def _json(path: str) -> Any:
+    r = _get(path)
+    if r.status_code == 404:
+        return None
+    try:
+        body = r.json()
+    except ValueError:
+        raise _Failed("MediUX returned an unreadable response")
+    return body.get("data") if isinstance(body, dict) else None
+
+
+def _lookup(family: str, tmdb_id: int) -> Optional[int]:
+    """MediUX's id for a TMDb id (a 302 to /{family}/{id}), or None."""
+    r = _get("/%s/tmdb/%d" % (family, tmdb_id))
+    if r.status_code == 404:
+        return None
+    m = _LOC_RE.search(str(r.headers.get("Location") or ""))
+    if not m or m.group(1) != family:
+        raise _Failed("MediUX lookup returned no title")
+    return int(m.group(2))
+
+
+def _set_info(family: str, mid: int) -> Dict[str, Dict[str, Any]]:
+    """{set id: {title, popularity, date_updated}} from /{family}/{id}/sets."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for s in _json("/%s/%d/sets" % (family, mid)) or []:
+        if isinstance(s, dict) and s.get("id") is not None:
+            out[str(s["id"])] = {"title": str(s.get("title") or ""),
+                                 "popularity": float(s.get("downloadCount") or 0),
+                                 "date_updated": str(s.get("updatedAt") or "")}
+    return out
+
+
+def _build_sets(assets: Dict[str, Any], season_assets: Dict[int, List[dict]],
+                info: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Group a title's assets by the set they belong to: one poster and backdrop
+    per set (the first of each), season posters by season number."""
+    sets: Dict[str, Dict[str, Any]] = {}
+
+    def slot(raw: dict) -> Optional[Dict[str, Any]]:
+        sid = str(((raw or {}).get("set") or {}).get("id") or "")
+        if not sid:
+            return None
+        if sid not in sets:
+            creator = str(((raw.get("creator") or {}).get("username")) or "")
+            meta = info.get(sid, {})
+            sets[sid] = {"set_id": sid, "title": meta.get("title", ""), "creator": creator,
+                         "popularity": meta.get("popularity", 0.0),
+                         "date_updated": meta.get("date_updated") or str(raw.get("updatedAt") or ""),
+                         "poster": None, "backdrop": None, "season_posters": {}}
+        return sets[sid]
+
+    for key, field in (("posters", "poster"), ("backdrops", "backdrop")):
+        for raw in (assets or {}).get(key) or []:
+            s = slot(raw)
+            if s is not None and s[field] is None:
+                s[field] = _entry(raw, s["set_id"], s["creator"])
+    for n, raws in season_assets.items():
+        for raw in raws or []:
+            s = slot(raw)
+            if s is not None and n not in s["season_posters"]:
+                e = _entry(raw, s["set_id"], s["creator"])
+                if e:
+                    s["season_posters"][n] = e
+    out = [s for s in sets.values() if s["poster"] or s["backdrop"] or s["season_posters"]]
     out.sort(key=lambda x: x["date_updated"], reverse=True)
     out.sort(key=lambda x: x["popularity"], reverse=True)
     return out
 
 
+def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
+    family = "movies" if media_type == "movie" else "shows"
+    mid = _lookup(family, tmdb_id)
+    if mid is None:
+        return []
+    assets = _json("/%s/%d/assets" % (family, mid)) or {}
+    info = _set_info(family, mid)
+    season_assets: Dict[int, List[dict]] = {}
+    if family == "movies":
+        # A film's posters from its collection's sets: their download counts are
+        # on the collection, so read those too (ranking by popularity).
+        movie = _json("/movies/%d" % mid) or {}
+        cid = (movie.get("collection") or {}).get("id")
+        if isinstance(cid, int):
+            for k, v in _set_info("collections", cid).items():
+                info.setdefault(k, v)
+    if family == "shows":
+        show = _json("/shows/%d" % mid) or {}
+        for season in (show.get("seasons") or [])[:_MAX_SEASONS]:
+            try:
+                n, sid = int(season.get("seasonNumber")), int(season.get("id"))
+            except (TypeError, ValueError, AttributeError):
+                continue
+            season_assets[n] = (_json("/seasons/%d/assets" % sid) or {}).get("posters") or []
+    return _build_sets(assets, season_assets, info)
 
 
 def _read_cache(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]:
@@ -164,47 +295,8 @@ def _write_cache(media_type: str, tmdb_id: int, sets: List[Dict[str, Any]]) -> N
         logger.debug("[MEDIUX] cache write failed: %s", config.redact_secrets(str(e)))
 
 
-class _Failed(Exception):
-    pass
-
-
-def _post(key: str, query: str, tmdb_id: int) -> Dict[str, Any]:
-    """POST with 429 retries. Raises _Failed on any error."""
-    waits = list(_RETRY_WAITS)
-    while True:
-        try:
-            r = _session.post(GRAPHQL_URL, headers=_headers(key), timeout=_TIMEOUT, allow_redirects=False,
-                              json={"query": query, "variables": {"tmdb_id": str(tmdb_id)}})
-        except requests.RequestException as e:
-            raise _Failed(config.redact_secrets(str(e)))
-        if r.status_code == 429:
-            if not waits:
-                raise _Failed("MediUX rate limit")
-            wait = waits.pop(0)
-            try:
-                ra = float(r.headers.get("Retry-After"))
-                wait = min(ra, _RETRY_AFTER_CAP)
-                wait = int(wait) if wait == int(wait) else wait
-            except (TypeError, ValueError):
-                pass
-            time.sleep(wait)
-            continue
-        if r.status_code in (401, 403):
-            raise _Failed("MediUX rejected the key")
-        if r.status_code >= 300:
-            raise _Failed("MediUX returned HTTP %d" % r.status_code)
-        try:
-            body = r.json()
-        except ValueError:
-            raise _Failed("MediUX returned an unreadable response")
-        if not isinstance(body, dict) or (body.get("errors") and not body.get("data")):
-            raise _Failed("MediUX returned an error")
-        return body
-
-
 def _get_sets(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
-    key = get_mediux_key()
-    if not key:
+    if not is_enabled():
         return []
     try:
         tmdb_id = int(tmdb_id)
@@ -219,17 +311,11 @@ def _get_sets(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
         cached = _read_cache(media_type, tmdb_id)
         if cached is not None:
             return cached
-        movie = media_type == "movie"
         try:
-            body = _post(key, _MOVIE_QUERY if movie else _SHOW_QUERY, tmdb_id)
+            sets = _fetch(media_type, tmdb_id)
         except _Failed as e:
             logger.warning("[MEDIUX] %s %s: %s; skipping MediUX for this title", media_type, tmdb_id, e)
             return []
-        data = body.get("data") or {}
-        node = data.get("movies_by_id" if movie else "shows_by_id") or {}
-        raw_sets = node.get("movie_sets" if movie else "show_sets") or []
-        sets = _normalize(raw_sets, "movie_poster" if movie else "show_poster",
-                          "movie_backdrop" if movie else "show_backdrop")
         _write_cache(media_type, tmdb_id, sets)
         return sets
 
@@ -242,21 +328,17 @@ def get_show_sets(tmdb_id: int) -> List[Dict[str, Any]]:
     return _get_sets("show", tmdb_id)
 
 
-def check_key(key: str) -> Tuple[bool, str]:
+def check_connection() -> Tuple[bool, str]:
+    """Settings' Test button: can Simposter read MediUX? (No key involved.)"""
     try:
-        r = _session.get(ME_URL, headers=_headers(key), timeout=_TIMEOUT, allow_redirects=False)
-    except requests.RequestException as e:
-        return False, config.redact_secrets(str(e)) or "Could not reach MediUX"
-    if r.status_code in (401, 403):
-        return False, "MediUX rejected the key"
-    if r.status_code >= 300:
-        return False, "MediUX returned HTTP %d" % r.status_code
-    name = ""
-    try:
-        body = r.json()
-        d = body.get("data", body) if isinstance(body, dict) else {}
-        if isinstance(d, dict):
-            name = str(d.get("username") or d.get("first_name") or "").strip()
-    except ValueError:
-        pass
-    return True, ("Connected as " + name) if name else "Connected"
+        data = _json("/movies/603")
+    except _Failed as e:
+        return False, str(e)
+    if not isinstance(data, dict):
+        return False, "MediUX answered, but not as expected"
+    return True, "Connected to MediUX"
+
+
+def check_key(key: str = "") -> Tuple[bool, str]:
+    """Kept for older callers; MediUX needs no key now."""
+    return check_connection()

@@ -28,7 +28,7 @@ def source_order() -> List[str]:
         name = str(name).strip().lower()
         if name in _KNOWN and name not in order:
             order.append(name)
-    if "mediux" in order and not mediux_client.get_mediux_key():
+    if "mediux" in order and not mediux_client.is_enabled():
         order.remove("mediux")
     return order
 

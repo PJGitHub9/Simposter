@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.110',
+    date: '2026-12-07',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          "MediUX works again. MediUX replaced its old API (every request was failing with HTTP 502), and Simposter now uses the new one. It needs no account or key: Settings → Ratings & Lists has a \"Use MediUX poster sets\" switch instead, already on if you had saved a key. Posters you picked from MediUX earlier keep working.",
+          "MediUX posters that only exist in a film's collection sets (e.g. a Lord of the Rings trilogy set) are now found too. The Two Towers went from no MediUX posters to 18.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "Template Manager's Fallback tab now spells out what the preset will do (e.g. \"No logo → switch to stock-poster\", and that the title stays in the retry queue), and warns about setups that can't work, like a fallback preset that was deleted or a Textless filter with MediUX first in your source order.",
+          "History → Retry Queue explains what each item is waiting for and shows when the next automatic check runs.",
+          "Jellyfin/Emby requests no longer ask for field names Jellyfin doesn't recognise (they're returned anyway), so a stricter future Jellyfin can't break scans.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.109',
     date: '2026-12-07',
     sections: [

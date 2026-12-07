@@ -187,7 +187,9 @@ class MaintainerrSettings(BaseModel):
 
 
 class MediuxSettings(BaseModel):
-    apiKey: str = ""  # MediUX API key (Settings -> Ratings & Lists); only sent to images.mediux.io
+    # MediUX's public API needs no key (v1.8.110); enabled switches the source on.
+    enabled: bool = False
+    apiKey: str = ""  # no longer used; kept so older settings round-trip
     # Stage 2 (Quirk #250): up to 5 creator usernames, best first; titles retry until
     # they get the best-ranked creator available.
     creatorRanking: List[str] = Field(default_factory=list)

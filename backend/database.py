@@ -1778,6 +1778,24 @@ def init_database():
         except Exception as silo_etag_err:
             logger.warning(f"[DB] silo_audio_language_v1 migration failed: {silo_etag_err}")
 
+        # MediUX moved to a public REST API with no key (v1.8.110): MediUX is now
+        # switched on with mediux.enabled, on for installs that had saved a key;
+        # cached results use the old image URLs, so they're dropped once.
+        try:
+            if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'mediux_rest_api_v1'").fetchone():
+                if cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mediux_sets'").fetchone():
+                    cursor.execute("DELETE FROM mediux_sets")
+                had_key = cursor.execute("SELECT value FROM settings WHERE key = 'mediux.apiKey'").fetchone()
+                has_flag = cursor.execute("SELECT 1 FROM settings WHERE key = 'mediux.enabled'").fetchone()
+                if not has_flag:
+                    on = bool(had_key and str(had_key[0] or "").strip().strip('"'))
+                    cursor.execute("INSERT INTO settings (key, value, category) VALUES ('mediux.enabled', ?, 'mediux')",
+                                   ("true" if on else "false",))
+                cursor.execute("INSERT INTO applied_migrations (name) VALUES ('mediux_rest_api_v1')")
+                conn.commit()
+        except Exception as mdx_err:
+            logger.warning(f"[DB] mediux_rest_api_v1 migration failed: {mdx_err}")
+
         # Plex "webhook ignore labels" become Leave alone poster-mode rules on
         # the library's group (created here for an ungrouped Plex library).
         try:

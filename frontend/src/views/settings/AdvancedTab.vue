@@ -121,8 +121,8 @@ const availableAPIs: APISource[] = [
 ]
 
 const settingsStore = useSettingsStore()
-// MediUX is skipped until a key is saved (Settings → General).
-const mediuxNeedsKey = computed(() => !settingsStore.mediux.value.apiKey)
+// MediUX is skipped until it's switched on (Settings → Ratings & Lists).
+const mediuxNeedsKey = computed(() => !settingsStore.mediux.value.enabled)
 
 const startDrag = (api: string) => {
   draggedApi.value = api
@@ -228,7 +228,7 @@ const moveApiDown = (api: string) => {
         >
           <span class="api-index">{{ index + 1 }}</span>
           <span class="api-name">{{ availableAPIs.find(a => a.id === apiId)?.name || apiId }}</span>
-          <span v-if="apiId === 'mediux' && mediuxNeedsKey" class="api-needs-key">needs a key</span>
+          <span v-if="apiId === 'mediux' && mediuxNeedsKey" class="api-needs-key">off</span>
           <div class="api-controls" v-if="!apiOrderLocked">
             <button
               @click="moveApiUp(apiId)"

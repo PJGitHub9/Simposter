@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.8.110 (2026-12-07)
+
+### Bug Fixes
+- **MediUX's new API** (Quirk #258): the old `images.mediux.io/graphql` answered 502 on every request (MediUX moved to a public REST API, `api.mediux.io`, docs at docs.mediux.io/api). `mediux_client.py` rewritten: `GET /{movies|shows}/tmdb/{id}` (302 to the MediUX id), `/{family}/{id}/assets` (posters/backdrops grouped by `set.id`, collection sets included), `/{family}/{id}/sets` and, for a film, its collection's `/collections/{id}/sets` (download counts → `popularity`), `/shows/{id}` + `/seasons/{id}/assets` (season posters). No key, no query strings, 429/503 retried with `Retry-After`. Same output shape for `get_movie_sets()`/`get_show_sets()`. Images on `img.mediux.io/assets/original/{id}.{ext}` (non-png/jpg/webp originals use `/assets/jpg/{id}.jpg`), thumbs `/assets/w300/{id}.avif`. `translate_legacy()` maps old `images.mediux.io/assets/{id}` URLs (ids carried over) in `_download_image()` and the logo/backdrop/overlay-only fetches; `/api/mediux/image` now redirects old links. New `mediux.enabled` setting replaces the key requirement; `mediux_rest_api_v1` turns it on for installs with a saved key and clears `mediux_sets`. The Test button checks the connection.
+
+### Improvements
+- Settings → Ratings & Lists: "Use MediUX poster sets" switch instead of the key field (`mediux.enabled`); API Priority Order says "off" instead of "needs a key". Docs updated.
+- **Fallback summary** in Template Manager's Fallback tab (`PresetEditForm.vue` `fallbackSummary`): one line per poster/logo rule, the retry-queue note, and warnings for a deleted fallback preset or Textless with MediUX first in `apiOrder`.
+- **Retry Queue**: a plain explanation per reason (`getRetryReasonHelp()`), and "Next automatic check" from `GET /api/retry-queue`'s new `next_run` (the `poster_retry_job` time, only when `retryUntilTemplateMet` is on).
+- Jellyfin `Fields`: dropped `ProductionYear`, `CommunityRating`, `CriticRating`, `IndexNumber` (not `ItemFields` names; `DtoService` always returns them).
+
 ## v1.8.109 (2026-12-07)
 
 ### Bug Fixes

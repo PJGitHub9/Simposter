@@ -151,6 +151,8 @@ export type SimklSettings = { clientId: string }
 export type FloppySettings = { url: string; token: string }
 export type MaintainerrSettings = { url: string; apiKey: string }
 export type MediuxSettings = {
+  // MediUX's public API needs no key (v1.8.110); this switches the source on.
+  enabled: boolean
   apiKey: string
   // Creator ranking (Quirk #250): up to 5 usernames, best first.
   creatorRanking: string[]
@@ -344,7 +346,7 @@ const wetrakr = ref<WeTrakrSettings>({ clientId: '' })
 const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
-const mediux = ref<MediuxSettings>({ apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
+const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
@@ -485,6 +487,7 @@ async function doLoadSettings() {
     floppy.value = { url: data.floppy?.url ?? '', token: data.floppy?.token ?? '' }
     maintainerr.value = { url: data.maintainerr?.url ?? '', apiKey: data.maintainerr?.apiKey ?? '' }
     mediux.value = {
+      enabled: !!data.mediux?.enabled,
       apiKey: data.mediux?.apiKey ?? '',
       creatorRanking: Array.isArray(data.mediux?.creatorRanking) ? data.mediux!.creatorRanking!.map(String) : [],
       retryUnranked: !!data.mediux?.retryUnranked,

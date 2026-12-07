@@ -98,7 +98,8 @@ def _download_image(url: str) -> Image.Image:
     for attempt in range(max_retries):
         try:
             # Increase timeout from 20s to 60s for slow connections
-            resp = safe_get(url, timeout=60, headers=EXTERNAL_IMAGE_FETCH_HEADERS,
+            from . import mediux_client
+            resp = safe_get(mediux_client.translate_legacy(url), timeout=60, headers=EXTERNAL_IMAGE_FETCH_HEADERS,
                             headers_for=_mediux_auth_headers)
             resp.raise_for_status()
             break

@@ -11,6 +11,7 @@ import { useNotification } from '@/composables/useNotification'
 import { FIELD_GROUPS, changedFieldPayload, fieldsFor, fromDisplay, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
 import { presetOverlayLists, type OverlayLists, type PresetOverlayLists } from '@/services/presetOverlayLists'
 import PresetOverlayList from './PresetOverlayList.vue'
+import { useSettingsStore } from '@/stores/settings'
 
 type PresetLike = { id: string; name?: string; options: Record<string, any>; season_options?: Record<string, any> | null }
 
@@ -115,6 +116,52 @@ const sections = computed(() => {
 // A fallback preset is always one of this template's own presets (other than this one).
 const fallbackPresetChoices = computed(() =>
   (props.allPresets?.[props.templateId]?.presets || []).filter(p => p.id !== props.preset.id))
+
+// Plain-English summary of the fallback rules (Fallback tab), plus warnings
+// for setups that can't work. Mirrors backend/tmdb_render.py's selection order.
+const settingsStore = useSettingsStore()
+const fallbackSummary = computed(() => {
+  const val = (k: string) => String(seriesValues.value[k] ?? '')
+  const name = (id: string) => {
+    const p = (props.allPresets?.[props.templateId]?.presets || []).find(x => x.id === id)
+    return p ? `"${p.name || p.id}"` : null
+  }
+  const self = `"${props.preset.name || props.preset.id}"`
+  const action = (act: string, presetId: string, cont: string) =>
+    act === 'skip' ? 'skip the title (nothing is sent)'
+      : act === 'template' ? `switch to ${presetId ? (name(presetId) ?? `"${presetId}"`) : 'the first preset'}`
+      : cont
+  const lines: string[] = []
+  const warnings: string[] = []
+  const filter = val('poster_filter') || 'all'
+  const pAct = val('fallbackPosterAction') || 'continue'
+  const lAct = val('fallbackLogoAction') || 'continue'
+  const wantsLogo = (val('logo_mode') || 'original') !== 'none'
+  if (filter === 'all') {
+    lines.push('Poster: the first poster in your source order is used, so the poster fallback never applies.')
+  } else {
+    const kind = filter === 'textless' ? 'textless' : 'with-text'
+    lines.push(`No ${kind} poster → ${action(pAct, val('fallbackPosterPreset'), 'use the first available poster')}.`)
+  }
+  if (!wantsLogo) {
+    lines.push('Logo: this preset uses no logo, so the logo fallback never applies.')
+  } else {
+    lines.push(`No logo → ${action(lAct, val('fallbackLogoPreset'), 'make the poster without a logo')}.`)
+    if (filter !== 'all' && pAct === 'template' && lAct !== 'continue')
+      lines.push('If the poster fallback already switched presets, a missing logo just renders without one.')
+  }
+  if ((filter !== 'all' && pAct !== 'skip') || (wantsLogo && lAct !== 'skip'))
+    lines.push(`Titles that used a fallback stay in the retry queue and are redone with ${self} once the missing artwork appears.`)
+  for (const [act, key, what] of [[pAct, 'fallbackPosterPreset', 'poster'], [lAct, 'fallbackLogoPreset', 'logo']] as const) {
+    const id = val(key)
+    if (act === 'template' && id && !name(id)) warnings.push(`The ${what} fallback preset "${id}" no longer exists, so that fallback does nothing.`)
+  }
+  const order = (settingsStore.apiOrder.value || []).map(String)
+  const mediuxOn = !!settingsStore.mediux.value?.enabled
+  if (filter === 'textless' && mediuxOn && order[0] === 'mediux')
+    warnings.push('MediUX is first in your source order, but MediUX posters always have text, so with "Textless only" they are never picked.')
+  return { lines, warnings }
+})
 
 // Overlay configs and fonts for the dropdowns (fetched once per page load).
 const overlayConfigs = ref<{ id: string; name: string }[]>([])
@@ -262,9 +309,18 @@ defineExpose({ dirty })
       @override="overrideSeason"
     />
 
-    <p v-else-if="group === 'fallback'" class="pef-note">
-      What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.
-    </p>
+    <template v-else-if="group === 'fallback'">
+      <p class="pef-note">
+        What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.
+      </p>
+      <div class="pef-fallback-summary">
+        <strong>What happens with these settings</strong>
+        <ul>
+          <li v-for="(l, i) in fallbackSummary.lines" :key="i">{{ l }}</li>
+        </ul>
+        <p v-for="(w, i) in fallbackSummary.warnings" :key="'w' + i" class="pef-fallback-warn">⚠ {{ w }}</p>
+      </div>
+    </template>
     <div v-if="group !== 'overlays'" class="pef-sections">
       <section v-for="sec in sections" :key="sec.title" class="pef-section">
         <h5 v-if="sec.title" class="pef-section-title">{{ sec.title }}</h5>
@@ -327,6 +383,9 @@ defineExpose({ dirty })
 .pef-switch, .pef-groups { display: flex; flex-wrap: wrap; gap: 4px; }
 .pef-switch button, .pef-groups button { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa); cursor: pointer; }
 .pef-switch button.active, .pef-groups button.active { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.08); }
+.pef-fallback-summary { padding: 10px 12px; border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 10px; background: rgba(61, 214, 183, 0.05); font-size: 0.82rem; }
+.pef-fallback-summary ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.pef-fallback-warn { margin: 8px 0 0; color: #f0b429; }
 .pef-note { margin: 0; font-size: 0.78rem; color: var(--text-secondary, #9aa); }
 .pef-sections { display: flex; flex-direction: column; gap: 14px; }
 .pef-section { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.015); }
