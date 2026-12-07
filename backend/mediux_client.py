@@ -147,7 +147,7 @@ def _entry(raw: Any, set_id: str, creator: str) -> Optional[Dict[str, Any]]:
         return None
     lang = raw.get("language")
     lang = None if not lang or lang == "xx" else str(lang)
-    entry = {"url": image_url(iid, raw.get("extension")), "thumb": thumb_url(iid), "source": "mediux",
+    entry = {"url": image_url(iid, raw.get("extension")), "thumb": thumb_url(iid), "image_id": iid, "source": "mediux",
              "has_text": True, "language": lang, "mediux_set_id": set_id, "mediux_creator": creator}
     for k in ("width", "height"):
         if isinstance(raw.get(k), int):
@@ -302,6 +302,16 @@ def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
     return _build_sets(assets, season_assets, info)
 
 
+def _entries_have_ids(sets: List[Dict[str, Any]]) -> bool:
+    """False if any cached entry predates "image_id" (following needs it)."""
+    for x in sets:
+        entries = [x.get(k) for k in ("poster", "backdrop", "logo", "square_art", "thumb")]
+        entries += list((x.get("season_posters") or {}).values())
+        if any(isinstance(e, dict) and "image_id" not in e for e in entries):
+            return False
+    return True
+
+
 def _read_cache(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]:
     try:
         with db.get_db() as conn:
@@ -313,6 +323,8 @@ def _read_cache(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]
             sets = json.loads(row[0])
             if sets and any("logo" not in x for x in sets):
                 return None  # cached before logos/square art/thumbs were kept
+            if sets and not _entries_have_ids(sets):
+                return None  # cached before entries carried their image id
             # JSON turns int season keys into strings
             for s in sets:
                 s["season_posters"] = {int(k): v for k, v in (s.get("season_posters") or {}).items()}
