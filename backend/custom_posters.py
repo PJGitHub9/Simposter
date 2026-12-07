@@ -550,7 +550,7 @@ def _encode(data: bytes, server_id: str) -> Tuple[bytes, str]:
 
 
 def _upload_as_is(copy: Dict[str, Any], is_tv: bool, season_index: Optional[int], data: bytes,
-                  title: str, year: Any, is_collection: bool = False) -> None:
+                  title: str, year: Any, is_collection: bool = False, source: str = SOURCE) -> None:
     from . import media_server
     from .api.media_server_send import (_cache_poster_after_upload, _upload_poster_and_verify,
                                         upload_with_stale_retry)
@@ -574,7 +574,7 @@ def _upload_as_is(copy: Dict[str, Any], is_tv: bool, season_index: Optional[int]
         rating_key=str(item_id), library_id=copy.get("library_id"), title=display, year=year,
         template_id=None, preset_id=None,
         action="sent_to_plex" if sid == "plex-1" else "sent_to_media_server",
-        source=SOURCE, poster_data=payload, server_id=sid)
+        source=source, poster_data=payload, server_id=sid)
 
 
 def _season_keys(copy: Dict[str, Any]) -> Dict[int, str]:
