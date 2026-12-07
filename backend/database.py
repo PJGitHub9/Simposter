@@ -1156,6 +1156,11 @@ def init_database():
         from . import batch_runs as _batch_runs
         _batch_runs.init_table(cursor)
 
+        # MediUX following (backend/mediux_follow.py, Simposter v2). Rows are
+        # group-wide, so purge_server_cache() leaves them alone.
+        from . import mediux_follow as _mediux_follow
+        _mediux_follow.init_table(cursor)
+
         # Tracks the last time each TMDb ID was confirmed present in the Plex library,
         # independent of Plex's own rating_key (which changes on a Radarr/Sonarr re-grab
         # or similar). Upserted on every scan for every currently-present item with a
