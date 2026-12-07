@@ -10,6 +10,32 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.111',
+    date: '2026-12-07',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "SVG logos work now. TMDb and MediUX serve many logos as SVG files, which Simposter used to hide everywhere; they're now listed, picked automatically, drawn on posters and sent to your media servers (converted to PNG).",
+          "MediUX logos are now offered wherever logos are picked (editors, Logos page). Square Art and Thumb Art also list ready-made MediUX square art and thumbs, sent exactly as made.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "Opening a poster in the editor is faster: the artwork lists, labels, current poster and logo, and presets now load at the same time instead of one after another, and the TMDb, Fanart, TVDB and MediUX lookups run side by side (a movie's artwork list went from about 1.5 s to 0.4 s).",
+        ]
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          "Settings → Advanced: API Priority Order now shows the order you saved. It always showed the default after a reload, and saving any other setting put the default back.",
+          "When MediUX is having trouble, the poster list no longer waits on it (it could take over a minute to show any posters). Simposter skips MediUX for that title for a few minutes, or for everything if several titles fail in a row.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.110',
     date: '2026-12-07',
     sections: [

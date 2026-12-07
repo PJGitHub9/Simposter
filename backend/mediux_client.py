@@ -35,12 +35,25 @@ API = "https://api.mediux.io"
 IMG = "https://img.mediux.io"
 BASE = IMG  # kept for older callers
 CACHE_SECONDS = 24 * 3600
-_RETRY_WAITS = (2, 5)
-_RETRY_AFTER_CAP = 15
-_TIMEOUT = 20
+# One short retry: these requests sit in front of the editor's poster list, so a
+# struggling MediUX must not hold it up (a missed result is just retried later).
+_RETRY_WAITS = (1,)
+_RETRY_AFTER_CAP = 3
+_TIMEOUT = 10
+# A title whose MediUX requests failed (5xx, rate limit, unreachable) is skipped
+# for _TITLE_RETRY_SECONDS. When _PAUSE_AFTER different titles fail in a row,
+# MediUX is skipped for every title for _PAUSE_SECONDS. MediUX's edge cache can
+# still answer for popular titles while its API is down, so one failure alone
+# doesn't pause everything; any success resets the count.
+_TITLE_RETRY_SECONDS = 600
+_PAUSE_AFTER = 3
+_PAUSE_SECONDS = 300
+_paused_until = 0.0
+_pause_reason = ""
+_failed_titles: Dict[Tuple[str, int], float] = {}
+_fail_streak = 0
 _MAX_SEASONS = 60
-# Originals a renderer can read as-is; anything else (e.g. avif) uses MediUX's JPG copy.
-_RENDERABLE = {"png", "jpg", "jpeg", "webp"}
+_WORKERS = 6  # parallel requests per title
 _ID_RE = re.compile(r"^[A-Za-z0-9-]+$")
 _LOC_RE = re.compile(r"/(movies|shows)/(\d+)/?$")
 
@@ -113,10 +126,13 @@ def translate_legacy(url: str) -> str:
 
 
 def image_url(image_id: str, extension: str) -> str:
+    """The original file. Every type MediUX uses (png, jpg, webp, avif, svg) is
+    readable by the renderer (Pillow 12+ reads AVIF; SVG goes through cairosvg);
+    MediUX's JPG copy isn't used, since logos and SVGs have none."""
     ext = str(extension or "").lower()
-    if ext in _RENDERABLE:
-        return "%s/assets/original/%s.%s" % (IMG, image_id, ext)
-    return "%s/assets/jpg/%s.jpg" % (IMG, image_id)
+    if not re.match(r"^[a-z0-9]{2,5}$", ext):
+        return "%s/assets/jpg/%s.jpg" % (IMG, image_id)
+    return "%s/assets/original/%s.%s" % (IMG, image_id, ext)
 
 
 def thumb_url(image_id: str) -> str:
@@ -152,9 +168,12 @@ def _get(path: str, *, follow: bool = False) -> requests.Response:
             r = _session.get(API + path, headers=_headers(), timeout=_TIMEOUT, allow_redirects=False)
         except requests.RequestException as e:
             raise _Failed(config.redact_secrets(str(e)))
-        if r.status_code in (429, 503):
+        if r.status_code == 503:
+            # MediUX's API is down (its Retry-After is ~30 s): don't wait for it.
+            raise _Failed("MediUX is temporarily unavailable")
+        if r.status_code == 429:
             if not waits:
-                raise _Failed("MediUX rate limit" if r.status_code == 429 else "MediUX is temporarily unavailable")
+                raise _Failed("MediUX rate limit")
             wait = waits.pop(0)
             try:
                 wait = min(float(r.headers.get("Retry-After")), _RETRY_AFTER_CAP)
@@ -211,17 +230,23 @@ def _build_sets(assets: Dict[str, Any], season_assets: Dict[int, List[dict]],
     def slot(raw: dict) -> Optional[Dict[str, Any]]:
         sid = str(((raw or {}).get("set") or {}).get("id") or "")
         if not sid:
-            return None
+            # Uploaded on its own, not in a set (common for logos): its own entry.
+            iid = str((raw or {}).get("id") or "")
+            if not iid:
+                return None
+            sid = "asset-" + iid
         if sid not in sets:
             creator = str(((raw.get("creator") or {}).get("username")) or "")
             meta = info.get(sid, {})
             sets[sid] = {"set_id": sid, "title": meta.get("title", ""), "creator": creator,
                          "popularity": meta.get("popularity", 0.0),
                          "date_updated": meta.get("date_updated") or str(raw.get("updatedAt") or ""),
-                         "poster": None, "backdrop": None, "season_posters": {}}
+                         "poster": None, "backdrop": None, "logo": None, "square_art": None,
+                         "thumb": None, "season_posters": {}}
         return sets[sid]
 
-    for key, field in (("posters", "poster"), ("backdrops", "backdrop")):
+    for key, field in (("posters", "poster"), ("backdrops", "backdrop"), ("logos", "logo"),
+                       ("squareArts", "square_art"), ("thumbs", "thumb")):
         for raw in (assets or {}).get(key) or []:
             s = slot(raw)
             if s is not None and s[field] is None:
@@ -233,36 +258,47 @@ def _build_sets(assets: Dict[str, Any], season_assets: Dict[int, List[dict]],
                 e = _entry(raw, s["set_id"], s["creator"])
                 if e:
                     s["season_posters"][n] = e
-    out = [s for s in sets.values() if s["poster"] or s["backdrop"] or s["season_posters"]]
+    out = [s for s in sets.values()
+           if s["poster"] or s["backdrop"] or s["logo"] or s["square_art"] or s["thumb"] or s["season_posters"]]
     out.sort(key=lambda x: x["date_updated"], reverse=True)
     out.sort(key=lambda x: x["popularity"], reverse=True)
     return out
 
 
 def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
+    """After the lookup, the title's assets, its sets and its details are
+    fetched at the same time, then (shows) every season's posters at the same
+    time, at most _WORKERS requests at once. A failed request fails the title."""
+    from concurrent.futures import ThreadPoolExecutor
     family = "movies" if media_type == "movie" else "shows"
     mid = _lookup(family, tmdb_id)
     if mid is None:
         return []
-    assets = _json("/%s/%d/assets" % (family, mid)) or {}
-    info = _set_info(family, mid)
-    season_assets: Dict[int, List[dict]] = {}
-    if family == "movies":
-        # A film's posters from its collection's sets: their download counts are
-        # on the collection, so read those too (ranking by popularity).
-        movie = _json("/movies/%d" % mid) or {}
-        cid = (movie.get("collection") or {}).get("id")
-        if isinstance(cid, int):
-            for k, v in _set_info("collections", cid).items():
-                info.setdefault(k, v)
-    if family == "shows":
-        show = _json("/shows/%d" % mid) or {}
-        for season in (show.get("seasons") or [])[:_MAX_SEASONS]:
-            try:
-                n, sid = int(season.get("seasonNumber")), int(season.get("id"))
-            except (TypeError, ValueError, AttributeError):
-                continue
-            season_assets[n] = (_json("/seasons/%d/assets" % sid) or {}).get("posters") or []
+    with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
+        f_assets = pool.submit(_json, "/%s/%d/assets" % (family, mid))
+        f_info = pool.submit(_set_info, family, mid)
+        f_detail = pool.submit(_json, "/%s/%d" % (family, mid))
+        assets = f_assets.result() or {}
+        info = f_info.result()
+        detail = f_detail.result() or {}
+        season_assets: Dict[int, List[dict]] = {}
+        if family == "movies":
+            # A film's posters from its collection's sets: their download counts
+            # are on the collection, so read those too (ranking by popularity).
+            cid = (detail.get("collection") or {}).get("id")
+            if isinstance(cid, int):
+                for k, v in _set_info("collections", cid).items():
+                    info.setdefault(k, v)
+        else:
+            jobs = {}
+            for season in (detail.get("seasons") or [])[:_MAX_SEASONS]:
+                try:
+                    n, sid = int(season.get("seasonNumber")), int(season.get("id"))
+                except (TypeError, ValueError, AttributeError):
+                    continue
+                jobs[n] = pool.submit(_json, "/seasons/%d/assets" % sid)
+            for n, f in jobs.items():
+                season_assets[n] = (f.result() or {}).get("posters") or []
     return _build_sets(assets, season_assets, info)
 
 
@@ -275,6 +311,8 @@ def _read_cache(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]
                                (media_type, tmdb_id)).fetchone()
         if row and time.time() - float(row[1]) < CACHE_SECONDS:
             sets = json.loads(row[0])
+            if sets and any("logo" not in x for x in sets):
+                return None  # cached before logos/square art/thumbs were kept
             # JSON turns int season keys into strings
             for s in sets:
                 s["season_posters"] = {int(k): v for k, v in (s.get("season_posters") or {}).items()}
@@ -295,6 +333,29 @@ def _write_cache(media_type: str, tmdb_id: int, sets: List[Dict[str, Any]]) -> N
         logger.debug("[MEDIUX] cache write failed: %s", config.redact_secrets(str(e)))
 
 
+def _record_failure(key: Tuple[str, int], reason: str) -> bool:
+    """Remember a failed title; True when this pauses MediUX for every title."""
+    global _paused_until, _pause_reason, _fail_streak
+    now = time.time()
+    _failed_titles[key] = now
+    if len(_failed_titles) > 2000:
+        for k in [k for k, t in _failed_titles.items() if now - t > _TITLE_RETRY_SECONDS]:
+            _failed_titles.pop(k, None)
+    _fail_streak += 1
+    if _fail_streak >= _PAUSE_AFTER:
+        _paused_until = now + _PAUSE_SECONDS
+        _pause_reason = reason
+        _fail_streak = 0
+        return True
+    return False
+
+
+def _record_success(key: Tuple[str, int]) -> None:
+    global _fail_streak
+    _fail_streak = 0
+    _failed_titles.pop(key, None)
+
+
 def _get_sets(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
     if not is_enabled():
         return []
@@ -311,11 +372,25 @@ def _get_sets(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
         cached = _read_cache(media_type, tmdb_id)
         if cached is not None:
             return cached
+        key = (media_type, tmdb_id)
+        now = time.time()
+        if now < _paused_until:
+            logger.debug("[MEDIUX] %s %s: skipped, MediUX keeps failing (%s)", media_type, tmdb_id, _pause_reason)
+            return []
+        if now - _failed_titles.get(key, 0) < _TITLE_RETRY_SECONDS:
+            logger.debug("[MEDIUX] %s %s: skipped, it failed a few minutes ago", media_type, tmdb_id)
+            return []
         try:
             sets = _fetch(media_type, tmdb_id)
         except _Failed as e:
-            logger.warning("[MEDIUX] %s %s: %s; skipping MediUX for this title", media_type, tmdb_id, e)
+            if _record_failure(key, str(e)):
+                logger.warning("[MEDIUX] %s %s: %s; several titles failed in a row, skipping MediUX for %d minutes",
+                               media_type, tmdb_id, e, _PAUSE_SECONDS // 60)
+            else:
+                logger.warning("[MEDIUX] %s %s: %s; trying this title again in %d minutes",
+                               media_type, tmdb_id, e, _TITLE_RETRY_SECONDS // 60)
             return []
+        _record_success(key)
         _write_cache(media_type, tmdb_id, sets)
         return sets
 
@@ -336,6 +411,10 @@ def check_connection() -> Tuple[bool, str]:
         return False, str(e)
     if not isinstance(data, dict):
         return False, "MediUX answered, but not as expected"
+    global _paused_until, _fail_streak
+    _paused_until = 0.0
+    _fail_streak = 0
+    _failed_titles.clear()
     return True, "Connected to MediUX"
 
 

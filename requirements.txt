@@ -8,6 +8,7 @@ pillow==13.0.0; python_version >= "3.11"
 pillow==12.3.0; python_version < "3.11"
 numpy==2.5.5
 cairosvg==2.9.1
+resvg-py==0.5.0
 apscheduler==3.11.3
 apprise==2.2.0
 PyYAML==6.0.4

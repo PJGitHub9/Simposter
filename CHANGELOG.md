@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.8.111 (2026-12-07)
+
+### New Features
+- **SVG logos** (Quirk #259): new `backend/svg_render.py` renders SVG with `resvg-py` (MIT, prebuilt wheels with resvg compiled in; no system library, unlike cairosvg's libcairo). External references (`href`/`xlink:href`, CSS `url()` other than `#id`/`data:`) are blanked and `<!ENTITY` refused before rendering; long side 2000 px, 10 MB/64 MP caps. Used first in `rendering._download_image()` (older cairosvg/resvg-binary/Inkscape fallbacks kept), in `normalize_logo_for_plex()` (uploads to every server), and in `analyze_logo_color()`; `pick_logo()` only drops SVGs when resvg-py is missing. The six front-end SVG filters are gone. `requirements.txt`: `resvg-py==0.5.0`.
+- **More MediUX art** (Quirk #258): the client keeps each set's logo, square art and thumb (assets `logos`/`squareArts`/`thumbs`; images not in a set get their own `asset-{id}` entry, as MediUX logos usually are). `poster_sources.mediux_art()` ranks them like posters; the three image endpoints add MediUX logos to `logos` (at MediUX's place in the order) and return `mediux_square_art`/`mediux_thumbs`. Square Art and Thumb Art show a "Ready-made from MediUX" grid; a pick is previewed and sent as-is by URL (`art_url` / `image_url`), Save to Disk is off for it. MediUX originals are always used (AVIF and SVG included).
+
+### Improvements
+- **Faster editor open** (I/O only, nothing about rendering changes, Quirk #17): `EditorPane.vue` runs `fetchTmdbAssets()`, `fetchLabels()`, `fetchExistingPoster()`, `fetchExistingLogo()` and `presetService.load()` with `Promise.all` before applying the preset (they were awaited one after another); `TvShowEditorPane.vue` does the same after `fetchSeasons()`, with `fetchTmdbAssets()` → `fetchImagesForCurrentSeason()` kept in order. `/tmdb/{id}/images` starts TMDb images, Fanart, external ids and `mediux_art()` together once details are in; `/tmdb/tv/{id}/images` (series) starts TMDb images, external ids and MediUX together, then TVDB and Fanart together. `mediux_client._fetch()` requests assets, sets and details in parallel, then every season's assets (6 at a time). Interstellar's image list: 1.51 s → 0.40 s cold.
+
+### Bug Fixes
+- **API Priority Order never loaded** (`SettingsView.vue`): the page's local `apiOrder` started as the default and was never filled from the store, so the saved order showed as the default after a reload and the next save on any tab wrote the default back. `loadLocalSettings()` now copies it in.
+- **MediUX outages blocked the poster list**: a 503 now fails at once (429 gets one retry, ≤3 s, timeout 10 s); a failed title is skipped for 10 minutes; 3 failing titles in a row pause MediUX for 5 minutes (a success or a passing Test resets it). Found when the editor took 85 s to list posters while MediUX's API was down.
+
 ## v1.8.110 (2026-12-07)
 
 ### Bug Fixes

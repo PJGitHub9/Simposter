@@ -19,7 +19,7 @@ type SquareArtItem = {
 }
 
 type PresetRecord = { id: string; name?: string; options?: PresetOptions }
-type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean }
+type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean; mediux_creator?: string }
 
 const props = defineProps<{ item: SquareArtItem }>()
 const emit = defineEmits<{ close: []; updated: [squareArtUrl: string | null] }>()
@@ -143,6 +143,10 @@ watch(selectedPreset, () => {
 // ---------------------------------------------------------------------------
 const resolvedTmdbId = ref<number | null>(props.item.tmdb_id ?? null)
 const availablePosters = ref<ImageSource[]>([])
+// Finished square art from MediUX, sent as-is (never used as a background: it
+// already has its own logo/title, Quirk #43).
+const readyMade = ref<ImageSource[]>([])
+const readyUrl = ref<string | null>(null)
 const availableLogos = ref<ImageSource[]>([])
 const selectedPosterUrl = ref<string | null>(null)
 const selectedLogoUrl = ref<string | null>(null)
@@ -203,10 +207,8 @@ async function loadCandidates() {
     }
     const data = await res.json()
     availablePosters.value = data.posters || []
-    availableLogos.value = (data.logos || []).filter((l: ImageSource) => {
-      const url = (l.url || '').toLowerCase()
-      return !url.endsWith('.svg') && !url.includes('.svg?')
-    })
+    readyMade.value = data.mediux_square_art || []
+    availableLogos.value = (data.logos || [])
 
     if (!availablePosters.value.length) {
       candidatesError.value = 'No posters found on TMDb/Fanart for this title.'
@@ -229,6 +231,10 @@ async function loadCandidates() {
 
 function selectPoster(url: string) {
   selectedPosterUrl.value = url
+  readyUrl.value = null
+}
+function selectReady(url: string) {
+  readyUrl.value = readyUrl.value === url ? null : url
 }
 function selectLogo(url: string | null) {
   selectedLogoUrl.value = url
@@ -308,7 +314,7 @@ async function doSendToPlex() {
   // background/art (confirmed against python-plexapi's SquareArtMixin source),
   // so this can't overwrite either of those -- unlike the earlier assumption
   // that sending square art meant reusing one of the two existing slots.
-  if (!lastPreview.value) {
+  if (!lastPreview.value && !readyUrl.value) {
     saveError.value = 'Render a preview first.'
     return
   }
@@ -321,7 +327,7 @@ async function doSendToPlex() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         rating_key: props.item.key,
-        art_data: lastPreview.value,
+        ...(readyUrl.value ? { art_url: readyUrl.value } : { art_data: lastPreview.value }),
         is_tv: isTv.value,
         is_collection: false,
         library_id: props.item.library_id != null ? String(props.item.library_id) : null,
@@ -438,7 +444,8 @@ onMounted(async () => {
           <div class="main-row">
             <div class="preview-column">
               <div class="preview-area">
-                <img v-if="lastPreview" :src="lastPreview" alt="Square art preview" class="preview-img" />
+                <img v-if="readyUrl" :src="readyUrl" alt="MediUX square art" class="preview-img" />
+                <img v-else-if="lastPreview" :src="lastPreview" alt="Square art preview" class="preview-img" />
                 <div v-else-if="previewLoading" class="preview-loading">Rendering…</div>
                 <div v-else class="preview-empty">Pick a poster to preview</div>
                 <div v-if="previewLoading && lastPreview" class="preview-loading-overlay">Rendering…</div>
@@ -453,6 +460,24 @@ onMounted(async () => {
             </div>
 
             <div class="picker-column">
+              <div v-if="readyMade.length" class="section">
+                <div class="section-label">
+                  <span>Ready-made from MediUX ({{ readyMade.length }})</span>
+                </div>
+                <div class="poster-grid ready-grid">
+                  <div
+                    v-for="r in readyMade"
+                    :key="r.url"
+                    class="poster-thumb"
+                    :class="{ active: readyUrl === r.url }"
+                    :title="r.mediux_creator ? `By ${r.mediux_creator} on MediUX` : 'MediUX'"
+                    @click="selectReady(r.url)"
+                  >
+                    <img :src="thumbSrc(r)" alt="MediUX square art" @error="onThumbError(r)" />
+                  </div>
+                </div>
+                <div class="section-note">Sent exactly as made. Pick a poster below to make your own instead.</div>
+              </div>
               <div class="section">
                 <div class="section-label">
                   <span>Poster ({{ filteredPosters.length }})</span>
@@ -512,7 +537,7 @@ onMounted(async () => {
 
       <div class="modal-footer">
         <button class="btn-cancel" @click="emit('close')" :disabled="saving || sendingToPlex">Close</button>
-        <button class="btn-cancel" :disabled="!canRender || saving" @click="doSaveToDisk">
+        <button class="btn-cancel" :disabled="!canRender || saving || !!readyUrl" @click="doSaveToDisk">
           <svg v-if="saving" class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M21 12a9 9 0 11-6.219-8.56"/>
           </svg>
@@ -520,7 +545,7 @@ onMounted(async () => {
         </button>
         <button
           class="btn-send"
-          :disabled="!lastPreview || sendingToPlex || isNonPlexItem"
+          :disabled="(!lastPreview && !readyUrl) || sendingToPlex || isNonPlexItem"
           :title="isNonPlexItem ? 'This item is from a non-Plex server -- sending directly to it is not supported yet' : undefined"
           @click="doSendToPlex"
         >

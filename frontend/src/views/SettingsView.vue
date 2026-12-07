@@ -264,6 +264,10 @@ const loadLocalSettings = async () => {
   watchersEnabled.value = false
 
   localTheme.value = settings.theme.value
+  // The saved source order (it was never loaded here, so the page always showed
+  // the default and the next save wrote the default back).
+  apiOrder.value = Array.isArray(settings.apiOrder.value) && settings.apiOrder.value.length
+    ? [...settings.apiOrder.value] : ['tmdb', 'tvdb', 'fanart', 'mediux']
   localPosterDensity.value = settings.posterDensity.value
   localDeduplicateMovies.value = settings.deduplicateMovies.value
   localDefaultSort.value = settings.defaultSort.value || 'added-desc'

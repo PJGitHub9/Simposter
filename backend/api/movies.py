@@ -1326,15 +1326,27 @@ def api_tmdb_images(tmdb_id: int):
     tmdb_id = validate_tmdb_id(tmdb_id)
     try:
         details = get_movie_details(tmdb_id)
-        tmdb_imgs = get_images_for_movie(tmdb_id, details.get("original_language"))
-        fanart_imgs = get_fanart_images(tmdb_id)
+        # The lookups below don't depend on each other: start them together
+        # (TMDb images, Fanart, external ids and MediUX), so opening a title
+        # waits for the slowest one rather than all of them in turn.
+        from concurrent.futures import ThreadPoolExecutor
+        from .. import poster_sources
+        language_pref = db.get_setting("pref.language") or "en"
+        _pool = ThreadPoolExecutor(max_workers=4)
+        f_tmdb = _pool.submit(get_images_for_movie, tmdb_id, details.get("original_language"))
+        f_fanart = _pool.submit(get_fanart_images, tmdb_id)
+        f_ext = _pool.submit(get_movie_external_ids, tmdb_id)
+        f_mdx = _pool.submit(poster_sources.mediux_art, "movie", tmdb_id, details, language_pref=language_pref)
+        _pool.shutdown(wait=False)
+        tmdb_imgs = f_tmdb.result()
+        fanart_imgs = f_fanart.result()
         tvdb_imgs = {"posters": [], "backdrops": [], "logos": []}
         tvdb_id: Optional[int] = None
 
         logger.info("[TVDB] Starting TVDB lookup for movie tmdb_id=%s", tmdb_id)
         # Try to get TVDB ID from TMDB external IDs
         try:
-            external_ids = get_movie_external_ids(tmdb_id)
+            external_ids = f_ext.result()
             logger.info("[TVDB] Movie external IDs for tmdb_id=%s: %s", tmdb_id, external_ids)
             # For movies, TVDB might not always have an entry, so we check imdb_id first
             # TVDB movie IDs might be stored differently than TV show IDs
@@ -1380,10 +1392,8 @@ def api_tmdb_images(tmdb_id: int):
         # Merge images based on API order
         merged_logos = []
         merged_backdrops = []
-        from .. import poster_sources
-        language_pref = db.get_setting("pref.language") or "en"
-        mediux_backdrops = poster_sources.mediux_backdrops(
-            "movie", tmdb_id, details, language_pref=language_pref)
+        mdx_art = f_mdx.result()
+        mediux_backdrops = mdx_art["backdrops"]
 
         for source in api_order:
             if source in image_sources:
@@ -1391,8 +1401,10 @@ def api_tmdb_images(tmdb_id: int):
                 merged_backdrops.extend(image_sources[source]["backdrops"])
             elif source == "mediux":
                 merged_backdrops.extend(mediux_backdrops)
+                merged_logos.extend(mdx_art["logos"])
         if "mediux" not in api_order:
             merged_backdrops.extend(mediux_backdrops)
+            merged_logos.extend(mdx_art["logos"])
 
         # Posters: the same ordered list batch/webhook renders pick from (all sources).
         merged_posters = poster_sources.movie_posters(
@@ -1412,6 +1424,9 @@ def api_tmdb_images(tmdb_id: int):
             "posters": merged_posters,
             "backdrops": merged_backdrops,
             "logos": merged_logos,
+            # Finished MediUX artwork, offered as-is on the Square Art / Thumb Art pages.
+            "mediux_square_art": mdx_art["square_art"],
+            "mediux_thumbs": mdx_art["thumbs"],
         }
     except TMDBError as e:
         raise HTTPException(status_code=400, detail=str(e))

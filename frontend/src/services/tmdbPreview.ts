@@ -57,10 +57,7 @@ export async function fetchTmdbPreviewImages(item: TmdbPreviewItem): Promise<{ b
   if (!res.ok) throw new Error(`Failed to fetch TMDb images (HTTP ${res.status})`)
   const data = await res.json()
   const posters: Array<{ url: string; has_text?: boolean }> = data.posters || []
-  const logos: Array<{ url: string }> = (data.logos || []).filter((l: { url?: string }) => {
-    const u = (l.url || '').toLowerCase()
-    return !u.endsWith('.svg') && !u.includes('.svg?')
-  })
+  const logos: Array<{ url: string }> = (data.logos || [])
   const poster = posters.find((p) => p.has_text === false) || posters[0]
   const background = poster?.url || item.posterUrl || ''
   if (!background) throw new Error('No poster found on TMDb for this title')

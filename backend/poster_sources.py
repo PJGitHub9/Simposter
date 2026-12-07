@@ -196,3 +196,22 @@ def mediux_backdrops(media_type: str, tmdb_id: int, details: Optional[dict] = No
     fetch = mediux_client.get_movie_sets if media_type == "movie" else mediux_client.get_show_sets
     sets = _safe("MediUX", fetch, tmdb_id)
     return mediux_ranking.ranked_entries(sets, "backdrop", details or {}, language_pref)
+
+
+def mediux_art(media_type: str, tmdb_id: int, details: Optional[dict] = None,
+               *, language_pref: str = "en") -> dict:
+    """MediUX backdrops, logos, square art and thumbs for the editors and the
+    Logos/Square Art/Thumb Art pages, each ranked like posters. Empty lists when
+    MediUX is off or not in the order. ``media_type`` is "movie" or "tv"."""
+    empty = {"backdrops": [], "logos": [], "square_art": [], "thumbs": []}
+    if "mediux" not in source_order():
+        return empty
+    fetch = mediux_client.get_movie_sets if media_type == "movie" else mediux_client.get_show_sets
+    sets = _safe("MediUX", fetch, tmdb_id)
+    d = details or {}
+    return {
+        "backdrops": mediux_ranking.ranked_entries(sets, "backdrop", d, language_pref),
+        "logos": mediux_ranking.ranked_entries(sets, "logo", d, language_pref),
+        "square_art": mediux_ranking.ranked_entries(sets, "square_art", d, language_pref),
+        "thumbs": mediux_ranking.ranked_entries(sets, "thumb", d, language_pref),
+    }

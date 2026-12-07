@@ -55,7 +55,7 @@ def _mediux_auth_headers(url: str) -> dict:
 def _download_image(url: str) -> Image.Image:
     """
     Fetch an image from a URL and return a PIL Image (RGBA).
-    Supports both raster images and SVG files (if cairosvg is installed).
+    Supports both raster images and SVG files (rendered with resvg-py).
     Raises ValueError if the URL is empty or the fetch fails.
     """
     if not url:
@@ -143,6 +143,16 @@ def _download_image(url: str) -> Image.Image:
     )
 
     if is_svg:
+        # Strategy 0: resvg-py (self-contained wheel; external references removed
+        # first, see svg_render.py). The others below are older fallbacks.
+        from . import svg_render
+        png_data = svg_render.svg_to_png(resp.content)
+        if png_data:
+            img = Image.open(BytesIO(png_data))
+            img.load()
+            logger.debug("Converted SVG to PNG via resvg: %s", url)
+            return img.convert("RGBA")
+
         # Strategy 1: CairoSVG (fast, high quality but needs system Cairo)
         try:
             from cairosvg import svg2png  # type: ignore

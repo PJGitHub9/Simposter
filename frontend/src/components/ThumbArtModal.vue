@@ -29,7 +29,7 @@ type ThumbArtItem = {
 }
 
 type PresetRecord = { id: string; name?: string; options?: PresetOptions }
-type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean }
+type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean; mediux_creator?: string }
 
 const props = defineProps<{ item: ThumbArtItem }>()
 const emit = defineEmits<{ close: []; updated: [] }>()
@@ -137,6 +137,9 @@ watch(selectedPreset, () => {
 // art, which for a managed library is already a composited render (Quirk #43).
 const resolvedTmdbId = ref<number | null>(props.item.tmdb_id ?? null)
 const availableBackdrops = ref<ImageSource[]>([])
+// Finished thumbs from MediUX, sent as-is (they already carry their own logo/title).
+const readyMade = ref<ImageSource[]>([])
+const readyUrl = ref<string | null>(null)
 const availableLogos = ref<ImageSource[]>([])
 const selectedBackdropUrl = ref<string | null>(null)
 const selectedLogoUrl = ref<string | null>(null)
@@ -189,10 +192,8 @@ async function loadCandidates() {
     }
     const data = await res.json()
     availableBackdrops.value = data.backdrops || []
-    availableLogos.value = (data.logos || []).filter((l: ImageSource) => {
-      const url = (l.url || '').toLowerCase()
-      return !url.endsWith('.svg') && !url.includes('.svg?')
-    })
+    readyMade.value = data.mediux_thumbs || []
+    availableLogos.value = (data.logos || [])
 
     if (!availableBackdrops.value.length) {
       candidatesError.value = 'No backdrops found on TMDb/Fanart for this title.'
@@ -293,7 +294,7 @@ function onSendModalConfirm(serverIds: string[]) {
 }
 
 async function doSend(serverIds: string[]) {
-  if (!lastPreview.value) {
+  if (!lastPreview.value && !readyUrl.value) {
     saveError.value = 'Render a preview first.'
     return
   }
@@ -303,6 +304,7 @@ async function doSend(serverIds: string[]) {
   saveMessage.value = null
   saveError.value = null
   const image = lastPreview.value
+  const ready = readyUrl.value
   const results = await Promise.all(chosen.map(async (t) => {
     try {
       const res = await fetch(`${apiBase}/api/media-server/send-thumb-art`, {
@@ -311,7 +313,7 @@ async function doSend(serverIds: string[]) {
         body: JSON.stringify({
           rating_key: t.rating_key,
           server_id: t.server_id,
-          image_data: image,
+          ...(ready ? { image_url: ready } : { image_data: image }),
           is_tv: isTv.value,
           notify: false,
         }),
@@ -337,7 +339,7 @@ async function doSend(serverIds: string[]) {
       libraryId: props.item.library_id,
       title: props.item.title,
       year: props.item.year,
-      imageData: image,
+      ...(ready ? { imageUrl: ready } : { imageData: image }),
     })
     saveMessage.value = `Sent Thumb Art to ${sent.map(labelFor).join(', ')}.`
     currentFailed.value = false
@@ -442,7 +444,8 @@ onMounted(async () => {
           <div class="main-row">
             <div class="preview-column">
               <div class="preview-area">
-                <img v-if="lastPreview" :src="lastPreview" alt="Thumb Art preview" class="preview-img" />
+                <img v-if="readyUrl" :src="readyUrl" alt="MediUX thumb" class="preview-img" />
+                <img v-else-if="lastPreview" :src="lastPreview" alt="Thumb Art preview" class="preview-img" />
                 <div v-else-if="previewLoading" class="preview-loading">Rendering…</div>
                 <div v-else class="preview-empty">Pick a backdrop to preview</div>
                 <div v-if="previewLoading && lastPreview" class="preview-loading-overlay">Rendering…</div>
@@ -466,6 +469,24 @@ onMounted(async () => {
             </div>
 
             <div class="picker-column">
+              <div v-if="readyMade.length" class="section">
+                <div class="section-label">
+                  <span>Ready-made from MediUX ({{ readyMade.length }})</span>
+                </div>
+                <div class="poster-grid">
+                  <div
+                    v-for="r in readyMade"
+                    :key="r.url"
+                    class="poster-thumb"
+                    :class="{ active: readyUrl === r.url }"
+                    :title="r.mediux_creator ? `By ${r.mediux_creator} on MediUX` : 'MediUX'"
+                    @click="readyUrl = readyUrl === r.url ? null : r.url"
+                  >
+                    <img :src="thumbSrc(r)" alt="MediUX thumb" @error="onThumbError(r)" />
+                  </div>
+                </div>
+                <div class="section-note">Sent exactly as made. Pick a backdrop below to make your own instead.</div>
+              </div>
               <div class="section">
                 <div class="section-label">
                   <span>Backdrop ({{ filteredBackdrops.length }})</span>
@@ -481,7 +502,7 @@ onMounted(async () => {
                     :key="p.url"
                     class="poster-thumb"
                     :class="{ active: selectedBackdropUrl === p.url }"
-                    @click="selectedBackdropUrl = p.url"
+                    @click="selectedBackdropUrl = p.url; readyUrl = null"
                   >
                     <img :src="thumbSrc(p)" :alt="p.source" @error="onThumbError(p)" />
                     <div v-if="p.has_text === false" class="textless-badge">Textless</div>
@@ -524,13 +545,13 @@ onMounted(async () => {
 
       <div class="modal-footer">
         <button class="btn-cancel" @click="emit('close')" :disabled="saving || sending">Close</button>
-        <button class="btn-cancel" :disabled="!canRender || saving" @click="doSaveToDisk">
+        <button class="btn-cancel" :disabled="!canRender || saving || !!readyUrl" @click="doSaveToDisk">
           <svg v-if="saving" class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M21 12a9 9 0 11-6.219-8.56"/>
           </svg>
           {{ saving ? 'Saving…' : '💾 Save to Disk' }}
         </button>
-        <button class="btn-send" :disabled="!lastPreview || sending || !targets.length" @click="onSendClick">
+        <button class="btn-send" :disabled="(!lastPreview && !readyUrl) || sending || !targets.length" @click="onSendClick">
           <svg v-if="sending" class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M21 12a9 9 0 11-6.219-8.56"/>
           </svg>

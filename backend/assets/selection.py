@@ -56,7 +56,11 @@ def analyze_logo_color(url: str) -> dict:
         thumb = _tmdb_thumb(url)
         r = requests.get(thumb, timeout=8)
         r.raise_for_status()
-        img = Image.open(BytesIO(r.content)).convert("RGBA")
+        data = r.content
+        from .. import svg_render
+        if svg_render.looks_like_svg(data, thumb, r.headers.get("content-type", "")):
+            data = svg_render.svg_to_png(data, max_side=512) or b""
+        img = Image.open(BytesIO(data)).convert("RGBA")
         # Downscale further to cap work (keeps transparency)
         max_w = 256
         if img.width > max_w:
@@ -174,8 +178,11 @@ def pick_logo(logos: list, preference: str, white_fallback: str = "use_next", la
     if not logos:
         return None
 
-    # Filter out SVG logos since we don't have cairo/resvg dependencies
-    logos = [l for l in logos if not (l.get("url") or "").lower().endswith(".svg")]
+    # SVG logos are rendered with resvg-py (svg_render.py); only skip them if
+    # that isn't installed.
+    from .. import svg_render
+    if not svg_render.available():
+        logos = [l for l in logos if not (l.get("url") or "").lower().endswith(".svg")]
     if not logos:
         return None
 

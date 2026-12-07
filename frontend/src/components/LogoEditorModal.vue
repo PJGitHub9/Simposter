@@ -98,10 +98,7 @@ async function fetchAvailableLogos() {
     const res = await fetch(endpoint)
     if (res.ok) {
       const data = await res.json()
-      availableLogos.value = (data.logos || []).filter((l: LogoSource) => {
-        const url = (l.url || '').toLowerCase()
-        return !url.endsWith('.svg') && !url.includes('.svg?')
-      })
+      availableLogos.value = (data.logos || [])
     }
   } catch {
     // silent

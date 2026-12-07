@@ -1201,11 +1201,6 @@ const filteredLogos = computed(() => {
         return !l.language || lang === 'en' || lang === 'eng'
       })
     }
-  // Skip SVG logos for now to avoid missing render dependencies
-  items = items.filter((l) => {
-    const url = (l.url || '').toLowerCase()
-    return !url.endsWith('.svg') && !url.includes('.svg?')
-  })
     if (!showClearArt.value) {
       items = items.filter((l) => (l.type || 'logo') === 'logo')
     }
@@ -3427,14 +3422,17 @@ watch([
 watch(
   () => props.movie.key,
   async () => {
+    // Seasons first (the current poster depends on them); the rest don't depend
+    // on each other, so they load at the same time.
     await fetchSeasons()
-    await fetchTmdbAssets()
-    await fetchImagesForCurrentSeason()
-    await fetchLabels()
-    await fetchExistingPoster()
-    await fetchExistingLogo()
+    await Promise.all([
+      (async () => { await fetchTmdbAssets(); await fetchImagesForCurrentSeason() })(),
+      fetchLabels(),
+      fetchExistingPoster(),
+      fetchExistingLogo(),
+      presetService.load(),
+    ])
     ensurePosterSelected() // Ensure series poster is selected after existing poster loads
-    await presetService.load()
     applyPresetOptions(selectedPreset.value)
   },
   { immediate: true }

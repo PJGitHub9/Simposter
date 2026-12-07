@@ -665,16 +665,19 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
             merged_backdrops: List[dict] = []
             from .. import poster_sources
             language_pref = db.get_setting("pref.language") or "en"
-            mediux_backdrops = poster_sources.mediux_backdrops(
+            mdx_art = poster_sources.mediux_art(
                 "tv", tmdb_id, details, language_pref=language_pref)
+            mediux_backdrops = mdx_art["backdrops"]
             for source in api_order:
                 if source in image_sources:
                     merged_logos.extend(image_sources[source].get("logos") or [])
                     merged_backdrops.extend(image_sources[source].get("backdrops") or [])
                 elif source == "mediux":
                     merged_backdrops.extend(mediux_backdrops)
+                    merged_logos.extend(mdx_art["logos"])
             if "mediux" not in api_order:
                 merged_backdrops.extend(mediux_backdrops)
+                merged_logos.extend(mdx_art["logos"])
 
             # Posters: the same ordered season list batch/webhook renders pick from
             # (season posters from every source). Fanart has no season posters; its
@@ -689,31 +692,47 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
             return {
                 "posters": merged_posters,
                 "backdrops": merged_backdrops,
-                "logos": merged_logos
+                "logos": merged_logos,
+                # Finished MediUX artwork, offered as-is on the Square Art / Thumb Art pages.
+                "mediux_square_art": mdx_art["square_art"],
+                "mediux_thumbs": mdx_art["thumbs"],
             }
         else:
-            # Get show-level images
+            # Get show-level images. TMDb images, external ids and MediUX don't
+            # depend on each other, so they start together; TVDB and Fanart need
+            # the TVDB id, so they start together once it's known.
+            from concurrent.futures import ThreadPoolExecutor
+            from .. import poster_sources
             details = get_tv_show_details(tmdb_id)
-            tv_imgs = get_images_for_tv_show(tmdb_id, details.get("original_language"))
+            language_pref = db.get_setting("pref.language") or "en"
             tvdb_imgs = {"posters": [], "backdrops": [], "logos": []}
             fanart_imgs = {"posters": [], "backdrops": [], "logos": []}
             provided_tvdb_id = tvdb_id
+            _pool = ThreadPoolExecutor(max_workers=4)
+            f_tmdb = _pool.submit(get_images_for_tv_show, tmdb_id, details.get("original_language"))
+            f_ext = _pool.submit(get_tv_external_ids, tmdb_id)
+            f_mdx = _pool.submit(poster_sources.mediux_art, "tv", tmdb_id, details, language_pref=language_pref)
 
             try:
-                external_ids = get_tv_external_ids(tmdb_id)
+                external_ids = f_ext.result()
                 tvdb_id = provided_tvdb_id or external_ids.get("tvdb_id")
             except Exception:
                 tvdb_id = provided_tvdb_id or None
 
-            # Only call TVDB if key is set and we have an id
-            if tvdb_id and settings.TVDB_API_KEY:
+            def _tvdb_series():
+                logger.info("[TVDB] Fetching series images for tvdb_id=%s", tvdb_id)
+                imgs = tvdb_client.get_series_images(int(tvdb_id))
+                logger.info("[TVDB] Series images result: %d posters, %d logos, %d backdrops",
+                            len(imgs.get("posters", [])), len(imgs.get("logos", [])), len(imgs.get("backdrops", [])))
+                return imgs
+
+            f_tvdb = _pool.submit(_tvdb_series) if (tvdb_id and settings.TVDB_API_KEY) else None
+            f_fanart = _pool.submit(get_fanart_tv_images, int(tvdb_id)) if (tvdb_id and settings.FANART_API_KEY) else None
+            _pool.shutdown(wait=False)
+
+            if f_tvdb is not None:
                 try:
-                    logger.info("[TVDB] Fetching series images for tvdb_id=%s", tvdb_id)
-                    tvdb_imgs = tvdb_client.get_series_images(int(tvdb_id))
-                    logger.info("[TVDB] Series images result: %d posters, %d logos, %d backdrops",
-                                len(tvdb_imgs.get("posters", [])),
-                                len(tvdb_imgs.get("logos", [])),
-                                len(tvdb_imgs.get("backdrops", [])))
+                    tvdb_imgs = f_tvdb.result()
                 except Exception as tvdb_err:
                     logger.warning("[TVDB] Failed to fetch images for tvdb_id=%s: %s", tvdb_id, tvdb_err)
             else:
@@ -724,9 +743,9 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
                 if tvdb_id and not settings.TVDB_API_KEY:
                     logger.info("[TVDB] TVDB ID present (%s) but TVDB_API_KEY is missing; skipping TVDB assets for series", tvdb_id)
 
-            if tvdb_id and settings.FANART_API_KEY:
+            if f_fanart is not None:
                 try:
-                    fanart_imgs = get_fanart_tv_images(int(tvdb_id))
+                    fanart_imgs = f_fanart.result()
                     logger.debug("[FANART] Series fanart result: posters=%d logos=%d backdrops=%d",
                                 len(fanart_imgs.get("posters", [])),
                                 len(fanart_imgs.get("logos", [])),
@@ -738,6 +757,7 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
                     logger.debug("[FANART] No TVDB ID available for Fanart.tv lookup (tmdb_id=%s)", tmdb_id)
                 if not settings.FANART_API_KEY:
                     logger.debug("[FANART] FANART_API_KEY not configured")
+            tv_imgs = f_tmdb.result()
 
             # Get API order from settings
             from ..api.ui_settings import _read_settings
@@ -757,10 +777,8 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
             # Merge images based on API order
             merged_logos = []
             merged_backdrops = []
-            from .. import poster_sources
-            language_pref = db.get_setting("pref.language") or "en"
-            mediux_backdrops = poster_sources.mediux_backdrops(
-                "tv", tmdb_id, details, language_pref=language_pref)
+            mdx_art = f_mdx.result()
+            mediux_backdrops = mdx_art["backdrops"]
 
             for source in api_order:
                 if source in image_sources:
@@ -768,8 +786,10 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
                     merged_backdrops.extend(image_sources[source].get("backdrops") or [])
                 elif source == "mediux":
                     merged_backdrops.extend(mediux_backdrops)
+                    merged_logos.extend(mdx_art["logos"])
             if "mediux" not in api_order:
                 merged_backdrops.extend(mediux_backdrops)
+                merged_logos.extend(mdx_art["logos"])
 
             # Posters: the same ordered list batch/webhook renders pick from (all sources).
             merged_posters = poster_sources.series_posters(
@@ -789,6 +809,9 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
                 "posters": merged_posters,
                 "backdrops": merged_backdrops,
                 "logos": merged_logos,
+                # Finished MediUX artwork, offered as-is on the Square Art / Thumb Art pages.
+                "mediux_square_art": mdx_art["square_art"],
+                "mediux_thumbs": mdx_art["thumbs"],
             }
     except TMDBError as e:
         raise HTTPException(status_code=400, detail=str(e))

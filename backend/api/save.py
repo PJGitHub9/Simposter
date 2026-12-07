@@ -121,6 +121,12 @@ def normalize_logo_for_plex(logo_bytes: bytes, fallback_content_type: str = "ima
     Every code path that uploads a logo to Plex — the standalone "Send Logo"
     button, and logo uploads during batch/webhook/retry/auto-generate sends —
     must go through this rather than posting fetched bytes directly."""
+    from .. import svg_render
+    if svg_render.looks_like_svg(logo_bytes, content_type=fallback_content_type):
+        # Media servers want a raster logo: render SVG (TMDb/MediUX) to PNG first.
+        png = svg_render.svg_to_png(logo_bytes)
+        if png:
+            logo_bytes = png
     try:
         img = Image.open(BytesIO(logo_bytes)).convert("RGBA")
         buf = BytesIO()

@@ -822,11 +822,6 @@ const filteredLogos = computed(() => {
   } else if (logoLanguageFilter.value === 'with_lang') {
     items = items.filter((l) => !!l.language)
   }
-  // Skip SVG logos for now to avoid missing render dependencies
-  items = items.filter((l) => {
-    const url = (l.url || '').toLowerCase()
-    return !url.endsWith('.svg') && !url.includes('.svg?')
-  })
   if (!showClearArt.value) {
     items = items.filter((l) => (l.type || 'logo') === 'logo')
   }
@@ -1805,11 +1800,15 @@ watch([
 watch(
   () => props.movie.key,
   async () => {
-    await fetchTmdbAssets()
-    await fetchLabels()
-    await fetchExistingPoster()
-    await fetchExistingLogo()
-    await presetService.load()
+    // These don't depend on each other: load them at the same time, then apply
+    // the preset (which needs the images and presets).
+    await Promise.all([
+      fetchTmdbAssets(),
+      fetchLabels(),
+      fetchExistingPoster(),
+      fetchExistingLogo(),
+      presetService.load(),
+    ])
     applyPresetOptions(selectedPreset.value)
   },
   { immediate: true }
