@@ -103,6 +103,24 @@ def list_for_item(group_id: str, media_type: str, item_key: str) -> List[Dict[st
             "ORDER BY piece, season_index" % ", ".join(_COLUMNS), (group_id, media_type, item_key)))
 
 
+def is_followed(group_id: str, media_type: str, item_key: str, piece: str = "poster") -> bool:
+    """True when this piece's show/movie row (season -1) is following."""
+    ensure_tables()
+    with db.get_db() as conn:
+        return conn.execute(
+            "SELECT 1 FROM mediux_follows WHERE group_id=? AND media_type=? AND item_key=? AND piece=? "
+            "AND season_index=-1 AND status='following'", (group_id, media_type, item_key, piece)).fetchone() is not None
+
+
+def follows_with_overlays(group_id: str, media_type: str, item_key: str) -> bool:
+    ensure_tables()
+    with db.get_db() as conn:
+        r = conn.execute(
+            "SELECT with_overlays FROM mediux_follows WHERE group_id=? AND media_type=? AND item_key=? "
+            "AND piece='poster' AND season_index=-1 AND status='following'", (group_id, media_type, item_key)).fetchone()
+    return bool(r and r[0])
+
+
 def followed_set_ids() -> Set[str]:
     ensure_tables()
     with db.get_db() as conn:

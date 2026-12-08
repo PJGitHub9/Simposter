@@ -121,12 +121,16 @@ def _log_title(rating_key: str) -> str:
 
 
 def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
-         labels: Optional[List[str]] = None, tmdb_id=None, tvdb_id=None, fresh_tags: bool = False) -> str:
+         labels: Optional[List[str]] = None, tmdb_id=None, tvdb_id=None, fresh_tags: bool = False,
+         allow_followed: bool = False) -> str:
     """The effective mode for an automatic path (webhook, auto-generate, retry,
     batch, drift, mirror). `labels`: fresh Plex labels (webhooks) -- applied to
     the group's rules first, so a label added a moment ago counts in the same
     request. `fresh_tags`: also re-read the linked Radarr/Sonarr's tags (at most
     once a minute) for this title, so a tag added since the last scan counts.
+    A title whose poster follows a MediUX set (backend/mediux_follow.py) is
+    Leave alone (Overlay only if it follows with overlays) unless
+    `allow_followed` (the follow job itself).
     Logs once at INFO for a non-full title. Never raises."""
     server_id = server_id or "plex-1"
     if (labels is not None and server_id == "plex-1") or fresh_tags:
@@ -136,9 +140,44 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     else:
         mode, reason = effective_for_item(server_id, rating_key, library_id, is_tv,
                                           tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    if mode == "full" and not allow_followed:
+        followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        if followed:
+            mode, reason = followed, "following a MediUX set"
     if mode != "full":
         logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     return mode
+
+
+def _followed_mode(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                   tmdb_id=None, tvdb_id=None) -> Optional[str]:
+    """leave_alone/overlay_only when this title's show/movie poster follows a
+    MediUX set, else None. Never raises."""
+    try:
+        from . import custom_posters, mediux_follow
+        media_type = "tv" if is_tv else "movie"
+        key = str(rating_key)
+        tmdb, tvdb = db.get_ids_for_rating_key(key)
+        if not tmdb and not tvdb and is_tv:
+            with db.get_db() as conn:
+                r = conn.execute("SELECT show_rating_key FROM season_media_info WHERE rating_key=?",
+                                 (key,)).fetchone()
+            if r and r["show_rating_key"]:
+                key = str(r["show_rating_key"])
+                tmdb, tvdb = db.get_ids_for_rating_key(key)
+        if not tmdb and not tvdb:
+            tmdb, tvdb = tmdb_id, tvdb_id
+        ikey = custom_posters._item_key(media_type, tmdb, tvdb)
+        lib = library_id or db.get_library_id_for_rating_key(key)
+        if not ikey or not lib:
+            return None
+        gid = group_id_for(server_id, str(lib), media_type)
+        if not mediux_follow.is_followed(gid, media_type, ikey, "poster"):
+            return None
+        return "overlay_only" if mediux_follow.follows_with_overlays(gid, media_type, ikey) else "leave_alone"
+    except Exception as e:
+        logger.debug("[MODE] MediUX follow lookup failed for %s: %s", rating_key, e)
+        return None
 
 
 def infer_is_tv(rating_key: str) -> bool:
