@@ -23,7 +23,7 @@ watchEffect(() => {
   setMediaServerOptions(servers.map(s => ({ id: s.id, label: mediaServerLabel(s.id, servers) })))
 })
 const hasMdblistKey = computed(() => !!settings.mdblist.value.apiKey)
-// "On a list" works with any list service set up in Settings → Ratings & Lists.
+// "On a list" works with any list service set up in Settings → Sources.
 const hasListSource = computed(() => hasMdblistKey.value || !!settings.wetrakr.value.clientId
   || !!settings.simkl.value.clientId || !!(settings.floppy.value.url && settings.floppy.value.token))
 // Maintainerr removal dates once a Maintainerr address is saved.
@@ -209,10 +209,10 @@ const removeCondition = (i: number) => {
           </div>
           <p v-if="pasteMsg[i]" class="cond-note inline" :class="{ warn: !pasteMsg[i]?.ok }">{{ pasteMsg[i]?.text }}</p>
           <p v-if="!hasMdblistKey && listKeys(c).some(k => k.includes('mdblist.com/'))" class="cond-note inline warn">
-            MDBList lists need an MDBList API key (Settings → Ratings & Lists). Until one is added, this layer never shows.
+            MDBList lists need an MDBList API key (Settings → Sources). Until one is added, this layer never shows.
           </p>
           <p v-if="listSources.loaded.value && !listSources.groups.value.length" class="cond-note inline">
-            No lists found yet. Connect WeTrakr, SIMKL or Floppy in Settings → Ratings & Lists, or paste a list link.
+            No lists found yet. Connect WeTrakr, SIMKL or Floppy in Settings → Sources, or paste a list link.
           </p>
           <p v-for="(msg, svc) in listSources.errors.value" :key="svc" class="cond-note inline warn">
             Your {{ providerLabel(String(svc)) }} lists couldn't be loaded into this menu ({{ msg }}). Lists from other services aren't affected.
@@ -287,7 +287,7 @@ const removeCondition = (i: number) => {
 
       <div class="rules-actions">
         <button type="button" class="btn-small" @click="addCondition">+ Add condition</button>
-        <p v-if="!hasMdblistKey" class="hint">Ratings show up here once you add an MDBList API key in Settings → Ratings & Lists{{ hasListSource ? '' : ', and lists once you set up MDBList, WeTrakr, SIMKL or Floppy there' }}.</p>
+        <p v-if="!hasMdblistKey" class="hint">Ratings show up here once you add an MDBList API key in Settings → Sources{{ hasListSource ? '' : ', and lists once you set up MDBList, WeTrakr, SIMKL or Floppy there' }}.</p>
         <span v-if="(element.conditions?.length || 0) > 1" class="hint">All conditions must match.</span>
       </div>
 

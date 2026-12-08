@@ -301,7 +301,7 @@ const clearLogs = async () => {
       <div class="header">
         <div>
           <p class="label">Activity</p>
-          <h2>Logs</h2>
+          <h2 class="page-title">Logs</h2>
         </div>
         <div class="header-controls">
           <div class="filter-group">

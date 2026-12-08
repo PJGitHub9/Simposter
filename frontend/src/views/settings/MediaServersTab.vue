@@ -246,24 +246,7 @@
       <ArrInstancesSection type="sonarr" :changed="sonarrChanged" />
     </div>
 
-    <div class="area-head">
-      <h3 class="area-title">Other</h3>
-    </div>
-
-    <!-- Poster API: off by default; the sidebar page only appears once it's on
-         and saved. Saved with the rest of Settings, like every other field. -->
-    <div :class="['section', { 'section-unsaved': posterApiChanged }]">
-      <h3>Poster API</h3>
-      <p class="poster-api-text">
-        Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds the Poster API page to the sidebar,
-        where you set the key and default presets.
-      </p>
-      <label class="poster-api-toggle">
-        <input type="checkbox" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
-        Enable Poster API
-      </label>
-      <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
-    </div>
+    <p class="hint">The Poster API switch is in Settings → Sources.</p>
 
     <div class="save-row">
       <button class="primary" @click="emit('save')">Save Media Servers</button>

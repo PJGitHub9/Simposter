@@ -53,13 +53,11 @@ const nonPlexGroupTabs = (mediaType: 'movie' | 'tv'): MenuItem[] => {
   const movieItems: [string, string][] = [
     ['batch', '\u{270F}\uFE0F Batch Edit'],
     ['collections', '\u{1F4DA} Collections'],
-    ['artwork', '\u{1F5BC}\uFE0F Artwork'],
     ['tools', '\u{1F9F0} Tools'],
   ]
   const tvItems: [string, string][] = [
     ['tv-batch', '\u{270F}\uFE0F Batch Edit'],
     ['tv-collections', '\u{1F4DA} Collections'],
-    ['tv-artwork', '\u{1F5BC}\uFE0F Artwork'],
     ['tv-tools', '\u{1F9F0} Tools'],
   ]
   const items = mediaType === 'movie' ? movieItems : tvItems
@@ -136,7 +134,6 @@ const tabs = computed<MenuItem[]>(() => {
     submenu: [
       { key: `batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
       { key: `collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
-      { key: `artwork-${lib.id || idx}`, label: '\u{1F5BC}\uFE0F Artwork' },
       { key: `tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
     ]
   }))
@@ -151,7 +148,6 @@ const tabs = computed<MenuItem[]>(() => {
     submenu: [
       { key: `tv-batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
       { key: `tv-collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
-      { key: `tv-artwork-${lib.id || idx}`, label: '\u{1F5BC}\uFE0F Artwork' },
       { key: `tv-tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
     ]
   })) : []
@@ -579,7 +575,10 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
   const isBackup = name === 'backup'
   const isTv = isBackup ? route.query.type === 'tv-show' : name.startsWith('tv-')
   const kind = isTv ? 'tv' : 'movie'
-  const section = ARTWORK_ROUTES[kind].includes(name) ? 'artwork'
+  const gridRoute = isTv ? 'tv-shows' : 'movies'
+  // The library grid shares the artwork switch (Posters | Logos | ...), so the
+  // artwork pages are reached from the library itself, not a separate menu entry.
+  const section = (ARTWORK_ROUTES[kind].includes(name) || name === gridRoute) ? 'artwork'
     : (TOOLS_ROUTES[kind].includes(name) || isBackup) ? 'tools' : null
   if (!section) return null
   const library = String(route.query.library || '')
@@ -603,8 +602,9 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
   })
   if (section === 'artwork') {
     return {
-      title: 'Artwork',
+      title: 'Show',
       tabs: [
+        tab(gridRoute, 'Posters'),
         tab(`${p}logos`, 'Logos'),
         tab(`${p}backdrops`, 'Backdrops'),
         ...(hasPlex ? [tab(`${p}square-art`, 'Square Art')] : []),
@@ -617,7 +617,7 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
     tabs: [
       tab(`${p}overlay-refresh`, 'Overlay Refresh'),
       ...(members.length > 1 ? [tab(`${p}media-mirror`, 'Media Mirror')] : []),
-      tab(`${p}poster-import`, 'Poster Import'),
+      { ...tab(`${p}poster-import`, 'Poster Import'), groupStart: true },
       tab(`${p}local-assets`, 'Local Assets'),
       {
         key: 'backup', label: 'Backup / Restore',

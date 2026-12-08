@@ -6,7 +6,7 @@ It also works with no media server at all, but **we strongly recommend connectin
 
 ## Enable it
 
-Turn it on in **Settings → Media Servers → Poster API**. The **🔌 Poster API** page then appears in the sidebar; open it for the rest:
+Turn it on in **Settings → Sources → Poster API**. The **🔌 Poster API** page then appears in the sidebar; open it for the rest:
 
 ![The Poster API page](images/poster-api.png)
 

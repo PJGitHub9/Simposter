@@ -304,7 +304,7 @@ onMounted(() => {
   <div class="backup-view">
     <div class="page-header">
       <div>
-        <h1>Backup / Restore</h1>
+        <h1 class="page-title">Backup / Restore</h1>
         <p class="page-subtitle">Back up your current Plex posters, logos, backdrops, and square art, and restore them later</p>
       </div>
       <button class="btn-refresh" @click="fetchStatus" :disabled="loading || actionInProgress">

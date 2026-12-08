@@ -76,6 +76,11 @@ const localTvdbApiKey = computed({
 })
 
 const settingsStore = useSettingsStore()
+// Poster API switch (stored in the settings store; saved with the rest of Settings).
+const posterApiEnabled = computed(() => !!settingsStore.posterApi.value.enabled)
+function togglePosterApi(enabled: boolean) {
+  settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
+}
 const { serverless } = useServerless()
 // Audience/critic rating sources: the media server's own rating (read during
 // scans, no key needed), TMDb's user score (audience only, uses the TMDb key
@@ -395,7 +400,8 @@ const timezones = computed(() => {
 
 <template>
   <div class="tab-content">
-    <h2>{{ part === 'ratings' ? 'Ratings & Lists' : 'General Settings' }}</h2>
+    <h2>{{ part === 'ratings' ? 'Sources' : 'General' }}</h2>
+    <p v-if="part === 'ratings'" class="section-description">Where artwork, metadata, ratings and lists come from, and the Poster API that lets other apps ask Simposter for posters.</p>
 
     <template v-if="part !== 'ratings'">
     <div :class="['section', { 'section-unsaved': changed?.appearance }]">
@@ -468,6 +474,9 @@ const timezones = computed(() => {
       </div>
     </div>
 
+    </template>
+
+    <template v-else>
     <div :class="['section', { 'section-unsaved': changed?.apiKeys }]">
       <h3>API Keys</h3>
       <p class="section-description">
@@ -595,9 +604,6 @@ const timezones = computed(() => {
       <div class="api-test-section">
       </div>
     </div>
-    </template>
-
-    <template v-else>
     <div :class="['section', { 'section-unsaved': changed?.ratings }]">
       <h3>Overlay ratings</h3>
       <p class="section-description">
@@ -812,6 +818,19 @@ const timezones = computed(() => {
           <span class="help-text">{{ src.note }}</span>
         </div>
       </div>
+    </div>
+    <!-- Poster API (moved here from Media Servers): lets other apps ask for a poster. -->
+    <div :class="['section', { 'section-unsaved': changed?.posterApi }]">
+      <h3>Poster API</h3>
+      <p class="section-description">
+        Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds the Poster API page to the sidebar,
+        where you set the key and default presets.
+      </p>
+      <label class="poster-api-toggle">
+        <input type="checkbox" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
+        Enable Poster API
+      </label>
+      <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
     </div>
     </template>
 
@@ -1233,4 +1252,7 @@ button:disabled {
 .mdx-days {
   width: 64px;
 }
+
+.poster-api-toggle { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.poster-api-link { display: inline-block; margin-top: 8px; color: var(--accent); }
 </style>

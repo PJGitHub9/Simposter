@@ -121,7 +121,7 @@ const availableAPIs: APISource[] = [
 ]
 
 const settingsStore = useSettingsStore()
-// MediUX is skipped until it's switched on (Settings → Ratings & Lists).
+// MediUX is skipped until it's switched on (Settings → Sources).
 const mediuxNeedsKey = computed(() => !settingsStore.mediux.value.enabled)
 
 const startDrag = (api: string) => {

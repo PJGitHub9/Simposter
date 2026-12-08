@@ -433,7 +433,7 @@ onMounted(async () => {
 <template>
   <div class="poster-api-view">
     <div class="view glass">
-      <h2>Poster API</h2>
+      <h2 class="page-title">Poster API</h2>
       <p class="muted">Serve posters rendered with your presets to any app by TMDb id.</p>
 
       <div v-if="loadFailed" class="warn">Could not load settings. Is the backend running?</div>

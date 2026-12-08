@@ -752,7 +752,7 @@ onMounted(async () => {
   <div class="template-manager">
     <div class="header">
       <div>
-        <h2>Template Manager</h2>
+        <h2 class="page-title">Template Manager</h2>
         <p class="subtitle">Manage presets, view settings at a glance, and configure fallback behaviour.</p>
       </div>
       <span class="pill">{{ presetCount }} preset{{ presetCount === 1 ? '' : 's' }}</span>

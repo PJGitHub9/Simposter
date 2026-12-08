@@ -1591,7 +1591,7 @@ onMounted(() => {
     <div class="settings-header">
       <div class="settings-title-row">
         <div>
-          <h2>Settings</h2>
+          <h2 class="page-title">Settings</h2>
         </div>
         <div class="header-status">
           <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
@@ -1630,7 +1630,7 @@ onMounted(() => {
           :class="['tab', { active: activeTab === 'ratings' }]"
           @click="activeTab = 'ratings'"
         >
-          Ratings &amp; Lists
+          Sources
         </button>
         <span class="tab-group">Posters</span>
         <button

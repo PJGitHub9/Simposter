@@ -25,7 +25,8 @@ A page-by-page tour of Simposter, followed by step-by-step guides for the things
 ![Movies grid](images/movies.png)
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
-- **Sidebar**: one entry per library group (for example "Movies" and "Movies (4k)"). Open one to see its sub-pages: **Batch Edit**, **Collections** (movies only), **Artwork** and **Tools**. Below the libraries are Template Manager, Overlays, History, Settings and Logs.
+- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Template Manager, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll.
+- **Show** switch at the top of a library: **Posters** (the grid) or one artwork type: **Logos**, **Backdrops**, **Square Art**, **Thumb Art**. These replace the old Artwork menu entry.
 
 A *library group* is one library as Simposter sees it, even when it's on more than one server (Plex "Movies" plus Jellyfin "Movies"). See [Media Servers](MEDIA_SERVERS.md#library-groups).
 
@@ -37,7 +38,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 
 - **Sort / Order / Filter by Label / Poster mode**: narrow down what's shown. "Generated" shows only titles Simposter has made a poster for.
 - **Show posters from**: when a title is on more than one server, which server's poster the card shows.
-- **Refresh Cache** re-reads the library from Simposter's cache; **Force Poster Refresh** downloads every poster from the server again.
+- **More** (right of the filters): **Reload list** loads the library list again; **Re-download posters on this page** fetches the posters shown on this page from the server again.
 - The small icons under each card show which servers have the title (Plex, Jellyfin, Emby, Silo). A **Changed** badge means the poster was changed on the server after Simposter sent it (see [History](#history)).
 - Cards Simposter has made a poster for have a resend arrow: it sends that poster again, without rendering, to the servers you pick.
 - Click a card to open the editor (collections), or the **title window** (movies and TV shows, below).
@@ -144,7 +145,7 @@ Collection logos come from Fanart.tv, so a Fanart.tv key matters here ([why](COL
 
 ![Logos](images/logos.png)
 
-The **Artwork** page of each library group has a tab per artwork type. Each shows what's on the server now, with a count of how many titles have one and how many are missing.
+The **Show** switch at the top of each library has a tab per artwork type, next to **Posters**. Each shows what's on the server now, with a count of how many titles have one and how many are missing.
 
 - **Logos**: clear logos (the transparent title graphic).
 - **Backdrops**: the background art behind the poster in Plex/Jellyfin.
@@ -238,10 +239,10 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 
 | Tab | Use it to |
 |-----|-----------|
-| **General** | Theme, posters per page, timezone, TMDb/TVDB/Fanart.tv keys and the MediUX switch. **Use MediUX poster sets** adds MediUX as a source (no account or key needed); its place in the order is set in **Advanced → API Priority Order**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under it, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until template is met* on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. |
-| **Ratings & Lists** | Where audience/critic ratings come from, and MDBList, WeTrakr, SIMKL, Floppy and Maintainerr |
+| **General** | Theme, posters per page, timezone, library display. |
+| **Sources** | TMDb/TVDB/Fanart.tv keys and the MediUX switch. **Use MediUX poster sets** adds MediUX as a source (no account or key needed); its place in the order is set in **Advanced → API Priority Order**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under it, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until template is met* on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. Then where audience/critic ratings come from; MDBList, WeTrakr, SIMKL, Floppy and Maintainerr; and the **Poster API** switch. |
 | **Libraries** | Library groups: which libraries belong together, auto-generate preset, merge items, poster mode rules, labels to remove |
-| **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr, and turn on the Poster API |
+| **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr |
 | **Output** | Where saved posters go and how they're named, image format and quality |
 | **Performance** | Concurrent renders, overlay cache, API rate limits |
 | **Automation** | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
@@ -318,7 +319,7 @@ Either:
 
 ### Following MediUX sets
 
-A MediUX creator's set can stay up to date by itself. In the movie editor, pick a MediUX poster (switch MediUX on in Settings → Ratings & Lists first) and press **Use this set and follow it** under the current poster. Simposter sends the set's poster, logo and backdrop to every server the movie is on, then follows them: when the creator changes one, the new version is sent for you.
+A MediUX creator's set can stay up to date by itself. In the movie editor, pick a MediUX poster (switch MediUX on in Settings → Sources first) and press **Use this set and follow it** under the current poster. Simposter sends the set's poster, logo and backdrop to every server the movie is on, then follows them: when the creator changes one, the new version is sent for you.
 
 - **When it checks**: every night at 4:30 it looks at the sets MediUX says changed that day; every Sunday at 5:00 it reads every set you follow. Nothing is checked while you follow nothing.
 - **Your changes win**: send a poster, logo or backdrop yourself (editor, Batch Edit, Poster Import, the Logos or Backdrops pages) and only that piece stops following. For a show, a season you replace stops following on its own.

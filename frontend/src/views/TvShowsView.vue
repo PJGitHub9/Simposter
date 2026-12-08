@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
+import MoreMenu from '../components/common/MoreMenu.vue'
 import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useTvShows } from '../composables/useTvShows'
@@ -586,7 +587,7 @@ onMounted(async () => {
 
 <template>
   <div class="view">
-    <div class="toolbar glass">
+    <div class="toolbar">
       <button type="button" class="mobile-filters-toggle" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
         <span>Sort &amp; filter</span>
         <span class="mobile-filters-summary">{{ sortSummary }}</span>
@@ -594,7 +595,7 @@ onMounted(async () => {
       </button>
       <div class="controls" :class="{ 'mobile-open': mobileFiltersOpen }">
         <div class="control-group">
-          <label for="sort-select">Sort by:</label>
+          <label for="sort-select">Sort</label>
           <select id="sort-select" v-model="sortBy" class="control-select">
             <option value="title">Title</option>
             <option value="year">Year</option>
@@ -602,14 +603,14 @@ onMounted(async () => {
           </select>
         </div>
         <div class="control-group">
-          <label for="sort-order">Order:</label>
+          <label for="sort-order">Order</label>
           <select id="sort-order" v-model="sortOrder" class="control-select">
             <option value="asc">{{ sortBy === 'title' ? 'A-Z' : 'Oldest First' }}</option>
             <option value="desc">{{ sortBy === 'title' ? 'Z-A' : 'Newest First' }}</option>
           </select>
         </div>
         <div v-if="currentGroupHasPlex" class="control-group">
-          <label for="label-select">Filter by Label:</label>
+          <label for="label-select">Label</label>
           <select id="label-select" v-model="filterLabel" class="control-select">
             <option value="">All Labels</option>
             <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
@@ -619,7 +620,7 @@ onMounted(async () => {
              Library Group (Quirk #62/#64) -- see the matching comment in
              MoviesView.vue (Quirk #85). -->
         <div v-if="libraryGroupPref.hasChoice.value" class="control-group">
-          <label for="prefer-server-select">Show posters from:</label>
+          <label for="prefer-server-select">Posters from</label>
           <select
             id="prefer-server-select"
             :value="libraryGroupPref.preferredServerId.value"
@@ -631,7 +632,7 @@ onMounted(async () => {
           </select>
         </div>
         <div class="control-group">
-          <label for="mode-select">Poster mode:</label>
+          <label for="mode-select">Mode</label>
           <select id="mode-select" v-model="filterMode" class="control-select">
             <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
@@ -640,12 +641,16 @@ onMounted(async () => {
           <input type="checkbox" v-model="filterCached" @change="page = 1" />
           Generated{{ filterCached && cachedKeys.size ? ` (${cachedKeys.size})` : '' }}
         </label>
-        <button @click="refreshData" class="refresh-btn" :disabled="loading">
-          {{ loading ? 'Refreshing...' : 'Refresh Cache' }}
-        </button>
-        <button @click="forcePosterRefresh" class="refresh-btn danger" :disabled="loading || forceRefreshingPosters">
-          {{ forceRefreshingPosters ? 'Forcing...' : 'Force Poster Refresh' }}
-        </button>
+        <MoreMenu class="toolbar-more">
+          <button type="button" class="more-item" :disabled="loading" @click="refreshData">
+            {{ loading ? 'Refreshing…' : 'Reload list' }}
+            <small>Clear this page's saved copy and load the list again</small>
+          </button>
+          <button type="button" class="more-item danger" :disabled="loading || forceRefreshingPosters" @click="forcePosterRefresh">
+            {{ forceRefreshingPosters ? 'Re-downloading…' : 'Re-download posters on this page' }}
+            <small>Fetch these poster images from the server again</small>
+          </button>
+        </MoreMenu>
       </div>
     </div>
     <div v-if="error" class="callout error">
@@ -655,7 +660,7 @@ onMounted(async () => {
     <div v-else-if="loading" class="callout">Loading TV shows…</div>
     <MovieGrid v-else heading="TV Shows" :items="paged" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
     <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
-    <div class="toolbar glass pagination">
+    <div class="toolbar pagination">
       <div class="pager">
         <button @click="prevPage" :disabled="page === 1">Prev</button>
         <span>{{ page }} / {{ totalPages }}</span>
@@ -677,9 +682,14 @@ onMounted(async () => {
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
+
+.toolbar.pagination { border-bottom: 0; padding: 0; }
+.controls { width: 100%; }
+.toolbar-more { margin-left: auto; }
 
 .toolbar.pagination {
   justify-content: center;
@@ -700,8 +710,8 @@ onMounted(async () => {
 
 .control-group label {
   font-size: 13px;
-  color: #dce6ff;
-  font-weight: 500;
+  color: var(--text-secondary);
+  font-weight: 400;
 }
 
 .control-select {

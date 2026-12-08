@@ -447,7 +447,7 @@ onMounted(() => {
   <div class="local-assets-view">
     <div class="header">
       <div>
-        <h1>Local Assets</h1>
+        <h1 class="page-title">Local Assets</h1>
         <p class="subtitle">Browse and manage saved posters from the output folder</p>
       </div>
       <button class="btn-refresh" @click="fetchLocalAssets" :disabled="localAssetsLoading">

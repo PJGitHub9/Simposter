@@ -589,7 +589,7 @@ onUnmounted(() => {
 <template>
   <div class="media-mirror-view">
     <div class="page-header">
-      <h2>Media Mirror</h2>
+      <h2 class="page-title">Media Mirror</h2>
       <div class="header-actions">
         <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
       </div>

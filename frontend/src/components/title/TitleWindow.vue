@@ -402,7 +402,7 @@ watch(() => props.movie.key, async () => {
 
           <section v-if="title?.tmdb_id" class="tw-mediux">
             <div class="tw-section-label">Import from MediUX</div>
-            <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Ratings &amp; Lists.</p>
+            <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
             <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
             <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
             <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>

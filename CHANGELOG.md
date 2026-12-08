@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.06 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): menus and flow cleaned up. Notes: `ai_repo/simposter/v2-notes/ui-revamp.md`.
+
+### Improvements
+- **Sidebar**: Settings and Logs pinned at the bottom with the narrow/widen button; no empty header on desktop; each library's sub-pages always listed; the sidebar stays in view while the page scrolls.
+- **Library page**: filters in one toolbar row with short labels; "Refresh Cache" and "Force Poster Refresh" moved into a **More** menu and renamed to what they do (**Reload list**, **Re-download posters on this page**). New `components/common/MoreMenu.vue`.
+- **Artwork merged into the library**: a **Show** switch at the top of a library (Posters, Logos, Backdrops, Square Art, Thumb Art) replaces the separate Artwork menu entry. The artwork pages, routes and links are unchanged; nothing was removed (their missing-art filters and library-wide views aren't in the title window).
+- **Settings → Sources** (was Ratings & Lists) now also holds the TMDb/TVDB/Fanart.tv keys and MediUX (moved from General) and the Poster API switch (moved from Media Servers). General is appearance and library display only.
+- **Tools**: the switch groups Overlay Refresh and Media Mirror apart from Poster Import, Local Assets and Backup / Restore.
+- **Page titles**: one style on every page (`.page-title`); History is titled "History".
+
 ## v1.9.05 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): tabs and menus redone, following the navigation and dark-mode guidance in github.com/owl-listener/designer-skills (the user's pick).

@@ -922,8 +922,8 @@ onMounted(async () => {
 <template>
   <div class="history-view">
     <div class="header">
-      <h1>Poster Generation History</h1>
-      <p class="subtitle">View all poster generations (manual and automatic)</p>
+      <h1 class="page-title">History</h1>
+      <p class="subtitle">Every poster Simposter made or sent, by hand or automatically.</p>
     </div>
 
     <!-- Tab bar -->

@@ -196,7 +196,7 @@ For each library group, pick its Radarr or Sonarr and add **poster mode rules**:
 
 <img src="images/wizard-extras.png" alt="Extras" width="420">
 
-Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (ratings from IMDb, Rotten Tomatoes and more, plus lists), and **WeTrakr**, **SIMKL** and **Floppy** lists. Skip any you don't use; they're all in Settings → Ratings & Lists later.
+Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (ratings from IMDb, Rotten Tomatoes and more, plus lists), and **WeTrakr**, **SIMKL** and **Floppy** lists. Skip any you don't use; they're all in Settings → Sources later.
 
 ### 10. Automation
 
@@ -241,8 +241,8 @@ The [User Guide](USER_GUIDE.md) explains every part of the editor and the other 
 
 | Tab | What's in it |
 |-----|--------------|
-| **General** | Theme, poster display density, deduplication, default sort, TMDb/TVDB/Fanart.tv API keys, MediUX on/off |
-| **Ratings & Lists** | Where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, and Maintainerr (see [OVERLAYS.md](OVERLAYS.md#ratings)) |
+| **General** | Theme, poster display density, deduplication, default sort |
+| **Sources** | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, and Maintainerr (see [OVERLAYS.md](OVERLAYS.md#ratings)) |
 | **Libraries** | **Library groups** (link the same library across Plex/Jellyfin/Emby — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md)), each shown as a one-line summary; **Edit** opens its auto-generate preset, Merge items, poster mode rules (Leave alone / Overlay only from Plex labels or Radarr/Sonarr tags) and the Plex labels to remove when sending; **Kometa compatibility** (always removes the "Overlay" label for every Plex library), add/remove libraries (removing purges that library's cache/DB rows, keeping History) |
 | **Media Servers** | Add, name, test and remove Plex, Jellyfin, Emby and Silo servers (removing one purges its cached data on save); Radarr and Sonarr (tags for poster mode rules); turn the [Poster API](POSTER_API.md) on or off |
 | **Output** | Save-location path templates (with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names) for movies, TV shows, and collections; batch subfolder option; image format/quality |

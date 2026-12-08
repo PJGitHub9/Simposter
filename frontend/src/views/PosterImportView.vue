@@ -353,7 +353,7 @@ onUnmounted(stopPoll)
 <template>
   <div class="poster-import-view">
     <div class="page-header">
-      <h2>Poster Import</h2>
+      <h2 class="page-title">Poster Import</h2>
     </div>
 
     <div class="section-note">

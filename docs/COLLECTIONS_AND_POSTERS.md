@@ -108,7 +108,7 @@ Every layer can have **Show when** rules (file name, ratings, MDBList lists, sho
 
 ## Logos, Backdrops, Square Art & Thumb Art
 
-Each library's **Artwork** page (in its sidebar menu) has a tab per artwork type, showing what every item currently has on your server, with search, sort and label filters (Logos, Backdrops and Square Art also filter by "missing"). Click an item to open its editor:
+Each library's **Show** switch (at the top of the library page) has a tab per artwork type next to **Posters**, showing what every item currently has on your server, with search, sort and label filters (Logos, Backdrops and Square Art also filter by "missing"). Click an item to open its editor:
 
 ![Artwork → Logos](images/logos.png)
 

@@ -10,6 +10,8 @@ export interface SectionTab {
   label: string
   to: RouteLocationRaw
   active: boolean
+  /** Start a new group: a small gap before this tab. */
+  groupStart?: boolean
 }
 
 defineProps<{ title: string; tabs: SectionTab[] }>()
@@ -23,7 +25,7 @@ defineProps<{ title: string; tabs: SectionTab[] }>()
         v-for="t in tabs"
         :key="t.key"
         :to="t.to"
-        :class="['section-tab', { active: t.active }]"
+        :class="['section-tab', { active: t.active, 'group-start': t.groupStart }]"
         :aria-current="t.active ? 'page' : undefined"
       >
         {{ t.label }}
@@ -83,4 +85,7 @@ defineProps<{ title: string; tabs: SectionTab[] }>()
   .section-title { display: none; }
   .tab-row { flex-wrap: nowrap; overflow-x: auto; width: 100%; }
 }
+.section-tab.group-start { margin-left: 10px; }
+.section-tab.group-start::before { content: ''; position: absolute; left: -7px; top: 6px; bottom: 6px; width: 1px; background: var(--border); }
+.section-tab { position: relative; }
 </style>

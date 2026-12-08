@@ -158,7 +158,7 @@ onMounted(() => {
 <template>
   <div class="square-art-view">
     <div class="page-header">
-      <h2>Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></h2>
+      <h2 class="page-title">Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></h2>
       <div class="header-actions">
         <div class="stats">
           <span class="stat-cached">{{ withSquareArt.length }} in Plex</span>

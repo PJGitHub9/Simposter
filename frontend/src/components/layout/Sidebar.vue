@@ -63,11 +63,15 @@ const ICONS: Record<string, string> = {
   '\u{1F4DD}': 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', // logs (file)
   '\u{1F50C}': 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3', // poster api (plug)
 }
+const BOTTOM: string[] = ['settings', 'logs']
+const mainTabs = computed(() => props.tabs.filter(t => !BOTTOM.includes(t.key)))
+const bottomTabs = computed(() => BOTTOM.map(k => props.tabs.find(t => t.key === k)).filter((t): t is MenuItem => !!t))
+
 // Group headings: libraries (entries with a submenu) first, then the rest.
 const headingBefore = (idx: number): string => {
   const isLib = (t?: MenuItem) => !!t?.submenu?.length
-  const t = props.tabs[idx]
-  const prev = idx > 0 ? props.tabs[idx - 1] : undefined
+  const t = mainTabs.value[idx]
+  const prev = idx > 0 ? mainTabs.value[idx - 1] : undefined
   if (isLib(t) && (idx === 0 || !isLib(prev))) return 'Libraries'
   if (!isLib(t) && (idx === 0 || isLib(prev))) return 'Workspace'
   return ''
@@ -120,16 +124,10 @@ const iconPath = (label: string): string | null => {
         </svg>
         <span class="sidebar__title">Sim<span class="sidebar__title-accent">poster</span></span>
       </div>
-      <button class="collapse-btn" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" @click="emit('toggleCollapse')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline v-if="collapsed" points="9 18 15 12 9 6" />
-          <polyline v-else points="15 18 9 12 15 6" />
-        </svg>
-      </button>
     </div>
 
     <nav>
-      <div v-for="(tab, idx) in tabs" :key="tab.key" class="nav-item">
+      <div v-for="(tab, idx) in mainTabs" :key="tab.key" class="nav-item">
         <span v-if="!collapsed && headingBefore(idx)" class="nav-heading">{{ headingBefore(idx) }}</span>
         <!-- Collapsed: icon button with tooltip -->
         <button
@@ -153,7 +151,7 @@ const iconPath = (label: string): string | null => {
         </button>
 
         <!-- Submenu — only shown when expanded -->
-        <div v-if="!collapsed && tab.submenu && tab.submenu.length > 0 && tab.key === activeKey" class="submenu">
+        <div v-if="!collapsed && tab.submenu && tab.submenu.length > 0" class="submenu">
           <button
             v-for="item in tab.submenu"
             :key="item.key"
@@ -166,6 +164,25 @@ const iconPath = (label: string): string | null => {
       </div>
     </nav>
 
+    <!-- Settings and Logs sit apart at the bottom, with the collapse toggle. -->
+    <nav class="nav-bottom" aria-label="System">
+      <div v-for="tab in bottomTabs" :key="tab.key" class="nav-item">
+        <button
+          :class="['nav-btn', { 'icon-btn': collapsed, active: tab.key === activeKey }]"
+          :title="collapsed ? getTextLabel(tab.label) : undefined"
+          @click="handleTabClick(tab)"
+        >
+          <svg v-if="iconPath(tab.label)" class="nav-svg" :width="collapsed ? 18 : 16" :height="collapsed ? 18 : 16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="iconPath(tab.label)!" /></svg>
+          <span v-if="!collapsed">{{ getTextLabel(tab.label) }}</span>
+        </button>
+      </div>
+      <button class="collapse-btn" :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" @click="emit('toggleCollapse')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline v-if="collapsed" points="9 18 15 12 9 6" />
+          <polyline v-else points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+    </nav>
   </aside>
 </template>
 
@@ -295,15 +312,15 @@ nav {
 .nav-btn.active::before {
   content: '';
   position: absolute;
-  left: -12px;
-  top: 7px;
-  bottom: 7px;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--accent);
 }
 
-.sidebar.collapsed .nav-btn.active::before { left: -6px; }
+
 
 .nav-btn.active .nav-svg { color: var(--accent); opacity: 1; }
 
@@ -353,7 +370,7 @@ nav {
 .submenu-btn.active::before {
   content: '';
   position: absolute;
-  left: -11px;
+  left: -10px;
   top: 6px;
   bottom: 6px;
   width: 1px;
@@ -465,8 +482,22 @@ nav {
   }
 }
 
-/* The top bar already shows the name; on desktop the sidebar doesn't repeat it. */
+/* The top bar already shows the name; on desktop the sidebar has no header. */
 @media (min-width: 901px) {
-  .sidebar__brand { visibility: hidden; }
+  .sidebar__header { display: none; }
+  /* Stays in view while the page scrolls, so Settings/Logs are always at hand. */
+  .sidebar { position: sticky; top: 0; height: calc(100vh - 63px); align-self: start; }
 }
+
+nav:not(.nav-bottom) { overflow-y: auto; }
+
+.nav-bottom {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  gap: 2px;
+}
+
+.nav-bottom .collapse-btn { margin-top: 6px; align-self: flex-start; }
+.sidebar.collapsed .nav-bottom .collapse-btn { align-self: center; }
 </style>

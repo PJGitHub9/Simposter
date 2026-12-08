@@ -310,7 +310,7 @@ watch(defaultLibraryId, (val, oldVal) => {
     <div class="header">
       <div>
         <p class="label">&#x1F4DA; Collections</p>
-        <h2>{{ libraryLabel }}</h2>
+        <h2 class="page-title">{{ libraryLabel }}</h2>
       </div>
       <div class="header-actions">
         <input

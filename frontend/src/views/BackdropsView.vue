@@ -179,7 +179,7 @@ onMounted(() => {
 <template>
   <div class="backdrops-view">
     <div class="page-header">
-      <h2>Backdrops</h2>
+      <h2 class="page-title">Backdrops</h2>
       <div class="header-actions">
         <div class="stats">
           <span class="stat-cached">{{ withBackdrop.length }} cached</span>

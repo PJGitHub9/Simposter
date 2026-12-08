@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.06',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Logos, backdrops, square art and thumb art are now a Show switch at the top of each library, next to Posters, instead of a separate Artwork menu entry.",
+          "Settings and Logs sit at the bottom of the sidebar, and the sidebar stays in view as you scroll.",
+          "Settings → Sources now has everything about where artwork and data come from: API keys, MediUX, ratings and lists, and the Poster API switch.",
+          "The library's Reload list and Re-download posters actions moved into a More menu.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.05',
     date: '2026-12-08',
     sections: [
