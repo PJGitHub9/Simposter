@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.18',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'MediUX imports and boxsets "with overlays" missed resolution badges such as 4K and "Extended Edition 4K" on titles not yet opened in the editor. Simposter now reads the full media info from Plex first.',
+          'After sending a poster from the editor, the "Following <creator>\'s set" line now goes away straight away.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.17',
     date: '2026-12-08',
     sections: [

@@ -10,6 +10,8 @@ const props = defineProps<{
   movie: MovieInput
   /** The MediUX poster picked in the editor, if any. */
   picked?: { mediux_set_id?: string; mediux_creator?: string } | null
+  /** Bumped by the editor after a send: re-read (a hand-made send stops following). */
+  refresh?: number
 }>()
 const emit = defineEmits<{ (e: 'imported'): void }>()
 
@@ -84,6 +86,7 @@ async function follow() {
 }
 
 watch(() => props.movie.key, () => { message.value = ''; load() }, { immediate: true })
+watch(() => props.refresh, () => { message.value = ''; load() })
 </script>
 
 <template>

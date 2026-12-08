@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.18 (2026-12-08)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Fixes
+- **Missing 4K / edition overlays after a MediUX import or boxset apply**: the library scan stores a movie's edition (from Plex's listing) but not its resolution, codecs or audio, and a cached row with only the edition counted as complete. Overlays drawn without the editor open (MediUX imports, boxsets, Overlay only redraws) then skipped every badge that needs the resolution, such as Ultra-HD and Extended-Edition-4K. A cached row now counts only when it has stream details; otherwise the full info is read from Plex once and saved. Titles opened in the editor before were already fine, which is why one of three LOTR films had the badges.
+- **Editor follow line after a send**: sending a poster by hand stops following the set (as before), but the "Following <creator>'s set" line stayed until the editor was reopened. The movie and TV editors now refresh it after every send.
+
 ## v1.9.17 (2026-12-08)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

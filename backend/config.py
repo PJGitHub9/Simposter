@@ -1057,15 +1057,28 @@ def plex_show_media_info(rating_key: str, season: bool = False) -> Dict[str, Any
 
 def get_plex_media_info(rating_key: str) -> Dict[str, str]:
     """Return media stream info for *rating_key*, using DB cache when available."""
-    # 1. Check cache first
+    # 1. Check cache first. The library scan stores only the edition (it's in
+    #    Plex's listing), so a row without stream details isn't a hit: fetch the
+    #    rest, or 4K/codec/audio overlays would be skipped.
+    cached: Dict[str, str] = {}
     try:
         from . import database as db
-        cached = db.get_cached_media_info(rating_key)
-        if cached:
+        cached = db.get_cached_media_info(rating_key) or {}
+        if any(cached.get(k) for k in _STREAM_FIELDS):
             logger.debug("[PLEX] Media info cache hit for %s: %s", rating_key, cached)
             return cached
     except Exception:
         pass  # DB not available yet or import error
+    info = _fetch_plex_media_info(rating_key)
+    if cached and not info:
+        return cached
+    return {**cached, **info} if info else info
+
+
+_STREAM_FIELDS = ("video_resolution", "video_codec", "audio_codec", "audio_channels")
+
+
+def _fetch_plex_media_info(rating_key: str) -> Dict[str, str]:
 
     # 2. Fetch from Plex and cache the result (only for a Plex item; a
     #    Jellyfin/Emby item's media info comes from its scan)

@@ -240,6 +240,8 @@ const closeMoreMenu = () => { moreMenuOpen.value = false }
 onMounted(() => window.addEventListener('click', closeMoreMenu))
 onBeforeUnmount(() => window.removeEventListener('click', closeMoreMenu))
 const posterRefreshKey = ref(0)
+// Bumped after a send so the MediUX follow line re-reads (a hand-made send stops following).
+const followRefresh = ref(0)
 
 // TV Show Season Management
 type Season = {
@@ -2791,6 +2793,7 @@ async function doOverlayOnlySend() {
     }
     if (!sent) throw new Error(errors[0] || 'Failed to send')
     success(sent === total ? 'Overlays applied and sent!' : `Sent ${sent}/${total}`)
+    followRefresh.value += 1
     if (errors.length) notifyInfo(errors.slice(0, 3).join(' · '))
     await new Promise(resolve => setTimeout(resolve, 600))
     await fetchExistingPoster()
@@ -2952,7 +2955,10 @@ const doSend = async () => {
       }
       sendSummaryNotification(notifyServers, notifyAssets, succeeded, notifyImage)
 
-      if (succeeded.length > 0) success(`Successfully sent ${succeeded.length} poster(s): ${succeeded.join(', ')}`)
+      if (succeeded.length > 0) {
+        success(`Successfully sent ${succeeded.length} poster(s): ${succeeded.join(', ')}`)
+        followRefresh.value += 1
+      }
       if (failed.length > 0) notifyError(`Failed to send ${failed.length} poster(s): ${failed.join(', ')}`)
       if (notOnServer.length > 0) notifyError(`Skipped where the server doesn't have it (scan that library?): ${notOnServer.join('; ')}`)
       await new Promise(resolve => setTimeout(resolve, 600))
@@ -3017,6 +3023,7 @@ const doSend = async () => {
     if (succeeded.length > 0) {
       const seasonList = succeeded.join(', ')
       success(`Successfully sent ${succeeded.length} poster(s): ${seasonList}`)
+      followRefresh.value += 1
     }
     if (failed.length > 0) {
       const seasonList = failed.join(', ')
@@ -4484,7 +4491,7 @@ watch(tmdbId, () => {
             <img v-if="existingLogo" :key="logoRefreshKey" :src="existingLogo" alt="Existing logo" class="existing-logo-img" />
             <div v-else class="empty-preview small">No logo</div>
           </div>
-          <MediuxFollowLine :movie="props.movie" />
+          <MediuxFollowLine :movie="props.movie" :refresh="followRefresh" />
           <PosterModeLine :movie="props.movie" class="pm-left" @mode="posterMode = $event" />
         </div>
         </template>

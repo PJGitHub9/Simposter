@@ -233,6 +233,7 @@ async function doOverlayOnlySend() {
     if (!res.ok) throw new Error(data.detail || 'Failed to send')
     if (!data.sent) throw new Error(data.results?.[0]?.reason || 'Failed to send')
     success(data.sent === data.total ? 'Overlays applied and sent!' : `Sent to ${data.sent}/${data.total} server(s)`)
+    followRefresh.value += 1
     await new Promise(resolve => setTimeout(resolve, 600))
     await fetchExistingPoster()
   } catch (err: unknown) {
@@ -429,6 +430,8 @@ const closeMoreMenu = () => { moreMenuOpen.value = false }
 onMounted(() => window.addEventListener('click', closeMoreMenu))
 onBeforeUnmount(() => window.removeEventListener('click', closeMoreMenu))
 const posterRefreshKey = ref(0)
+// Bumped after a send so the MediUX follow line re-reads (a hand-made send stops following).
+const followRefresh = ref(0)
 
 const options = ref({
   posterZoom: 100,
@@ -1664,6 +1667,7 @@ const doSend = async () => {
     const okCount = results.filter(Boolean).length
     if (okCount === 0) throw new Error(targets.length > 1 ? 'Failed to send poster to any server' : 'Failed to send poster')
     success(okCount === targets.length ? 'Successfully sent poster!' : `Sent to ${okCount}/${targets.length} server(s)`)
+    followRefresh.value += 1
     let logoResults: boolean[] = targets.map(() => false)
     if (sendLogo.value && logoUrl.value) {
       logoResults = await Promise.all(targets.map(t => sendLogoToServer(t.server_id, t.rating_key)))
@@ -2625,7 +2629,7 @@ watch(
           </div>
           <img v-if="existingPoster" :key="posterRefreshKey" :src="existingPoster" alt="Existing poster" class="existing-img" />
           <div v-else class="empty-preview">No poster</div>
-          <MediuxFollowLine :movie="props.movie" :picked="pickedMediuxPoster"
+          <MediuxFollowLine :movie="props.movie" :picked="pickedMediuxPoster" :refresh="followRefresh"
             @imported="refreshCurrentPoster(); fetchExistingLogo(true)" />
 
           <div class="preview-label" style="margin-top: 14px;">
