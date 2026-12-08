@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Batch Edit: apply MediUX sets to the selected titles and follow them
 // (Simposter v2 Phase 5b). Runs on the server in the background.
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
-import { PIECE_LABELS } from '@/services/titleWindow'
+import { getOverlayPreset, NO_OVERLAY_PRESET, overlayPresetText, PIECE_LABELS, type OverlayPreset } from '@/services/titleWindow'
 import type { FollowPiece } from '@/services/mediuxFollow'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
@@ -22,6 +22,14 @@ const open = ref(false)
 const pieces = ref<Set<FollowPiece>>(new Set(['poster', 'logo', 'backdrop']))
 const creator = ref('')
 const withOverlays = ref(false)
+// Where "with overlays" gets them: this library's auto-generate preset.
+const overlayPreset = ref<OverlayPreset | null>(null)
+async function loadOverlayPreset() {
+  if (!props.libraryId) { overlayPreset.value = null; return }
+  try { overlayPreset.value = await getOverlayPreset(props.serverId, props.libraryId, props.mediaType) } catch { overlayPreset.value = null }
+}
+onMounted(loadOverlayPreset)
+watch(() => [props.serverId, props.libraryId, props.mediaType], loadOverlayPreset)
 const running = ref(false)
 const done = ref(0)
 const total = ref(0)
@@ -73,7 +81,7 @@ async function run() {
     })),
     pieces: PIECES.filter(p => pieces.value.has(p)),
     creator: creator.value.trim(),
-    with_overlays: withOverlays.value && pieces.value.has('poster'),
+    with_overlays: withOverlays.value && pieces.value.has('poster') && !!overlayPreset.value,
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -117,9 +125,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
         </label>
       </div>
       <label class="mba-check">
-        <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster')" />
-        Add my overlays to the poster
+        <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !overlayPreset" />
+        {{ overlayPreset ? `Add the ${overlayPreset.preset_name} overlays to the poster` : 'Add overlays to the poster' }}
       </label>
+      <p v-if="pieces.has('poster')" class="mba-note">{{ overlayPreset ? `From ${overlayPresetText(overlayPreset)}, this library's auto-generate preset.` : NO_OVERLAY_PRESET }}</p>
       <p v-if="titles.length > withId.length" class="mba-note">
         {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
       </p>

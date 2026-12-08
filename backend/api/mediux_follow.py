@@ -55,6 +55,35 @@ def api_item(server_id: str = "plex-1", library_id: str = "", media_type: str = 
     return {"pieces": mf.list_for_item(gid, media_type, key)}
 
 
+def overlay_preset_for(server_id: str, library_id: str, media_type: str) -> Optional[dict]:
+    """The template and preset whose overlays "import with overlays" draws: the
+    library's auto-generate setting (overlay_only._group_auto_generate, the same
+    lookup the import itself makes). None when the library has none, in which
+    case there are no overlays to draw."""
+    from .. import overlay_only
+    from .. import database as db
+    cfg = overlay_only._group_auto_generate(server_id, library_id or None, media_type)
+    if not cfg:
+        return None
+    template_id = str(cfg.get("template_id") or "")
+    preset_id = str(cfg.get("preset_id") or "")
+    short = preset_id.split(":", 1)[1] if ":" in preset_id else preset_id
+    name = short
+    try:
+        for p in (db.get_all_presets() or {}).get(template_id, {}).get("presets", []) or []:
+            if p.get("id") in (preset_id, short):
+                name = p.get("name") or name
+                break
+    except Exception as e:
+        logger.debug("[MEDIUX] Preset name lookup failed: %s", e)
+    return {"template_id": template_id, "preset_id": preset_id, "preset_name": name}
+
+
+@router.get("/mediux-follow/overlay-preset")
+def api_overlay_preset(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie"):
+    return {"preset": overlay_preset_for(server_id, library_id, media_type)}
+
+
 @router.get("/mediux-follow/title")
 def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie",
               tmdb_id: Optional[int] = None, tvdb_id: Optional[int] = None):
@@ -73,7 +102,14 @@ def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str =
     except Exception as e:  # the note is optional
         logger.debug("[MEDIUX_BOXSET] Title note: %s", e)
         boxsets = []
-    return {"pieces": rows, "boxsets": boxsets, "copies": info["copies"],
+    # Same copy the import reads it from (mediux_follow: copies[0]).
+    c0 = (info["copies"] or [{}])[0]
+    try:
+        overlay_preset = overlay_preset_for(c0.get("server_id") or server_id, str(c0.get("library_id") or library_id), media_type)
+    except Exception as e:
+        logger.debug("[MEDIUX] Overlay preset lookup: %s", e)
+        overlay_preset = None
+    return {"pieces": rows, "boxsets": boxsets, "overlay_preset": overlay_preset, "copies": info["copies"],
             "can_take": info["can_take"], "reasons": info["reasons"]}
 
 

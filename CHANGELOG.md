@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.09 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): "Import with my overlays" now says which overlays. Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- "With overlays" on a MediUX import has always drawn the library's **auto-generate** template and preset (Settings → Libraries), but nothing said so. The title window's button now reads **Import with <preset> overlays**, with a note naming the preset and its template. Batch Edit's MediUX apply and the boxset window name it on their check box the same way.
+- When the library has no auto-generate preset, the option is switched off with a note on where to set one. Before, the import went ahead, set the poster to Overlay only, and then reported "preset has no overlays".
+- Backend: `GET /api/mediux-follow/overlay-preset` and `overlay_preset` in `GET /api/mediux-follow/title`. Both use the same lookup as the import (`overlay_only._group_auto_generate`, on the same copy). What gets imported or drawn is unchanged.
+
 ## v1.9.08 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): UI polish pass following the Impeccable design skill (product UI: consistency over decoration). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

@@ -54,7 +54,7 @@ Clicking a movie or TV show opens one window with every piece of its artwork: **
 
 Click a piece's picture (it carries an **Edit** label) to open its usual editor: the poster editor full screen (**Back** returns to the window), the others as their usual pop-ups. Sending from an editor stops that piece following.
 
-**Import from MediUX** lists the movie's MediUX sets with what each has. Tick the pieces you want, pick a set, then **Import ticked pieces** (sent as they are) or **Import with my overlays** (the poster gets your overlays on top; the other pieces go as they are). The imported pieces follow the set from then on. **Stop following ticked** (next to the Artwork heading) stops the ticked pieces.
+**Import from MediUX** lists the movie's MediUX sets with what each has. Tick the pieces you want, pick a set, then **Import ticked pieces** (sent as they are) or **Import with <preset> overlays** (the poster gets the overlays from the library's **auto-generate** template and preset, set in Settings → Libraries, and they're drawn again whenever the set's poster updates; the other pieces go as they are). The button names the preset; with no auto-generate preset on the library it's switched off, as there are no overlays to add. Batch Edit's MediUX apply and the boxset window work the same way. The imported pieces follow the set from then on. **Stop following ticked** (next to the Artwork heading) stops the ticked pieces.
 
 For a TV show, clicking the poster closes the window and opens the TV editor as before. Importing a set's poster also brings its season posters; the window lists each season's tag under **Season posters**, with **Stop** for one season. **Stop following ticked** on the poster stops the series and every season.
 

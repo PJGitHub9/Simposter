@@ -23,7 +23,7 @@ import {
   type FollowPiece, type FollowRow, type FollowTitle,
 } from '@/services/mediuxFollow'
 import {
-  getMediuxSets, getTitleInfo, PIECE_LABELS, pieceTag,
+  getMediuxSets, getTitleInfo, NO_OVERLAY_PRESET, overlayPresetText, PIECE_LABELS, pieceTag,
   type MediuxSetSummary, type TitleCopy, type TitleInfo,
 } from '@/services/titleWindow'
 
@@ -227,6 +227,14 @@ function say(text: string, isError = false) {
   message.value = text
   messageIsError.value = isError
 }
+
+const overlayPreset = computed(() => info.value?.overlay_preset ?? null)
+const overlayNote = computed(() => {
+  if (!info.value || !importPieces.value.includes('poster')) return ''
+  return overlayPreset.value
+    ? `With overlays: the poster gets the overlays from ${overlayPresetText(overlayPreset.value)}, this library's auto-generate preset. They're drawn again whenever the set's poster updates. The other pieces go as they are.`
+    : NO_OVERLAY_PRESET
+})
 
 async function doImport(withOverlays: boolean) {
   if (!title.value || !chosen.value || !importPieces.value.length || busy.value) return
@@ -454,11 +462,12 @@ watch(() => props.movie.key, async () => {
                 <button type="button" class="tw-btn tw-primary" :disabled="busy || !importPieces.length" @click="doImport(false)">
                   {{ busy ? 'Working…' : 'Import ticked pieces' }}
                 </button>
-                <button type="button" class="tw-btn" :disabled="busy || !importPieces.includes('poster')"
-                  title="The poster gets your overlays on top (Overlay only); the other pieces go as they are" @click="doImport(true)">
-                  Import with my overlays
+                <button type="button" class="tw-btn" :disabled="busy || !importPieces.includes('poster') || !overlayPreset"
+                  @click="doImport(true)">
+                  {{ overlayPreset ? `Import with ${overlayPreset.preset_name} overlays` : 'Import with overlays' }}
                 </button>
               </div>
+              <p v-if="overlayNote" class="tw-note">{{ overlayNote }}</p>
             </template>
           </section>
         </div>

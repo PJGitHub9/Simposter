@@ -18,6 +18,31 @@ export interface TitleInfo {
   reasons: Partial<Record<FollowPiece, string>>
   /** Applied boxsets this title follows a set from (Phase 3). */
   boxsets?: { id: string; title: string }[]
+  /** The library's auto-generate template and preset: where "with overlays" gets them. */
+  overlay_preset?: OverlayPreset | null
+}
+
+/** Imports "with overlays" draw this library's auto-generate preset's overlays
+ *  (Settings → Libraries). null: the library has none, so there's nothing to draw. */
+export interface OverlayPreset {
+  template_id: string
+  preset_id: string
+  preset_name: string
+}
+
+const TEMPLATE_NAMES: Record<string, string> = { uniformlogo: 'Uniform Logo' }
+
+/** "the Plex-Requests preset (Uniform Logo template)" */
+export function overlayPresetText(p: OverlayPreset): string {
+  return `the ${p.preset_name} preset (${TEMPLATE_NAMES[p.template_id] || p.template_id} template)`
+}
+
+export const NO_OVERLAY_PRESET =
+  "This library has no auto-generate preset, so there are no overlays to add. Pick one in Settings → Libraries."
+
+export async function getOverlayPreset(serverId: string, libraryId: string, mediaType: 'movie' | 'tv'): Promise<OverlayPreset | null> {
+  const q = new URLSearchParams({ server_id: serverId, library_id: libraryId, media_type: mediaType })
+  return (await getJson<{ preset: OverlayPreset | null }>(`${getApiBase()}/api/mediux-follow/overlay-preset?${q}`)).preset
 }
 
 export interface MediuxSetSummary {

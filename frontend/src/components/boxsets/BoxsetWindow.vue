@@ -2,7 +2,7 @@
 // Boxset window (Simposter v2 Phase 3): what a MediUX boxset holds for this
 // library, each title's status, and apply / stop following.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { PIECE_LABELS } from '@/services/titleWindow'
+import { getOverlayPreset, NO_OVERLAY_PRESET, overlayPresetText, PIECE_LABELS, type OverlayPreset } from '@/services/titleWindow'
 import type { FollowPiece } from '@/services/mediuxFollow'
 import {
   applyBoxset, batchStatus, getBoxset, stopBoxset,
@@ -20,6 +20,8 @@ const message = ref('')
 const messageIsError = ref(false)
 const pieces = ref<Set<FollowPiece>>(new Set(['poster']))
 const withOverlays = ref(false)
+// Where "with overlays" gets them: this library's auto-generate preset.
+const overlayPreset = ref<OverlayPreset | null>(null)
 const running = ref(false)
 const done = ref(0)
 const total = ref(0)
@@ -98,7 +100,7 @@ async function apply() {
   if (running.value || !pieces.value.size) return
   say('')
   try {
-    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster'))
+    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!overlayPreset.value)
     running.value = true
     total.value = r.total
     done.value = 0
@@ -125,7 +127,13 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') emit('close')
 }
 
-onMounted(() => { window.addEventListener('keydown', onKey); load() })
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  load()
+  getOverlayPreset(props.library.server_id, props.library.library_id, props.library.media_type)
+    .then(p => { overlayPreset.value = p })
+    .catch(() => { overlayPreset.value = null })
+})
 onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.clearInterval(timer) })
 </script>
 
@@ -165,9 +173,10 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
                 </label>
               </div>
               <label class="bw-check">
-                <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster')" />
-                Add my overlays to the posters
+                <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !overlayPreset" />
+                {{ overlayPreset ? `Add the ${overlayPreset.preset_name} overlays to the posters` : 'Add overlays to the posters' }}
               </label>
+              <p v-if="pieces.has('poster')" class="bw-note">{{ overlayPreset ? `From ${overlayPresetText(overlayPreset)}, this library's auto-generate preset.` : NO_OVERLAY_PRESET }}</p>
               <div class="bw-buttons">
                 <button type="button" class="bw-btn bw-primary" :disabled="running || !pieces.size || !detail.summary.in_library" @click="apply">
                   <template v-if="running">Applying {{ done }} of {{ total }}</template>
