@@ -374,6 +374,41 @@ def api_boxsets_applied(server_id: str = "plex-1", library_id: str = "", media_t
     return {"boxsets": mediux_boxset.applied(gid, media_type)}
 
 
+class BoxsetScanRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    force: bool = False
+
+
+@router.post("/mediux-boxsets/scan")
+def api_boxset_scan(req: BoxsetScanRequest):
+    """Look up, on MediUX, the boxsets this library's titles are in (background)."""
+    from .. import mediux_boxset
+    if req.media_type not in ("movie", "tv") or not req.library_id:
+        raise HTTPException(400, "library_id and media_type (movie or tv) are needed")
+    if not mediux_client.is_enabled():
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+    if not mediux_boxset.start_scan(req.server_id, req.library_id, req.media_type, req.force):
+        raise HTTPException(409, "A boxset scan is already running")
+    return {"started": True}
+
+
+@router.get("/mediux-boxsets/scan")
+def api_boxset_scan_status():
+    from .. import mediux_boxset
+    return mediux_boxset.scan_status()
+
+
+@router.get("/mediux-boxsets/available")
+def api_boxsets_available(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie"):
+    """Boxsets this library's titles are in, from past scans."""
+    from .. import mediux_boxset
+    if media_type not in ("movie", "tv") or not library_id:
+        raise HTTPException(400, "library_id and media_type (movie or tv) are needed")
+    return mediux_boxset.available(server_id, library_id, media_type)
+
+
 @router.get("/mediux-boxsets/{boxset_id}")
 def api_boxset(boxset_id: str, server_id: str = "plex-1", library_id: str = "", media_type: str = "movie",
                refresh: bool = False):

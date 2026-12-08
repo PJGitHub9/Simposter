@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.16',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The Boxsets page lists every boxset your movies or shows are in. Press Scan library once; each card shows how many of its titles you have, and opens the boxset to apply it.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.15',
     date: '2026-12-08',
     sections: [

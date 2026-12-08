@@ -95,3 +95,44 @@ export const stopBoxset = (id: string, lib: LibraryRef) =>
 export const batchStatus = () =>
   send<{ running: boolean; done: number; total: number; summary: { applied?: number; skipped?: number; error?: string } | null }>(
     `${getApiBase()}/api/mediux-follow/batch`)
+
+export interface AvailableBoxset {
+  id: string
+  title: string
+  creator: string
+  poster: ImageRef | null
+  counts: { movie: number; tv: number }
+  in_library: number
+  titles: string[]
+  applied: boolean
+}
+
+export interface AvailableBoxsets {
+  boxsets: AvailableBoxset[]
+  scanned: number
+  library_total: number
+  last_scan: string | null
+}
+
+export interface BoxsetScan {
+  running: boolean
+  done: number
+  total: number
+  skipped: number
+  found: number
+  media_type: string
+  library_id: string
+  server_id: string
+  error: string
+  finished_at: string | null
+}
+
+export const availableBoxsets = (lib: LibraryRef) =>
+  send<AvailableBoxsets>(`${getApiBase()}/api/mediux-boxsets/available?${q(lib)}`)
+
+export const scanStatus = () => send<BoxsetScan>(`${getApiBase()}/api/mediux-boxsets/scan`)
+
+export const startScan = (lib: LibraryRef, force = false) =>
+  send<{ started: boolean }>(`${getApiBase()}/api/mediux-boxsets/scan`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...lib, force }),
+  })

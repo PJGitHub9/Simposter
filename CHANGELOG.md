@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.16 (2026-12-08)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Boxsets for your library**: the Boxsets page now lists every boxset the library's titles are in, as a poster gallery: title, creator, "You have 2 of its 44 movies", which titles, and an **Applied** badge. Search by boxset, creator or title; **Hide applied**. Click a card to open the boxset window and apply it. Pasting a link still works, now under "Have a MediUX link?".
+- **Scan library**: MediUX can't list boxsets, so a background scan reads each title's MediUX sets and each set's boxset (movies also their collection's sets, once per collection). Progress shows on the page. Answers are kept in the database (a title for 7 days, a set's boxset for 30 days, or 7 when it has none), so a later scan only reads new or stale titles. Three titles failing in a row stops the scan; what was read is kept. One scan runs at a time.
+- Backend: `POST /api/mediux-boxsets/scan`, `GET /api/mediux-boxsets/scan` (progress), `GET /api/mediux-boxsets/available`. Tables `mediux_set_groups`, `mediux_title_boxsets`, `mediux_boxset_info`.
+
 ## v1.9.15 (2026-12-08)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

@@ -56,9 +56,29 @@ PIECE_FIELDS = (("poster", "poster"), ("backdrop", "backdrop"), ("logo", "logo")
                 ("square_art", "squareArt"), ("thumb", "thumb"))
 
 
+_CREATE_SET_GROUPS = (
+    "CREATE TABLE IF NOT EXISTS mediux_set_groups ("
+    " kind TEXT NOT NULL, set_id TEXT NOT NULL, boxset_id TEXT NOT NULL DEFAULT '',"
+    " checked_at REAL NOT NULL, PRIMARY KEY (kind, set_id))"
+)
+_CREATE_TITLE_BOXSETS = (
+    "CREATE TABLE IF NOT EXISTS mediux_title_boxsets ("
+    " media_type TEXT NOT NULL, tmdb_id INTEGER NOT NULL, boxset_ids TEXT NOT NULL DEFAULT '',"
+    " scanned_at REAL NOT NULL, PRIMARY KEY (media_type, tmdb_id))"
+)
+_CREATE_INFO = (
+    "CREATE TABLE IF NOT EXISTS mediux_boxset_info ("
+    " boxset_id TEXT PRIMARY KEY, title TEXT, creator TEXT, poster TEXT,"
+    " movie_count INTEGER DEFAULT 0, tv_count INTEGER DEFAULT 0, fetched_at REAL NOT NULL)"
+)
+
+
 def init_table(cursor) -> None:
     cursor.execute(_CREATE)
     cursor.execute(_CREATE_SETS)
+    cursor.execute(_CREATE_SET_GROUPS)
+    cursor.execute(_CREATE_TITLE_BOXSETS)
+    cursor.execute(_CREATE_INFO)
 
 
 def ensure_tables() -> None:
@@ -349,3 +369,234 @@ def stop_following(server_id: str, library_id: str, media_type: str, boxset: Dic
         gid, _ = custom_posters.group_members(server_id, str(library_id), media_type)
     forget(gid, media_type, boxset["id"])
     return n
+
+
+# --- Library scan: boxsets your titles are in ----------------------------------
+# MediUX can't list boxsets, but every set's detail names its boxset (`group`).
+# The scan reads, per title: the MediUX lookup, its set list and each set's
+# detail (movies also their collection's sets). Set answers are kept in the
+# database (a set in a boxset for 30 days, one in none for 7), each title's
+# result for 7 days, so a later scan only reads new or stale titles.
+
+_TITLE_TTL = 7 * 86400
+_SET_TTL_HIT = 30 * 86400
+_SET_TTL_NONE = 7 * 86400
+_INFO_TTL = 7 * 86400
+_SCAN_FAIL_LIMIT = 3  # titles failing in a row before the scan stops
+_SET_DETAIL = {"movie": "/movie-set/%s", "tv": "/show-set/%s", "collection": "/collection-set/%s"}
+
+_scan_lock = threading.Lock()
+_scan: Dict[str, Any] = {"running": False, "done": 0, "total": 0, "skipped": 0, "found": 0,
+                         "media_type": "", "library_id": "", "server_id": "", "error": "",
+                         "finished_at": None}
+
+
+def _set_group(kind: str, set_id: str, now: float) -> str:
+    """The boxset id a set belongs to ('' for none), from the database when fresh."""
+    from . import mediux_client
+    with _conn() as conn:
+        row = conn.execute("SELECT boxset_id, checked_at FROM mediux_set_groups WHERE kind=? AND set_id=?",
+                           (kind, str(set_id))).fetchone()
+    if row:
+        ttl = _SET_TTL_HIT if row["boxset_id"] else _SET_TTL_NONE
+        if now - float(row["checked_at"]) < ttl:
+            return row["boxset_id"]
+    detail = mediux_client._json(_SET_DETAIL[kind] % int(set_id)) or {}
+    group = detail.get("group") or {}
+    bid = str(group["id"]) if group.get("kind") == "boxset" and group.get("id") is not None else ""
+    with _conn() as conn:
+        conn.execute("INSERT OR REPLACE INTO mediux_set_groups (kind, set_id, boxset_id, checked_at) VALUES (?,?,?,?)",
+                     (kind, str(set_id), bid, now))
+        conn.commit()
+    return bid
+
+
+def scan_title(media_type: str, tmdb_id: int, collections_seen: Optional[Dict[int, List[str]]] = None) -> List[str]:
+    """The boxset ids this title's MediUX sets belong to. Raises
+    mediux_client._Failed when MediUX can't be read."""
+    from . import mediux_client
+    family = "movies" if media_type == "movie" else "shows"
+    now = time.time()
+    found: List[str] = []
+
+    def add(bid):
+        if bid and bid not in found:
+            found.append(bid)
+
+    mid = mediux_client._lookup(family, int(tmdb_id))
+    if mid is not None:
+        for st in mediux_client._json("/%s/%d/sets" % (family, mid)) or []:
+            if isinstance(st, dict) and st.get("id") is not None:
+                add(_set_group(media_type, st["id"], now))
+        if media_type == "movie":
+            cid = ((mediux_client._json("/movies/%d" % mid) or {}).get("collection") or {}).get("id")
+            if isinstance(cid, int):
+                seen = collections_seen if collections_seen is not None else {}
+                if cid not in seen:
+                    ids: List[str] = []
+                    for st in mediux_client._json("/collections/%d/sets" % cid) or []:
+                        if isinstance(st, dict) and st.get("id") is not None:
+                            bid = _set_group("collection", st["id"], now)
+                            if bid and bid not in ids:
+                                ids.append(bid)
+                    seen[cid] = ids
+                for bid in seen[cid]:
+                    add(bid)
+    with _conn() as conn:
+        conn.execute("INSERT OR REPLACE INTO mediux_title_boxsets (media_type, tmdb_id, boxset_ids, scanned_at)"
+                     " VALUES (?,?,?,?)", (media_type, int(tmdb_id), ",".join(found), now))
+        conn.commit()
+    return found
+
+
+def _save_info(b: Dict[str, Any]) -> None:
+    import json
+    with _conn() as conn:
+        conn.execute("INSERT OR REPLACE INTO mediux_boxset_info (boxset_id, title, creator, poster, movie_count,"
+                     " tv_count, fetched_at) VALUES (?,?,?,?,?,?,?)",
+                     (str(b["id"]), b.get("title") or "", b.get("creator") or "",
+                      json.dumps(b.get("poster")) if b.get("poster") else "",
+                      int(b.get("counts", {}).get("movie", 0)), int(b.get("counts", {}).get("tv", 0)), time.time()))
+        conn.commit()
+
+
+def _library_tmdb_ids(server_id: str, library_id: str, media_type: str) -> List[int]:
+    from . import custom_posters
+    ids: List[int] = []
+    for r in custom_posters._library_rows(server_id, str(library_id), media_type):
+        try:
+            t = int(r.get("tmdb_id") or 0)
+        except (TypeError, ValueError):
+            continue
+        if t and t not in ids:
+            ids.append(t)
+    return ids
+
+
+def scan_status() -> Dict[str, Any]:
+    with _scan_lock:
+        return dict(_scan)
+
+
+def run_scan(server_id: str, library_id: str, media_type: str, force: bool = False) -> None:
+    """Scan every title of the library group (the caller has marked the scan
+    running). Stops early when MediUX keeps failing; what was read is kept."""
+    from . import mediux_client
+    collections_seen: Dict[int, List[str]] = {}
+    found: set = set()
+    fails = 0
+    error = ""
+    try:
+        ensure_tables()
+        ids = _library_tmdb_ids(server_id, library_id, media_type)
+        now = time.time()
+        with _conn() as conn:
+            fresh = {int(r["tmdb_id"]): r["boxset_ids"] for r in conn.execute(
+                "SELECT tmdb_id, boxset_ids, scanned_at FROM mediux_title_boxsets WHERE media_type=?",
+                (media_type,)).fetchall() if now - float(r["scanned_at"]) < _TITLE_TTL}
+        with _scan_lock:
+            _scan["total"] = len(ids)
+        for t in ids:
+            if not force and t in fresh:
+                found.update(b for b in fresh[t].split(",") if b)
+                with _scan_lock:
+                    _scan["done"] += 1; _scan["skipped"] += 1; _scan["found"] = len(found)
+                continue
+            if time.time() < mediux_client._paused_until or not mediux_client.is_enabled():
+                error = "MediUX can't be reached right now. What was read so far is kept; scan again later."
+                break
+            try:
+                found.update(scan_title(media_type, t, collections_seen))
+                fails = 0
+            except mediux_client._Failed as e:
+                fails += 1
+                logger.warning("[MEDIUX_BOXSET] Scan %s %s: %s", media_type, t, e)
+                if fails >= _SCAN_FAIL_LIMIT:
+                    error = f"MediUX stopped answering ({e}). What was read so far is kept; scan again later."
+                    break
+            with _scan_lock:
+                _scan["done"] += 1; _scan["found"] = len(found)
+        # Name the boxsets found (one read each, kept 7 days).
+        with _conn() as conn:
+            known = {r["boxset_id"]: float(r["fetched_at"]) for r in conn.execute(
+                "SELECT boxset_id, fetched_at FROM mediux_boxset_info").fetchall()}
+        for bid in sorted(found):
+            if not error and (force or time.time() - known.get(bid, 0) >= _INFO_TTL):
+                try:
+                    b = get_boxset(int(bid))
+                    if b:
+                        _save_info(b)
+                except mediux_client._Failed as e:
+                    logger.warning("[MEDIUX_BOXSET] Boxset %s: %s", bid, e)
+    except Exception as e:  # never leave the scan marked running
+        logger.exception("[MEDIUX_BOXSET] Scan failed")
+        error = f"The scan failed: {e}"
+    from datetime import datetime, timezone
+    with _scan_lock:
+        _scan.update(running=False, error=error, found=len(found),
+                     finished_at=datetime.now(timezone.utc).isoformat())
+
+
+def start_scan(server_id: str, library_id: str, media_type: str, force: bool = False) -> bool:
+    """Start a scan in the background. False if one is already running."""
+    with _scan_lock:
+        if _scan["running"]:
+            return False
+        _scan.update(running=True, done=0, total=0, skipped=0, found=0, error="", finished_at=None,
+                     server_id=server_id, library_id=str(library_id), media_type=media_type)
+    threading.Thread(target=run_scan, args=(server_id, library_id, media_type, force),
+                     name="mediux-boxset-scan", daemon=True).start()
+    return True
+
+
+def available(server_id: str, library_id: str, media_type: str) -> Dict[str, Any]:
+    """Boxsets that titles of this library group are in (from past scans), most
+    of your titles first, with which titles and whether it's applied here."""
+    import json
+    from . import custom_posters
+    ensure_tables()
+    rows = custom_posters._library_rows(server_id, str(library_id), media_type)
+    names: Dict[int, str] = {}
+    for r in rows:
+        try:
+            names.setdefault(int(r.get("tmdb_id") or 0), str(r.get("title") or ""))
+        except (TypeError, ValueError):
+            pass
+    names.pop(0, None)
+    with _conn() as conn:
+        scanned = conn.execute("SELECT tmdb_id, boxset_ids, scanned_at FROM mediux_title_boxsets WHERE media_type=?",
+                               (media_type,)).fetchall()
+        info = {r["boxset_id"]: r for r in conn.execute("SELECT * FROM mediux_boxset_info").fetchall()}
+    by_box: Dict[str, List[int]] = {}
+    n_scanned = 0
+    last = 0.0
+    for r in scanned:
+        t = int(r["tmdb_id"])
+        if t not in names:
+            continue
+        n_scanned += 1
+        last = max(last, float(r["scanned_at"]))
+        for b in (r["boxset_ids"] or "").split(","):
+            if b:
+                by_box.setdefault(b, []).append(t)
+    gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
+    applied_ids = {a["id"] for a in applied(gid, media_type)}
+    out = []
+    for bid, tids in by_box.items():
+        i = info.get(bid)
+        poster = None
+        if i is not None and i["poster"]:
+            try:
+                poster = json.loads(i["poster"])
+            except ValueError:
+                poster = None
+        titles = sorted(names[t] for t in tids)
+        out.append({"id": bid, "title": (i["title"] if i is not None else "") or "",
+                    "creator": (i["creator"] if i is not None else "") or "", "poster": poster,
+                    "counts": {"movie": i["movie_count"] if i is not None else 0,
+                               "tv": i["tv_count"] if i is not None else 0},
+                    "in_library": len(tids), "titles": titles, "applied": bid in applied_ids})
+    out.sort(key=lambda x: (-x["in_library"], x["title"].lower()))
+    from datetime import datetime, timezone
+    return {"boxsets": out, "scanned": n_scanned, "library_total": len(names),
+            "last_scan": datetime.fromtimestamp(last, timezone.utc).isoformat() if last else None}
