@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.11',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The list of settings pages stays pinned while you scroll (on phones, the tab bar at the top does).',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.10',
     date: '2026-12-08',
     sections: [

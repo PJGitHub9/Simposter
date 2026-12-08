@@ -2057,17 +2057,21 @@ onMounted(() => {
 }
 
 .tabs-container {
-  position: sticky;
-  top: 0;
   padding: 16px 12px 16px 0;
   border-right: 1px solid var(--border);
   align-self: stretch;
 }
 
+/* The container stretches to the page height (for its border), so the list
+   inside it is what sticks while the settings scroll. */
 .tabs {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
 .tab-group {
@@ -2116,8 +2120,8 @@ onMounted(() => {
 
 @media (max-width: 900px) {
   .settings-body { grid-template-columns: minmax(0, 1fr); }
-  .tabs-container { position: static; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 16px; }
-  .tabs { flex-direction: row; overflow-x: auto; gap: 4px; }
+  .tabs-container { position: sticky; top: 0; z-index: 5; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--border); padding: 0 16px; }
+  .tabs { position: static; max-height: none; flex-direction: row; overflow-x: auto; gap: 4px; }
   .tab-group { display: none; }
   .tab { padding: 10px 12px; border-radius: 0; }
   .tab.active { background: transparent; }

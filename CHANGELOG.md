@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.11 (2026-12-08)
+
+`simposter-v2` branch (cloud agent).
+
+### Improvements
+- **Settings sections stay in view**: the left list of settings pages (Setup, Posters, System) now stays pinned while you scroll a long page. On phones, the tab bar along the top stays pinned instead.
+
 ## v1.9.10 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): Settings pages simplified. Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
