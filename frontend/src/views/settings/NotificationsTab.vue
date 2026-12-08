@@ -19,6 +19,7 @@ const props = defineProps<{
   discordNotifyWebhook: boolean
   discordNotifyAutoGenerate: boolean
   discordNotifyMediaMirror: boolean
+  discordNotifyMediuxFollow: boolean
   discordNotifyAppUpdates: boolean
   discordNotifyOverlayRefresh: boolean
   appriseEnabled: boolean
@@ -29,6 +30,7 @@ const props = defineProps<{
   appriseNotifyWebhook: boolean
   appriseNotifyAutoGenerate: boolean
   appriseNotifyMediaMirror: boolean
+  appriseNotifyMediuxFollow: boolean
   appriseNotifyAppUpdates: boolean
   appriseNotifyOverlayRefresh: boolean
   libraries: LibraryMapping[]
@@ -47,6 +49,7 @@ const emit = defineEmits<{
   'update:discordNotifyWebhook': [value: boolean]
   'update:discordNotifyAutoGenerate': [value: boolean]
   'update:discordNotifyMediaMirror': [value: boolean]
+  'update:discordNotifyMediuxFollow': [value: boolean]
   'update:discordNotifyAppUpdates': [value: boolean]
   'update:discordNotifyOverlayRefresh': [value: boolean]
   'update:appriseEnabled': [value: boolean]
@@ -57,6 +60,7 @@ const emit = defineEmits<{
   'update:appriseNotifyWebhook': [value: boolean]
   'update:appriseNotifyAutoGenerate': [value: boolean]
   'update:appriseNotifyMediaMirror': [value: boolean]
+  'update:appriseNotifyMediuxFollow': [value: boolean]
   'update:appriseNotifyAppUpdates': [value: boolean]
   'update:appriseNotifyOverlayRefresh': [value: boolean]
   'save': []
@@ -103,6 +107,11 @@ const localDiscordNotifyMediaMirror = computed({
   set: (val) => emit('update:discordNotifyMediaMirror', val)
 })
 
+const localDiscordNotifyMediuxFollow = computed({
+  get: () => props.discordNotifyMediuxFollow,
+  set: (val) => emit('update:discordNotifyMediuxFollow', val)
+})
+
 const localDiscordNotifyOverlayRefresh = computed({
   get: () => props.discordNotifyOverlayRefresh,
   set: (val) => emit('update:discordNotifyOverlayRefresh', val)
@@ -140,6 +149,11 @@ const localAppriseNotifyAutoGenerate = computed({
 const localAppriseNotifyMediaMirror = computed({
   get: () => props.appriseNotifyMediaMirror,
   set: (val) => emit('update:appriseNotifyMediaMirror', val)
+})
+
+const localAppriseNotifyMediuxFollow = computed({
+  get: () => props.appriseNotifyMediuxFollow,
+  set: (val) => emit('update:appriseNotifyMediuxFollow', val)
 })
 
 const localAppriseNotifyOverlayRefresh = computed({
@@ -436,6 +450,14 @@ const testWebhook = async () => {
             </label>
 
             <label class="type-checkbox">
+              <input type="checkbox" v-model="localDiscordNotifyMediuxFollow" />
+              <div class="type-content">
+                <span class="type-label">MediUX following</span>
+                <span class="type-description">When followed MediUX sets get the creator's new art</span>
+              </div>
+            </label>
+
+            <label class="type-checkbox">
               <input type="checkbox" v-model="localDiscordNotifyOverlayRefresh" />
               <div class="type-content">
                 <span class="type-label">Overlay Refresh</span>
@@ -599,6 +621,14 @@ const testWebhook = async () => {
               <div class="type-content">
                 <span class="type-label">Media Mirror</span>
                 <span class="type-description">When a mirror run finishes (scheduled runs only when something changed)</span>
+              </div>
+            </label>
+
+            <label class="type-checkbox">
+              <input type="checkbox" v-model="localAppriseNotifyMediuxFollow" />
+              <div class="type-content">
+                <span class="type-label">MediUX following</span>
+                <span class="type-description">When followed MediUX sets get the creator's new art</span>
               </div>
             </label>
 

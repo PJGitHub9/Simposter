@@ -90,6 +90,7 @@ def _should_notify_apprise(source: str, library_id: Optional[str] = None) -> boo
         "webhook": "appriseNotifyWebhook",
         "auto_generate": "appriseNotifyAutoGenerate",
         "media_mirror": "appriseNotifyMediaMirror",
+        "mediux_follow": "appriseNotifyMediuxFollow",
         "overlay_refresh": "appriseNotifyOverlayRefresh",
         "app_update": "appriseNotifyAppUpdates",
     }
@@ -131,6 +132,7 @@ def _should_notify(source: str, library_id: Optional[str] = None) -> bool:
         "webhook": "discordNotifyWebhook",
         "auto_generate": "discordNotifyAutoGenerate",
         "media_mirror": "discordNotifyMediaMirror",
+        "mediux_follow": "discordNotifyMediuxFollow",
         "overlay_refresh": "discordNotifyOverlayRefresh",
         "app_update": "discordNotifyAppUpdates",
     }
@@ -807,6 +809,78 @@ def send_media_mirror_notification(
                     logger.warning("[APPRISE] One or more Apprise services failed (Media Mirror)")
             except Exception as e:
                 logger.error("[APPRISE] Media Mirror notification error: %s", e)
+
+
+
+def _title_list(titles: List[str], limit: int = 15) -> str:
+    shown = ", ".join(titles[:limit])
+    return shown + (f" and {len(titles) - limit} more" if len(titles) > limit else "")
+
+
+def send_mediux_follow_notification(updated: List[str], gone: List[str], errors: List[str],
+                                    full: bool = False) -> None:
+    """One summary per MediUX follow check that changed something
+    (backend/mediux_follow.py): titles whose followed art was updated, and
+    pieces the creator removed. Controlled by the "MediUX following" toggles
+    in Settings -> Notifications. The library filter doesn't apply (a run
+    covers every library)."""
+    if not updated and not gone:
+        return
+    send_discord = _should_notify("mediux_follow")
+    send_apprise = _should_notify_apprise("mediux_follow")
+    if not send_discord and not send_apprise:
+        return
+    fields: List[tuple] = []
+    if updated:
+        fields.append(("Updated", _title_list(updated)))
+    if gone:
+        fields.append(("Removed by the creator", _title_list(gone)))
+    if errors:
+        fields.append(("Problems", f"{len(errors)} (see the log)"))
+    description = f"{len(updated)} title(s) got the creator's new art" if updated else "No new art"
+    title = "\U0001F517 MediUX Following" + (" (weekly check)" if full else "")
+    embed = {
+        "title": title,
+        "description": description,
+        "color": 0xFFA502 if errors else 0x3DD6B7,
+        "fields": [{"name": n, "value": v, "inline": False} for n, v in fields],
+        "footer": {"text": "Simposter"},
+        "timestamp": datetime.utcnow().isoformat(),
+    }
+    settings = _get_notification_settings()
+    if send_discord:
+        try:
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            if resp.status_code not in (200, 204):
+                logger.warning("[DISCORD] MediUX following notification failed: HTTP %s", resp.status_code)
+        except Exception as e:
+            logger.error("[DISCORD] MediUX following notification error: %s", e)
+    if send_apprise:
+        other_urls: List[str] = []
+        for url in settings.get("appriseUrls", []) or []:
+            if not url.strip():
+                continue
+            discord_webhook = _resolve_discord_webhook_url(url)
+            if discord_webhook:
+                try:
+                    resp = requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    if resp.status_code not in (200, 204):
+                        logger.warning("[APPRISE] MediUX following Discord embed failed: HTTP %s", resp.status_code)
+                except Exception as e:
+                    logger.error("[APPRISE] MediUX following Discord embed error: %s", e)
+            else:
+                other_urls.append(url.strip())
+        if other_urls:
+            try:
+                import apprise
+                ap = apprise.Apprise()
+                for url in other_urls:
+                    ap.add(url)
+                body = description + "".join(f"\n{n}: {v}" for n, v in fields)
+                if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
+                    logger.warning("[APPRISE] One or more Apprise services failed (MediUX following)")
+            except Exception as e:
+                logger.error("[APPRISE] MediUX following notification error: %s", e)
 
 
 def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:

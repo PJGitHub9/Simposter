@@ -275,35 +275,50 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
         if not entry:
             skipped.append({"piece": piece, "reason": "Not in this set"})
             continue
-        able = [c for c in copies if _server_type(c["server_id"]) in _PIECE_SERVERS[piece]]
-        if not able:
-            skipped.append({"piece": piece, "reason": _ONLY_REASON.get(piece, "No server here can take it")})
-            continue
-        try:
-            data = custom_posters.download(entry["url"])
-        except Exception as e:
-            errors.append(f"{piece}: {e}")
-            continue
-        ok = False
-        for c in able:
-            try:
-                _send_art(c, piece, data)
-                ok = True
-            except Exception as e:
-                errors.append(f"{piece} on {c['server_id']}: {getattr(e, 'detail', e)}")
-        if ok:
-            follow(gid, media_type, item_key, piece, -1, set_id, creator, entry.get("image_id"), False, title)
-            sent.append(piece)
+        _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator, title,
+                    sent, skipped, errors)
 
     status = "error" if not sent else ("partial" if errors else "ok")
+    if sent:
+        schedule_check()
     logger.info("[MEDIUX_FOLLOW] Imported set %s by %s for %s: sent %s, skipped %s, %d error(s)",
                 set_id, creator or "?", title or item_key, sent or "nothing",
                 [x["piece"] for x in skipped] or "nothing", len(errors))
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors}
 
 
+def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator, title,
+                sent, skipped, errors) -> bool:
+    """Send a logo/backdrop/square art/thumb to every copy that can take it,
+    then follow it. True when at least one copy got it."""
+    from . import custom_posters
+    able = [c for c in copies if _server_type(c["server_id"]) in _PIECE_SERVERS[piece]]
+    if not able:
+        skipped.append({"piece": piece, "reason": _ONLY_REASON.get(piece, "No server here can take it")})
+        return False
+    try:
+        data = custom_posters.download(entry["url"])
+    except Exception as e:
+        errors.append(f"{piece}: {e}")
+        return False
+    ok = False
+    for c in able:
+        try:
+            _send_art(c, piece, data)
+            ok = True
+        except Exception as e:
+            errors.append(f"{piece} on {c['server_id']}: {getattr(e, 'detail', e)}")
+    if ok:
+        follow(gid, media_type, item_key, piece, -1, set_id, creator, entry.get("image_id"), False, title)
+        sent.append(piece)
+    return ok
+
+
 def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
-                    with_overlays, title, year, sent, errors) -> None:
+                    with_overlays, title, year, sent, errors, set_mode: bool = True) -> None:
+    """Send the show/movie poster (-1) and season posters in `entries`, then
+    follow each one that went out. `set_mode` False (the follow job) leaves
+    the title's poster mode as the user has it."""
     from . import custom_posters, poster_mode
     is_tv = media_type == "tv"
     images: Dict[int, bytes] = {}
@@ -321,7 +336,8 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
         for idx in images:
             custom_posters.store(media_type, tmdb_id, tvdb_id, None if idx < 0 else idx,
                                  entries[idx]["url"], title, SOURCE)
-        poster_mode.set_manual(gid, media_type, ids, "overlay_only")
+        if set_mode:
+            poster_mode.set_manual(gid, media_type, ids, "overlay_only")
         c0 = copies[0]
         cfg = overlay_only._group_auto_generate(c0["server_id"], c0.get("library_id"), media_type) or {}
         res = overlay_only.apply_for_title(
@@ -339,7 +355,8 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
         if ok:
             done = set(images)
     else:
-        poster_mode.set_manual(gid, media_type, ids, "leave_alone")
+        if set_mode:
+            poster_mode.set_manual(gid, media_type, ids, "leave_alone")
         for c in copies:
             season_keys: Dict[int, str] = {}
             if any(k >= 0 for k in images):
@@ -455,3 +472,219 @@ def on_manual_send(rating_key: str, server_id: Optional[str], piece: str,
     thumb sends): the user changed this piece by hand. Never raises."""
     on_history(str(rating_key), server_id or "plex-1", "sent", source, piece,
                library_id=library_id, season_index=season_index)
+
+
+# --------------------------------------------------------------------------
+# Scheduled check
+# --------------------------------------------------------------------------
+
+_MAX_FEED_DAYS = 14
+_FULL_CHECK_GAP = 1.0  # seconds between titles on a full check
+
+
+def _ensure_state(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS mediux_follow_state (key TEXT PRIMARY KEY, value TEXT)")
+
+
+def _get_state(key: str) -> Optional[str]:
+    with db.get_db() as conn:
+        _ensure_state(conn)
+        r = conn.execute("SELECT value FROM mediux_follow_state WHERE key=?", (key,)).fetchone()
+    return r[0] if r else None
+
+
+def _set_state(key: str, value: str) -> None:
+    with db.get_db() as conn:
+        _ensure_state(conn)
+        conn.execute("INSERT OR REPLACE INTO mediux_follow_state (key, value) VALUES (?,?)", (key, value))
+        conn.commit()
+
+
+def mark_gone(group_id: str, media_type: str, item_key: str, piece: str, season_index: int,
+              reason: str = "Removed by the creator") -> None:
+    """The creator removed this piece: stop following it, keep the last image."""
+    ensure_tables()
+    with db.get_db() as conn:
+        conn.execute("UPDATE mediux_follows SET status='gone', status_reason=?, updated_at=? "
+                     "WHERE group_id=? AND media_type=? AND item_key=? AND piece=? AND season_index=?",
+                     (reason, _now(), group_id, media_type, item_key, piece, int(season_index)))
+        conn.commit()
+
+
+def any_following() -> bool:
+    ensure_tables()
+    with db.get_db() as conn:
+        return conn.execute("SELECT 1 FROM mediux_follows WHERE status='following' LIMIT 1").fetchone() is not None
+
+
+def _following_rows() -> List[Dict[str, Any]]:
+    ensure_tables()
+    with db.get_db() as conn:
+        return _rows(conn.execute("SELECT %s FROM mediux_follows WHERE status='following' "
+                                  "ORDER BY group_id, media_type, item_key" % ", ".join(_COLUMNS)))
+
+
+def _member_for_group(group_id: str, media_type: str, tmdb_id: int):
+    """A (server_id, library_id) in this group that has the title, or None."""
+    from . import poster_mode
+    table = "tv_cache" if media_type == "tv" else "movie_cache"
+    with db.get_db() as conn:
+        rows = conn.execute(f"SELECT DISTINCT server_id, library_id FROM {table} WHERE tmdb_id=?",
+                            (int(tmdb_id),)).fetchall()
+    for r in rows:
+        sid, lib = r["server_id"] or "plex-1", str(r["library_id"])
+        if poster_mode.group_id_for(sid, lib, media_type) == group_id:
+            return sid, lib
+    return None
+
+
+def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[str, Any]],
+                 sets: List[Dict[str, Any]], result: Dict[str, Any]) -> None:
+    """Compare one title's followed rows with its sets now on MediUX and send
+    what changed. Never raises."""
+    title = rows[0].get("title") or item_key
+    try:
+        tmdb_id = int(item_key.split(":", 1)[1])
+        by_id = {str(x.get("set_id")): x for x in sets}
+        changed_posters: Dict[str, Dict[int, Dict[str, Any]]] = {}
+        changed_art: List[tuple] = []
+        gone = False
+        all_rows = {(r["piece"], r["season_index"]) for r in list_for_item(group_id, media_type, item_key)}
+        for r in rows:
+            s = by_id.get(str(r["set_id"]))
+            if r["piece"] == "poster" and r["season_index"] >= 0:
+                entry = ((s or {}).get("season_posters") or {}).get(r["season_index"])
+            else:
+                entry = (s or {}).get(r["piece"])
+            if not entry:
+                mark_gone(group_id, media_type, item_key, r["piece"], r["season_index"])
+                gone = True
+                continue
+            if entry.get("image_id") == r["image_id"]:
+                continue
+            if r["piece"] == "poster":
+                changed_posters.setdefault(str(r["set_id"]), {})[r["season_index"]] = entry
+            else:
+                changed_art.append((r, entry))
+        # A season poster the creator added to a followed show set.
+        if media_type == "tv":
+            for r in rows:
+                if r["piece"] == "poster" and r["season_index"] == -1:
+                    s = by_id.get(str(r["set_id"])) or {}
+                    for n, e in (s.get("season_posters") or {}).items():
+                        if ("poster", int(n)) not in all_rows:
+                            changed_posters.setdefault(str(r["set_id"]), {})[int(n)] = e
+        if gone:
+            result["gone"].append(title)
+        if not changed_posters and not changed_art:
+            return
+        member = _member_for_group(group_id, media_type, tmdb_id)
+        if not member:
+            result["errors"].append(f"{title}: not in the library any more")
+            return
+        _gid, copies = _copies(member[0], member[1], media_type, tmdb_id, None)
+        if not copies:
+            result["errors"].append(f"{title}: not in the library any more")
+            return
+        sent: List[str] = []
+        errors: List[str] = []
+        skipped: List[Dict[str, str]] = []
+        poster_row = next((r for r in rows if r["piece"] == "poster" and r["season_index"] == -1), None)
+        with_overlays = bool(poster_row and poster_row["with_overlays"])
+        for set_id, entries in changed_posters.items():
+            creator = (by_id.get(set_id) or {}).get("creator") or ""
+            tvdb_id = None
+            if media_type == "tv":
+                with db.get_db() as conn:
+                    t = conn.execute("SELECT tvdb_id FROM tv_cache WHERE tmdb_id=? AND tvdb_id IS NOT NULL LIMIT 1",
+                                     (tmdb_id,)).fetchone()
+                tvdb_id = t[0] if t else None
+            _import_posters(group_id, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
+                            with_overlays, title, copies[0].get("year"), sent, errors, set_mode=False)
+        for r, entry in changed_art:
+            creator = (by_id.get(str(r["set_id"])) or {}).get("creator") or r.get("creator") or ""
+            _import_art(group_id, media_type, item_key, copies, r["piece"], entry, r["set_id"], creator,
+                        title, sent, skipped, errors)
+        if sent:
+            result["updated"].append(title)
+        result["errors"].extend(f"{title}: {e}" for e in errors)
+    except Exception as e:
+        logger.warning("[MEDIUX_FOLLOW] Check failed for %s: %s", title, e)
+        result["errors"].append(f"{title}: {e}")
+
+
+def run_check(full: bool = False) -> Dict[str, Any]:
+    """Send the changes MediUX creators made to followed sets.
+
+    Daily: read the changed-sets feed from the last day read (at most 14
+    days) and re-read only the followed sets in it. Full: re-read every
+    followed set, at most one title a second. MediUX being down skips the
+    run quietly: nothing is dropped, marked gone or announced. Never raises."""
+    from datetime import date, timedelta
+    from . import mediux_client
+    result: Dict[str, Any] = {"checked": 0, "updated": [], "gone": [], "errors": [], "skipped_outage": False}
+    try:
+        rows = _following_rows()
+        if not rows:
+            return result
+        today = date.today()
+        followed = {str(r["set_id"]) for r in rows}
+        if full:
+            targets = followed
+        else:
+            last = _get_state("last_feed_date")
+            try:
+                since = date.fromisoformat(last) if last else today - timedelta(days=1)
+            except ValueError:
+                since = today - timedelta(days=1)
+            since = max(since, today - timedelta(days=_MAX_FEED_DAYS - 1))
+            changed = mediux_client.changed_set_ids(since, today)
+            if changed is None:
+                result["skipped_outage"] = True
+                return result
+            targets = followed if mediux_client.FEED_INCOMPLETE in changed else followed & changed
+        titles: Dict[tuple, List[Dict[str, Any]]] = {}
+        for r in rows:
+            if str(r["set_id"]) in targets and str(r["item_key"]).startswith("tmdb:"):
+                titles.setdefault((r["group_id"], r["media_type"], r["item_key"]), []).append(r)
+        fetched: Dict[tuple, List[Dict[str, Any]]] = {}
+        for n, ((gid, mt, key), trows) in enumerate(titles.items()):
+            tmdb_id = int(key.split(":", 1)[1])
+            if (mt, tmdb_id) not in fetched:
+                if full and fetched:
+                    import time
+                    time.sleep(_FULL_CHECK_GAP)
+                sets = mediux_client.fetch_sets_now(mt, tmdb_id)
+                if sets is None:
+                    # MediUX is down or paused: leave everything for next run.
+                    result["skipped_outage"] = True
+                    break
+                fetched[(mt, tmdb_id)] = sets
+            result["checked"] += 1
+            _check_title(gid, mt, key, trows, fetched[(mt, tmdb_id)], result)
+        if not result["skipped_outage"]:
+            _set_state("last_feed_date", today.isoformat())
+        logger.info("[MEDIUX_FOLLOW] %s check: %d title(s) checked, %d updated, %d gone, %d error(s)%s",
+                    "Full" if full else "Daily", result["checked"], len(result["updated"]), len(result["gone"]),
+                    len(result["errors"]), "; MediUX unavailable, trying again next run" if result["skipped_outage"] else "")
+        if result["updated"] or result["gone"]:
+            try:
+                from .api.notifications import send_mediux_follow_notification
+                send_mediux_follow_notification(result["updated"], result["gone"], result["errors"], full=full)
+            except Exception as e:
+                logger.debug("[MEDIUX_FOLLOW] Notification failed: %s", e)
+    except Exception as e:
+        logger.warning("[MEDIUX_FOLLOW] Check failed: %s", e)
+        result["errors"].append(str(e))
+    return result
+
+
+def schedule_check() -> bool:
+    """(Re)register the daily and weekly follow checks when anything is
+    followed, remove them when nothing is. Never raises."""
+    try:
+        from . import scheduler
+        return scheduler.schedule_mediux_follow()
+    except Exception as e:
+        logger.debug("[MEDIUX_FOLLOW] Could not schedule the check: %s", e)
+        return False

@@ -296,6 +296,7 @@ class NotificationSettings(BaseModel):
     discordNotifyWebhook: bool = True
     discordNotifyAutoGenerate: bool = True
     discordNotifyMediaMirror: bool = True
+    discordNotifyMediuxFollow: bool = True
     discordNotifyOverlayRefresh: bool = True
     discordNotifyAppUpdates: bool = True
     appriseEnabled: bool = False
@@ -306,6 +307,7 @@ class NotificationSettings(BaseModel):
     appriseNotifyWebhook: bool = True
     appriseNotifyAutoGenerate: bool = True
     appriseNotifyMediaMirror: bool = True
+    appriseNotifyMediuxFollow: bool = True
     appriseNotifyOverlayRefresh: bool = True
     appriseNotifyAppUpdates: bool = True
 

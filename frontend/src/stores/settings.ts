@@ -215,6 +215,7 @@ export type NotificationSettings = {
   discordNotifyWebhook: boolean
   discordNotifyAutoGenerate: boolean
   discordNotifyMediaMirror?: boolean
+  discordNotifyMediuxFollow?: boolean
   discordNotifyAppUpdates?: boolean
   discordNotifyOverlayRefresh?: boolean
   appriseEnabled: boolean
@@ -225,6 +226,7 @@ export type NotificationSettings = {
   appriseNotifyWebhook: boolean
   appriseNotifyAutoGenerate: boolean
   appriseNotifyMediaMirror?: boolean
+  appriseNotifyMediuxFollow?: boolean
   appriseNotifyAppUpdates?: boolean
   appriseNotifyOverlayRefresh?: boolean
 }
@@ -371,6 +373,7 @@ const notifications = ref<NotificationSettings>({
   discordNotifyWebhook: true,
   discordNotifyAutoGenerate: true,
   discordNotifyMediaMirror: true,
+  discordNotifyMediuxFollow: true,
   discordNotifyAppUpdates: true,
   discordNotifyOverlayRefresh: true,
   appriseEnabled: false,
@@ -381,6 +384,7 @@ const notifications = ref<NotificationSettings>({
   appriseNotifyWebhook: true,
   appriseNotifyAutoGenerate: true,
   appriseNotifyMediaMirror: true,
+  appriseNotifyMediuxFollow: true,
   appriseNotifyAppUpdates: true,
   appriseNotifyOverlayRefresh: true
 })
@@ -541,6 +545,7 @@ async function doLoadSettings() {
       discordNotifyWebhook: data.notifications?.discordNotifyWebhook ?? true,
       discordNotifyAutoGenerate: data.notifications?.discordNotifyAutoGenerate ?? true,
       discordNotifyMediaMirror: data.notifications?.discordNotifyMediaMirror ?? true,
+      discordNotifyMediuxFollow: data.notifications?.discordNotifyMediuxFollow ?? true,
       discordNotifyAppUpdates: data.notifications?.discordNotifyAppUpdates ?? true,
       discordNotifyOverlayRefresh: data.notifications?.discordNotifyOverlayRefresh ?? true,
       appriseEnabled: data.notifications?.appriseEnabled ?? false,
@@ -551,6 +556,7 @@ async function doLoadSettings() {
       appriseNotifyWebhook: data.notifications?.appriseNotifyWebhook ?? true,
       appriseNotifyAutoGenerate: data.notifications?.appriseNotifyAutoGenerate ?? true,
       appriseNotifyMediaMirror: data.notifications?.appriseNotifyMediaMirror ?? true,
+      appriseNotifyMediuxFollow: data.notifications?.appriseNotifyMediuxFollow ?? true,
       appriseNotifyAppUpdates: data.notifications?.appriseNotifyAppUpdates ?? true,
       appriseNotifyOverlayRefresh: data.notifications?.appriseNotifyOverlayRefresh ?? true
     }

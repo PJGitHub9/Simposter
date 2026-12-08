@@ -135,6 +135,10 @@ def init_scheduler(restore_from_settings: bool = True):
             if restored_imports:
                 logger.info("[SCHEDULER] Restored %d poster import file job(s)", restored_imports)
 
+            # MediUX following: daily and weekly checks, only while something is followed.
+            if schedule_mediux_follow():
+                logger.info("[SCHEDULER] Restored the MediUX follow checks")
+
         except Exception as e:
             logger.error("[SCHEDULER] Failed to restore schedule from settings: %s", e, exc_info=True)
 
@@ -1128,3 +1132,34 @@ def _run_scheduled_overlay_refresh(group_id: str):
         overlay_refresh.run_group(group_id, apply=True, scheduled=True)
     except Exception as e:
         logger.error("[SCHEDULER] Scheduled overlay refresh failed for %s: %s", group_id, e, exc_info=True)
+
+
+MEDIUX_FOLLOW_DAILY_JOB = "mediux_follow_daily"
+MEDIUX_FOLLOW_FULL_JOB = "mediux_follow_full"
+
+
+def schedule_mediux_follow() -> bool:
+    """Daily MediUX follow check at 04:30 and a full one on Sundays at 05:00,
+    while any piece is followed (backend/mediux_follow.py). Removes both jobs
+    when nothing is. True when the jobs are scheduled."""
+    if _scheduler is None:
+        return False
+    try:
+        from . import mediux_follow
+        if not mediux_follow.any_following():
+            for job_id in (MEDIUX_FOLLOW_DAILY_JOB, MEDIUX_FOLLOW_FULL_JOB):
+                if _scheduler.get_job(job_id):
+                    _scheduler.remove_job(job_id)
+            return False
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(hour=4, minute=30),
+                           kwargs={"full": False}, id=MEDIUX_FOLLOW_DAILY_JOB,
+                           name="MediUX follow check (daily)", replace_existing=True,
+                           max_instances=1, coalesce=True)
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(day_of_week="sun", hour=5, minute=0),
+                           kwargs={"full": True}, id=MEDIUX_FOLLOW_FULL_JOB,
+                           name="MediUX follow check (full, weekly)", replace_existing=True,
+                           max_instances=1, coalesce=True)
+        return True
+    except Exception as e:
+        logger.warning("[SCHEDULER] Could not schedule the MediUX follow checks: %s", e)
+        return False

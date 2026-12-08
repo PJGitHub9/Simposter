@@ -207,6 +207,7 @@ const localDiscordNotifyManual = ref(true)
 const localDiscordNotifyWebhook = ref(true)
 const localDiscordNotifyAutoGenerate = ref(true)
 const localDiscordNotifyMediaMirror = ref(true)
+const localDiscordNotifyMediuxFollow = ref(true)
 const localDiscordNotifyAppUpdates = ref(true)
 const localDiscordNotifyOverlayRefresh = ref(true)
 const localAppriseEnabled = ref(false)
@@ -217,6 +218,7 @@ const localAppriseNotifyManual = ref(true)
 const localAppriseNotifyWebhook = ref(true)
 const localAppriseNotifyAutoGenerate = ref(true)
 const localAppriseNotifyMediaMirror = ref(true)
+const localAppriseNotifyMediuxFollow = ref(true)
 const localAppriseNotifyAppUpdates = ref(true)
 const localAppriseNotifyOverlayRefresh = ref(true)
 
@@ -376,6 +378,7 @@ const loadLocalSettings = async () => {
   localDiscordNotifyWebhook.value = settings.notifications?.value?.discordNotifyWebhook ?? true
   localDiscordNotifyAutoGenerate.value = settings.notifications?.value?.discordNotifyAutoGenerate ?? true
   localDiscordNotifyMediaMirror.value = settings.notifications?.value?.discordNotifyMediaMirror ?? true
+  localDiscordNotifyMediuxFollow.value = settings.notifications?.value?.discordNotifyMediuxFollow ?? true
   localDiscordNotifyAppUpdates.value = settings.notifications?.value?.discordNotifyAppUpdates ?? true
   localDiscordNotifyOverlayRefresh.value = settings.notifications?.value?.discordNotifyOverlayRefresh ?? true
   localAppriseEnabled.value = settings.notifications?.value?.appriseEnabled ?? false
@@ -386,6 +389,7 @@ const loadLocalSettings = async () => {
   localAppriseNotifyWebhook.value = settings.notifications?.value?.appriseNotifyWebhook ?? true
   localAppriseNotifyAutoGenerate.value = settings.notifications?.value?.appriseNotifyAutoGenerate ?? true
   localAppriseNotifyMediaMirror.value = settings.notifications?.value?.appriseNotifyMediaMirror ?? true
+  localAppriseNotifyMediuxFollow.value = settings.notifications?.value?.appriseNotifyMediuxFollow ?? true
   localAppriseNotifyAppUpdates.value = settings.notifications?.value?.appriseNotifyAppUpdates ?? true
   localAppriseNotifyOverlayRefresh.value = settings.notifications?.value?.appriseNotifyOverlayRefresh ?? true
 
@@ -453,6 +457,7 @@ const captureSettingsSnapshot = () => {
     discordNotifyWebhook: localDiscordNotifyWebhook.value,
     discordNotifyAutoGenerate: localDiscordNotifyAutoGenerate.value,
     discordNotifyMediaMirror: localDiscordNotifyMediaMirror.value,
+    discordNotifyMediuxFollow: localDiscordNotifyMediuxFollow.value,
     discordNotifyAppUpdates: localDiscordNotifyAppUpdates.value,
     discordNotifyOverlayRefresh: localDiscordNotifyOverlayRefresh.value,
     appriseEnabled: localAppriseEnabled.value,
@@ -463,6 +468,7 @@ const captureSettingsSnapshot = () => {
     appriseNotifyWebhook: localAppriseNotifyWebhook.value,
     appriseNotifyAutoGenerate: localAppriseNotifyAutoGenerate.value,
     appriseNotifyMediaMirror: localAppriseNotifyMediaMirror.value,
+    appriseNotifyMediuxFollow: localAppriseNotifyMediuxFollow.value,
     appriseNotifyAppUpdates: localAppriseNotifyAppUpdates.value,
     appriseNotifyOverlayRefresh: localAppriseNotifyOverlayRefresh.value,
     // mediaServers/preferredPosterServer/libraryGroups are bound directly to
@@ -573,6 +579,7 @@ const checkForChanges = () => {
     discordNotifyWebhook: localDiscordNotifyWebhook.value,
     discordNotifyAutoGenerate: localDiscordNotifyAutoGenerate.value,
     discordNotifyMediaMirror: localDiscordNotifyMediaMirror.value,
+    discordNotifyMediuxFollow: localDiscordNotifyMediuxFollow.value,
     discordNotifyAppUpdates: localDiscordNotifyAppUpdates.value,
     discordNotifyOverlayRefresh: localDiscordNotifyOverlayRefresh.value,
     appriseEnabled: localAppriseEnabled.value,
@@ -583,6 +590,7 @@ const checkForChanges = () => {
     appriseNotifyWebhook: localAppriseNotifyWebhook.value,
     appriseNotifyAutoGenerate: localAppriseNotifyAutoGenerate.value,
     appriseNotifyMediaMirror: localAppriseNotifyMediaMirror.value,
+    appriseNotifyMediuxFollow: localAppriseNotifyMediuxFollow.value,
     appriseNotifyAppUpdates: localAppriseNotifyAppUpdates.value,
     appriseNotifyOverlayRefresh: localAppriseNotifyOverlayRefresh.value,
     mediaServers: settings.mediaServers.value,
@@ -690,12 +698,12 @@ const checkForChanges = () => {
   sectionsWithChanges.value.labels = differs(['defaultLabelsToRemove', 'defaultTvLabelsToRemove', 'kometaCompatibility'])
   sectionsWithChanges.value.discord = differs([
     'discordEnabled', 'discordWebhookUrl', 'discordNotifyLibraries', 'discordNotifyBatch', 'discordNotifyManual',
-    'discordNotifyWebhook', 'discordNotifyAutoGenerate', 'discordNotifyMediaMirror', 'discordNotifyAppUpdates',
+    'discordNotifyWebhook', 'discordNotifyAutoGenerate', 'discordNotifyMediaMirror', 'discordNotifyMediuxFollow', 'discordNotifyAppUpdates',
     'discordNotifyOverlayRefresh',
   ])
   sectionsWithChanges.value.apprise = differs([
     'appriseEnabled', 'appriseUrls', 'appriseNotifyLibraries', 'appriseNotifyBatch', 'appriseNotifyManual',
-    'appriseNotifyWebhook', 'appriseNotifyAutoGenerate', 'appriseNotifyMediaMirror', 'appriseNotifyAppUpdates',
+    'appriseNotifyWebhook', 'appriseNotifyAutoGenerate', 'appriseNotifyMediaMirror', 'appriseNotifyMediuxFollow', 'appriseNotifyAppUpdates',
     'appriseNotifyOverlayRefresh',
   ])
   sectionsWithChanges.value.cleanupSchedule = differs([
@@ -797,6 +805,7 @@ const saveSettings = async () => {
     discordNotifyWebhook: localDiscordNotifyWebhook.value,
     discordNotifyAutoGenerate: localDiscordNotifyAutoGenerate.value,
     discordNotifyMediaMirror: localDiscordNotifyMediaMirror.value,
+    discordNotifyMediuxFollow: localDiscordNotifyMediuxFollow.value,
     discordNotifyAppUpdates: localDiscordNotifyAppUpdates.value,
     discordNotifyOverlayRefresh: localDiscordNotifyOverlayRefresh.value,
     appriseEnabled: localAppriseEnabled.value,
@@ -807,6 +816,7 @@ const saveSettings = async () => {
     appriseNotifyWebhook: localAppriseNotifyWebhook.value,
     appriseNotifyAutoGenerate: localAppriseNotifyAutoGenerate.value,
     appriseNotifyMediaMirror: localAppriseNotifyMediaMirror.value,
+    appriseNotifyMediuxFollow: localAppriseNotifyMediuxFollow.value,
     appriseNotifyAppUpdates: localAppriseNotifyAppUpdates.value,
     appriseNotifyOverlayRefresh: localAppriseNotifyOverlayRefresh.value
   }
@@ -1476,9 +1486,11 @@ watch([
   localDiscordNotifyWebhook,
   localDiscordNotifyAutoGenerate,
   localDiscordNotifyMediaMirror,
+  localDiscordNotifyMediuxFollow,
   localDiscordNotifyAppUpdates,
   localDiscordNotifyOverlayRefresh,
   localAppriseNotifyMediaMirror,
+  localAppriseNotifyMediuxFollow,
   localAppriseNotifyAppUpdates,
   localAppriseNotifyOverlayRefresh,
   localWebhookAlwaysRegenerateSeason,
@@ -1872,6 +1884,7 @@ onMounted(() => {
         :discordNotifyWebhook="localDiscordNotifyWebhook"
         :discordNotifyAutoGenerate="localDiscordNotifyAutoGenerate"
         :discordNotifyMediaMirror="localDiscordNotifyMediaMirror"
+        :discordNotifyMediuxFollow="localDiscordNotifyMediuxFollow"
         :discordNotifyAppUpdates="localDiscordNotifyAppUpdates"
         :discordNotifyOverlayRefresh="localDiscordNotifyOverlayRefresh"
         :appriseEnabled="localAppriseEnabled"
@@ -1882,6 +1895,7 @@ onMounted(() => {
         :appriseNotifyWebhook="localAppriseNotifyWebhook"
         :appriseNotifyAutoGenerate="localAppriseNotifyAutoGenerate"
         :appriseNotifyMediaMirror="localAppriseNotifyMediaMirror"
+        :appriseNotifyMediuxFollow="localAppriseNotifyMediuxFollow"
         :appriseNotifyAppUpdates="localAppriseNotifyAppUpdates"
         :appriseNotifyOverlayRefresh="localAppriseNotifyOverlayRefresh"
         :libraries="localLibraries"
@@ -1895,6 +1909,7 @@ onMounted(() => {
         @update:discordNotifyWebhook="localDiscordNotifyWebhook = $event; hasUnsavedChanges = true"
         @update:discordNotifyAutoGenerate="localDiscordNotifyAutoGenerate = $event; hasUnsavedChanges = true"
         @update:discordNotifyMediaMirror="localDiscordNotifyMediaMirror = $event; hasUnsavedChanges = true"
+        @update:discordNotifyMediuxFollow="localDiscordNotifyMediuxFollow = $event; hasUnsavedChanges = true"
         @update:discordNotifyAppUpdates="localDiscordNotifyAppUpdates = $event; hasUnsavedChanges = true"
         @update:discordNotifyOverlayRefresh="localDiscordNotifyOverlayRefresh = $event; hasUnsavedChanges = true"
         @update:appriseEnabled="localAppriseEnabled = $event; hasUnsavedChanges = true"
@@ -1905,6 +1920,7 @@ onMounted(() => {
         @update:appriseNotifyWebhook="localAppriseNotifyWebhook = $event; hasUnsavedChanges = true"
         @update:appriseNotifyAutoGenerate="localAppriseNotifyAutoGenerate = $event; hasUnsavedChanges = true"
         @update:appriseNotifyMediaMirror="localAppriseNotifyMediaMirror = $event; hasUnsavedChanges = true"
+        @update:appriseNotifyMediuxFollow="localAppriseNotifyMediuxFollow = $event; hasUnsavedChanges = true"
         @update:appriseNotifyAppUpdates="localAppriseNotifyAppUpdates = $event; hasUnsavedChanges = true"
         @update:appriseNotifyOverlayRefresh="localAppriseNotifyOverlayRefresh = $event; hasUnsavedChanges = true"
         @save="saveSettings"

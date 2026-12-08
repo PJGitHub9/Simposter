@@ -368,30 +368,38 @@ def _record_success(key: Tuple[str, int]) -> None:
     _failed_titles.pop(key, None)
 
 
-def _get_sets(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
+def _get_sets(media_type: str, tmdb_id: int, force: bool = False,
+              strict: bool = False) -> Optional[List[Dict[str, Any]]]:
+    """A title's sets (cached 24 h). `force` skips the cache (the follow job).
+    `strict` returns None, not [], when MediUX couldn't be read (disabled,
+    paused, or the request failed), so a caller can tell "no sets" from
+    "don't know"."""
+    fail: Optional[List[Dict[str, Any]]] = None if strict else []
     if not is_enabled():
-        return []
+        return fail
     try:
         tmdb_id = int(tmdb_id)
     except (TypeError, ValueError):
-        return []
-    cached = _read_cache(media_type, tmdb_id)
-    if cached is not None:
-        return cached
-    with _locks_guard:
-        lock = _locks.setdefault((media_type, tmdb_id), threading.Lock())
-    with lock:
+        return fail
+    if not force:
         cached = _read_cache(media_type, tmdb_id)
         if cached is not None:
             return cached
+    with _locks_guard:
+        lock = _locks.setdefault((media_type, tmdb_id), threading.Lock())
+    with lock:
+        if not force:
+            cached = _read_cache(media_type, tmdb_id)
+            if cached is not None:
+                return cached
         key = (media_type, tmdb_id)
         now = time.time()
         if now < _paused_until:
             logger.debug("[MEDIUX] %s %s: skipped, MediUX keeps failing (%s)", media_type, tmdb_id, _pause_reason)
-            return []
-        if now - _failed_titles.get(key, 0) < _TITLE_RETRY_SECONDS:
+            return fail
+        if not force and now - _failed_titles.get(key, 0) < _TITLE_RETRY_SECONDS:
             logger.debug("[MEDIUX] %s %s: skipped, it failed a few minutes ago", media_type, tmdb_id)
-            return []
+            return fail
         try:
             sets = _fetch(media_type, tmdb_id)
         except _Failed as e:
@@ -401,10 +409,53 @@ def _get_sets(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
             else:
                 logger.warning("[MEDIUX] %s %s: %s; trying this title again in %d minutes",
                                media_type, tmdb_id, e, _TITLE_RETRY_SECONDS // 60)
-            return []
+            return fail
         _record_success(key)
         _write_cache(media_type, tmdb_id, sets)
         return sets
+
+
+def fetch_sets_now(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]:
+    """A title's sets read from MediUX now (the cache is refreshed), or None
+    when MediUX couldn't be read. Used by the follow job."""
+    return _get_sets(media_type, tmdb_id, force=True, strict=True)
+
+
+# Feed of sets changed on a day. Only recent days are kept (older days 404)
+# and a busy day can be cut short ("truncated").
+FEED_INCOMPLETE = "*"
+
+
+def changed_set_ids(since, until=None) -> Optional[set]:
+    """Ids (as strings) of sets created or changed from `since` to `until`
+    (dates, inclusive; until defaults to today), from /feeds/media-sets/{day}.
+    None when MediUX is unavailable. If a day is missing (404) or truncated,
+    the result also holds FEED_INCOMPLETE: the caller should re-read every
+    followed set instead of trusting the list."""
+    from datetime import date, timedelta
+    until = until or date.today()
+    out: set = set()
+    day = since
+    try:
+        while day <= until:
+            r = _get("/feeds/media-sets/%s" % day.isoformat())
+            if r.status_code == 404:
+                out.add(FEED_INCOMPLETE)
+            else:
+                try:
+                    body = r.json()
+                except ValueError:
+                    raise _Failed("MediUX returned an unreadable feed")
+                for x in (body.get("data") if isinstance(body, dict) else None) or []:
+                    if isinstance(x, dict) and x.get("id") is not None:
+                        out.add(str(x["id"]))
+                if ((body.get("meta") or {}) if isinstance(body, dict) else {}).get("truncated"):
+                    out.add(FEED_INCOMPLETE)
+            day += timedelta(days=1)
+    except _Failed as e:
+        logger.info("[MEDIUX] Changed-sets feed unavailable (%s); trying again next run", e)
+        return None
+    return out
 
 
 def get_movie_sets(tmdb_id: int) -> List[Dict[str, Any]]:
