@@ -298,7 +298,7 @@ Every element can have `conditions`, `group`/`weight`, `suppress`, a `name`, and
 - Library management — output paths, per-library ignore/remove labels, auto-generate, add/remove libraries, "Kometa Compatibility" (auto-checks "Overlay" removal for newly-added libraries)
 - Automation — webhook auto-send, retry queue, "Label to Add After Sending"
 - Scheduled scans configuration
-- Advanced tab — API source priority, database backup/restore, "Run Startup Wizard" (re-opens the onboarding wizard)
+- Advanced tab — API source priority, database backup/restore, "Run setup wizard" (re-opens the onboarding wizard)
 
 #### `HistoryView.vue`
 - Poster generation history table
