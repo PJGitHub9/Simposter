@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.02 (2026-12-08)
+
+`simposter-v2` branch, Phase 4 (cloud agent): TV shows in the title window. Notes: `ai_repo/simposter/v2-notes/phase4.md`.
+
+### New Features
+- **Title window for TV shows** (`TitleWindow.vue`, `TvShowsView.vue`): clicking a show opens the window (series poster from `/api/tv-show/{key}/poster?meta=1`, logo/backdrop/square art with `is_tv=1`, MediUX show sets). Importing the poster brings the set's season posters (existing `import_set` seasons path); a **Season posters** list shows each season's tag with **Stop**. **Edit** on the poster emits `edit-poster` and the page opens `TvShowEditorPane` the usual way through App.vue: the TV editor isn't mounted inside the window (Quirk #13). The `?edit=` deep link still opens the editor directly.
+
 ## v1.9.01 (2026-12-08)
 
 `simposter-v2` branch, Phase 2 (cloud agent): the title window for movies. Plan: `ai_repo/simposter/plans/2026-12-08-simposter-v2-phase2-title-window.md`; notes: `ai_repo/simposter/v2-notes/phase2.md`.

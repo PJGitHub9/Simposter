@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
+import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useTvShows } from '../composables/useTvShows'
 import { useLibraryGroupPreference } from '../composables/useLibraryGroupPreference'
@@ -473,8 +474,20 @@ const fetchLabels = async (list: TvShow[]) => {
   saveLabelCache()
 }
 
+// Simposter v2 Phase 4: a card click opens the title window; its poster
+// "Edit" opens the TV editor the usual way (App.vue), unchanged.
+const windowShow = ref<(TvShow & Record<string, unknown>) | null>(null)
 const handleSelect = (tvShow: TvShow) => {
-  emit('select', { ...tvShow, mediaType: 'tv-show' as const })
+  windowShow.value = { ...tvShow, mediaType: 'tv-show' as const }
+}
+const openShowEditor = () => {
+  const show = windowShow.value
+  windowShow.value = null
+  if (show) emit('select', show as any)
+}
+const onWindowChanged = () => {
+  const key = windowShow.value?.key
+  if (key) handleRefreshPoster(key as string)
 }
 
 const nextPage = () => {
@@ -641,6 +654,7 @@ onMounted(async () => {
     </div>
     <div v-else-if="loading" class="callout">Loading TV shows…</div>
     <MovieGrid v-else heading="TV Shows" :items="paged" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
     <div class="toolbar glass pagination">
       <div class="pager">
         <button @click="prevPage" :disabled="page === 1">Prev</button>

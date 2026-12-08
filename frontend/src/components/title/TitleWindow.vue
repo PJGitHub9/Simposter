@@ -1,9 +1,12 @@
 <script setup lang="ts">
-// Title window (Simposter v2 Phase 2): every piece of a movie's artwork in
+// Title window (Simposter v2 Phases 2 and 4): every piece of a movie's or TV show's artwork in
 // one place. Each piece shows what's on the server now, whether it follows a
 // MediUX set, and a tick box; the ticked pieces can be imported from a MediUX
 // set or stop following. The existing editors open from here unchanged: the
-// poster editor full screen, the others as their usual modals.
+// poster editor full screen, the others as their usual modals. For a TV show
+// the poster editor is the app's own TvShowEditorPane (Quirk #13: its season
+// state is fragile), so "Edit" on the poster asks the page to open it as before
+// (`edit-poster`) instead of mounting a second copy here.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import EditorPane from '../editor/EditorPane.vue'
 import LogoEditorModal from '../LogoEditorModal.vue'
@@ -30,10 +33,14 @@ type WindowMovie = MovieInput & {
 }
 
 const props = defineProps<{ movie: WindowMovie }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void; (e: 'edit-poster'): void }>()
 
 const apiBase = getApiBase()
 const settings = useSettingsStore()
+
+const isTv = computed(() => props.movie.mediaType === 'tv-show')
+const mediaType = computed<'movie' | 'tv'>(() => (isTv.value ? 'tv' : 'movie'))
+const tvQ = computed(() => (isTv.value ? 'is_tv=1&' : ''))
 
 const PIECES: FollowPiece[] = ['poster', 'logo', 'backdrop', 'square_art', 'thumb']
 
@@ -61,9 +68,9 @@ const title = computed<FollowTitle | null>(() => {
   return {
     server_id: m.server_id || 'plex-1',
     library_id: String(m.library_id),
-    media_type: 'movie',
+    media_type: mediaType.value,
     tmdb_id: m.tmdb_id ? Number(m.tmdb_id) : null,
-    tvdb_id: null,
+    tvdb_id: isTv.value && (m as any).tvdb_id ? Number((m as any).tvdb_id) : null,
   }
 })
 
@@ -76,6 +83,31 @@ const serverNames = computed(() =>
 
 function rowFor(piece: FollowPiece): FollowRow | undefined {
   return info.value?.pieces.find(r => r.piece === piece && r.season_index === -1)
+}
+
+// TV: the season posters' follow rows, in season order.
+const seasonRows = computed<FollowRow[]>(() =>
+  (info.value?.pieces || []).filter(r => r.piece === 'poster' && r.season_index >= 0)
+    .sort((a, b) => a.season_index - b.season_index))
+const seasonsFollowing = computed(() => seasonRows.value.filter(r => r.status === 'following'))
+
+function seasonLabel(i: number): string {
+  return i === 0 ? 'Specials' : `Season ${i}`
+}
+
+async function stopSeason(r: FollowRow) {
+  if (!title.value || busy.value) return
+  busy.value = true
+  say('')
+  try {
+    await stopFollowing(title.value, 'poster', r.season_index)
+    say(`Stopped following ${seasonLabel(r.season_index).toLowerCase()}.`)
+    await loadInfo()
+  } catch (e) {
+    say(`Couldn't stop following: ${(e as Error).message}`, true)
+  } finally {
+    busy.value = false
+  }
 }
 
 function canTake(piece: FollowPiece): boolean {
@@ -108,11 +140,12 @@ async function metaUrl(path: string): Promise<string | null> {
 
 async function loadImages() {
   stamp = Date.now()
-  const key = props.movie.key
+  const key = encodeURIComponent(props.movie.key)
+  const lib = props.movie.library_id != null ? `&library_id=${encodeURIComponent(String(props.movie.library_id))}` : ''
   const [poster, logo, backdrop] = await Promise.all([
-    metaUrl(`/api/movie/${encodeURIComponent(key)}/poster?meta=1`),
-    metaUrl(`/api/logo/${encodeURIComponent(key)}?meta=1`),
-    metaUrl(`/api/backdrop/${encodeURIComponent(key)}?meta=1`),
+    metaUrl(isTv.value ? `/api/tv-show/${key}/poster?meta=1${lib}` : `/api/movie/${key}/poster?meta=1`),
+    metaUrl(`/api/logo/${key}?${tvQ.value}meta=1`),
+    metaUrl(`/api/backdrop/${key}?${tvQ.value}meta=1`),
   ])
   const sq = plexCopy.value
   const th = thumbCopy.value
@@ -120,7 +153,7 @@ async function loadImages() {
     poster: poster || props.movie.poster || null,
     logo,
     backdrop,
-    square_art: sq ? `${apiBase}/api/square-art/${encodeURIComponent(sq.rating_key)}?thumb=1&v=${stamp}` : null,
+    square_art: sq ? `${apiBase}/api/square-art/${encodeURIComponent(sq.rating_key)}?${tvQ.value}thumb=1&v=${stamp}` : null,
     thumb: th ? `${apiBase}/api/thumb-art/${encodeURIComponent(th.rating_key)}?thumb=1&v=${stamp}` : null,
   }
 }
@@ -150,7 +183,7 @@ async function loadSets() {
   setsLoading.value = true
   setsError.value = ''
   try {
-    const out = await getMediuxSets('movie', title.value.tmdb_id)
+    const out = await getMediuxSets(mediaType.value, title.value.tmdb_id)
     mediuxEnabled.value = out.enabled
     sets.value = out.sets
     const followedSet = rowFor('poster')?.status === 'following' ? rowFor('poster')?.set_id : null
@@ -181,9 +214,11 @@ const importPieces = computed<FollowPiece[]>(() => {
 
 const importHint = computed(() => {
   if (!chosen.value) return 'Pick a set below.'
+  const seasonsNote = isTv.value && importPieces.value.includes('poster') && chosen.value.seasons
+    ? ` The poster includes the set's ${chosen.value.seasons} season poster${chosen.value.seasons === 1 ? '' : 's'}.` : ''
   if (!ticked.value.size) return 'Tick the pieces to import.'
   if (!importPieces.value.length) return 'This set has none of the ticked pieces.'
-  return `Imports ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')} from ${chosen.value.creator || 'this creator'}'s set and follows them.`
+  return `Imports ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')} from ${chosen.value.creator || 'this creator'}'s set and follows them.${seasonsNote}`
 })
 
 function say(text: string, isError = false) {
@@ -209,13 +244,15 @@ async function doImport(withOverlays: boolean) {
   }
 }
 
-const tickedFollowing = computed(() => PIECES.filter(p => ticked.value.has(p) && rowFor(p)?.status === 'following'))
+const tickedFollowing = computed(() => PIECES.filter(p => ticked.value.has(p) &&
+  (rowFor(p)?.status === 'following' || (p === 'poster' && seasonsFollowing.value.length > 0))))
 
 async function doStop() {
   if (!title.value || !tickedFollowing.value.length || busy.value) return
   busy.value = true
   say('')
   try {
+    // null season = the piece and, for a TV poster, every season poster too.
     for (const p of tickedFollowing.value) await stopFollowing(title.value, p, null)
     say(`Stopped following: ${tickedFollowing.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.`)
     await loadInfo()
@@ -237,7 +274,7 @@ const artItem = computed(() => ({
   title: props.movie.title,
   year: props.movie.year,
   tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
-  is_tv: false,
+  is_tv: isTv.value,
   server_id: ownServer.value,
   library_id: props.movie.library_id ?? null,
   other_servers: otherServers.value,
@@ -252,7 +289,7 @@ const squareItem = computed(() => {
     logo_url: props.movie.logo_url ?? null,
     square_art_url: props.movie.square_art_url ?? null,
     tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
-    mediaType: 'movie' as const,
+    mediaType: (isTv.value ? 'tv-show' : 'movie') as 'tv-show' | 'movie',
     library_id: c ? c.library_id : (props.movie.library_id ?? null),
     server_id: c ? c.server_id : ownServer.value,
   }
@@ -262,13 +299,19 @@ const thumbItem = computed(() => ({
   title: props.movie.title,
   year: props.movie.year,
   tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
-  mediaType: 'movie' as const,
+  mediaType: (isTv.value ? 'tv-show' : 'movie') as 'tv-show' | 'movie',
   library_id: props.movie.library_id ?? null,
   server_id: ownServer.value,
   other_servers: otherServers.value,
 }))
 
 function edit(piece: FollowPiece) {
+  if (piece === 'poster' && isTv.value) {
+    // The TV editor opens the usual way (the page closes this window).
+    if (changedSomething.value) emit('changed')
+    emit('edit-poster')
+    return
+  }
   editing.value = piece
 }
 
@@ -341,6 +384,15 @@ watch(() => props.movie.key, async () => {
             </div>
           </div>
 
+          <section v-if="isTv && seasonRows.length" class="tw-seasons">
+            <div class="tw-section-label">Season posters</div>
+            <div v-for="r in seasonRows" :key="r.season_index" class="tw-season">
+              <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
+              <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
+              <button v-if="r.status === 'following'" type="button" class="tw-btn" :disabled="busy" @click="stopSeason(r)">Stop</button>
+            </div>
+          </section>
+
           <div class="tw-actions">
             <button type="button" class="tw-btn" :disabled="busy || !tickedFollowing.length" @click="doStop">
               Stop following ticked
@@ -353,7 +405,7 @@ watch(() => props.movie.key, async () => {
             <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Ratings &amp; Lists.</p>
             <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
             <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
-            <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this movie.</p>
+            <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
             <template v-else>
               <div class="tw-sets">
                 <button v-for="s in sets" :key="s.set_id" type="button" class="tw-set"
@@ -404,6 +456,10 @@ watch(() => props.movie.key, async () => {
 </template>
 
 <style scoped>
+.tw-seasons { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.tw-season { display: flex; align-items: center; gap: 10px; }
+.tw-season-name { min-width: 80px; color: var(--text-primary); }
+
 .tw-overlay {
   position: fixed;
   inset: 0;

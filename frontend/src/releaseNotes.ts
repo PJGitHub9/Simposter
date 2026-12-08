@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.02',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "TV shows open the same artwork window as movies. Importing a MediUX set's poster also brings its season posters, and you can see and stop following each season.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.01',
     date: '2026-12-08',
     sections: [
