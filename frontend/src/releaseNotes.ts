@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.17',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Title window: clicking a MediUX set previews what it would import (poster, backdrop, logo, square art, thumb art) next to what you have now.',
+          'Boxset scans are much faster: several titles are checked at once, and a boxset that was found answers for its other titles.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.16',
     date: '2026-12-08',
     sections: [

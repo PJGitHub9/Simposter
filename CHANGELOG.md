@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.17 (2026-12-08)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Import preview in the title window**: clicking a MediUX set switches the left side to **After import**: each piece shows the set's artwork with what's on the server now in the corner. Pieces that will be imported are outlined ("Will import"); unticked ones are dimmed ("Not ticked"); pieces the set lacks keep the current art ("Not in this set, stays"). Clicking a piece there ticks or unticks it. **On your server** switches back to the editable view.
+- **Faster boxset scan**: 6 titles are read at once (the same as the title window uses), and each boxset found is read straight away so its other sets need no request. 20 movies (Marvel, Star Wars and others) went from 54 s and 390 requests to 6 s and 280 requests, with the same 47 boxsets. A rate-limited title waits 20 s and is tried once more before it counts as a failure.
+
 ## v1.9.16 (2026-12-08)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

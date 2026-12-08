@@ -411,7 +411,56 @@ def _set_group(kind: str, set_id: str, now: float) -> str:
     return bid
 
 
-def scan_title(media_type: str, tmdb_id: int, collections_seen: Optional[Dict[int, List[str]]] = None) -> List[str]:
+class _Shared:
+    """What one scan's workers share: each collection's boxsets (read once)
+    and the boxsets already read (their sets are known without a request)."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.coll_locks: Dict[int, threading.Lock] = {}
+        self.collections: Dict[int, List[str]] = {}
+        self.boxsets_read: set = set()
+
+
+_KIND_OF_SET = {"collectionSet": "collection", "movieSet": "movie", "showSet": "tv"}
+
+
+def _harvest(bid: str, shared: Optional["_Shared"], force: bool = False) -> None:
+    """Read a newly found boxset once: keep its name for the list and record
+    every set in it, so the scan needn't ask MediUX about those sets again."""
+    from . import mediux_client
+    if shared is not None:
+        with shared.lock:
+            if bid in shared.boxsets_read:
+                return
+            shared.boxsets_read.add(bid)
+    if not force:
+        with _conn() as conn:
+            row = conn.execute("SELECT fetched_at FROM mediux_boxset_info WHERE boxset_id=?", (bid,)).fetchone()
+        if row and time.time() - float(row["fetched_at"]) < _INFO_TTL:
+            return
+    try:
+        raw = mediux_client._json("/boxsets/%d" % int(bid))
+    except mediux_client._Failed as e:
+        logger.warning("[MEDIUX_BOXSET] Boxset %s: %s", bid, e)
+        return
+    if not isinstance(raw, dict):
+        return
+    b = normalize(raw)
+    with _cache_lock:
+        _cache["boxset:%d" % int(bid)] = (time.time(), b)
+    _save_info(b)
+    now = time.time()
+    with _conn() as conn:
+        for st in raw.get("sets") or []:
+            kind = _KIND_OF_SET.get((st or {}).get("kind"))
+            if kind and st.get("id") is not None:
+                conn.execute("INSERT OR REPLACE INTO mediux_set_groups (kind, set_id, boxset_id, checked_at)"
+                             " VALUES (?,?,?,?)", (kind, str(st["id"]), str(bid), now))
+        conn.commit()
+
+
+def scan_title(media_type: str, tmdb_id: int, shared: Optional["_Shared"] = None) -> List[str]:
     """The boxset ids this title's MediUX sets belong to. Raises
     mediux_client._Failed when MediUX can't be read."""
     from . import mediux_client
@@ -422,6 +471,8 @@ def scan_title(media_type: str, tmdb_id: int, collections_seen: Optional[Dict[in
     def add(bid):
         if bid and bid not in found:
             found.append(bid)
+            if shared is not None:
+                _harvest(bid, shared)
 
     mid = mediux_client._lookup(family, int(tmdb_id))
     if mid is not None:
@@ -431,16 +482,21 @@ def scan_title(media_type: str, tmdb_id: int, collections_seen: Optional[Dict[in
         if media_type == "movie":
             cid = ((mediux_client._json("/movies/%d" % mid) or {}).get("collection") or {}).get("id")
             if isinstance(cid, int):
-                seen = collections_seen if collections_seen is not None else {}
-                if cid not in seen:
-                    ids: List[str] = []
-                    for st in mediux_client._json("/collections/%d/sets" % cid) or []:
-                        if isinstance(st, dict) and st.get("id") is not None:
-                            bid = _set_group("collection", st["id"], now)
-                            if bid and bid not in ids:
-                                ids.append(bid)
-                    seen[cid] = ids
-                for bid in seen[cid]:
+                sh = shared or _Shared()
+                with sh.lock:
+                    clock = sh.coll_locks.setdefault(cid, threading.Lock())
+                with clock:  # a collection's sets are read once per scan
+                    if cid not in sh.collections:
+                        ids: List[str] = []
+                        for st in mediux_client._json("/collections/%d/sets" % cid) or []:
+                            if isinstance(st, dict) and st.get("id") is not None:
+                                bid = _set_group("collection", st["id"], now)
+                                if bid and bid not in ids:
+                                    ids.append(bid)
+                                    if shared is not None:
+                                        _harvest(bid, shared)
+                        sh.collections[cid] = ids
+                for bid in sh.collections[cid]:
                     add(bid)
     with _conn() as conn:
         conn.execute("INSERT OR REPLACE INTO mediux_title_boxsets (media_type, tmdb_id, boxset_ids, scanned_at)"
@@ -478,14 +534,19 @@ def scan_status() -> Dict[str, Any]:
         return dict(_scan)
 
 
+_SCAN_WORKERS = 6        # titles read at once (the title window also uses 6)
+_RATE_LIMIT_PAUSE = 20   # seconds to wait before retrying a rate-limited title
+
+
 def run_scan(server_id: str, library_id: str, media_type: str, force: bool = False) -> None:
     """Scan every title of the library group (the caller has marked the scan
-    running). Stops early when MediUX keeps failing; what was read is kept."""
+    running), a few titles at a time. Stops early when MediUX keeps failing;
+    what was read is kept."""
+    from concurrent.futures import ThreadPoolExecutor
     from . import mediux_client
-    collections_seen: Dict[int, List[str]] = {}
+    shared = _Shared()
     found: set = set()
-    fails = 0
-    error = ""
+    state = {"fails": 0, "error": ""}
     try:
         ensure_tables()
         ids = _library_tmdb_ids(server_id, library_id, media_type)
@@ -494,46 +555,55 @@ def run_scan(server_id: str, library_id: str, media_type: str, force: bool = Fal
             fresh = {int(r["tmdb_id"]): r["boxset_ids"] for r in conn.execute(
                 "SELECT tmdb_id, boxset_ids, scanned_at FROM mediux_title_boxsets WHERE media_type=?",
                 (media_type,)).fetchall() if now - float(r["scanned_at"]) < _TITLE_TTL}
-        with _scan_lock:
-            _scan["total"] = len(ids)
+        todo = []
         for t in ids:
             if not force and t in fresh:
                 found.update(b for b in fresh[t].split(",") if b)
-                with _scan_lock:
-                    _scan["done"] += 1; _scan["skipped"] += 1; _scan["found"] = len(found)
-                continue
+            else:
+                todo.append(t)
+        with _scan_lock:
+            _scan.update(total=len(ids), done=len(ids) - len(todo), skipped=len(ids) - len(todo), found=len(found))
+
+        def one(t: int) -> None:
+            if state["error"]:
+                return
             if time.time() < mediux_client._paused_until or not mediux_client.is_enabled():
-                error = "MediUX can't be reached right now. What was read so far is kept; scan again later."
-                break
-            try:
-                found.update(scan_title(media_type, t, collections_seen))
-                fails = 0
-            except mediux_client._Failed as e:
-                fails += 1
-                logger.warning("[MEDIUX_BOXSET] Scan %s %s: %s", media_type, t, e)
-                if fails >= _SCAN_FAIL_LIMIT:
-                    error = f"MediUX stopped answering ({e}). What was read so far is kept; scan again later."
+                state["error"] = "MediUX can't be reached right now. What was read so far is kept; scan again later."
+                return
+            got = None
+            for attempt in (1, 2):
+                try:
+                    got = scan_title(media_type, t, shared)
+                    break
+                except mediux_client._Failed as e:
+                    if attempt == 1 and "rate limit" in str(e).lower():
+                        time.sleep(_RATE_LIMIT_PAUSE)  # MediUX asked us to slow down
+                        continue
+                    logger.warning("[MEDIUX_BOXSET] Scan %s %s: %s", media_type, t, e)
+                    with _scan_lock:
+                        state["fails"] += 1
+                        if state["fails"] >= _SCAN_FAIL_LIMIT and not state["error"]:
+                            state["error"] = f"MediUX stopped answering ({e}). What was read so far is kept; scan again later."
                     break
             with _scan_lock:
-                _scan["done"] += 1; _scan["found"] = len(found)
-        # Name the boxsets found (one read each, kept 7 days).
-        with _conn() as conn:
-            known = {r["boxset_id"]: float(r["fetched_at"]) for r in conn.execute(
-                "SELECT boxset_id, fetched_at FROM mediux_boxset_info").fetchall()}
-        for bid in sorted(found):
-            if not error and (force or time.time() - known.get(bid, 0) >= _INFO_TTL):
-                try:
-                    b = get_boxset(int(bid))
-                    if b:
-                        _save_info(b)
-                except mediux_client._Failed as e:
-                    logger.warning("[MEDIUX_BOXSET] Boxset %s: %s", bid, e)
+                if got is not None:
+                    state["fails"] = 0
+                    found.update(got)
+                _scan["done"] += 1
+                _scan["found"] = len(found)
+
+        with ThreadPoolExecutor(max_workers=_SCAN_WORKERS) as pool:
+            list(pool.map(one, todo))
+        # Name boxsets found from fresh titles (new ones were read as found).
+        if not state["error"]:
+            for bid in sorted(found):
+                _harvest(bid, shared, force)
     except Exception as e:  # never leave the scan marked running
         logger.exception("[MEDIUX_BOXSET] Scan failed")
-        error = f"The scan failed: {e}"
+        state["error"] = f"The scan failed: {e}"
     from datetime import datetime, timezone
     with _scan_lock:
-        _scan.update(running=False, error=error, found=len(found),
+        _scan.update(running=False, error=state["error"], found=len(found),
                      finished_at=datetime.now(timezone.utc).isoformat())
 
 

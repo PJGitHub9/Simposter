@@ -291,6 +291,34 @@ const followedSetIds = computed(() =>
 
 const chosen = computed(() => sets.value.find(s => s.set_id === chosenSet.value) || null)
 
+// Left pane: what's on the server now, or a preview of what the chosen set
+// would put there. Clicking a set card switches to the preview.
+const view = ref<'now' | 'preview'>('now')
+const previewing = computed(() => view.value === 'preview' && !!chosen.value)
+function pickSet(id: string) {
+  chosenSet.value = id
+  view.value = 'preview'
+}
+type PreviewState = 'import' | 'unticked' | 'none' | 'off'
+function previewState(p: FollowPiece): PreviewState {
+  if (!canTake(p)) return 'off'
+  if (!chosen.value?.pieces[p]) return 'none'
+  return ticked.value.has(p) ? 'import' : 'unticked'
+}
+const PREVIEW_TAG: Record<PreviewState, string> = {
+  import: 'Will import', unticked: 'Not ticked', none: 'Not in this set, stays', off: '',
+}
+function previewSrc(p: FollowPiece): string | null {
+  const st = previewState(p)
+  if (st === 'import' || st === 'unticked') return chosen.value?.pieces[p]?.thumb || null
+  return (images.value[p] as string) || null
+}
+function previewClick(p: FollowPiece) {
+  const st = previewState(p)
+  if (st === 'import' || st === 'unticked') toggle(p)
+  else edit(p)
+}
+
 // Ticked pieces the chosen set has and some server can take.
 const importPieces = computed<FollowPiece[]>(() => {
   const s = chosen.value
@@ -443,6 +471,7 @@ watch(() => props.movie.key, async () => {
   info.value = null
   sets.value = []
   chosenSet.value = null
+  view.value = 'now'
   say('')
   await reload()
   await loadSets()
@@ -475,12 +504,19 @@ watch(() => props.movie.key, async () => {
               Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
             </p>
             <div class="tw-section-head">
-              <h3 class="tw-h">On your server</h3>
-              <button type="button" class="tw-btn tw-btn-sm" :disabled="busy || !tickedFollowing.length" @click="doStop">
+              <div v-if="chosen" class="tw-seg" role="group" aria-label="Show">
+                <button type="button" :class="{ on: !previewing }" :aria-pressed="!previewing" @click="view = 'now'">On your server</button>
+                <button type="button" :class="{ on: previewing }" :aria-pressed="previewing" @click="view = 'preview'">After import</button>
+              </div>
+              <h3 v-else class="tw-h">On your server</h3>
+              <button v-if="!previewing" type="button" class="tw-btn tw-btn-sm" :disabled="busy || !tickedFollowing.length" @click="doStop">
                 Stop following ticked
               </button>
             </div>
-            <p class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
+            <p v-if="previewing && chosen" class="tw-note tw-sub">
+              What {{ chosen.creator || 'this creator' }}'s set puts on your server, with what's there now in the corner. Click a piece to tick or untick it.
+            </p>
+            <p v-else class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
             <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
             <div class="tw-pieces">
               <div v-for="p in PIECES" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
@@ -490,9 +526,21 @@ watch(() => props.movie.key, async () => {
                     <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
                   </label>
                   <span v-if="!canTake(p)" class="tw-tag tw-tag-off" :title="reasonFor(p)">{{ reasonFor(p) }}</span>
+                  <span v-else-if="previewing" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)">{{ PREVIEW_TAG[previewState(p)] }}</span>
                   <span v-else class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind" :title="pieceTag(rowFor(p)).text">{{ pieceTag(rowFor(p)).text }}</span>
                 </div>
-                <button v-if="canTake(p)" type="button" class="tw-thumb tw-thumb-btn"
+                <button v-if="canTake(p) && previewing" type="button" class="tw-thumb tw-thumb-btn tw-pv"
+                  :class="'tw-pv-' + previewState(p)"
+                  :aria-label="previewState(p) === 'none' ? `Edit ${PIECE_LABELS[p].toLowerCase()}` : `${ticked.has(p) ? 'Untick' : 'Tick'} ${PIECE_LABELS[p].toLowerCase()}`"
+                  @click="previewClick(p)">
+                  <img v-if="previewSrc(p)" :src="previewSrc(p) as string" alt="" />
+                  <span v-else class="tw-empty">None yet</span>
+                  <span v-if="(previewState(p) === 'import' || previewState(p) === 'unticked')" class="tw-pv-now">
+                    <img v-if="images[p]" :src="images[p] as string" alt="" />
+                    <em :class="{ 'tw-pv-none-now': !images[p] }">{{ images[p] ? 'Now' : 'Now: none' }}</em>
+                  </span>
+                </button>
+                <button v-else-if="canTake(p)" type="button" class="tw-thumb tw-thumb-btn"
                   :aria-label="`Edit ${PIECE_LABELS[p].toLowerCase()}`" @click="edit(p)">
                   <img v-if="images[p]" :src="images[p] as string" alt="" @error="onImageError(p)" />
                   <span v-else class="tw-empty">None yet</span>
@@ -567,7 +615,7 @@ watch(() => props.movie.key, async () => {
               <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set()">Clear filters</button></p>
               <div v-else class="tw-sets">
                 <button v-for="s in shownSets" :key="s.set_id" type="button" class="tw-set"
-                  :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="chosenSet = s.set_id">
+                  :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="pickSet(s.set_id)">
                   <div class="tw-set-cover">
                     <img v-if="setCover(s)" :src="setCover(s)" alt="" loading="lazy" referrerpolicy="no-referrer" />
                     <span v-if="followedSetIds.has(s.set_id)" class="tw-badge tw-badge-follow">Following</span>
@@ -734,6 +782,34 @@ watch(() => props.movie.key, async () => {
 .tw-edit-chip svg { width: 12px; height: 12px; }
 .tw-thumb-btn:hover .tw-edit-chip, .tw-thumb-btn:focus-visible .tw-edit-chip {
   background: var(--accent); color: var(--accent-contrast); border-color: var(--accent);
+}
+.tw-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.tw-seg button {
+  height: 30px; padding: 0 12px; border: 0; background: transparent; color: var(--text-secondary);
+  font: inherit; font-size: var(--fs-small); cursor: pointer;
+}
+.tw-seg button + button { border-left: 1px solid var(--border); }
+.tw-seg button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-primary); font-weight: 600; }
+.tw-pv-import { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
+.tw-pv-unticked > img, .tw-pv-none > img { opacity: 0.4; }
+.tw-pv-tag-import { color: var(--accent); }
+.tw-pv-tag-unticked, .tw-pv-tag-none { color: var(--text-tertiary, var(--text-secondary)); }
+.tw-pv-now {
+  position: absolute; right: 6px; bottom: 6px; width: 34%; max-width: 110px;
+  display: flex; align-items: center; justify-content: center; aspect-ratio: inherit;
+  border-radius: 5px; overflow: hidden; background: rgba(10, 12, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.25); color: #c9cfda; font-size: var(--fs-caption);
+}
+.tw-piece-poster .tw-pv-now { aspect-ratio: 2 / 3; }
+.tw-piece-backdrop .tw-pv-now, .tw-piece-thumb .tw-pv-now { aspect-ratio: 16 / 9; }
+.tw-piece-square_art .tw-pv-now { aspect-ratio: 1; }
+.tw-piece-logo .tw-pv-now { height: 60%; }
+.tw-pv-now em.tw-pv-none-now { position: static; background: none; color: #c9cfda; }
+.tw-pv-now img { width: 100%; height: 100%; object-fit: cover; }
+.tw-piece-logo .tw-pv-now img { object-fit: contain; padding: 4px; }
+.tw-pv-now em {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; text-align: center; font-style: normal;
+  font-size: var(--fs-caption); background: rgba(10, 12, 18, 0.75); color: #f2f4f8;
 }
 .tw-empty { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); }
 
