@@ -1,0 +1,93 @@
+// MediUX boxsets (Simposter v2 Phase 3).
+import { getApiBase } from '@/services/apiBase'
+import type { FollowPiece } from '@/services/mediuxFollow'
+
+export interface ImageRef { image_id: string; url: string; thumb: string }
+
+export interface BoxsetSummary {
+  id: string
+  title: string
+  creator: string
+  description: string
+  poster: ImageRef | null
+  counts: { movie: number; tv: number }
+}
+
+export interface BoxsetItem {
+  media_type: 'movie' | 'tv'
+  tmdb_id: number
+  title: string
+  year?: number | null
+  set_id: string
+  pieces: Partial<Record<FollowPiece, ImageRef>>
+  seasons: number
+  in_library: boolean
+  status: 'following' | 'other' | 'gone' | 'dropped' | 'not_applied' | 'missing'
+  text: string
+}
+
+export interface AppliedBoxset {
+  id: string
+  title: string
+  creator: string
+  pieces: FollowPiece[]
+  with_overlays: boolean
+  applied_at: string
+}
+
+export interface BoxsetDetail {
+  boxset: BoxsetSummary
+  applied: AppliedBoxset | null
+  items: BoxsetItem[]
+  summary: { in_library: number; following: number; missing: number; total: number }
+  other_kind_count: number
+}
+
+export interface CollectionFind {
+  kind: 'collection'
+  collection: { tmdb_id: number; title: string }
+  sets: { set_id: string; title: string; creator: string; popularity: number; boxset: { id: string; title: string } | null }[]
+}
+
+export type FindResult = { kind: 'boxset'; boxset: BoxsetSummary } | CollectionFind
+
+export interface LibraryRef { server_id: string; library_id: string; media_type: 'movie' | 'tv' }
+
+async function send<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = await res.json()
+      if (typeof body.detail === 'string') detail = body.detail
+    } catch { /* keep the status */ }
+    throw new Error(detail)
+  }
+  return res.json()
+}
+
+const q = (lib: LibraryRef) => new URLSearchParams({ ...lib }).toString()
+
+export const findBoxsets = (link: string) =>
+  send<FindResult>(`${getApiBase()}/api/mediux-boxsets/find?link=${encodeURIComponent(link)}`)
+
+export const appliedBoxsets = (lib: LibraryRef) =>
+  send<{ boxsets: AppliedBoxset[] }>(`${getApiBase()}/api/mediux-boxsets?${q(lib)}`)
+
+export const getBoxset = (id: string, lib: LibraryRef, refresh = false) =>
+  send<BoxsetDetail>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}?${q(lib)}${refresh ? '&refresh=1' : ''}`)
+
+export const applyBoxset = (id: string, lib: LibraryRef, pieces: FollowPiece[], withOverlays: boolean) =>
+  send<{ started: boolean; total: number }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/apply`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...lib, pieces, with_overlays: withOverlays }),
+  })
+
+export const stopBoxset = (id: string, lib: LibraryRef) =>
+  send<{ dropped: number }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/stop`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lib),
+  })
+
+export const batchStatus = () =>
+  send<{ running: boolean; done: number; total: number; summary: { applied?: number; skipped?: number; error?: string } | null }>(
+    `${getApiBase()}/api/mediux-follow/batch`)

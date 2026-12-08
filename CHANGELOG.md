@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.07 (2026-12-08)
+
+`simposter-v2` branch, Phase 3 (cloud agent): MediUX boxsets. Plan: `ai_repo/simposter/plans/2026-12-08-simposter-v2-phase3-boxsets.md`; notes: `ai_repo/simposter/v2-notes/phase3.md`.
+
+### New Features
+- **Boxsets** page under each library (sidebar, below Batch Edit; `views/BoxsetsView.vue`). MediUX's public API has no boxset search, so a boxset is found from a pasted link: a boxset link, or a collection link, which lists the boxsets its sets belong to (`/collection-set/{id}` carries `group: {kind: boxset, id}`). Boxsets applied to the library are listed below.
+- **Boxset window** (`components/boxsets/BoxsetWindow.vue`): the boxset's titles of this library's kind with their status (Following, Not applied, Changed by hand, Following another set, Not in your library), pick pieces, optionally add your overlays to posters, **Apply** (each title is imported from its own set in the boxset through `mediux_follow.import_set`, so it follows and updates like any followed title; runs as the background batch), and **Stop following**.
+- Title window: "Part of boxset <name>" link when a followed piece's set belongs to a boxset applied to the library.
+- Backend: `backend/mediux_boxset.py` (link parsing, reading `/boxsets/{id}` into one item per title, collection lookup, status, `mediux_boxsets` + `mediux_boxset_sets` tables); endpoints `GET /api/mediux-boxsets/find`, `GET /api/mediux-boxsets`, `GET /api/mediux-boxsets/{id}`, `POST /api/mediux-boxsets/{id}/apply`, `POST /api/mediux-boxsets/{id}/stop`. `apply_to_titles` takes an explicit per-title set id. An outage is reported as such (503), never as "not found".
+
 ## v1.9.06 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): menus and flow cleaned up. Notes: `ai_repo/simposter/v2-notes/ui-revamp.md`.

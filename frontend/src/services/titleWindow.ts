@@ -16,6 +16,8 @@ export interface TitleInfo {
   copies: TitleCopy[]
   can_take: Record<FollowPiece, string[]>
   reasons: Partial<Record<FollowPiece, string>>
+  /** Applied boxsets this title follows a set from (Phase 3). */
+  boxsets?: { id: string; title: string }[]
 }
 
 export interface MediuxSetSummary {

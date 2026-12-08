@@ -95,6 +95,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             "/api/mediux": 1500,
             # MediUX following (title window tags, import, stop, check now).
             "/api/mediux-follow": 300,
+            "/api/mediux-boxsets": 300,
             "/api/logo": 1500,
             # Poster Import page: the imported-poster grid loads one image per title.
             "/api/poster-import": 1500,

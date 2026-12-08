@@ -735,7 +735,9 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
             if not tmdb:
                 r.update(status="skipped", detail="No TMDb id")
             else:
-                s = pick_set(fetch(int(tmdb)) or [], creator, pieces)
+                # A boxset names the set for each title; otherwise pick one.
+                s = ({"set_id": t["set_id"], "creator": t.get("creator") or ""} if t.get("set_id")
+                     else pick_set(fetch(int(tmdb)) or [], creator, pieces))
                 if not s:
                     r.update(status="skipped", detail=f"No set by {creator}" if creator else "No MediUX sets")
                 else:

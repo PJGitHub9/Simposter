@@ -19,6 +19,7 @@ import MediaMirrorView from './views/MediaMirrorView.vue'
 import PosterImportView from './views/PosterImportView.vue'
 import OverlayRefreshView from './views/OverlayRefreshView.vue'
 import PosterApiView from './views/PosterApiView.vue'
+import BoxsetsView from './views/BoxsetsView.vue'
 import { useSettingsStore } from './stores/settings'
 import { useServerless } from './composables/useServerless'
 
@@ -28,6 +29,7 @@ export const router = createRouter({
     { path: '/', redirect: '/movies' },
     { path: '/movies', name: 'movies', component: MoviesView },
     { path: '/movies/batch-edit', name: 'batch-edit', component: BatchEditView },
+    { path: '/movies/boxsets', name: 'boxsets', component: BoxsetsView },
     { path: '/movies/collections', name: 'collections', component: CollectionsView },
     { path: '/movies/local-assets', name: 'local-assets', component: LocalAssetsView },
     { path: '/movies/logos', name: 'logos', component: LogosView },
@@ -39,6 +41,7 @@ export const router = createRouter({
     { path: '/movies/overlay-refresh', name: 'overlay-refresh', component: OverlayRefreshView },
     { path: '/tv-shows', name: 'tv-shows', component: TvShowsView },
     { path: '/tv-shows/batch-edit', name: 'tv-batch-edit', component: TvBatchEditView },
+    { path: '/tv-shows/boxsets', name: 'tv-boxsets', component: BoxsetsView },
     { path: '/tv-shows/collections', name: 'tv-collections', component: CollectionsView },
     { path: '/tv-shows/local-assets', name: 'tv-local-assets', component: LocalAssetsView },
     { path: '/tv-shows/logos', name: 'tv-logos', component: LogosView },

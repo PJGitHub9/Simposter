@@ -8,6 +8,7 @@
 // state is fragile), so "Edit" on the poster asks the page to open it as before
 // (`edit-poster`) instead of mounting a second copy here.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
 import LogoEditorModal from '../LogoEditorModal.vue'
 import BackdropEditorModal from '../BackdropEditorModal.vue'
@@ -36,6 +37,7 @@ const props = defineProps<{ movie: WindowMovie }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void; (e: 'edit-poster'): void }>()
 
 const apiBase = getApiBase()
+const router = useRouter()
 const settings = useSettingsStore()
 
 const isTv = computed(() => props.movie.mediaType === 'tv-show')
@@ -322,6 +324,15 @@ async function closeEditor() {
   await reload()
 }
 
+// "Part of boxset ...": opens that boxset on this library's Boxsets page.
+function openBoxset(id: string) {
+  close()
+  router.push({
+    name: isTv.value ? 'tv-boxsets' : 'boxsets',
+    query: { library: String(props.movie.library_id ?? ''), ...(props.movie.server_id && props.movie.server_id !== 'plex-1' ? { server: props.movie.server_id } : {}), open: id },
+  })
+}
+
 function close() {
   if (changedSomething.value) emit('changed')
   emit('close')
@@ -363,6 +374,9 @@ watch(() => props.movie.key, async () => {
 
         <div class="tw-body">
           <p v-if="infoError" class="tw-note tw-warn">{{ infoError }}</p>
+          <p v-for="b in info?.boxsets || []" :key="b.id" class="tw-note">
+            Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
+          </p>
 
           <div class="tw-pieces">
             <div v-for="p in PIECES" :key="p" class="tw-piece" :class="{ 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }">
@@ -456,6 +470,7 @@ watch(() => props.movie.key, async () => {
 </template>
 
 <style scoped>
+.tw-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .tw-seasons { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .tw-season { display: flex; align-items: center; gap: 10px; }
 .tw-season-name { min-width: 80px; color: var(--text-primary); }

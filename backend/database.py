@@ -1160,6 +1160,8 @@ def init_database():
         # group-wide, so purge_server_cache() leaves them alone.
         from . import mediux_follow as _mediux_follow
         _mediux_follow.init_table(cursor)
+        from . import mediux_boxset as _mediux_boxset
+        _mediux_boxset.init_table(cursor)
 
         # Tracks the last time each TMDb ID was confirmed present in the Plex library,
         # independent of Plex's own rating_key (which changes on a Radarr/Sonarr re-grab

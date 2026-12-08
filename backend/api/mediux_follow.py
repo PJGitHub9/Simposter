@@ -65,7 +65,15 @@ def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str =
     t = _Title(server_id=server_id, library_id=library_id, media_type=media_type, tmdb_id=tmdb_id, tvdb_id=tvdb_id)
     gid, key = _key(t)
     info = mf.title_targets(server_id, library_id, media_type, tmdb_id, tvdb_id)
-    return {"pieces": mf.list_for_item(gid, media_type, key), "copies": info["copies"],
+    rows = mf.list_for_item(gid, media_type, key)
+    try:
+        from .. import mediux_boxset
+        boxsets = mediux_boxset.boxsets_for_sets(
+            gid, media_type, [r["set_id"] for r in rows if r.get("status") == "following"])
+    except Exception as e:  # the note is optional
+        logger.debug("[MEDIUX_BOXSET] Title note: %s", e)
+        boxsets = []
+    return {"pieces": rows, "boxsets": boxsets, "copies": info["copies"],
             "can_take": info["can_take"], "reasons": info["reasons"]}
 
 
@@ -105,6 +113,8 @@ class BatchTitle(BaseModel):
     tmdb_id: Optional[int] = None
     tvdb_id: Optional[int] = None
     title: str = ""
+    set_id: Optional[str] = None
+    creator: str = ""
 
 
 class BatchRequest(BaseModel):
@@ -134,6 +144,10 @@ def api_batch(req: BatchRequest):
         raise HTTPException(400, "No titles picked")
     if not mediux_client.is_enabled():
         raise HTTPException(400, "MediUX is off. Switch it on in Settings")
+    return _start_batch(req)
+
+
+def _start_batch(req: "BatchRequest", on_done=None):
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None)
@@ -148,6 +162,8 @@ def api_batch(req: BatchRequest):
                                      [t.model_dump() if hasattr(t, "model_dump") else t.dict() for t in req.titles],
                                      req.pieces, req.creator, req.with_overlays, progress=prog)
             _batch_state["summary"] = {"applied": out["applied"], "skipped": out["skipped"]}
+            if on_done:
+                on_done(out)
             mf.schedule_check()
         except Exception as e:
             logger.warning("[MEDIUX_FOLLOW] Batch failed: %s", e)
@@ -189,3 +205,117 @@ def api_check(full: bool = False):
             _check_lock.release()
     threading.Thread(target=_run, daemon=True, name="mediux-follow-check").start()
     return {"started": True}
+
+
+# --- Boxsets (Simposter v2 Phase 3) ------------------------------------------
+
+def _boxset_or_error(boxset_id: str, force: bool = False):
+    from .. import mediux_boxset
+    if not mediux_client.is_enabled():
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+    try:
+        bid = int(str(boxset_id))
+    except ValueError:
+        raise HTTPException(400, "Boxset id must be a number")
+    try:
+        b = mediux_boxset.get_boxset(bid, force=force)
+    except mediux_client._Failed as e:
+        raise HTTPException(503, f"MediUX: {e}")
+    if not b:
+        raise HTTPException(404, "MediUX has no boxset with that id")
+    return b
+
+
+@router.get("/mediux-boxsets/find")
+def api_boxset_find(link: str):
+    """From a pasted MediUX link: a boxset, or a collection's sets with the
+    boxset each belongs to."""
+    from .. import mediux_boxset
+    target = mediux_boxset.parse_link(link)
+    if not target:
+        raise HTTPException(400, "Paste a MediUX boxset or collection link, for example mediux.io/boxsets/1199")
+    if target["kind"] == "boxset":
+        b = _boxset_or_error(str(target["id"]))
+        return {"kind": "boxset", "boxset": {k: b[k] for k in ("id", "title", "creator", "description", "poster", "counts")}}
+    if not mediux_client.is_enabled():
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+    try:
+        c = mediux_boxset.collection_sets(target["id"])
+    except mediux_client._Failed as e:
+        raise HTTPException(503, f"MediUX: {e}")
+    if not c:
+        raise HTTPException(404, "MediUX has no collection with that id")
+    return {"kind": "collection", **c}
+
+
+@router.get("/mediux-boxsets")
+def api_boxsets_applied(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie"):
+    from .. import mediux_boxset
+    if media_type not in ("movie", "tv") or not library_id:
+        raise HTTPException(400, "library_id and media_type (movie or tv) are needed")
+    gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
+    return {"boxsets": mediux_boxset.applied(gid, media_type)}
+
+
+@router.get("/mediux-boxsets/{boxset_id}")
+def api_boxset(boxset_id: str, server_id: str = "plex-1", library_id: str = "", media_type: str = "movie",
+               refresh: bool = False):
+    """A boxset with each of its titles of this library's kind and their status."""
+    from .. import mediux_boxset
+    if media_type not in ("movie", "tv") or not library_id:
+        raise HTTPException(400, "library_id and media_type (movie or tv) are needed")
+    b = _boxset_or_error(boxset_id, force=refresh)
+    gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
+    st = mediux_boxset.status_for(server_id, library_id, media_type, b)
+    applied = next((x for x in mediux_boxset.applied(gid, media_type) if x["id"] == b["id"]), None)
+    return {"boxset": {k: b[k] for k in ("id", "title", "creator", "description", "poster", "counts")},
+            "applied": applied, **st}
+
+
+class BoxsetApplyRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    pieces: List[str]
+    with_overlays: bool = False
+    only_tmdb_ids: Optional[List[int]] = None
+
+
+@router.post("/mediux-boxsets/{boxset_id}/apply")
+def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
+    """Import each of the boxset's titles in this library from its set, and
+    follow them. Runs as the background batch (poll GET /mediux-follow/batch)."""
+    from .. import mediux_boxset
+    if req.media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    bad = [p for p in req.pieces if p not in mf.PIECES]
+    if bad or not req.pieces:
+        raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+    b = _boxset_or_error(boxset_id)
+    st = mediux_boxset.status_for(req.server_id, req.library_id, req.media_type, b)
+    only = set(req.only_tmdb_ids or [])
+    titles = [BatchTitle(tmdb_id=i["tmdb_id"], title=i["title"], set_id=i["set_id"])
+              for i in st["items"] if i["in_library"] and (not only or i["tmdb_id"] in only)]
+    if not titles:
+        raise HTTPException(400, "None of this boxset's titles are in this library")
+    gid, _m = custom_posters.group_members(req.server_id, str(req.library_id), req.media_type)
+    batch = BatchRequest(server_id=req.server_id, library_id=req.library_id, media_type=req.media_type,
+                         titles=titles, pieces=req.pieces, with_overlays=req.with_overlays)
+    return _start_batch(batch, on_done=lambda out: mediux_boxset.remember(
+        gid, req.media_type, b, req.pieces, req.with_overlays) if out["applied"] else None)
+
+
+class BoxsetStopRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+
+
+@router.post("/mediux-boxsets/{boxset_id}/stop")
+def api_boxset_stop(boxset_id: str, req: BoxsetStopRequest):
+    """Stop following the boxset's sets in this library group. The art stays."""
+    from .. import mediux_boxset
+    b = _boxset_or_error(boxset_id)
+    n = mediux_boxset.stop_following(req.server_id, req.library_id, req.media_type, b)
+    mf.schedule_check()
+    return {"dropped": n}
