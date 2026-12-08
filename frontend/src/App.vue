@@ -1483,7 +1483,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-scan-overlay .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   border-radius: 4px;
   transition: width 0.2s ease;
 }
@@ -1625,7 +1625,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-operation-overlay .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   border-radius: 4px;
   transition: width 0.2s ease;
 }
@@ -1679,7 +1679,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   flex-shrink: 0;
 }
 

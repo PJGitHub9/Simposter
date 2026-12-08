@@ -1591,8 +1591,7 @@ onMounted(() => {
     <div class="settings-header">
       <div class="settings-title-row">
         <div>
-          <h2>&#x2699;&#xFE0F; Settings</h2>
-          <p class="header-subtitle">Customize your Simposter experience</p>
+          <h2>Settings</h2>
         </div>
         <div class="header-status">
           <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
@@ -2066,7 +2065,7 @@ onMounted(() => {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 

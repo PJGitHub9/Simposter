@@ -723,7 +723,7 @@ label {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 20px;
 }
 
@@ -875,7 +875,7 @@ input[type="password"]:focus {
   border: 1px solid rgba(88, 101, 242, 0.2);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 0;
 }
 
@@ -923,7 +923,7 @@ input[type="password"]:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 0;
 }
 
@@ -970,7 +970,7 @@ button {
   color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {

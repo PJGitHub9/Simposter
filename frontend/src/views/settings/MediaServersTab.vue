@@ -729,8 +729,6 @@ function removePrimaryPlex() {
 h3.area-title {
   font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-secondary);
   margin: 0 0 4px;
   display: flex;
@@ -839,7 +837,7 @@ h3 {
   border-radius: 8px;
   padding: 14px;
   background: rgba(255, 255, 255, 0.02);
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .server-card:hover {
@@ -864,8 +862,6 @@ h3 {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
@@ -882,8 +878,6 @@ h3 {
   border-radius: 6px;
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary, #9aa4b2);
@@ -1001,7 +995,7 @@ button.secondary-small {
   border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -1043,7 +1037,7 @@ button.secondary-small:hover:not(:disabled) {
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .icon-btn:hover {
@@ -1076,7 +1070,7 @@ button {
   color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 

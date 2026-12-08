@@ -249,8 +249,6 @@ onMounted(load)
 .label {
   margin: 0;
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   color: var(--text-muted, #8b93a7);
 }
 h3 {
@@ -343,8 +341,6 @@ h3 {
   padding: 1px 8px;
   border-radius: 6px;
   font-size: 11px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   background: rgba(61, 214, 183, 0.15);
   color: var(--accent, #3dd6b7);
 }

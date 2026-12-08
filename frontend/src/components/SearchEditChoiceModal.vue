@@ -88,10 +88,8 @@ const emit = defineEmits<{
 }
 
 .label {
-  text-transform: uppercase;
   font-size: 12px;
   color: var(--muted);
-  letter-spacing: 1px;
   margin: 0;
 }
 

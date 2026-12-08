@@ -121,7 +121,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 }
 
 .version-badge {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -148,8 +148,6 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   font-size: 13px;
   font-weight: 600;
   color: var(--accent-2);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .release-section ul {
@@ -185,7 +183,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-close:hover {

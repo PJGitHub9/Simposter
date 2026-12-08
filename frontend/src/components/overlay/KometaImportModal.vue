@@ -462,8 +462,6 @@ const KIND_LABEL: Record<string, string> = {
   border-radius: 6px;
   font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(139, 92, 246, 0.18);
   color: #a78bfa;

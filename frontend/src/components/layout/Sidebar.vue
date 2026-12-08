@@ -50,6 +50,23 @@ const getIcon = (label: string) => {
 }
 
 const getTextLabel = (label: string) => label.replace(/^[\p{Emoji_Presentation}\p{Emoji}\uFE0F\s]+/u, '').trim()
+
+// Line icons for the top-level entries, keyed by the label's leading emoji
+// (App.vue still builds labels with one; the emoji itself is never shown).
+const ICONS: Record<string, string> = {
+  '\u{1F3AC}': 'M3 5h18v14H3zM7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4', // film
+  '\u{1F4FA}': 'M3 7h18v12H3zM8 3l4 4 4-4', // tv
+  '\u{1F3A8}': 'M4 5h16v10H4zM4 15l5-5 4 4 3-3 4 4M9 19h6', // template (frame)
+  '\u{1F4D0}': 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', // overlays (layers)
+  '\u{1F4CB}': 'M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z', // history (clock)
+  '\u{2699}': 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4', // settings (sliders)
+  '\u{1F4DD}': 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', // logs (file)
+  '\u{1F50C}': 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3', // poster api (plug)
+}
+const iconPath = (label: string): string | null => {
+  const e = getIcon(label).replace('\uFE0F', '')
+  return ICONS[e] || null
+}
 </script>
 
 <template>
@@ -110,7 +127,8 @@ const getTextLabel = (label: string) => label.replace(/^[\p{Emoji_Presentation}\
           :title="getTextLabel(tab.label)"
           @click="handleTabClick(tab)"
         >
-          <span class="nav-icon">{{ getIcon(tab.label) }}</span>
+          <svg v-if="iconPath(tab.label)" class="nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="iconPath(tab.label)!" /></svg>
+          <span v-else class="nav-icon">{{ getTextLabel(tab.label).charAt(0) }}</span>
         </button>
 
         <!-- Expanded: full label button -->
@@ -119,7 +137,8 @@ const getTextLabel = (label: string) => label.replace(/^[\p{Emoji_Presentation}\
           :class="['nav-btn', { active: tab.key === activeKey }]"
           @click="handleTabClick(tab)"
         >
-          {{ tab.label }}
+          <svg v-if="iconPath(tab.label)" class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="iconPath(tab.label)!" /></svg>
+          <span>{{ getTextLabel(tab.label) }}</span>
         </button>
 
         <!-- Submenu — only shown when expanded -->
@@ -130,7 +149,7 @@ const getTextLabel = (label: string) => label.replace(/^[\p{Emoji_Presentation}\
             :class="['submenu-btn', { active: item.key === props.activeSubmenu }]"
             @click="emit('submenuClick', tab.key, item.key)"
           >
-            {{ item.label }}
+            {{ getTextLabel(item.label) }}
           </button>
         </div>
       </div>
@@ -146,7 +165,7 @@ const getTextLabel = (label: string) => label.replace(/^[\p{Emoji_Presentation}\
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: rgba(17, 20, 30, 0.9);
+  background: var(--surface-strong);
   border-right: 1px solid var(--border);
   height: 100%;
   overflow: hidden;
@@ -215,18 +234,15 @@ nav {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 11px 12px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 0;
   background: transparent;
-  color: #dbe6ff;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  transition:
-    background 0.2s,
-    border-color 0.2s,
-    transform 0.15s;
+  transition: background-color 0.12s, color 0.12s;
   width: 100%;
   text-align: left;
   white-space: nowrap;
@@ -247,14 +263,22 @@ nav {
   justify-content: center;
 }
 
+.nav-svg { flex-shrink: 0; opacity: 0.8; }
+
 .nav-btn.active {
-  background: linear-gradient(90deg, rgba(61, 214, 183, 0.15), rgba(91, 141, 238, 0.12));
-  border-color: rgba(61, 214, 183, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
 }
 
+.nav-btn.active .nav-svg { color: var(--accent); opacity: 1; }
+
 .nav-btn:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+
+.nav-btn:focus-visible, .submenu-btn:focus-visible, .collapse-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .submenu {
@@ -262,38 +286,35 @@ nav {
   flex-direction: column;
   gap: 2px;
   margin-top: 4px;
-  margin-left: 12px;
-  padding-left: 12px;
-  border-left: 2px solid rgba(61, 214, 183, 0.2);
+  margin-left: 18px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
 }
 
 .submenu-btn {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 0;
   background: transparent;
-  color: #c9d6ff;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 13px;
   font-weight: 400;
-  transition: all 0.2s;
+  transition: background-color 0.12s, color 0.12s;
   width: 100%;
   text-align: left;
 }
 
 .submenu-btn.active {
-  background: rgba(61, 214, 183, 0.15);
-  border-color: rgba(61, 214, 183, 0.4);
-  color: var(--accent);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .submenu-btn:hover:not(.active) {
-  background: rgba(61, 214, 183, 0.08);
-  border-color: rgba(61, 214, 183, 0.2);
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 /* Collapse toggle button */
@@ -395,5 +416,10 @@ nav {
     padding: 10px 12px;
     font-size: 13px;
   }
+}
+
+/* The top bar already shows the name; on desktop the sidebar doesn't repeat it. */
+@media (min-width: 901px) {
+  .sidebar__brand { visibility: hidden; }
 }
 </style>

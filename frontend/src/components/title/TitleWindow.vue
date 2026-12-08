@@ -417,7 +417,7 @@ watch(() => props.movie.key, async () => {
                   <div class="tw-set-meta">
                     <strong>{{ s.creator || 'Unknown creator' }}</strong>
                     <span>{{ s.title || 'Set ' + s.set_id }}</span>
-                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}</span>
+                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(', ') }}</span>
                     <span v-if="followedSetIds.has(s.set_id)" class="tw-tag tw-tag-following">Following</span>
                   </div>
                 </button>
@@ -536,16 +536,13 @@ watch(() => props.movie.key, async () => {
 }
 
 .tw-piece {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 10px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: #0f121b;
 }
 
-.tw-piece.tw-ticked { border-color: rgba(61, 214, 183, 0.55); }
+
 .tw-piece.tw-off { opacity: 0.6; }
 
 .tw-piece-head {
@@ -580,15 +577,12 @@ watch(() => props.movie.key, async () => {
 
 .tw-tag {
   align-self: flex-start;
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
   color: #9aa6c2;
 }
 
-.tw-tag-following { color: #3dd6b7; border-color: rgba(61, 214, 183, 0.5); }
-.tw-tag-gone { color: #ffa502; border-color: rgba(255, 165, 2, 0.5); }
+.tw-tag-following { color: #3dd6b7; }
+.tw-tag-gone { color: #ffa502; }
 .tw-tag-off { color: #6b7a99; }
 
 .tw-btn {
@@ -631,8 +625,6 @@ watch(() => props.movie.key, async () => {
 .tw-section-label {
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: #6b7a99;
   margin-bottom: 10px;
 }

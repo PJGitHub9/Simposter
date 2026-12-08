@@ -132,7 +132,7 @@ function confirm() {
   cursor: pointer;
   font-size: 14px;
   color: var(--text-primary, #eef2ff);
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .send-modal-option:hover {
@@ -191,7 +191,7 @@ function confirm() {
 }
 
 .send-modal-actions .primary {
-  background: linear-gradient(120deg, #ff8a65, #ff7043);
+  background: #ff8a65;
   color: #fff;
 }
 

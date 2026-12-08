@@ -57,7 +57,7 @@ const { notifications, remove } = useNotification()
   backdrop-filter: blur(12px);
   cursor: pointer;
   animation: slideIn 0.3s ease;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .notification:hover {

@@ -447,7 +447,7 @@ onMounted(() => {
   <div class="local-assets-view">
     <div class="header">
       <div>
-        <h1>&#x1F4C1; Local Assets</h1>
+        <h1>Local Assets</h1>
         <p class="subtitle">Browse and manage saved posters from the output folder</p>
       </div>
       <button class="btn-refresh" @click="fetchLocalAssets" :disabled="localAssetsLoading">
@@ -820,7 +820,7 @@ onMounted(() => {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-resend-bulk:hover:not(:disabled) {
@@ -841,7 +841,7 @@ onMounted(() => {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-delete-bulk:hover:not(:disabled) {
@@ -890,7 +890,7 @@ onMounted(() => {
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-refresh:hover:not(:disabled) {
@@ -951,7 +951,7 @@ onMounted(() => {
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-retry:hover {
@@ -1015,7 +1015,7 @@ onMounted(() => {
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--border, #2a2f3e);
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .asset-card:hover {
@@ -1090,7 +1090,7 @@ onMounted(() => {
   color: #fff;
   cursor: pointer;
   opacity: 0;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   z-index: 10;
 }
 
@@ -1228,7 +1228,7 @@ onMounted(() => {
   border-radius: 6px;
   color: #fff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   z-index: 10;
 }
 
@@ -1294,7 +1294,7 @@ onMounted(() => {
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   align-self: flex-start;
 }
 

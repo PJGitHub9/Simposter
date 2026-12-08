@@ -395,7 +395,7 @@ onUnmounted(() => {
 <template>
   <div class="overlay-refresh-view">
     <div class="page-header">
-      <h2>🔁 Overlay Refresh</h2>
+      <h2>Overlay Refresh</h2>
     </div>
 
     <div class="section-note">

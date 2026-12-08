@@ -70,7 +70,7 @@ const emit = defineEmits<{ resend: []; dismiss: [] }>()
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .btn-retry-now:hover:not(:disabled) { background: rgba(61, 214, 183, 0.2); border-color: rgba(61, 214, 183, 0.6); }
 .btn-dismiss {
@@ -82,7 +82,7 @@ const emit = defineEmits<{ resend: []; dismiss: [] }>()
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .btn-dismiss:hover:not(:disabled) { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.4); color: #ef4444; }
 .btn-retry-now:disabled, .btn-dismiss:disabled { opacity: 0.5; cursor: not-allowed; }

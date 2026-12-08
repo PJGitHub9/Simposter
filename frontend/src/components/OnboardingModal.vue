@@ -1846,7 +1846,7 @@ onMounted(() => {
 .ob-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.15);
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .ob-dot.active { background: var(--accent, #3dd6b7); width: 20px; border-radius: 4px; }
 .ob-dot.done { background: rgba(61, 214, 183, 0.4); }
@@ -1860,7 +1860,6 @@ onMounted(() => {
 
 .ob-label {
   font-size: 11px; font-weight: 600; color: #a8b3cf;
-  text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: 4px; display: block;
 }
 
@@ -1917,14 +1916,14 @@ onMounted(() => {
 .ob-lib-row {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
-  cursor: pointer; font-size: 14px; color: #c8d0e0; transition: all 0.15s; user-select: none;
+  cursor: pointer; font-size: 14px; color: #c8d0e0; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; user-select: none;
 }
 .ob-lib-row:hover { background: rgba(255, 255, 255, 0.04); }
 .ob-lib-row.selected { border-color: rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.08); color: #eef2ff; }
 .ob-checkbox {
   width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, 0.2);
   border-radius: 4px; display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0; transition: all 0.15s;
+  flex-shrink: 0; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .ob-checkbox.checked { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #0b0d14; }
 .ob-server-icon { width: 18px; height: 18px; flex-shrink: 0; }
@@ -1965,7 +1964,7 @@ onMounted(() => {
   flex: 1; padding: 7px 4px; font-size: 13px; font-weight: 600;
   border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 7px;
   background: rgba(255, 255, 255, 0.03); color: #8892aa;
-  cursor: pointer; transition: all 0.15s;
+  cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .ob-seg-btn:hover { background: rgba(255, 255, 255, 0.06); color: #dbe4ff; }
 .ob-seg-btn.active { background: rgba(61, 214, 183, 0.12); border-color: rgba(61, 214, 183, 0.4); color: var(--accent, #3dd6b7); }
@@ -1982,7 +1981,7 @@ onMounted(() => {
   display: flex; align-items: center; gap: 12px; padding: 11px 14px;
   border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
   background: rgba(255, 255, 255, 0.03); color: #a8b3cf;
-  cursor: pointer; text-align: left; transition: all 0.15s; width: 100%;
+  cursor: pointer; text-align: left; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; width: 100%;
 }
 .ob-toggle-btn:hover { background: rgba(255, 255, 255, 0.06); }
 .ob-toggle-btn.active { border-color: rgba(61, 214, 183, 0.45); background: rgba(61, 214, 183, 0.1); color: #eef2ff; }

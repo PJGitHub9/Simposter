@@ -228,7 +228,7 @@ function viewFullChangelog() {
 }
 
 .version-badge {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -250,8 +250,6 @@ function viewFullChangelog() {
   font-size: 14px;
   font-weight: 600;
   color: var(--accent-2);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .release-section ul {
@@ -311,8 +309,6 @@ function viewFullChangelog() {
   display: block;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
   color: var(--accent-2);
   margin-bottom: 4px;
 }
@@ -378,7 +374,7 @@ function viewFullChangelog() {
 }
 
 .btn-dismiss {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   border: none;
   padding: 10px 28px;

@@ -726,8 +726,6 @@ input:focus {
   font-size: 12px;
   font-weight: 600;
   color: var(--accent-2);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 }
 
 .config-value {
@@ -768,7 +766,7 @@ button {
   color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -797,8 +795,6 @@ button:disabled {
   border-radius: 6px;
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(229, 160, 13, 0.15);
   color: #e5a00d;

@@ -301,7 +301,7 @@ const clearLogs = async () => {
       <div class="header">
         <div>
           <p class="label">Activity</p>
-          <h2>&#x1F4DD; Logs</h2>
+          <h2>Logs</h2>
         </div>
         <div class="header-controls">
           <div class="filter-group">
@@ -459,10 +459,8 @@ const clearLogs = async () => {
 }
 
 .label {
-  text-transform: uppercase;
   font-size: 11px;
   color: var(--muted);
-  letter-spacing: 1px;
   margin-bottom: 4px;
 }
 
@@ -498,7 +496,7 @@ const clearLogs = async () => {
   color: #e6edff;
   font-size: 13px;
   min-width: 200px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .log-search:focus {
@@ -520,7 +518,7 @@ const clearLogs = async () => {
   color: #e6edff;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .log-filter:focus {
@@ -540,7 +538,7 @@ const clearLogs = async () => {
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .auto-refresh-btn:hover {
@@ -565,7 +563,7 @@ const clearLogs = async () => {
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .ghost:hover {
@@ -676,7 +674,7 @@ const clearLogs = async () => {
   color: #dce6ff;
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .log-tab:hover {
@@ -727,8 +725,6 @@ const clearLogs = async () => {
   border-radius: 4px;
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   min-width: 50px;
   text-align: center;
 }
@@ -739,8 +735,6 @@ const clearLogs = async () => {
   border-radius: 4px;
   font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
   min-width: 45px;
   text-align: center;
   background: rgba(139, 92, 246, 0.12);
@@ -843,7 +837,7 @@ const clearLogs = async () => {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   font-size: 13px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .setting-input:focus {
@@ -866,7 +860,7 @@ const clearLogs = async () => {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-save:hover {
@@ -883,7 +877,7 @@ const clearLogs = async () => {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-cancel:hover {

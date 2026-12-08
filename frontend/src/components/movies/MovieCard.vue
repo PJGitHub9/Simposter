@@ -245,31 +245,28 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
+  gap: 8px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(61, 214, 183, 0.35);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transform: translateY(-1px);
 }
 
 .thumb {
   aspect-ratio: 2 / 3;
-  border-radius: 10px;
+  border-radius: 6px;
   background-size: cover;
   background-position: center;
-  background-image: linear-gradient(180deg, rgba(61, 214, 183, 0.15), rgba(91, 141, 238, 0.25)),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.4));
+  background-color: var(--surface-soft);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 /* --- server icons (below the poster, next to the year) -- deliberately NOT
@@ -312,7 +309,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   border: 1px solid rgba(255, 255, 255, 0.12);
   opacity: 0;
   transform: translateY(-6px);
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   cursor: pointer;
 }
 
@@ -392,7 +389,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   border: 1px solid rgba(255, 255, 255, 0.12);
   opacity: 0;
   transform: translateY(6px);
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   cursor: pointer;
   display: flex;
   align-items: center;

@@ -218,7 +218,7 @@ async function uploadImage() {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .back-btn:hover {
@@ -248,7 +248,7 @@ async function uploadImage() {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -282,7 +282,7 @@ async function uploadImage() {
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .retry-btn:hover {
@@ -305,7 +305,7 @@ async function uploadImage() {
   border: 2px solid var(--border);
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -316,7 +316,6 @@ async function uploadImage() {
 
 .image-card.selected {
   border-color: rgba(61, 214, 183, 0.8);
-  box-shadow: 0 0 12px rgba(61, 214, 183, 0.4);
 }
 
 .image-card img {

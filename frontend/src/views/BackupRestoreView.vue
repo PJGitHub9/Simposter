@@ -304,7 +304,7 @@ onMounted(() => {
   <div class="backup-view">
     <div class="page-header">
       <div>
-        <h1>&#x1F4E6; Backup / Restore</h1>
+        <h1>Backup / Restore</h1>
         <p class="page-subtitle">Back up your current Plex posters, logos, backdrops, and square art, and restore them later</p>
       </div>
       <button class="btn-refresh" @click="fetchStatus" :disabled="loading || actionInProgress">
@@ -763,7 +763,7 @@ onMounted(() => {
   border-radius: 5px;
   color: var(--text-secondary, #aaa);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-icon-danger:hover:not(:disabled) { border-color: #f87171; color: #f87171; background: rgba(248, 113, 113, 0.08); }
 .btn-icon-danger:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -786,7 +786,7 @@ onMounted(() => {
   color: var(--text-secondary, #aaa);
   font-size: 0.8rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .type-tab:hover { border-color: rgba(61, 214, 183, 0.35); color: var(--text-primary, #fff); }
@@ -854,8 +854,6 @@ onMounted(() => {
 .format-label {
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--accent, #3dd6b7);
   margin-bottom: 0.5rem;
 }
@@ -943,7 +941,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.4rem;
   padding: 0.6rem 1.1rem;
-  background: linear-gradient(135deg, var(--accent, #3dd6b7), #2bc4a6);
+  background: var(--accent, #3dd6b7);
   color: #000;
   border: none;
   border-radius: 7px;
@@ -1175,8 +1173,6 @@ onMounted(() => {
   border-radius: 10px;
   font-size: 0.65rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .match-badge.manifest { background: rgba(61, 214, 183, 0.15); color: var(--accent, #3dd6b7); }
@@ -1198,7 +1194,7 @@ onMounted(() => {
   border-radius: 5px;
   color: var(--text-secondary, #aaa);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
   opacity: 0;
 }
 
@@ -1332,13 +1328,11 @@ onMounted(() => {
 .assign-item-badge {
   flex-shrink: 0;
   font-size: 0.6rem;
-  text-transform: uppercase;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 8px;
   background: rgba(96, 165, 250, 0.15);
   color: #60a5fa;
-  letter-spacing: 0.03em;
 }
 
 /* ── Confirm dialog ── */
@@ -1386,7 +1380,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.4rem;
   padding: 0.55rem 1.1rem;
-  background: linear-gradient(135deg, var(--accent, #3dd6b7), #2bc4a6);
+  background: var(--accent, #3dd6b7);
   color: #000;
   border: none;
   border-radius: 6px;
@@ -1397,7 +1391,7 @@ onMounted(() => {
 .btn-confirm:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .btn-confirm.danger {
-  background: linear-gradient(135deg, #f87171, #ef4444);
+  background: #f87171;
   color: #fff;
 }
 

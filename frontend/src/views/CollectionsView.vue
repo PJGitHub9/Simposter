@@ -492,7 +492,7 @@ watch(defaultLibraryId, (val, oldVal) => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin: 0;
 }
 
@@ -507,10 +507,8 @@ watch(defaultLibraryId, (val, oldVal) => {
 }
 
 .label {
-  text-transform: uppercase;
   font-size: 12px;
   color: var(--muted);
-  letter-spacing: 1px;
 }
 
 .state {

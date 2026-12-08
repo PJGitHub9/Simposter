@@ -158,7 +158,7 @@ onMounted(() => {
 <template>
   <div class="square-art-view">
     <div class="page-header">
-      <h2>🔳 Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></h2>
+      <h2>Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></h2>
       <div class="header-actions">
         <div class="stats">
           <span class="stat-cached">{{ withSquareArt.length }} in Plex</span>
@@ -402,7 +402,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .btn-refresh:hover:not(:disabled) {
@@ -460,7 +460,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .page-btn:hover:not(:disabled) {

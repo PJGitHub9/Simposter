@@ -478,7 +478,6 @@ watch(
 .poster-img {
   width: 320px;
   border-radius: 12px;
-  box-shadow: 0 0 20px rgba(0,0,0,0.6);
 }
 
 .poster-placeholder {
@@ -511,8 +510,6 @@ watch(
   font-weight: 600;
   margin-bottom: 12px;
   color: #a0a0a0;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .select-input {
@@ -546,7 +543,7 @@ watch(
   padding: 6px 12px;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .filter-tabs button.active {
@@ -570,7 +567,7 @@ watch(
   border-radius: 6px;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .thumbnail:hover {
@@ -579,7 +576,6 @@ watch(
 
 .thumbnail.selected {
   border-color: #3b82f6;
-  box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
 }
 
 .logo-thumb {
@@ -639,7 +635,7 @@ watch(
   padding: 6px 14px;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .label-chip.active {
@@ -662,7 +658,7 @@ watch(
   font-weight: 600;
   cursor: pointer;
   border: none;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn:disabled {

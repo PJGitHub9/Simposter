@@ -859,8 +859,6 @@ const timezones = computed(() => {
   border-radius: 6px;
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary, #9aa4b2);
@@ -1094,7 +1092,7 @@ button {
   color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -1132,7 +1130,7 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 0;
 }
 

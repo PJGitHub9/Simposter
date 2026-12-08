@@ -531,7 +531,7 @@ input:checked + .toggle-slider:before {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   font-size: 13px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .text-input:focus,
@@ -559,7 +559,7 @@ input:checked + .toggle-slider:before {
   background: rgba(255, 255, 255, 0.04);
   color: #c4cceb;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;

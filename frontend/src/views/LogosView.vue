@@ -159,7 +159,7 @@ onMounted(() => {
 <template>
   <div class="logos-view">
     <div class="page-header">
-      <h2>🖼️ Logos</h2>
+      <h2>Logos</h2>
       <div class="header-actions">
         <div class="stats">
           <span class="stat-cached">{{ withLogo.length }} cached</span>
@@ -408,7 +408,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .btn-refresh:hover:not(:disabled) {
@@ -453,7 +453,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .page-btn:hover:not(:disabled) {
@@ -524,7 +524,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.12);
   opacity: 0;
   transform: translateY(-6px);
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   cursor: pointer;
   display: flex;
 }

@@ -554,7 +554,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .back-btn:hover {
@@ -574,20 +574,14 @@ onUnmounted(() => {
 }
 
 .logo-text {
+  color: #3dd6b7;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.3px;
-  background: linear-gradient(120deg, #3dd6b7, #5b8dee);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
 .logo-text.logo-warn {
-  background: linear-gradient(120deg, #f59e0b, #ef4444);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #f59e0b;
 }
 
 .unsupported-tag-badge {
@@ -602,7 +596,6 @@ onUnmounted(() => {
   border: 1px solid rgba(239, 68, 68, 0.45);
   font-weight: 600;
   cursor: default;
-  animation: pulse-warn 2.5s ease-in-out infinite;
 }
 
 @keyframes pulse-warn {
@@ -634,7 +627,7 @@ onUnmounted(() => {
   color: #a9f0dd;
   border: 1px solid rgba(61, 214, 183, 0.35);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   font-family: inherit;
   font-weight: 500;
   position: relative;
@@ -761,7 +754,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   font-size: 14px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .search-input:focus {
@@ -795,7 +788,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 10px 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -811,8 +804,6 @@ onUnmounted(() => {
   padding: 8px 12px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   color: rgba(169, 240, 221, 0.7);
   background: rgba(61, 214, 183, 0.08);
   border-bottom: 1px solid rgba(61, 214, 183, 0.2);

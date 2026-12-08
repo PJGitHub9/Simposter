@@ -110,7 +110,7 @@ function selectSeason(season: Season) {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .back-btn:hover {
@@ -161,7 +161,7 @@ function selectSeason(season: Season) {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .season-card:hover {

@@ -809,8 +809,6 @@ h3 {
 .badge {
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 3px 9px;
   border-radius: 999px;
   background: rgba(255, 193, 7, 0.12);
@@ -1141,7 +1139,7 @@ button {
   color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -1199,8 +1197,6 @@ button:disabled {
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 .server-type-pill.plex { background: rgba(229, 160, 13, 0.15); color: #e5a00d; }
 .server-type-pill.jellyfin { background: rgba(170, 92, 195, 0.15); color: #aa5cc3; }

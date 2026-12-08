@@ -752,7 +752,7 @@ onMounted(async () => {
   <div class="template-manager">
     <div class="header">
       <div>
-        <h2>&#x1F3A8; Template Manager</h2>
+        <h2>Template Manager</h2>
         <p class="subtitle">Manage presets, view settings at a glance, and configure fallback behaviour.</p>
       </div>
       <span class="pill">{{ presetCount }} preset{{ presetCount === 1 ? '' : 's' }}</span>
@@ -1082,12 +1082,9 @@ onMounted(async () => {
   justify-content: space-between;
 }
 .header h2 {
+  color: #3dd6b7;
   margin: 0;
   font-size: 1.75rem;
-  background: linear-gradient(135deg, #3dd6b7, #5b8dee);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 .subtitle {
   color: var(--text-secondary, #9aa4b5);
@@ -1201,11 +1198,11 @@ select:focus, textarea:focus, input:focus {
   color: var(--text-primary, #fff);
   cursor: pointer;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   font-family: inherit;
 }
 .primary {
-  background: linear-gradient(135deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   border: none;
   color: #0a0f1a;
   font-weight: 600;
@@ -1326,7 +1323,7 @@ select:focus, textarea:focus, input:focus {
   border-radius: 6px;
   padding: 5px 8px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
   font-size: 0.9rem;
   line-height: 1;
   display: flex;

@@ -239,8 +239,6 @@ onMounted(loadPresets)
 .control label {
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
 }
 
@@ -283,7 +281,7 @@ onMounted(loadPresets)
   padding: 7px 16px;
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-cancel:hover:not(:disabled) { color: #eef2ff; border-color: rgba(255,255,255,0.2); }
 .btn-cancel:disabled { opacity: 0.5; cursor: default; }

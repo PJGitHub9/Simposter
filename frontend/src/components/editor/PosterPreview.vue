@@ -51,7 +51,7 @@ defineProps<{
   width: 220px;
   aspect-ratio: 2 / 3;
   border-radius: 16px;
-  background: linear-gradient(180deg, #1a1d2a, #0a0c14 70%),
+  background: #1a1d2a,
     radial-gradient(circle at 40% 20%, rgba(61, 214, 183, 0.25), transparent 45%),
     radial-gradient(circle at 70% 60%, rgba(91, 141, 238, 0.35), transparent 40%);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -78,10 +78,8 @@ defineProps<{
 }
 
 .eyebrow {
-  letter-spacing: 1.2px;
   font-size: 10px;
   color: rgba(255, 255, 255, 0.7);
-  text-transform: uppercase;
 }
 
 h3 {

@@ -922,7 +922,7 @@ onMounted(async () => {
 <template>
   <div class="history-view">
     <div class="header">
-      <h1>&#x1F4CB; Poster Generation History</h1>
+      <h1>Poster Generation History</h1>
       <p class="subtitle">View all poster generations (manual and automatic)</p>
     </div>
 
@@ -1478,7 +1478,7 @@ onMounted(async () => {
   color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   height: 36px;
   margin-top: auto;
 }
@@ -1553,8 +1553,6 @@ onMounted(async () => {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1630,8 +1628,6 @@ onMounted(async () => {
   border-radius: 12px;
   font-size: 12px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .source-auto {
@@ -1746,9 +1742,7 @@ onMounted(async () => {
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-preview:hover {
@@ -1877,7 +1871,7 @@ onMounted(async () => {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2008,7 +2002,7 @@ onMounted(async () => {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-retry-now:hover:not(:disabled) {
@@ -2030,7 +2024,7 @@ onMounted(async () => {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-dismiss:hover:not(:disabled) {

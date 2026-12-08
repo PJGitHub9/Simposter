@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.04 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): a quieter look, after the user asked for a UI that looks less AI-made (rules from github.com/nutlope/hallmark). No change to rendered posters. Notes: `ai_repo/simposter/v2-notes/ui-revamp.md`.
+
+### Improvements
+- **Frame**: the top bar, sidebar and main area sit flush with the window (hairline dividers) instead of floating rounded glass panels; flat theme backgrounds (no glow blobs); `--radius` 10px and one soft `--shadow` in every theme; `.glass` is a solid surface with no blur or hover glow.
+- **Sidebar**: line icons instead of emoji (labels in App.vue keep their emoji, Sidebar maps them to icons); quiet active/hover states; no repeated name on desktop.
+- **Everywhere** (mechanical sweep of component styles): `transition: all` (168) became explicit property lists; small tracked-uppercase labels (65) are now sentence case with normal spacing; two-colour gradient buttons/bars (21) are solid; gradient text (3) is solid; coloured glow shadows (5) removed; pulsing badges stopped; emoji removed from page headings; keyboard focus rings on buttons and links; `prefers-reduced-motion` honoured.
+- **Library cards**: no box around each poster; flat placeholder; a 1px lift on hover.
+- **Title window**: pieces without nested boxes, tags as plain coloured text.
+
 ## v1.9.03 (2026-12-08)
 
 `simposter-v2` branch, Phase 5b (cloud agent): Batch Edit can apply MediUX sets. Notes: `ai_repo/simposter/v2-notes/phase5b.md`.

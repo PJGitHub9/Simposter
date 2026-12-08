@@ -445,7 +445,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   font-size: 12px;
   padding: 4px 10px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-dismiss:hover { color: #d8e3ff; border-color: #4a5580; }
 .run-note {

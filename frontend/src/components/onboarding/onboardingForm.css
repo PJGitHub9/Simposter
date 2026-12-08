@@ -3,7 +3,6 @@
 .ob-form { display: flex; flex-direction: column; gap: 14px; }
 .ob-label {
   font-size: 11px; font-weight: 600; color: #a8b3cf;
-  text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: 4px; display: block;
 }
 .ob-input {
@@ -37,7 +36,7 @@
 .ob-lib-row {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
-  cursor: pointer; font-size: 14px; color: #c8d0e0; transition: all 0.15s; user-select: none;
+  cursor: pointer; font-size: 14px; color: #c8d0e0; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; user-select: none;
 }
 .ob-lib-row:hover { background: rgba(255, 255, 255, 0.04); }
 .ob-lib-row.selected { border-color: rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.08); color: #eef2ff; }
@@ -45,7 +44,7 @@
 .ob-checkbox {
   width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, 0.2);
   border-radius: 4px; display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0; transition: all 0.15s;
+  flex-shrink: 0; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .ob-checkbox.checked { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #0b0d14; }
 .ob-checkbox.radio { border-radius: 50%; }

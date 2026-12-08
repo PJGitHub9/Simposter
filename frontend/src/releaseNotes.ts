@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.04',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "A quieter look: the app fills the window without floating panels, the sidebar has simple line icons, buttons are solid colours, and labels are no longer in spaced capitals. Your posters are rendered exactly as before.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.03',
     date: '2026-12-08',
     sections: [

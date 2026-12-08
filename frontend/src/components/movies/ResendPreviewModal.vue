@@ -362,7 +362,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-secondary {

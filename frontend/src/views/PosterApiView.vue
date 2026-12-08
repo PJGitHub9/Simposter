@@ -433,7 +433,7 @@ onMounted(async () => {
 <template>
   <div class="poster-api-view">
     <div class="view glass">
-      <h2>🔌 Poster API</h2>
+      <h2>Poster API</h2>
       <p class="muted">Serve posters rendered with your presets to any app by TMDb id.</p>
 
       <div v-if="loadFailed" class="warn">Could not load settings. Is the backend running?</div>
@@ -723,10 +723,10 @@ button.secondary-small.danger:hover:not(:disabled) { border-color: rgba(255, 120
 button.primary { padding: 7px 16px; font-size: 13px; font-weight: 600; border-radius: 7px; border: none; background: var(--accent, #3dd6b7); color: #0b1220; cursor: pointer; transition: opacity 0.15s; }
 button.primary:hover:not(:disabled) { opacity: 0.9; }
 button.primary:disabled { opacity: 0.5; cursor: default; }
-button.secondary { padding: 7px 16px; font-size: 13px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: #c9d1e0; cursor: pointer; transition: all 0.15s; }
+button.secondary { padding: 7px 16px; font-size: 13px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: #c9d1e0; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 button.secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); border-color: rgba(61, 214, 183, 0.35); color: #eef2ff; }
 button.secondary:disabled { opacity: 0.5; cursor: default; }
-button.secondary-small { padding: 4px 10px; font-size: 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: #c9d1e0; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+button.secondary-small { padding: 4px 10px; font-size: 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: #c9d1e0; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; white-space: nowrap; }
 button.secondary-small:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); border-color: rgba(61, 214, 183, 0.35); color: #eef2ff; }
 button.secondary-small:disabled { opacity: 0.5; cursor: default; }
 :root[data-theme='light'] button.secondary, :root[data-theme='light'] button.secondary-small { border-color: var(--border); background: rgba(0, 0, 0, 0.03); color: #1e293b; }

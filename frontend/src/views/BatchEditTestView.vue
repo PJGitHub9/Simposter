@@ -183,7 +183,7 @@ onMounted(async () => {
     <div class="header">
       <div>
         <p class="eyebrow">Experimental</p>
-        <h1>&#x270F;&#xFE0F; Batch Edit Tracker</h1>
+        <h1>Batch Edit Tracker</h1>
         <p class="subtitle">Track which templates were used, when posters were saved or sent to Plex.</p>
       </div>
       <div class="pill">{{ filteredRows.length }} items</div>
@@ -264,9 +264,7 @@ onMounted(async () => {
 .eyebrow {
   margin: 0 0 0.35rem 0;
   font-size: 0.9rem;
-  letter-spacing: 0.04em;
   color: var(--accent, #3dd6b7);
-  text-transform: uppercase;
 }
 
 .subtitle {
@@ -311,7 +309,7 @@ onMounted(async () => {
   background: var(--surface, #1c2130);
   color: var(--text-primary, #fff);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn.ghost:hover:not(:disabled) {

@@ -1196,9 +1196,7 @@ onMounted(async () => {
 }
 
 .kicker {
-  text-transform: uppercase;
   font-size: 11px;
-  letter-spacing: 1px;
   color: var(--muted);
 }
 
@@ -1254,8 +1252,6 @@ onMounted(async () => {
   font-weight: 600;
   color: #c9d6ff;
   margin: 14px 0 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .field-label {
@@ -1623,7 +1619,7 @@ onMounted(async () => {
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.03);
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .send-logo-toggle:has(input:checked) {
   color: #eef2ff;
@@ -1639,7 +1635,7 @@ onMounted(async () => {
   color: #3dd6b7;
   border: 1px solid rgba(61, 214, 183, 0.3);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-send-logo:hover:not(:disabled) {
   background: rgba(61, 214, 183, 0.22);
@@ -1669,8 +1665,6 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
   color: var(--muted);
   padding: 8px 0;
 }

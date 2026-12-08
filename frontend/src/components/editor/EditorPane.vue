@@ -2791,8 +2791,6 @@ watch(
 
 .kicker {
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
   color: var(--muted);
   margin-bottom: 4px;
 }
@@ -2891,13 +2889,13 @@ watch(
   gap: 6px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(120deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   color: #fff;
   font-weight: 600;
   padding: 10px 14px;
   box-shadow: 0 6px 18px rgba(61, 214, 183, 0.18);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .save-preset-btn:hover:not(:disabled) {
@@ -2926,7 +2924,7 @@ watch(
   background: rgba(255, 255, 255, 0.04);
   color: #dce6ff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .reload-preset-btn:hover {
@@ -2956,7 +2954,7 @@ watch(
   overflow: hidden;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   background: rgba(255, 255, 255, 0.02);
   position: relative;
 }
@@ -3010,8 +3008,6 @@ watch(
   font-size: 9px;
   font-weight: 600;
   border-radius: 4px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
 }
 
 .poster-thumb {
@@ -3155,7 +3151,7 @@ watch(
   background: rgba(255, 255, 255, 0.02);
   color: #dce6ff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .no-logo-btn svg {
@@ -3368,11 +3364,11 @@ watch(
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-primary {
-  background: linear-gradient(120deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   color: #fff;
   box-shadow: 0 4px 12px rgba(61, 214, 183, 0.3);
 }
@@ -3395,7 +3391,7 @@ watch(
 
 /* Override to ensure .btn-plex color wins when combined with btn-secondary */
 .btn-secondary.btn-plex {
-  background: linear-gradient(120deg, #ff8a65, #ff7043);
+  background: #ff8a65;
   color: #fff;
   border: none;
   box-shadow: 0 6px 18px rgba(255, 112, 67, 0.12);
@@ -3447,7 +3443,7 @@ watch(
   color: #3dd6b7;
   border: 1px solid rgba(61, 214, 183, 0.3);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-send-logo:hover:not(:disabled) {
   background: rgba(61, 214, 183, 0.22);
@@ -3472,7 +3468,7 @@ watch(
 
 /* Ensure btn-save is visible if any local rules apply */
 .btn-save {
-  background: linear-gradient(120deg, #7a6bff, #9b8bff);
+  background: #7a6bff;
   color: #fff;
   border: none;
   box-shadow: 0 6px 18px rgba(122, 107, 255, 0.12);
@@ -3593,7 +3589,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .refresh-btn:hover {
@@ -3879,8 +3875,6 @@ button:disabled {
   justify-content: space-between;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -3982,8 +3976,6 @@ button:disabled {
   color: #a8b8e0;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
   cursor: pointer;
   text-align: left;
   transition: color 0.15s;
@@ -4028,8 +4020,6 @@ button:disabled {
   font-size: 10px;
   font-weight: 700;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
   margin-bottom: 10px;
   margin-top: 14px;
   padding-bottom: 6px;

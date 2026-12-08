@@ -737,7 +737,7 @@ function removeGroup() {
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .group-card:hover {
   background: rgba(255, 255, 255, 0.04);
@@ -774,7 +774,7 @@ function removeGroup() {
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .icon-btn:hover { color: var(--accent); background: rgba(255, 255, 255, 0.06); }
 .edit-toggle {
@@ -815,8 +815,6 @@ function removeGroup() {
   border-radius: 4px;
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   background: rgba(255, 255, 255, 0.08);
 }
 .summary-type.plex { color: #e5a00d; background: rgba(229, 160, 13, 0.14); }
@@ -942,8 +940,6 @@ function removeGroup() {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
@@ -1062,7 +1058,7 @@ function removeGroup() {
   color: var(--accent);
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 .scan-btn:hover:not(:disabled) { background: rgba(61, 214, 183, 0.2); border-color: var(--accent); }
@@ -1075,7 +1071,7 @@ function removeGroup() {
   color: #ff6b6b;
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .remove-btn:hover:not(:disabled) { background: rgba(255, 0, 0, 0.2); border-color: #ff6b6b; }
 

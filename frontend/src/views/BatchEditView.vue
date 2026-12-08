@@ -1064,7 +1064,7 @@ onMounted(async () => {
   <div class="batch-edit-view">
     <!-- Top Controls -->
     <div class="controls-panel">
-      <h2>&#x270F;&#xFE0F; Batch Edit</h2>
+      <h2>Batch Edit</h2>
 
       <!-- Template & Preset Selection -->
       <div class="selection-row template-row">
@@ -1517,7 +1517,7 @@ onMounted(async () => {
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -1581,7 +1581,7 @@ onMounted(async () => {
   border-radius: 4px;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-small:hover {
@@ -1751,7 +1751,7 @@ onMounted(async () => {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   min-width: 100px;
 }
 
@@ -1857,7 +1857,7 @@ onMounted(async () => {
   background: var(--surface, #1a1f2e);
   border: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .movie-card:hover {
@@ -1867,7 +1867,6 @@ onMounted(async () => {
 
 .movie-card.selected {
   border-color: var(--accent, #3dd6b7);
-  box-shadow: 0 0 20px rgba(61, 214, 183, 0.3);
 }
 
 .checkbox-overlay {
@@ -2060,7 +2059,7 @@ onMounted(async () => {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .nav-btn:hover:not(:disabled) {
@@ -2132,7 +2131,7 @@ onMounted(async () => {
   border-radius: 4px;
   cursor: pointer;
   text-align: left;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   color: var(--text-secondary, #aaa);
   font-size: 0.85rem;
 }
