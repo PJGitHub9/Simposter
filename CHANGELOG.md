@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.12 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): title window redesign. Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Bigger, two-part title window**: it fills most of the screen. The left side, **On your server**, shows each piece at its real shape (poster 2:3 beside the backdrop and logo, square art and thumb art below), with its tick box and status on one line above it. The right side holds the MediUX sets.
+- **Set gallery**: sets are shown as poster cards, with the set's backdrop and logo inset in the corner, and the creator, set name and pieces underneath. Followed sets come first, then your preferred creators in rank order (with a "Preferred #n" badge), then MediUX's own order. A search box (creator or set name) and **Has** chips (poster, backdrop, ...) filter the list.
+- **Import bar**: the chosen set, what will be imported and the two import buttons sit in a bar at the bottom that is always visible. On phones it appears once a set is picked.
+- Removed the empty "Title cards: coming later" tile.
+- Below 1100px wide the two parts stack. Same actions, same requests: only the layout changed.
+
 ## v1.9.11 (2026-12-08)
 
 `simposter-v2` branch (cloud agent).

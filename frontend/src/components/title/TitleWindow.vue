@@ -202,6 +202,41 @@ async function reload() {
   await loadImages()
 }
 
+// --- Set gallery: filter and order (v1.9.12) ----------------------------
+const setQuery = ref('')
+const setNeeds = ref<Set<FollowPiece>>(new Set())
+function toggleNeed(p: FollowPiece) {
+  const next = new Set(setNeeds.value)
+  if (next.has(p)) next.delete(p)
+  else next.add(p)
+  setNeeds.value = next
+}
+const creatorRank = computed(() => {
+  const m = new Map<string, number>()
+  ;(settings.mediux.value?.creatorRanking || []).forEach((c, i) => m.set(String(c).toLowerCase(), i))
+  return m
+})
+function rankOf(s: MediuxSetSummary): number {
+  const r = creatorRank.value.get((s.creator || '').toLowerCase())
+  return r === undefined ? -1 : r
+}
+// Pieces any set has, for the filter chips.
+const setPieces = computed(() => PIECES.filter(p => sets.value.some(s => s.pieces[p])))
+// Followed sets first, then your ranked creators in rank order, then MediUX's
+// own order (most popular first). Only the order changes, not what's listed.
+const shownSets = computed(() => {
+  const q = setQuery.value.trim().toLowerCase()
+  const list = sets.value.filter(s =>
+    (!q || (s.creator || '').toLowerCase().includes(q) || (s.title || '').toLowerCase().includes(q)) &&
+    [...setNeeds.value].every(p => s.pieces[p]))
+  const key = (s: MediuxSetSummary) => followedSetIds.value.has(s.set_id) ? 0 : rankOf(s) >= 0 ? 1 : 2
+  return list.map((s, i) => ({ s, i })).sort((a, b) =>
+    key(a.s) - key(b.s) || (key(a.s) === 1 ? rankOf(a.s) - rankOf(b.s) : 0) || a.i - b.i).map(x => x.s)
+})
+function setCover(s: MediuxSetSummary): string | undefined {
+  return s.pieces.poster?.thumb || s.pieces.backdrop?.thumb || s.pieces.square_art?.thumb || s.pieces.thumb?.thumb
+}
+
 const followedSetIds = computed(() =>
   new Set((info.value?.pieces || []).filter(r => r.status === 'following').map(r => String(r.set_id))))
 
@@ -215,7 +250,7 @@ const importPieces = computed<FollowPiece[]>(() => {
 })
 
 const importHint = computed(() => {
-  if (!chosen.value) return 'Pick a set below.'
+  if (!chosen.value) return 'Pick a set to import from.'
   const seasonsNote = isTv.value && importPieces.value.includes('poster') && chosen.value.seasons
     ? ` The poster includes the set's ${chosen.value.seasons} season poster${chosen.value.seasons === 1 ? '' : 's'}.` : ''
   if (!ticked.value.size) return 'Tick the pieces to import.'
@@ -381,30 +416,31 @@ watch(() => props.movie.key, async () => {
         </div>
 
         <div class="tw-body">
-          <p v-if="infoError" class="tw-note tw-warn">{{ infoError }}</p>
-          <p v-for="b in info?.boxsets || []" :key="b.id" class="tw-note">
-            Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
-          </p>
-
-          <section class="tw-section">
+          <!-- Left: what's on the server now -->
+          <aside class="tw-current">
+            <p v-if="infoError" class="tw-note tw-warn">{{ infoError }}</p>
+            <p v-for="b in info?.boxsets || []" :key="b.id" class="tw-note">
+              Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
+            </p>
             <div class="tw-section-head">
-              <h3 class="tw-h">Artwork</h3>
-              <button type="button" class="tw-btn" :disabled="busy || !tickedFollowing.length" @click="doStop">
+              <h3 class="tw-h">On your server</h3>
+              <button type="button" class="tw-btn tw-btn-sm" :disabled="busy || !tickedFollowing.length" @click="doStop">
                 Stop following ticked
               </button>
             </div>
-            <p v-if="message" class="tw-note" :class="{ 'tw-warn': messageIsError }">{{ message }}</p>
+            <p class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
+            <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
             <div class="tw-pieces">
-              <div v-for="p in PIECES" :key="p" class="tw-piece" :class="{ 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }">
+              <div v-for="p in PIECES" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
                 <div class="tw-piece-head">
                   <label class="tw-piece-pick">
                     <input type="checkbox" :checked="ticked.has(p)" :disabled="!canTake(p)" @change="toggle(p)" />
                     <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
                   </label>
-                  <span v-if="!canTake(p)" class="tw-tag tw-tag-off">{{ reasonFor(p) }}</span>
-                  <span v-else class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind">{{ pieceTag(rowFor(p)).text }}</span>
+                  <span v-if="!canTake(p)" class="tw-tag tw-tag-off" :title="reasonFor(p)">{{ reasonFor(p) }}</span>
+                  <span v-else class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind" :title="pieceTag(rowFor(p)).text">{{ pieceTag(rowFor(p)).text }}</span>
                 </div>
-                <button v-if="canTake(p)" type="button" class="tw-thumb tw-thumb-btn" :class="'tw-thumb-' + p"
+                <button v-if="canTake(p)" type="button" class="tw-thumb tw-thumb-btn"
                   :aria-label="`Edit ${PIECE_LABELS[p].toLowerCase()}`" @click="edit(p)">
                   <img v-if="images[p]" :src="images[p] as string" alt="" @error="onImageError(p)" />
                   <span v-else class="tw-empty">None yet</span>
@@ -413,62 +449,81 @@ watch(() => props.movie.key, async () => {
                     Edit
                   </span>
                 </button>
-                <div v-else class="tw-thumb" :class="'tw-thumb-' + p">
+                <div v-else class="tw-thumb">
                   <img v-if="images[p]" :src="images[p] as string" :alt="PIECE_LABELS[p]" @error="onImageError(p)" />
                 </div>
               </div>
-              <div class="tw-piece tw-off">
-                <div class="tw-piece-head"><span class="tw-piece-name">Title cards</span><span class="tw-tag tw-tag-off">Coming later</span></div>
-                <div class="tw-thumb"></div>
+            </div>
+
+            <template v-if="isTv && seasonRows.length">
+              <h3 class="tw-h tw-h-gap">Season posters</h3>
+              <ul class="tw-seasons">
+                <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
+                  <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
+                  <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
+                  <button v-if="r.status === 'following'" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopSeason(r)">Stop</button>
+                </li>
+              </ul>
+            </template>
+          </aside>
+
+          <!-- Right: MediUX sets -->
+          <section v-if="title?.tmdb_id" class="tw-mediux" aria-label="MediUX sets">
+            <div class="tw-mediux-head">
+              <h3 class="tw-h">MediUX sets <span v-if="sets.length" class="tw-count">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</span></h3>
+              <div v-if="sets.length" class="tw-filters">
+                <input v-model="setQuery" type="search" class="tw-search" placeholder="Creator or set name" aria-label="Filter sets" />
+                <div class="tw-chips" role="group" aria-label="Only sets with">
+                  <span class="tw-chips-label">Has</span>
+                  <button v-for="p in setPieces" :key="p" type="button" class="tw-chip" :class="{ on: setNeeds.has(p) }"
+                    :aria-pressed="setNeeds.has(p)" @click="toggleNeed(p)">{{ PIECE_LABELS[p] }}</button>
+                </div>
               </div>
             </div>
-          </section>
 
-          <section v-if="isTv && seasonRows.length" class="tw-section">
-            <h3 class="tw-h">Season posters</h3>
-            <ul class="tw-seasons">
-              <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
-                <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
-                <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
-                <button v-if="r.status === 'following'" type="button" class="tw-btn" :disabled="busy" @click="stopSeason(r)">Stop</button>
-              </li>
-            </ul>
-          </section>
-
-          <section v-if="title?.tmdb_id" class="tw-section tw-mediux">
-            <h3 class="tw-h">Import from MediUX</h3>
-            <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
-            <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
-            <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
-            <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
-            <template v-else>
-              <div class="tw-sets">
-                <button v-for="s in sets" :key="s.set_id" type="button" class="tw-set"
-                  :class="{ 'tw-set-chosen': chosenSet === s.set_id }" @click="chosenSet = s.set_id">
-                  <div class="tw-set-thumbs">
-                    <img v-for="p in PIECES.filter(x => s.pieces[x]?.thumb)" :key="p" :src="s.pieces[p]?.thumb"
-                      :alt="PIECE_LABELS[p]" :title="PIECE_LABELS[p]" :class="'tw-set-' + p" referrerpolicy="no-referrer" />
+            <div class="tw-sets-scroll">
+              <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
+              <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
+              <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
+              <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
+              <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set()">Clear filters</button></p>
+              <div v-else class="tw-sets">
+                <button v-for="s in shownSets" :key="s.set_id" type="button" class="tw-set"
+                  :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="chosenSet = s.set_id">
+                  <div class="tw-set-cover">
+                    <img v-if="setCover(s)" :src="setCover(s)" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                    <span v-if="followedSetIds.has(s.set_id)" class="tw-badge tw-badge-follow">Following</span>
+                    <span v-else-if="rankOf(s) >= 0" class="tw-badge">Preferred #{{ rankOf(s) + 1 }}</span>
+                    <div class="tw-set-extras">
+                    <img v-for="p in (['backdrop', 'logo'] as FollowPiece[]).filter(x => s.pieces[x]?.thumb && setCover(s) !== s.pieces[x]?.thumb)" :key="p"
+                      :src="s.pieces[p]?.thumb" :alt="PIECE_LABELS[p]" :title="PIECE_LABELS[p]" :class="'tw-extra-' + p" loading="lazy" referrerpolicy="no-referrer" />
+                  </div>
                   </div>
                   <div class="tw-set-meta">
                     <strong>{{ s.creator || 'Unknown creator' }}</strong>
-                    <span>{{ s.title || 'Set ' + s.set_id }}</span>
-                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(', ') }}</span>
-                    <span v-if="followedSetIds.has(s.set_id)" class="tw-tag tw-tag-following">Following</span>
+                    <span class="tw-set-title">{{ s.title || 'Set ' + s.set_id }}</span>
+                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template></span>
                   </div>
                 </button>
               </div>
-              <p class="tw-note">{{ importHint }}</p>
+            </div>
+
+            <div v-if="sets.length" class="tw-import-bar" :class="{ 'tw-import-idle': !chosen }">
+              <div class="tw-import-text">
+                <strong v-if="chosen">{{ chosen.creator || 'Unknown creator' }} · {{ chosen.title || 'Set ' + chosen.set_id }}</strong>
+                <span>{{ importHint }}</span>
+                <span v-if="overlayNote" class="tw-overlay-note" :title="overlayNote">{{ overlayPreset ? `With overlays uses ${overlayPresetText(overlayPreset)}.` : NO_OVERLAY_PRESET }}</span>
+              </div>
               <div class="tw-import-buttons">
-                <button type="button" class="tw-btn tw-primary" :disabled="busy || !importPieces.length" @click="doImport(false)">
-                  {{ busy ? 'Working…' : 'Import ticked pieces' }}
-                </button>
                 <button type="button" class="tw-btn" :disabled="busy || !importPieces.includes('poster') || !overlayPreset"
                   @click="doImport(true)">
                   {{ overlayPreset ? `Import with ${overlayPreset.preset_name} overlays` : 'Import with overlays' }}
                 </button>
+                <button type="button" class="tw-btn tw-primary" :disabled="busy || !importPieces.length" @click="doImport(false)">
+                  {{ busy ? 'Working…' : 'Import ticked pieces' }}
+                </button>
               </div>
-              <p v-if="overlayNote" class="tw-note">{{ overlayNote }}</p>
-            </template>
+            </div>
           </section>
         </div>
       </div>
@@ -492,16 +547,16 @@ watch(() => props.movie.key, async () => {
 </template>
 
 <style scoped>
-/* Title window (v1.9.08 polish): theme tokens throughout, so every theme and
-   the light theme get the right colours; one button style; artwork tiles
-   that open their editor when clicked. */
+/* Title window (v1.9.12 layout): a large two-pane sheet. Left: what's on the
+   server, each piece at its real shape. Right: the MediUX set gallery, with
+   filters and an import bar that stays at the bottom. Theme tokens only. */
 .tw-overlay {
-  position: fixed; inset: 0; z-index: 900; padding: 20px;
+  position: fixed; inset: 0; z-index: 900; padding: 24px;
   background: rgba(0, 0, 0, 0.6);
   display: flex; align-items: center; justify-content: center;
 }
 .tw-panel {
-  width: 100%; max-width: 1100px; max-height: 92vh;
+  width: 100%; max-width: 1480px; height: 100%; max-height: 980px;
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--surface); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: 12px;
@@ -511,7 +566,7 @@ watch(() => props.movie.key, async () => {
 
 .tw-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  padding: 14px 20px; border-bottom: 1px solid var(--border); flex: none;
 }
 .tw-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: var(--fs-title); font-weight: 600; text-wrap: balance; }
 .tw-year, .tw-servers { font-size: var(--fs-small); font-weight: 400; color: var(--text-secondary); }
@@ -521,35 +576,71 @@ watch(() => props.movie.key, async () => {
 }
 .tw-close:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 
-.tw-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; }
-.tw-section { display: flex; flex-direction: column; gap: 12px; }
-.tw-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.tw-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.tw-body {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: minmax(340px, 480px) minmax(0, 1fr);
+}
 
-.tw-pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 16px; }
-.tw-piece { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.tw-piece-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
-.tw-piece-pick { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
-.tw-piece-pick input { accent-color: var(--accent); margin: 0; }
+/* Left pane */
+.tw-current {
+  overflow-y: auto; padding: 18px 20px 24px;
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.tw-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tw-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }
+.tw-h-gap { margin-top: 14px; }
+.tw-count { font-size: var(--fs-meta); font-weight: 400; color: var(--text-secondary); }
+.tw-sub { margin-top: -4px; }
+.tw-msg { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+
+/* Pieces at their real shapes: poster (2:3) beside backdrop (16:9) and logo;
+   square art (1:1) and thumb art (16:9) below. */
+.tw-pieces {
+  display: grid; gap: 14px 12px; margin-top: 4px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-areas:
+    "poster poster backdrop backdrop backdrop backdrop"
+    "poster poster logo logo logo logo"
+    "square square thumb thumb thumb thumb";
+}
+.tw-piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tw-piece-poster { grid-area: poster; }
+.tw-piece-backdrop { grid-area: backdrop; }
+.tw-piece-logo { grid-area: logo; }
+.tw-piece-square_art { grid-area: square; }
+.tw-piece-thumb { grid-area: thumb; }
+.tw-piece-poster .tw-thumb { aspect-ratio: 2 / 3; }
+.tw-piece-backdrop .tw-thumb, .tw-piece-thumb .tw-thumb { aspect-ratio: 16 / 9; }
+.tw-piece-logo .tw-thumb { flex: 1; min-height: 64px; }
+.tw-piece-square_art .tw-thumb { aspect-ratio: 1; }
+.tw-piece-poster .tw-thumb img, .tw-piece-backdrop .tw-thumb img,
+.tw-piece-thumb .tw-thumb img, .tw-piece-square_art .tw-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.tw-piece-logo .tw-thumb img { padding: 10px; }
+
+.tw-piece-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; min-width: 0; }
+.tw-piece-pick { flex: none; display: flex; align-items: center; gap: 7px; cursor: pointer; min-width: 0; }
+.tw-piece-pick input { accent-color: var(--accent); margin: 0; width: auto; }
 .tw-piece-name { font-size: var(--fs-small); font-weight: 500; color: var(--text-primary); }
 .tw-off .tw-piece-name { color: var(--text-secondary); }
 .tw-off .tw-piece-pick { cursor: default; }
 
 .tw-thumb {
-  position: relative; height: 170px; width: 100%; padding: 0; overflow: hidden;
+  position: relative; width: 100%; padding: 0; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
   background: var(--surface-strong); border: 1px solid var(--border); border-radius: 8px;
   color: inherit; font: inherit;
 }
 :root[data-theme='light'] .tw-thumb { background: #f1f4f9; }
 .tw-off .tw-thumb { opacity: 0.55; }
-.tw-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tw-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .tw-thumb-btn { cursor: pointer; transition: border-color 0.15s ease; }
 .tw-thumb-btn:hover, .tw-thumb-btn:focus-visible { border-color: var(--accent); }
+.tw-ticked .tw-thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .tw-edit-chip {
-  position: absolute; right: 8px; bottom: 8px;
+  position: absolute; right: 6px; bottom: 6px;
   display: inline-flex; align-items: center; gap: 5px;
-  padding: 4px 9px; border-radius: 6px;
+  padding: 3px 8px; border-radius: 6px;
   font-size: var(--fs-meta); font-weight: 500;
   background: rgba(10, 12, 18, 0.78); color: #f2f4f8;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -559,22 +650,86 @@ watch(() => props.movie.key, async () => {
 .tw-thumb-btn:hover .tw-edit-chip, .tw-thumb-btn:focus-visible .tw-edit-chip {
   background: var(--accent); color: var(--accent-contrast); border-color: var(--accent);
 }
-.tw-ticked .tw-thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .tw-empty { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); }
 
-.tw-tag { font-size: var(--fs-meta); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tw-tag { font-size: var(--fs-meta); color: var(--text-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tw-tag-following { color: var(--accent); }
 .tw-tag-gone { color: #f0a020; }
 .tw-tag-off { color: var(--text-tertiary, var(--text-secondary)); }
 
+/* Right pane */
+.tw-mediux { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tw-mediux-head { padding: 18px 20px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border); }
+.tw-filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tw-search {
+  height: 32px; width: 220px; max-width: 100%; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: transparent; color: var(--text-primary); font-size: var(--fs-small);
+}
+.tw-search:focus { outline: none; border-color: var(--accent); }
+.tw-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tw-chips-label { font-size: var(--fs-meta); color: var(--text-secondary); margin-right: 2px; }
+.tw-chip {
+  height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-meta);
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.tw-chip:hover { color: var(--text-primary); }
+.tw-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+.tw-sets-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; }
+.tw-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; }
+.tw-set {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: left; min-width: 0;
+  border-radius: 10px; border: 1px solid transparent;
+  background: transparent; color: var(--text-primary); cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.tw-set:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+.tw-set-chosen, .tw-set-chosen:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.tw-set-cover {
+  position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden;
+  background: var(--surface-strong); border: 1px solid var(--border);
+}
+.tw-set-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tw-badge {
+  position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 6px;
+  font-size: var(--fs-caption); font-weight: 600;
+  background: rgba(10, 12, 18, 0.8); color: #f2f4f8;
+}
+.tw-badge-follow { background: var(--accent); color: var(--accent-contrast); }
+/* The set's backdrop and logo, inset in the cover's corner so every card is the same height. */
+.tw-set-extras { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 4px; width: 40%; }
+.tw-set-extras:empty { display: none; }
+.tw-set-extras img {
+  width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; object-fit: cover;
+  background: rgba(10, 12, 18, 0.85); border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.tw-set-extras .tw-extra-logo { object-fit: contain; padding: 4px; aspect-ratio: 3 / 1; }
+.tw-set-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--fs-meta); }
+.tw-set-meta strong { font-size: var(--fs-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-set-title { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-set-has { font-size: var(--fs-caption); color: var(--text-secondary); }
+
+.tw-import-bar {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 20px; border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text-primary) 3%, var(--surface));
+}
+:root[data-theme='light'] .tw-import-bar { background: #f7f9fc; }
+.tw-import-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.tw-import-text strong { color: var(--text-primary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-overlay-note { font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-import-buttons { display: flex; gap: 10px; flex: none; }
+
 .tw-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 32px; padding: 0 12px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 14px; border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
   background: transparent; color: var(--text-primary);
-  font-size: var(--fs-small); font-weight: 500; cursor: pointer;
+  font-size: var(--fs-small); font-weight: 500; cursor: pointer; white-space: nowrap;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
+.tw-btn-sm { min-height: 30px; padding: 0 10px; font-size: var(--fs-meta); }
 .tw-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text-primary) 7%, transparent);
   border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
@@ -589,45 +744,32 @@ watch(() => props.movie.key, async () => {
 .tw-warn { color: #ff6b6b; }
 
 .tw-seasons { list-style: none; margin: 0; padding: 0; }
-.tw-season { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.tw-season { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); }
 .tw-season:last-child { border-bottom: 1px solid var(--border); }
 .tw-season-name { min-width: 90px; font-size: var(--fs-small); color: var(--text-primary); }
 .tw-season .tw-btn { margin-left: auto; }
-
-.tw-sets {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px;
-  max-height: 340px; overflow-y: auto;
-}
-.tw-set {
-  display: flex; gap: 10px; padding: 8px; text-align: left;
-  border-radius: 8px; border: 1px solid var(--border);
-  background: transparent; color: var(--text-primary); cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-.tw-set:hover { border-color: color-mix(in srgb, var(--text-primary) 30%, transparent); }
-.tw-set-chosen, .tw-set-chosen:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.tw-set-thumbs { display: flex; gap: 4px; align-items: center; }
-.tw-set-thumbs img { height: 64px; border-radius: 4px; object-fit: cover; }
-.tw-set-thumbs .tw-set-logo,
-.tw-set-thumbs .tw-set-backdrop,
-.tw-set-thumbs .tw-set-thumb { height: 36px; max-width: 64px; object-fit: contain; }
-.tw-set-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-meta); }
-.tw-set-meta strong { font-size: var(--fs-small); font-weight: 600; }
-.tw-set-meta span { color: var(--text-secondary); }
-.tw-set-meta .tw-tag-following { color: var(--accent); }
-.tw-set-has { font-size: var(--fs-caption); }
-.tw-import-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .tw-editor-layer { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--bg); }
 .tw-editor-bar { padding: 8px 16px; border-bottom: 1px solid var(--border); }
 .tw-editor-body { flex: 1; overflow: auto; }
 
-@media (max-width: 900px) {
-  .tw-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Narrow: one column, the whole sheet scrolls, the import bar sticks. */
+@media (max-width: 1100px) {
+  .tw-overlay { padding: 12px; }
+  .tw-body { display: block; overflow-y: auto; }
+  .tw-current { border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+  .tw-pieces { max-width: 520px; }
+  .tw-mediux { min-height: auto; }
+  .tw-sets-scroll { overflow: visible; }
+  .tw-import-bar { position: sticky; bottom: 0; flex-wrap: wrap; }
 }
 @media (max-width: 520px) {
   .tw-overlay { padding: 0; }
-  .tw-panel { max-height: 100vh; height: 100%; border-radius: 0; }
-  .tw-pieces { grid-template-columns: minmax(0, 1fr); }
+  .tw-panel { max-height: none; border-radius: 0; }
+  .tw-sets { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 8px; }
+  .tw-import-buttons { width: 100%; flex-direction: column-reverse; gap: 6px; }
+  .tw-import-buttons .tw-btn { width: 100%; min-height: 34px; }
+  .tw-import-bar { padding: 10px 14px; gap: 8px; }
+  .tw-import-idle { display: none; }
 }
 </style>
