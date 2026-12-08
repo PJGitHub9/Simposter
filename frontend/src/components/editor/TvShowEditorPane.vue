@@ -16,6 +16,7 @@ import EditorCard from './EditorCard.vue'
 import PreviewOverlay from './PreviewOverlay.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
+import MediuxFollowLine from './MediuxFollowLine.vue'
 import AddToRetryQueueModal from '../AddToRetryQueueModal.vue'
 import SendToServerModal from './SendToServerModal.vue'
 import ImagePickerModal from './ImagePickerModal.vue'
@@ -4483,6 +4484,7 @@ watch(tmdbId, () => {
             <img v-if="existingLogo" :key="logoRefreshKey" :src="existingLogo" alt="Existing logo" class="existing-logo-img" />
             <div v-else class="empty-preview small">No logo</div>
           </div>
+          <MediuxFollowLine :movie="props.movie" />
           <PosterModeLine :movie="props.movie" class="pm-left" @mode="posterMode = $event" />
         </div>
         </template>

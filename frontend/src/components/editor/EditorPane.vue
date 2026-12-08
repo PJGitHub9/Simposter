@@ -19,6 +19,7 @@ import ImagePickerModal from './ImagePickerModal.vue'
 import UploadPosterModal from './UploadPosterModal.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
+import MediuxFollowLine from './MediuxFollowLine.vue'
 import { notifySendSummary } from '../../services/sendNotify'
 import { getApiBase } from '../../services/apiBase'
 import { mediaServerLabel } from '../../services/mediaServerLabel'
@@ -247,7 +248,7 @@ function refreshCurrentPoster() {
 }
 
 const tmdbId = ref<number | null>(null)
-const posters = ref<{ url: string; thumb?: string; has_text?: boolean; language?: string; source?: string; mediux_creator?: string }[]>([])
+const posters = ref<{ url: string; thumb?: string; has_text?: boolean; language?: string; source?: string; mediux_creator?: string; mediux_set_id?: string }[]>([])
 // Backdrops offered as poster backgrounds. Editor-only: which list is shown, and the
 // per-background zoom/pan below, are never saved into a preset.
 const backdrops = ref<{ url: string; thumb?: string; has_text?: boolean; language?: string; source?: string; mediux_creator?: string }[]>([])
@@ -290,6 +291,10 @@ const normalizeLogoMode = (mode: unknown): 'original' | 'match' | 'hex' | 'none'
 }
 
 const selectedPoster = ref<string | null>(null)
+// The picked poster when it came from a MediUX set: the editor offers to
+// send that set and follow it (MediuxFollowLine).
+const pickedMediuxPoster = computed(() =>
+  posters.value.find(p => p.url === selectedPoster.value && p.source === 'mediux' && p.mediux_set_id) || null)
 const selectedLogo = ref<string | null>(null)
 const POSTER_CACHE_KEY = 'simposter-poster-cache'
 
@@ -2620,6 +2625,8 @@ watch(
           </div>
           <img v-if="existingPoster" :key="posterRefreshKey" :src="existingPoster" alt="Existing poster" class="existing-img" />
           <div v-else class="empty-preview">No poster</div>
+          <MediuxFollowLine :movie="props.movie" :picked="pickedMediuxPoster"
+            @imported="refreshCurrentPoster(); fetchExistingLogo(true)" />
 
           <div class="preview-label" style="margin-top: 14px;">
             {{ currentLogoLabel }}

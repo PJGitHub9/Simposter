@@ -44,6 +44,7 @@ from . import (
     overlay_only,
     poster_import,
     first_run,
+    mediux_follow,
 )
 
 router = APIRouter()
@@ -91,3 +92,4 @@ router.include_router(poster_api.router)
 router.include_router(poster_modes.router)
 router.include_router(overlay_only.router)
 router.include_router(first_run.router)
+router.include_router(mediux_follow.router)

@@ -1,0 +1,94 @@
+# backend/api/mediux_follow.py
+"""Following MediUX sets (Simposter v2, backend/mediux_follow.py): what a
+title follows, import-and-follow, stop following, and a manual check."""
+import threading
+from typing import List, Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from .. import custom_posters
+from .. import mediux_follow as mf
+from ..config import logger
+
+router = APIRouter()
+
+_check_lock = threading.Lock()
+
+
+class _Title(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    tmdb_id: Optional[int] = None
+    tvdb_id: Optional[int] = None
+
+
+class ImportRequest(_Title):
+    set_id: str = Field(..., min_length=1, max_length=64)
+    pieces: List[str] = Field(default_factory=lambda: ["poster", "logo", "backdrop"])
+    with_overlays: bool = False
+
+
+class DropRequest(_Title):
+    piece: str = "poster"
+    season_index: Optional[int] = None
+
+
+def _key(t: _Title):
+    if t.media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    key = custom_posters._item_key(t.media_type, t.tmdb_id, t.tvdb_id)
+    if not key:
+        raise HTTPException(400, "The title needs a TMDb (or TVDB) id")
+    gid, _members = custom_posters.group_members(t.server_id, str(t.library_id), t.media_type)
+    return gid, key
+
+
+@router.get("/mediux-follow/item")
+def api_item(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie",
+             tmdb_id: Optional[int] = None, tvdb_id: Optional[int] = None):
+    if not library_id:
+        raise HTTPException(400, "library_id is required")
+    gid, key = _key(_Title(server_id=server_id, library_id=library_id, media_type=media_type,
+                           tmdb_id=tmdb_id, tvdb_id=tvdb_id))
+    return {"pieces": mf.list_for_item(gid, media_type, key)}
+
+
+@router.post("/mediux-follow/import")
+def api_import(req: ImportRequest):
+    _key(req)
+    bad = [p for p in req.pieces if p not in mf.PIECES]
+    if bad or not req.pieces:
+        raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+    if not req.tmdb_id:
+        raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
+    return mf.import_set(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
+                         req.set_id, req.pieces, req.with_overlays)
+
+
+@router.post("/mediux-follow/drop")
+def api_drop(req: DropRequest):
+    gid, key = _key(req)
+    if req.piece not in mf.PIECES:
+        raise HTTPException(400, f"piece must be one of {', '.join(mf.PIECES)}")
+    n = mf.drop(gid, req.media_type, key, req.piece, req.season_index, reason="Stopped by you")
+    mf.schedule_check()
+    return {"dropped": n}
+
+
+@router.post("/mediux-follow/check")
+def api_check(full: bool = False):
+    """Start a follow check now, in the background. False when one is already running."""
+    if not _check_lock.acquire(blocking=False):
+        return {"started": False}
+
+    def _run():
+        try:
+            mf.run_check(full=full)
+        except Exception as e:
+            logger.warning("[MEDIUX_FOLLOW] Manual check failed: %s", e)
+        finally:
+            _check_lock.release()
+    threading.Thread(target=_run, daemon=True, name="mediux-follow-check").start()
+    return {"started": True}

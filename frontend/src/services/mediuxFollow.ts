@@ -1,0 +1,81 @@
+// Following MediUX sets (backend/mediux_follow.py): what a title follows,
+// import a creator's set and follow it, stop following.
+import { getApiBase } from '@/services/apiBase'
+
+export type FollowPiece = 'poster' | 'logo' | 'backdrop' | 'square_art' | 'thumb'
+
+export interface FollowRow {
+  piece: FollowPiece
+  season_index: number
+  set_id: string
+  creator: string
+  image_id: string
+  with_overlays: boolean
+  status: 'following' | 'dropped' | 'gone'
+  status_reason: string | null
+  title: string
+  updated_at: string
+}
+
+export interface FollowTitle {
+  server_id: string
+  library_id: string
+  media_type: 'movie' | 'tv'
+  tmdb_id?: number | null
+  tvdb_id?: number | null
+}
+
+export interface ImportResult {
+  status: 'ok' | 'partial' | 'error'
+  sent: string[]
+  skipped: { piece: string; reason: string }[]
+  errors: string[]
+}
+
+async function errorText(res: Response): Promise<string> {
+  try {
+    const body = await res.json()
+    return typeof body.detail === 'string' ? body.detail : `HTTP ${res.status}`
+  } catch {
+    return `HTTP ${res.status}`
+  }
+}
+
+export async function getFollows(t: FollowTitle): Promise<FollowRow[]> {
+  const q = new URLSearchParams({ server_id: t.server_id, library_id: t.library_id, media_type: t.media_type })
+  if (t.tmdb_id) q.set('tmdb_id', String(t.tmdb_id))
+  if (t.tvdb_id) q.set('tvdb_id', String(t.tvdb_id))
+  const res = await fetch(`${getApiBase()}/api/mediux-follow/item?${q}`)
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).pieces || []
+}
+
+export async function importAndFollow(t: FollowTitle, setId: string, pieces: FollowPiece[],
+  withOverlays = false): Promise<ImportResult> {
+  const res = await fetch(`${getApiBase()}/api/mediux-follow/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...t, set_id: setId, pieces, with_overlays: withOverlays }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return res.json()
+}
+
+export async function stopFollowing(t: FollowTitle, piece: FollowPiece, seasonIndex: number | null): Promise<number> {
+  const res = await fetch(`${getApiBase()}/api/mediux-follow/drop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...t, piece, season_index: seasonIndex }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).dropped || 0
+}
+
+/** "Sent poster, logo. Skipped square art (Square art is Plex only)." */
+export function importSummary(r: ImportResult): string {
+  const parts: string[] = []
+  if (r.sent.length) parts.push(`Sent ${r.sent.join(', ').replace(/_/g, ' ')}.`)
+  if (r.skipped.length) parts.push(`Skipped ${r.skipped.map(s => `${s.piece.replace(/_/g, ' ')} (${s.reason})`).join(', ')}.`)
+  if (r.errors.length) parts.push(`Problems: ${r.errors.join('; ')}`)
+  return parts.join(' ') || 'Nothing was sent.'
+}
