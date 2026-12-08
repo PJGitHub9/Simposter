@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.01',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Clicking a movie now opens one window with all its artwork: poster, logo, backdrop, square art and thumb art, each with what's on your server now and whether it follows a MediUX set. Edit opens the usual editor for that piece.",
+          "Import a MediUX set from that window: tick the pieces you want, pick a creator's set, and import them as they are or with your overlays on the poster. They follow the set from then on.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.0',
     date: '2026-12-08',
     sections: [

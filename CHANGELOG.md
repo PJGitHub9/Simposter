@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.01 (2026-12-08)
+
+`simposter-v2` branch, Phase 2 (cloud agent): the title window for movies. Plan: `ai_repo/simposter/plans/2026-12-08-simposter-v2-phase2-title-window.md`; notes: `ai_repo/simposter/v2-notes/phase2.md`.
+
+### New Features
+- **Title window** (`frontend/src/components/title/TitleWindow.vue`, `services/titleWindow.ts`): clicking a movie in the Movies grid opens a window with the poster, logo, backdrop, square art, thumb art and a title-cards slot. Each piece shows its current image (`/api/movie/{key}/poster?meta=1`, `/api/logo|backdrop/{key}?meta=1`, `/api/square-art/{plex key}`, `/api/thumb-art/{jellyfin/emby key}`), a follow tag and a tick box. **Edit** opens the existing editors unchanged: `EditorPane` in a full-screen layer teleported to `<body>`, `LogoEditorModal`/`BackdropEditorModal`/`SquareArtModal`/`ThumbArtModal` on top. **Import from MediUX** lists the title's sets; the ticked pieces the chosen set has are imported (as-is or with overlays on the poster) and followed. **Stop following ticked**. The `?edit=` deep link, search and History still open the editor directly.
+- `GET /api/mediux-follow/title` (follow rows, the title's copies with server type, `can_take` per piece and `reasons` when no server can take one) and `GET /api/mediux-follow/sets` (a title's MediUX sets, lean: creator, title, popularity, per piece thumb and image id; no request when MediUX is off). `mediux_follow.title_targets()`.
+
 ## v1.9.0 (2026-12-08)
 
 `simposter-v2` branch, Phase 1 (cloud agent). Following MediUX sets. Plan: `ai_repo/simposter/plans/2026-12-07-simposter-v2-phase1-following.md`; notes: `ai_repo/simposter/v2-notes/phase1.md`.

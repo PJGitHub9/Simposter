@@ -40,7 +40,22 @@ Every library group opens on a grid of its posters (the screenshot above).
 - **Refresh Cache** re-reads the library from Simposter's cache; **Force Poster Refresh** downloads every poster from the server again.
 - The small icons under each card show which servers have the title (Plex, Jellyfin, Emby, Silo). A **Changed** badge means the poster was changed on the server after Simposter sent it (see [History](#history)).
 - Cards Simposter has made a poster for have a resend arrow: it sends that poster again, without rendering, to the servers you pick.
-- Click a card to open the editor.
+- Click a card to open the editor (TV shows and collections), or the **title window** (movies, below).
+
+### The title window (movies)
+
+Clicking a movie opens one window with every piece of its artwork: **Poster, Logo, Backdrop, Square art, Thumb art** (and a place for title cards, coming later). Each piece shows what's on the server now and a tag:
+
+- **Following <creator>**: it follows a MediUX set and updates itself (see [Following MediUX sets](#following-mediux-sets)).
+- **Your own**: you made or picked it, or it never followed a set.
+- **Removed by the creator**: the creator took it out of the set; you keep the last one.
+- A piece no server in the group can take says why, for example "Square art is Plex only".
+
+**Edit** opens that piece's usual editor: the poster editor full screen (**‹ Back** returns to the window), the others as their usual pop-ups. Sending from an editor stops that piece following.
+
+**Import from MediUX** lists the movie's MediUX sets with what each has. Tick the pieces you want, pick a set, then **Import ticked pieces** (sent as they are) or **Import with my overlays** (the poster gets your overlays on top; the other pieces go as they are). The imported pieces follow the set from then on. **Stop following ticked** stops the ticked pieces.
+
+If you open a movie with `?edit=<id>` in the address, or from search or History, the poster editor opens directly as before.
 
 ---
 
