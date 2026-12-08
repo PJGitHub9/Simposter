@@ -60,7 +60,7 @@ When an item exists on several servers, sending opens a picker where you choose 
 - **Scan** on a group (Settings → Libraries), **Scan All Libraries**, and **Scheduled Scans** cover every server in your groups, including collections. To limit the schedule, tick specific groups — each is scanned on every server it includes.
 - With **automatic poster generation** turned on for a group, posters are generated for new items a scan finds, on Jellyfin/Emby as well as Plex. A library's very first scan is treated as importing what's already there, not as new arrivals, so linking an existing library doesn't re-render everything.
 - If an item exists on both Plex and Jellyfin, it's generated once (from the Plex side) and then sent to the other servers. If Jellyfin hadn't imported the file yet when the poster was made, Jellyfin's next scan sends it the same poster.
-- A normal scan only re-downloads a poster that changed on the server since the last scan (for example after Kometa or someone else replaced it). **Force Refresh All Art** re-downloads everything.
+- A normal scan only re-downloads a poster that changed on the server since the last scan (for example after Kometa or someone else replaced it). **Scan and re-download all art** re-downloads everything.
 
 Webhooks (Radarr/Sonarr) can target a whole library group. See [WEBHOOKS.md](WEBHOOKS.md#library-groups).
 

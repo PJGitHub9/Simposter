@@ -136,11 +136,12 @@ const rows = computed<Row[]>(() => {
 </script>
 
 <template>
-  <div class="section">
-    <h3>Settings on other pages</h3>
-    <p class="section-description">
-      These are set and saved on their own pages, not with this page's Save button.
-    </p>
+  <details class="fold">
+    <summary>
+      <span class="fold-name">Settings on other pages</span>
+      <span class="fold-what">Media Mirror, Overlay Refresh, rating refresh and more, with where to change them</span>
+    </summary>
+    <div class="fold-body">
     <div class="other-list">
       <div v-for="row in rows" :key="row.name" class="other-row">
         <div class="other-main">
@@ -151,7 +152,8 @@ const rows = computed<Row[]>(() => {
         <router-link :to="row.to" class="other-link">{{ row.linkText }} →</router-link>
       </div>
     </div>
-  </div>
+    </div>
+  </details>
 </template>
 
 <style scoped>

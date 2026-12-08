@@ -315,11 +315,11 @@ const maintenanceServers = computed((): MaintServer[] => {
 const plexActionState = reactive<Record<string, PlexActionState>>({})
 const PLEX_ACTIONS = [
   { key: 'empty-trash', label: 'Empty Trash', doneLabel: 'Done', confirm: 'Empty trash for every library section on {name}?',
-    title: 'Empty Trash', text: "Empties the trash for every library section (items you've removed from Plex itself)." },
+    title: 'Empty Trash', text: "Titles you removed from Plex, in every library." },
   { key: 'clean-bundles', label: 'Clean Bundles', doneLabel: 'Started', confirm: "Start Clean Bundles on {name}?",
-    title: 'Clean Bundles', text: 'Removes unused metadata bundles Plex has left behind for items no longer in any library.' },
+    title: 'Clean Bundles', text: 'Metadata Plex kept for titles no longer in any library.' },
   { key: 'optimize-db', label: 'Optimize Database', doneLabel: 'Started', confirm: "Start Optimize Database on {name}?",
-    title: 'Optimize Database', text: "Cleans up Plex's own database from unused or fragmented data." },
+    title: 'Optimize Database', text: "Tidies Plex's own database." },
 ]
 
 function plexState(serverId: string, action: string): PlexActionState {
@@ -483,12 +483,8 @@ async function runDbVacuum() {
     <h2>Cleanup</h2>
 
     <div class="section">
-      <h3>Simposter Cache Cleanup</h3>
-      <p class="section-description">
-        Finds cached poster/logo/backdrop/square art files, overlay effect renders, uploaded images, and overlay
-        assets that no longer correspond to anything in your library or presets, plus old History entries. Nothing
-        is deleted directly -- everything moves to a reversible trash first (see below).
-      </p>
+      <h3>Clean up Simposter's files</h3>
+      <p class="section-description">Finds cached images, uploads and old History that nothing uses any more. They go to the trash below first.</p>
 
       <div class="scan-controls">
         <label class="days-input">
@@ -497,7 +493,7 @@ async function runDbVacuum() {
           days
         </label>
         <button @click="runScan" :disabled="scanning" class="secondary">
-          {{ scanning ? 'Scanning...' : 'Scan for Cleanup Candidates' }}
+          {{ scanning ? 'Scanning...' : 'Scan' }}
         </button>
       </div>
 
@@ -556,11 +552,8 @@ async function runDbVacuum() {
     </div>
 
     <div class="section">
-      <h3>Cleanup Trash</h3>
-      <p class="section-description">
-        Files/rows moved here by "Clean Selected" above. Nothing is permanently removed until you empty a batch (or
-        all of them) explicitly.
-      </p>
+      <h3>Trash</h3>
+      <p class="section-description">Nothing is deleted until you empty it.</p>
 
       <div v-if="loadingTrash" class="state-msg">Loading...</div>
       <div v-else-if="trashBatches.length === 0" class="state-msg">Trash is empty.</div>
@@ -596,11 +589,8 @@ async function runDbVacuum() {
     </div>
 
     <div :class="['section', { 'section-unsaved': changed?.cleanupSchedule }]">
-      <h3>Scheduled Cleanup</h3>
-      <p class="section-description">
-        Automatically scan and move matched categories to the cleanup trash on a schedule -- never permanently
-        deletes anything on its own, the trash still only gets emptied when you do it above. Off by default.
-      </p>
+      <h3>Scheduled cleanup</h3>
+      <p class="section-description">Runs the scan on a schedule and moves what it finds to the trash. It never empties the trash.</p>
 
       <label class="checkbox-label">
         <input type="checkbox" v-model="localScheduleEnabled" />
@@ -612,7 +602,7 @@ async function runDbVacuum() {
           <label>
             <span class="label-text">Cron Expression</span>
             <input v-model="localScheduleCronExpression" type="text" placeholder="0 3 * * 0" />
-            <span class="help-text">Example: "0 3 * * 0" = Weekly, Sundays at 3 AM</span>
+            <span class="help-text">"0 3 * * 0" is Sundays at 3 AM.</span>
           </label>
           <label class="days-input">
             History older than
@@ -648,19 +638,13 @@ async function runDbVacuum() {
     </div>
 
     <div class="section">
-      <h3>Simposter Database Maintenance</h3>
-      <p class="section-description">
-        Simposter's own <code>simposter.db</code> -- distinct from the Plex maintenance below, which only touches
-        Plex's server-side database. Years of settings/cache/history changes leave behind unused free pages in the
-        file that SQLite doesn't reclaim on its own; compacting rewrites the file to reclaim that space.
-      </p>
 
       <div class="preset-actions">
         <div class="preset-action-item">
           <div class="preset-info">
-            <strong>Compact Database</strong>
+            <strong>Compact Simposter's database</strong>
             <p v-if="dbStats">
-              Current size: {{ formatBytes(dbStats.file_size_bytes) }}
+              Reclaims space left by old changes. Size now: {{ formatBytes(dbStats.file_size_bytes) }}
               <span v-if="dbStats.reclaimable_bytes > 0"> ({{ formatBytes(dbStats.reclaimable_bytes) }} reclaimable)</span>
             </p>
             <p v-if="dbVacuumResult" class="note">{{ dbVacuumResult }}</p>
@@ -677,21 +661,19 @@ async function runDbVacuum() {
     </div>
 
     <div class="section">
-      <h3>Media Server Maintenance</h3>
-      <p class="section-description">
-        Runs each media server's own built-in maintenance -- unrelated to Simposter's own cache above. These also run
-        on the server's own schedule; use these buttons if you don't want to wait.
-      </p>
+      <h3>Media server maintenance</h3>
+      <p class="section-description">Run a server's own maintenance now instead of waiting for its schedule.</p>
 
       <p v-if="maintenanceServers.length === 0" class="note">
         No media servers configured yet -- add one in Settings &rarr; Media Servers.
       </p>
 
-      <div v-for="server in maintenanceServers" :key="server.id" class="server-maint">
-        <h4 class="server-maint-title">
-          <span class="server-type-pill" :class="server.type">{{ server.type }}</span>
-          {{ server.label }}
-        </h4>
+      <details v-for="server in maintenanceServers" :key="server.id" class="fold server-maint">
+        <summary>
+          <span class="fold-name">{{ server.label }}</span>
+          <span class="fold-what"><span class="server-type-pill" :class="server.type">{{ server.type }}</span></span>
+        </summary>
+        <div class="fold-body">
 
         <!-- Plex -->
         <div v-if="server.type === 'plex'" class="preset-actions">
@@ -736,24 +718,10 @@ async function runDbVacuum() {
             </div>
           </div>
         </template>
-      </div>
+        </div>
+      </details>
     </div>
 
-    <div class="section coming-soon">
-      <h3>ImageMaid Integration <span class="badge">Coming Soon</span></h3>
-      <p class="section-description">
-        Everything above cleans Simposter's own cache, plus Plex's own coarse, built-in maintenance operations. Neither
-        touches something ImageMaid specifically targets: old, no-longer-selected poster/art versions that pile up
-        inside the metadata "bundle" of an item still active in your library (e.g. 15 leftover images from past
-        Kometa runs or manual poster swaps on a movie you still have). "Clean Bundles" above only removes a bundle
-        entirely, and only for items no longer in any library -- it won't touch that.
-      </p>
-      <p class="section-description">
-        Closing that gap the way ImageMaid does requires direct filesystem access to Plex's own server data directory
-        (to read Plex's database and the bundle files themselves) -- a new required volume mount, not just an API
-        call. Planned for a future release.
-      </p>
-    </div>
   </div>
 </template>
 

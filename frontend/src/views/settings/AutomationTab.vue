@@ -249,52 +249,45 @@ const webhookInstructions = computed(() => {
     <!-- Webhooks -->
     <div class="section" :class="{ 'unsaved-changes': automationChanged }">
       <h3>Webhooks</h3>
-      <p class="section-description">
-        Radarr, Sonarr and Tautulli can tell Simposter when something is added, and Simposter makes a poster for it.
-        Create the URL to paste into them with the generator below.
-      </p>
+      <p class="section-description">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster. </p>
       <label class="checkbox-label">
         <input type="checkbox" v-model="localWebhookAutoSend" />
         <span>Send webhook posters to your media servers</span>
       </label>
-      <p class="help-text" style="margin: -8px 0 16px 0;">
-        When on, the poster is sent to the servers in the item's library group (Plex, Jellyfin, Emby) and replaces the current one.
-        When off, it's only made and saved.
-      </p>
+      <p class="help-text" style="margin: -8px 0 12px 0;">Off: the poster is only made and saved.</p>
       <label class="checkbox-label">
         <input type="checkbox" v-model="localWebhookAlwaysRegenerateSeason" />
         <span>Always regenerate season posters</span>
       </label>
-      <p class="help-text" style="margin: -8px 0 16px 0;">
-        When on, every new-episode webhook makes a new season poster. When off, seasons that already have a Simposter poster are skipped.
-      </p>
-      <label>
-        <span class="label-text">Webhook Secret (optional)</span>
-        <input
-          type="password"
-          v-model="localWebhookSecret"
-          placeholder="Leave blank to accept any request (default)"
-          autocomplete="new-password"
-        />
-        <span class="help-text">
-          When set, webhook requests must include this value or they're rejected. Without it, anyone who can
-          reach this server's webhook URLs can trigger poster generation. Radarr/Sonarr/Tautulli don't have a
-          custom-header field for webhooks, so add it directly to the webhook URL you already configured in
-          each app: append <code>?secret=your-secret</code>, or <code>&amp;secret=your-secret</code> if the URL
-          already has a <code>?</code> in it (e.g. Sonarr's <code>?include_seasons=true</code>).
-          A <code>X-Webhook-Secret</code> header also works if you're calling the webhook from something that
-          supports custom headers.
-        </span>
-      </label>
-    </div>
-
-    <!-- Webhook URL Generator -->
-    <div class="section">
-      <h3>Webhook URL Generator</h3>
-      <p class="section-description">
-        Generate webhook URLs for Radarr, Sonarr, and Tautulli integration
-      </p>
-
+      <p class="help-text" style="margin: -8px 0 12px 0;">Off: seasons that already have a Simposter poster are skipped.</p>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Webhook secret</span>
+          <span class="fold-what">Reject webhook calls that don't carry it</span>
+          <span :class="['fold-status', { on: !!localWebhookSecret }]">{{ localWebhookSecret ? 'Set' : 'Off' }}</span>
+        </summary>
+        <div class="fold-body">
+          <label>
+            <span class="label-text">Webhook Secret (optional)</span>
+            <input
+              type="password"
+              v-model="localWebhookSecret"
+              placeholder="Blank: accept any request"
+              autocomplete="new-password"
+            />
+            <span class="help-text">
+              Add it to each app's webhook URL: <code>?secret=your-secret</code>, or <code>&amp;secret=your-secret</code> if the URL
+              already has a <code>?</code>. An <code>X-Webhook-Secret</code> header also works.
+            </span>
+          </label>
+        </div>
+      </details>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Make a webhook URL</span>
+          <span class="fold-what">For Radarr, Sonarr or Tautulli, with where to paste it</span>
+        </summary>
+        <div class="fold-body">
       <div class="webhook-generator">
         <div class="webhook-config-grid">
           <label>
@@ -337,11 +330,7 @@ const webhookInstructions = computed(() => {
               <option value="">Any (search all libraries)</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
-            <span class="help-text">
-              Posters from this webhook go to every library in the chosen group.
-              Manage groups in Settings &rarr; Libraries. Renaming a group changes
-              its webhook URL, so update it in Radarr/Sonarr afterwards.
-            </span>
+            <span class="help-text" title="Groups are managed in Settings → Libraries. Renaming a group changes this URL, so update it in Radarr/Sonarr afterwards.">Posters go to every library in the group.</span>
           </label>
 
           <div v-if="(webhookType === 'radarr' || webhookType === 'sonarr') && selectedWebhookGroup" class="webhook-cross-server-note">
@@ -382,7 +371,7 @@ const webhookInstructions = computed(() => {
           </label>
 
           <div class="webhook-instructions">
-            <strong>Setup Instructions:</strong>
+            <strong>Where to paste it:</strong>
             <p>{{ webhookInstructions }}</p>
           </div>
 
@@ -403,96 +392,74 @@ const webhookInstructions = computed(() => {
           </div>
         </div>
       </div>
+        </div>
+      </details>
     </div>
 
     <!-- Items that already have a poster -->
     <div class="section" :class="{ 'unsaved-changes': automationChanged }">
       <h3>Items that already have a poster</h3>
-      <p class="section-description">
-        What webhooks and library scans do when they find something Simposter has already made a poster for.
-      </p>
+
       <label>
         <span class="label-text">When an item already has a Simposter poster</span>
         <select v-model="localExistingContentMode">
           <option value="regenerate">Regenerate — always create a new poster</option>
           <option value="resend">Resend — reuse the last sent poster if available</option>
         </select>
-        <span class="help-text">
-          When a webhook or scheduled scan fires for a title that already has a Simposter-generated poster,
-          <strong>Resend</strong> sends the last poster Simposter made for it again, without regenerating.
-          Useful when you have manually tuned a poster and don't want it overwritten by future Radarr/Sonarr events.
-        </span>
+        <span class="help-text">For webhooks and scans. Resend keeps a poster you tuned by hand.</span>
       </label>
       <label>
-        <span class="label-text">Reuse Cached Poster For (days, 0 = disabled)</span>
+        <span class="label-text">Reuse a recent poster for (days, 0 = off)</span>
         <input type="number" v-model.number="localReuseCachedPosterDays" min="0" max="365" step="1" style="width:100px" />
-        <span class="help-text">
-          If a webhook or scheduled scan discovers what looks like a brand-new item, but a poster was already sent for the same TMDb title within this many days, Simposter resends that cached poster instead of generating a fresh one. Protects against a tool like Radarr/Sonarr (or something re-grabbing a trailer file) causing the media server to re-match an item under a new internal ID — which otherwise looks identical to a genuinely new library addition, and would silently overwrite a poster you already tuned. Only applies to webhook/auto-generate — manual batch, save, and send always render fresh.
-        </span>
+        <span class="help-text" title="Radarr/Sonarr re-grabbing a file can make the server re-add a title under a new id, which looks like a new item. Manual sends always render fresh.">A "new" title that got a poster this recently gets that poster again, not a fresh one.</span>
       </label>
     </div>
 
-    <!-- Logos (moved here from Settings -> Libraries) -->
-    <div class="section" :class="{ 'unsaved-changes': logoDefaultsChanged }">
-      <h3>Logos</h3>
+    <!-- Retry queue -->
+    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
+      <h3>Retry queue</h3>
+      <p class="section-description">Try again later when a poster couldn't follow its preset (say, no logo yet). Queued titles: History → Retry Queue.</p>
+      <label class="checkbox-label">
+        <input type="checkbox" v-model="localRetryUntilTemplateMet" />
+        <span>Retry until the preset can be met</span>
+      </label>
+      <p class="help-text" style="margin: -8px 0 12px 0;">A manual send stops retries for that title.</p>
+
+      <template v-if="localRetryUntilTemplateMet">
+        <label>
+          <span class="label-text">Retry Interval (hours)</span>
+          <input type="number" v-model.number="localRetryIntervalHours" min="1" max="720" step="1" style="width:100px" />
+          
+        </label>
+
+        <label>
+          <span class="label-text">Max Retry Attempts (0 = unlimited)</span>
+          <input type="number" v-model.number="localRetryMaxAttempts" min="0" max="9999" step="1" style="width:100px" />
+          
+        </label>
+      </template>
+    </div>
+
+    <!-- When sending: logos default + Plex label (two one-setting sections merged, v1.9.10) -->
+    <div class="section" :class="{ 'unsaved-changes': logoDefaultsChanged || automationChanged }">
+      <h3>When sending</h3>
       <label class="checkbox-label">
         <input
           type="checkbox"
           :checked="sendLogosToPlex"
           @change="emit('update:sendLogosToPlex', ($event.target as HTMLInputElement).checked)"
         />
-        <span>Send logos with posters by default</span>
+        <span>Send the logo with each poster</span>
       </label>
-      <p class="section-description">
-        When on, sending a poster also sends the logo, from the poster editor and from Batch Edit, to every server the poster goes to.
-        Batch Edit has its own "Send logos" checkbox that starts from this setting.
-      </p>
-    </div>
-
-    <!-- Retry queue -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Retry queue</h3>
-      <p class="section-description">
-        Try again later when a poster couldn't follow its preset, for example when the logo or textless poster it needs doesn't exist yet.
-        Queued items are listed under History &rarr; Retry Queue.
-      </p>
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localRetryUntilTemplateMet" />
-        <span>Retry Poster Generation Until Ideal Template Is Met</span>
-      </label>
-      <p class="help-text" style="margin: -8px 0 16px 0;">
-        When enabled, if a poster is generated but the ideal template conditions weren't met (e.g. a logo was required but none was available, or a textless poster was needed), Simposter will keep a retry queue and attempt to regenerate on the interval below. Once the ideal poster is created it stops retrying. A manual send always overrides and stops retries for that title.
-      </p>
-
-      <template v-if="localRetryUntilTemplateMet">
-        <label>
-          <span class="label-text">Retry Interval (hours)</span>
-          <input type="number" v-model.number="localRetryIntervalHours" min="1" max="720" step="1" style="width:100px" />
-          <span class="help-text">How often (in hours) to check the retry queue and attempt regeneration.</span>
-        </label>
-
-        <label>
-          <span class="label-text">Max Retry Attempts (0 = unlimited)</span>
-          <input type="number" v-model.number="localRetryMaxAttempts" min="0" max="9999" step="1" style="width:100px" />
-          <span class="help-text">Stop retrying after this many attempts. Set to 0 to retry indefinitely.</span>
-        </label>
-      </template>
-    </div>
-
-    <!-- Plex labels -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Plex labels <span class="plex-only-tag">Plex only</span></h3>
-      <p class="section-description">
-        Jellyfin and Emby don't use labels, so this only affects Plex. Labels to remove after sending are set per library in Settings &rarr; Libraries.
-      </p>
+      <p class="help-text" style="margin: -8px 0 12px 0;">From the editor and Batch Edit (which has its own box starting from this).</p>
       <label>
-        <span class="label-text">Label to add after sending</span>
+        <span class="label-text">Plex label to add <span class="plex-only-tag">Plex only</span></span>
         <input
           type="text"
           v-model="localLabelToAdd"
           placeholder="e.g. Simposter"
         />
-        <span class="help-text">Optional — tags an item with this label after Simposter successfully sends a poster to Plex, so you can see (or filter/smart-collection on) which items got a Simposter-generated poster. Leave blank to disable. Applies to every send path: manual, batch, webhook, auto-generate, and resend.</span>
+        <span class="help-text" title="Applies to every send: manual, batch, webhook, auto-generate and resend. Labels to remove are set per library in Settings → Libraries.">Tags each title Simposter sends a poster for. Blank: off.</span>
       </label>
     </div>
 

@@ -1973,11 +1973,13 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
+  /* clip, not hidden: same clipping, but no scroll box, so the sticky Save
+     row sticks to the window (the page itself scrolls). */
+  overflow: clip;
 }
 
 .settings-header {
-  padding: 20px 24px;
+  padding: 10px 24px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-secondary);
 }
@@ -2124,7 +2126,7 @@ onMounted(() => {
 
 .tab-content-wrapper {
   flex: 1;
-  overflow-y: auto;
+  overflow: clip;
   background: var(--bg-primary);
 }
 
@@ -2213,4 +2215,90 @@ onMounted(() => {
     padding: 14px 12px;
   }
 }
+
+/* Settings density (v1.9.10): the same spacing, heading and hint styles on
+   every page, set once here. :deep() because each page has its own styles. */
+.tab-content-wrapper :deep(.section) {
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+}
+.tab-content-wrapper :deep(.section > h3),
+.tab-content-wrapper :deep(.section-header-inline h3),
+.tab-content-wrapper :deep(.section .section-head h3) {
+  margin: 0 0 4px;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.tab-content-wrapper :deep(.section-description) {
+  margin: 0 0 12px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  max-width: 80ch;
+}
+.tab-content-wrapper :deep(.help-text) {
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  max-width: 75ch;
+}
+/* Folded block: a row that opens to show its settings. The summary carries
+   the name, what it is for and its status, so nothing is hidden silently. */
+.tab-content-wrapper :deep(details.fold) {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.tab-content-wrapper :deep(details.fold > summary) {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+}
+.tab-content-wrapper :deep(details.fold > summary::-webkit-details-marker) { display: none; }
+.tab-content-wrapper :deep(details.fold > summary::before) {
+  content: '';
+  width: 7px; height: 7px; flex-shrink: 0;
+  border-right: 1.5px solid var(--text-secondary);
+  border-bottom: 1.5px solid var(--text-secondary);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.tab-content-wrapper :deep(details.fold[open] > summary::before) { transform: rotate(45deg); }
+.tab-content-wrapper :deep(.fold-name) { font-weight: 600; color: var(--text-primary); font-size: var(--fs-body); }
+.tab-content-wrapper :deep(.fold-what) { color: var(--text-secondary); font-size: var(--fs-small); flex: 1; min-width: 0; }
+.tab-content-wrapper :deep(.fold-status) { font-size: var(--fs-meta); color: var(--text-secondary); white-space: nowrap; }
+.tab-content-wrapper :deep(.fold-status.on) { color: var(--accent); }
+.tab-content-wrapper :deep(details.fold > .fold-body) { padding: 0 16px 14px 35px; }
+@media (max-width: 700px) {
+  .tab-content-wrapper :deep(.fold-what) { display: none; }
+}
+/* Page heading: the section list already says where you are, so keep it small. */
+.tab-content-wrapper :deep(.tab-content > h2),
+.tab-content-wrapper :deep(.media-servers-tab > h2) {
+  margin: 0 0 12px;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+}
+/* The page's Save row sticks to the bottom of the window, so it never needs
+   scrolling to and takes no box of its own. */
+.tab-content-wrapper :deep(.tab-content > .actions),
+.tab-content-wrapper :deep(.media-servers-tab > .save-row) {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 8px 0 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  justify-content: flex-start;
+}
+.tab-content-wrapper :deep(.tab-content),
+.tab-content-wrapper :deep(.media-servers-tab) { padding-top: 16px; }
 </style>

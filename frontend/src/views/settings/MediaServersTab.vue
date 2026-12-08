@@ -2,13 +2,7 @@
   <div class="media-servers-tab">
     <h2>Media Servers</h2>
 
-    <div class="area-head">
-      <h3 class="area-title">Media servers</h3>
-      <p class="hint">
-        Where Simposter reads your libraries and sends posters. Connect Plex, Jellyfin, Emby and/or Silo;
-        more than one can be enabled at once.
-      </p>
-    </div>
+    <p class="hint">Where Simposter reads libraries and sends posters. Any mix can be on at once.</p>
 
     <!-- One section per server type (Plex / Jellyfin / Emby), each laid out
          identically -- requested directly so the three "look the same in
@@ -36,13 +30,10 @@
         <span v-if="group.type === 'emby'" class="coming-soon-badge testing-badge">Testing required</span>
       </h3>
       <p v-if="group.type === 'silo' && siloSharedNote" class="scan-hint silo-shared-hint">{{ siloSharedNote }}</p>
-      <p v-if="group.type === 'silo'" class="scan-hint">
-        Needs an API key from Silo's admin API keys page: create it on an admin account, leave every permission unticked (that gives full access; a key with permissions ticked can't upload images), and don't tie it to a profile. Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't appear twice.
+      <p v-if="group.type === 'silo'" class="scan-hint" title="Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't show twice.">
+        Use an admin API key with no permissions ticked (ticked ones can't upload images) and no profile.
       </p>
-      <p v-if="group.type === 'emby'" class="scan-hint">
-        Emby support uses the same calls as Jellyfin and hasn't been tested on a real Emby server yet.
-        Please report anything that doesn't work.
-      </p>
+      <p v-if="group.type === 'emby'" class="scan-hint">Not yet tested on a real Emby server: please report problems.</p>
 
       <div class="server-list">
         <!-- The main Plex server ('plex-1'). Same card shape and controls as
@@ -63,7 +54,7 @@
             <input v-model="localPlexToken" type="password" placeholder="X-Plex-Token" class="server-credential-input" />
           </div>
           <p v-if="keyNeedsReentry(localPlexUrl, localPlexToken, settingsStore.savedServerUrls.value.plex)" class="reentry-hint">
-            The address changed, so enter the Plex token again. A saved token is only ever sent to the address it was saved with.
+            The address changed: enter the token again (it's only sent to the address it was saved with).
           </p>
           <div class="server-card-row">
             <button
@@ -75,7 +66,7 @@
             </button>
             <span v-if="testConnection" class="test-result-inline" :class="{ ok: testConnection.startsWith('✓') }">{{ testConnection }}</span>
           </div>
-          <p class="scan-hint">Choose which of this server's libraries to use in Settings → Libraries, by adding them to a library group.</p>
+          <p class="scan-hint">Pick its libraries in Settings → Libraries.</p>
           <!-- Removable like any other server. A configured primary connection
                asks for confirmation first, since saving the removal also unlinks
                its libraries from every group and purges its cached data. -->
@@ -124,7 +115,7 @@
             v-if="keyNeedsReentry(server.url, server.type === 'plex' ? server.token : server.apiKey, settingsStore.savedServerUrls.value[`ms:${server.id}`])"
             class="reentry-hint"
           >
-            The address changed, so enter the {{ server.type === 'plex' ? 'token' : 'API key' }} again. A saved key is only ever sent to the address it was saved with.
+            The address changed: enter the {{ server.type === 'plex' ? 'token' : 'API key' }} again (it's only sent to the address it was saved with).
           </p>
           <div class="server-card-row">
             <button class="secondary" @click="testServerConnection(server)" :disabled="testingId === server.id">
@@ -133,10 +124,9 @@
             <span v-if="testResults[server.id]" class="test-result-inline" :class="{ ok: testResults[server.id]?.ok }">{{ testResults[server.id]?.message }}</span>
           </div>
           <p v-if="server.type === 'plex'" class="scan-hint">
-            Simposter currently only renders/sends through the primary Plex connection above —
-            this entry can be tested and linked to a library for browsing, but won't receive sends yet.
+            Browsing only: posters are sent through the primary Plex server.
           </p>
-          <p v-else class="scan-hint">Choose which of this server's libraries to use in Settings → Libraries, by adding them to a library group.</p>
+          <p v-else class="scan-hint">Pick its libraries in Settings → Libraries.</p>
           <!-- Moved to its own row at the bottom of the card, as plain text
                rather than an icon-only red ✕ -- the icon sat right next to
                Test Connection and read as ambiguous/alarming (the user's own
@@ -193,8 +183,7 @@
           </button>
         </div>
         <p v-if="group.type === 'plex'" class="scan-hint">
-          Simposter currently only renders/sends through your primary Plex connection above —
-          an additional Plex entry can be tested and linked for browsing, but won't receive sends yet.
+          A second Plex server is for browsing only: posters are sent through the primary one.
         </p>
         <PlexSignIn v-if="group.type === 'plex'" @connected="onNewPlexSignedIn" />
         <div class="add-server-row">
@@ -233,20 +222,19 @@
 
     </div>
 
-    <!-- Radarr / Sonarr: optional, read only; their tags feed poster mode rules. -->
-    <div class="area-head">
-      <h3 class="area-title">Radarr &amp; Sonarr <span class="optional-tag">Optional</span></h3>
-      <p class="hint">
-        Only needed for poster mode rules based on Radarr or Sonarr tags. Simposter only reads tags and never
-        changes anything in them. Webhooks from Radarr/Sonarr are set up in Settings → Automation.
-      </p>
-    </div>
-    <div class="server-groups-grid">
-      <ArrInstancesSection type="radarr" :changed="radarrChanged" />
-      <ArrInstancesSection type="sonarr" :changed="sonarrChanged" />
-    </div>
-
-    <p class="hint">The Poster API switch is in Settings → Sources.</p>
+    <!-- Radarr / Sonarr: optional, read only; their tags feed poster mode rules. Folded (v1.9.10). -->
+    <details class="fold arr-fold" :open="radarrChanged || sonarrChanged">
+      <summary>
+        <span class="fold-name">Radarr &amp; Sonarr</span>
+        <span class="fold-what">Optional: only for poster mode rules on their tags (read only)</span>
+      </summary>
+      <div class="fold-body">
+        <div class="server-groups-grid">
+          <ArrInstancesSection type="radarr" :changed="radarrChanged" />
+          <ArrInstancesSection type="sonarr" :changed="sonarrChanged" />
+        </div>
+      </div>
+    </details>
 
     <div class="save-row">
       <button class="primary" @click="emit('save')">Save Media Servers</button>
@@ -1090,4 +1078,6 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+.arr-fold { margin-top: 16px; }
+.arr-fold .fold-body { padding-left: 16px; }
 </style>

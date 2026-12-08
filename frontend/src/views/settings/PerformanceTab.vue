@@ -64,21 +64,18 @@ const localTrustedProxies = computed({
 
     <!-- Rendering Performance -->
     <div class="section" :class="{ 'unsaved-changes': performanceChanged }">
-      <h3>Rendering Performance</h3>
-      <p class="section-description">
-        Configure rendering options to optimize speed and quality balance.
-      </p>
+      <h3>Rendering</h3>
 
       <label class="checkbox-label">
         <input type="checkbox" v-model="localUseOverlayCache" />
-        <span>Use Overlay Cache</span>
+        <span>Use the overlay cache</span>
       </label>
       <span class="help-text checkbox-help">
-        Pre-generate template effect overlays for 3-5x faster batch rendering. Recommended for most users.
+        Pre-renders template effects: 3 to 5 times faster batches. Recommended.
       </span>
 
       <label>
-        <span class="label-text">Concurrent Rendering: {{ localConcurrentRenders }}</span>
+        <span class="label-text">Posters rendered at once: {{ localConcurrentRenders }}</span>
         <input
           type="range"
           v-model.number="localConcurrentRenders"
@@ -86,13 +83,11 @@ const localTrustedProxies = computed({
           max="10"
           step="1"
         />
-        <span class="help-text">
-          Number of posters to render simultaneously during batch operations. Higher = faster but more CPU usage.
-        </span>
+        <span class="help-text">In batches. Higher is faster but uses more CPU.</span>
       </label>
 
       <label>
-        <span class="label-text">Memory Limit: {{ localMemoryLimit }} MB</span>
+        <span class="label-text">Memory limit: {{ localMemoryLimit }} MB</span>
         <input
           type="range"
           v-model.number="localMemoryLimit"
@@ -100,19 +95,16 @@ const localTrustedProxies = computed({
           max="8192"
           step="256"
         />
-        <span class="help-text">Maximum memory to use during batch operations</span>
+        <span class="help-text">For batches.</span>
       </label>
     </div>
 
-    <!-- API Rate Limits -->
+    <!-- API rate limits + trusted proxies (merged, v1.9.10) -->
     <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
-      <h3>API Rate Limits</h3>
-      <p class="section-description">
-        Control request rates to external APIs (per 10 seconds)
-      </p>
-
+      <h3>Rate limits</h3>
+      <div class="rate-grid">
       <label>
-        <span class="label-text">TMDb Rate Limit: {{ localTmdbRateLimit }} req/10s</span>
+        <span class="label-text">TMDb: {{ localTmdbRateLimit }} requests per 10 s</span>
         <input
           type="range"
           v-model.number="localTmdbRateLimit"
@@ -120,11 +112,10 @@ const localTrustedProxies = computed({
           max="100"
           step="5"
         />
-        <span class="help-text">Default: 40 (TMDb free tier: 40 req/10s)</span>
+        <span class="help-text">Default and free tier: 40.</span>
       </label>
-
       <label>
-        <span class="label-text">TVDB Rate Limit: {{ localTvdbRateLimit }} req/10s</span>
+        <span class="label-text">TVDB: {{ localTvdbRateLimit }} requests per 10 s</span>
         <input
           type="range"
           v-model.number="localTvdbRateLimit"
@@ -132,23 +123,18 @@ const localTrustedProxies = computed({
           max="100"
           step="5"
         />
-        <span class="help-text">Default: 20 (TVDB free tier: 20 req/10s)</span>
+        <span class="help-text">Default and free tier: 20.</span>
       </label>
-    </div>
-
-    <!-- Internal rate-limit bypass for trusted reverse proxies -->
-    <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
-      <h3>Trusted Proxies</h3>
-      <p class="section-description">
-        IPs or CIDR ranges that bypass Simposter's own internal API rate limits entirely —
-        for a reverse proxy sitting in front of Simposter, whose address Simposter sees as
-        one single client. Without this, a page that auto-refreshes (like Logs) can trip a
-        limit meant for one browser tab, especially with more than one tab/device going
-        through the same proxy.
-      </p>
-
-      <label>
-        <span class="label-text">Trusted Proxy IPs</span>
+      </div>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Trusted proxies</span>
+          <span class="fold-what">Addresses Simposter's own rate limits skip, such as your reverse proxy</span>
+          <span :class="['fold-status', { on: !!localTrustedProxies.trim() }]">{{ localTrustedProxies.trim() ? 'Set' : 'None' }}</span>
+        </summary>
+        <div class="fold-body">
+          <label>
+            <span class="label-text">Trusted proxy IPs</span>
         <textarea
           v-model="localTrustedProxies"
           rows="3"
@@ -156,26 +142,22 @@ const localTrustedProxies = computed({
           placeholder="10.50.49.4
 172.17.0.0/16"
         ></textarea>
-        <span class="help-text">
-          One per line, or comma-separated. Exact IPs ("10.50.49.4") or CIDR ranges
-          ("172.17.0.0/16") are both accepted. Leave empty to rate-limit every client
-          normally — this is the address rate-limit warnings in the log already name.
-        </span>
-      </label>
+            <span class="help-text" title="Simposter sees everyone behind a reverse proxy as one client, so pages that refresh on their own (like Logs) can hit a limit meant for one tab. The rate-limit warnings in the log name the address.">One per line or comma-separated: IPs ("10.50.49.4") or ranges ("172.17.0.0/16"). Blank: limit every client.</span>
+          </label>
+        </div>
+      </details>
     </div>
 
     <!-- Cache Management -->
     <div class="section">
-      <h3>Cache Management</h3>
-      <p class="section-description">
-        Clear cached data to free up space or troubleshoot issues. All caches will rebuild automatically when needed.
-      </p>
+      <h3>Caches</h3>
+      <p class="section-description">Clear them to fix display problems. They rebuild on their own.</p>
 
       <div class="cache-actions">
         <div class="cache-action-item">
           <div class="cache-info">
-            <strong>Frontend Cache</strong>
-            <p>Clears browser session storage (movies, posters, labels)</p>
+            <strong>This browser</strong>
+            <p>Lists, posters and labels kept by this browser.</p>
           </div>
           <button
             @click="emit('clear-frontend-cache')"
@@ -188,8 +170,8 @@ const localTrustedProxies = computed({
 
         <div class="cache-action-item">
           <div class="cache-info">
-            <strong>Backend Cache</strong>
-            <p>Clears server cache and database (poster files, metadata cache)</p>
+            <strong>Server</strong>
+            <p>Poster files and the metadata cache on the server.</p>
           </div>
           <button
             @click="emit('clear-backend-cache')"
@@ -202,7 +184,7 @@ const localTrustedProxies = computed({
       </div>
 
       <div v-if="scanRunning" class="warning-message">
-        ⚠️ Cache operations are disabled while a library scan is in progress
+        Clearing is off while a library scan runs.
       </div>
     </div>
 
@@ -445,4 +427,5 @@ button:disabled {
   background: rgba(255, 200, 0, 0.08);
   border-color: rgba(255, 200, 0, 0.4);
 }
+.rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 24px; }
 </style>

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.10',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Settings pages are much shorter: help text is one line (hover for more), rarely used settings sit in folds that show their status, and Save stays at the bottom of the window.',
+          'Renamed: "Scan and re-download all art" (Libraries), "Run setup wizard" and "Backup" (Advanced), "When sending" (Automation).',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.09',
     date: '2026-12-08',
     sections: [

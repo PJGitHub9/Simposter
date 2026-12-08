@@ -140,7 +140,7 @@ The first time you open Simposter, a setup wizard walks you through everything. 
 - a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); a **TVDB key** if you have TV libraries, and optionally a **Fanart.tv key**
 - optionally, your Radarr/Sonarr address and API key
 
-Every step can be changed later in **Settings**, and Settings → Advanced → **Run Startup Wizard** opens it again. **Skip setup** on the first page closes it without changing anything.
+Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page closes it without changing anything.
 
 ### 1. Welcome and servers
 
@@ -246,10 +246,10 @@ The [User Guide](USER_GUIDE.md) explains every part of the editor and the other 
 | **Libraries** | **Library groups** (link the same library across Plex/Jellyfin/Emby — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md)), each shown as a one-line summary; **Edit** opens its auto-generate preset, Merge items, poster mode rules (Leave alone / Overlay only from Plex labels or Radarr/Sonarr tags) and the Plex labels to remove when sending; **Kometa compatibility** (always removes the "Overlay" label for every Plex library), add/remove libraries (removing purges that library's cache/DB rows, keeping History) |
 | **Media Servers** | Add, name, test and remove Plex, Jellyfin, Emby and Silo servers (removing one purges its cached data on save); Radarr and Sonarr (tags for poster mode rules); turn the [Poster API](POSTER_API.md) on or off |
 | **Output** | Save-location path templates (with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names) for movies, TV shows, and collections; batch subfolder option; image format/quality |
-| **Automation** | **Logos** (send logos with posters by default), **Webhooks** (auto-send to your media servers, season posters, webhook secret) and the webhook URL generator; **Items that already have a poster** (regenerate or resend, and **Reuse Cached Poster For (days)**, which protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID); the **Retry queue**; **Plex labels** (an optional label added after a poster is sent) |
+| **Automation** | **Webhooks** (auto-send to your media servers, season posters, the webhook secret and **Make a webhook URL**); **Items that already have a poster** (regenerate or resend, and **Reuse a recent poster for (days)**, which protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID); the **Retry queue**; **When sending** (send logos with posters by default, and an optional Plex label added after a poster is sent) |
 | **Performance** | Concurrent renders (up to 10 — see the tip below), overlay cache, API rate limits, cache management |
 | **Notifications** | Discord webhook and Apprise URLs, per-event toggles (batch / manual / webhook / auto-generate / Media Mirror / Overlay Refresh / app updates), which library groups to notify for |
-| **Advanced** | **Run Startup Wizard** button, API source priority order (used for every poster Simposter picks), database backup/restore |
+| **Advanced** | API source priority order (used for every poster Simposter picks), **Backup** (export and restore), the **Run setup wizard** button, and the other pages' settings |
 | **Cleanup** | Find and clear Simposter's own stale cache (reversible), compact Simposter's database, scheduled cleanup, and **Media Server Maintenance** for each of your servers |
 
 | Output | Notifications |

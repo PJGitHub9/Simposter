@@ -172,46 +172,23 @@ const moveApiDown = (api: string) => {
 
 <template>
   <div class="tab-content">
-    <h2>Advanced Settings</h2>
+    <h2>Advanced</h2>
 
-    <OtherPagesSettings />
-
-    <!-- Setup Wizard -->
-    <div class="section">
-      <h3>Setup Wizard</h3>
-      <p class="section-description">
-        Re-run the first-time setup wizard — useful if you skipped it, or want to redo Plex/library setup or re-import the starter presets.
-      </p>
-
-      <div class="preset-actions">
-        <div class="preset-action-item">
-          <div class="preset-info">
-            <strong>Run Startup Wizard</strong>
-            <p>Walks through media server connections, library selection, API keys, and starter presets again. Your existing settings aren't cleared — you'll just be stepping through the same screens.</p>
-          </div>
-          <button @click="launchOnboarding" class="secondary">
-            Run Startup Wizard
-          </button>
-        </div>
-      </div>
-    </div>
 
     <!-- API Source Priority -->
     <div :class="['section', { 'section-unsaved': changed?.apiKeys }]">
       <h3>API Source Priority</h3>
-      <p class="section-description">
-        The order Simposter tries sources in for every poster it picks: the editor, Batch Edit, webhooks and automation (drag to reorder). Logos keep their own order.
-      </p>
+      <p class="section-description">The order every poster pick tries (editor, Batch Edit, webhooks, automation). Logos keep their own.</p>
 
       <div class="api-order-header">
-        <span>Priority Order</span>
+        <span>Order</span>
         <button
           @click="apiOrderLocked = !apiOrderLocked"
           class="lock-btn"
           :class="{ locked: apiOrderLocked }"
           type="button"
         >
-          {{ apiOrderLocked ? '🔒 Locked' : '🔓 Unlock' }}
+          {{ apiOrderLocked ? 'Unlock to reorder' : 'Done' }}
         </button>
       </div>
 
@@ -252,64 +229,52 @@ const moveApiDown = (api: string) => {
     </div>
 
     <div class="section">
-      <h3>Database Backup</h3>
-      <p class="section-description">
-        Export and import your Simposter settings, presets and overlays (with their badge images) as one JSON file.
-      </p>
+      <h3>Backup</h3>
+      <p class="section-description" title="Not included: poster and logo caches, History and the retry queue. Scan your libraries after restoring to rebuild the caches.">Settings, presets and overlays (with their badge images) in one JSON file. Caches and History aren't included.</p>
 
       <div class="preset-actions">
         <div class="preset-action-item">
           <div class="preset-info">
-            <strong>Export Database</strong>
-            <p>Download complete database backup as a JSON file for backup or migration</p>
-            <label class="checkbox-label" style="margin-top: 8px;">
+            <label class="checkbox-label">
               <input type="checkbox" v-model="localDbExportIncludeSecrets" />
-              <span>Include API keys and tokens (Plex token, Jellyfin/Emby keys, TMDb/TVDB/Fanart keys, webhook secret)</span>
+              <span>Include API keys and tokens</span>
             </label>
-            <p class="help-text" v-if="localDbExportIncludeSecrets">
-              The exported file will contain your credentials in plain text — store it securely.
-            </p>
-            <p class="help-text" v-else>
-              Credentials will be left out of the export. Restoring it on this install keeps your current keys; on a new install you'll need to re-enter them.
-            </p>
+            <p class="help-text">{{ localDbExportIncludeSecrets ? 'They are saved in plain text: keep the file safe.' : 'Restoring here keeps your current keys; a new install needs them entered again.' }}</p>
           </div>
           <button
             @click="emit('export-db')"
             :disabled="dbExporting"
             class="secondary"
           >
-            {{ dbExporting ? 'Exporting...' : 'Export Database' }}
+            {{ dbExporting ? 'Exporting...' : 'Export backup' }}
           </button>
         </div>
 
         <div class="preset-action-item">
           <div class="preset-info">
-            <strong>Import Database</strong>
-            <p>Restore database from a backup file (will replace current database)</p>
+            <p>Replaces your current settings, presets and overlays with a backup.</p>
           </div>
           <button
             @click="localShowDbImportModal = true"
             class="secondary"
           >
-            Import Database
+            Restore backup
           </button>
         </div>
       </div>
     </div>
 
-    <div class="section info-section">
-      <h3>What's Included in Database Export</h3>
-      <ul class="included-list">
-        <li><strong>All Settings:</strong> media server connections, library groups, save locations, automation, notifications and schedules (API keys only if you tick the box)</li>
-        <li><strong>Template Presets:</strong> every preset, including season settings</li>
-        <li><strong>Overlays:</strong> every overlay and the badge images it uses</li>
-        <li><strong>Not included:</strong> poster/logo caches, history and the retry queue. Run a library scan after restoring to rebuild the caches.</li>
-      </ul>
-      <div class="note">
-        <strong>⚠️ Warning:</strong> Importing a database will completely replace your current configuration.
-        Make sure to export your current database first as a backup before importing.
+    <div class="section">
+      <div class="preset-action-item">
+        <div class="preset-info">
+          <strong>Setup wizard</strong>
+          <p>Step through servers, libraries, keys and starter presets again. Nothing is cleared.</p>
+        </div>
+        <button @click="launchOnboarding" class="secondary">Run setup wizard</button>
       </div>
     </div>
+
+    <OtherPagesSettings />
 
     <!-- Import Modal -->
     <div v-if="localShowDbImportModal" class="modal-overlay" @click.self="!dbImporting && closeDbImport()">
@@ -418,6 +383,14 @@ h3 {
 
 .preset-info {
   flex: 1;
+}
+
+.preset-action-item { gap: 12px; }
+.checkbox-label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.checkbox-label input { width: auto; margin: 0; }
+
+@media (max-width: 600px) {
+  .preset-action-item { flex-direction: column; align-items: stretch; }
 }
 
 .preset-info strong {
@@ -674,7 +647,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
+  padding: 7px 12px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border);
   border-radius: 8px;

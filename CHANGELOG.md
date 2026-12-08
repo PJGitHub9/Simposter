@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.9.10 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): Settings pages simplified. Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Shorter pages**: every settings page was rewritten for length. Long help text is now one short line, with the detail in a tooltip. Settings you rarely change sit in folds that show their status (On/Off, Key set) while closed. The longest page, Sources, went from about 3,600px to about 1,400px; Automation, Advanced and Cleanup are about half their old height. Words on screen fell from about 3,600 to about 1,500 across all pages.
+- **Save stays in reach**: the Save button sticks to the bottom of the window on every settings page.
+- **Sources**: grouped into Artwork and metadata, Overlay ratings, and Lists and other services (MDBList, WeTrakr, SIMKL, Floppy, Maintainerr and the Poster API each in a fold with its status). The "coming soon" panel (AniList, MyAnimeList) was removed.
+- **Automation**: the webhook secret and the URL maker are folds. Logos and Plex labels are merged into **When sending**. Renamed: "Retry until the preset can be met", "Reuse a recent poster for (days, 0 = off)".
+- **Advanced**: API Source Priority first, then **Backup** (Export backup / Restore backup), **Run setup wizard**, and the other pages' settings in a fold.
+- **Cleanup**: shorter copy, each server's maintenance in its own fold, and the "coming soon" ImageMaid panel removed.
+- **Performance**: Rendering, Rate limits (trusted proxies in a fold) and Caches (This browser / Server).
+- **Libraries**: "Force Refresh All Art" is now **Scan and re-download all art**. **Media Servers**: Radarr and Sonarr are in a fold.
+- No setting was added, removed or changed in what it does; only labels, help text and layout. No change to rendered posters.
+
 ## v1.9.09 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): "Import with my overlays" now says which overlays. Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

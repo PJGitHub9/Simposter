@@ -331,18 +331,12 @@ const testWebhook = async () => {
 
     <!-- Discord Webhook -->
     <div :class="['section', { 'section-unsaved': changed?.discord }]">
-      <h3>Discord Webhook</h3>
-      <p class="section-description">
-        Receive notifications in Discord when posters are generated.
-      </p>
+      <h3>Discord</h3>
 
       <label class="checkbox-option enable-checkbox">
         <input type="checkbox" v-model="localDiscordEnabled" />
         <div class="checkbox-content">
-          <span class="checkbox-label-text">Enable Discord notifications</span>
-          <span class="checkbox-description">
-            Send poster generation notifications to a Discord channel
-          </span>
+          <span class="checkbox-label-text">Send notifications to a Discord channel</span>
         </div>
       </label>
 
@@ -368,7 +362,7 @@ const testWebhook = async () => {
             {{ testResult }}
           </span>
           <span class="help-text">
-            Create a webhook in Discord: Server Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook
+            In Discord: Server Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook.
           </span>
         </label>
 
@@ -382,7 +376,7 @@ const testWebhook = async () => {
               <button type="button" class="link-btn" @click="deselectAllLibraries">Deselect All</button>
             </div>
           </div>
-          <span class="help-text">Choose which library groups send Discord notifications (each covers its Plex, Jellyfin and Emby libraries). None picked = all.</span>
+          <span class="help-text">None ticked: all.</span>
 
           <div v-if="allLibraries.length > 0" class="libraries-grid">
             <label
@@ -406,7 +400,7 @@ const testWebhook = async () => {
         <!-- Notification Types -->
         <div class="subsection">
           <span class="label-text">Notification types</span>
-          <span class="help-text">Choose which events should send Discord notifications</span>
+          
 
           <div class="notification-types">
             <label class="type-checkbox">
@@ -480,18 +474,12 @@ const testWebhook = async () => {
     <!-- Apprise -->
     <div :class="['section', { 'section-unsaved': changed?.apprise }]">
       <h3>Apprise</h3>
-      <p class="section-description">
-        Send notifications to 70+ services (Slack, Telegram, Pushover, Gotify, ntfy, email, and more)
-        via <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">Apprise</a> URL schemes.
-      </p>
+      <p class="section-description">70+ services (Slack, Telegram, Pushover, Gotify, ntfy, email…) through <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">Apprise</a> URLs.</p>
 
       <label class="checkbox-option enable-checkbox">
         <input type="checkbox" v-model="localAppriseEnabled" />
         <div class="checkbox-content">
-          <span class="checkbox-label-text">Enable Apprise notifications</span>
-          <span class="checkbox-description">
-            Send poster generation notifications to any Apprise-supported service
-          </span>
+          <span class="checkbox-label-text">Send notifications through Apprise</span>
         </div>
       </label>
 
@@ -557,7 +545,7 @@ const testWebhook = async () => {
               <button type="button" class="link-btn" @click="deselectAllAppriseLibraries">Deselect All</button>
             </div>
           </div>
-          <span class="help-text">Choose which library groups send Apprise notifications (each covers its Plex, Jellyfin and Emby libraries). None picked = all.</span>
+          <span class="help-text">None ticked: all.</span>
 
           <div v-if="allLibraries.length > 0" class="libraries-grid">
             <label
@@ -581,7 +569,7 @@ const testWebhook = async () => {
         <!-- Notification types -->
         <div class="subsection">
           <span class="label-text">Notification types</span>
-          <span class="help-text">Choose which events should send Apprise notifications</span>
+          
 
           <div class="notification-types">
             <label class="type-checkbox">
@@ -652,7 +640,7 @@ const testWebhook = async () => {
       </div>
     </div>
 
-    <div class="section">
+    <div class="actions">
       <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
         {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
       </button>

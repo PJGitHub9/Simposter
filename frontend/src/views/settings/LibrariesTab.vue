@@ -659,10 +659,7 @@ watch(
         <input type="checkbox" v-model="localKometaCompatibility" />
         <span>Kometa compatibility</span> <span class="plex-only-tag">Plex only</span>
       </label>
-      <p class="section-description">
-        Always removes the "Overlay" label (the one Kometa adds) when a poster is sent to Plex, for every library.
-        The other labels to remove are set per library group: click Edit on a group below.
-      </p>
+      <p class="section-description">Removes Kometa's "Overlay" label when a poster is sent to Plex. Other labels to remove: Edit on a group below.</p>
     </div>
 
     <div v-if="plexConfigured" class="scan-all-row">
@@ -677,12 +674,11 @@ watch(
         @click="emit('scan-library', undefined, true)"
         :disabled="scanCooldown"
         class="secondary-small"
-        title="A normal scan skips any item whose poster/logo/backdrop/square art is already cached, for speed. Use this instead after changing posters directly in Plex, to force everything to re-download."
+        title="Scans skip art that's already cached. Use this after changing posters directly in Plex, to download everything again."
       >
-        {{ scanCooldown ? 'Scanning...' : '🔄 Force Refresh All Art' }}
+        {{ scanCooldown ? 'Scanning...' : 'Scan and re-download all art' }}
       </button>
     </div>
-    <p v-if="plexConfigured" class="help-text">Scans now skip art that's already cached, for speed — "Force Refresh All Art" re-downloads everything from Plex, same as scans always used to.</p>
 
     <!-- Libraries Grid -- two main groups, Movies and TV Shows. Each one lists
          Library Groups: a group can contain any combination of Plex/Jellyfin/
@@ -789,12 +785,12 @@ watch(
       </p>
     </div>
     <div v-else :class="['section', { 'section-unsaved': schedulerChanged }]">
-      <h3>Scheduled Scans</h3>
+      <h3>Scheduled scans</h3>
 
       <div class="scheduler-header">
         <label class="checkbox-label">
           <input type="checkbox" v-model="localSchedulerEnabled" />
-          <span>Enable scheduled scanning</span>
+          <span>Scan on a schedule</span>
         </label>
 
         <div v-if="localSchedulerEnabled" class="cron-input-inline">
@@ -806,7 +802,7 @@ watch(
               placeholder="0 2 * * *"
             />
             <span class="help-text">
-              Example: "0 2 * * *" = Daily at 2 AM
+              "0 2 * * *" is daily at 2 AM.
             </span>
           </label>
         </div>
@@ -816,7 +812,7 @@ watch(
         <div class="library-selection">
           <span class="label-text">Libraries to Scan</span>
           <span class="help-text">
-            Leave all unchecked to scan every library on every server. Tick groups to scan only those — each group is scanned on every server it includes.
+            None ticked: every library. A group is scanned on every server in it.
           </span>
 
           <div class="library-checkboxes-horizontal">

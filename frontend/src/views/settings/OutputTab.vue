@@ -288,9 +288,9 @@ function insertVar(key: FieldKey, token: string) {
 
     <!-- Image Quality -->
     <div class="section" :class="{ 'unsaved-changes': imageQualityChanged }">
-      <h3>Image Quality</h3>
+      <h3>Image quality</h3>
       <p class="section-description">
-        Applies to the Preview and Save to Disk. Sending to a media server always uses the best quality that fits.
+        For Preview and Save to Disk. Sends always use the best quality that fits.
         <span
           class="info-dot"
           title="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality."
@@ -403,7 +403,7 @@ function insertVar(key: FieldKey, token: string) {
           <span>Also save a copy when sending to a media server</span>
         </label>
         <span class="help-text checkbox-help">
-          Writes the sent poster here too, so tools like Kometa can use it. Off: sent posters stay in Simposter's own cache (still resendable).
+          For tools like Kometa. Off: sent posters stay in Simposter's cache (still resendable).
         </span>
 
         <label class="checkbox-label">
@@ -652,8 +652,8 @@ button:disabled {
 
 .layout-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
 }
 
 .layout-card {
@@ -722,7 +722,8 @@ button:disabled {
 }
 
 .structure-field {
-  margin-top: 16px;
+  margin-top: 12px;
+  max-width: 360px;
 }
 
 .custom-fields {

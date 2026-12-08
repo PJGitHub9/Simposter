@@ -240,7 +240,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 | Tab | Use it to |
 |-----|-----------|
 | **General** | Theme, posters per page, timezone, library display. |
-| **Sources** | TMDb/TVDB/Fanart.tv keys and the MediUX switch. **Use MediUX poster sets** adds MediUX as a source (no account or key needed); its place in the order is set in **Advanced → API Priority Order**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under it, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until template is met* on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. Then where audience/critic ratings come from; MDBList, WeTrakr, SIMKL, Floppy and Maintainerr; and the **Poster API** switch. |
+| **Sources** | TMDb/TVDB/Fanart.tv keys and the MediUX switch. **Use MediUX poster sets** adds MediUX as a source (no account or key needed); its place in the order is set in **Advanced → API Source Priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under it, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until the preset can be met* (Automation) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. Then where audience/critic ratings come from; MDBList, WeTrakr, SIMKL, Floppy and Maintainerr; and the **Poster API** switch. |
 | **Libraries** | Library groups: which libraries belong together, auto-generate preset, merge items, poster mode rules, labels to remove |
 | **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr |
 | **Output** | Where saved posters go and how they're named, image format and quality |
@@ -303,7 +303,7 @@ Start with a few titles to check the result. Posters that couldn't get the artwo
 ### Get posters automatically for new movies and episodes
 
 1. In **Settings → Libraries**, click **Edit** on a group and turn on **automatic poster generation** with a preset. Scans now make posters for new titles.
-2. For posters the moment a file is imported, connect Radarr/Sonarr: the setup wizard can create the webhook for you, or copy the URL from **Settings → Automation → Webhook URL Generator**. See [Webhooks](WEBHOOKS.md).
+2. For posters the moment a file is imported, connect Radarr/Sonarr: the setup wizard can create the webhook for you, or copy the URL from **Settings → Automation → Make a webhook URL**. See [Webhooks](WEBHOOKS.md).
 
 ### Add a 4K or rating badge
 
