@@ -1856,37 +1856,41 @@ onMounted(async () => {
 
 /* Tab bar */
 .tab-bar {
-  display: flex;
-  gap: 4px;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--border);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .tab-btn {
-  padding: 10px 20px;
-  border: none;
-  border-bottom: 2px solid transparent;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: var(--muted);
-  font-size: 14px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: -1px;
+  transition: background-color 0.12s, color 0.12s;
 }
 
 .tab-btn:hover {
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
 }
 
 .tab-btn.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  background: rgba(61, 214, 183, 0.05);
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .retry-count-badge {

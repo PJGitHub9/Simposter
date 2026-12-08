@@ -1595,7 +1595,6 @@ onMounted(() => {
         </div>
         <div class="header-status">
           <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
-          <span class="version-chip">{{ APP_VERSION }}</span>
           <span v-if="saved" :class="['save-status', saved.startsWith('Error') ? 'error' : 'success']">
             {{ saved }}
           </span>
@@ -1603,29 +1602,17 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Tab Navigation -->
-    <div class="tabs-container">
+    <!-- Section list (left on desktop, a scrolling row on phones) -->
+    <div class="settings-body">
+    <nav class="tabs-container" aria-label="Settings sections">
       <div class="tabs">
+        <span class="tab-group">Setup</span>
         <button
           :class="['tab', { active: activeTab === 'general' }]"
           @click="activeTab = 'general'"
         >
           General
         </button>
-        <button
-          :class="['tab', { active: activeTab === 'ratings' }]"
-          @click="activeTab = 'ratings'"
-        >
-          Ratings &amp; Lists
-        </button>
-        <button
-          v-if="!serverless"
-          :class="['tab', { active: activeTab === 'libraries' }]"
-          @click="activeTab = 'libraries'"
-        >
-          Libraries
-        </button>
-        <!-- Integrations tab removed -->
         <button
           :class="['tab', { active: activeTab === 'media-servers' }]"
           @click="activeTab = 'media-servers'"
@@ -1634,16 +1621,24 @@ onMounted(() => {
         </button>
         <button
           v-if="!serverless"
+          :class="['tab', { active: activeTab === 'libraries' }]"
+          @click="activeTab = 'libraries'"
+        >
+          Libraries
+        </button>
+        <button
+          :class="['tab', { active: activeTab === 'ratings' }]"
+          @click="activeTab = 'ratings'"
+        >
+          Ratings &amp; Lists
+        </button>
+        <span class="tab-group">Posters</span>
+        <button
+          v-if="!serverless"
           :class="['tab', { active: activeTab === 'output' }]"
           @click="activeTab = 'output'"
         >
           Output
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'performance' }]"
-          @click="activeTab = 'performance'"
-        >
-          Performance
         </button>
         <button
           v-if="!serverless"
@@ -1658,6 +1653,13 @@ onMounted(() => {
         >
           Notifications
         </button>
+        <span class="tab-group">System</span>
+        <button
+          :class="['tab', { active: activeTab === 'performance' }]"
+          @click="activeTab = 'performance'"
+        >
+          Performance
+        </button>
         <button
           :class="['tab', { active: activeTab === 'advanced' }]"
           @click="activeTab = 'advanced'"
@@ -1671,7 +1673,7 @@ onMounted(() => {
           Cleanup
         </button>
       </div>
-    </div>
+    </nav>
 
     <!-- Tab Content -->
     <div class="tab-content-wrapper">
@@ -1958,6 +1960,7 @@ onMounted(() => {
         @save="saveSettings"
       />
     </div>
+    </div>
   </div>
 </template>
 
@@ -2044,40 +2047,79 @@ onMounted(() => {
   color: #ff6b6b;
 }
 
+.settings-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: start;
+  flex: 1;
+}
+
 .tabs-container {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 0 24px;
+  position: sticky;
+  top: 0;
+  padding: 16px 12px 16px 0;
+  border-right: 1px solid var(--border);
+  align-self: stretch;
 }
 
 .tabs {
   display: flex;
-  gap: 4px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 1px;
 }
 
+.tab-group {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  padding: 14px 12px 6px;
+}
+
+.tab-group:first-child { padding-top: 0; }
+
 .tab {
-  padding: 12px 20px;
+  position: relative;
+  padding: 7px 12px;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--text-muted);
+  border-radius: 6px;
+  color: var(--text-secondary);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
+  text-align: left;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+  transition: background-color 0.12s, color 0.12s;
   white-space: nowrap;
 }
 
 .tab:hover {
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
 }
 
 .tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  background: rgba(61, 214, 183, 0.05);
+  color: var(--text-primary);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .settings-body { grid-template-columns: minmax(0, 1fr); }
+  .tabs-container { position: static; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 16px; }
+  .tabs { flex-direction: row; overflow-x: auto; gap: 4px; }
+  .tab-group { display: none; }
+  .tab { padding: 10px 12px; border-radius: 0; }
+  .tab.active { background: transparent; }
+  .tab.active::before { left: 12px; right: 12px; top: auto; bottom: 0; width: auto; height: 2px; }
 }
 
 .tab-content-wrapper {

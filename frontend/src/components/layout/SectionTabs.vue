@@ -38,36 +38,45 @@ defineProps<{ title: string; tabs: SectionTab[] }>()
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 14px 20px 0;
-  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  padding: 16px 24px 4px;
 }
 .section-title {
   font-weight: 600;
   font-size: 0.95rem;
-  color: var(--text-secondary, #9aa4b2);
-  padding-bottom: 10px;
+  color: var(--text-primary);
 }
 .tab-row {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-width: 0;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
 }
 .section-tab {
-  padding: 8px 14px 10px;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary, #9aa4b2);
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
-  font-size: 0.9rem;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
 }
 .section-tab:hover {
-  color: var(--text-primary, #e6e9ef);
+  color: var(--text-primary);
 }
 .section-tab.active {
-  color: var(--accent, #3dd6b7);
-  border-bottom-color: var(--accent, #3dd6b7);
+  background: var(--surface-soft);
+  color: var(--text-primary);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 @media (max-width: 600px) {
   .section-tabs { padding: 10px 12px 0; gap: 6px; }

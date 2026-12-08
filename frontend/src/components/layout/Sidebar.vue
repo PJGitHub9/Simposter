@@ -63,6 +63,16 @@ const ICONS: Record<string, string> = {
   '\u{1F4DD}': 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', // logs (file)
   '\u{1F50C}': 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3', // poster api (plug)
 }
+// Group headings: libraries (entries with a submenu) first, then the rest.
+const headingBefore = (idx: number): string => {
+  const isLib = (t?: MenuItem) => !!t?.submenu?.length
+  const t = props.tabs[idx]
+  const prev = idx > 0 ? props.tabs[idx - 1] : undefined
+  if (isLib(t) && (idx === 0 || !isLib(prev))) return 'Libraries'
+  if (!isLib(t) && (idx === 0 || isLib(prev))) return 'Workspace'
+  return ''
+}
+
 const iconPath = (label: string): string | null => {
   const e = getIcon(label).replace('\uFE0F', '')
   return ICONS[e] || null
@@ -119,7 +129,8 @@ const iconPath = (label: string): string | null => {
     </div>
 
     <nav>
-      <div v-for="tab in tabs" :key="tab.key" class="nav-item">
+      <div v-for="(tab, idx) in tabs" :key="tab.key" class="nav-item">
+        <span v-if="!collapsed && headingBefore(idx)" class="nav-heading">{{ headingBefore(idx) }}</span>
         <!-- Collapsed: icon button with tooltip -->
         <button
           v-if="collapsed"
@@ -265,10 +276,34 @@ nav {
 
 .nav-svg { flex-shrink: 0; opacity: 0.8; }
 
-.nav-btn.active {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-primary);
+.nav-heading {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  padding: 16px 10px 6px;
 }
+
+.nav-item:first-child .nav-heading { padding-top: 4px; }
+
+.nav-btn { position: relative; }
+
+.nav-btn.active {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.nav-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.sidebar.collapsed .nav-btn.active::before { left: -6px; }
 
 .nav-btn.active .nav-svg { color: var(--accent); opacity: 1; }
 
@@ -308,9 +343,21 @@ nav {
   text-align: left;
 }
 
+.submenu-btn { position: relative; }
+
 .submenu-btn.active {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
+  font-weight: 600;
+}
+
+.submenu-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--text-primary);
 }
 
 .submenu-btn:hover:not(.active) {

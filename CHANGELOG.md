@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.05 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): tabs and menus redone, following the navigation and dark-mode guidance in github.com/owl-listener/designer-skills (the user's pick).
+
+### Improvements
+- **Settings**: the 10 tabs that ran off the screen are now a section list on the left, grouped under Setup, Posters and System, with a marker bar on the current one. Phones keep a scrolling row. Order within the list changed to match the groups; every section is the same.
+- **Sidebar**: entries grouped under Libraries and Workspace; the current page has a marker bar and bold text (not colour alone); submenu current item marked with a line.
+- **Tab rows** (Artwork and Tools pages, History, Logs): segmented controls instead of teal underlined tabs.
+- Dark theme text is off-white rather than near-white; dropdown text follows the theme.
+
 ## v1.9.04 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): a quieter look, after the user asked for a UI that looks less AI-made (rules from github.com/nutlope/hallmark). No change to rendered posters. Notes: `ai_repo/simposter/v2-notes/ui-revamp.md`.
