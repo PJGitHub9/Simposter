@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.9.0 (2026-12-08)
+
+`simposter-v2` branch, Phase 1 (cloud agent). Following MediUX sets. Plan: `ai_repo/simposter/plans/2026-12-07-simposter-v2-phase1-following.md`; notes: `ai_repo/simposter/v2-notes/phase1.md`.
+
+### New Features
+- **Following MediUX sets** (new `backend/mediux_follow.py`, table `mediux_follows`, one row per library group, title and piece; status `following`/`dropped`/`gone`). `import_set()` sends a set's poster (and season posters), logo, backdrop, square art (Plex only) and thumb (Jellyfin/Emby only) to every copy of the title in the group, then follows each piece that went out. As-is sets poster mode Leave alone; with overlays sets Overlay only and stores the MediUX image as the clean copy. History source `mediux_follow` (`custom_posters._upload_as_is()` gained `source`).
+- **Daily follow check** at 04:30 and a full one on Sundays at 05:00 (`scheduler.schedule_mediux_follow()`, only while something is followed). The daily check reads MediUX's changed-sets feed (`/feeds/media-sets/{date}`, `mediux_client.changed_set_ids()`) from the last day read (at most 14 days) and re-reads only followed sets in it; a missing or truncated day falls back to every followed set. A changed image is downloaded and sent like the import; a new season poster in a followed show set is imported and followed; a piece the creator removed is marked `gone` and nothing is sent. MediUX being down skips the run without dropping anything (`fetch_sets_now()` returns None on failure, unlike `get_*_sets()`' `[]`).
+- **Manual changes stop following, per piece**: `record_poster_history()` gained `piece` and calls `mediux_follow.on_history()`; sources `manual`, `batch`, `poster_import` stop following that piece (a season send only that season). The editors' logo/backdrop/square art/thumb sends and Batch Edit's Plex logo upload call `on_manual_send()`. Automatic sources never change following.
+- **Followed posters skip automatic template renders**: `poster_mode.gate()` treats a followed title as Leave alone (Overlay only when followed with overlays), unless `allow_followed=True`.
+- **API** `/api/mediux-follow/item|import|drop|check` (rate limit 300/min). Editors: "Following <creator>'s set · Stop" under the current poster; in the movie editor, "Use this set and follow it" for a picked MediUX poster.
+- **Notifications**: one Discord/Apprise summary per check that updated or lost something, with its own "MediUX following" toggles in Settings → Notifications (`discordNotifyMediuxFollow`/`appriseNotifyMediuxFollow`, default on).
+
+### Improvements
+- MediUX set entries carry `image_id`; cached sets without it are read again.
+
 ## v1.8.111 (2026-12-07)
 
 ### New Features

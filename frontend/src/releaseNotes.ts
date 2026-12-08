@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.0',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Follow a MediUX set. In the movie editor, pick a MediUX poster and press \"Use this set and follow it\": the creator's poster, logo and backdrop go to every server the movie is on, and when the creator updates them, Simposter sends the new version for you (checked every night, and fully once a week).",
+          "If you change a followed poster, logo or backdrop yourself, only that piece stops following; the rest keep following. The editor shows \"Following <creator>'s set\" with a Stop button.",
+          "If the creator removes a piece, you keep the last one; nothing blank is ever sent. If MediUX is down, the check waits for the next night.",
+          "Settings → Notifications has a new \"MediUX following\" switch for Discord and Apprise: one message when followed art was updated.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.111',
     date: '2026-12-07',
     sections: [

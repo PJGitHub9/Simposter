@@ -299,6 +299,20 @@ Either:
 - send to both: link the libraries in one group (Settings → Libraries) and tick both servers when you send, or
 - copy one to the other: **Tools → Media Mirror**, source Plex, target Jellyfin, then **Run Now** or a schedule.
 
+### Following MediUX sets
+
+A MediUX creator's set can stay up to date by itself. In the movie editor, pick a MediUX poster (switch MediUX on in Settings → Ratings & Lists first) and press **Use this set and follow it** under the current poster. Simposter sends the set's poster, logo and backdrop to every server the movie is on, then follows them: when the creator changes one, the new version is sent for you.
+
+- **When it checks**: every night at 4:30 it looks at the sets MediUX says changed that day; every Sunday at 5:00 it reads every set you follow. Nothing is checked while you follow nothing.
+- **Your changes win**: send a poster, logo or backdrop yourself (editor, Batch Edit, Poster Import, the Logos or Backdrops pages) and only that piece stops following. For a show, a season you replace stops following on its own.
+- **Stop following**: the editor shows *Following <creator>'s set · Stop*. Stop ends following for the poster (and its seasons); the logo and backdrop keep following.
+- **If the creator removes a piece**, you keep the last one. If MediUX is down, the check waits until the next night; nothing stops following because of it.
+- **Poster mode**: a followed poster counts as Leave alone for automatic renders (webhooks, auto-generate, retries), so they never replace it.
+- **Which servers get what**: square art goes to Plex only, thumb art to Jellyfin and Emby only, and Silo takes the poster, logo and backdrop.
+- **Notifications**: one message per check that sent something, switched with *MediUX following* in Settings → Notifications.
+
+TV shows, boxsets and a title window with every piece on one screen come in later v2 releases.
+
 ### Let another app own the poster
 
 If Aura or another tool picks your posters, set those titles to **Overlay only** (Simposter just adds your overlays) or **Leave alone** (Simposter doesn't touch them). Set it per title in the editor or Batch Edit, or with rules on the library group: a Plex label or a Radarr/Sonarr tag. See [Posters from another app](OVERLAYS.md#posters-from-another-app).
