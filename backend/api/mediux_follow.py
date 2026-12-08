@@ -55,6 +55,40 @@ def api_item(server_id: str = "plex-1", library_id: str = "", media_type: str = 
     return {"pieces": mf.list_for_item(gid, media_type, key)}
 
 
+@router.get("/mediux-follow/title")
+def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie",
+              tmdb_id: Optional[int] = None, tvdb_id: Optional[int] = None):
+    """Everything the title window needs besides the images: follow rows,
+    the title's copies, and which servers can take each piece."""
+    if not library_id:
+        raise HTTPException(400, "library_id is required")
+    t = _Title(server_id=server_id, library_id=library_id, media_type=media_type, tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    gid, key = _key(t)
+    info = mf.title_targets(server_id, library_id, media_type, tmdb_id, tvdb_id)
+    return {"pieces": mf.list_for_item(gid, media_type, key), "copies": info["copies"],
+            "can_take": info["can_take"], "reasons": info["reasons"]}
+
+
+@router.get("/mediux-follow/sets")
+def api_sets(media_type: str = "movie", tmdb_id: int = 0):
+    """A title's MediUX sets, lean: what each set has, with thumbs."""
+    from .. import mediux_client
+    if media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    if not mediux_client.is_enabled() or not tmdb_id:
+        return {"enabled": mediux_client.is_enabled(), "sets": []}
+    fetch = mediux_client.get_show_sets if media_type == "tv" else mediux_client.get_movie_sets
+    out = []
+    for s in fetch(int(tmdb_id)) or []:
+        pieces = {p: {"thumb": (s.get(p) or {}).get("thumb") or (s.get(p) or {}).get("url"),
+                      "image_id": (s.get(p) or {}).get("image_id")}
+                  for p in mf.PIECES if s.get(p)}
+        out.append({"set_id": str(s.get("set_id")), "title": s.get("title") or "", "creator": s.get("creator") or "",
+                    "popularity": s.get("popularity") or 0, "pieces": pieces,
+                    "seasons": len(s.get("season_posters") or {})})
+    return {"enabled": True, "sets": out}
+
+
 @router.post("/mediux-follow/import")
 def api_import(req: ImportRequest):
     _key(req)

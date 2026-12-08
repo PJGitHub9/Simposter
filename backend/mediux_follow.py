@@ -195,6 +195,19 @@ def _copies(server_id: str, library_id: str, media_type: str, tmdb_id, tvdb_id):
                   "library_id": r["library_id"], "title": r["title"], "year": r["year"]} for r in rows]
 
 
+def title_targets(server_id: str, library_id: str, media_type: str, tmdb_id, tvdb_id) -> Dict[str, Any]:
+    """For the title window: the group id, every copy of the title (with its
+    server type), which servers can take each piece, and why not when none
+    can."""
+    gid, copies = _copies(server_id, library_id, media_type, tmdb_id, tvdb_id)
+    for c in copies:
+        c["type"] = _server_type(c["server_id"])
+    can_take = {p: [c["server_id"] for c in copies if c["type"] in _PIECE_SERVERS[p]] for p in PIECES}
+    reasons = {p: _ONLY_REASON.get(p, "No server here can take it")
+               for p in PIECES if copies and not can_take[p]}
+    return {"group_id": gid, "copies": copies, "can_take": can_take, "reasons": reasons}
+
+
 def _find_set(media_type: str, tmdb_id, set_id: str) -> Optional[Dict[str, Any]]:
     from . import mediux_client
     if not tmdb_id:
