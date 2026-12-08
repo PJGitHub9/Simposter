@@ -701,3 +701,54 @@ def schedule_check() -> bool:
     except Exception as e:
         logger.debug("[MEDIUX_FOLLOW] Could not schedule the check: %s", e)
         return False
+
+
+# --- Batch apply (Simposter v2 Phase 5b) -------------------------------------
+
+def pick_set(sets: List[Dict[str, Any]], creator: str = "", pieces: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
+    """The set to apply for one title: the named creator's (case-insensitive),
+    or with no creator the most popular set. With several sets by that
+    creator, the most popular one that has a ticked piece wins."""
+    want = (creator or "").strip().lower()
+    pool = [s for s in sets if not want or (s.get("creator") or "").lower() == want]
+    if pieces:
+        has = [s for s in pool if any(s.get(p) or (p == "poster" and s.get("season_posters")) for p in pieces)]
+        pool = has or pool
+    if not pool:
+        return None
+    return max(pool, key=lambda s: float(s.get("popularity") or 0))
+
+
+def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: List[Dict[str, Any]],
+                    pieces: List[str], creator: str = "", with_overlays: bool = False,
+                    progress=None) -> Dict[str, Any]:
+    """Apply a creator's set (or the most popular set) to each title and follow
+    it. `titles` items: {tmdb_id, tvdb_id?, title?}. Never raises; one result per title."""
+    from . import mediux_client
+    fetch = mediux_client.get_show_sets if media_type == "tv" else mediux_client.get_movie_sets
+    results: List[Dict[str, Any]] = []
+    for i, t in enumerate(titles):
+        name = t.get("title") or str(t.get("tmdb_id") or "")
+        tmdb = t.get("tmdb_id")
+        r: Dict[str, Any] = {"title": name, "tmdb_id": tmdb}
+        try:
+            if not tmdb:
+                r.update(status="skipped", detail="No TMDb id")
+            else:
+                s = pick_set(fetch(int(tmdb)) or [], creator, pieces)
+                if not s:
+                    r.update(status="skipped", detail=f"No set by {creator}" if creator else "No MediUX sets")
+                else:
+                    out = import_set(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
+                                     str(s.get("set_id")), pieces, with_overlays)
+                    r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
+                             sent=out.get("sent", []), detail="; ".join(out.get("errors") or []) or
+                             ", ".join(f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []))
+        except Exception as e:  # one title never stops the batch
+            r.update(status="error", detail=str(e))
+        results.append(r)
+        if progress:
+            progress(i + 1, len(titles), r)
+    return {"results": results,
+            "applied": sum(1 for r in results if r.get("sent")),
+            "skipped": sum(1 for r in results if not r.get("sent"))}

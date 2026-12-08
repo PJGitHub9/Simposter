@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.03 (2026-12-08)
+
+`simposter-v2` branch, Phase 5b (cloud agent): Batch Edit can apply MediUX sets. Notes: `ai_repo/simposter/v2-notes/phase5b.md`.
+
+### New Features
+- **Apply MediUX sets** in Movies and TV Batch Edit (`components/batch/MediuxBatchApply.vue`): under the Process button, pick pieces and optionally a creator (empty = each title's most popular set), optionally add your overlays to the poster, and apply to the selected titles. Runs in the background with per-title results. `POST/GET /api/mediux-follow/batch`, `mediux_follow.pick_set()` / `apply_to_titles()` (reuses `import_set`, so sends, History and following work as in the title window). Template rendering in Batch Edit is unchanged.
+
 ## v1.9.02 (2026-12-08)
 
 `simposter-v2` branch, Phase 4 (cloud agent): TV shows in the title window. Notes: `ai_repo/simposter/v2-notes/phase4.md`.

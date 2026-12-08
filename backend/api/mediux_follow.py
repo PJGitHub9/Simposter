@@ -7,7 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import custom_posters
+from .. import custom_posters, mediux_client
 from .. import mediux_follow as mf
 from ..config import logger
 
@@ -99,6 +99,69 @@ def api_import(req: ImportRequest):
         raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
     return mf.import_set(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
                          req.set_id, req.pieces, req.with_overlays)
+
+
+class BatchTitle(BaseModel):
+    tmdb_id: Optional[int] = None
+    tvdb_id: Optional[int] = None
+    title: str = ""
+
+
+class BatchRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    titles: List[BatchTitle]
+    pieces: List[str]
+    creator: str = ""
+    with_overlays: bool = False
+
+
+_batch_lock = threading.Lock()
+_batch_state: dict = {"running": False, "done": 0, "total": 0, "results": [], "summary": None}
+
+
+@router.post("/mediux-follow/batch")
+def api_batch(req: BatchRequest):
+    """Batch Edit: apply a creator's set (or the most popular set) to many
+    titles in the background. Poll GET /mediux-follow/batch."""
+    if req.media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    bad = [p for p in req.pieces if p not in mf.PIECES]
+    if bad or not req.pieces:
+        raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+    if not req.titles:
+        raise HTTPException(400, "No titles picked")
+    if not mediux_client.is_enabled():
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings")
+    if not _batch_lock.acquire(blocking=False):
+        raise HTTPException(409, "A batch is already running")
+    _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None)
+
+    def prog(done, total, r):
+        _batch_state["done"] = done
+        _batch_state["results"].append(r)
+
+    def _run():
+        try:
+            out = mf.apply_to_titles(req.server_id, req.library_id, req.media_type,
+                                     [t.model_dump() if hasattr(t, "model_dump") else t.dict() for t in req.titles],
+                                     req.pieces, req.creator, req.with_overlays, progress=prog)
+            _batch_state["summary"] = {"applied": out["applied"], "skipped": out["skipped"]}
+            mf.schedule_check()
+        except Exception as e:
+            logger.warning("[MEDIUX_FOLLOW] Batch failed: %s", e)
+            _batch_state["summary"] = {"error": str(e)}
+        finally:
+            _batch_state["running"] = False
+            _batch_lock.release()
+    threading.Thread(target=_run, daemon=True, name="mediux-follow-batch").start()
+    return {"started": True, "total": len(req.titles)}
+
+
+@router.get("/mediux-follow/batch")
+def api_batch_status():
+    return dict(_batch_state)
 
 
 @router.post("/mediux-follow/drop")

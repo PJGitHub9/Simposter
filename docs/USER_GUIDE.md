@@ -333,3 +333,6 @@ TV shows, boxsets and a title window with every piece on one screen come in late
 ### Let another app own the poster
 
 If Aura or another tool picks your posters, set those titles to **Overlay only** (Simposter just adds your overlays) or **Leave alone** (Simposter doesn't touch them). Set it per title in the editor or Batch Edit, or with rules on the library group: a Plex label or a Radarr/Sonarr tag. See [Posters from another app](OVERLAYS.md#posters-from-another-app).
+
+
+**In Batch Edit**: select titles, then under the Process button open **Apply MediUX sets instead**. Tick the pieces, type a creator's name (or leave it empty to use each title's most popular set), and press **Apply**. Each title gets that creator's set and follows it; titles with no matching set are listed as skipped.

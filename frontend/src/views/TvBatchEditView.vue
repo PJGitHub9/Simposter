@@ -6,6 +6,7 @@ import { compareTitles } from '@/services/sortTitle'
 import { useNotification } from '@/composables/useNotification'
 import { useTvShows } from '../composables/useTvShows'
 import { useSettingsStore } from '@/stores/settings'
+import MediuxBatchApply from '../components/batch/MediuxBatchApply.vue'
 import BatchRunSummary from '@/components/batch/BatchRunSummary.vue'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
 import PosterModeMenu from '@/components/PosterModeMenu.vue'
@@ -1609,6 +1610,7 @@ onMounted(async () => {
           <span v-if="!processing">Process {{ selectedShows.size }} TV Shows</span>
           <span v-else>Processing {{ currentIndex }} / {{ selectedShows.size }}...</span>
         </button>
+        <MediuxBatchApply :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="tv" />
       </div>
 
       <!-- Progress Bar -->

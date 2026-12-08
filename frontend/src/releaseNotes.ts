@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.03',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Batch Edit can apply MediUX sets: select titles, open Apply MediUX sets instead, pick the pieces and a creator (or leave it empty for each title's most popular set), and they're sent and followed.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.02',
     date: '2026-12-08',
     sections: [
