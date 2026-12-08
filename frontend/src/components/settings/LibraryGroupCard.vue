@@ -752,11 +752,11 @@ function removeGroup() {
   margin-bottom: 10px;
   min-height: 30px;
 }
-.group-heading { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.group-heading { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
 .group-heading-input {
   display: block;
   width: 100%;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary);
   padding: 6px 8px;
@@ -784,7 +784,7 @@ function removeGroup() {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   cursor: pointer;
 }
 .edit-toggle:hover { border-color: var(--accent); color: var(--accent); }
@@ -807,13 +807,13 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 .summary-chip.chip-broken { border-color: rgba(255, 107, 107, 0.5); }
 .summary-type {
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 0.68rem;
+  font-size: var(--fs-caption);
   font-weight: 700;
   background: rgba(255, 255, 255, 0.08);
 }
@@ -821,14 +821,14 @@ function removeGroup() {
 .summary-type.jellyfin { color: #aa5cc3; background: rgba(170, 92, 195, 0.14); }
 .summary-type.emby { color: #52b54b; background: rgba(82, 181, 75, 0.14); }
 .summary-type.silo { color: #4f8fd6; background: rgba(79, 143, 214, 0.14); }
-.summary-muted { color: var(--text-secondary); font-size: 0.85rem; }
+.summary-muted { color: var(--text-secondary); font-size: var(--fs-body); }
 .summary-text {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
   color: var(--text-secondary);
-  font-size: 0.83rem;
+  font-size: var(--fs-small);
 }
 .summary-warn { color: #ffb86b; }
 .labels-section {
@@ -848,7 +848,7 @@ function removeGroup() {
   border: none;
   padding: 0;
   color: var(--accent);
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   cursor: pointer;
 }
 .link-btn:disabled { opacity: 0.5; cursor: default; }
@@ -865,7 +865,7 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   min-width: 0;
 }
@@ -892,13 +892,13 @@ function removeGroup() {
   display: inline-block;
   padding: 6px 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-style: italic;
 }
 
 .repoint-hint {
   margin: 6px 0 0 0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   font-style: italic;
 }
@@ -912,7 +912,7 @@ function removeGroup() {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .linked-member-chip.chip-broken {
   border-color: rgba(240, 93, 123, 0.5);
@@ -920,7 +920,7 @@ function removeGroup() {
 }
 .chip-warning {
   color: #f05d7b;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -930,13 +930,13 @@ function removeGroup() {
   color: var(--text-secondary);
   cursor: pointer;
   padding: 0 2px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 .chip-remove:hover { color: #f05d7b; }
 
 .server-type-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
@@ -969,7 +969,7 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .merge-toggle-section {
@@ -997,7 +997,7 @@ function removeGroup() {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
   max-width: 360px;
 }
 
@@ -1008,8 +1008,8 @@ function removeGroup() {
 }
 .checkbox-label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .checkbox-label input[type="checkbox"] { width: auto; cursor: pointer; }
-.checkbox-label span { font-weight: 500; color: var(--text-primary); font-size: 13px; }
-.unsaved-dot { font-weight: 600 !important; color: #f0c040 !important; font-size: 11px !important; white-space: nowrap; }
+.checkbox-label span { font-weight: 500; color: var(--text-primary); font-size: var(--fs-small); }
+.unsaved-dot { font-weight: 600 !important; color: #f0c040 !important; font-size: var(--fs-caption) !important; white-space: nowrap; }
 .preset-selection { margin-top: 10px; margin-left: 24px; }
 .preset-selection select {
   padding: 6px 8px;
@@ -1017,15 +1017,15 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   width: 100%;
 }
-.label-text { display: block; font-weight: 500; color: var(--text-primary); font-size: 13px; margin-bottom: 4px; }
-.help-text { display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px; line-height: 1.3; }
+.label-text { display: block; font-weight: 500; color: var(--text-primary); font-size: var(--fs-small); margin-bottom: 4px; }
+.help-text { display: block; font-size: var(--fs-caption); color: var(--text-muted); margin-top: 4px; line-height: 1.3; }
 
 .plex-only-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 5px;
@@ -1036,7 +1036,7 @@ function removeGroup() {
 }
 
 .no-labels-hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   font-style: italic;
   margin: 0;
@@ -1056,7 +1056,7 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(61, 214, 183, 0.1);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
@@ -1069,7 +1069,7 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 0, 0, 0.1);
   color: #ff6b6b;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -1077,12 +1077,12 @@ function removeGroup() {
 
 .scan-error {
   margin: 8px 0 0 0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: #f05d7b;
 }
 
 .link-hint {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   margin: 0;
   padding: 0 12px 10px;
@@ -1098,7 +1098,7 @@ function removeGroup() {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 .group-status-row {
   display: flex;

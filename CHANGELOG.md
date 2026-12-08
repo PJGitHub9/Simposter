@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.08 (2026-12-08)
+
+`simposter-v2` branch (cloud agent): UI polish pass following the Impeccable design skill (product UI: consistency over decoration). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **One font everywhere**: buttons, inputs, selects and text areas now use the app font (they were falling back to the browser default, Arial on Windows). One sans stack (`--font-sans`, the system UI font) and one mono stack (`--font-mono`, which replaces seven different monospace stacks).
+- **Type scale**: about 40 different font sizes collapsed onto 8 tokens (`--fs-caption` 11px through `--fs-page` 24px) in every style block. Body text is 14px. Tiny 8 and 9px thumbnail badges are unchanged.
+- **Editor buttons**: one primary (filled with the theme accent: Send to Media Server, Preview, Pin to Poster API) and one secondary style (outline: Save to Disk, Send Logo Only, preset save buttons, More). The orange, purple and teal colours, coloured glows and hover lift are gone, and drawn icons replace the emoji. The same applies in the TV and collection editors and the Send to Media Server dialog.
+- **Title window**: each artwork tile has its name, tick box and status on one row; the thumbnail itself opens the editor and carries an **Edit** label that stays visible (no hover needed on touch screens). Section headings (Artwork, Season posters, Import from MediUX), "Stop following ticked" moved next to the Artwork heading, theme colours instead of fixed dark ones (it now follows the light theme), full screen on phones.
+- No change to rendered posters (Quirk #17): only the app's own CSS and markup changed.
+
 ## v1.9.07 (2026-12-08)
 
 `simposter-v2` branch, Phase 3 (cloud agent): MediUX boxsets. Plan: `ai_repo/simposter/plans/2026-12-08-simposter-v2-phase3-boxsets.md`; notes: `ai_repo/simposter/v2-notes/phase3.md`.

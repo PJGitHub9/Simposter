@@ -105,7 +105,7 @@ const { notifications, remove } = useNotification()
 }
 
 .notification-message {
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: #eef2ff;
   font-weight: 500;
 }

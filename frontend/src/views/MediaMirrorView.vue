@@ -897,7 +897,7 @@ onUnmounted(() => {
 
 .page-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: #eef2ff;
 }
@@ -909,12 +909,12 @@ onUnmounted(() => {
 }
 
 .save-msg {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--accent, #3dd6b7);
 }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
@@ -927,7 +927,7 @@ onUnmounted(() => {
 
 .state-msg.small {
   padding: 16px 20px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .state-msg.error-msg {
@@ -954,13 +954,13 @@ onUnmounted(() => {
 
 .section h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
 
 .section-description {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
@@ -969,7 +969,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #c9d1e0;
   cursor: pointer;
 }
@@ -987,14 +987,14 @@ onUnmounted(() => {
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   font-weight: 600;
 }
 
 .toolbar-select {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -1025,7 +1025,7 @@ onUnmounted(() => {
   flex: 1 1 200px;
   min-width: 0;
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -1039,7 +1039,7 @@ onUnmounted(() => {
 }
 
 .mapping-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #8b93a7);
   white-space: nowrap;
 }
@@ -1054,7 +1054,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #c9d1e0;
   cursor: pointer;
 }
@@ -1069,7 +1069,7 @@ onUnmounted(() => {
 }
 
 .no-labels-hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   font-style: italic;
 }
@@ -1100,12 +1100,12 @@ onUnmounted(() => {
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
 }
 
 .next-run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent, #3dd6b7);
 }
 
@@ -1117,7 +1117,7 @@ onUnmounted(() => {
 
 button.primary {
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   border-radius: 7px;
   border: none;
@@ -1138,7 +1138,7 @@ button.primary:disabled {
 
 button.secondary {
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.05);
@@ -1160,7 +1160,7 @@ button.secondary:disabled {
 
 button.secondary-small {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.05);
@@ -1181,7 +1181,7 @@ button.secondary-small:disabled {
 }
 
 .last-run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
 }
 
@@ -1206,13 +1206,13 @@ button.secondary-small:disabled {
 }
 
 .progress-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   white-space: nowrap;
 }
 
 .unmapped-warning {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: rgba(255, 180, 100, 0.9);
   background: rgba(255, 180, 100, 0.08);
   border: 1px solid rgba(255, 180, 100, 0.25);
@@ -1237,7 +1237,7 @@ button.secondary-small:disabled {
   border-bottom: 2px solid transparent;
   color: #a8b3cf;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   margin-bottom: -1px;
@@ -1255,7 +1255,7 @@ button.secondary-small:disabled {
 
 .tab-count {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   padding: 1px 7px;
   border-radius: 10px;
@@ -1274,7 +1274,7 @@ button.secondary-small:disabled {
 
 .page-btn {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -1292,7 +1292,7 @@ button.secondary-small:disabled {
 }
 
 .page-indicator {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   padding: 0 6px;
 }
@@ -1302,14 +1302,14 @@ button.secondary-small:disabled {
 }
 
 .force-toggle {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
 }
 
 .mapping-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .mapping-table th,
@@ -1324,12 +1324,12 @@ button.secondary-small:disabled {
 .mapping-table th {
   color: #a8b3cf;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .mapping-year {
   color: #6b7a99;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .mapped-ok {
@@ -1348,7 +1348,7 @@ button.secondary-small:disabled {
 }
 
 .send-result-inline {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
 }
 

@@ -856,7 +856,7 @@ const timezones = computed(() => {
 }
 
 .connect-code strong {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 1.1em;
   letter-spacing: 1px;
 }
@@ -876,7 +876,7 @@ const timezones = computed(() => {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.08);
@@ -921,14 +921,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -949,11 +949,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -995,7 +995,7 @@ label {
 }
 
 .api-test-result {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 6px 12px;
   border-radius: 6px;
   font-weight: 500;
@@ -1028,7 +1028,7 @@ input[type="password"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="text"]:focus,
@@ -1063,7 +1063,7 @@ input[type="password"]:focus {
 .section-description {
   margin: -8px 0 16px 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 select,
@@ -1078,7 +1078,7 @@ select {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="range"] {
@@ -1109,7 +1109,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -1175,11 +1175,11 @@ button:disabled {
 .checkbox-label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .checkbox-description {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -1245,7 +1245,7 @@ button:disabled {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
   margin-bottom: 0;
 }

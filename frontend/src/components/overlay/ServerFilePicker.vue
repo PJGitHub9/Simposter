@@ -123,23 +123,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .fp-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 16px; }
 .fp { width: min(640px, 100%); max-height: min(80vh, 720px); display: flex; flex-direction: column; gap: 0.55rem; padding: 1rem; background: var(--surface, #161b26); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; color: var(--text-primary, #fff); }
 .fp-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.fp-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: 1rem; }
-.fp-help { margin: 0; font-size: 0.75rem; color: var(--text-secondary, #888); }
+.fp-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-lead); }
+.fp-help { margin: 0; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .fp-roots { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.fp-root { padding: 0.2rem 0.55rem; font-size: 0.72rem; font-family: ui-monospace, monospace; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.03); color: var(--text-primary, #ddd); cursor: pointer; }
+.fp-root { padding: 0.2rem 0.55rem; font-size: var(--fs-caption); font-family: var(--font-mono); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.03); color: var(--text-primary, #ddd); cursor: pointer; }
 .fp-root.active { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .fp-path { display: flex; gap: 0.35rem; }
-.fp-path input, .fp-filter { flex: 1; min-width: 0; padding: 0.35rem 0.45rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.78rem; font-family: ui-monospace, monospace; }
+.fp-path input, .fp-filter { flex: 1; min-width: 0; padding: 0.35rem 0.45rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-meta); font-family: var(--font-mono); }
 .fp-filter { font-family: inherit; }
-.fp-up, .fp-go { padding: 0.3rem 0.65rem; background: rgba(61, 214, 183, 0.1); border: 1px solid rgba(61, 214, 183, 0.35); border-radius: 6px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 0.8rem; }
+.fp-up, .fp-go { padding: 0.3rem 0.65rem; background: rgba(61, 214, 183, 0.1); border: 1px solid rgba(61, 214, 183, 0.35); border-radius: 6px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-small); }
 .fp-up:disabled, .fp-go:disabled { opacity: 0.5; cursor: default; }
-.fp-err { margin: 0; color: #f87171; font-size: 0.78rem; }
+.fp-err { margin: 0; color: #f87171; font-size: var(--fs-meta); }
 .fp-list { flex: 1; min-height: 160px; overflow-y: auto; border: 1px solid var(--border, #2a2f3e); border-radius: 8px; padding: 0.25rem; }
-.fp-row { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.35rem 0.5rem; background: none; border: none; border-radius: 5px; color: var(--text-primary, #ddd); cursor: pointer; text-align: left; font-size: 0.8rem; }
+.fp-row { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.35rem 0.5rem; background: none; border: none; border-radius: 5px; color: var(--text-primary, #ddd); cursor: pointer; text-align: left; font-size: var(--fs-small); }
 .fp-row:hover { background: rgba(255, 255, 255, 0.05); }
 .fp-row.file .fp-name { color: var(--accent, #3dd6b7); }
 .fp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fp-meta { font-size: 0.7rem; color: var(--text-secondary, #888); white-space: nowrap; }
-.fp-empty { margin: 0.5rem; font-size: 0.78rem; color: var(--text-secondary, #888); }
+.fp-meta { font-size: var(--fs-caption); color: var(--text-secondary, #888); white-space: nowrap; }
+.fp-empty { margin: 0.5rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 @media (max-width: 520px) { .fp-meta { display: none; } }
 </style>

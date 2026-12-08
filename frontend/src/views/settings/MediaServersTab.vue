@@ -710,7 +710,7 @@ function removePrimaryPlex() {
 }
 .area-head .hint { margin-bottom: 0; }
 h3.area-title {
-  font-size: 0.78rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   color: var(--text-secondary);
   margin: 0 0 4px;
@@ -719,7 +719,7 @@ h3.area-title {
   gap: 8px;
 }
 .optional-tag {
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   letter-spacing: 0.04em;
   text-transform: none;
   font-weight: 600;
@@ -736,25 +736,25 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .reentry-hint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #f5a524;
 }
 
 .hint {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin-bottom: 16px;
 }
 
@@ -766,7 +766,7 @@ h3 {
 
 .poster-api-text {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin: 0 0 12px;
   line-height: 1.5;
 }
@@ -779,7 +779,7 @@ h3 {
 .poster-api-link {
   margin-left: 16px;
   color: var(--accent, #3dd6b7);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .section {
@@ -800,7 +800,7 @@ h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .server-list {
@@ -841,7 +841,7 @@ h3 {
 }
 
 .server-type-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
@@ -859,7 +859,7 @@ h3 {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.08);
@@ -871,7 +871,7 @@ h3 {
 }
 
 .primary-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
@@ -892,7 +892,7 @@ h3 {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .enabled-toggle {
@@ -900,12 +900,12 @@ h3 {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
 .test-result-inline {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -915,7 +915,7 @@ h3 {
 
 .scan-hint {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   margin: 4px 0 0 0;
 }
 
@@ -945,7 +945,7 @@ h3 {
   background: none;
   border: none;
   padding: 2px 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #f05d7b;
   cursor: pointer;
@@ -972,7 +972,7 @@ h3 {
    time. */
 button.secondary-small {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
   border: 1px solid var(--border);
@@ -1007,7 +1007,7 @@ button.secondary-small:hover:not(:disabled) {
 
 .add-server-title {
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .icon-btn {
@@ -1051,7 +1051,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;

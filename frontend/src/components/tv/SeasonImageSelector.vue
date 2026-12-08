@@ -228,14 +228,14 @@ async function uploadImage() {
 
 .selector-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   font-weight: 600;
   color: #f5f7fa;
 }
 
 .selector-header .muted {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #8892b0;
 }
 
@@ -245,7 +245,7 @@ async function uploadImage() {
   border-radius: 8px;
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -270,7 +270,7 @@ async function uploadImage() {
   justify-content: center;
   min-height: 300px;
   color: #8892b0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   flex-direction: column;
   gap: 12px;
 }
@@ -327,7 +327,7 @@ async function uploadImage() {
 .source-badge,
 .rating-badge {
   position: absolute;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #fff;
   padding: 4px 6px;

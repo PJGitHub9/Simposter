@@ -1998,7 +1998,7 @@ onMounted(() => {
 .header-subtitle {
   margin: 4px 0 0 0;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .header-status {
@@ -2013,7 +2013,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 193, 7, 0.3);
   border-radius: 6px;
   color: #ffb000;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
 }
 
@@ -2023,15 +2023,15 @@ onMounted(() => {
   border: 1px solid rgba(61, 214, 183, 0.3);
   border-radius: 6px;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .save-status {
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
 }
 
@@ -2069,7 +2069,7 @@ onMounted(() => {
 }
 
 .tab-group {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-tertiary);
   padding: 14px 12px 6px;
 }
@@ -2083,7 +2083,7 @@ onMounted(() => {
   border: none;
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 400;
   text-align: left;
   cursor: pointer;
@@ -2141,7 +2141,7 @@ onMounted(() => {
   }
 
   .settings-title-row h2 {
-    font-size: 24px;
+    font-size: var(--fs-page);
   }
 
   .header-status {
@@ -2160,7 +2160,7 @@ onMounted(() => {
 
   .tab {
     padding: 10px 14px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -2170,11 +2170,11 @@ onMounted(() => {
   }
 
   .settings-title-row h2 {
-    font-size: 20px;
+    font-size: var(--fs-heading);
   }
 
   .header-subtitle {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .header-status {
@@ -2185,7 +2185,7 @@ onMounted(() => {
   .version-chip,
   .save-status {
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .tabs-container {
@@ -2198,7 +2198,7 @@ onMounted(() => {
 
   .tab {
     padding: 10px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 

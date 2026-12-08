@@ -437,14 +437,14 @@ watch(defaultLibraryId, (val, oldVal) => {
 }
 
 .toolbar-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   white-space: nowrap;
 }
 
 .search-input {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -464,7 +464,7 @@ watch(defaultLibraryId, (val, oldVal) => {
 
 .toolbar-select {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -489,7 +489,7 @@ watch(defaultLibraryId, (val, oldVal) => {
   padding: 7px 14px;
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -507,7 +507,7 @@ watch(defaultLibraryId, (val, oldVal) => {
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -575,13 +575,13 @@ watch(defaultLibraryId, (val, oldVal) => {
 
 .creator-item .desc {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   margin-top: 2px;
 }
 
 .creator-item .pill {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 6px 10px;
   border-radius: 999px;
   background: rgba(61, 214, 183, 0.18);
@@ -594,7 +594,7 @@ watch(defaultLibraryId, (val, oldVal) => {
   border: none;
   color: var(--muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 4px 8px;
 }
 

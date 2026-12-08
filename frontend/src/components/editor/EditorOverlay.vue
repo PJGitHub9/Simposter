@@ -446,7 +446,7 @@ watch(
 }
 
 .title {
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
 }
 
@@ -506,7 +506,7 @@ watch(
 }
 
 .section h3 {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   margin-bottom: 12px;
   color: #a0a0a0;
@@ -519,7 +519,7 @@ watch(
   border: 1px solid #2a2d37;
   border-radius: 6px;
   padding: 8px 12px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
@@ -541,7 +541,7 @@ watch(
   border: 1px solid #2a2d37;
   border-radius: 6px;
   padding: 6px 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -586,7 +586,7 @@ watch(
 
 .section label {
   display: block;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #ccc;
   margin-bottom: 6px;
   margin-top: 12px;
@@ -633,7 +633,7 @@ watch(
   border: 1px solid #2a2d37;
   border-radius: 16px;
   padding: 6px 14px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -654,7 +654,7 @@ watch(
   width: 100%;
   padding: 10px 16px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   border: none;
@@ -691,6 +691,6 @@ watch(
   background: #dc2626;
   color: white;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 </style>

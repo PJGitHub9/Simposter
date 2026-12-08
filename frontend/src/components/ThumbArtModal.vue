@@ -606,7 +606,7 @@ onMounted(async () => {
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
   display: flex;
@@ -615,7 +615,7 @@ onMounted(async () => {
 }
 
 .modal-year {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #6b7a99;
   font-weight: 400;
 }
@@ -654,14 +654,14 @@ onMounted(async () => {
 }
 
 .control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #6b7a99;
 }
 
 .control select {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -703,7 +703,7 @@ onMounted(async () => {
 }
 
 .poster-shift-control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #6b7a99;
 }
@@ -727,7 +727,7 @@ onMounted(async () => {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -739,7 +739,7 @@ onMounted(async () => {
 
 .preview-loading, .preview-empty {
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: center;
   padding: 0 16px;
 }
@@ -752,7 +752,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   color: #eef2ff;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .picker-column {
@@ -764,7 +764,7 @@ onMounted(async () => {
 }
 
 .section-label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #6b7a99;
   margin-bottom: 8px;
@@ -788,7 +788,7 @@ onMounted(async () => {
 
 .mini-select {
   padding: 2px 6px;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   text-transform: none;
   letter-spacing: normal;
   font-weight: 500;
@@ -803,7 +803,7 @@ onMounted(async () => {
 .section-empty {
   grid-column: 1 / -1;
   color: #4a5568;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 0;
 }
 
@@ -831,7 +831,7 @@ onMounted(async () => {
   align-items: center;
   gap: 6px;
   color: rgba(255, 255, 255, 0.25);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   text-align: center;
   padding: 0 8px;
 }
@@ -897,16 +897,16 @@ onMounted(async () => {
 .logo-thumb:hover { border-color: rgba(61, 214, 183, 0.35); }
 .logo-thumb.active { border-color: var(--accent, #3dd6b7); }
 .logo-thumb img { max-height: 28px; max-width: 100px; object-fit: contain; display: block; }
-.logo-thumb.no-logo { font-size: 11px; color: #6b7a99; }
+.logo-thumb.no-logo { font-size: var(--fs-caption); color: #6b7a99; }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
   color: #a8b3cf;
@@ -938,7 +938,7 @@ onMounted(async () => {
   color: #a8b3cf;
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -955,7 +955,7 @@ onMounted(async () => {
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }

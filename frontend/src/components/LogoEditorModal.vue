@@ -338,7 +338,7 @@ onMounted(fetchAvailableLogos)
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
   display: flex;
@@ -347,7 +347,7 @@ onMounted(fetchAvailableLogos)
 }
 
 .modal-year {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #6b7a99;
   font-weight: 400;
 }
@@ -376,7 +376,7 @@ onMounted(fetchAvailableLogos)
 .section {}
 
 .section-label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #6b7a99;
   margin-bottom: 10px;
@@ -415,12 +415,12 @@ onMounted(fetchAvailableLogos)
   align-items: center;
   gap: 8px;
   color: rgba(255, 255, 255, 0.25);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .logo-loading {
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 8px 0;
 }
 
@@ -473,7 +473,7 @@ onMounted(fetchAvailableLogos)
 
 .section-empty {
   color: #4a5568;
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 4px 0;
 }
 
@@ -487,7 +487,7 @@ onMounted(fetchAvailableLogos)
   gap: 8px;
   cursor: pointer;
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   transition: border-color 0.15s, background 0.15s;
   text-align: center;
 }
@@ -514,7 +514,7 @@ onMounted(fetchAvailableLogos)
 }
 
 .upload-filename {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: #a8b3cf;
   word-break: break-all;
 }
@@ -525,7 +525,7 @@ onMounted(fetchAvailableLogos)
   color: rgba(255, 100, 100, 0.8);
   border-radius: 6px;
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -535,7 +535,7 @@ onMounted(fetchAvailableLogos)
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
 }
@@ -566,7 +566,7 @@ onMounted(fetchAvailableLogos)
   color: #a8b3cf;
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -583,7 +583,7 @@ onMounted(fetchAvailableLogos)
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }

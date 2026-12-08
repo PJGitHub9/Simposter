@@ -121,18 +121,18 @@ async function download() {
 .psm-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 16px; }
 .psm-modal { width: min(520px, 100%); background: var(--surface, #141824); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
 .psm-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--border, #2a2f3e); }
-.psm-head h3 { margin: 0; font-size: 1rem; color: var(--text-primary, #fff); }
-.psm-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: 1rem; }
+.psm-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
+.psm-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-lead); }
 .psm-x:hover { color: var(--text-primary, #fff); }
-.psm-body { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; color: var(--text-primary, #fff); font-size: 0.85rem; }
+.psm-body { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; color: var(--text-primary, #fff); font-size: var(--fs-body); }
 .psm-body p { margin: 0; line-height: 1.45; }
 .psm-check { display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; }
 .psm-check input { margin-top: 0.2rem; }
 .psm-check.disabled { opacity: 0.6; cursor: default; }
-.hint { color: var(--text-secondary, #888); font-size: 0.78rem; }
-.warn { color: #ffa502; font-size: 0.8rem; }
+.hint { color: var(--text-secondary, #888); font-size: var(--fs-meta); }
+.warn { color: #ffa502; font-size: var(--fs-small); }
 .psm-foot { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.25rem; }
-.btn { padding: 0.4rem 0.8rem; border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; font-size: 0.82rem; }
+.btn { padding: 0.4rem 0.8rem; border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); }
 .btn:hover:not(:disabled) { border-color: var(--accent, #3dd6b7); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }

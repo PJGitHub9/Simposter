@@ -117,12 +117,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 .picker-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   color: var(--text-primary, #eef2ff);
 }
 
 .picker-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #a8b3cf);
   margin-left: 6px;
 }
@@ -138,7 +138,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 .picker-empty {
   color: var(--muted, #a8b3cf);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .picker-grid {
@@ -202,7 +202,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
 .picker-badge {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.5px;
   padding: 2px 6px;
   border-radius: 6px;
@@ -211,7 +211,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
 .picker-size {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   color: var(--muted, #a8b3cf);
   margin-left: auto;
 }

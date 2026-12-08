@@ -1378,7 +1378,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   border: 1px solid rgba(255, 107, 107, 0.5);
   background: #2a1416;
   color: #ffd6d6;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 .settings-load-error button {
   padding: 4px 10px;
@@ -1453,7 +1453,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1472,7 +1472,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-scan-overlay .current {
   margin: 0 0 6px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dbe4ff;
 }
 
@@ -1499,7 +1499,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 }
 
 .global-scan-overlay .progress-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #dbe4ff;
   min-width: 80px;
   text-align: right;
@@ -1510,7 +1510,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   padding-left: 18px;
   max-height: 140px;
   overflow-y: auto;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 /* New unified operation overlay styles */
@@ -1550,7 +1550,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1564,7 +1564,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1575,28 +1575,28 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-operation-overlay .title {
   margin: 0 0 4px 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #fff;
 }
 
 .global-operation-overlay .current {
   margin: 0 0 2px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dbe4ff;
   font-weight: 500;
 }
 
 .global-operation-overlay .step {
   margin: 0 0 6px 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent, #3dd6b7);
   font-style: italic;
 }
 
 .global-operation-overlay .batch-status {
   margin: 0 0 6px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1641,7 +1641,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 }
 
 .global-operation-overlay .progress-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #dbe4ff;
   min-width: 80px;
   text-align: right;
@@ -1649,7 +1649,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-operation-overlay .error-text {
   margin: 6px 0 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #ff6b6b;
   font-weight: 500;
 }
@@ -1657,7 +1657,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 .stop-batch-btn {
   margin-top: 4px;
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #ff6b6b;
   background: rgba(255, 107, 107, 0.1);
@@ -1768,7 +1768,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     left: 12px;
     right: 12px;
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     gap: 8px;
     border-radius: 8px;
   }
@@ -1780,19 +1780,19 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   .global-operation-overlay .error-icon {
     width: 16px;
     height: 16px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .global-scan-overlay .title,
   .global-operation-overlay .title {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 2px;
   }
 
   .global-scan-overlay .current,
   .global-operation-overlay .current,
   .global-operation-overlay .step {
-    font-size: 11px;
+    font-size: var(--fs-caption);
     margin-bottom: 4px;
   }
 
@@ -1809,11 +1809,11 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   .global-scan-overlay .progress-text,
   .global-operation-overlay .progress-text {
     min-width: 50px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .global-operation-overlay .batch-status {
-    font-size: 11px;
+    font-size: var(--fs-caption);
     gap: 4px;
   }
 

@@ -63,7 +63,7 @@ defineProps<{
   position: absolute;
   top: 10px;
   right: 10px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.08);
   border-radius: 999px;
@@ -78,19 +78,19 @@ defineProps<{
 }
 
 .eyebrow {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   color: rgba(255, 255, 255, 0.7);
 }
 
 h3 {
   margin: 4px 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   line-height: 1.2;
 }
 
 .subtitle {
   color: rgba(255, 255, 255, 0.7);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .meta {
@@ -103,7 +103,7 @@ h3 {
 
 .label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.5px;
 }
 

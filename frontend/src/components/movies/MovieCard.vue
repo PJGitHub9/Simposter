@@ -304,7 +304,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
   color: #d7e6ff;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   border: 1px solid rgba(255, 255, 255, 0.12);
   opacity: 0;
@@ -368,7 +368,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   border: 1px solid rgba(251, 191, 36, 0.6);
   background: rgba(30, 22, 6, 0.75);
   color: #fbbf24;
-  font-size: 0.68rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -447,7 +447,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 .meta .title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: #eef2ff;
   line-height: 1.3;
   overflow: hidden;
@@ -464,7 +464,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 .edition {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 400;
   font-style: italic;
   overflow: hidden;
@@ -482,7 +482,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 .muted {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
 }
 
@@ -517,11 +517,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   }
 
   .meta .title {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .muted {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 }
 
@@ -566,12 +566,12 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   }
 
   .meta .title {
-    font-size: 11px;
+    font-size: var(--fs-caption);
     -webkit-line-clamp: 1;
   }
 
   .muted {
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 }
 </style>

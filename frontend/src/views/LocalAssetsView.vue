@@ -682,7 +682,7 @@ onMounted(() => {
 .subtitle {
   margin: 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
 }
 
 .assets-filters {
@@ -703,7 +703,7 @@ onMounted(() => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
 }
 
 .filter-input:focus {
@@ -717,7 +717,7 @@ onMounted(() => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   min-width: 200px;
 }
 
@@ -773,13 +773,13 @@ onMounted(() => {
 
 .toggle-label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   white-space: nowrap;
 }
 
 .asset-count {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   padding: 0.75rem 1rem;
   background: rgba(61, 214, 183, 0.1);
@@ -792,7 +792,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.4rem;
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -807,7 +807,7 @@ onMounted(() => {
   border: 1px solid rgba(91, 141, 238, 0.35);
   border-radius: 8px;
   color: #d7e6ff;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -817,7 +817,7 @@ onMounted(() => {
   border: 1px solid rgba(91, 141, 238, 0.6);
   border-radius: 6px;
   color: #8ab4f8;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
@@ -838,7 +838,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 107, 107, 0.6);
   border-radius: 6px;
   color: #ff8a8a;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
@@ -859,7 +859,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 6px;
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
@@ -874,7 +874,7 @@ onMounted(() => {
   border: 1px solid rgba(61, 214, 183, 0.3);
   border-radius: 8px;
   color: var(--accent, #3dd6b7);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -887,7 +887,7 @@ onMounted(() => {
   color: #000;
   border: none;
   border-radius: 4px;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -915,7 +915,7 @@ onMounted(() => {
 
 .loading p {
   margin: 1rem 0 0 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
 }
 
 .spinner {
@@ -939,7 +939,7 @@ onMounted(() => {
 
 .error p {
   margin: 0 0 1rem 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
 }
 
 .btn-retry {
@@ -948,7 +948,7 @@ onMounted(() => {
   color: #000;
   border: none;
   border-radius: 4px;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -964,7 +964,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.5rem;
   color: var(--text-secondary, #9ca3af);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 .thumb-size input { width: 110px; accent-color: var(--accent, #3dd6b7); }
 
@@ -1001,8 +1001,8 @@ onMounted(() => {
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 6px;
 }
-.rename-hint { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--text-secondary, #9ca3af); }
-.rename-error { margin: 0.4rem 0 0; font-size: 0.85rem; color: #ef4444; }
+.rename-hint { margin: 0.4rem 0 0; font-size: var(--fs-small); color: var(--text-secondary, #9ca3af); }
+.rename-error { margin: 0.4rem 0 0; font-size: var(--fs-body); color: #ef4444; }
 
 .assets-grid {
   display: grid;
@@ -1115,7 +1115,7 @@ onMounted(() => {
 .asset-filename {
   margin: 0 0 0.75rem 0;
   color: var(--text-primary, #fff);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1125,7 +1125,7 @@ onMounted(() => {
 .asset-subtitle {
   margin: -0.25rem 0 0.5rem 0;
   color: var(--text-secondary, #9aa4b5);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1141,7 +1141,7 @@ onMounted(() => {
 .asset-size,
 .asset-date {
   color: var(--text-secondary, #aaa);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 .asset-library {
@@ -1150,7 +1150,7 @@ onMounted(() => {
   background: rgba(138, 102, 255, 0.15);
   border-radius: 4px;
   color: #a78bfa;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1162,7 +1162,7 @@ onMounted(() => {
   background: rgba(61, 214, 183, 0.15);
   border-radius: 4px;
   color: var(--accent, #3dd6b7);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1181,14 +1181,14 @@ onMounted(() => {
 
 .empty-title {
   margin: 0 0 0.5rem 0;
-  font-size: 1.3rem;
+  font-size: var(--fs-heading);
   font-weight: 600;
   color: var(--text-primary, #fff);
 }
 
 .empty-hint {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   opacity: 0.7;
 }
 
@@ -1253,14 +1253,14 @@ onMounted(() => {
 .modal-info h3 {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1.2rem;
+  font-size: var(--fs-heading);
   font-weight: 600;
 }
 
 .modal-subtitle {
   margin: 0;
   color: var(--text-secondary, #9aa4b5);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1269,8 +1269,8 @@ onMounted(() => {
 .modal-path {
   margin: 0.5rem 0 0 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
-  font-family: monospace;
+  font-size: var(--fs-body);
+  font-family: var(--font-mono);
   word-break: break-all;
 }
 
@@ -1279,7 +1279,7 @@ onMounted(() => {
   gap: 0.75rem;
   align-items: center;
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .btn-delete-modal {
@@ -1291,7 +1291,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 107, 107, 0.4);
   border-radius: 6px;
   color: #ff6b6b;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -1333,7 +1333,7 @@ onMounted(() => {
 @media (max-width: 600px) {
   .local-assets-view { padding: 0.25rem; }
   .header { margin-bottom: 1rem; gap: 10px; }
-  .header h1 { font-size: 1.4rem; }
+  .header h1 { font-size: var(--fs-page); }
   .assets-filters { flex-wrap: wrap; gap: 0.6rem; padding: 0.75rem; }
   .assets-filters .filter-input { flex: 1 1 100%; }
   .assets-filters .filter-select { flex: 1 1 auto; min-width: 0; max-width: 100%; }

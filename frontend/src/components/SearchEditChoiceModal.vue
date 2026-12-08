@@ -88,14 +88,14 @@ const emit = defineEmits<{
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   margin: 0;
 }
 
 .modal h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   color: #eef2ff;
 }
 
@@ -138,14 +138,14 @@ const emit = defineEmits<{
 
 .choice-item .name {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
 
 .choice-item .desc {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -154,7 +154,7 @@ const emit = defineEmits<{
   border: none;
   background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   padding: 6px 10px;
 }

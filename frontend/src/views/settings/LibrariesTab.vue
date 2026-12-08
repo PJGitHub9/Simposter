@@ -867,21 +867,21 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 h4 {
   margin-top: 0;
   margin-bottom: 12px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .section {
@@ -904,7 +904,7 @@ h4 {
    component boundary. Left as plain unstyled <p> text until now. */
 .section-description {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 20px;
   line-height: 1.5;
 }
@@ -919,7 +919,7 @@ h4 {
    badge component. */
 .plex-only-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 5px;
@@ -931,7 +931,7 @@ h4 {
 
 .plex-connection-hint {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: -8px 0 20px 0;
 }
 
@@ -997,11 +997,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .help-text {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   margin-top: -2px;
   line-height: 1.3;
@@ -1016,7 +1016,7 @@ select {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 input[type="text"]:disabled,
@@ -1044,7 +1044,7 @@ select:disabled {
 }
 
 .no-labels-hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   font-style: italic;
   margin: 0;
@@ -1052,7 +1052,7 @@ select:disabled {
 
 button.secondary-small {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
   border: 1px solid var(--border);
@@ -1088,7 +1088,7 @@ button.secondary-small:disabled {
   background: rgba(61, 214, 183, 0.05);
   border: 1px solid rgba(61, 214, 183, 0.2);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-secondary);
 }
 
@@ -1132,7 +1132,7 @@ button.secondary-small:disabled {
 
 .lib-type {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .status-message {
@@ -1140,7 +1140,7 @@ button.secondary-small:disabled {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-secondary);
   margin-top: 12px;
 }
@@ -1158,7 +1158,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -1197,7 +1197,7 @@ button:disabled {
   border-radius: 10px;
   margin: 16px 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .labels-loading .spinner {
@@ -1218,7 +1218,7 @@ button:disabled {
 .no-labels p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .refresh-labels-btn {
@@ -1230,7 +1230,7 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
@@ -1266,7 +1266,7 @@ button:disabled {
 
 .library-labels-title {
   margin: 0 0 12px 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
   display: flex;
@@ -1275,7 +1275,7 @@ button:disabled {
 }
 
 .library-type-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 2px 8px;
   border-radius: 6px;
   font-weight: 600;
@@ -1301,7 +1301,7 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-style: italic;
 }
 
@@ -1336,7 +1336,7 @@ button:disabled {
 }
 
 .label-checkbox span {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
   user-select: none;
 }

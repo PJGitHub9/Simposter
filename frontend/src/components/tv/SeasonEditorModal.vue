@@ -187,7 +187,7 @@ const props = defineProps<Props>()
 
 .modal-header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 600;
   color: #f5f7fa;
 }

@@ -207,26 +207,26 @@ const reachableCount = (s: Server) => s.connections.filter(c => c.reachable).len
   display: inline-flex; align-items: center; gap: 8px;
   padding: 8px 14px; border-radius: 8px; cursor: pointer;
   border: 1px solid rgba(229, 160, 13, 0.5); background: rgba(229, 160, 13, 0.12);
-  color: var(--text-primary, #fff); font-size: 14px; font-weight: 600;
+  color: var(--text-primary, #fff); font-size: var(--fs-body); font-weight: 600;
 }
 .psi-btn:hover:not(:disabled) { background: rgba(229, 160, 13, 0.22); }
 .psi-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .psi-icon { width: 16px; height: 16px; }
-.psi-hint { color: var(--text-muted, #888); font-size: 13px; }
+.psi-hint { color: var(--text-muted, #888); font-size: var(--fs-small); }
 .psi-hint a { color: var(--accent, #3dd6b7); }
-.psi-ok { color: #3dd6b7; font-size: 13px; }
-.psi-error { margin: 0; color: #f87171; font-size: 13px; }
-.psi-link { background: none; border: none; padding: 0; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 13px; }
+.psi-ok { color: #3dd6b7; font-size: var(--fs-small); }
+.psi-error { margin: 0; color: #f87171; font-size: var(--fs-small); }
+.psi-link { background: none; border: none; padding: 0; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-small); }
 .psi-link:hover { text-decoration: underline; }
 .psi-choose { display: flex; flex-direction: column; gap: 10px; }
 .psi-server { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .psi-server-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.psi-tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--text-muted, #888); }
+.psi-tag { font-size: var(--fs-caption); padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--text-muted, #888); }
 .psi-server-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .psi-select {
   flex: 1 1 260px; min-width: 0; padding: 7px 9px; border-radius: 6px;
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e);
-  color: var(--text-primary, #fff); font-size: 13px;
+  color: var(--text-primary, #fff); font-size: var(--fs-small);
 }
 .psi-spinner {
   width: 14px; height: 14px; border-radius: 50%;

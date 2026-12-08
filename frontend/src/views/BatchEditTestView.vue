@@ -263,7 +263,7 @@ onMounted(async () => {
 
 .eyebrow {
   margin: 0 0 0.35rem 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   color: var(--accent, #3dd6b7);
 }
 
@@ -279,7 +279,7 @@ onMounted(async () => {
   background: rgba(61, 214, 183, 0.14);
   color: var(--accent, #3dd6b7);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
 }
 
 .filters {
@@ -375,7 +375,7 @@ onMounted(async () => {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary, #98a1b3);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 .status {
@@ -390,7 +390,7 @@ onMounted(async () => {
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   border-radius: 10px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   width: fit-content;
 }
 
@@ -417,6 +417,6 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-secondary, #c5cede);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
 }
 </style>

@@ -91,5 +91,5 @@ const rename = (g: LibraryGroup, name: string) => {
 .grp-name-row { display: flex; align-items: center; gap: 8px; }
 .grp-name { flex: 1; font-weight: 600; }
 .grp-member { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
-.grp-move { width: auto; max-width: 180px; padding: 4px 8px; font-size: 12px; appearance: auto; }
+.grp-move { width: auto; max-width: 180px; padding: 4px 8px; font-size: var(--fs-meta); appearance: auto; }
 </style>

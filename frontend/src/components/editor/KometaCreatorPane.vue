@@ -1144,12 +1144,12 @@ onMounted(async () => {
                 <svg v-if="logoSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo' }}</span>
               </button>
-              <button title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave">💾 <span class="btn-label">Save to Disk</span></button>
+              <button title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
               <button
                 :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick"
               >
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <span v-else>📺</span>
+                <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
               </button>
             </div>
@@ -1196,7 +1196,7 @@ onMounted(async () => {
 }
 
 .kicker {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted);
 }
 
@@ -1248,7 +1248,7 @@ onMounted(async () => {
 }
 
 .sub-section-title {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #c9d6ff;
   margin: 14px 0 10px;
@@ -1259,7 +1259,7 @@ onMounted(async () => {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c4cceb;
 }
@@ -1274,7 +1274,7 @@ onMounted(async () => {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .preset-row {
@@ -1405,7 +1405,7 @@ onMounted(async () => {
 }
 
 .field-hint {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted);
   margin-top: 4px;
 }
@@ -1419,13 +1419,13 @@ onMounted(async () => {
 
 .fine-tune summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #c4cceb;
 }
 
 .slider label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c4cceb;
   margin-bottom: 6px;
@@ -1450,7 +1450,7 @@ onMounted(async () => {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -1458,7 +1458,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: #dce6ff;
   cursor: pointer;
@@ -1496,7 +1496,7 @@ onMounted(async () => {
 
 .upload-prompt {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: center;
   padding: 20px;
 }
@@ -1522,7 +1522,7 @@ onMounted(async () => {
   color: #fff;
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   cursor: pointer;
 }
 
@@ -1559,7 +1559,7 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.04);
   color: #c9d1e0;
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -1569,7 +1569,7 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.1);
 }
 .server-toggle-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #a8b3cf;
   min-width: 60px;
@@ -1582,7 +1582,7 @@ onMounted(async () => {
 }
 
 .preview-empty.small {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 20px 8px;
   width: 160px;
   box-sizing: border-box;
@@ -1611,7 +1611,7 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   cursor: pointer;
   user-select: none;
@@ -1664,7 +1664,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   padding: 8px 0;
 }
@@ -1684,7 +1684,7 @@ onMounted(async () => {
   cursor: pointer;
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .btn-plex {
@@ -1713,6 +1713,55 @@ onMounted(async () => {
 
 .preview-empty {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
+
+/* Action buttons (v1.9.08 polish): one vocabulary across every editor.
+   Primary = the action that finishes the job (send, preview),
+   filled with the theme accent. Everything else is a quiet outline. No
+   coloured glows, no lift on hover. Same block in EditorPane,
+   TvShowEditorPane and KometaCreatorPane. */
+.btn-plex,
+.btn-secondary.btn-plex,
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+.btn-save,
+.btn-send-logo,
+.btn-secondary,
+.btn-more,
+.save-preset-btn,
+.reload-preset-btn {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn-plex:hover:not(:disabled),
+.btn-secondary.btn-plex:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  box-shadow: none;
+  transform: none;
+}
+.btn-save:hover:not(:disabled),
+.btn-send-logo:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-more:hover:not(:disabled),
+.save-preset-btn:hover:not(:disabled),
+.reload-preset-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
+  color: var(--text-primary);
+  transform: none;
+}
+.btn-inline { border-radius: 8px; min-height: 34px; }
+.save-preset-btn, .reload-preset-btn { border-radius: 8px; }
+.btn-label { font-weight: inherit; }
+.btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
 </style>

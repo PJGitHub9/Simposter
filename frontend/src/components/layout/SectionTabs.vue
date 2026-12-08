@@ -44,7 +44,7 @@ defineProps<{ title: string; tabs: SectionTab[] }>()
 }
 .section-title {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   color: var(--text-primary);
 }
 .tab-row {
@@ -64,7 +64,7 @@ defineProps<{ title: string; tabs: SectionTab[] }>()
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;

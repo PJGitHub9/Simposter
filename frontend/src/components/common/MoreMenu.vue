@@ -35,7 +35,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
   display: inline-flex; align-items: center; gap: 6px;
   height: 32px; padding: 0 12px; border-radius: 6px;
   border: 1px solid var(--border); background: transparent;
-  color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer;
+  color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer;
 }
 .more-btn:hover { color: var(--text-primary); }
 .more-menu {
@@ -48,10 +48,10 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
 .more-menu :slotted(.more-item) {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
   padding: 8px 10px; border: 0; border-radius: 6px; background: transparent;
-  color: var(--text-primary); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+  color: var(--text-primary); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer;
 }
 .more-menu :slotted(.more-item:hover:not(:disabled)) { background: rgba(255, 255, 255, 0.06); }
 .more-menu :slotted(.more-item:disabled) { opacity: 0.5; cursor: not-allowed; }
-.more-menu :slotted(.more-item small) { color: var(--text-secondary); font-size: 12px; }
+.more-menu :slotted(.more-item small) { color: var(--text-secondary); font-size: var(--fs-meta); }
 .more-menu :slotted(.more-item.danger) { color: #ff8a8a; }
 </style>

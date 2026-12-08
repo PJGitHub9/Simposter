@@ -125,12 +125,12 @@ function inactiveNote(rule: PosterModeRule): string {
 
 .rules-title {
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
 }
 
 .rules-help {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   line-height: 1.3;
 }
@@ -149,7 +149,7 @@ function inactiveNote(rule: PosterModeRule): string {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .rule-input {
@@ -158,12 +158,12 @@ function inactiveNote(rule: PosterModeRule): string {
 }
 
 .rule-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent);
 }
 
 .rule-inactive {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #fbbf24;
 }
 
@@ -188,7 +188,7 @@ function inactiveNote(rule: PosterModeRule): string {
   border-radius: 6px;
   background: rgba(61, 214, 183, 0.1);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 </style>

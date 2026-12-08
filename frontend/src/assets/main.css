@@ -1,5 +1,30 @@
 @import './base.css';
 
+/* Type system (same for every theme). One sans for the whole UI, one mono for
+   code, ids and logs, and a fixed size scale with roughly 1.15 steps. */
+:root {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --fs-caption: 11px;
+  --fs-meta: 12px;
+  --fs-small: 13px;
+  --fs-body: 14px;
+  --fs-lead: 16px;
+  --fs-title: 18px;
+  --fs-heading: 20px;
+  --fs-page: 24px;
+  --accent-contrast: #06120f;
+}
+
+/* Form controls use the browser's own font unless told otherwise (Arial on
+   Windows), which is why buttons never matched the text around them. */
+button, input, select, textarea, optgroup {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
 :root,
 :root[data-theme='neon'] {
   --surface: #0f1117;
@@ -132,32 +157,33 @@ a {
   background: #ffffff;
 }
 
-/* Send-to-Plex button variant */
+/* Primary action (send to the server). Filled with the theme accent. */
 .btn-plex {
-  background: #e8673f;
-  color: #fff;
-  border: none;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
 }
 .btn-plex:hover:not(:disabled) {
-  background: #d65a33;
+  background: color-mix(in srgb, var(--accent) 88%, white);
 }
 
-/* Save-to-disk button variant */
+/* Secondary action (save to disk and the like). Quiet outline. */
 .btn-save {
   background: transparent;
   color: var(--text-primary);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
   padding: 8px 12px;
-  border-radius: 6px;
-  font-weight: 600;
+  border-radius: 8px;
+  font-weight: 500;
   cursor: pointer;
 }
 .btn-save:hover:not(:disabled) {
-  border-color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
 }
 
 /* Select dropdown styling for better contrast */
@@ -414,7 +440,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
 /* One page-title style everywhere (simposter-v2 UI cleanup). */
 .main-pane h1.page-title,
 .main-pane h2.page-title {
-  font-size: 24px !important;
+  font-size: var(--fs-page) !important;
   font-weight: 600 !important;
   line-height: 1.2 !important;
   letter-spacing: -0.01em !important;

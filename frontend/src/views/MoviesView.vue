@@ -718,7 +718,7 @@ onMounted(async () => {
 }
 
 .control-group label {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
   font-weight: 400;
 }
@@ -729,7 +729,7 @@ onMounted(async () => {
   padding: 7px 10px;
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -749,7 +749,7 @@ onMounted(async () => {
   padding: 7px 14px;
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -770,7 +770,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
@@ -805,7 +805,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dce6ff;
 }
 
@@ -869,30 +869,30 @@ button {
   }
 
   .control-group label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .control-select {
     width: 100%;
     padding: 8px 10px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .refresh-btn {
     flex: 1;
     min-width: 100px;
     padding: 10px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .pager {
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .pager button {
     padding: 8px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 
@@ -920,7 +920,7 @@ button {
   }
 
   .control-group label {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     white-space: nowrap;
   }
 
@@ -950,7 +950,7 @@ button {
 
   .callout {
     padding: 10px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -971,7 +971,7 @@ button {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--text-primary, #eef);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
   }
@@ -979,7 +979,7 @@ button {
   .mobile-filters-summary {
     flex: 1;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     font-weight: 400;
     color: var(--muted, #9aa);
     overflow: hidden;
@@ -1010,7 +1010,7 @@ button {
   .controls.mobile-open .refresh-btn {
     width: auto;
     padding: 9px 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 </style>

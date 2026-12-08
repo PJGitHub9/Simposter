@@ -164,11 +164,11 @@ const rows = computed<Row[]>(() => {
 }
 .section h3 {
   margin: 0 0 6px 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 .section-description {
   margin: 0 0 14px 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -188,18 +188,18 @@ const rows = computed<Row[]>(() => {
 }
 .other-name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .other-what {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: 2px;
 }
 .other-value {
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .other-link {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--accent, #3dd6b7);
   text-decoration: none;
   white-space: nowrap;

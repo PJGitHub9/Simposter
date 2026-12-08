@@ -56,11 +56,11 @@ const templates = [
 
 .mood {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .pill {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 6px 10px;
   border-radius: 999px;
   background: rgba(61, 214, 183, 0.18);

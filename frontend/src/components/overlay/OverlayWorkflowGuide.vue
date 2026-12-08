@@ -52,15 +52,15 @@ const emit = defineEmits<{ openScheduler: []; openAdvanced: [] }>()
   padding: 0.75rem 1.1rem; margin-bottom: 1.25rem;
 }
 .guide-head { display: flex; justify-content: space-between; align-items: center; }
-.guide-head h2 { margin: 0; font-size: 0.98rem; font-weight: 600; color: var(--text-primary, #fff); }
+.guide-head h2 { margin: 0; font-size: var(--fs-lead); font-weight: 600; color: var(--text-primary, #fff); }
 .steps { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.5rem 1.25rem; }
 .steps > li { display: flex; gap: 0.55rem; align-items: flex-start; }
 .num {
   flex-shrink: 0; width: 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center;
-  justify-content: center; font-size: 0.72rem; font-weight: 700; background: rgba(61, 214, 183, 0.15);
+  justify-content: center; font-size: var(--fs-caption); font-weight: 700; background: rgba(61, 214, 183, 0.15);
   color: var(--accent, #3dd6b7);
 }
-p { margin: 0; font-size: 0.78rem; line-height: 1.4; color: var(--text-secondary, #9aa4b2); }
+p { margin: 0; font-size: var(--fs-meta); line-height: 1.4; color: var(--text-secondary, #9aa4b2); }
 strong { color: var(--text-primary, #fff); font-weight: 600; }
 .btn-link { padding: 0; background: none; border: none; color: var(--accent, #3dd6b7); cursor: pointer; font-size: inherit; text-decoration: underline; }
 </style>

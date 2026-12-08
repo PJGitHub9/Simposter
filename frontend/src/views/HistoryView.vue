@@ -1405,7 +1405,7 @@ onMounted(async () => {
 .subtitle {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .filters {
@@ -1440,7 +1440,7 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .search-input:focus {
@@ -1450,7 +1450,7 @@ onMounted(async () => {
 }
 
 .filter-group label span {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -1461,7 +1461,7 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
@@ -1476,7 +1476,7 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   height: 36px;
@@ -1506,7 +1506,7 @@ onMounted(async () => {
   text-align: center;
   padding: 48px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .empty-state {
@@ -1517,17 +1517,17 @@ onMounted(async () => {
 
 .empty-state p {
   margin: 0 0 8px 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .empty-state .hint {
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-tertiary);
 }
 
 .results-count {
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1550,7 +1550,7 @@ onMounted(async () => {
 .history-table th {
   text-align: left;
   padding: 12px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border);
@@ -1558,7 +1558,7 @@ onMounted(async () => {
 
 .history-table td {
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-primary);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
@@ -1573,7 +1573,7 @@ onMounted(async () => {
 
 .date-cell {
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1612,7 +1612,7 @@ onMounted(async () => {
 .library-cell,
 .template-cell,
 .preset-cell {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1626,7 +1626,7 @@ onMounted(async () => {
   display: inline-block;
   padding: 4px 12px;
   border-radius: 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
 }
 
@@ -1676,7 +1676,7 @@ onMounted(async () => {
 
 .error-message-text {
   color: #ef4444;
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   max-width: 260px;
   display: block;
   overflow: hidden;
@@ -1687,7 +1687,7 @@ onMounted(async () => {
 
 .fallback-cell {
   max-width: 200px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .fallback-badge {
@@ -1696,7 +1696,7 @@ onMounted(async () => {
   background: rgba(251, 146, 60, 0.15);
   color: #fb923c;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1717,9 +1717,9 @@ onMounted(async () => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-tertiary);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 /* Preview button and popup styles */
@@ -1739,7 +1739,7 @@ onMounted(async () => {
   border-radius: 4px;
   background: rgba(61, 214, 183, 0.1);
   color: #3dd6b7;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -1752,7 +1752,7 @@ onMounted(async () => {
 
 .no-preview {
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .preview-popup {
@@ -1799,7 +1799,7 @@ onMounted(async () => {
 .preview-loading,
 .preview-error {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: center;
   padding: 12px;
 }
@@ -1810,7 +1810,7 @@ onMounted(async () => {
 
 .preview-title {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-secondary);
   text-align: center;
   white-space: nowrap;
@@ -1840,7 +1840,7 @@ onMounted(async () => {
   background: var(--bg-secondary, #1a1a2e);
   border: 1px solid var(--border, #333);
   color: var(--text-primary, #fff);
-  font-size: 14px;
+  font-size: var(--fs-body);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1874,7 +1874,7 @@ onMounted(async () => {
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -1903,7 +1903,7 @@ onMounted(async () => {
   border-radius: 10px;
   background: rgba(239, 68, 68, 0.8);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 
@@ -1914,7 +1914,7 @@ onMounted(async () => {
   gap: 4px;
   margin: 0 0 14px;
 }
-.drift-setting label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
+.drift-setting label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-body); }
 .drift-setting select {
   padding: 6px 10px;
   border-radius: 8px;
@@ -1922,22 +1922,22 @@ onMounted(async () => {
   border: 1px solid var(--border);
   color: var(--text-primary);
 }
-.drift-setting small, .drift-meta { color: var(--text-secondary, #9aa4b2); font-size: 0.8rem; }
-.drift-message { margin: 0 0 12px; font-size: 0.85rem; }
+.drift-setting small, .drift-meta { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-small); }
+.drift-message { margin: 0 0 12px; font-size: var(--fs-body); }
 .drift-group { margin-bottom: 14px; border: 1px solid var(--border, #2a2f3e); border-radius: 10px; padding: 10px 14px; background: rgba(255, 255, 255, 0.015); }
 .drift-group-head { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-primary, #fff); }
 .drift-group-head::-webkit-details-marker { display: none; }
 .drift-group-head::before { content: '\25B8'; color: var(--text-secondary, #8b95a7); transition: transform 0.15s; }
 .drift-group[open] > .drift-group-head::before { transform: rotate(90deg); }
-.drift-group-count, .drift-type-head span { font-size: 0.72rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
+.drift-group-count, .drift-type-head span { font-size: var(--fs-caption); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
 .drift-type { margin-top: 12px; }
-.drift-type-head { margin: 0 0 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary, #9aa4b2); display: flex; align-items: center; gap: 6px; }
+.drift-type-head { margin: 0 0 8px; font-size: var(--fs-small); font-weight: 600; color: var(--text-secondary, #9aa4b2); display: flex; align-items: center; gap: 6px; }
 .drift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .drift-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
 .drift-view-toggle { display: inline-flex; border: 1px solid var(--border, #2a2f3e); border-radius: 8px; overflow: hidden; }
-.drift-view-toggle button { padding: 5px 14px; background: transparent; border: none; color: var(--text-secondary, #9aa4b2); font-size: 0.82rem; cursor: pointer; }
+.drift-view-toggle button { padding: 5px 14px; background: transparent; border: none; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-small); cursor: pointer; }
 .drift-view-toggle button.active { background: rgba(61, 214, 183, 0.15); color: var(--accent, #3dd6b7); font-weight: 600; }
-.drift-link-btn { background: none; border: none; color: var(--accent, #3dd6b7); font-size: 0.82rem; cursor: pointer; padding: 4px 2px; }
+.drift-link-btn { background: none; border: none; color: var(--accent, #3dd6b7); font-size: var(--fs-small); cursor: pointer; padding: 4px 2px; }
 .drift-link-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .drift-bulk-bar {
   position: sticky; top: 0; z-index: 5;
@@ -1946,7 +1946,7 @@ onMounted(async () => {
   border: 1px solid rgba(61, 214, 183, 0.35); border-radius: 10px;
   background: var(--surface, #151a26);
 }
-.drift-bulk-count { font-size: 0.85rem; font-weight: 600; margin-right: auto; }
+.drift-bulk-count { font-size: var(--fs-body); font-weight: 600; margin-right: auto; }
 .drift-check { width: 16px; height: 16px; accent-color: var(--accent, #3dd6b7); cursor: pointer; flex-shrink: 0; }
 .drift-list { display: flex; flex-direction: column; gap: 6px; }
 .drift-row-wrap { border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.02); }
@@ -1957,9 +1957,9 @@ onMounted(async () => {
 .drift-row-thumbs.wide img { width: 64px; height: 36px; object-fit: contain; }
 .drift-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; background: none; border: none; padding: 0; color: inherit; text-align: left; cursor: pointer; }
 .drift-row-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.drift-row-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; color: var(--text-secondary, #9aa4b2); }
-.drift-server-tag { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--text-primary, #e5e7eb); font-size: 0.72rem; }
-.drift-expand { background: none; border: none; color: var(--text-secondary, #9aa4b2); font-size: 1rem; cursor: pointer; padding: 4px 8px; }
+.drift-row-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-meta); color: var(--text-secondary, #9aa4b2); }
+.drift-server-tag { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--text-primary, #e5e7eb); font-size: var(--fs-caption); }
+.drift-expand { background: none; border: none; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-lead); cursor: pointer; padding: 4px 8px; }
 .drift-row-copies { padding: 0 10px 10px; }
 
 .retry-queue-header {
@@ -1977,7 +1977,7 @@ onMounted(async () => {
 }
 
 .retry-pending-count {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -1987,7 +1987,7 @@ onMounted(async () => {
 }
 
 .retry-info-hint {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -2003,7 +2003,7 @@ onMounted(async () => {
   border-radius: 4px;
   background: rgba(61, 214, 183, 0.1);
   color: #3dd6b7;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -2025,7 +2025,7 @@ onMounted(async () => {
   border-radius: 4px;
   background: rgba(148, 163, 184, 0.08);
   color: #94a3b8;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -2044,7 +2044,7 @@ onMounted(async () => {
 
 .retry-reason-help {
   margin-top: 4px;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   color: var(--text-secondary, #9aa);
   max-width: 280px;
 }
@@ -2053,7 +2053,7 @@ onMounted(async () => {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2085,7 +2085,7 @@ onMounted(async () => {
   }
 
   .header h1 {
-    font-size: 22px;
+    font-size: var(--fs-heading);
   }
 
   .filter-group {
@@ -2122,11 +2122,11 @@ onMounted(async () => {
   }
 
   .header h1 {
-    font-size: 20px;
+    font-size: var(--fs-heading);
   }
 
   .subtitle {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .filters {
@@ -2165,7 +2165,7 @@ onMounted(async () => {
   .history-table th,
   .history-table td {
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .title-cell {
@@ -2181,7 +2181,7 @@ onMounted(async () => {
   }
 
   .results-count {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 8px;
   }
 }
@@ -2192,7 +2192,7 @@ onMounted(async () => {
   }
 
   .header h1 {
-    font-size: 18px;
+    font-size: var(--fs-title);
   }
 
   .filters {
@@ -2206,17 +2206,17 @@ onMounted(async () => {
   .history-table th,
   .history-table td {
     padding: 6px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .source-badge,
   .action-badge {
     padding: 3px 8px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .fallback-badge {
-    font-size: 10px;
+    font-size: var(--fs-caption);
     padding: 3px 6px;
   }
 
@@ -2224,7 +2224,7 @@ onMounted(async () => {
   .btn-retry-now,
   .btn-dismiss {
     padding: 3px 8px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .tab-bar {
@@ -2269,7 +2269,7 @@ onMounted(async () => {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--text-primary);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
   }
@@ -2277,7 +2277,7 @@ onMounted(async () => {
   .mobile-filters-summary {
     flex: 1;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     font-weight: 400;
     color: var(--text-secondary);
   }
@@ -2312,14 +2312,14 @@ onMounted(async () => {
     display: block;
     padding: 0;
     border: none;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .history-main-table .title-cell {
     order: 1;
     flex: 1 1 0;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
 
@@ -2361,7 +2361,7 @@ onMounted(async () => {
 
 .creator-wait-note {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted, #888);
 }
 </style>

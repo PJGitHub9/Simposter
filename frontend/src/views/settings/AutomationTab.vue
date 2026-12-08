@@ -514,14 +514,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -540,7 +540,7 @@ h3 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: -8px 0 16px 0;
   line-height: 1.5;
 }
@@ -555,11 +555,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -568,8 +568,8 @@ label {
   background: rgba(255, 255, 255, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
   color: var(--accent);
 }
 
@@ -602,7 +602,7 @@ input[type="number"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .webhook-static-field {
@@ -613,7 +613,7 @@ input[type="number"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.02);
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   box-sizing: border-box;
 }
 
@@ -638,7 +638,7 @@ input:focus {
 
 .webhook-cross-server-note {
   grid-column: 1 / -1;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border);
@@ -668,8 +668,8 @@ input:focus {
 .webhook-url-input {
   flex: 1;
   max-width: none;
-  font-family: 'Courier New', monospace;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
   background: rgba(255, 255, 255, 0.02);
   padding: 10px;
   border: 1px solid var(--border);
@@ -694,7 +694,7 @@ input:focus {
   background: rgba(255, 193, 7, 0.1);
   border: 1px solid rgba(255, 193, 7, 0.3);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -723,13 +723,13 @@ input:focus {
 }
 
 .config-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--accent-2);
 }
 
 .config-value {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.04);
@@ -743,8 +743,8 @@ input:focus {
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 12px;
-  font-family: monospace;
+  font-size: var(--fs-meta);
+  font-family: var(--font-mono);
   color: #c9d1e3;
   white-space: pre;
   overflow-x: auto;
@@ -764,7 +764,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -793,7 +793,7 @@ button:disabled {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   vertical-align: middle;
   background: rgba(229, 160, 13, 0.15);

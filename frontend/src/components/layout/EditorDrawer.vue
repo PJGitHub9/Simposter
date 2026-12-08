@@ -41,7 +41,7 @@ const emit = defineEmits<{
   cursor: pointer;
   border: 1px solid var(--border);
   border-bottom: none;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.5px;
 }
 

@@ -224,21 +224,21 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 h4 {
   margin-top: 0;
   margin-bottom: 12px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .section {
@@ -257,7 +257,7 @@ h4 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: -8px 0 16px 0;
   line-height: 1.5;
 }
@@ -272,11 +272,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -312,7 +312,7 @@ label {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-family: inherit;
   resize: vertical;
 }
@@ -366,13 +366,13 @@ input[type="range"]::-moz-range-thumb {
 .cache-info strong {
   display: block;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 4px;
 }
 
 .cache-info p {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 0;
 }
 
@@ -382,7 +382,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid rgba(255, 200, 0, 0.3);
   border-radius: 8px;
   color: #ffb000;
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-top: 16px;
 }
 
@@ -399,7 +399,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;

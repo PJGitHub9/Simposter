@@ -201,7 +201,7 @@ function useUrl() {
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
@@ -239,7 +239,7 @@ function useUrl() {
   color: #a8b3cf;
   border-radius: 8px;
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -266,7 +266,7 @@ function useUrl() {
   gap: 8px;
   cursor: pointer;
   color: #a8b3cf;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: center;
   transition: border-color 0.2s, background 0.2s;
 }
@@ -277,14 +277,14 @@ function useUrl() {
 .drop-zone.uploading { cursor: default; }
 
 .field-label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #6b7a99;
 }
 
 .url-input {
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -307,12 +307,12 @@ function useUrl() {
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
-.preview-status { font-size: 12px; }
+.preview-status { font-size: var(--fs-meta); }
 .preview-status.ok { color: #3dd6b7; }
 .preview-status.error { color: #ff8080; }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
 }
@@ -338,7 +338,7 @@ function useUrl() {
   color: #a8b3cf;
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -351,7 +351,7 @@ function useUrl() {
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }

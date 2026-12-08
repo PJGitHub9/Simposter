@@ -41,7 +41,7 @@ label {
   flex-direction: column;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 input[type='range'] {

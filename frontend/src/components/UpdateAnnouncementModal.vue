@@ -176,7 +176,7 @@ function viewFullChangelog() {
 
 .announcement-header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--accent);
 }
@@ -185,7 +185,7 @@ function viewFullChangelog() {
   background: none;
   border: none;
   color: #8892b0;
-  font-size: 22px;
+  font-size: var(--fs-heading);
   cursor: pointer;
   padding: 0 4px;
   line-height: 1;
@@ -204,7 +204,7 @@ function viewFullChangelog() {
 
 .release-date {
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #8892b0;
 }
 
@@ -230,7 +230,7 @@ function viewFullChangelog() {
 .version-badge {
   background: var(--accent);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 6px;
@@ -247,7 +247,7 @@ function viewFullChangelog() {
 
 .release-section h3 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--accent-2);
 }
@@ -260,7 +260,7 @@ function viewFullChangelog() {
 
 .release-section li {
   margin-bottom: 6px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: #c9d1e3;
   line-height: 1.5;
 }
@@ -282,7 +282,7 @@ function viewFullChangelog() {
   background: none;
   border: none;
   color: #8892b0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   padding: 8px 4px;
@@ -307,19 +307,19 @@ function viewFullChangelog() {
 
 .major-eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: var(--accent-2);
   margin-bottom: 4px;
 }
 
 .major-header h2 {
-  font-size: 22px;
+  font-size: var(--fs-heading);
 }
 
 .major-intro {
   margin: 0 0 20px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.6;
   color: #c9d1e3;
 }
@@ -344,19 +344,19 @@ function viewFullChangelog() {
 }
 
 .highlight-icon {
-  font-size: 24px;
+  font-size: var(--fs-page);
   margin-bottom: 8px;
 }
 
 .highlight-title {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 700;
   color: #eef2ff;
   margin-bottom: 6px;
 }
 
 .highlight-desc {
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1.5;
   color: #a9b2c8;
 }
@@ -380,7 +380,7 @@ function viewFullChangelog() {
   padding: 10px 28px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   box-shadow: 0 4px 14px rgba(61, 214, 183, 0.15);
@@ -416,7 +416,7 @@ function viewFullChangelog() {
 }
 .major-section-title {
   margin: 18px 0 6px;
-  font-size: 1.05rem;
+  font-size: var(--fs-lead);
   color: var(--text-primary);
 }
 

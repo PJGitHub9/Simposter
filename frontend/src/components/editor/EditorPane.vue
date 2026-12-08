@@ -2119,7 +2119,7 @@ watch(
           <div class="asset-actions">
             <button v-if="filteredPosters.length" type="button" class="view-all-btn" @click="showImagePicker = true">View all {{ candidateKind === 'backdrops' ? 'backdrops' : 'posters' }} ({{ filteredPosters.length }})</button>
             <button type="button" class="view-all-btn" :disabled="posterUploading" title="Upload a local file or enter a URL. You can also drop an image on the thumbnails." @click="showPosterUploadModal = true">
-              {{ posterUploading ? 'Uploading…' : (uploadedPosterUrl ? '📤 Replace upload' : '📤 Upload') }}
+              {{ posterUploading ? 'Uploading…' : (uploadedPosterUrl ? 'Replace upload' : 'Upload') }}
             </button>
           </div>
           <ImagePickerModal
@@ -2332,7 +2332,7 @@ watch(
             </div>
             <div class="asset-actions">
               <button type="button" class="view-all-btn" :disabled="logoUploading" title="Upload a local file or enter a URL. You can also drop an image on the logos." @click="showLogoUploadModal = true">
-                {{ logoUploading ? 'Uploading…' : (uploadedLogoUrl ? '📤 Replace upload' : '📤 Upload') }}
+                {{ logoUploading ? 'Uploading…' : (uploadedLogoUrl ? 'Replace upload' : 'Upload') }}
               </button>
             </div>
           </template>
@@ -2665,16 +2665,16 @@ watch(
                 <svg v-if="logoSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
               </button>
-              <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave">💾 <span class="btn-label">Save to Disk</span></button>
+              <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
               <button :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <span v-else>📺</span>
+                <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
               </button>
               <div v-if="props.movie.mediaType !== 'collection'" class="more-menu" @click.stop>
-                <button type="button" class="btn-inline btn-more" title="More actions" @click="moreMenuOpen = !moreMenuOpen">⋯</button>
+                <button type="button" class="btn-inline btn-more" title="More actions" aria-label="More actions" @click="moreMenuOpen = !moreMenuOpen"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
                 <div v-if="moreMenuOpen" class="more-dropdown">
-                  <button type="button" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="moreMenuOpen = false; showRetryQueueModal = true">⏳ Add to Retry Queue</button>
+                  <button type="button" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="moreMenuOpen = false; showRetryQueueModal = true">Add to Retry Queue</button>
                 </div>
               </div>
             </div>
@@ -2790,13 +2790,13 @@ watch(
 }
 
 .kicker {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted);
   margin-bottom: 4px;
 }
 
 .pane-header h2 {
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: 0.2px;
   color: #eef2ff;
@@ -2818,7 +2818,7 @@ watch(
 }
 
 .section-title {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #e0e9ff;
   margin-bottom: 12px;
@@ -2837,7 +2837,7 @@ watch(
   flex-direction: column;
   gap: 6px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: #dce6ff;
 }
@@ -2851,7 +2851,7 @@ watch(
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .field-label input[type='color'] {
@@ -2934,7 +2934,7 @@ watch(
 }
 
 .label-title {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: #dce6ff;
   margin-bottom: 8px;
@@ -3028,7 +3028,7 @@ watch(
 
 .view-all-btn {
   margin: 6px 0 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 10px;
   border-radius: 6px;
   border: 1px solid var(--border, rgba(255,255,255,0.12));
@@ -3042,7 +3042,7 @@ watch(
 }
 
 .bg-adjust-note {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted, #8a93a6);
   margin: 2px 0 8px;
   display: flex;
@@ -3051,7 +3051,7 @@ watch(
 }
 
 .bg-adjust-reset {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid var(--border, rgba(255,255,255,0.12));
@@ -3084,7 +3084,7 @@ watch(
   border: 1px solid rgba(255, 100, 100, 0.5);
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   line-height: 1;
   cursor: pointer;
 }
@@ -3093,7 +3093,7 @@ watch(
 }
 .src-count {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
 }
 
 /* Compact sliders: label, bar and number on one line */
@@ -3106,7 +3106,7 @@ watch(
 }
 .slider:has(> .slider-row) > label {
   margin-bottom: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   line-height: 1.25;
 }
 .slider:has(> .slider-row) > .slider-row {
@@ -3159,7 +3159,7 @@ watch(
 }
 
 .no-logo-btn span {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
 }
 
@@ -3183,7 +3183,7 @@ watch(
   display: flex;
   gap: 6px;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #dce6ff;
 }
 .inline-field select {
@@ -3205,7 +3205,7 @@ watch(
 }
 
 .slider label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c4cceb;
   margin-bottom: 6px;
@@ -3230,7 +3230,7 @@ watch(
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -3242,7 +3242,7 @@ watch(
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .uniform-section {
@@ -3254,7 +3254,7 @@ watch(
 }
 
 .uniform-title {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--accent);
   margin-bottom: 12px;
@@ -3268,7 +3268,7 @@ watch(
 .align-btn {
   flex: 1;
   padding: 5px 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -3288,7 +3288,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dce6ff;
   cursor: pointer;
 }
@@ -3304,7 +3304,7 @@ watch(
 }
 
 .field-hint {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: rgba(61, 214, 183, 0.7);
   font-style: italic;
   line-height: 1.4;
@@ -3324,12 +3324,12 @@ watch(
   border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 
 .muted-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -3361,7 +3361,7 @@ watch(
   padding: 10px;
   border-radius: 8px;
   border: none;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -3429,7 +3429,7 @@ watch(
 .btn-inline {
   padding: 8px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -3484,7 +3484,7 @@ button:disabled {
 }
 
 .error-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #ff6b6b;
 }
 
@@ -3530,7 +3530,7 @@ button:disabled {
   background: rgba(255, 255, 255, 0.04);
   color: #c9d1e0;
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -3540,7 +3540,7 @@ button:disabled {
   background: rgba(255, 255, 255, 0.1);
 }
 .server-toggle-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #a8b3cf;
   min-width: 60px;
@@ -3566,12 +3566,12 @@ button:disabled {
 }
 
 .empty-preview.small {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 8px;
 }
 
 .preview-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   margin-bottom: 8px;
   display: flex;
@@ -3598,7 +3598,7 @@ button:disabled {
 }
 
 .status-badge {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   padding: 3px 8px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
@@ -3624,7 +3624,7 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   cursor: pointer;
 }
 
@@ -3641,7 +3641,7 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -3682,7 +3682,7 @@ button:disabled {
   border-radius: 6px;
   background: transparent;
   color: #dce6ff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: left;
   cursor: pointer;
 }
@@ -3750,7 +3750,7 @@ button:disabled {
 }
 
 .placeholder-overlay p {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 500;
 }
 
@@ -3783,7 +3783,7 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.03);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1.4;
 }
 .overlay-only-banner.warn {
@@ -3798,13 +3798,13 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.06);
   color: inherit;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   white-space: nowrap;
 }
 .banner-btn:disabled { opacity: 0.6; cursor: default; }
 .empty-preview p {
-  font-size: 14px;
+  font-size: var(--fs-body);
   max-width: 420px;
   text-align: center;
   line-height: 1.5;
@@ -3829,7 +3829,7 @@ button:disabled {
 }
 
 .loading-overlay p {
-  font-size: 16px;
+  font-size: var(--fs-lead);
   font-weight: 500;
   color: #dce6ff;
 }
@@ -3873,13 +3873,13 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: var(--muted);
 }
 
 .pinned-labels-count {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -3925,7 +3925,7 @@ button:disabled {
   border-radius: 8px;
   background: none;
   color: #a8b8e0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -3974,7 +3974,7 @@ button:disabled {
   background: none;
   border: none;
   color: #a8b8e0;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   cursor: pointer;
   text-align: left;
@@ -4017,7 +4017,7 @@ button:disabled {
 }
 
 .sub-section-title {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: var(--muted);
   margin-bottom: 10px;
@@ -4035,7 +4035,7 @@ button:disabled {
   .btn-inline {
     min-width: 80px;
     padding: 7px 10px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 
@@ -4106,11 +4106,11 @@ button:disabled {
   }
 
   .pane-header h2 {
-    font-size: 16px;
+    font-size: var(--fs-lead);
   }
 
   .section-title {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -4124,11 +4124,11 @@ button:disabled {
   }
 
   .kicker {
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .pane-header h2 {
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 
   .controls-scroll {
@@ -4140,14 +4140,14 @@ button:disabled {
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 10px;
   }
 
   .field-label select,
   .field-label input {
     padding: 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .divider {
@@ -4182,16 +4182,16 @@ button:disabled {
   }
 
   .inline-field {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .inline-field select {
     padding: 4px 6px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .slider label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .slider-row {
@@ -4201,7 +4201,7 @@ button:disabled {
 
   .slider-num {
     padding: 4px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .uniform-section {
@@ -4209,7 +4209,7 @@ button:disabled {
   }
 
   .uniform-title {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 10px;
   }
 
@@ -4219,12 +4219,12 @@ button:disabled {
 
   .chip {
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .btn-primary {
     padding: 8px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .preset-row {
@@ -4245,7 +4245,7 @@ button:disabled {
 
   .new-preset-input {
     padding: 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .preview-pane {
@@ -4264,7 +4264,7 @@ button:disabled {
   }
 
   .preview-label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .preview-actions {
@@ -4274,7 +4274,7 @@ button:disabled {
 
   .btn-inline {
     padding: 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     border-radius: 8px;
   }
 
@@ -4296,11 +4296,11 @@ button:disabled {
   }
 
   .empty-preview p {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .loading-overlay p {
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 
   .spinner {
@@ -4315,7 +4315,7 @@ button:disabled {
   align-items: center;
   margin-left: 6px;
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   border-radius: 6px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.05);
@@ -4385,7 +4385,7 @@ button:disabled {
     min-width: 0;
     max-width: none;
     padding: 7px 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4444,8 +4444,57 @@ button:disabled {
   height: 18px;
   margin-right: 4px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   background: rgba(61, 214, 183, 0.15);
   color: var(--accent, #3dd6b7);
 }
+
+/* Action buttons (v1.9.08 polish): one vocabulary across every editor.
+   Primary = the action that finishes the job (send, preview),
+   filled with the theme accent. Everything else is a quiet outline. No
+   coloured glows, no lift on hover. Same block in EditorPane,
+   TvShowEditorPane and KometaCreatorPane. */
+.btn-plex,
+.btn-secondary.btn-plex,
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+.btn-save,
+.btn-send-logo,
+.btn-secondary,
+.btn-more,
+.save-preset-btn,
+.reload-preset-btn {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn-plex:hover:not(:disabled),
+.btn-secondary.btn-plex:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  box-shadow: none;
+  transform: none;
+}
+.btn-save:hover:not(:disabled),
+.btn-send-logo:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-more:hover:not(:disabled),
+.save-preset-btn:hover:not(:disabled),
+.reload-preset-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
+  color: var(--text-primary);
+  transform: none;
+}
+.btn-inline { border-radius: 8px; min-height: 34px; }
+.save-preset-btn, .reload-preset-btn { border-radius: 8px; }
+.btn-label { font-weight: inherit; }
+.btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
 </style>

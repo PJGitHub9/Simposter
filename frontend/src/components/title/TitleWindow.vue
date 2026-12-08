@@ -378,44 +378,57 @@ watch(() => props.movie.key, async () => {
             Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
           </p>
 
-          <div class="tw-pieces">
-            <div v-for="p in PIECES" :key="p" class="tw-piece" :class="{ 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }">
-              <label class="tw-piece-head">
-                <input type="checkbox" :checked="ticked.has(p)" :disabled="!canTake(p)" @change="toggle(p)" />
-                <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
-              </label>
-              <div class="tw-thumb" :class="'tw-thumb-' + p">
-                <img v-if="images[p]" :src="images[p] as string" :alt="PIECE_LABELS[p]" @error="onImageError(p)" />
-                <span v-else class="tw-empty">{{ canTake(p) ? 'None yet' : '' }}</span>
+          <section class="tw-section">
+            <div class="tw-section-head">
+              <h3 class="tw-h">Artwork</h3>
+              <button type="button" class="tw-btn" :disabled="busy || !tickedFollowing.length" @click="doStop">
+                Stop following ticked
+              </button>
+            </div>
+            <p v-if="message" class="tw-note" :class="{ 'tw-warn': messageIsError }">{{ message }}</p>
+            <div class="tw-pieces">
+              <div v-for="p in PIECES" :key="p" class="tw-piece" :class="{ 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }">
+                <div class="tw-piece-head">
+                  <label class="tw-piece-pick">
+                    <input type="checkbox" :checked="ticked.has(p)" :disabled="!canTake(p)" @change="toggle(p)" />
+                    <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
+                  </label>
+                  <span v-if="!canTake(p)" class="tw-tag tw-tag-off">{{ reasonFor(p) }}</span>
+                  <span v-else class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind">{{ pieceTag(rowFor(p)).text }}</span>
+                </div>
+                <button v-if="canTake(p)" type="button" class="tw-thumb tw-thumb-btn" :class="'tw-thumb-' + p"
+                  :aria-label="`Edit ${PIECE_LABELS[p].toLowerCase()}`" @click="edit(p)">
+                  <img v-if="images[p]" :src="images[p] as string" alt="" @error="onImageError(p)" />
+                  <span v-else class="tw-empty">None yet</span>
+                  <span class="tw-edit-chip" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    Edit
+                  </span>
+                </button>
+                <div v-else class="tw-thumb" :class="'tw-thumb-' + p">
+                  <img v-if="images[p]" :src="images[p] as string" :alt="PIECE_LABELS[p]" @error="onImageError(p)" />
+                </div>
               </div>
-              <span v-if="!canTake(p)" class="tw-tag tw-tag-off">{{ reasonFor(p) }}</span>
-              <span v-else class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind">{{ pieceTag(rowFor(p)).text }}</span>
-              <button v-if="canTake(p)" type="button" class="tw-btn tw-edit" @click="edit(p)">Edit</button>
-            </div>
-            <div class="tw-piece tw-off tw-soon">
-              <div class="tw-piece-head"><span class="tw-piece-name">Title cards</span></div>
-              <div class="tw-thumb"><span class="tw-empty">Coming later</span></div>
-            </div>
-          </div>
-
-          <section v-if="isTv && seasonRows.length" class="tw-seasons">
-            <div class="tw-section-label">Season posters</div>
-            <div v-for="r in seasonRows" :key="r.season_index" class="tw-season">
-              <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
-              <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
-              <button v-if="r.status === 'following'" type="button" class="tw-btn" :disabled="busy" @click="stopSeason(r)">Stop</button>
+              <div class="tw-piece tw-off">
+                <div class="tw-piece-head"><span class="tw-piece-name">Title cards</span><span class="tw-tag tw-tag-off">Coming later</span></div>
+                <div class="tw-thumb"></div>
+              </div>
             </div>
           </section>
 
-          <div class="tw-actions">
-            <button type="button" class="tw-btn" :disabled="busy || !tickedFollowing.length" @click="doStop">
-              Stop following ticked
-            </button>
-            <p v-if="message" class="tw-note" :class="{ 'tw-warn': messageIsError }">{{ message }}</p>
-          </div>
+          <section v-if="isTv && seasonRows.length" class="tw-section">
+            <h3 class="tw-h">Season posters</h3>
+            <ul class="tw-seasons">
+              <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
+                <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
+                <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
+                <button v-if="r.status === 'following'" type="button" class="tw-btn" :disabled="busy" @click="stopSeason(r)">Stop</button>
+              </li>
+            </ul>
+          </section>
 
-          <section v-if="title?.tmdb_id" class="tw-mediux">
-            <div class="tw-section-label">Import from MediUX</div>
+          <section v-if="title?.tmdb_id" class="tw-section tw-mediux">
+            <h3 class="tw-h">Import from MediUX</h3>
             <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
             <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
             <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
@@ -455,7 +468,7 @@ watch(() => props.movie.key, async () => {
     <!-- The poster editor, unchanged, full screen over the window. -->
     <div v-else class="tw-editor-layer">
       <div class="tw-editor-bar">
-        <button type="button" class="tw-btn" @click="closeEditor">‹ Back to {{ movie.title }}</button>
+        <button type="button" class="tw-btn tw-back" @click="closeEditor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to {{ movie.title }}</button>
       </div>
       <div class="tw-editor-body">
         <EditorPane :movie="editorMovie" @close="closeEditor" />
@@ -470,264 +483,142 @@ watch(() => props.movie.key, async () => {
 </template>
 
 <style scoped>
-.tw-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.tw-seasons { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
-.tw-season { display: flex; align-items: center; gap: 10px; }
-.tw-season-name { min-width: 80px; color: var(--text-primary); }
-
+/* Title window (v1.9.08 polish): theme tokens throughout, so every theme and
+   the light theme get the right colours; one button style; artwork tiles
+   that open their editor when clicked. */
 .tw-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 900;
-  padding: 20px;
+  position: fixed; inset: 0; z-index: 900; padding: 20px;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex; align-items: center; justify-content: center;
 }
-
 .tw-panel {
-  background: #12151f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  width: 100%;
-  max-width: 1100px;
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  width: 100%; max-width: 1100px; max-height: 92vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
 }
+:root[data-theme='light'] .tw-panel { background: #fff; }
 
 .tw-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
 }
-
-.tw-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #eef2ff;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.tw-year,
-.tw-servers {
-  font-size: 13px;
-  color: #6b7a99;
-  font-weight: 400;
-}
-
+.tw-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: var(--fs-title); font-weight: 600; text-wrap: balance; }
+.tw-year, .tw-servers { font-size: var(--fs-small); font-weight: 400; color: var(--text-secondary); }
 .tw-close {
-  background: none;
-  border: none;
-  color: #6b7a99;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 6px;
-  display: flex;
+  display: flex; padding: 6px; border-radius: 8px; border: 0; background: none;
+  color: var(--text-secondary); cursor: pointer;
 }
+.tw-close:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 
-.tw-close:hover { color: #eef2ff; }
+.tw-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; }
+.tw-section { display: flex; flex-direction: column; gap: 12px; }
+.tw-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tw-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
 
-.tw-body {
-  padding: 18px 20px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.tw-pieces {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.tw-piece {
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-
-.tw-piece.tw-off { opacity: 0.6; }
-
-.tw-piece-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #eef2ff;
-  cursor: pointer;
-}
+.tw-pieces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 16px; }
+.tw-piece { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tw-piece-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.tw-piece-pick { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+.tw-piece-pick input { accent-color: var(--accent); margin: 0; }
+.tw-piece-name { font-size: var(--fs-small); font-weight: 500; color: var(--text-primary); }
+.tw-off .tw-piece-name { color: var(--text-secondary); }
+.tw-off .tw-piece-pick { cursor: default; }
 
 .tw-thumb {
-  height: 170px;
-  background: #0a0b12;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  position: relative; height: 170px; width: 100%; padding: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-strong); border: 1px solid var(--border); border-radius: 8px;
+  color: inherit; font: inherit;
 }
-
-.tw-thumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+:root[data-theme='light'] .tw-thumb { background: #f1f4f9; }
+.tw-off .tw-thumb { opacity: 0.55; }
+.tw-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tw-thumb-btn { cursor: pointer; transition: border-color 0.15s ease; }
+.tw-thumb-btn:hover, .tw-thumb-btn:focus-visible { border-color: var(--accent); }
+.tw-edit-chip {
+  position: absolute; right: 8px; bottom: 8px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 6px;
+  font-size: var(--fs-meta); font-weight: 500;
+  background: rgba(10, 12, 18, 0.78); color: #f2f4f8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-
-.tw-empty {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.3);
+.tw-edit-chip svg { width: 12px; height: 12px; }
+.tw-thumb-btn:hover .tw-edit-chip, .tw-thumb-btn:focus-visible .tw-edit-chip {
+  background: var(--accent); color: var(--accent-contrast); border-color: var(--accent);
 }
+.tw-ticked .tw-thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.tw-empty { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); }
 
-.tw-tag {
-  align-self: flex-start;
-  font-size: 12px;
-  color: #9aa6c2;
-}
-
-.tw-tag-following { color: #3dd6b7; }
-.tw-tag-gone { color: #ffa502; }
-.tw-tag-off { color: #6b7a99; }
+.tw-tag { font-size: var(--fs-meta); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tw-tag-following { color: var(--accent); }
+.tw-tag-gone { color: #f0a020; }
+.tw-tag-off { color: var(--text-tertiary, var(--text-secondary)); }
 
 .tw-btn {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #1a1f2e;
-  color: #eef2ff;
-  cursor: pointer;
-  font-size: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  background: transparent; color: var(--text-primary);
+  font-size: var(--fs-small); font-weight: 500; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-
-.tw-btn:hover:not(:disabled) { border-color: rgba(61, 214, 183, 0.6); }
-.tw-btn:disabled { opacity: 0.5; cursor: default; }
-
-.tw-primary {
-  background: #3dd6b7;
-  border-color: #3dd6b7;
-  color: #0a0b12;
-  font-weight: 600;
+.tw-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
 }
+.tw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.tw-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.tw-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); border-color: var(--accent); }
+.tw-back svg { width: 14px; height: 14px; }
 
-.tw-edit { align-self: flex-start; }
+.tw-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tw-note { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.5; max-width: 75ch; }
+.tw-warn { color: #ff6b6b; }
 
-.tw-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.tw-note {
-  margin: 0;
-  font-size: 12px;
-  color: #9aa6c2;
-}
-
-.tw-warn { color: #ff4757; }
-
-.tw-section-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: #6b7a99;
-  margin-bottom: 10px;
-}
-
-.tw-mediux {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+.tw-seasons { list-style: none; margin: 0; padding: 0; }
+.tw-season { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.tw-season:last-child { border-bottom: 1px solid var(--border); }
+.tw-season-name { min-width: 90px; font-size: var(--fs-small); color: var(--text-primary); }
+.tw-season .tw-btn { margin-left: auto; }
 
 .tw-sets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-  max-height: 340px;
-  overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px;
+  max-height: 340px; overflow-y: auto;
 }
-
 .tw-set {
-  display: flex;
-  gap: 10px;
-  text-align: left;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0f121b;
-  color: #eef2ff;
-  cursor: pointer;
+  display: flex; gap: 10px; padding: 8px; text-align: left;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: transparent; color: var(--text-primary); cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-
-.tw-set-chosen { border-color: #3dd6b7; background: rgba(61, 214, 183, 0.08); }
-
-.tw-set-thumbs {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
-.tw-set-thumbs img {
-  height: 64px;
-  border-radius: 4px;
-  object-fit: cover;
-}
-
+.tw-set:hover { border-color: color-mix(in srgb, var(--text-primary) 30%, transparent); }
+.tw-set-chosen, .tw-set-chosen:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.tw-set-thumbs { display: flex; gap: 4px; align-items: center; }
+.tw-set-thumbs img { height: 64px; border-radius: 4px; object-fit: cover; }
 .tw-set-thumbs .tw-set-logo,
 .tw-set-thumbs .tw-set-backdrop,
-.tw-set-thumbs .tw-set-thumb {
-  height: 36px;
-  max-width: 64px;
-  object-fit: contain;
-}
+.tw-set-thumbs .tw-set-thumb { height: 36px; max-width: 64px; object-fit: contain; }
+.tw-set-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-meta); }
+.tw-set-meta strong { font-size: var(--fs-small); font-weight: 600; }
+.tw-set-meta span { color: var(--text-secondary); }
+.tw-set-meta .tw-tag-following { color: var(--accent); }
+.tw-set-has { font-size: var(--fs-caption); }
+.tw-import-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
 
-.tw-set-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  min-width: 0;
-}
-
-.tw-set-meta span { color: #9aa6c2; }
-.tw-set-has { font-size: 11px; }
-
-.tw-import-buttons {
-  display: flex;
-  gap: 10px;
-}
-
-.tw-editor-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 900;
-  background: #0a0b12;
-  display: flex;
-  flex-direction: column;
-}
-
-.tw-editor-bar {
-  padding: 8px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.tw-editor-body {
-  flex: 1;
-  overflow: auto;
-}
+.tw-editor-layer { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--bg); }
+.tw-editor-bar { padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.tw-editor-body { flex: 1; overflow: auto; }
 
 @media (max-width: 900px) {
   .tw-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .tw-overlay { padding: 0; }
+  .tw-panel { max-height: 100vh; height: 100%; border-radius: 0; }
+  .tw-pieces { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

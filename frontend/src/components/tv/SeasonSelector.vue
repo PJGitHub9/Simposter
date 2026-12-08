@@ -125,14 +125,14 @@ function selectSeason(season: Season) {
 
 .show-info h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 600;
   color: #f5f7fa;
 }
 
 .show-info .muted {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #8892b0;
 }
 
@@ -143,7 +143,7 @@ function selectSeason(season: Season) {
   justify-content: center;
   min-height: 200px;
   color: #8892b0;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .seasons-grid {
@@ -192,7 +192,7 @@ function selectSeason(season: Season) {
   padding: 4px 8px;
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   border-radius: 4px;
   backdrop-filter: blur(4px);
@@ -204,7 +204,7 @@ function selectSeason(season: Season) {
 
 .season-meta .title {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: #e1e8ff;
   overflow: hidden;

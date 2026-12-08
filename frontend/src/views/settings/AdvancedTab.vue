@@ -370,14 +370,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -390,7 +390,7 @@ h3 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 20px;
   line-height: 1.5;
 }
@@ -423,13 +423,13 @@ h3 {
 .preset-info strong {
   display: block;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 4px;
 }
 
 .preset-info p {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 0;
 }
 
@@ -437,7 +437,7 @@ h3 {
   margin: 0;
   padding-left: 20px;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.8;
 }
 
@@ -455,7 +455,7 @@ h3 {
   background: rgba(255, 200, 0, 0.1);
   border: 1px solid rgba(255, 200, 0, 0.3);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-muted);
   line-height: 1.6;
 }
@@ -500,7 +500,7 @@ h3 {
 .modal-header h3 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .close-btn {
@@ -550,7 +550,7 @@ h3 {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary, #eef2ff);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
@@ -561,7 +561,7 @@ h3 {
 .file-pick-name {
   min-width: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -569,19 +569,19 @@ h3 {
 
 .file-summary {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #3dd6b7;
 }
 
 .file-error {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #ff6b6b;
 }
 
 .modal-description {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 16px;
   line-height: 1.5;
 }
@@ -609,7 +609,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
@@ -651,7 +651,7 @@ button:disabled {
 
 .lock-btn {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -708,7 +708,7 @@ button:disabled {
 }
 
 .api-needs-key {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-secondary, #888);
   margin-right: 8px;
 }
@@ -731,7 +731,7 @@ button:disabled {
   border-radius: 4px;
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   max-width: 32px;
 }
 

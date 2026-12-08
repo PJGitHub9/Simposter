@@ -52,11 +52,11 @@ Clicking a movie or TV show opens one window with every piece of its artwork: **
 - **Removed by the creator**: the creator took it out of the set; you keep the last one.
 - A piece no server in the group can take says why, for example "Square art is Plex only".
 
-**Edit** opens that piece's usual editor: the poster editor full screen (**‹ Back** returns to the window), the others as their usual pop-ups. Sending from an editor stops that piece following.
+Click a piece's picture (it carries an **Edit** label) to open its usual editor: the poster editor full screen (**Back** returns to the window), the others as their usual pop-ups. Sending from an editor stops that piece following.
 
-**Import from MediUX** lists the movie's MediUX sets with what each has. Tick the pieces you want, pick a set, then **Import ticked pieces** (sent as they are) or **Import with my overlays** (the poster gets your overlays on top; the other pieces go as they are). The imported pieces follow the set from then on. **Stop following ticked** stops the ticked pieces.
+**Import from MediUX** lists the movie's MediUX sets with what each has. Tick the pieces you want, pick a set, then **Import ticked pieces** (sent as they are) or **Import with my overlays** (the poster gets your overlays on top; the other pieces go as they are). The imported pieces follow the set from then on. **Stop following ticked** (next to the Artwork heading) stops the ticked pieces.
 
-For a TV show, **Edit** on the poster closes the window and opens the TV editor as before. Importing a set's poster also brings its season posters; the window lists each season's tag under **Season posters**, with **Stop** for one season. **Stop following ticked** on the poster stops the series and every season.
+For a TV show, clicking the poster closes the window and opens the TV editor as before. Importing a set's poster also brings its season posters; the window lists each season's tag under **Season posters**, with **Stop** for one season. **Stop following ticked** on the poster stops the series and every season.
 
 If you open a movie or show with `?edit=<id>` in the address, or from search or History, the poster editor opens directly as before.
 
@@ -329,7 +329,7 @@ A MediUX creator's set can stay up to date by itself. In the movie editor, pick 
 - **Which servers get what**: square art goes to Plex only, thumb art to Jellyfin and Emby only, and Silo takes the poster, logo and backdrop.
 - **Notifications**: one message per check that sent something, switched with *MediUX following* in Settings → Notifications.
 
-TV shows, boxsets and a title window with every piece on one screen come in later v2 releases.
+Title cards come in a later v2 release.
 
 ### Let another app own the poster
 

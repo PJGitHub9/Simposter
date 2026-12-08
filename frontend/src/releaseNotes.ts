@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.08',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Fonts: buttons and fields now use the same font as everything else, and text sizes follow one consistent scale.",
+          "Editor buttons: Send is the one filled button; Save to Disk, Send Logo Only and the rest are plain outlines with drawn icons instead of emoji.",
+          "Title window: click any artwork to edit it (an Edit label sits on each one), with status shown next to each name. It follows your theme now.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.07',
     date: '2026-12-08',
     sections: [

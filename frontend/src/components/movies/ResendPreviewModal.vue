@@ -211,13 +211,13 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
 .modal-header h2 {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1.25rem;
+  font-size: var(--fs-heading);
 }
 
 .close-btn {
   background: none;
   border: none;
-  font-size: 1.25rem;
+  font-size: var(--fs-heading);
   color: var(--text-secondary, #aaa);
   cursor: pointer;
   padding: 0;
@@ -241,7 +241,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
 .subtitle {
   margin: 0 0 1rem 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -257,7 +257,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
   background: rgba(255, 255, 255, 0.03);
 }
 .target-picker-label {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--text-secondary, #aaa);
   font-weight: 600;
 }
@@ -265,7 +265,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--text-secondary, #c8d4f0);
   cursor: pointer;
 }
@@ -285,7 +285,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
 }
 
 .compare-label {
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   color: var(--text-secondary, #aaa);
   text-align: center;
 }
@@ -305,7 +305,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-secondary, #c8d4f0);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -335,14 +335,14 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
 }
 
 .compare-fallback {
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   color: var(--text-secondary, #aaa);
   text-align: center;
   padding: 0 8px;
 }
 
 .compare-arrow {
-  font-size: 1.25rem;
+  font-size: var(--fs-heading);
   color: var(--text-secondary, #aaa);
   flex-shrink: 0;
 }
@@ -359,7 +359,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
 .btn-secondary {
   padding: 8px 16px;
   border-radius: 6px;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
@@ -395,7 +395,7 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
   }
 
   .compare-arrow {
-    font-size: 1rem;
+    font-size: var(--fs-lead);
   }
 }
 </style>

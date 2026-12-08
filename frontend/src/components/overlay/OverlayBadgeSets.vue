@@ -189,38 +189,38 @@ const addHide = (el: SetElement, indexText: string) => {
 .sets-head { display: flex; align-items: center; gap: 0.45rem; width: 100%; padding: 0.5rem 0.65rem; background: none; border: none; color: var(--text-primary, #fff); cursor: pointer; text-align: left; }
 .chev { display: inline-block; transition: transform 0.15s; color: var(--text-secondary, #888); }
 .chev.open { transform: rotate(90deg); }
-.sets-title { font-weight: 600; font-size: 0.82rem; }
-.sets-sub { margin-left: auto; font-size: 0.72rem; color: var(--text-secondary, #888); }
+.sets-title { font-weight: 600; font-size: var(--fs-small); }
+.sets-sub { margin-left: auto; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .sets.embedded { border: none; background: none; margin: 0; }
 .sets.embedded .sets-body { padding: 0; }
-.sets.embedded .hint { font-size: 0.78rem; }
-.empty { margin: 0; padding: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-secondary, #aaa); }
+.sets.embedded .hint { font-size: var(--fs-meta); }
+.empty { margin: 0; padding: 1rem; text-align: center; font-size: var(--fs-body); color: var(--text-secondary, #aaa); }
 .sets-body { padding: 0 0.65rem 0.65rem; display: flex; flex-direction: column; gap: 0.55rem; }
-.hint { margin: 0; font-size: 0.7rem; color: var(--text-secondary, #888); line-height: 1.4; }
+.hint { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); line-height: 1.4; }
 .set { border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 6px; padding: 0.45rem; display: flex; flex-direction: column; gap: 0.35rem; }
 .set-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.set-name { background: none; border: none; padding: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: 0.8rem; cursor: text; }
-.rename, .new-set input { flex: 1; min-width: 0; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.78rem; }
+.set-name { background: none; border: none; padding: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-small); cursor: text; }
+.rename, .new-set input { flex: 1; min-width: 0; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-meta); }
 .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.rank li { display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.3rem; border-radius: 5px; font-size: 0.76rem; color: var(--text-primary, #ddd); background: rgba(255, 255, 255, 0.02); }
+.rank li { display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.3rem; border-radius: 5px; font-size: var(--fs-meta); color: var(--text-primary, #ddd); background: rgba(255, 255, 255, 0.02); }
 .rank-n { width: 1.2rem; text-align: center; font-weight: 700; color: var(--accent, #3dd6b7); }
 .rank-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ibtn { width: 22px; height: 22px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text-secondary, #888); cursor: pointer; }
 .ibtn:hover:not(:disabled) { border-color: var(--border, #3a4050); color: var(--text-primary, #fff); }
 .ibtn:disabled { opacity: 0.3; cursor: default; }
-.add-sel { align-self: flex-start; padding: 0.28rem 0.4rem; background: var(--surface-soft, #141824); color-scheme: dark; border: 1px dashed var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #aaa); font-size: 0.74rem; }
+.add-sel { align-self: flex-start; padding: 0.28rem 0.4rem; background: var(--surface-soft, #141824); color-scheme: dark; border: 1px dashed var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #aaa); font-size: var(--fs-meta); }
 :root[data-theme='light'] .add-sel { color-scheme: light; }
 .add-sel option { background: var(--surface, #1b1f2a); color: var(--text-primary, #fff); }
-.add-sel.small { font-size: 0.7rem; }
+.add-sel.small { font-size: var(--fs-caption); }
 .new-set { display: flex; gap: 0.35rem; align-items: center; }
-.btn-small { align-self: flex-start; padding: 0.28rem 0.65rem; background: rgba(61, 214, 183, 0.08); border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 5px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 0.74rem; }
+.btn-small { align-self: flex-start; padding: 0.28rem 0.65rem; background: rgba(61, 214, 183, 0.08); border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 5px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-meta); }
 .btn-small:disabled { opacity: 0.4; cursor: default; }
-.link { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: 0.72rem; }
+.link { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-caption); }
 .link.danger:hover { color: #f87171; }
-.sub { font-size: 0.78rem; font-weight: 600; color: var(--text-primary, #fff); margin-top: 0.2rem; }
+.sub { font-size: var(--fs-meta); font-weight: 600; color: var(--text-primary, #fff); margin-top: 0.2rem; }
 .sub .hint { font-weight: 400; }
-.hide-row { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.74rem; color: var(--text-secondary, #aaa); }
+.hide-row { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-meta); color: var(--text-secondary, #aaa); }
 .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
-.chip { padding: 0.18rem 0.5rem; border-radius: 12px; border: 1px solid rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.1); color: var(--accent, #3dd6b7); font-size: 0.72rem; cursor: pointer; }
+.chip { padding: 0.18rem 0.5rem; border-radius: 12px; border: 1px solid rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.1); color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
 .chip.stale { border-style: dashed; border-color: #f87171; background: transparent; color: #f87171; }
 </style>

@@ -102,21 +102,21 @@ onMounted(() => load())
 .so-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 1rem; }
 .so-modal { width: min(620px, 100%); max-height: 85vh; overflow-y: auto; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1.1rem 1.25rem; }
 .so-head { display: flex; justify-content: space-between; align-items: center; }
-.so-head h3 { margin: 0; font-size: 1.05rem; color: var(--text-primary, #fff); }
+.so-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
 .so-head-actions { display: inline-flex; align-items: center; gap: 0.75rem; }
-.so-link { background: none; border: none; padding: 0; color: var(--accent, #3dd6b7); font-size: 0.78rem; cursor: pointer; }
+.so-link { background: none; border: none; padding: 0; color: var(--accent, #3dd6b7); font-size: var(--fs-meta); cursor: pointer; }
 .so-link:disabled { opacity: 0.5; cursor: default; }
-.so-close { background: none; border: none; color: var(--text-secondary, #8b95a7); font-size: 1rem; cursor: pointer; }
-.so-intro { margin: 0.5rem 0 0.9rem; font-size: 0.8rem; color: var(--text-secondary, #9aa4b2); line-height: 1.45; }
-.so-empty { padding: 1rem 0; font-size: 0.85rem; color: var(--text-secondary, #8b95a7); }
+.so-close { background: none; border: none; color: var(--text-secondary, #8b95a7); font-size: var(--fs-lead); cursor: pointer; }
+.so-intro { margin: 0.5rem 0 0.9rem; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); line-height: 1.45; }
+.so-empty { padding: 1rem 0; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
 .so-item { display: flex; gap: 1rem; align-items: flex-start; padding: 0.8rem 0; border-top: 1px solid var(--border, #2a2f3e); }
 .so-info { flex: 1; min-width: 0; }
-.so-name { font-weight: 600; color: var(--text-primary, #fff); font-size: 0.92rem; }
-.so-added { margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.12); }
-.so-desc { margin-top: 0.2rem; font-size: 0.8rem; color: var(--text-secondary, #9aa4b2); }
-.so-meta { margin-top: 0.25rem; font-size: 0.74rem; color: var(--text-secondary, #8b95a7); }
+.so-name { font-weight: 600; color: var(--text-primary, #fff); font-size: var(--fs-body); }
+.so-added { margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.12); }
+.so-desc { margin-top: 0.2rem; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
+.so-meta { margin-top: 0.25rem; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); }
 .so-meta a { color: var(--accent, #3dd6b7); }
-.so-msg { margin-top: 0.35rem; font-size: 0.76rem; color: var(--accent, #3dd6b7); }
+.so-msg { margin-top: 0.35rem; font-size: var(--fs-meta); color: var(--accent, #3dd6b7); }
 .so-msg.bad { color: #f87171; }
 .so-btn { flex-shrink: 0; padding: 0.4rem 0.95rem; border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.45); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
 .so-btn:disabled { opacity: 0.5; cursor: default; }

@@ -327,7 +327,7 @@ onMounted(() => {
 
 .page-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: #eef2ff;
 }
@@ -343,7 +343,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .stat-cached {
@@ -361,12 +361,12 @@ onMounted(() => {
 
 .stat-missing {
   color: rgba(255, 180, 100, 0.7);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .search-input {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -386,7 +386,7 @@ onMounted(() => {
 
 .toolbar-select {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -412,7 +412,7 @@ onMounted(() => {
 }
 
 .toolbar-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   white-space: nowrap;
 }
@@ -422,7 +422,7 @@ onMounted(() => {
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -454,7 +454,7 @@ onMounted(() => {
   padding: 40px 20px;
   text-align: center;
   color: #a8b3cf;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .pagination-bar {
@@ -467,7 +467,7 @@ onMounted(() => {
 
 .page-btn {
   padding: 5px 14px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -488,7 +488,7 @@ onMounted(() => {
 }
 
 .page-indicator {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #a8b3cf;
   min-width: 60px;
   text-align: center;
@@ -581,7 +581,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   color: rgba(255, 255, 255, 0.3);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   text-align: center;
 }
 
@@ -596,7 +596,7 @@ onMounted(() => {
 }
 
 .backdrop-title {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c9d1e0;
   white-space: nowrap;
@@ -607,7 +607,7 @@ onMounted(() => {
 }
 
 .backdrop-year {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: #6b7a99;
   flex-shrink: 0;
 }
@@ -637,7 +637,7 @@ onMounted(() => {
   border: 1px solid rgba(251, 191, 36, 0.6);
   background: rgba(30, 22, 6, 0.75);
   color: #fbbf24;
-  font-size: 0.68rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }

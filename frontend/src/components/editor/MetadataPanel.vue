@@ -45,7 +45,7 @@
 
 .label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .value {
@@ -55,7 +55,7 @@
 .pill {
   padding: 6px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .success {

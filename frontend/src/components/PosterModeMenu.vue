@@ -63,7 +63,7 @@ async function apply() {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .mode-select:disabled {
@@ -71,7 +71,7 @@ async function apply() {
 }
 
 .mode-msg {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 </style>

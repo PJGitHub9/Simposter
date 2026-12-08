@@ -113,7 +113,7 @@ watch(() => props.movie.key, () => {
   align-items: flex-start;
   gap: 6px;
   margin: 16px 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 

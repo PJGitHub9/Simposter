@@ -575,7 +575,7 @@ onUnmounted(() => {
 
 .logo-text {
   color: #3dd6b7;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: 0.3px;
 }
@@ -588,7 +588,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(239, 68, 68, 0.15);
@@ -607,7 +607,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(251, 191, 36, 0.15);
@@ -620,7 +620,7 @@ onUnmounted(() => {
 .branch-notice-badge:hover { background: rgba(251, 191, 36, 0.25); color: #f59e0b; }
 
 .version-badge {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(61, 214, 183, 0.12);
@@ -684,7 +684,7 @@ onUnmounted(() => {
 }
 
 .plex-status-badge {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
@@ -753,7 +753,7 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 14px;
+  font-size: var(--fs-body);
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
@@ -802,7 +802,7 @@ onUnmounted(() => {
 
 .search-separator {
   padding: 8px 12px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: rgba(169, 240, 221, 0.7);
   background: rgba(61, 214, 183, 0.08);
@@ -834,7 +834,7 @@ onUnmounted(() => {
 }
 
 .result-title {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
   white-space: nowrap;
@@ -843,7 +843,7 @@ onUnmounted(() => {
 }
 
 .result-year {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   margin-top: 2px;
 }
@@ -877,11 +877,11 @@ onUnmounted(() => {
 
   .search-input {
     padding: 9px 12px 9px 38px;
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 
   .search-input::placeholder {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -902,7 +902,7 @@ onUnmounted(() => {
 
   .search-input {
     padding: 8px 10px 8px 36px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .search-icon {
@@ -926,16 +926,16 @@ onUnmounted(() => {
   }
 
   .result-title {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .result-year {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .search-separator {
     padding: 6px 10px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 }
 </style>

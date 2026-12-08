@@ -109,7 +109,7 @@ watch(() => props.movie.key, () => { message.value = ''; load() }, { immediate: 
   align-items: flex-start;
   gap: 6px;
   margin: 10px 0 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -133,7 +133,7 @@ watch(() => props.movie.key, () => { message.value = ''; load() }, { immediate: 
   padding: 0;
   color: var(--accent);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .mf-stop:disabled,
@@ -149,7 +149,7 @@ watch(() => props.movie.key, () => { message.value = ''; load() }, { immediate: 
   background: var(--surface);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .mf-msg {

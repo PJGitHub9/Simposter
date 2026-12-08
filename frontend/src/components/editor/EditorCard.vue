@@ -69,7 +69,7 @@ watch(open, (val) => {
   background: none;
   border: none;
   color: #dbe4ff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
   text-align: left;
@@ -95,7 +95,7 @@ watch(open, (val) => {
 }
 
 .editor-card-summary {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;

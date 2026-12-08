@@ -434,14 +434,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -460,7 +460,7 @@ h3 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 20px;
   line-height: 1.5;
 }
@@ -476,11 +476,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -489,8 +489,8 @@ label {
   background: rgba(255, 255, 255, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
   color: var(--accent);
 }
 
@@ -526,11 +526,11 @@ select {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="text"] {
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 select {
@@ -587,7 +587,7 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -683,11 +683,11 @@ button:disabled {
 
 .layout-title {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-body);
 }
 
 .layout-desc {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
 }
 
@@ -706,13 +706,13 @@ button:disabled {
 }
 
 .example-kind {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
 }
 
 .example-line code {
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
   color: var(--accent);
   word-break: break-all;
 }
@@ -748,8 +748,8 @@ button:disabled {
 
 .var-chip {
   padding: 3px 8px;
-  font-size: 12px;
-  font-family: 'Courier New', monospace;
+  font-size: var(--fs-meta);
+  font-family: var(--font-mono);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);

@@ -1442,7 +1442,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   margin-bottom: 0.5rem;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .form-control {
@@ -1451,7 +1451,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
 }
 
 .form-control:focus {
@@ -1471,7 +1471,7 @@ onMounted(async () => {
 
 .mode-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -1487,7 +1487,7 @@ onMounted(async () => {
   gap: 0.5rem;
   color: var(--text-primary, #fff);
   cursor: pointer;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
 }
 
 .checkbox-label.disabled-label {
@@ -1498,7 +1498,7 @@ onMounted(async () => {
 .checkbox-label.sub-option {
   margin-left: 1rem;
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .checkbox-label input[type='checkbox'] {
@@ -1514,7 +1514,7 @@ onMounted(async () => {
   color: #000;
   border: none;
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -1579,7 +1579,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -1604,7 +1604,7 @@ onMounted(async () => {
 
 .sort-control label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1617,7 +1617,7 @@ onMounted(async () => {
 
 .server-view-control label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1646,7 +1646,7 @@ onMounted(async () => {
 .selection-summary h3 {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
 }
 
 .selection-actions {
@@ -1658,14 +1658,14 @@ onMounted(async () => {
 
 .limit-control label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
 }
 
 .limit-notice {
   color: var(--accent, #3dd6b7);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   margin-left: 0.5rem;
 }
@@ -1676,7 +1676,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   min-width: 150px;
 }
 
@@ -1691,7 +1691,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   min-width: 260px;
   flex: 1;
 }
@@ -1706,7 +1706,7 @@ onMounted(async () => {
   padding: 2rem;
   text-align: center;
   color: var(--text-secondary, #aaa);
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
 }
 
 .error {
@@ -1748,7 +1748,7 @@ onMounted(async () => {
   color: #000;
   border: none;
   border-radius: 6px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -1769,7 +1769,7 @@ onMounted(async () => {
 
 .page-info {
   color: var(--text-primary, #fff);
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   min-width: 120px;
   text-align: center;
@@ -1788,7 +1788,7 @@ onMounted(async () => {
 .preview-sidebar h3 {
   margin: 0 0 1rem 0;
   color: var(--text-primary, #fff);
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
 }
 
 /* Preview header with title and year */
@@ -1803,7 +1803,7 @@ onMounted(async () => {
 .preview-title {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   font-weight: 600;
   flex: 1;
 }
@@ -1811,7 +1811,7 @@ onMounted(async () => {
 .preview-year {
   margin: 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   white-space: nowrap;
 }
 
@@ -1835,7 +1835,7 @@ onMounted(async () => {
   left: 50%;
   transform: translate(-50%, -50%);
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 /* Hints section */
@@ -1846,7 +1846,7 @@ onMounted(async () => {
 .preview-hint {
   margin: 0.5rem 0 0 0;
   color: var(--accent, #3dd6b7);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-style: italic;
 }
 
@@ -1902,7 +1902,7 @@ onMounted(async () => {
 .title {
   margin: 0 0 0.25rem 0;
   color: var(--text-primary, #fff);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1912,13 +1912,13 @@ onMounted(async () => {
 .year {
   margin: 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 
 .meta {
   margin: 0;
   color: var(--text-secondary, #999);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   line-height: 1.3;
 }
 
@@ -1935,7 +1935,7 @@ onMounted(async () => {
   gap: 6px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #dce6ff;
   background: rgba(255, 255, 255, 0.06);
@@ -2010,13 +2010,13 @@ onMounted(async () => {
 .targets-label {
   color: var(--text-primary, #fff);
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .label-selector-title {
   color: var(--text-primary, #fff);
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   margin: 0;
 }
 
@@ -2027,7 +2027,7 @@ onMounted(async () => {
 }
 
 .checkbox-label.small {
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   color: var(--text-secondary, #ccc);
 }
 
@@ -2056,7 +2056,7 @@ onMounted(async () => {
   color: #000;
   border: none;
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -2075,7 +2075,7 @@ onMounted(async () => {
 
 .nav-counter {
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   min-width: 80px;
   text-align: center;
@@ -2091,7 +2091,7 @@ onMounted(async () => {
 .preview-list h4 {
   margin: 0 0 0.75rem 0;
   color: var(--text-primary, #fff);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -2133,7 +2133,7 @@ onMounted(async () => {
   text-align: left;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 
 .movie-list-item:hover {
@@ -2157,7 +2157,7 @@ onMounted(async () => {
   height: 24px;
   background: var(--surface-alt, #242933);
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -2251,7 +2251,7 @@ onMounted(async () => {
     width: 100%;
     min-width: auto;
     padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
   }
 
   .filter-input {
@@ -2260,7 +2260,7 @@ onMounted(async () => {
   }
 
   .selection-summary h3 {
-    font-size: 0.9rem;
+    font-size: var(--fs-body);
   }
 
   .selection-actions {
@@ -2269,7 +2269,7 @@ onMounted(async () => {
 
   .btn-small {
     padding: 0.4rem 0.8rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
   }
 
   .movie-grid {
@@ -2282,15 +2282,15 @@ onMounted(async () => {
   }
 
   .title {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .year {
-    font-size: 0.75rem;
+    font-size: var(--fs-meta);
   }
 
   .pill {
-    font-size: 0.7rem;
+    font-size: var(--fs-caption);
     padding: 2px 6px;
   }
 
@@ -2301,12 +2301,12 @@ onMounted(async () => {
 
   .page-btn {
     padding: 0.5rem 0.8rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
     min-width: 80px;
   }
 
   .page-info {
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
     min-width: 100px;
   }
 
@@ -2326,22 +2326,22 @@ onMounted(async () => {
   }
 
   .controls-panel h2 {
-    font-size: 1.2rem;
+    font-size: var(--fs-heading);
     margin-bottom: 0.75rem;
   }
 
   .form-group label {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
     margin-bottom: 0.25rem;
   }
 
   .form-control {
     padding: 0.6rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-body);
   }
 
   .checkbox-label {
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
   }
 
   .movie-controls {
@@ -2359,7 +2359,7 @@ onMounted(async () => {
 
   .limit-control label,
   .sort-control label {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .filter-select {
@@ -2401,11 +2401,11 @@ onMounted(async () => {
   }
 
   .title {
-    font-size: 0.75rem;
+    font-size: var(--fs-meta);
   }
 
   .year {
-    font-size: 0.7rem;
+    font-size: var(--fs-caption);
   }
 
   .status-row {
@@ -2414,7 +2414,7 @@ onMounted(async () => {
   }
 
   .pill {
-    font-size: 0.65rem;
+    font-size: var(--fs-caption);
     padding: 2px 4px;
   }
 
@@ -2424,7 +2424,7 @@ onMounted(async () => {
   }
 
   .preview-sidebar h3 {
-    font-size: 1rem;
+    font-size: var(--fs-lead);
     margin-bottom: 0.5rem;
   }
 
@@ -2434,11 +2434,11 @@ onMounted(async () => {
 
   .nav-btn {
     padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .nav-counter {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
 }
@@ -2458,7 +2458,7 @@ onMounted(async () => {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--text-primary, #eef);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
   }
@@ -2466,7 +2466,7 @@ onMounted(async () => {
   .mobile-filters-summary {
     flex: 1;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     font-weight: 400;
     color: var(--text-secondary, #9aa);
   }

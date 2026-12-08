@@ -205,7 +205,7 @@ function linkedGroups(id: string): string {
   margin-top: 0;
   margin-bottom: 8px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section-hint {
@@ -241,7 +241,7 @@ function linkedGroups(id: string): string {
 }
 
 .server-type-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 6px;
@@ -261,7 +261,7 @@ function linkedGroups(id: string): string {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .enabled-toggle {
@@ -269,12 +269,12 @@ function linkedGroups(id: string): string {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
 .test-result-inline {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -284,19 +284,19 @@ function linkedGroups(id: string): string {
 
 .reentry-hint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #f5a524;
 }
 
 .scan-hint {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   margin: 4px 0 0 0;
 }
 
 .empty-state {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 0;
 }
 
@@ -312,7 +312,7 @@ function linkedGroups(id: string): string {
   background: none;
   border: none;
   padding: 2px 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #f05d7b;
   cursor: pointer;
@@ -342,7 +342,7 @@ function linkedGroups(id: string): string {
 
 .add-server-title {
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .icon-btn {
@@ -381,7 +381,7 @@ button.primary {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
@@ -409,7 +409,7 @@ button:disabled {
 
 button.secondary-small {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
   border: 1px solid var(--border);

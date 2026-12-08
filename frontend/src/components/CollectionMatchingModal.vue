@@ -248,7 +248,7 @@ onMounted(load)
 }
 .label {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted, #8b93a7);
 }
 h3 {
@@ -258,7 +258,7 @@ h3 {
   background: transparent;
   border: none;
   color: var(--text-muted, #8b93a7);
-  font-size: 16px;
+  font-size: var(--fs-lead);
   cursor: pointer;
   padding: 4px 8px;
 }
@@ -267,7 +267,7 @@ h3 {
 }
 .intro {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-muted, #8b93a7);
 }
 .toolbar {
@@ -288,11 +288,11 @@ h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   white-space: nowrap;
 }
 .hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted, #8b93a7);
 }
 .table-wrap {
@@ -304,7 +304,7 @@ h3 {
 .match-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .match-table th {
   position: sticky;
@@ -340,7 +340,7 @@ h3 {
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   background: rgba(61, 214, 183, 0.15);
   color: var(--accent, #3dd6b7);
 }
@@ -350,7 +350,7 @@ h3 {
 }
 .reset-btn {
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   background: rgba(255, 255, 255, 0.05);

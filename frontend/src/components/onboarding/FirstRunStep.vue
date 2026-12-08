@@ -94,5 +94,5 @@ const OPTIONS: { mode: FirstRunMode; title: string; desc: string }[] = [
 <style scoped>
 .fr-card { gap: 8px; }
 .fr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fr-name { font-size: 14px; font-weight: 600; color: #eef2ff; }
+.fr-name { font-size: var(--fs-body); font-weight: 600; color: #eef2ff; }
 </style>

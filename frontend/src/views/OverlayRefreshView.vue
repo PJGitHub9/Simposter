@@ -638,13 +638,13 @@ onUnmounted(() => {
 
 .page-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: var(--text-primary, #eef2ff);
 }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #6b7a99);
   line-height: 1.5;
   max-width: 900px;
@@ -658,7 +658,7 @@ onUnmounted(() => {
 
 .state-msg.small {
   padding: 12px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: left;
 }
 
@@ -682,7 +682,7 @@ onUnmounted(() => {
 
 .section h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary, #eef2ff);
 }
@@ -691,7 +691,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary, #c9d1e0);
   cursor: pointer;
 }
@@ -709,7 +709,7 @@ onUnmounted(() => {
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #a8b3cf);
   font-weight: 600;
 }
@@ -723,7 +723,7 @@ onUnmounted(() => {
 .toolbar-select,
 .text-input {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
   background: var(--surface-soft, rgba(255, 255, 255, 0.05));
@@ -755,14 +755,14 @@ onUnmounted(() => {
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #6b7a99);
   line-height: 1.4;
 }
 
-.daily-hint { display: block; margin-top: 0.35rem; font-size: 0.78rem; color: #f0b429; line-height: 1.4; }
+.daily-hint { display: block; margin-top: 0.35rem; font-size: var(--fs-meta); color: #f0b429; line-height: 1.4; }
 .next-run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent, #3dd6b7);
 }
 
@@ -773,23 +773,23 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary, #c9d1e0);
 }
 
 .save-msg {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--accent, #3dd6b7);
 }
 
 .last-run,
 .tracked-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #8b93a7);
 }
 
 button {
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   padding: 7px 14px;
   cursor: pointer;
@@ -822,7 +822,7 @@ button:disabled {
 
 .btn-small {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .progress {
@@ -832,7 +832,7 @@ button:disabled {
 }
 
 .progress-text {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary, #c9d1e0);
 }
 
@@ -855,13 +855,13 @@ button:disabled {
 
 .error-msg {
   color: #ff8a8a;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .result-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-primary, #c9d1e0);
 }
 
@@ -892,7 +892,7 @@ button:disabled {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.08);
 }
@@ -927,7 +927,7 @@ button:disabled {
   border: none;
   padding: 0;
   text-align: left;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary, #eef2ff);
   display: flex;
@@ -938,7 +938,7 @@ button:disabled {
 .tracked-toolbar .search-input { flex: 1; min-width: 180px; margin: 0; }
 .overlay-filter { width: auto; min-width: 180px; color-scheme: dark; }
 :root[data-theme='light'] .overlay-filter { color-scheme: light; }
-.overlay-chip { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0.05rem 0.45rem; border-radius: 10px; border: 1px solid rgba(61, 214, 183, 0.35); background: rgba(61, 214, 183, 0.08); color: var(--accent, #3dd6b7); font-size: 0.72rem; cursor: pointer; }
+.overlay-chip { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0.05rem 0.45rem; border-radius: 10px; border: 1px solid rgba(61, 214, 183, 0.35); background: rgba(61, 214, 183, 0.08); color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
 .overlay-chip.active { background: rgba(61, 214, 183, 0.25); }
 .sort-btn { background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .sort-btn.active { color: var(--accent, #3dd6b7); }

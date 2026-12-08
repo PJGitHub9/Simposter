@@ -191,6 +191,6 @@ defineExpose({ defaultLinks, touched: () => touched.value })
 
 <style scoped src="./onboardingForm.css"></style>
 <style scoped>
-.ob-input-mono { font-family: monospace; }
+.ob-input-mono { font-family: var(--font-mono); }
 select.ob-input { appearance: auto; }
 </style>

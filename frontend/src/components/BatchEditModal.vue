@@ -422,13 +422,13 @@ const processBatch = async () => {
 .modal-header h2 {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1.5rem;
+  font-size: var(--fs-page);
 }
 
 .close-btn {
   background: none;
   border: none;
-  font-size: 1.5rem;
+  font-size: var(--fs-page);
   color: var(--text-secondary, #aaa);
   cursor: pointer;
   padding: 0;
@@ -495,7 +495,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -519,7 +519,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .filter-input:focus {
@@ -533,7 +533,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   min-width: 150px;
 }
@@ -604,7 +604,7 @@ const processBatch = async () => {
 
 .movie-title {
   color: var(--text-primary, #fff);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   margin: 0;
   line-height: 1.2;
   overflow: hidden;
@@ -615,7 +615,7 @@ const processBatch = async () => {
 
 .movie-year {
   color: var(--text-secondary, #aaa);
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   margin: 0.15rem 0 0 0;
 }
 
@@ -640,7 +640,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
 }
 
 .form-control:focus {
@@ -659,7 +659,7 @@ const processBatch = async () => {
   padding: 0.75rem;
   background: rgba(255, 107, 107, 0.1);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .modal-footer {
@@ -678,7 +678,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -694,7 +694,7 @@ const processBatch = async () => {
   color: #000;
   border: none;
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -735,7 +735,7 @@ const processBatch = async () => {
 .progress-text {
   color: var(--text-secondary, #aaa);
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .selected-preview {
@@ -779,7 +779,7 @@ const processBatch = async () => {
   background: none;
   border: none;
   color: var(--text-secondary, #aaa);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   cursor: pointer;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;

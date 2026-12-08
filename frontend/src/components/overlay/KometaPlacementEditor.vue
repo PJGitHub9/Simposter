@@ -184,18 +184,18 @@ const pickerValue = (v: string | undefined, fallback: string) => {
 
 <style scoped>
 .kp { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.45rem; }
-.kp-grid label span { color: var(--text-secondary, #888); font-size: 0.72rem; font-weight: 500; }
+.kp-grid label span { color: var(--text-secondary, #888); font-size: var(--fs-caption); font-weight: 500; }
 .kp-sec { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.7rem 0.7rem; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }
 .kp-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.kp-remove { background: none; border: none; padding: 0; color: var(--text-secondary, #888); font-size: 0.72rem; cursor: pointer; }
+.kp-remove { background: none; border: none; padding: 0; color: var(--text-secondary, #888); font-size: var(--fs-caption); cursor: pointer; }
 .kp-remove:hover { color: #f87171; text-decoration: underline; }
-.kp-sec-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #3dd6b7); }
-.kp-add { align-self: flex-start; padding: 0.3rem 0.7rem; background: rgba(61, 214, 183, 0.08); border: 1px dashed rgba(61, 214, 183, 0.35); border-radius: 6px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 0.74rem; }
-.kp-note { margin: 0 0 0.4rem; font-size: 0.72rem; color: var(--text-secondary, #888); }
+.kp-sec-title { font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #3dd6b7); }
+.kp-add { align-self: flex-start; padding: 0.3rem 0.7rem; background: rgba(61, 214, 183, 0.08); border: 1px dashed rgba(61, 214, 183, 0.35); border-radius: 6px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-meta); }
+.kp-note { margin: 0 0 0.4rem; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .kp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.45rem; }
 .kp-grid label { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .kp-grid label.full { grid-column: 1 / -1; }
-.kp input, .kp select { padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.78rem; min-width: 0; }
+.kp input, .kp select { padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-meta); min-width: 0; }
 .kp input:focus, .kp select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .color-wrap { display: flex; gap: 0.3rem; }
 .color-wrap input[type='color'] { width: 30px; padding: 0; height: 28px; flex: none; cursor: pointer; }

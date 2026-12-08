@@ -188,7 +188,7 @@ onMounted(loadPresets)
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
@@ -215,7 +215,7 @@ onMounted(loadPresets)
 }
 
 .section-note {
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   line-height: 1.6;
   background: rgba(255, 255, 255, 0.03);
@@ -237,14 +237,14 @@ onMounted(loadPresets)
 }
 
 .control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #6b7a99;
 }
 
 .control select {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -253,7 +253,7 @@ onMounted(loadPresets)
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
 }
@@ -279,7 +279,7 @@ onMounted(loadPresets)
   color: #a8b3cf;
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -296,7 +296,7 @@ onMounted(loadPresets)
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }

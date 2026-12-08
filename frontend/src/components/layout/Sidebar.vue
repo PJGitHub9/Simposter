@@ -232,7 +232,7 @@ const iconPath = (label: string): string | null => {
 
 .sidebar__title {
   font-weight: 700;
-  font-size: 17px;
+  font-size: var(--fs-lead);
   letter-spacing: 0.2px;
   color: var(--text-primary);
   white-space: nowrap;
@@ -268,7 +268,7 @@ nav {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 500;
   transition: background-color 0.12s, color 0.12s;
   width: 100%;
@@ -284,7 +284,7 @@ nav {
 }
 
 .nav-icon {
-  font-size: 18px;
+  font-size: var(--fs-title);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -294,7 +294,7 @@ nav {
 .nav-svg { flex-shrink: 0; opacity: 0.8; }
 
 .nav-heading {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-tertiary);
   padding: 16px 10px 6px;
 }
@@ -353,7 +353,7 @@ nav {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 400;
   transition: background-color 0.12s, color 0.12s;
   width: 100%;
@@ -436,7 +436,7 @@ nav {
   }
 
   .sidebar__title {
-    font-size: 20px;
+    font-size: var(--fs-heading);
   }
 
   nav {
@@ -445,7 +445,7 @@ nav {
 
   .nav-btn {
     padding: 14px 16px;
-    font-size: 15px;
+    font-size: var(--fs-body);
   }
 
   .submenu {
@@ -455,7 +455,7 @@ nav {
 
   .submenu-btn {
     padding: 12px 14px;
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 }
 
@@ -466,19 +466,19 @@ nav {
   }
 
   .sidebar__title {
-    font-size: 18px;
+    font-size: var(--fs-title);
     padding: 0 12px 12px;
   }
 
   .nav-btn {
     padding: 12px 14px;
-    font-size: 14px;
+    font-size: var(--fs-body);
     border-radius: 8px;
   }
 
   .submenu-btn {
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 

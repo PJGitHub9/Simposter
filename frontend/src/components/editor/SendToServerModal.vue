@@ -102,13 +102,13 @@ function confirm() {
 
 .send-modal h3 {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   color: var(--text-primary, #eef2ff);
 }
 
 .send-modal-hint {
   margin: 0 0 16px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #a8b3cf);
 }
 
@@ -130,7 +130,7 @@ function confirm() {
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-primary, #eef2ff);
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
@@ -155,7 +155,7 @@ function confirm() {
   background: none;
   border: none;
   color: #3dd6b7;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   padding: 0;
 }
@@ -174,7 +174,7 @@ function confirm() {
 .send-modal-actions .primary {
   padding: 9px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   border: none;
@@ -191,8 +191,8 @@ function confirm() {
 }
 
 .send-modal-actions .primary {
-  background: #ff8a65;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
 .send-modal-actions .primary:disabled {
@@ -201,6 +201,6 @@ function confirm() {
 }
 
 .send-modal-actions .primary:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--accent) 88%, white);
 }
 </style>

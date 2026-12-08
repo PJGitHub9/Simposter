@@ -151,8 +151,8 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
 }
 
 .qs-icon { font-size: 32px; flex-shrink: 0; }
-.qs-title { margin: 0 0 2px; font-size: 20px; font-weight: 700; color: #eef2ff; }
-.qs-sub { margin: 0; font-size: 13px; color: #8892aa; }
+.qs-title { margin: 0 0 2px; font-size: var(--fs-heading); font-weight: 700; color: #eef2ff; }
+.qs-sub { margin: 0; font-size: var(--fs-small); color: #8892aa; }
 
 .qs-grid {
   display: grid;
@@ -175,11 +175,11 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   background: rgba(61, 214, 183, 0.04);
 }
 
-.qs-card-icon { font-size: 22px; line-height: 1; }
-.qs-card-name { font-size: 13px; font-weight: 700; color: #eef2ff; }
-.qs-card-desc { font-size: 12px; color: #8892aa; line-height: 1.45; flex: 1; }
+.qs-card-icon { font-size: var(--fs-heading); line-height: 1; }
+.qs-card-name { font-size: var(--fs-small); font-weight: 700; color: #eef2ff; }
+.qs-card-desc { font-size: var(--fs-meta); color: #8892aa; line-height: 1.45; flex: 1; }
 .qs-card-nav {
-  font-size: 11px; font-weight: 600;
+  font-size: var(--fs-caption); font-weight: 600;
   color: var(--accent, #3dd6b7);
   margin-top: 4px;
 }
@@ -197,7 +197,7 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   color: #0b0d14;
   border: none;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 700;
   cursor: pointer;
   transition: opacity 0.15s;

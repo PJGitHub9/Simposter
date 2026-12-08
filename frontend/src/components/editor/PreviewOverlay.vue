@@ -221,7 +221,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(10, 12, 18, 0.75);
   color: #c9d1e0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -288,7 +288,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   top: -1px;
   left: -1px;
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: #0a0c12;
   background: rgba(255, 255, 0, 0.85);

@@ -439,7 +439,7 @@ const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize']
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--accent);
 }
@@ -509,13 +509,13 @@ input:checked + .toggle-slider:before {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c4cceb;
 }
 
 .field-hint {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: rgba(61, 214, 183, 0.7);
   margin-top: 4px;
   font-style: italic;
@@ -530,7 +530,7 @@ input:checked + .toggle-slider:before {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
@@ -581,7 +581,7 @@ input:checked + .toggle-slider:before {
 }
 
 .slider label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c4cceb;
   margin-bottom: 6px;
@@ -609,7 +609,7 @@ input:checked + .toggle-slider:before {
 }
 .slider:has(> .slider-row) > label {
   margin-bottom: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   line-height: 1.25;
 }
 .slider:has(> .slider-row) > .slider-row {
@@ -626,7 +626,7 @@ input:checked + .toggle-slider:before {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -634,7 +634,7 @@ input:checked + .toggle-slider:before {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: #dce6ff;
   cursor: pointer;

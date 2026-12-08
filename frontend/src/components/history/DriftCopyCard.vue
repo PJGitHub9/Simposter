@@ -53,13 +53,13 @@ const emit = defineEmits<{ resend: []; dismiss: [] }>()
   gap: 8px;
 }
 .drift-title { font-weight: 600; }
-.drift-meta { color: var(--text-secondary, #9aa4b2); font-size: 0.8rem; }
+.drift-meta { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-small); }
 .drift-images { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .drift-images figure { margin: 0; }
 .drift-images img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: rgba(0, 0, 0, 0.3); }
-.drift-images figcaption { font-size: 0.75rem; text-align: center; color: var(--text-secondary, #9aa4b2); margin-top: 4px; }
+.drift-images figcaption { font-size: var(--fs-meta); text-align: center; color: var(--text-secondary, #9aa4b2); margin-top: 4px; }
 .drift-images.wide img { aspect-ratio: 16 / 9; object-fit: contain; background: repeating-conic-gradient(rgba(255, 255, 255, 0.06) 0% 25%, transparent 0% 50%) 50% / 16px 16px; }
-.drift-asset { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; background: rgba(61, 214, 183, 0.15); color: var(--accent, #3dd6b7); vertical-align: middle; }
+.drift-asset { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-caption); font-weight: 600; background: rgba(61, 214, 183, 0.15); color: var(--accent, #3dd6b7); vertical-align: middle; }
 .drift-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn-retry-now {
   padding: 5px 12px;
@@ -67,7 +67,7 @@ const emit = defineEmits<{ resend: []; dismiss: [] }>()
   border-radius: 4px;
   background: rgba(61, 214, 183, 0.1);
   color: #3dd6b7;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -79,7 +79,7 @@ const emit = defineEmits<{ resend: []; dismiss: [] }>()
   border-radius: 4px;
   background: rgba(148, 163, 184, 0.08);
   color: #94a3b8;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;

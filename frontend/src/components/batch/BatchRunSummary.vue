@@ -425,15 +425,15 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   flex-wrap: wrap;
   margin-bottom: 1rem;
 }
-.batch-results-header h3 { margin: 0; font-size: 14px; font-weight: 600; color: #d8e3ff; }
-.batch-results-age { display: block; font-size: 11px; color: var(--muted, #7a8ab0); margin-top: 2px; }
+.batch-results-header h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: #d8e3ff; }
+.batch-results-age { display: block; font-size: var(--fs-caption); color: var(--muted, #7a8ab0); margin-top: 2px; }
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .run-picker {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 6px;
   color: #d8e3ff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 8px;
   max-width: 100%;
 }
@@ -442,14 +442,14 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 6px;
   color: var(--muted, #7a8ab0);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 10px;
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-dismiss:hover { color: #d8e3ff; border-color: #4a5580; }
 .run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #7a8ab0);
   background: rgba(148, 163, 184, 0.08);
   border-radius: 6px;
@@ -471,18 +471,18 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 .summary-stat.notsent { background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.3); }
 .summary-stat.cancelled { background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.3); }
 .summary-stat.fallback { background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); }
-.stat-num { font-size: 22px; font-weight: 700; line-height: 1; }
+.stat-num { font-size: var(--fs-heading); font-weight: 700; line-height: 1; }
 .summary-stat.ok .stat-num { color: #3dd6b7; }
 .summary-stat.error .stat-num { color: #ef4444; }
 .summary-stat.notsent .stat-num { color: #fb923c; }
 .summary-stat.cancelled .stat-num { color: #94a3b8; }
 .summary-stat.fallback .stat-num { color: #fbbf24; }
-.stat-label { font-size: 11px; color: var(--muted, #7a8ab0); margin-top: 4px; white-space: nowrap; }
+.stat-label { font-size: var(--fs-caption); color: var(--muted, #7a8ab0); margin-top: 4px; white-space: nowrap; }
 .results-toggles {
   display: flex;
   gap: 16px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #7a8ab0);
   border-top: 1px solid var(--border, #2a2f3e);
   padding-top: 0.75rem;
@@ -497,7 +497,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   gap: 10px;
   padding: 5px 10px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   flex-wrap: wrap;
 }
 .result-error { background: rgba(239, 68, 68, 0.08); }
@@ -518,17 +518,17 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 .result-notsent .result-title { color: #fdba74; }
 .result-cancelled .result-title { color: #cbd5e1; }
 .result-fallback .result-title { color: #fde68a; }
-.result-reason { color: var(--muted, #7a8ab0); font-size: 12px; }
-.server-line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 10px 0 22px; font-size: 12px; }
+.result-reason { color: var(--muted, #7a8ab0); font-size: var(--fs-meta); }
+.server-line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 10px 0 22px; font-size: var(--fs-meta); }
 .srv-ok { color: #3dd6b7; }
 .srv-notsent { color: #fb923c; }
 .srv-failed { color: #f87171; }
 .srv-quiet { color: #64748b; }
 .season-row { padding-left: 22px; display: flex; flex-direction: column; gap: 1px; }
-.season-head { display: flex; gap: 10px; align-items: baseline; font-size: 12px; padding: 2px 10px; }
+.season-head { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-meta); padding: 2px 10px; }
 .season-title { color: #cbd5e1; min-width: 120px; }
 .season-row .server-line { padding-left: 22px; }
-.all-good { font-size: 13px; color: #3dd6b7; padding: 4px 0; }
+.all-good { font-size: var(--fs-small); color: #3dd6b7; padding: 4px 0; }
 @media (max-width: 600px) {
   .result-title { min-width: 0; max-width: 100%; white-space: normal; }
   .batch-results-panel { padding: 1rem; }

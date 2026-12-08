@@ -170,7 +170,7 @@ const hasPerValueAnchors = computed(() =>
 .pos { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.5rem; }
 .pos-main { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
 .pin-wrap { display: flex; flex-direction: column; gap: 0.3rem; }
-.lbl { font-size: 0.72rem; color: var(--text-secondary, #888); font-weight: 500; }
+.lbl { font-size: var(--fs-caption); color: var(--text-secondary, #888); font-weight: 500; }
 .pin-grid { display: grid; grid-template-columns: repeat(3, 26px); grid-template-rows: repeat(3, 26px); gap: 3px; padding: 4px; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; background: rgba(255, 255, 255, 0.02); width: max-content; }
 .pin-cell { display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: 4px; background: rgba(255, 255, 255, 0.03); cursor: pointer; }
 .pin-cell .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-secondary, #666); }
@@ -180,8 +180,8 @@ const hasPerValueAnchors = computed(() =>
 .dist { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 0.45rem; }
 .dist label { display: flex; flex-direction: column; gap: 0.2rem; }
 .num { display: flex; align-items: center; gap: 0.3rem; }
-.num input { width: 100%; max-width: 120px; padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.8rem; }
+.num input { width: 100%; max-width: 120px; padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-small); }
 .num input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.num em { font-style: normal; font-size: 0.75rem; color: var(--text-secondary, #888); }
-.hint { margin: 0; font-size: 0.68rem; color: var(--text-secondary, #888); line-height: 1.4; }
+.num em { font-style: normal; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
+.hint { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); line-height: 1.4; }
 </style>

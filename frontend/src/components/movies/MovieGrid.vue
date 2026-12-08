@@ -117,13 +117,13 @@ const emit = defineEmits<{
 }
 
 .heading-row h2 {
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   letter-spacing: 0.3px;
 }
 
 .count {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--muted);
   font-weight: 500;
 }
@@ -141,11 +141,11 @@ const emit = defineEmits<{
   }
 
   .heading-row h2 {
-    font-size: 18px;
+    font-size: var(--fs-title);
   }
 
   .count {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .grid {
@@ -164,11 +164,11 @@ const emit = defineEmits<{
   }
 
   .heading-row h2 {
-    font-size: 16px;
+    font-size: var(--fs-lead);
   }
 
   .count {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .grid {

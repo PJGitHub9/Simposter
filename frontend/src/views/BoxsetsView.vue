@@ -129,23 +129,23 @@ onMounted(() => {
 
 <style scoped>
 .boxsets { display: flex; flex-direction: column; gap: 28px; max-width: 880px; }
-.bx-lead { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; max-width: 65ch; }
+.bx-lead { margin: 4px 0 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 65ch; }
 .bx-find { display: flex; flex-direction: column; gap: 8px; }
-.bx-label { font-size: 14px; color: var(--text-primary); font-weight: 500; }
+.bx-label { font-size: var(--fs-body); color: var(--text-primary); font-weight: 500; }
 .bx-find-row { display: flex; gap: 8px; }
 .bx-find-row input {
   flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 6px;
-  border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: 14px;
+  border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-body);
 }
-.bx-hint { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; max-width: 70ch; }
+.bx-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.5; max-width: 70ch; }
 .bx-warn { color: #ff8a8a; }
 .bx-btn {
   height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border);
-  background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; flex-shrink: 0;
+  background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-small); cursor: pointer; flex-shrink: 0;
 }
 .bx-btn:hover:not(:disabled) { border-color: var(--text-secondary); }
 .bx-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.bx-section h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.bx-section h3 { margin: 0 0 10px; font-size: var(--fs-lead); font-weight: 600; color: var(--text-primary); }
 .bx-list { list-style: none; margin: 0; padding: 0; }
 .bx-list li {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -153,6 +153,6 @@ onMounted(() => {
 }
 .bx-list li:last-child { border-bottom: 1px solid var(--border); }
 .bx-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.bx-row-title { color: var(--text-primary); font-size: 14px; }
-.bx-row-meta { color: var(--text-secondary); font-size: 13px; }
+.bx-row-title { color: var(--text-primary); font-size: var(--fs-body); }
+.bx-row-meta { color: var(--text-secondary); font-size: var(--fs-small); }
 </style>
