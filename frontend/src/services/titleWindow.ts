@@ -70,6 +70,12 @@ export const NO_POSTER_PRESET =
 export const NO_OVERLAY_PRESET =
   "This library has no auto-generate preset, so there are no overlays to add. Pick one in Settings → Libraries."
 
+/** The collection a movie belongs to (TMDb's, which MediUX shares), with its MediUX link. */
+export interface TitleCollection { tmdb_id: number; title: string; url: string }
+export async function getTitleCollection(tmdbId: number): Promise<TitleCollection | null> {
+  return (await getJson<{ collection: TitleCollection | null }>(`${getApiBase()}/api/mediux-follow/collection?tmdb_id=${tmdbId}`)).collection
+}
+
 export async function getOverlayPreset(serverId: string, libraryId: string, mediaType: 'movie' | 'tv'): Promise<OverlayPreset | null> {
   const q = new URLSearchParams({ server_id: serverId, library_id: libraryId, media_type: mediaType })
   return (await getJson<{ preset: OverlayPreset | null }>(`${getApiBase()}/api/mediux-follow/overlay-preset?${q}`)).preset

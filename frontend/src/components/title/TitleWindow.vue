@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
 import OverlayPresetSelect from './OverlayPresetSelect.vue'
+import { findBoxsets, type CollectionFind } from '@/services/boxsets'
 import LogoEditorModal from '../LogoEditorModal.vue'
 import BackdropEditorModal from '../BackdropEditorModal.vue'
 import SquareArtModal from '../SquareArtModal.vue'
@@ -24,8 +25,8 @@ import {
   type FollowPiece, type FollowRow, type FollowTitle,
 } from '@/services/mediuxFollow'
 import {
-  getMediuxSets, getTitleInfo, PIECE_LABELS, pieceTag,
-  type MediuxSetSummary, type PosterPreset, type TitleCopy, type TitleInfo,
+  getMediuxSets, getTitleCollection, getTitleInfo, PIECE_LABELS, pieceTag,
+  type MediuxSetSummary, type PosterPreset, type TitleCollection, type TitleCopy, type TitleInfo,
 } from '@/services/titleWindow'
 
 type WindowMovie = MovieInput & {
@@ -197,6 +198,53 @@ async function loadSets() {
     setsLoading.value = false
   }
 }
+
+// --- Collection and its boxsets (v1.9.15) ---------------------------------
+// A movie's MediUX sets are one creator's artwork for this movie; many come
+// from a collection set that is part of a bigger boxset. The collection comes
+// from TMDb; its sets and their boxsets from the Boxsets page's own lookup.
+const collection = ref<TitleCollection | null>(null)
+const collectionSets = ref<CollectionFind['sets']>([])
+const collectionLoading = ref(false)
+const collectionError = ref('')
+async function loadCollection() {
+  collection.value = null
+  collectionSets.value = []
+  collectionError.value = ''
+  if (isTv.value || !title.value?.tmdb_id) return
+  try {
+    collection.value = await getTitleCollection(title.value.tmdb_id)
+  } catch { collection.value = null }
+  if (!collection.value || !mediuxEnabled.value) return
+  collectionLoading.value = true
+  try {
+    const r = await findBoxsets(collection.value.url)
+    if (r.kind === 'collection') collectionSets.value = r.sets
+  } catch (e) {
+    collectionError.value = `Couldn't load its boxsets: ${(e as Error).message}`
+  } finally {
+    collectionLoading.value = false
+  }
+}
+// set id → the boxset it belongs to, for the set cards.
+const setBoxset = computed(() => {
+  const m = new Map<string, { id: string; title: string }>()
+  for (const s of collectionSets.value) if (s.boxset) m.set(String(s.set_id), s.boxset)
+  return m
+})
+// Each boxset once, with the creators whose sets put it there.
+const collectionBoxsets = computed(() => {
+  const m = new Map<string, { id: string; title: string; creators: string[] }>()
+  for (const s of collectionSets.value) {
+    if (!s.boxset) continue
+    const b = m.get(s.boxset.id) || { id: s.boxset.id, title: s.boxset.title, creators: [] }
+    if (s.creator && !b.creators.includes(s.creator)) b.creators.push(s.creator)
+    m.set(s.boxset.id, b)
+  }
+  return [...m.values()]
+})
+const looseSets = computed(() => collectionSets.value.filter(s => !s.boxset).length)
+const chosenBoxset = computed(() => (chosenSet.value ? setBoxset.value.get(String(chosenSet.value)) || null : null))
 
 async function reload() {
   await loadInfo()
@@ -397,7 +445,8 @@ watch(() => props.movie.key, async () => {
   chosenSet.value = null
   say('')
   await reload()
-  loadSets()
+  await loadSets()
+  loadCollection()
 }, { immediate: true })
 </script>
 
@@ -468,12 +517,38 @@ watch(() => props.movie.key, async () => {
                 </li>
               </ul>
             </template>
+
+            <section v-if="collection" class="tw-coll" aria-label="Collection">
+              <h3 class="tw-h tw-h-gap">Collection</h3>
+              <p class="tw-note">
+                Part of <a :href="collection.url" target="_blank" rel="noopener" class="tw-ext">{{ collection.title }}</a> on MediUX.
+              </p>
+              <p v-if="collectionLoading" class="tw-note">Looking for boxsets…</p>
+              <p v-else-if="collectionError" class="tw-note tw-warn">{{ collectionError }}</p>
+              <template v-else-if="collectionSets.length">
+                <ul v-if="collectionBoxsets.length" class="tw-boxsets">
+                  <li v-for="b in collectionBoxsets" :key="b.id">
+                    <div class="tw-boxset-main">
+                      <span class="tw-boxset-title">{{ b.title || `Boxset ${b.id}` }}</span>
+                      <span class="tw-boxset-by">By {{ b.creators.join(', ') || 'unknown creator' }}</span>
+                    </div>
+                    <button type="button" class="tw-btn tw-btn-sm" @click="openBoxset(b.id)">Open boxset</button>
+                  </li>
+                </ul>
+                <p class="tw-note tw-sub2">
+                  <template v-if="collectionBoxsets.length">A boxset covers every title in it: open one to see and apply the whole series.</template>
+                  <template v-else>None of its sets are part of a boxset.</template>
+                  <template v-if="looseSets">{{ ' ' }}{{ looseSets }} set{{ looseSets === 1 ? ' isn’t' : 's aren’t' }} in a boxset; <a :href="collection.url" target="_blank" rel="noopener" class="tw-ext">see them on MediUX</a>.</template>
+                </p>
+              </template>
+            </section>
           </aside>
 
           <!-- Right: MediUX sets -->
           <section v-if="title?.tmdb_id" class="tw-mediux" aria-label="MediUX sets">
             <div class="tw-mediux-head">
-              <h3 class="tw-h">MediUX sets <span v-if="sets.length" class="tw-count">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</span></h3>
+              <h3 class="tw-h">MediUX sets for this {{ isTv ? 'show' : 'movie' }} <span v-if="sets.length" class="tw-count">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</span></h3>
+              <p v-if="sets.length" class="tw-note tw-sub2">Each card is one creator's artwork for {{ movie.title }}.<template v-if="setBoxset.size"> Cards marked with a boxset are part of a bigger series: open it from Collection to apply it to every title.</template></p>
               <div v-if="sets.length" class="tw-filters">
                 <input v-model="setQuery" type="search" class="tw-search" placeholder="Creator or set name" aria-label="Filter sets" />
                 <div class="tw-chips" role="group" aria-label="Only sets with">
@@ -505,6 +580,7 @@ watch(() => props.movie.key, async () => {
                   <div class="tw-set-meta">
                     <strong>{{ s.creator || 'Unknown creator' }}</strong>
                     <span class="tw-set-title">{{ s.title || 'Set ' + s.set_id }}</span>
+                    <span v-if="setBoxset.get(s.set_id)" class="tw-set-box" :title="`Part of ${setBoxset.get(s.set_id)?.title || 'a boxset'}`">In {{ setBoxset.get(s.set_id)?.title || 'a boxset' }}</span>
                     <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template></span>
                   </div>
                 </button>
@@ -515,6 +591,10 @@ watch(() => props.movie.key, async () => {
               <div class="tw-import-text">
                 <strong v-if="chosen">{{ chosen.creator || 'Unknown creator' }} · {{ chosen.title || 'Set ' + chosen.set_id }}</strong>
                 <span>{{ importHint }}</span>
+                <span v-if="chosenBoxset" class="tw-box-note">
+                  Part of {{ chosenBoxset.title || 'a boxset' }}. This imports it for {{ movie.title }} only;
+                  <button type="button" class="tw-link" @click="openBoxset(chosenBoxset.id)">open the boxset</button> to apply it to every title.
+                </span>
               </div>
               <div class="tw-import-buttons">
                 <div class="tw-overlay-group" :title="overlayNote">
@@ -714,6 +794,17 @@ watch(() => props.movie.key, async () => {
 .tw-set-meta strong { font-size: var(--fs-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-set-title { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-set-has { font-size: var(--fs-caption); color: var(--text-secondary); }
+.tw-set-box { font-size: var(--fs-caption); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-box-note { font-size: var(--fs-meta); }
+.tw-sub2 { font-size: var(--fs-meta); }
+.tw-ext { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.tw-coll { display: flex; flex-direction: column; gap: 8px; }
+.tw-boxsets { list-style: none; margin: 0; padding: 0; }
+.tw-boxsets li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.tw-boxsets li:last-child { border-bottom: 1px solid var(--border); }
+.tw-boxset-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tw-boxset-title { font-size: var(--fs-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-boxset-by { font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tw-import-bar {
   flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;

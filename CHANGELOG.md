@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.15 (2026-12-08)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Title window: sets vs boxsets**: the right side is now "MediUX sets for this movie", one creator's artwork for this title. A movie that belongs to a collection gets a **Collection** section on the left: "Part of Iron Man Collection on MediUX" (linked) and the collection's boxsets, each with **Open boxset**, which opens it on the Boxsets page to see and apply the whole series. Set cards that come from a boxset are tagged "In" plus the boxset name, and the import bar says the import is for this title only, with a link to the boxset.
+- Backend: `GET /api/mediux-follow/collection?tmdb_id=` returns the collection's id, name and MediUX link (TMDb `belongs_to_collection`; MediUX's movie page when TMDb can't be read).
+
 ## v1.9.14 (2026-12-08)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

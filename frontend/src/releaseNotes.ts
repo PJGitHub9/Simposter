@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.15',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The title window names the collection a movie belongs to, links it on MediUX and lists its boxsets with an Open boxset button. MediUX sets are now described as one creator\'s artwork for the title, and sets that belong to a boxset say so.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.14',
     date: '2026-12-08',
     sections: [

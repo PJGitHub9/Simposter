@@ -311,6 +311,38 @@ def _boxset_or_error(boxset_id: str, force: bool = False):
     return b
 
 
+@router.get("/mediux-follow/collection")
+def api_title_collection(tmdb_id: int):
+    """The TMDb collection a movie belongs to (MediUX uses the same id), so the
+    title window can link it and list the boxsets its sets belong to. From
+    TMDb's cached movie details: no MediUX request. {collection: null} for a
+    movie in no collection, or when TMDb can't be read."""
+    import re
+    from .. import tmdb_render
+    c: dict = {}
+    try:
+        c = (tmdb_render._tmdb_raw("movie", int(tmdb_id)) or {}).get("belongs_to_collection") or {}
+    except Exception as e:
+        logger.debug("[MEDIUX] TMDb collection lookup for %s failed: %s", tmdb_id, e)
+        # TMDb unreadable: MediUX's own movie page names the collection too
+        # (two GETs: the id lookup and the movie).
+        if mediux_client.is_enabled():
+            try:
+                mid = mediux_client._lookup("movies", int(tmdb_id))
+                if mid is not None:
+                    m = (mediux_client._json("/movies/%d" % mid) or {}).get("collection") or {}
+                    c = {"id": m.get("id"), "name": m.get("title") or m.get("name")}
+            except Exception as e2:
+                logger.debug("[MEDIUX] MediUX collection lookup for %s failed: %s", tmdb_id, e2)
+    if not c.get("id"):
+        return {"collection": None}
+    name = str(c.get("name") or "")
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    cid = int(c["id"])
+    return {"collection": {"tmdb_id": cid, "title": name,
+                           "url": f"https://mediux.io/collections/{cid}" + (f"-{slug}" if slug else "")}}
+
+
 @router.get("/mediux-boxsets/find")
 def api_boxset_find(link: str):
     """From a pasted MediUX link: a boxset, or a collection's sets with the
