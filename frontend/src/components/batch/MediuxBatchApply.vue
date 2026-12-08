@@ -3,7 +3,8 @@
 // (Simposter v2 Phase 5b). Runs on the server in the background.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
-import { getOverlayPreset, NO_OVERLAY_PRESET, overlayPresetText, PIECE_LABELS, type OverlayPreset } from '@/services/titleWindow'
+import { getOverlayPreset, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import type { FollowPiece } from '@/services/mediuxFollow'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
@@ -24,6 +25,8 @@ const creator = ref('')
 const withOverlays = ref(false)
 // Where "with overlays" gets them: this library's auto-generate preset.
 const overlayPreset = ref<OverlayPreset | null>(null)
+// The poster preset whose overlays get drawn (v1.9.14); starts on the one above.
+const chosenOverlay = ref<PosterPreset | null>(null)
 async function loadOverlayPreset() {
   if (!props.libraryId) { overlayPreset.value = null; return }
   try { overlayPreset.value = await getOverlayPreset(props.serverId, props.libraryId, props.mediaType) } catch { overlayPreset.value = null }
@@ -81,7 +84,9 @@ async function run() {
     })),
     pieces: PIECES.filter(p => pieces.value.has(p)),
     creator: creator.value.trim(),
-    with_overlays: withOverlays.value && pieces.value.has('poster') && !!overlayPreset.value,
+    with_overlays: withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value,
+    ...(withOverlays.value && chosenOverlay.value
+      ? { overlay_template_id: chosenOverlay.value.template_id, overlay_preset_id: chosenOverlay.value.preset_id } : {}),
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -124,11 +129,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
           {{ PIECE_LABELS[p] }}
         </label>
       </div>
-      <label class="mba-check">
-        <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !overlayPreset" />
-        {{ overlayPreset ? `Add the ${overlayPreset.preset_name} overlays to the poster` : 'Add overlays to the poster' }}
-      </label>
-      <p v-if="pieces.has('poster')" class="mba-note">{{ overlayPreset ? `From ${overlayPresetText(overlayPreset)}, this library's auto-generate preset.` : NO_OVERLAY_PRESET }}</p>
+      <div class="mba-overlays">
+        <label class="mba-check">
+          <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !chosenOverlay" />
+          Add overlays to the poster from
+        </label>
+        <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="running || !pieces.has('poster')" />
+      </div>
       <p v-if="titles.length > withId.length" class="mba-note">
         {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
       </p>
@@ -165,7 +172,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
   background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font: inherit;
 }
 .mba-pieces { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-body); }
-.mba-check { font-size: var(--fs-body); }
+.mba-check { font-size: var(--fs-body); display: flex; align-items: center; gap: 6px; }
+.mba-check input { width: auto; margin: 0; }
+.mba-overlays { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mba-run {
   align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.2); background: transparent; color: var(--text-primary);

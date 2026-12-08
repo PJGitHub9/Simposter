@@ -51,11 +51,14 @@ export async function getFollows(t: FollowTitle): Promise<FollowRow[]> {
 }
 
 export async function importAndFollow(t: FollowTitle, setId: string, pieces: FollowPiece[],
-  withOverlays = false): Promise<ImportResult> {
+  withOverlays = false, overlayPreset?: { template_id: string; preset_id: string } | null): Promise<ImportResult> {
   const res = await fetch(`${getApiBase()}/api/mediux-follow/import`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...t, set_id: setId, pieces, with_overlays: withOverlays }),
+    body: JSON.stringify({
+      ...t, set_id: setId, pieces, with_overlays: withOverlays,
+      ...(withOverlays && overlayPreset ? { overlay_template_id: overlayPreset.template_id, overlay_preset_id: overlayPreset.preset_id } : {}),
+    }),
   })
   if (!res.ok) throw new Error(await errorText(res))
   return res.json()

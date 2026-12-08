@@ -245,7 +245,7 @@ def _send_art(copy: Dict[str, Any], piece: str, data: bytes) -> None:
 
 def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
                tvdb_id: Optional[int], set_id: str, pieces: List[str], with_overlays: bool,
-               seasons: bool = True) -> Dict[str, Any]:
+               seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. Never raises."""
@@ -282,7 +282,7 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                 skipped.append({"piece": piece, "reason": "Not in this set"})
                 continue
             _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
-                            with_overlays, title, year, sent, errors)
+                            with_overlays, title, year, sent, errors, overlay_preset=overlay_preset)
             continue
         entry = s.get(piece)
         if not entry:
@@ -328,10 +328,16 @@ def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator
 
 
 def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
-                    with_overlays, title, year, sent, errors, set_mode: bool = True) -> None:
+                    with_overlays, title, year, sent, errors, set_mode: bool = True,
+                    overlay_preset: Optional[Dict[str, str]] = None) -> None:
     """Send the show/movie poster (-1) and season posters in `entries`, then
     follow each one that went out. `set_mode` False (the follow job) leaves
-    the title's poster mode as the user has it."""
+    the title's poster mode as the user has it.
+
+    With overlays, the preset is (v1.9.14): `overlay_preset` when the user
+    picked one ({template_id, preset_id}); on a follow update, the preset last
+    drawn on the title (overlay_only.resolve_preset, so an import's choice
+    sticks); otherwise the library's auto-generate preset, as before."""
     from . import custom_posters, poster_mode
     is_tv = media_type == "tv"
     images: Dict[int, bytes] = {}
@@ -352,7 +358,13 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
         if set_mode:
             poster_mode.set_manual(gid, media_type, ids, "overlay_only")
         c0 = copies[0]
-        cfg = overlay_only._group_auto_generate(c0["server_id"], c0.get("library_id"), media_type) or {}
+        if overlay_preset and overlay_preset.get("preset_id"):
+            cfg = dict(overlay_preset)
+        elif not set_mode:
+            state = db.get_overlay_state(c0["server_id"], c0["rating_key"], None) or {}
+            cfg = overlay_only.resolve_preset(state, media_type, tmdb_id, c0["server_id"], c0.get("library_id")) or {}
+        else:
+            cfg = overlay_only._group_auto_generate(c0["server_id"], c0.get("library_id"), media_type) or {}
         res = overlay_only.apply_for_title(
             c0["server_id"], c0["rating_key"], c0.get("library_id"), is_tv,
             cfg.get("template_id") or "uniformlogo", cfg.get("preset_id"), SOURCE,
@@ -721,7 +733,7 @@ def pick_set(sets: List[Dict[str, Any]], creator: str = "", pieces: Optional[Lis
 
 def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: List[Dict[str, Any]],
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
-                    progress=None) -> Dict[str, Any]:
+                    progress=None, overlay_preset: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Apply a creator's set (or the most popular set) to each title and follow
     it. `titles` items: {tmdb_id, tvdb_id?, title?}. Never raises; one result per title."""
     from . import mediux_client
@@ -742,7 +754,8 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                     r.update(status="skipped", detail=f"No set by {creator}" if creator else "No MediUX sets")
                 else:
                     out = import_set(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
-                                     str(s.get("set_id")), pieces, with_overlays)
+                                     str(s.get("set_id")), pieces, with_overlays,
+                                     **({"overlay_preset": overlay_preset} if overlay_preset else {}))
                     r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
                              sent=out.get("sent", []), detail="; ".join(out.get("errors") or []) or
                              ", ".join(f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []))

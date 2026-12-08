@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.14 (2026-12-08)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Pick the overlay preset for MediUX imports**: "Import with overlays" (title window), Batch Edit's MediUX apply and the boxset window now have a preset picker. It lists the poster template's presets (simposter-main, stock-poster, ...) and starts on the library's auto-generate preset. Kometa Creator presets (Plex-Requests, LEAVING-SOON) make collection art and aren't listed; a preset without overlays is listed but can't be picked.
+- **The choice sticks**: when a followed set's poster changes, the overlays are drawn again with the preset last drawn on the title (the one picked at import), instead of always the library's auto-generate preset.
+- Backend: `GET /api/mediux-follow/overlay-presets`; `overlay_template_id`/`overlay_preset_id` on `/mediux-follow/import`, `/mediux-follow/batch` and `/mediux-boxsets/{id}/apply` (400 for a Kometa preset, an unknown one or one without overlays). Without them, imports use the auto-generate preset as before.
+
 ## v1.9.13 (2026-12-08)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.14',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'MediUX imports "with overlays" let you pick the poster preset (simposter-main, stock-poster, ...). Kometa Creator presets like Plex-Requests are left out, and the choice is kept when the set updates.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.13',
     date: '2026-12-08',
     sections: [

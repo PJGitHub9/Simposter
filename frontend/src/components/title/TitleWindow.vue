@@ -10,6 +10,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
+import OverlayPresetSelect from './OverlayPresetSelect.vue'
 import LogoEditorModal from '../LogoEditorModal.vue'
 import BackdropEditorModal from '../BackdropEditorModal.vue'
 import SquareArtModal from '../SquareArtModal.vue'
@@ -23,8 +24,8 @@ import {
   type FollowPiece, type FollowRow, type FollowTitle,
 } from '@/services/mediuxFollow'
 import {
-  getMediuxSets, getTitleInfo, NO_OVERLAY_PRESET, overlayPresetText, PIECE_LABELS, pieceTag,
-  type MediuxSetSummary, type TitleCopy, type TitleInfo,
+  getMediuxSets, getTitleInfo, PIECE_LABELS, pieceTag,
+  type MediuxSetSummary, type PosterPreset, type TitleCopy, type TitleInfo,
 } from '@/services/titleWindow'
 
 type WindowMovie = MovieInput & {
@@ -263,20 +264,22 @@ function say(text: string, isError = false) {
   messageIsError.value = isError
 }
 
+// The library's auto-generate preset: the picker's starting choice.
 const overlayPreset = computed(() => info.value?.overlay_preset ?? null)
-const overlayNote = computed(() => {
-  if (!info.value || !importPieces.value.includes('poster')) return ''
-  return overlayPreset.value
-    ? `With overlays: the poster gets the overlays from ${overlayPresetText(overlayPreset.value)}, this library's auto-generate preset. They're drawn again whenever the set's poster updates. The other pieces go as they are.`
-    : NO_OVERLAY_PRESET
-})
+// The poster preset whose overlays "Import with overlays" draws (v1.9.14).
+const chosenOverlay = ref<PosterPreset | null>(null)
+const overlayNote = computed(() =>
+  chosenOverlay.value
+    ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are.`
+    : '')
 
 async function doImport(withOverlays: boolean) {
   if (!title.value || !chosen.value || !importPieces.value.length || busy.value) return
   busy.value = true
   say('')
   try {
-    const r = await importAndFollow(title.value, chosen.value.set_id, importPieces.value, withOverlays)
+    const r = await importAndFollow(title.value, chosen.value.set_id, importPieces.value, withOverlays,
+      withOverlays ? chosenOverlay.value : null)
     say(importSummary(r), r.status === 'error')
     if (r.sent.length) {
       changedSomething.value = true
@@ -512,13 +515,15 @@ watch(() => props.movie.key, async () => {
               <div class="tw-import-text">
                 <strong v-if="chosen">{{ chosen.creator || 'Unknown creator' }} · {{ chosen.title || 'Set ' + chosen.set_id }}</strong>
                 <span>{{ importHint }}</span>
-                <span v-if="overlayNote" class="tw-overlay-note" :title="overlayNote">{{ overlayPreset ? `With overlays uses ${overlayPresetText(overlayPreset)}.` : NO_OVERLAY_PRESET }}</span>
               </div>
               <div class="tw-import-buttons">
-                <button type="button" class="tw-btn" :disabled="busy || !importPieces.includes('poster') || !overlayPreset"
-                  @click="doImport(true)">
-                  {{ overlayPreset ? `Import with ${overlayPreset.preset_name} overlays` : 'Import with overlays' }}
-                </button>
+                <div class="tw-overlay-group" :title="overlayNote">
+                  <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
+                  <button type="button" class="tw-btn" :disabled="busy || !importPieces.includes('poster') || !chosenOverlay"
+                    @click="doImport(true)">
+                    Import with overlays
+                  </button>
+                </div>
                 <button type="button" class="tw-btn tw-primary" :disabled="busy || !importPieces.length" @click="doImport(false)">
                   {{ busy ? 'Working…' : 'Import ticked pieces' }}
                 </button>
@@ -718,8 +723,11 @@ watch(() => props.movie.key, async () => {
 :root[data-theme='light'] .tw-import-bar { background: #f7f9fc; }
 .tw-import-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .tw-import-text strong { color: var(--text-primary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tw-overlay-note { font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tw-import-buttons { display: flex; gap: 10px; flex: none; }
+.tw-import-buttons { display: flex; gap: 10px; flex: none; flex-wrap: wrap; }
+/* The preset picker and its button read as one control. */
+.tw-overlay-group { display: flex; }
+.tw-overlay-group :deep(.ops-select) { border-radius: 8px 0 0 8px; border-right: 0; }
+.tw-overlay-group .tw-btn { border-radius: 0 8px 8px 0; }
 
 .tw-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -769,6 +777,10 @@ watch(() => props.movie.key, async () => {
   .tw-sets { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 8px; }
   .tw-import-buttons { width: 100%; flex-direction: column-reverse; gap: 6px; }
   .tw-import-buttons .tw-btn { width: 100%; min-height: 34px; }
+  .tw-overlay-group { width: 100%; }
+  .tw-overlay-group :deep(.ops-select) { flex: 1; min-width: 0; max-width: none; height: 34px; }
+  .tw-overlay-group .tw-btn { flex: none; }
+  .tw-overlay-group .tw-btn { width: auto; }
   .tw-import-bar { padding: 10px 14px; gap: 8px; }
   .tw-import-idle { display: none; }
 }

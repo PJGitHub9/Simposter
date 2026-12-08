@@ -37,6 +37,36 @@ export function overlayPresetText(p: OverlayPreset): string {
   return `the ${p.preset_name} preset (${TEMPLATE_NAMES[p.template_id] || p.template_id} template)`
 }
 
+/** A poster preset an import "with overlays" can draw (Kometa Creator presets left out). */
+export interface PosterPreset {
+  template_id: string
+  preset_id: string
+  preset_name: string
+  has_overlays: boolean
+}
+
+let posterPresetsCache: Promise<PosterPreset[]> | null = null
+export function getPosterPresets(force = false): Promise<PosterPreset[]> {
+  if (!posterPresetsCache || force) {
+    posterPresetsCache = getJson<{ presets: PosterPreset[] }>(`${getApiBase()}/api/mediux-follow/overlay-presets`)
+      .then(r => r.presets || [])
+      .catch(() => { posterPresetsCache = null; return [] })
+  }
+  return posterPresetsCache
+}
+
+/** The picker's starting choice: the library's auto-generate preset when it's a
+ *  poster preset with overlays, else the first poster preset with overlays. */
+export function defaultPosterPreset(list: PosterPreset[], auto: OverlayPreset | null): PosterPreset | null {
+  const usable = list.filter(p => p.has_overlays)
+  const a = auto && usable.find(p => p.template_id === auto.template_id &&
+    (p.preset_id === auto.preset_id || `${p.template_id}:${p.preset_id}` === auto.preset_id))
+  return a || usable[0] || null
+}
+
+export const NO_POSTER_PRESET =
+  'No poster preset has overlays yet. Add overlays to a preset in Template Manager.'
+
 export const NO_OVERLAY_PRESET =
   "This library has no auto-generate preset, so there are no overlays to add. Pick one in Settings → Libraries."
 

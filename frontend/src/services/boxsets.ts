@@ -77,10 +77,14 @@ export const appliedBoxsets = (lib: LibraryRef) =>
 export const getBoxset = (id: string, lib: LibraryRef, refresh = false) =>
   send<BoxsetDetail>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}?${q(lib)}${refresh ? '&refresh=1' : ''}`)
 
-export const applyBoxset = (id: string, lib: LibraryRef, pieces: FollowPiece[], withOverlays: boolean) =>
+export const applyBoxset = (id: string, lib: LibraryRef, pieces: FollowPiece[], withOverlays: boolean,
+  overlayPreset?: { template_id: string; preset_id: string } | null) =>
   send<{ started: boolean; total: number }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/apply`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...lib, pieces, with_overlays: withOverlays }),
+    body: JSON.stringify({
+      ...lib, pieces, with_overlays: withOverlays,
+      ...(withOverlays && overlayPreset ? { overlay_template_id: overlayPreset.template_id, overlay_preset_id: overlayPreset.preset_id } : {}),
+    }),
   })
 
 export const stopBoxset = (id: string, lib: LibraryRef) =>

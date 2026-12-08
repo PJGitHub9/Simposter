@@ -2,7 +2,8 @@
 // Boxset window (Simposter v2 Phase 3): what a MediUX boxset holds for this
 // library, each title's status, and apply / stop following.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getOverlayPreset, NO_OVERLAY_PRESET, overlayPresetText, PIECE_LABELS, type OverlayPreset } from '@/services/titleWindow'
+import { getOverlayPreset, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import type { FollowPiece } from '@/services/mediuxFollow'
 import {
   applyBoxset, batchStatus, getBoxset, stopBoxset,
@@ -22,6 +23,8 @@ const pieces = ref<Set<FollowPiece>>(new Set(['poster']))
 const withOverlays = ref(false)
 // Where "with overlays" gets them: this library's auto-generate preset.
 const overlayPreset = ref<OverlayPreset | null>(null)
+// The poster preset whose overlays get drawn (v1.9.14); starts on the one above.
+const chosenOverlay = ref<PosterPreset | null>(null)
 const running = ref(false)
 const done = ref(0)
 const total = ref(0)
@@ -105,7 +108,7 @@ async function apply() {
   if (running.value || !pieces.value.size) return
   say('')
   try {
-    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!overlayPreset.value)
+    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value, chosenOverlay.value)
     running.value = true
     total.value = r.total
     done.value = 0
@@ -205,10 +208,13 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
                 :aria-pressed="pieces.has(p)" :disabled="running || !available.has(p)"
                 :title="available.has(p) ? '' : 'This boxset has none for your titles'" @click="togglePiece(p)">{{ PIECE_LABELS[p] }}</button>
             </div>
-            <label class="bw-check" :title="pieces.has('poster') ? (overlayPreset ? `From ${overlayPresetText(overlayPreset)}, this library's auto-generate preset.` : NO_OVERLAY_PRESET) : ''">
-              <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !overlayPreset" />
-              {{ overlayPreset ? `With ${overlayPreset.preset_name} overlays on the posters` : 'With overlays (this library has no auto-generate preset)' }}
-            </label>
+            <div class="bw-overlays">
+              <label class="bw-check">
+                <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !chosenOverlay" />
+                Overlays on the posters from
+              </label>
+              <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="running || !pieces.has('poster')" />
+            </div>
             <p v-if="message" class="bw-note" :class="{ 'bw-warn': messageIsError }" role="status">{{ message }}</p>
             <p v-else class="bw-note bw-hint">Each title follows the boxset and updates when the creator changes it. Editing a piece by hand stops that piece following.</p>
           </div>
@@ -302,6 +308,8 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
 .bw-check { font-size: var(--fs-small); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 .bw-check input { width: auto; margin: 0; accent-color: var(--accent); }
 .bw-hint { font-size: var(--fs-meta); }
+.bw-overlays { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bw-overlays :deep(.ops-select) { height: 30px; }
 .bw-buttons { display: flex; gap: 10px; flex: none; }
 .bw-btn {
   min-height: 36px; padding: 0 14px; border-radius: 8px;

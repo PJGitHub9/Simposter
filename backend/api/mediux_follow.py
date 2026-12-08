@@ -28,6 +28,49 @@ class ImportRequest(_Title):
     set_id: str = Field(..., min_length=1, max_length=64)
     pieces: List[str] = Field(default_factory=lambda: ["poster", "logo", "backdrop"])
     with_overlays: bool = False
+    # The poster preset whose overlays to draw; empty = the library's auto-generate preset.
+    overlay_template_id: Optional[str] = None
+    overlay_preset_id: Optional[str] = None
+
+
+POSTER_TEMPLATES = ("uniformlogo",)
+
+
+def poster_presets() -> List[dict]:
+    """Presets that can draw overlays on a poster: the poster template's
+    presets (Kometa Creator presets make collection art and are left out),
+    each with whether it has any overlays. Sorted with overlays first, then by name."""
+    from .. import database as db, overlay_only
+    out = []
+    for tid in POSTER_TEMPLATES:
+        for p in (db.get_all_presets() or {}).get(tid, {}).get("presets", []) or []:
+            pid = str(p.get("id") or "")
+            if not pid:
+                continue
+            try:
+                ids, _below = overlay_only._overlay_lists(tid, pid, None, None)
+                has = bool(ids) or bool(overlay_only._legacy_overlay(tid, pid))
+            except Exception:
+                has = False
+            out.append({"template_id": tid, "preset_id": pid, "preset_name": p.get("name") or pid,
+                        "has_overlays": has})
+    out.sort(key=lambda x: (not x["has_overlays"], x["preset_name"].lower()))
+    return out
+
+
+def _overlay_choice(template_id: Optional[str], preset_id: Optional[str]) -> Optional[dict]:
+    """The picked overlay preset, checked; None when none was picked."""
+    if not preset_id:
+        return None
+    tid = template_id or "uniformlogo"
+    if tid not in POSTER_TEMPLATES:
+        raise HTTPException(400, "Overlays come from a poster preset, not a Kometa Creator one")
+    found = next((p for p in poster_presets() if p["template_id"] == tid and p["preset_id"] == preset_id), None)
+    if not found:
+        raise HTTPException(400, f"No poster preset '{preset_id}'")
+    if not found["has_overlays"]:
+        raise HTTPException(400, f"The {found['preset_name']} preset has no overlays")
+    return {"template_id": tid, "preset_id": preset_id}
 
 
 class DropRequest(_Title):
@@ -53,6 +96,12 @@ def api_item(server_id: str = "plex-1", library_id: str = "", media_type: str = 
     gid, key = _key(_Title(server_id=server_id, library_id=library_id, media_type=media_type,
                            tmdb_id=tmdb_id, tvdb_id=tvdb_id))
     return {"pieces": mf.list_for_item(gid, media_type, key)}
+
+
+@router.get("/mediux-follow/overlay-presets")
+def api_overlay_presets():
+    """Poster presets an import "with overlays" can draw (Kometa Creator presets left out)."""
+    return {"presets": poster_presets()}
 
 
 def overlay_preset_for(server_id: str, library_id: str, media_type: str) -> Optional[dict]:
@@ -133,8 +182,9 @@ def api_import(req: ImportRequest):
         raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
     if not req.tmdb_id:
         raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
+    choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
     return mf.import_set(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
-                         req.set_id, req.pieces, req.with_overlays)
+                         req.set_id, req.pieces, req.with_overlays, **({"overlay_preset": choice} if choice else {}))
 
 
 class BatchTitle(BaseModel):
@@ -153,6 +203,8 @@ class BatchRequest(BaseModel):
     pieces: List[str]
     creator: str = ""
     with_overlays: bool = False
+    overlay_template_id: Optional[str] = None
+    overlay_preset_id: Optional[str] = None
 
 
 _batch_lock = threading.Lock()
@@ -172,10 +224,15 @@ def api_batch(req: BatchRequest):
         raise HTTPException(400, "No titles picked")
     if not mediux_client.is_enabled():
         raise HTTPException(400, "MediUX is off. Switch it on in Settings")
+    if req.with_overlays:
+        _overlay_choice(req.overlay_template_id, req.overlay_preset_id)
     return _start_batch(req)
 
 
 def _start_batch(req: "BatchRequest", on_done=None):
+    # Checked before taking the lock, so a bad preset can't leave it held.
+    choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
+    extra = {"overlay_preset": choice} if choice else {}
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None)
@@ -188,7 +245,7 @@ def _start_batch(req: "BatchRequest", on_done=None):
         try:
             out = mf.apply_to_titles(req.server_id, req.library_id, req.media_type,
                                      [t.model_dump() if hasattr(t, "model_dump") else t.dict() for t in req.titles],
-                                     req.pieces, req.creator, req.with_overlays, progress=prog)
+                                     req.pieces, req.creator, req.with_overlays, progress=prog, **extra)
             _batch_state["summary"] = {"applied": out["applied"], "skipped": out["skipped"]}
             if on_done:
                 on_done(out)
@@ -307,6 +364,8 @@ class BoxsetApplyRequest(BaseModel):
     pieces: List[str]
     with_overlays: bool = False
     only_tmdb_ids: Optional[List[int]] = None
+    overlay_template_id: Optional[str] = None
+    overlay_preset_id: Optional[str] = None
 
 
 @router.post("/mediux-boxsets/{boxset_id}/apply")
@@ -319,6 +378,8 @@ def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
     bad = [p for p in req.pieces if p not in mf.PIECES]
     if bad or not req.pieces:
         raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+    if req.with_overlays:
+        _overlay_choice(req.overlay_template_id, req.overlay_preset_id)
     b = _boxset_or_error(boxset_id)
     st = mediux_boxset.status_for(req.server_id, req.library_id, req.media_type, b)
     only = set(req.only_tmdb_ids or [])
@@ -328,7 +389,8 @@ def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
         raise HTTPException(400, "None of this boxset's titles are in this library")
     gid, _m = custom_posters.group_members(req.server_id, str(req.library_id), req.media_type)
     batch = BatchRequest(server_id=req.server_id, library_id=req.library_id, media_type=req.media_type,
-                         titles=titles, pieces=req.pieces, with_overlays=req.with_overlays)
+                         titles=titles, pieces=req.pieces, with_overlays=req.with_overlays,
+                         overlay_template_id=req.overlay_template_id, overlay_preset_id=req.overlay_preset_id)
     return _start_batch(batch, on_done=lambda out: mediux_boxset.remember(
         gid, req.media_type, b, req.pieces, req.with_overlays) if out["applied"] else None)
 
