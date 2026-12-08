@@ -43,7 +43,7 @@ const templates = [
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -63,7 +63,7 @@ const templates = [
   font-size: var(--fs-meta);
   padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(61, 214, 183, 0.18);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: #d8fff4;
 }
 </style>

@@ -419,8 +419,8 @@ const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize']
 
 <style scoped>
 .text-overlay-panel {
-  background: rgba(61, 214, 183, 0.04);
-  border: 1px solid rgba(61, 214, 183, 0.2);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: 12px;
   overflow: hidden;
   margin-top: 16px;
@@ -431,8 +431,8 @@ const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize']
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: rgba(61, 214, 183, 0.08);
-  border-bottom: 1px solid rgba(61, 214, 183, 0.15);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .panel-title {
@@ -468,7 +468,7 @@ const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize']
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
   border: 1px solid var(--border);
   transition: 0.3s;
   border-radius: 24px;
@@ -511,12 +511,12 @@ input:checked + .toggle-slider:before {
   margin-bottom: 10px;
   font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
 }
 
 .field-hint {
   font-size: var(--fs-caption);
-  color: rgba(61, 214, 183, 0.7);
+  color: color-mix(in srgb, var(--accent) 70%, transparent);
   margin-top: 4px;
   font-style: italic;
 }
@@ -527,9 +527,9 @@ input:checked + .toggle-slider:before {
   width: 100%;
   padding: 8px;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-small);
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -537,8 +537,8 @@ input:checked + .toggle-slider:before {
 .text-input:focus,
 .field-label select:focus {
   outline: none;
-  border-color: rgba(61, 214, 183, 0.5);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 .field-label input[type='color'] {
@@ -554,10 +554,10 @@ input:checked + .toggle-slider:before {
 
 .align-btn {
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #c4cceb;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   display: flex;
@@ -566,12 +566,12 @@ input:checked + .toggle-slider:before {
 }
 
 .align-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .align-btn.active {
-  background: rgba(61, 214, 183, 0.15);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -583,7 +583,7 @@ input:checked + .toggle-slider:before {
 .slider label {
   font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   display: block;
 }
@@ -623,9 +623,9 @@ input:checked + .toggle-slider:before {
   width: 100%;
   padding: 6px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-meta);
   text-align: center;
 }
@@ -636,7 +636,7 @@ input:checked + .toggle-slider:before {
   gap: 8px;
   font-size: var(--fs-small);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
   cursor: pointer;
   margin-bottom: 10px;
 }
@@ -652,6 +652,6 @@ input:checked + .toggle-slider:before {
 .stroke-controls {
   margin-top: 10px;
   padding-left: 12px;
-  border-left: 2px solid rgba(61, 214, 183, 0.2);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 20%, transparent);
 }
 </style>

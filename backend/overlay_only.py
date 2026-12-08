@@ -738,20 +738,45 @@ def on_external_poster(server_id: str, rating_key: str, season_index: Optional[i
         except Exception:
             library_id = None
 
-    template_id, preset_id = state.get("template_id"), state.get("preset_id")
-    if not preset_id:
-        last = db.get_last_plex_send_preset(media_type, ident.get("tmdb_id")) or {}
-        template_id, preset_id = last.get("template_id"), last.get("preset_id")
-    if not preset_id:
-        cfg = _group_auto_generate(server_id, library_id, media_type)
-        if cfg:
-            template_id, preset_id = cfg.get("template_id"), cfg.get("preset_id")
+    found = resolve_preset(state, media_type, ident.get("tmdb_id"), server_id, library_id)
+    template_id, preset_id = (found or {}).get("template_id"), (found or {}).get("preset_id")
     if not preset_id:
         logger.info("[OVERLAY_ONLY] %s: new poster kept as the clean copy, but no preset is known "
                     "for it (no earlier send, no auto-generate preset); overlays not applied", title)
         return {"status": "skipped", "reason": "no preset"}
     return apply_for_item(server_id, rating_key, library_id, is_tv, template_id or "uniformlogo", preset_id,
                           source="auto_generate", season_index=season_index)
+
+
+def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
+                   server_id: str, library_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Which template and preset an Overlay only title's overlays come from when
+    Simposter draws them on its own (another app changed the poster, Overlay
+    Refresh): the preset last drawn on it, else the one it was last sent with,
+    else its library's auto-generate preset. None when none is known.
+    `source` says which: "last_drawn", "last_sent" or "auto_generate"."""
+    if state.get("preset_id"):
+        return {"template_id": state.get("template_id"), "preset_id": state.get("preset_id"), "source": "last_drawn"}
+    last = db.get_last_plex_send_preset(media_type, tmdb_id) or {}
+    if last.get("preset_id"):
+        return {"template_id": last.get("template_id"), "preset_id": last.get("preset_id"), "source": "last_sent"}
+    cfg = _group_auto_generate(server_id, library_id, media_type)
+    if cfg and cfg.get("preset_id"):
+        return {"template_id": cfg.get("template_id"), "preset_id": cfg.get("preset_id"), "source": "auto_generate"}
+    return None
+
+
+def preset_name(template_id: str, preset_id: str) -> str:
+    """A preset's display name (a compound "template:preset" id is handled),
+    falling back to its id."""
+    short = preset_id.split(":", 1)[1] if ":" in preset_id else preset_id
+    try:
+        for p in (db.get_all_presets() or {}).get(template_id, {}).get("presets", []) or []:
+            if p.get("id") in (preset_id, short):
+                return p.get("name") or short
+    except Exception as e:
+        logger.debug("[OVERLAY_ONLY] Preset name lookup failed: %s", e)
+    return short
 
 
 def _is_tv(rating_key: str) -> bool:

@@ -179,8 +179,8 @@ function useUrl() {
 }
 
 .modal-panel {
-  background: #12151f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 14px;
   width: 100%;
   max-width: 460px;
@@ -196,14 +196,14 @@ function useUrl() {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .modal-title {
   font-size: var(--fs-body);
   font-weight: 600;
-  color: #eef2ff;
+  color: var(--text-primary);
 }
 
 .btn-close {
@@ -216,7 +216,7 @@ function useUrl() {
   display: flex;
   transition: color 0.15s;
 }
-.btn-close:hover { color: #eef2ff; }
+.btn-close:hover { color: var(--text-primary); }
 
 .modal-body {
   padding: 18px 20px;
@@ -234,20 +234,20 @@ function useUrl() {
 
 .tab-btn {
   flex: 1;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #a8b3cf;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 8px 10px;
   font-size: var(--fs-meta);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.tab-btn:hover { border-color: rgba(255, 255, 255, 0.2); color: #eef2ff; }
+.tab-btn:hover { border-color: color-mix(in srgb, var(--text-primary) 20%, transparent); color: var(--text-primary); }
 .tab-btn.active {
-  background: rgba(61, 214, 183, 0.12);
-  border-color: #3dd6b7;
-  color: #3dd6b7;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .tab-panel {
@@ -257,7 +257,7 @@ function useUrl() {
 }
 
 .drop-zone {
-  border: 1.5px dashed rgba(255, 255, 255, 0.18);
+  border: 1.5px dashed color-mix(in srgb, var(--text-primary) 18%, transparent);
   border-radius: 8px;
   height: 110px;
   display: flex;
@@ -265,14 +265,14 @@ function useUrl() {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  color: #a8b3cf;
+  color: var(--text-secondary);
   font-size: var(--fs-small);
   text-align: center;
   transition: border-color 0.2s, background 0.2s;
 }
 .drop-zone:hover, .drop-zone.drag-over {
-  border-color: rgba(61, 214, 183, 0.6);
-  background: rgba(61, 214, 183, 0.05);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 .drop-zone.uploading { cursor: default; }
 
@@ -286,13 +286,13 @@ function useUrl() {
   padding: 8px 10px;
   font-size: var(--fs-small);
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   outline: none;
   font-family: inherit;
 }
-.url-input:focus { border-color: rgba(61, 214, 183, 0.5); }
+.url-input:focus { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 
 .url-preview {
   display: flex;
@@ -305,10 +305,10 @@ function useUrl() {
   max-width: 100%;
   object-fit: contain;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 .preview-status { font-size: var(--fs-meta); }
-.preview-status.ok { color: #3dd6b7; }
+.preview-status.ok { color: var(--accent); }
 .preview-status.error { color: #ff8080; }
 
 .feedback {
@@ -328,24 +328,24 @@ function useUrl() {
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .btn-cancel {
   background: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #a8b3cf;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 7px 16px;
   font-size: var(--fs-small);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.btn-cancel:hover:not(:disabled) { color: #eef2ff; border-color: rgba(255, 255, 255, 0.2); }
+.btn-cancel:hover:not(:disabled) { color: var(--text-primary); border-color: color-mix(in srgb, var(--text-primary) 20%, transparent); }
 
 .btn-send {
-  background: var(--accent, #3dd6b7);
+  background: var(--accent, var(--accent));
   border: none;
   color: #0a0b12;
   font-weight: 600;

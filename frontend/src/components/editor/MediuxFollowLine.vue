@@ -88,7 +88,7 @@ watch(() => props.movie.key, () => { message.value = ''; load() }, { immediate: 
 
 <template>
   <div v-if="title && (following || canImport || message)" class="mediux-follow-line">
-    <span v-if="following" class="mf-tag" :title="posterRow?.with_overlays ? 'With your overlays on top' : 'Sent as it is'">
+    <span v-if="following" class="mf-tag" :title="posterRow?.with_overlays ? 'With overlays from the auto-generate preset (Settings → Libraries) on top' : 'Sent as it is'">
       Following {{ posterRow?.creator || 'a creator' }}'s set
       <span class="mf-sep">·</span>
       <button type="button" class="mf-stop" :disabled="busy" @click="stop">Stop</button>

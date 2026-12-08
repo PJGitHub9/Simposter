@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import PosterModeMenu from '../PosterModeMenu.vue'
 import { getApiBase } from '@/services/apiBase'
-import { dismissModeWarning, groupIdFor, modeLabel, modeReasonText, type PosterMode } from '@/services/posterModes'
+import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeLabel, modeReasonText, OVERLAY_ONLY_SOURCE, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
 import type { MovieInput } from '@/services/types'
 
 const props = defineProps<{ movie: MovieInput }>()
@@ -82,6 +82,29 @@ async function onChanged(_m: PosterMode | null, updated: number) {
   if (updated > 0) await reloadMode()
 }
 
+// Overlay only: which preset Simposter redraws on its own (v1.9.13).
+const ooPreset = ref<OverlayOnlyPreset | null>(null)
+const ooLoaded = ref(false)
+async function loadOverlayOnlyPreset() {
+  ooLoaded.value = false
+  ooPreset.value = null
+  if (mode.value !== 'overlay_only' || !applicable.value) return
+  try {
+    ooPreset.value = await getOverlayOnlyPreset({
+      server_id: serverId.value, rating_key: String(props.movie.key), library_id: libraryId.value,
+      media_type: mediaType.value, tmdb_id: props.movie.tmdb_id,
+    })
+  } catch { ooPreset.value = null }
+  ooLoaded.value = true
+}
+watch([mode, () => props.movie.key], loadOverlayOnlyPreset, { immediate: true })
+const ooText = computed(() => {
+  if (!ooLoaded.value) return ''
+  const p = ooPreset.value
+  if (!p) return "When another app changes the poster, no overlays are drawn yet: no preset is known. Send it once from here, or pick an auto-generate preset in Settings → Libraries."
+  return `When another app changes the poster, Simposter draws the ${p.preset_name} overlays on it (${OVERLAY_ONLY_SOURCE[p.source]}).`
+})
+
 // The editor hides its manual settings for an Overlay only title.
 watch(mode, m => emit('mode', m), { immediate: true })
 
@@ -97,7 +120,10 @@ watch(() => props.movie.key, () => {
   <div v-if="applicable && hasIds" class="poster-mode-line" :class="'pm-' + mode">
     <span class="pm-label">Poster mode: <strong>{{ modeLabel(mode) }}</strong> ({{ sourceText }})</span>
     <PosterModeMenu :group-id="groupId" :media-type="mediaType" :items="modeItems" :disabled="!groupLoaded" @changed="onChanged" />
-    <p v-if="mode === 'overlay_only'" class="pm-note">Sending replaces the other app's poster on this server.</p>
+    <template v-if="mode === 'overlay_only'">
+      <p v-if="ooText" class="pm-note">{{ ooText }}</p>
+      <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
+    </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this title alone; sending will still replace its poster.</p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}
@@ -122,7 +148,7 @@ watch(() => props.movie.key, () => {
 }
 
 .pm-overlay_only .pm-label strong {
-  color: #3dd6b7;
+  color: var(--accent);
 }
 
 .pm-leave_alone .pm-label strong {

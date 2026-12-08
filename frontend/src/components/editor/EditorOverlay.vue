@@ -425,7 +425,7 @@ watch(
   height: calc(100vh - 60px); /* subtract top nav height */
   display: flex;
   flex-direction: column;
-  background: #0d0f16;
+  background: var(--surface-strong);
   padding: 12px;
 }
 
@@ -437,7 +437,7 @@ watch(
 }
 
 .back-btn {
-  background: #1a1d27;
+  background: var(--surface);
   padding: 8px 14px;
   border-radius: 6px;
   color: white;
@@ -467,7 +467,7 @@ watch(
 }
 
 .preview-block {
-  background: #12141c;
+  background: var(--surface-strong);
   padding: 12px;
   border-radius: 12px;
   display: flex;
@@ -484,7 +484,7 @@ watch(
   height: 480px;
   width: 320px;
   border-radius: 12px;
-  background: #1b1e27;
+  background: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -494,7 +494,7 @@ watch(
 /* Right side tools */
 .tools-pane {
   width: 380px;
-  background: #13151d;
+  background: var(--surface-strong);
   border-left: 2px solid #1e2230;
   border-radius: 12px;
   overflow-y: auto;
@@ -514,7 +514,7 @@ watch(
 
 .select-input {
   width: 100%;
-  background: #1a1d27;
+  background: var(--surface);
   color: white;
   border: 1px solid #2a2d37;
   border-radius: 6px;
@@ -536,7 +536,7 @@ watch(
 
 .filter-tabs button {
   flex: 1;
-  background: #1a1d27;
+  background: var(--surface);
   color: #999;
   border: 1px solid #2a2d37;
   border-radius: 6px;
@@ -580,7 +580,7 @@ watch(
 
 .logo-thumb {
   aspect-ratio: 16/9;
-  background: #1a1d27;
+  background: var(--surface);
   padding: 8px;
 }
 
@@ -596,7 +596,7 @@ watch(
   width: 100%;
   height: 6px;
   border-radius: 3px;
-  background: #2a2d37;
+  background: var(--surface-soft);
   outline: none;
   -webkit-appearance: none;
   appearance: none;
@@ -628,7 +628,7 @@ watch(
 }
 
 .label-chip {
-  background: #1a1d27;
+  background: var(--surface);
   color: #999;
   border: 1px solid #2a2d37;
   border-radius: 16px;
@@ -676,13 +676,13 @@ watch(
 }
 
 .btn-secondary {
-  background: #1a1d27;
+  background: var(--surface);
   color: white;
   border: 1px solid #2a2d37;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #2a2d37;
+  background: var(--surface-soft);
 }
 
 .error-message {

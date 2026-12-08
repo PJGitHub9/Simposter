@@ -67,15 +67,7 @@ def overlay_preset_for(server_id: str, library_id: str, media_type: str) -> Opti
         return None
     template_id = str(cfg.get("template_id") or "")
     preset_id = str(cfg.get("preset_id") or "")
-    short = preset_id.split(":", 1)[1] if ":" in preset_id else preset_id
-    name = short
-    try:
-        for p in (db.get_all_presets() or {}).get(template_id, {}).get("presets", []) or []:
-            if p.get("id") in (preset_id, short):
-                name = p.get("name") or name
-                break
-    except Exception as e:
-        logger.debug("[MEDIUX] Preset name lookup failed: %s", e)
+    name = overlay_only.preset_name(template_id, preset_id)
     return {"template_id": template_id, "preset_id": preset_id, "preset_name": name}
 
 

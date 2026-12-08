@@ -1147,7 +1147,7 @@ onMounted(async () => {
           </label>
         </div>
         <p v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="mode-note">
-          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Overlay only (overlays are added to the clean copy, no new poster is made). </template>
+          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Overlay only: the selected preset's overlays are drawn on their current poster, and no new poster is made. </template>
           <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Leave alone ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
         </p>
 

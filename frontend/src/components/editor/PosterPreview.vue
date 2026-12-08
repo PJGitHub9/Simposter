@@ -52,9 +52,9 @@ defineProps<{
   aspect-ratio: 2 / 3;
   border-radius: 16px;
   background: #1a1d2a,
-    radial-gradient(circle at 40% 20%, rgba(61, 214, 183, 0.25), transparent 45%),
+    radial-gradient(circle at 40% 20%, color-mix(in srgb, var(--accent) 25%, transparent), transparent 45%),
     radial-gradient(circle at 70% 60%, rgba(91, 141, 238, 0.35), transparent 40%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
@@ -65,9 +65,9 @@ defineProps<{
   right: 10px;
   font-size: var(--fs-caption);
   padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 999px;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .text {
@@ -79,7 +79,7 @@ defineProps<{
 
 .eyebrow {
   font-size: var(--fs-caption);
-  color: rgba(255, 255, 255, 0.7);
+  color: color-mix(in srgb, var(--text-primary) 70%, transparent);
 }
 
 h3 {
@@ -89,7 +89,7 @@ h3 {
 }
 
 .subtitle {
-  color: rgba(255, 255, 255, 0.7);
+  color: color-mix(in srgb, var(--text-primary) 70%, transparent);
   font-size: var(--fs-small);
 }
 
@@ -98,7 +98,7 @@ h3 {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 10px;
   margin-top: 12px;
-  color: #c4cceb;
+  color: var(--text-secondary);
 }
 
 .label {

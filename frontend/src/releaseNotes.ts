@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.13',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'The poster editor is readable in the light theme, along with the logo, backdrop, square art and thumb art editors.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'The boxset window is bigger, with its titles as a poster gallery you can filter, and Apply in a bar at the bottom.',
+          'Overlay only titles: the editor says which preset’s overlays Simposter draws when another app changes the poster, and why.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.12',
     date: '2026-12-08',
     sections: [

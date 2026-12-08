@@ -81,9 +81,9 @@ const links = computed<LinkDef[]>(() => {
   gap: 6px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #c9d1e0;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-caption);
   font-weight: 600;
   text-decoration: none;
@@ -92,9 +92,9 @@ const links = computed<LinkDef[]>(() => {
 }
 
 .external-link-pill:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #eef2ff;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-primary);
 }
 
 .external-link-dot {

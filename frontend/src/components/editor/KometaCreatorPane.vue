@@ -1228,7 +1228,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   border: none;
   color: inherit;
   font-weight: 600;
@@ -1261,7 +1261,7 @@ onMounted(async () => {
   margin-bottom: 10px;
   font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
 }
 
 .field-label select,
@@ -1271,9 +1271,9 @@ onMounted(async () => {
   width: 100%;
   padding: 8px;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-small);
 }
 
@@ -1291,8 +1291,8 @@ onMounted(async () => {
 .reload-preset-btn,
 .save-preset-btn {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c4cceb;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 8px 10px;
   cursor: pointer;
@@ -1332,8 +1332,8 @@ onMounted(async () => {
 
 .randomize-btn {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c4cceb;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
@@ -1372,7 +1372,7 @@ onMounted(async () => {
   padding: 0;
   overflow: hidden;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
 }
 
 .texture-swatch img {
@@ -1421,13 +1421,13 @@ onMounted(async () => {
   cursor: pointer;
   font-size: var(--fs-meta);
   font-weight: 600;
-  color: #c4cceb;
+  color: var(--text-secondary);
 }
 
 .slider label {
   font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   display: block;
 }
@@ -1447,9 +1447,9 @@ onMounted(async () => {
   width: 100%;
   padding: 6px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-meta);
   text-align: center;
 }
@@ -1460,7 +1460,7 @@ onMounted(async () => {
   gap: 8px;
   font-size: var(--fs-small);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
   cursor: pointer;
   margin-bottom: 10px;
 }
@@ -1482,12 +1482,12 @@ onMounted(async () => {
   position: relative;
   cursor: pointer;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
 }
 
 .poster-upload-zone.drag-over {
   border-color: var(--accent);
-  background: rgba(61, 214, 183, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .poster-upload-zone.has-upload {
@@ -1555,9 +1555,9 @@ onMounted(async () => {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   font-size: var(--fs-body);
   line-height: 1;
@@ -1566,12 +1566,12 @@ onMounted(async () => {
   justify-content: center;
 }
 .server-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 .server-toggle-label {
   font-size: var(--fs-meta);
   font-weight: 600;
-  color: #a8b3cf;
+  color: var(--text-secondary);
   min-width: 60px;
 }
 
@@ -1590,7 +1590,7 @@ onMounted(async () => {
 
 .existing-logo-area {
   width: 160px;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 6px;
   padding: 8px;
   display: flex;
@@ -1612,34 +1612,34 @@ onMounted(async () => {
   align-items: center;
   gap: 5px;
   font-size: var(--fs-meta);
-  color: #a8b3cf;
+  color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
   padding: 4px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .send-logo-toggle:has(input:checked) {
-  color: #eef2ff;
-  border-color: rgba(61, 214, 183, 0.35);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .send-logo-toggle input {
   margin: 0;
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .btn-send-logo {
-  background: rgba(61, 214, 183, 0.12);
-  color: #3dd6b7;
-  border: 1px solid rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-send-logo:hover:not(:disabled) {
-  background: rgba(61, 214, 183, 0.22);
-  border-color: rgba(61, 214, 183, 0.55);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .btn-send-logo:disabled {
   opacity: 0.4;
@@ -1682,7 +1682,7 @@ onMounted(async () => {
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   color: inherit;
   font-size: var(--fs-small);
 }
@@ -1697,7 +1697,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--surface-strong);
   border-radius: 12px;
   overflow: hidden;
 }

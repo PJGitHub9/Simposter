@@ -2649,7 +2649,7 @@ watch(
         <div class="preview-main">
           <div class="preview-header-row">
             <div class="preview-label">
-              Preview<span v-if="overlayOnly" class="status-badge" title="Overlay only: the preset's overlays on the server's current poster"> Overlay only</span>
+              Preview<span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
               <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
@@ -2777,7 +2777,7 @@ watch(
 }
 
 .controls-sidebar {
-  background: rgba(17, 20, 30, 0.95);
+  background: var(--surface);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -2799,7 +2799,7 @@ watch(
   font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: 0.2px;
-  color: #eef2ff;
+  color: var(--text-primary);
 }
 
 .pane-header h2 span {
@@ -2823,7 +2823,7 @@ watch(
   color: #e0e9ff;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 .divider {
@@ -2839,7 +2839,7 @@ watch(
   margin-bottom: 12px;
   font-size: var(--fs-small);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .field-label select,
@@ -2849,8 +2849,8 @@ watch(
   padding: 8px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-small);
 }
 
@@ -2872,8 +2872,8 @@ watch(
   padding: 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
 }
 .save-preset-btn.wide {
   width: 120px;
@@ -2889,18 +2889,18 @@ watch(
   gap: 6px;
   border: none;
   border-radius: 10px;
-  background: #3dd6b7;
+  background: var(--accent);
   color: #fff;
   font-weight: 600;
   padding: 10px 14px;
-  box-shadow: 0 6px 18px rgba(61, 214, 183, 0.18);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 18%, transparent);
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .save-preset-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(61, 214, 183, 0.24);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .save-preset-btn:disabled {
@@ -2921,22 +2921,22 @@ watch(
   justify-content: center;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .reload-preset-btn:hover {
-  background: rgba(61, 214, 183, 0.1);
-  border-color: rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   color: var(--accent);
 }
 
 .label-title {
   font-size: var(--fs-small);
   font-weight: 600;
-  color: #dce6ff;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
@@ -2955,12 +2955,12 @@ watch(
   border: 2px solid transparent;
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
   position: relative;
 }
 
 .thumb:hover {
-  border-color: rgba(61, 214, 183, 0.3);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .thumb.active {
@@ -2990,11 +2990,11 @@ watch(
   padding: 2px 5px;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(4px);
-  color: #3dd6b7;
+  color: var(--accent);
   font-size: 9px;
   font-weight: 600;
   border-radius: 4px;
-  border: 1px solid rgba(61, 214, 183, 0.3);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   letter-spacing: 0.3px;
 }
 
@@ -3003,7 +3003,7 @@ watch(
   top: 4px;
   left: 4px;
   padding: 2px 6px;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
   color: #fff;
   font-size: 9px;
   font-weight: 600;
@@ -3031,14 +3031,14 @@ watch(
   font-size: var(--fs-meta);
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 12%, transparent));
   background: transparent;
-  color: var(--accent, #3dd6b7);
+  color: var(--accent, var(--accent));
   cursor: pointer;
 }
 
 .view-all-btn:hover {
-  background: rgba(61, 214, 183, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .bg-adjust-note {
@@ -3054,7 +3054,7 @@ watch(
   font-size: var(--fs-caption);
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 12%, transparent));
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -3070,7 +3070,7 @@ watch(
   margin: 0;
 }
 .thumb-strip.drag-over {
-  outline: 1.5px dashed rgba(61, 214, 183, 0.7);
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -3148,8 +3148,8 @@ watch(
   border: 2px solid var(--border);
   border-radius: 8px;
   padding: 6px;
-  background: rgba(255, 255, 255, 0.02);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
@@ -3164,13 +3164,13 @@ watch(
 }
 
 .no-logo-btn:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .no-logo-btn.active {
   border-color: var(--accent);
-  background: rgba(61, 214, 183, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .inline-controls {
@@ -3184,20 +3184,20 @@ watch(
   gap: 6px;
   align-items: center;
   font-size: var(--fs-meta);
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 .inline-field select {
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
 }
 .inline-field.checkbox {
   gap: 4px;
 }
 .inline-field.checkbox input[type='checkbox'] {
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .slider {
@@ -3207,7 +3207,7 @@ watch(
 .slider label {
   font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   display: block;
 }
@@ -3228,8 +3228,8 @@ watch(
   padding: 6px;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-meta);
   text-align: center;
 }
@@ -3240,14 +3240,14 @@ watch(
   padding: 8px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   font-size: var(--fs-small);
 }
 
 .uniform-section {
-  background: rgba(61, 214, 183, 0.05);
-  border: 1px solid rgba(61, 214, 183, 0.2);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: 10px;
   padding: 12px;
   margin-bottom: 14px;
@@ -3289,7 +3289,7 @@ watch(
   align-items: center;
   gap: 8px;
   font-size: var(--fs-small);
-  color: #dce6ff;
+  color: var(--text-primary);
   cursor: pointer;
 }
 
@@ -3305,7 +3305,7 @@ watch(
 
 .field-hint {
   font-size: var(--fs-caption);
-  color: rgba(61, 214, 183, 0.7);
+  color: color-mix(in srgb, var(--accent) 70%, transparent);
   font-style: italic;
   line-height: 1.4;
 }
@@ -3323,7 +3323,7 @@ watch(
   padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   font-size: var(--fs-meta);
   cursor: pointer;
 }
@@ -3344,8 +3344,8 @@ watch(
   width: 100%;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   padding: 10px;
 }
 
@@ -3368,25 +3368,25 @@ watch(
 }
 
 .btn-primary {
-  background: #3dd6b7;
+  background: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(61, 214, 183, 0.3);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 6px 16px rgba(61, 214, 183, 0.4);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent);
   transform: translateY(-1px);
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
   border: 1px solid var(--border);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 15%, transparent);
 }
 
 /* Override to ensure .btn-plex color wins when combined with btn-secondary */
@@ -3439,15 +3439,15 @@ watch(
 }
 
 .btn-send-logo {
-  background: rgba(61, 214, 183, 0.12);
-  color: #3dd6b7;
-  border: 1px solid rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-send-logo:hover:not(:disabled) {
-  background: rgba(61, 214, 183, 0.22);
-  border-color: rgba(61, 214, 183, 0.55);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .btn-send-logo:disabled {
   opacity: 0.4;
@@ -3495,7 +3495,7 @@ button:disabled {
    shown) gets its top clipped with no way to scroll up to it, since the
    browser computes the scrollable range around the centered position. */
 .preview-pane {
-  background: rgba(10, 12, 18, 0.6);
+  background: var(--surface-strong);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -3526,9 +3526,9 @@ button:disabled {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   font-size: var(--fs-body);
   line-height: 1;
@@ -3537,18 +3537,18 @@ button:disabled {
   justify-content: center;
 }
 .server-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 .server-toggle-label {
   font-size: var(--fs-meta);
   font-weight: 600;
-  color: #a8b3cf;
+  color: var(--text-secondary);
   min-width: 60px;
 }
 
 .existing-logo-area {
   width: 160px;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 6px;
   padding: 8px;
   display: flex;
@@ -3593,22 +3593,22 @@ button:disabled {
 }
 
 .refresh-btn:hover {
-  color: #3dd6b7;
-  background: rgba(61, 214, 183, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .status-badge {
   font-size: var(--fs-caption);
   padding: 3px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   color: var(--muted);
   font-weight: 500;
 }
 
 .status-badge.success {
-  background: rgba(61, 214, 183, 0.15);
-  color: #3dd6b7;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
 }
 
 .status-badge.stale {
@@ -3621,7 +3621,7 @@ button:disabled {
   margin: 0 auto 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-caption);
@@ -3630,16 +3630,16 @@ button:disabled {
 
 .current-collapse:hover,
 .current-expand:hover {
-  color: #eef2ff;
-  border-color: rgba(61, 214, 183, 0.35);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .current-expand {
   writing-mode: vertical-rl;
   padding: 10px 4px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   color: var(--muted);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -3651,14 +3651,14 @@ button:disabled {
 }
 
 .btn-more {
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
   font-weight: 700;
 }
 
 .btn-more:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
 }
 
 .more-dropdown {
@@ -3669,7 +3669,7 @@ button:disabled {
   padding: 4px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: #141824;
+  background: var(--surface);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   z-index: 30;
 }
@@ -3681,14 +3681,14 @@ button:disabled {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #dce6ff;
+  color: var(--text-primary);
   font-size: var(--fs-meta);
   text-align: left;
   cursor: pointer;
 }
 
 .more-dropdown button:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
 
 .existing-img {
@@ -3708,7 +3708,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   min-height: 500px;
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--surface-strong);
   border-radius: 12px;
   border: 1px solid var(--border);
 }
@@ -3742,7 +3742,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .placeholder-overlay svg {
@@ -3780,8 +3780,8 @@ button:disabled {
   margin-bottom: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   color: var(--muted);
   font-size: var(--fs-small);
   line-height: 1.4;
@@ -3795,8 +3795,8 @@ button:disabled {
 .banner-btn {
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 20%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   color: inherit;
   font-size: var(--fs-meta);
   cursor: pointer;
@@ -3831,13 +3831,13 @@ button:disabled {
 .loading-overlay p {
   font-size: var(--fs-lead);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .spinner {
   width: 48px;
   height: 48px;
-  border: 4px solid rgba(255, 255, 255, 0.1);
+  border: 4px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-top-color: #4a9eff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -3853,7 +3853,7 @@ button:disabled {
   margin: 8px 0 14px;
   padding: 10px 12px;
   border-left: 2px solid rgba(0, 220, 255, 0.6);
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   border-radius: 6px;
 }
 
@@ -3892,8 +3892,8 @@ button:disabled {
 }
 
 .chip.checked {
-  border-color: rgba(61, 214, 183, 0.5);
-  background: rgba(61, 214, 183, 0.1);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 /* Pinned preset bar + tabs */
@@ -3914,7 +3914,7 @@ button:disabled {
   gap: 4px;
   margin: 8px -18px 0;
   padding: 8px 18px;
-  background: rgba(17, 20, 30, 0.98);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
@@ -3924,7 +3924,7 @@ button:disabled {
   border: 1px solid transparent;
   border-radius: 8px;
   background: none;
-  color: #a8b8e0;
+  color: var(--text-secondary);
   font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
@@ -3932,14 +3932,14 @@ button:disabled {
 }
 
 .editor-tab:hover {
-  color: #eef2ff;
-  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 
 .editor-tab.active {
   color: var(--accent);
-  background: rgba(61, 214, 183, 0.1);
-  border-color: rgba(61, 214, 183, 0.35);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .editor-tab-dot {
@@ -3973,7 +3973,7 @@ button:disabled {
   padding: 13px 0;
   background: none;
   border: none;
-  color: #a8b8e0;
+  color: var(--text-secondary);
   font-size: var(--fs-caption);
   font-weight: 700;
   cursor: pointer;
@@ -4009,7 +4009,7 @@ button:disabled {
   z-index: 3;
   margin: 12px -18px 0;
   padding: 12px 18px 16px;
-  background: rgba(17, 20, 30, 0.98);
+  background: var(--surface);
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -4023,7 +4023,7 @@ button:disabled {
   margin-bottom: 10px;
   margin-top: 14px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
 
 /* Mobile responsive styles */
@@ -4318,7 +4318,7 @@ button:disabled {
   font-size: var(--fs-caption);
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   color: var(--text-secondary, #aab);
   cursor: pointer;
 }
@@ -4340,7 +4340,7 @@ button:disabled {
     min-height: 0;
     overflow: visible;
     padding: 8px 10px 10px;
-    background: #0c0e16;
+    background: var(--surface-strong);
     border-bottom: 1px solid var(--border);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   }
@@ -4445,8 +4445,8 @@ button:disabled {
   margin-right: 4px;
   border-radius: 999px;
   font-size: var(--fs-caption);
-  background: rgba(61, 214, 183, 0.15);
-  color: var(--accent, #3dd6b7);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent, var(--accent));
 }
 
 /* Action buttons (v1.9.08 polish): one vocabulary across every editor.

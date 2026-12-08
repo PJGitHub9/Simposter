@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.13 (2026-12-08)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Fixes
+- **Poster editor in the light theme**: it was unreadable (dark labels on fixed dark panels). The poster, TV and collection editors, their panels and pop-ups, and the logo, backdrop, square art and thumb art editors now use the theme's colours. Dark themes look as before; the editor's highlight colour now follows each theme's accent instead of always being teal.
+
+### Improvements
+- **Boxset window**: bigger, like the title window. Its titles are a poster gallery (backdrop inset, "Following" badge, status under each) with filters for All, Following, Not following and titles not in your library. The pieces, overlay option and Apply sit in a bar at the bottom.
+- **Overlay only names its preset**: the editor's poster mode line now says which preset's overlays Simposter draws when another app changes the poster, and why ("the preset last drawn on it", "the preset it was last sent with" or "this library's auto-generate preset"), or that none is known yet. Tooltips on the mode menu, the rule help in Settings → Libraries, Batch Edit and the MediUX follow tag say which preset applies. Backend: `GET /api/overlay-only/preset`, using the same lookup the automatic redraw uses (`overlay_only.resolve_preset`, now shared). What gets drawn is unchanged.
+
 ## v1.9.12 (2026-12-08)
 
 `simposter-v2` branch (cloud agent): title window redesign. Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

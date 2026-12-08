@@ -96,8 +96,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
 .picker-modal {
-  background: #14161f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 14px;
   padding: 20px;
   width: 100%;
@@ -129,7 +129,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 .picker-close {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
   color: var(--text-primary, #eef2ff);
   border-radius: 8px;
   padding: 4px 10px;
@@ -165,7 +165,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border: 2px solid transparent;
   border-radius: 10px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -173,12 +173,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
 .picker-tile:hover {
-  border-color: rgba(61, 214, 183, 0.5);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   transform: translateY(-2px);
 }
 
 .picker-tile.active {
-  border-color: var(--accent, #3dd6b7);
+  border-color: var(--accent, var(--accent));
 }
 
 .picker-tile img {
@@ -206,7 +206,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   letter-spacing: 0.5px;
   padding: 2px 6px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   color: var(--text-primary, #eef2ff);
 }
 

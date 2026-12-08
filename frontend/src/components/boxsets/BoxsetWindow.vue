@@ -42,8 +42,13 @@ const available = computed(() => {
   return have
 })
 
+// Gallery filter (v1.9.13): all titles in the library, only followed, or not followed.
+const statusFilter = ref<'all' | 'following' | 'not'>('all')
 const visibleItems = computed<BoxsetItem[]>(() =>
-  (detail.value?.items || []).filter(i => showMissing.value || i.in_library))
+  (detail.value?.items || []).filter(i =>
+    (showMissing.value || i.in_library) &&
+    (statusFilter.value === 'all' ||
+      (statusFilter.value === 'following' ? i.status === 'following' : i.status !== 'following'))))
 
 const summaryText = computed(() => {
   const s = detail.value?.summary
@@ -146,6 +151,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
           <div class="bw-heading">
             <h2>{{ detail?.boxset.title || 'Boxset' }}</h2>
             <p v-if="detail">By {{ detail.boxset.creator || 'unknown creator' }}. {{ summaryText }}.</p>
+            <p v-if="detail?.boxset.description" class="bw-desc" :title="detail.boxset.description">{{ detail.boxset.description }}</p>
           </div>
           <button class="bw-close" title="Close" aria-label="Close" @click="emit('close')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
@@ -158,56 +164,64 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
           <p v-if="loading" class="bw-note">Loading the boxset from MediUX…</p>
           <p v-else-if="error" class="bw-note bw-warn">{{ error }}</p>
           <template v-else-if="detail">
-            <p v-if="detail.boxset.description" class="bw-note">{{ detail.boxset.description }}</p>
             <p v-if="detail.other_kind_count" class="bw-note">
               It also has {{ detail.other_kind_count }} {{ isTv ? 'movies' : 'TV shows' }}; open it from a {{ isTv ? 'movie' : 'TV' }} library's Boxsets page to apply those.
             </p>
 
-            <div class="bw-apply">
-              <div class="bw-pieces">
-                <span class="bw-label">Pieces</span>
-                <label v-for="p in PIECES" :key="p" :class="{ 'bw-off': !available.has(p) }"
-                  :title="available.has(p) ? '' : 'This boxset has none for your titles'">
-                  <input type="checkbox" :checked="pieces.has(p)" :disabled="running || !available.has(p)" @change="togglePiece(p)" />
-                  {{ PIECE_LABELS[p] }}
-                </label>
+            <div class="bw-list-head">
+              <h3 class="bw-h">{{ isTv ? 'Shows' : 'Movies' }} <span class="bw-count">{{ visibleItems.length }}</span></h3>
+              <div class="bw-chips" role="group" aria-label="Show">
+                <button v-for="f in ([['all', 'All'], ['following', 'Following'], ['not', 'Not following']] as const)" :key="f[0]" type="button"
+                  class="bw-chip" :class="{ on: statusFilter === f[0] }" :aria-pressed="statusFilter === f[0]" @click="statusFilter = f[0]">{{ f[1] }}</button>
+                <button v-if="detail.summary.missing" type="button" class="bw-chip" :class="{ on: showMissing }" :aria-pressed="showMissing"
+                  @click="showMissing = !showMissing">{{ detail.summary.missing }} not in your library</button>
               </div>
-              <label class="bw-check">
-                <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !overlayPreset" />
-                {{ overlayPreset ? `Add the ${overlayPreset.preset_name} overlays to the posters` : 'Add overlays to the posters' }}
-              </label>
-              <p v-if="pieces.has('poster')" class="bw-note">{{ overlayPreset ? `From ${overlayPresetText(overlayPreset)}, this library's auto-generate preset.` : NO_OVERLAY_PRESET }}</p>
-              <div class="bw-buttons">
-                <button type="button" class="bw-btn bw-primary" :disabled="running || !pieces.size || !detail.summary.in_library" @click="apply">
-                  <template v-if="running">Applying {{ done }} of {{ total }}</template>
-                  <template v-else-if="detail.applied">Apply again to {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}</template>
-                  <template v-else>Apply to {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}</template>
-                </button>
-                <button v-if="detail.applied || detail.summary.following" type="button" class="bw-btn" :disabled="running" @click="stop">
-                  Stop following
-                </button>
-              </div>
-              <p class="bw-note">Each title gets the artwork from this boxset and follows it, so it updates when the creator changes it. Editing a piece by hand stops that piece following.</p>
-              <p v-if="message" class="bw-note" :class="{ 'bw-warn': messageIsError }">{{ message }}</p>
             </div>
 
-            <div class="bw-list-head">
-              <span class="bw-label">Titles</span>
-              <label v-if="detail.summary.missing" class="bw-check">
-                <input v-model="showMissing" type="checkbox" />
-                Show the {{ detail.summary.missing }} not in your library
-              </label>
-            </div>
-            <ul class="bw-list">
-              <li v-for="i in visibleItems" :key="i.tmdb_id" :class="{ 'bw-missing': !i.in_library }">
-                <img v-if="i.pieces.poster" :src="i.pieces.poster.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
-                <span v-else class="bw-noimg"></span>
-                <span class="bw-title">{{ i.title }}<span v-if="i.year" class="bw-year">{{ i.year }}</span></span>
-                <span class="bw-status" :class="'bw-s-' + i.status">{{ i.text }}</span>
+            <ul v-if="visibleItems.length" class="bw-grid">
+              <li v-for="i in visibleItems" :key="i.tmdb_id" class="bw-item" :class="{ 'bw-missing': !i.in_library }">
+                <div class="bw-poster">
+                  <img v-if="i.pieces.poster" :src="i.pieces.poster.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
+                  <span v-else class="bw-noimg">No poster in this boxset</span>
+                  <img v-if="i.pieces.backdrop?.thumb" :src="i.pieces.backdrop.thumb" alt="Backdrop" title="Backdrop" class="bw-inset" referrerpolicy="no-referrer" loading="lazy" />
+                  <span v-if="i.status === 'following'" class="bw-badge">Following</span>
+                </div>
+                <span class="bw-title" :title="i.title">{{ i.title }}</span>
+                <span class="bw-meta">
+                  <span v-if="i.year">{{ i.year }}</span>
+                  <span class="bw-status" :class="'bw-s-' + i.status" :title="i.text">{{ i.text }}</span>
+                </span>
               </li>
-              <li v-if="!visibleItems.length" class="bw-empty">None of this boxset's {{ kindWord }}s are in this library.</li>
             </ul>
+            <p v-else class="bw-note">{{ statusFilter === 'all' ? `None of this boxset's ${kindWord}s are in this library.` : `No ${kindWord}s match.` }}</p>
           </template>
+        </div>
+
+        <div v-if="detail && !loading" class="bw-bar">
+          <div class="bw-bar-main">
+            <div class="bw-chips" role="group" aria-label="Pieces to apply">
+              <span class="bw-label">Apply</span>
+              <button v-for="p in PIECES" :key="p" type="button" class="bw-chip" :class="{ on: pieces.has(p) }"
+                :aria-pressed="pieces.has(p)" :disabled="running || !available.has(p)"
+                :title="available.has(p) ? '' : 'This boxset has none for your titles'" @click="togglePiece(p)">{{ PIECE_LABELS[p] }}</button>
+            </div>
+            <label class="bw-check" :title="pieces.has('poster') ? (overlayPreset ? `From ${overlayPresetText(overlayPreset)}, this library's auto-generate preset.` : NO_OVERLAY_PRESET) : ''">
+              <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !overlayPreset" />
+              {{ overlayPreset ? `With ${overlayPreset.preset_name} overlays on the posters` : 'With overlays (this library has no auto-generate preset)' }}
+            </label>
+            <p v-if="message" class="bw-note" :class="{ 'bw-warn': messageIsError }" role="status">{{ message }}</p>
+            <p v-else class="bw-note bw-hint">Each title follows the boxset and updates when the creator changes it. Editing a piece by hand stops that piece following.</p>
+          </div>
+          <div class="bw-buttons">
+            <button v-if="detail.applied || detail.summary.following" type="button" class="bw-btn" :disabled="running" @click="stop">
+              Stop following
+            </button>
+            <button type="button" class="bw-btn bw-primary" :disabled="running || !pieces.size || !detail.summary.in_library" @click="apply">
+              <template v-if="running">Applying {{ done }} of {{ total }}</template>
+              <template v-else-if="detail.applied">Apply again to {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}</template>
+              <template v-else>Apply to {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}</template>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -215,51 +229,96 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
 </template>
 
 <style scoped>
+/* Boxset window (v1.9.13 layout): a large sheet like the title window. The
+   titles are a poster gallery; what to apply sits in a bar at the bottom. */
 .bw-overlay {
-  position: fixed; inset: 0; z-index: 900; padding: 20px;
-  background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 900; padding: 24px;
+  background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center;
 }
 .bw-panel {
-  width: min(860px, 100%); max-height: calc(100dvh - 40px); display: flex; flex-direction: column;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  width: 100%; max-width: 1280px; height: 100%; max-height: 960px; display: flex; flex-direction: column;
+  background: var(--surface); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
 }
-.bw-header { display: flex; align-items: flex-start; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
-.bw-cover { width: 48px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
-.bw-heading { flex: 1; min-width: 0; }
-.bw-heading h2 { margin: 0 0 4px; font-size: var(--fs-title); font-weight: 600; color: var(--text-primary); }
+:root[data-theme='light'] .bw-panel { background: #fff; }
+.bw-header { display: flex; align-items: flex-start; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--border); flex: none; }
+.bw-cover { width: 56px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.bw-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bw-heading h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; color: var(--text-primary); }
 .bw-heading p { margin: 0; color: var(--text-secondary); font-size: var(--fs-small); }
-.bw-close { background: transparent; border: 0; color: var(--text-secondary); cursor: pointer; padding: 4px; }
-.bw-close:hover { color: var(--text-primary); }
-.bw-body { padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.bw-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 90ch; }
+.bw-close { display: flex; padding: 6px; border-radius: 8px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.bw-close:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+
+.bw-body { flex: 1; min-height: 0; padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .bw-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.5; }
-.bw-warn { color: #ff8a8a; }
-.bw-label { color: var(--text-secondary); font-size: var(--fs-small); margin-right: 6px; }
-.bw-apply { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.bw-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: var(--fs-body); }
-.bw-pieces .bw-off { opacity: 0.45; }
-.bw-check { font-size: var(--fs-small); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
-.bw-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-.bw-btn {
-  height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border);
-  background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-small); cursor: pointer;
-}
-.bw-btn:hover:not(:disabled) { border-color: var(--text-secondary); }
-.bw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.bw-primary { background: var(--accent); border-color: var(--accent); color: #06231c; font-weight: 600; }
-.bw-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.bw-warn { color: #ff6b6b; }
+.bw-h { margin: 0; font-size: var(--fs-body); font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+.bw-count { font-size: var(--fs-meta); font-weight: 400; color: var(--text-secondary); }
+.bw-label { color: var(--text-secondary); font-size: var(--fs-meta); margin-right: 2px; }
 .bw-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.bw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.bw-list li {
-  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 6px 0; border-top: 1px solid var(--border); font-size: var(--fs-body);
+
+.bw-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bw-chip {
+  height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-meta);
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer;
 }
-.bw-list li:first-child { border-top: 0; }
-.bw-list img, .bw-noimg { width: 32px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; background: var(--surface-soft); }
-.bw-title { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bw-year { color: var(--text-secondary); margin-left: 8px; }
-.bw-status { font-size: var(--fs-small); color: var(--text-secondary); white-space: nowrap; }
+.bw-chip:hover:not(:disabled) { color: var(--text-primary); }
+.bw-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.bw-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.bw-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px 14px; }
+.bw-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bw-poster {
+  position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden;
+  background: var(--surface-strong); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+}
+.bw-poster > img:first-child { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bw-noimg { font-size: var(--fs-meta); color: var(--text-secondary); text-align: center; padding: 8px; }
+.bw-inset {
+  position: absolute; right: 6px; bottom: 6px; width: 40%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.bw-badge {
+  position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 6px;
+  font-size: var(--fs-caption); font-weight: 600; background: var(--accent); color: var(--accent-contrast);
+}
+.bw-title { font-size: var(--fs-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-meta { display: flex; gap: 8px; font-size: var(--fs-meta); color: var(--text-secondary); min-width: 0; }
+.bw-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bw-s-following { color: var(--accent); }
-.bw-s-gone { color: #ffa502; }
-.bw-missing { opacity: 0.55; }
-.bw-empty { display: block !important; color: var(--text-secondary); font-size: var(--fs-small); }
+.bw-s-gone { color: #f0a020; }
+.bw-missing { opacity: 0.5; }
+
+.bw-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px;
+  padding: 12px 20px; border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text-primary) 3%, var(--surface));
+}
+:root[data-theme='light'] .bw-bar { background: #f7f9fc; }
+.bw-bar-main { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.bw-check { font-size: var(--fs-small); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.bw-check input { width: auto; margin: 0; accent-color: var(--accent); }
+.bw-hint { font-size: var(--fs-meta); }
+.bw-buttons { display: flex; gap: 10px; flex: none; }
+.bw-btn {
+  min-height: 36px; padding: 0 14px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  background: transparent; color: var(--text-primary); font-size: var(--fs-small); font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.bw-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.bw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.bw-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.bw-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); }
+
+@media (max-width: 700px) {
+  .bw-overlay { padding: 0; }
+  .bw-panel { max-height: none; border-radius: 0; }
+  .bw-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px 8px; }
+  .bw-hint { display: none; }
+  .bw-buttons { width: 100%; flex-direction: column-reverse; gap: 6px; }
+  .bw-buttons .bw-btn { width: 100%; }
+}
 </style>

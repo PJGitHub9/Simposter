@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { setPosterModes, type ModeItem, type PosterMode } from '@/services/posterModes'
+import { MODE_HELP, setPosterModes, type ModeItem, type PosterMode } from '@/services/posterModes'
 
 const props = defineProps<{
   groupId: string
@@ -41,9 +41,9 @@ async function apply() {
   <span class="mode-menu">
     <select v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length" @change="apply">
       <option value="">Set mode...</option>
-      <option value="full">Full</option>
-      <option value="overlay_only">Overlay only</option>
-      <option value="leave_alone">Leave alone</option>
+      <option value="full" :title="MODE_HELP.full">Full</option>
+      <option value="overlay_only" :title="MODE_HELP.overlay_only">Overlay only</option>
+      <option value="leave_alone" :title="MODE_HELP.leave_alone">Leave alone</option>
       <option value="rules">Follow rules</option>
     </select>
     <span v-if="message" class="mode-msg">{{ message }}</span>

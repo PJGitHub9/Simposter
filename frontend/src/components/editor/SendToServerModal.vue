@@ -91,8 +91,8 @@ function confirm() {
 }
 
 .send-modal {
-  background: #14161f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 14px;
   padding: 24px;
   width: 100%;
@@ -127,8 +127,8 @@ function confirm() {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   cursor: pointer;
   font-size: var(--fs-body);
   color: var(--text-primary, #eef2ff);
@@ -136,13 +136,13 @@ function confirm() {
 }
 
 .send-modal-option:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .send-modal-option input {
   margin: 0;
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .send-modal-quick-actions {
@@ -154,7 +154,7 @@ function confirm() {
 .link-btn {
   background: none;
   border: none;
-  color: #3dd6b7;
+  color: var(--accent);
   font-size: var(--fs-meta);
   cursor: pointer;
   padding: 0;
@@ -181,13 +181,13 @@ function confirm() {
 }
 
 .send-modal-actions .secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: #dce6ff;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
+  border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 12%, transparent));
 }
 
 .send-modal-actions .secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 
 .send-modal-actions .primary {

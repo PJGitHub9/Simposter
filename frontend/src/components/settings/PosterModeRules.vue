@@ -73,6 +73,7 @@ function inactiveNote(rule: PosterModeRule): string {
     <span class="rules-help">
       A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that mode.
       "Leave alone" wins over "Overlay only"; a mode set by hand wins over both.
+      Overlay only keeps the title's own poster and draws overlays on it: the preset last used on that title, else this group's auto-generate preset.
     </span>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <select

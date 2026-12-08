@@ -27,7 +27,7 @@ const sliders = [
 .panel__title {
   font-weight: 600;
   margin-bottom: 8px;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .rows {

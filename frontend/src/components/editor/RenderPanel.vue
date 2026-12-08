@@ -84,15 +84,15 @@ label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 input {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
 }
 
 .actions {
@@ -105,8 +105,8 @@ button {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
 }
 

@@ -12,6 +12,38 @@ export const MODE_LABELS: Record<PosterMode, string> = {
   leave_alone: 'Leave alone',
 }
 
+/** What each mode does, for tooltips on the mode pickers. */
+export const MODE_HELP: Record<PosterMode, string> = {
+  full: 'Simposter makes the whole poster.',
+  overlay_only: "Keeps the title's own poster (from another app or an import) and draws a preset's overlays on it. Which preset: the one picked in the editor or Batch Edit; when Simposter redraws on its own, the preset last drawn on the title, else the one it was last sent with, else the library's auto-generate preset.",
+  leave_alone: 'Simposter never changes the poster.',
+}
+
+/** The preset an Overlay only title's overlays come from when Simposter redraws
+ *  them on its own (GET /api/overlay-only/preset). */
+export interface OverlayOnlyPreset {
+  template_id: string
+  preset_id: string
+  preset_name: string
+  source: 'last_drawn' | 'last_sent' | 'auto_generate'
+}
+
+export const OVERLAY_ONLY_SOURCE: Record<OverlayOnlyPreset['source'], string> = {
+  last_drawn: 'the preset last drawn on it',
+  last_sent: 'the preset it was last sent with',
+  auto_generate: "this library's auto-generate preset",
+}
+
+export async function getOverlayOnlyPreset(q: {
+  server_id: string; rating_key: string; library_id: string; media_type: 'movie' | 'tv'; tmdb_id?: number | string | null
+}): Promise<OverlayOnlyPreset | null> {
+  const p = new URLSearchParams({ server_id: q.server_id, rating_key: q.rating_key, library_id: q.library_id, media_type: q.media_type })
+  if (q.tmdb_id) p.set('tmdb_id', String(q.tmdb_id))
+  const res = await fetch(`${getApiBase()}/api/overlay-only/preset?${p}`)
+  if (!res.ok) return null
+  return (await res.json()).preset ?? null
+}
+
 export function modeLabel(mode?: string | null): string {
   return MODE_LABELS[(mode || 'full') as PosterMode] || 'Full'
 }
