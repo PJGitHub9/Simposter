@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
+import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useMovies } from '../composables/useMovies'
 import { useLibraryGroupPreference } from '../composables/useLibraryGroupPreference'
@@ -485,8 +486,16 @@ const fetchLabels = async (list: Movie[]) => {
   saveLabelCache()
 }
 
+// Clicking a movie opens its title window (Simposter v2): every piece of its
+// artwork, MediUX sets and following, and the editors. The ?edit= deep link
+// below still opens the poster editor directly.
+const windowMovie = ref<(Movie & Record<string, unknown>) | null>(null)
 const handleSelect = (movie: Movie) => {
-  emit('select', { ...movie, mediaType: 'movie' as const })
+  windowMovie.value = { ...movie, mediaType: 'movie' as const }
+}
+const onWindowChanged = () => {
+  const key = windowMovie.value?.key
+  if (key) handleRefreshPoster(String(key), true)
 }
 
 const nextPage = () => {
@@ -654,6 +663,7 @@ onMounted(async () => {
     </div>
     <div v-else-if="loading" class="callout">Loading movies…</div>
     <MovieGrid v-else heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <TitleWindow v-if="windowMovie" :movie="windowMovie" @close="windowMovie = null" @changed="onWindowChanged" />
     <div class="toolbar glass pagination">
       <div class="pager">
         <button @click="prevPage" :disabled="page === 1">Prev</button>
