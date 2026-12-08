@@ -397,9 +397,10 @@ def _season_from_title(title: Optional[str]) -> Optional[int]:
 
 def on_history(rating_key: str, server_id: str, action: str, source: str, piece: str = "poster",
                title: Optional[str] = None, library_id: Optional[str] = None,
-               status: str = "success") -> None:
+               status: str = "success", season_index: Optional[int] = None) -> None:
     """Called by record_poster_history(): a successful manual send of a piece
     stops following that piece (that season only, for a season poster).
+    `season_index`, when known, wins over reading it from the title.
     Never raises."""
     try:
         if source not in MANUAL_SOURCES:
@@ -420,6 +421,8 @@ def on_history(rating_key: str, server_id: str, action: str, source: str, piece:
         if season_row and season_row[0]:
             key = str(season_row[0])
             season = _season_from_title(title)
+        if season_index is not None:
+            season = int(season_index)
         tmdb_id, tvdb_id = db.get_ids_for_rating_key(key)
         if not tmdb_id and not tvdb_id:
             return
@@ -443,3 +446,12 @@ def on_history(rating_key: str, server_id: str, action: str, source: str, piece:
         drop(gid, media_type, item_key, piece, season)
     except Exception as e:
         logger.debug("[MEDIUX_FOLLOW] on_history failed for %s: %s", rating_key, e)
+
+
+def on_manual_send(rating_key: str, server_id: Optional[str], piece: str,
+                   library_id: Optional[str] = None, season_index: Optional[int] = None,
+                   source: str = "manual") -> None:
+    """For send paths that write no History (logo, backdrop, square art and
+    thumb sends): the user changed this piece by hand. Never raises."""
+    on_history(str(rating_key), server_id or "plex-1", "sent", source, piece,
+               library_id=library_id, season_index=season_index)

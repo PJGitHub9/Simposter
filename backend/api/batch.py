@@ -907,6 +907,12 @@ def _process_single_movie(
                         _report_logo(server_report, "plex-1", ("sent", None))
                         from .. import poster_drift
                         poster_drift.record_sent("plex-1", rating_key, logo_bytes, "logo")
+                        try:
+                            from .. import mediux_follow
+                            mediux_follow.on_manual_send(rating_key, "plex-1", "logo",
+                                                         library_id=str(req.library_id or "") or None, source=source)
+                        except Exception:
+                            pass
                         logger.info("[BATCH] Uploaded logo to Plex for %s [%s]", rating_key, title_hint)
                         # Cache the just-uploaded bytes locally and point the DB's cached
                         # logo_url at that copy (served via /api/logo/{rating_key}) instead of

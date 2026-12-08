@@ -683,6 +683,11 @@ def api_send_logo(req: MediaServerSendRequest):
                 f" (season {req.season_index} of series {current_key})" if req.season_index is not None else "")
     if req.notify:
         _notify_manual_send(current_key, server_id, "logo")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(current_key, server_id, "logo", season_index=req.season_index)
+    except Exception:
+        pass
     return {"status": "ok", "logo_url": new_logo_url, "item_id": item_id, "rating_key": current_key}
 
 
@@ -935,6 +940,11 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     logger.info("[MEDIA_SERVER_SEND:%s] Thumb art sent for rating_key=%s", server_id, rating_key)
     if req.notify:
         _notify_manual_send(rating_key, server_id, "thumb_art")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(rating_key, server_id, "thumb", season_index=None)
+    except Exception:
+        pass
     return {"status": "ok", "thumb_art_url": new_url, "rating_key": rating_key}
 
 
@@ -980,4 +990,9 @@ def api_send_backdrop(req: MediaServerSendRequest):
     # excludes square_art for a real reason -- Jellyfin has no equivalent).
     if req.notify:
         _notify_manual_send(rating_key, server_id, "backdrop")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(rating_key, server_id, "backdrop", season_index=None)
+    except Exception:
+        pass
     return {"status": "ok", "art_url": new_art_url, "rating_key": rating_key}

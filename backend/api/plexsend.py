@@ -424,6 +424,11 @@ def api_plex_send_logo(req: PlexLogoSendRequest):
         except Exception as notif_err:
             logger.debug("[PLEX] Failed to send Apprise notification: %s", notif_err)
 
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(req.rating_key, "plex-1", "logo", library_id=req.library_id)
+    except Exception:
+        pass
     return {"status": "ok", "logo_url": new_logo_url}
 
 
@@ -528,6 +533,11 @@ def api_plex_send_backdrop(req: PlexBackdropSendRequest):
         except Exception as notif_err:
             logger.debug("[PLEX] Failed to send Apprise notification: %s", notif_err)
 
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(req.rating_key, "plex-1", "backdrop", library_id=req.library_id)
+    except Exception:
+        pass
     return {"status": "ok", "art_url": new_art_url}
 
 
@@ -632,6 +642,11 @@ def api_plex_send_square_art(req: PlexSquareArtSendRequest):
     except Exception as notif_err:
         logger.debug("[PLEX] Failed to send Apprise notification: %s", notif_err)
 
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(req.rating_key, "plex-1", "square_art", library_id=req.library_id)
+    except Exception:
+        pass
     return {"status": "ok", "square_art_url": new_square_art_url}
 
 
