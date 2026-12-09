@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.28',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'TV editor: clicking a season no longer re-renders it with the previous season\'s poster. A season you haven\'t picked a poster for gets the same one its Rendered Posters thumbnail shows, and the thumbnails, Save to Disk and the season you open all follow the same poster filter and source ticks.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Editors: Add to Retry Queue is a button next to Save to Disk instead of hiding in the ... menu.',
+          'Editors: no frame around the rendered poster; the Boxes and Guides buttons sit on the poster\'s own corner.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.27',
     date: '2026-12-09',
     sections: [

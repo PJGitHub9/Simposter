@@ -425,10 +425,6 @@ watch(currentCollapsed, (v) => {
 })
 
 // "More actions" menu next to the send buttons.
-const moreMenuOpen = ref(false)
-const closeMoreMenu = () => { moreMenuOpen.value = false }
-onMounted(() => window.addEventListener('click', closeMoreMenu))
-onBeforeUnmount(() => window.removeEventListener('click', closeMoreMenu))
 const posterRefreshKey = ref(0)
 // Bumped after a send so the MediUX follow line re-reads (a hand-made send stops following).
 const followRefresh = ref(0)
@@ -2670,17 +2666,12 @@ watch(
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
               </button>
               <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
+              <button v-if="props.movie.mediaType !== 'collection'" type="button" class="btn-save btn-inline" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
               <button :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
               </button>
-              <div v-if="props.movie.mediaType !== 'collection'" class="more-menu" @click.stop>
-                <button type="button" class="btn-inline btn-more" title="More actions" aria-label="More actions" @click="moreMenuOpen = !moreMenuOpen"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
-                <div v-if="moreMenuOpen" class="more-dropdown">
-                  <button type="button" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="moreMenuOpen = false; showRetryQueueModal = true">Add to Retry Queue</button>
-                </div>
-              </div>
             </div>
           </div>
           <SendToServerModal
@@ -2699,7 +2690,7 @@ watch(
               {{ removingOverlays ? 'Removing…' : 'Remove overlays' }}
             </button>
           </div>
-          <div class="preview-container">
+          <div class="preview-container" :class="{ 'has-image': !!lastPreview }">
             <img v-if="lastPreview" ref="previewImgRef" :src="lastPreview" alt="Preview" class="preview-img" />
             <div v-else-if="selectedPoster && !overlayOnly" class="placeholder-state">
               <img :src="mediuxDisplayUrl(selectedPoster)" alt="Selected poster" class="placeholder-img" referrerpolicy="no-referrer" />
@@ -3715,6 +3706,13 @@ button:disabled {
   background: var(--surface-strong);
   border-radius: 12px;
   border: 1px solid var(--border);
+}
+
+/* With a rendered poster on screen the panel's own background and border
+   showed as a thin frame around it; the poster's shadow is frame enough. */
+.preview-container.has-image {
+  background: transparent;
+  border-color: transparent;
 }
 
 .preview-img {

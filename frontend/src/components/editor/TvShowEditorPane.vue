@@ -197,7 +197,7 @@ const showPosterUploadModal = ref(false)
 const showLogoUploadModal = ref(false)
 const onPosterUploaded = (url: string) => {
   uploadedPosterUrl.value = url
-  selectedPoster.value = url
+  pickPoster(url)
   showPosterUploadModal.value = false
 }
 const onLogoUploaded = (url: string) => {
@@ -235,10 +235,6 @@ watch(currentCollapsed, (v) => {
 })
 
 // "More actions" menu next to the send buttons.
-const moreMenuOpen = ref(false)
-const closeMoreMenu = () => { moreMenuOpen.value = false }
-onMounted(() => window.addEventListener('click', closeMoreMenu))
-onBeforeUnmount(() => window.removeEventListener('click', closeMoreMenu))
 const posterRefreshKey = ref(0)
 // Bumped after a send so the MediUX follow line re-reads (a hand-made send stops following).
 const followRefresh = ref(0)
@@ -858,10 +854,23 @@ const restoreSettingsForCurrent = () => {
     }
   }
 
-  // Restore cached poster selection if available
+  // Restore cached poster selection if available. A season or the series
+  // with no poster picked for it gets the same automatic pick the Rendered
+  // Posters strip used, instead of keeping the previous season's poster (which
+  // re-rendered the season with the wrong image when you clicked it).
   if (selectedPosterCache.value[key]) {
     selectedPoster.value = selectedPosterCache.value[key]
+  } else if (!cached?.selectedPoster && candidateKind.value === 'posters' && currentSeason.value) {
+    const auto = seasonAutoPoster(currentSeason.value)
+    if (auto) selectedPoster.value = auto
   }
+}
+
+// A poster clicked or uploaded for the season (or series) on screen counts as
+// picked for it straight away, so a reload of its images keeps it.
+const pickPoster = (url: string | null) => {
+  selectedPoster.value = url
+  if (url && currentTargetKey.value) selectedPosterCache.value[currentTargetKey.value] = url
 }
 
 const restoreSettingsForKey = async (key: string) => {
@@ -1155,7 +1164,14 @@ const filteredPosters = computed(() => {
       return showTmdbPosters.value
     })
   }
-  let items = posters.value
+  return filterPosterCandidates(posters.value)
+})
+
+// The poster thumbnails the left panel shows: the text filter, language filter
+// and source ticks. The automatic pick for a season (seasonAutoPoster) uses the
+// same rule, so the strip, Save to Disk and the editor agree on a season's poster.
+function filterPosterCandidates(list: any[]): any[] {
+  let items = list
   if (posterFilter.value === 'textless') {
     // Treat posters with no language or has_text=false as textless
     items = items.filter((p) => p.source !== 'mediux' && (p.has_text === false || !p.language))
@@ -1180,7 +1196,24 @@ const filteredPosters = computed(() => {
   })
 
   return items
-})
+}
+
+// The series' posters; a season's own posters plus, with the textless filter,
+// the series' textless ones after them (same list fetchImagesForCurrentSeason builds).
+function seasonCandidatePosters(season: Season): any[] {
+  if (season.isSeries) return showLevelAssets.value.posters || []
+  const own = seasonAssetsCache.value[season.key]?.posters || []
+  if (posterFilter.value !== 'textless') return own
+  const seriesTextless = (showLevelAssets.value.posters || []).filter((p: any) => p.has_text === false)
+  return [...own, ...seriesTextless.map((p: any) => ({ ...p, _isSeriesPoster: true }))]
+}
+
+// The poster a season gets when none was picked for it: the first thumbnail the
+// left panel would show for it. null when its images aren't loaded yet.
+function seasonAutoPoster(season: Season): string | null {
+  return filterPosterCandidates(seasonCandidatePosters(season))[0]?.url || null
+}
+
 
 // TMDb serves `thumb` as a resized w300 PNG and `url` as the original file -- for
 // SVG-sourced or newly-added logos, the resized thumbnail variant can 404 (a known
@@ -2047,41 +2080,9 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
   const cachedPoster = selectedPosterCache.value[seasonKey]
   let seasonBgUrl = cachedPoster || seasonPosterUrl
 
-  // Only apply poster filter if we don't have a manually selected poster
-  // and we have assets cached for this season
-  if (!cachedPoster) {
-    const seasonAssets = seasonAssetsCache.value[seasonKey]
-    const seasonPosters = seasonAssets?.posters || []
-    const seriesPosters = showLevelAssets.value.posters || []
-    const isSeason = !seasonIsSeries
-
-    // Apply poster filter based on available assets
-    // For textless filter: check season posters first, then fall back to series textless
-    if (posterFilter.value === 'textless') {
-      // Find textless poster for this season
-      const seasonTextless = seasonPosters.find((p) => p.has_text === false)
-      // For seasons (not series), also consider series textless posters as fallback
-      const seriesTextless = isSeason ? seriesPosters.find((p: any) => p.has_text === false) : null
-      const choice = seasonTextless || seriesTextless
-
-      if (choice) {
-        seasonBgUrl = choice.url
-      }
-    } else if (seasonPosters.length > 0) {
-      // For text/all filters, only use season-specific posters if available
-      if (posterFilter.value === 'text') {
-        // Find poster with text for this season
-        const withText = seasonPosters.find((p) => p.has_text === true)
-        if (withText) {
-          seasonBgUrl = withText.url
-        }
-      } else {
-        // Filter is 'all' - use first available TMDB/Fanart poster
-        seasonBgUrl = seasonPosters[0]?.url || seasonPosterUrl
-      }
-    }
-    // If no cached assets, just use the season's default Plex poster
-  }
+  // No poster picked for this season: the first one its thumbnails would show,
+  // else the season's own poster on the server.
+  if (!cachedPoster) seasonBgUrl = seasonAutoPoster(season) || seasonPosterUrl
 
   // Get cached settings for this season
   const cachedSettings = settingsCache.value[seasonKey]
@@ -2288,31 +2289,8 @@ const doSave = async () => {
     const seasonPosterUrl = season.thumb || season.poster || posterUrlForRatingKey(seasonKey)
     let seasonBgUrl = cachedPoster || seasonPosterUrl || bgUrl.value
 
-    // Apply poster filter if no manual selection (same logic as background render)
-    if (!cachedPoster) {
-      const seasonAssets = seasonAssetsCache.value[seasonKey]
-      const seasonPosters = seasonAssets?.posters || []
-      const seriesPosters = showLevelAssets.value.posters || []
-      const isSeason = !season.isSeries
-
-      // Apply poster filter based on available assets
-      if (posterFilter.value === 'textless') {
-        const seasonTextless = seasonPosters.find((p) => p.has_text === false)
-        const seriesTextless = isSeason ? seriesPosters.find((p: any) => p.has_text === false) : null
-        const choice = seasonTextless || seriesTextless
-        if (choice) {
-          seasonBgUrl = choice.url
-        }
-      } else if (posterFilter.value === 'text') {
-        const withText = seasonPosters.find((p) => p.has_text === true)
-        if (withText) {
-          seasonBgUrl = withText.url
-        }
-      } else if (seasonPosters.length > 0) {
-        // Filter is 'all' - use first available
-        seasonBgUrl = seasonPosters[0]?.url || seasonPosterUrl
-      }
-    }
+    // No poster picked for this season: same pick as the rendered strip
+    if (!cachedPoster) seasonBgUrl = seasonAutoPoster(season) || seasonBgUrl
 
     // Get cached settings for this season
     const cachedSettings = settingsCache.value[seasonKey]
@@ -3895,7 +3873,7 @@ watch(tmdbId, () => {
               :key="p.url"
               class="thumb poster-thumb"
               :class="{ active: selectedPoster === p.url, 'backdrop-thumb': candidateKind === 'backdrops' }"
-              @click="selectedPoster = p.url"
+              @click="pickPoster(p.url)"
             >
               <img :src="candidateThumb(p)" alt="" />
               <div class="source-badge">{{ (p.source || 'tmdb').toUpperCase() }}</div>
@@ -3914,7 +3892,7 @@ watch(tmdbId, () => {
             :images="filteredPosters"
             :selected="selectedPoster"
             :wide="candidateKind === 'backdrops'"
-            @select="(url) => (selectedPoster = url)"
+            @select="(url) => pickPoster(url)"
             @close="showImagePicker = false"
           />
 
@@ -4520,17 +4498,12 @@ watch(tmdbId, () => {
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
               </button>
               <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
+              <button type="button" class="btn-save btn-inline" title="Queue this show to retry automatically with a template/preset of your choice once a textless poster is available (applies to the whole show)" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
               <button :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
               </button>
-              <div class="more-menu" @click.stop>
-                <button type="button" class="btn-inline btn-more" title="More actions" aria-label="More actions" @click="moreMenuOpen = !moreMenuOpen"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
-                <div v-if="moreMenuOpen" class="more-dropdown">
-                  <button type="button" title="Queue this show to retry automatically with a template/preset of your choice once a textless poster is available (applies to the whole show)" @click="moreMenuOpen = false; showRetryQueueModal = true">Add to Retry Queue</button>
-                </div>
-              </div>
             </div>
           </div>
           <SendToServerModal
@@ -4549,7 +4522,7 @@ watch(tmdbId, () => {
               {{ removingOverlays ? 'Removing…' : 'Remove overlays' }}
             </button>
           </div>
-          <div class="preview-container">
+          <div class="preview-container" :class="{ 'has-image': !!lastPreview }">
             <img v-if="lastPreview" ref="previewImgRef" :src="lastPreview" alt="Preview" class="preview-img" />
             <div v-else-if="selectedPoster && !overlayOnly" class="placeholder-state">
               <img :src="mediuxDisplayUrl(selectedPoster)" alt="Selected poster" class="placeholder-img" referrerpolicy="no-referrer" />
@@ -5958,6 +5931,16 @@ button:disabled {
   max-height: 70vh;
   aspect-ratio: 2 / 3;
 }
+
+/* With a rendered poster on screen the panel's own background and border
+   showed as a thin frame around it; the poster's shadow is frame enough. */
+.preview-container.has-image {
+  background: transparent;
+  border-color: transparent;
+}
+/* Size the image to the poster itself (object-fit: contain left a
+   letterboxed box whose corners and shadow showed around the poster). */
+.preview-container.has-image .preview-img { width: auto; height: auto; }
 
 .preview-img {
   width: 100%;

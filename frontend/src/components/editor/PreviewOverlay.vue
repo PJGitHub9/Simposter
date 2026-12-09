@@ -161,10 +161,15 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   window.addEventListener('pointermove', moveHandler)
   window.addEventListener('pointerup', stopDrag)
 }
+// The toolbar sits in the image's own top-right corner (the preview panel
+// no longer draws a frame around the image, so the panel's corner floated).
+const toolbarStyle = computed(() => rect.value.width
+  ? { top: `${rect.value.top + 8}px`, left: `${rect.value.left + rect.value.width - 8}px`, right: 'auto', transform: 'translateX(-100%)' }
+  : {})
 </script>
 
 <template>
-  <div class="overlay-toolbar">
+  <div class="overlay-toolbar" :style="toolbarStyle">
     <button
       v-if="canShowBoxes"
       type="button"
@@ -208,6 +213,8 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
 <style scoped>
 .overlay-toolbar {
   position: absolute;
+  white-space: nowrap;
+  width: max-content;
   top: 8px;
   right: 8px;
   display: flex;

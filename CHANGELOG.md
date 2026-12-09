@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.28 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Fixes
+- **TV editor, clicking a season re-rendered it with the wrong poster**: switching to a season you hadn't picked a poster for kept the previous season's selection when it was also in this season's list (a series textless poster shows up in every season's list with the Textless filter), and the switch re-renders, so the season's Rendered Posters thumbnail changed. `restoreSettingsForCurrent()` now gives a season (or the series) with no picked poster `seasonAutoPoster()`: the first thumbnail the left panel shows for it. The strip (`seasonRenderInputs`) and Save to Disk use the same function, so all three agree, and they now follow the source ticks and language filter as the thumbnails do (`filterPosterCandidates()`, taken out of `filteredPosters`). The series uses its show-level posters (the strip used to fall back to the poster on the server for it). A clicked or uploaded poster is remembered for its season at once (`pickPoster()`).
+
+### Improvements
+- **Add to Retry Queue** is a button in both editors' action row; the ... menu that held only it is gone.
+- **Preview frame**: the preview panel drops its background and border once a poster is rendered (`.has-image`), and the TV editor's image is sized to the poster instead of a letterboxed 2:3 box. The Boxes/Guides toolbar is placed on the image's own top-right corner (`PreviewOverlay`).
+
 ## v1.9.27 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/settings-save.md`.
