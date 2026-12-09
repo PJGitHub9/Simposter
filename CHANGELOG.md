@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.26 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/settings-save.md`.
+
+### Fixes
+- **Settings save kept the template fallback options**: `save_ui_settings()` deletes every settings row and writes the payload back. The Settings page and the scheduler API build that payload from the `UISettings` model, which has no field for the keys written on their own with `set_setting()`, so each save erased `fallback.*` and `pref.*` (Templates page: fallback filters, logo mode, language, logo source) and `app.version`. Keys starting `app.`, `fallback.` and `pref.` are now kept unless the payload carries them. Everything else saves exactly as before.
+
 ## v1.9.25 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/title-cards.md`.

@@ -1999,6 +1999,23 @@ def get_ui_settings() -> Optional[Dict[str, Any]]:
     return result
 
 
+# Settings written on their own with set_setting()/set_db_version() and not
+# part of the UISettings model, so the full-settings save below must not erase
+# them: the app version (upgrade backups), and the template fallback options
+# (Templates page: fallback filters, logo mode, language and logo source).
+_KEPT_SETTINGS_PREFIXES = ("app.", "fallback.", "pref.")
+
+
+def _flat_setting_keys(settings_data: Dict[str, Any]) -> List[str]:
+    out: List[str] = []
+    for key, value in settings_data.items():
+        if isinstance(value, dict):
+            out += [f"{key}.{sub}" for sub in value]
+        else:
+            out.append(key)
+    return out
+
+
 def save_ui_settings(settings_data: Dict[str, Any]) -> None:
     """
     Save UI settings from the legacy JSON structure.
@@ -2007,8 +2024,17 @@ def save_ui_settings(settings_data: Dict[str, Any]) -> None:
     with get_db() as conn:
         cursor = conn.cursor()
 
-        # Clear existing settings
-        cursor.execute("DELETE FROM settings")
+        # Clear existing settings, except the ones the settings form never
+        # carries (see _KEPT_SETTINGS_PREFIXES); without this, every Settings
+        # save erased the template fallback options and the stored app version.
+        cursor.execute("DELETE FROM settings WHERE " +
+                       " AND ".join(["key NOT LIKE ?"] * len(_KEPT_SETTINGS_PREFIXES)),
+                       [p + "%" for p in _KEPT_SETTINGS_PREFIXES])
+        # A kept key the payload carries too (a raw get_ui_settings() round
+        # trip) is written again below from the payload.
+        for key in set(_flat_setting_keys(settings_data)):
+            if key.startswith(_KEPT_SETTINGS_PREFIXES):
+                cursor.execute("DELETE FROM settings WHERE key = ?", (key,))
 
         # Flatten and save
         for key, value in settings_data.items():

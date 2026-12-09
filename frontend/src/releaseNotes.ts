@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.26',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Saving Settings, or turning the scheduled library scan on or off, no longer resets the template fallback options (fallback filters, logo mode, language and logo source) to their defaults.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.25',
     date: '2026-12-09',
     sections: [
