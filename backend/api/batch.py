@@ -104,6 +104,31 @@ def _report_unreported(report: List[Dict], server_ids, outcome: str, reason: Opt
             batch_runs.add_report(report, sid, (outcome, reason))
 
 
+def _after_synced_logos(report: List[Dict], synced: List[Dict], logo_bytes: Optional[bytes],
+                        library_id: Any, source: str, season_index: Optional[int] = None) -> None:
+    """For each linked server that took the logo (v1.9.23): remember what was
+    sent for drift detection and stop following a MediUX logo, as the direct
+    Plex logo send does. Never raises."""
+    if not logo_bytes:
+        return
+    took = {e.get("server_id") for e in report or [] if (e.get("logo") or {}).get("outcome") == "sent"}
+    for s in synced or []:
+        sid, iid = s.get("server_id"), s.get("item_id")
+        if sid not in took or not iid:
+            continue
+        try:
+            from .. import poster_drift
+            poster_drift.record_sent(sid, str(iid), logo_bytes, "logo")
+        except Exception:
+            pass
+        try:
+            from .. import mediux_follow
+            mediux_follow.on_manual_send(str(iid), sid, "logo", library_id=str(library_id or "") or None,
+                                         season_index=season_index, source=source)
+        except Exception:
+            pass
+
+
 def _report_logo(report: List[Dict], server_id: str, res: tuple) -> None:
     for e in report:
         if e.get("server_id") == server_id:
@@ -770,6 +795,7 @@ def _process_single_movie(
                         render_options, use_overlay_cache, item_source_server_id or "plex-1", payload, content_type),
                     report=server_report,
                 )
+                _after_synced_logos(server_report, synced, logo_bytes_for_sync, req.library_id, source)
                 if synced:
                     logger.info("[BATCH] Synced to linked server(s) %s for %s [%s]", [s["server_id"] for s in synced], rating_key, title_hint)
                     # Quirk #112: neither this sync path nor its webhook
@@ -2152,6 +2178,7 @@ def _render_and_save_poster(
                     item_server_id or "plex-1", payload, content_type),
                 report=server_report,
             )
+            _after_synced_logos(server_report, synced, logo_bytes_for_sync, req.library_id, source, season_index)
             if synced:
                 logger.info("[BATCH] Synced to linked server(s) %s for %s", [s["server_id"] for s in synced], display_title)
                 # See the identical, fuller comment on the movie-path call site

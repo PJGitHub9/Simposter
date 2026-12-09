@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.23 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Fixes
+- **Batch Edit logos on linked servers**: Batch Edit already sent the logo to every ticked server (the multi-server sync), but only the direct Plex send recorded it for drift detection and stopped a MediUX logo follow. A logo synced to Jellyfin, Emby or Silo now does both, for movies, shows and seasons (`_after_synced_logos()` in `backend/api/batch.py`; only servers whose report says the logo was sent).
+
 ## v1.9.22 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.23',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Batch Edit: a logo sent to Jellyfin, Emby or Silo now stops that title following a MediUX logo and counts for Changed Outside Simposter, the same as a logo sent to Plex.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.22',
     date: '2026-12-09',
     sections: [
