@@ -14,6 +14,15 @@ import { MODE_FILTER_OPTIONS, groupIdFor, type PosterMode } from '@/services/pos
 import { posterThumbUrl } from '@/services/posterThumb'
 import { labelsToRemoveFor } from '@/services/labelsToRemove'
 
+// Batch Edit does one of two things: render posters with a preset, or import
+// MediUX sets (v1.9.20: its own mode, not a link under the Process button).
+const BATCH_MODE_KEY = 'simposter.batchMode'
+const batchMode = ref<'create' | 'mediux'>(localStorage.getItem(BATCH_MODE_KEY) === 'mediux' ? 'mediux' : 'create')
+function setBatchMode(m: 'create' | 'mediux') {
+  batchMode.value = m
+  try { localStorage.setItem(BATCH_MODE_KEY, m) } catch { /* private mode */ }
+}
+
 
 type TvShow = {
   key: string
@@ -1509,6 +1518,18 @@ onMounted(async () => {
     <!-- Top Controls -->
     <div class="controls-panel">
       <h2 class="page-title">TV Show Batch Edit</h2>
+      <div class="batch-mode" role="tablist" aria-label="What to do">
+        <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
+          Create posters
+          <small>Render with a preset</small>
+        </button>
+        <button type="button" role="tab" :aria-selected="batchMode === 'mediux'" :class="{ on: batchMode === 'mediux' }" @click="setBatchMode('mediux')">
+          Import from MediUX
+          <small>Send creators' sets and follow them</small>
+        </button>
+      </div>
+
+      <template v-if="batchMode === 'create'">
 
       <!-- Template & Preset Selection -->
       <div class="selection-row template-row">
@@ -1610,8 +1631,9 @@ onMounted(async () => {
           <span v-if="!processing">Process {{ selectedShows.size }} TV Shows</span>
           <span v-else>Processing {{ currentIndex }} / {{ selectedShows.size }}...</span>
         </button>
-        <MediuxBatchApply :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="tv" />
       </div>
+      </template>
+      <MediuxBatchApply v-else :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="tv" />
 
       <!-- Progress Bar -->
       <div v-if="processing" class="progress-bar">
@@ -1889,6 +1911,15 @@ onMounted(async () => {
 }
 
 /* Batch Results Panel */
+.batch-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 18px; max-width: 640px; }
+.batch-mode button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px;
+  border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-primary);
+  font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.batch-mode button small { font-weight: 400; font-size: var(--fs-small); color: var(--text-secondary); }
+.batch-mode button:hover { border-color: var(--text-secondary); }
+.batch-mode button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .controls-panel h2 {
   margin: 0 0 1rem 0;
   color: var(--text-primary, #fff);

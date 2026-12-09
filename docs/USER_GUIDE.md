@@ -114,7 +114,9 @@ TV shows have one more column: **Seasons**. The series poster and each season po
 
 ![Batch Edit](images/batch-edit.png)
 
-Batch Edit applies a preset to many titles at once.
+Batch Edit works on many titles at once. Pick what to do at the top: **Create posters** (render with a preset, below) or **Import from MediUX** (send creators' sets as they are and follow them, see [Following MediUX sets](#following-mediux-sets)). Your choice is remembered.
+
+**Create posters:**
 
 1. Pick a **Preset**.
 2. Choose where the posters go: **Send to** each of the group's servers, **Send logos**, and/or **Save locally**.
@@ -340,4 +342,9 @@ If Aura or another tool picks your posters, set those titles to **Overlay only**
 
 **Boxsets**: a boxset is one creator's artwork for a whole series of titles (for example every Marvel film). Open **Boxsets** under a library in the sidebar. **Boxsets for your movies** (or shows) lists every boxset your titles are in, as a poster gallery: each card says how many of its titles you have and which, with **Applied** on the ones already applied here. Search by boxset, creator or title, or tick **Hide applied**. MediUX can't list boxsets, so the list comes from a scan: press **Scan library** and Simposter checks each title's MediUX sets for the boxset they belong to. The first scan can take a while on a big library (it shows its progress, and you can leave the page); answers are kept, so **Scan again** only checks titles added or not checked for a week. If MediUX stops answering, the scan stops and keeps what it found. You can still paste a MediUX link under **Have a MediUX link?**: a boxset link (mediux.io/boxsets/...) opens it; a collection link (mediux.io/collections/...) lists the boxsets that include that collection. The boxset window shows its titles of that library's kind as a poster gallery with their status (filter: All, Following, Not following, and the titles not in your library). In the bar at the bottom, pick the pieces, then **Apply**: each title in your library gets its artwork from the boxset and follows it. **Stop following** keeps the art but stops the updates. A title that follows a boxset's set shows "Part of boxset ..." in its window.
 
-**In Batch Edit**: select titles, then under the Process button open **Apply MediUX sets instead**. Tick the pieces, type a creator's name (or leave it empty to use each title's most popular set), and press **Apply**. Each title gets that creator's set and follows it; titles with no matching set are listed as skipped.
+**In Batch Edit**: switch to **Import from MediUX** at the top, select titles (**Select All** for the whole library), and choose **Whose sets**:
+- **Your creator order**: for each title, the set from your best-ranked creator (Settings → Sources, **Preferred MediUX creators**) that has a ticked piece. With *If none of them has a set, use its most popular set* off, those titles are skipped instead.
+- **One creator**: that creator's set for every title.
+- **Each title's most popular set**.
+
+Tick the **Pieces** (poster, logo, backdrop, square art, thumb art; each title gets the ones its set has). **Skip titles that already follow a MediUX set** (on by default) leaves titles you've already set up alone, so you can run it over a whole library again later to fill in new titles. **Draw overlays on the poster from** draws a poster preset's overlays, as in the title window. Press **Import**: progress shows under the button, then each title with the creator and pieces it got, or why it was skipped.

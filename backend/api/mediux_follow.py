@@ -205,6 +205,11 @@ class BatchRequest(BaseModel):
     with_overlays: bool = False
     overlay_template_id: Optional[str] = None
     overlay_preset_id: Optional[str] = None
+    # v1.9.20: "creator" (default, as before), "ranking" (Settings → Sources
+    # creator order) or "popular"; and whether to leave followed titles alone.
+    source: str = "creator"
+    fallback_popular: bool = True
+    skip_following: bool = False
 
 
 _batch_lock = threading.Lock()
@@ -224,6 +229,8 @@ def api_batch(req: BatchRequest):
         raise HTTPException(400, "No titles picked")
     if not mediux_client.is_enabled():
         raise HTTPException(400, "MediUX is off. Switch it on in Settings")
+    if req.source not in ("creator", "ranking", "popular"):
+        raise HTTPException(400, "source must be creator, ranking or popular")
     if req.with_overlays:
         _overlay_choice(req.overlay_template_id, req.overlay_preset_id)
     return _start_batch(req)
@@ -233,6 +240,10 @@ def _start_batch(req: "BatchRequest", on_done=None):
     # Checked before taking the lock, so a bad preset can't leave it held.
     choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
     extra = {"overlay_preset": choice} if choice else {}
+    src = getattr(req, "source", "creator")
+    if src != "creator" or getattr(req, "skip_following", False):
+        extra.update(source=src, fallback_popular=getattr(req, "fallback_popular", True),
+                     skip_following=getattr(req, "skip_following", False))
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None)

@@ -731,27 +731,71 @@ def pick_set(sets: List[Dict[str, Any]], creator: str = "", pieces: Optional[Lis
     return max(pool, key=lambda s: float(s.get("popularity") or 0))
 
 
+def pick_ranked(sets: List[Dict[str, Any]], ranking: List[str], pieces: Optional[List[str]] = None,
+                fallback_popular: bool = True) -> Optional[Dict[str, Any]]:
+    """The set from the best-ranked creator (Settings → Sources) that has a
+    ticked piece; else, if allowed, the most popular set."""
+    def has(s):
+        return not pieces or any(s.get(p) or (p == "poster" and s.get("season_posters")) for p in pieces)
+    for name in ranking:
+        mine = [x for x in sets if (x.get("creator") or "").strip().lower() == name and has(x)]
+        if mine:
+            return max(mine, key=lambda x: float(x.get("popularity") or 0))
+    return pick_set(sets, "", pieces) if fallback_popular else None
+
+
+def _following_creator(server_id: str, library_id: str, media_type: str, tmdb_id) -> Optional[str]:
+    """The creator a title's poster (or any piece) follows now, or None."""
+    from . import custom_posters
+    gid, copies = _copies(server_id, library_id, media_type, tmdb_id, None)
+    if not copies:
+        return None
+    for r in list_for_item(gid, media_type, custom_posters._item_key(media_type, tmdb_id, None)):
+        if r.get("status") == "following":
+            return r.get("creator") or "a creator"
+    return None
+
+
 def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: List[Dict[str, Any]],
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
-                    progress=None, overlay_preset: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-    """Apply a creator's set (or the most popular set) to each title and follow
-    it. `titles` items: {tmdb_id, tvdb_id?, title?}. Never raises; one result per title."""
-    from . import mediux_client
+                    progress=None, overlay_preset: Optional[Dict[str, str]] = None,
+                    source: str = "creator", fallback_popular: bool = True,
+                    skip_following: bool = False) -> Dict[str, Any]:
+    """Apply a set to each title and follow it. `source`: "creator" (the named
+    creator's set, or the most popular with no name: the original behaviour),
+    "ranking" (the user's creator order, then the most popular if
+    `fallback_popular`), "popular". `skip_following` leaves titles that already
+    follow a set alone. `titles` items: {tmdb_id, tvdb_id?, title?}. Never
+    raises; one result per title."""
+    from . import mediux_client, mediux_ranking
     fetch = mediux_client.get_show_sets if media_type == "tv" else mediux_client.get_movie_sets
+    rk = mediux_ranking.ranking() if source == "ranking" else []
     results: List[Dict[str, Any]] = []
     for i, t in enumerate(titles):
         name = t.get("title") or str(t.get("tmdb_id") or "")
         tmdb = t.get("tmdb_id")
         r: Dict[str, Any] = {"title": name, "tmdb_id": tmdb}
         try:
+            following = (_following_creator(server_id, library_id, media_type, int(tmdb))
+                         if tmdb and skip_following and not t.get("set_id") else None)
             if not tmdb:
                 r.update(status="skipped", detail="No TMDb id")
+            elif following:
+                r.update(status="skipped", detail=f"Already following {following}")
             else:
                 # A boxset names the set for each title; otherwise pick one.
-                s = ({"set_id": t["set_id"], "creator": t.get("creator") or ""} if t.get("set_id")
-                     else pick_set(fetch(int(tmdb)) or [], creator, pieces))
+                if t.get("set_id"):
+                    s = {"set_id": t["set_id"], "creator": t.get("creator") or ""}
+                elif source == "ranking":
+                    s = pick_ranked(fetch(int(tmdb)) or [], rk, pieces, fallback_popular)
+                else:
+                    s = pick_set(fetch(int(tmdb)) or [], "" if source == "popular" else creator, pieces)
                 if not s:
-                    r.update(status="skipped", detail=f"No set by {creator}" if creator else "No MediUX sets")
+                    if source == "ranking":
+                        detail = "None of your creators has a set" if rk else "No MediUX sets"
+                    else:
+                        detail = f"No set by {creator}" if creator and source == "creator" else "No MediUX sets"
+                    r.update(status="skipped", detail=detail)
                 else:
                     out = import_set(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
                                      str(s.get("set_id")), pieces, with_overlays,

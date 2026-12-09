@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.20 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Batch Edit: Create posters / Import from MediUX**: a switch at the top of Batch Edit (movies and TV) picks one of the two. Create posters is the preset form as before. Import from MediUX replaces the "Apply MediUX sets instead" link under the Process button with its own panel: **Whose sets**, **Pieces**, **Options** and a full-width **Import** button with a progress bar. The choice is remembered in the browser.
+- **Your creator order**: the MediUX import can now pick, per title, the set from the best-ranked creator in Settings → Sources (Preferred MediUX creators) that has a ticked piece, falling back to the title's most popular set (or skipping it, if that box is off). One creator and most popular are still there.
+- **Skip titles that already follow a MediUX set** (on by default in the panel), so a whole library can be run again later to fill in only new titles.
+- Backend: `POST /api/mediux-follow/batch` takes `source` (`creator` default, `ranking`, `popular`), `fallback_popular` and `skip_following`. Without them it behaves as before (the boxset apply uses it unchanged).
+
 ## v1.9.19 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

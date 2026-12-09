@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Batch Edit: apply MediUX sets to the selected titles and follow them
-// (Simposter v2 Phase 5b). Runs on the server in the background.
+// Batch Edit's "Import from MediUX" mode: apply MediUX sets to the selected
+// titles and follow them (Simposter v2 Phase 5b; own mode since v1.9.20).
+// Runs on the server in the background.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useSettingsStore } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { getOverlayPreset, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
@@ -19,8 +21,15 @@ const emit = defineEmits<{ (e: 'done'): void }>()
 
 const apiBase = getApiBase()
 const PIECES: FollowPiece[] = ['poster', 'logo', 'backdrop', 'square_art', 'thumb']
-const open = ref(false)
+const settings = useSettingsStore()
+const ranking = computed(() => settings.mediux.value?.creatorRanking || [])
 const pieces = ref<Set<FollowPiece>>(new Set(['poster', 'logo', 'backdrop']))
+// Where each title's set comes from: your creator order (Settings → Sources),
+// one named creator, or the most popular set.
+const source = ref<'ranking' | 'creator' | 'popular'>(ranking.value.length ? 'ranking' : 'popular')
+watch(ranking, r => { if (!r.length && source.value === 'ranking') source.value = 'popular' })
+const fallbackPopular = ref(true)
+const skipFollowing = ref(true)
 const creator = ref('')
 const withOverlays = ref(false)
 // Where "with overlays" gets them: this library's auto-generate preset.
@@ -42,7 +51,8 @@ const summary = ref('')
 let timer: number | undefined
 
 const withId = computed(() => props.titles.filter(t => t.tmdb_id))
-const canRun = computed(() => !running.value && withId.value.length > 0 && pieces.value.size > 0 && !!props.libraryId)
+const canRun = computed(() => !running.value && withId.value.length > 0 && pieces.value.size > 0 && !!props.libraryId
+  && (source.value !== 'creator' || !!creator.value.trim()) && (source.value !== 'ranking' || ranking.value.length > 0))
 
 function togglePiece(p: FollowPiece) {
   const next = new Set(pieces.value)
@@ -83,7 +93,10 @@ async function run() {
       title: t.title || '',
     })),
     pieces: PIECES.filter(p => pieces.value.has(p)),
-    creator: creator.value.trim(),
+    creator: source.value === 'creator' ? creator.value.trim() : '',
+    source: source.value,
+    fallback_popular: fallbackPopular.value,
+    skip_following: skipFollowing.value,
     with_overlays: withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value,
     ...(withOverlays.value && chosenOverlay.value
       ? { overlay_template_id: chosenOverlay.value.template_id, overlay_preset_id: chosenOverlay.value.preset_id } : {}),
@@ -110,79 +123,116 @@ onBeforeUnmount(() => window.clearInterval(timer))
 </script>
 
 <template>
-  <section class="mba">
-    <button type="button" class="mba-toggle" :aria-expanded="open" @click="open = !open">
-      {{ open ? 'Hide' : 'Apply MediUX sets instead' }}
-    </button>
-    <div v-if="open" class="mba-body">
-      <p class="mba-note">
-        Sends a MediUX set to each selected title and follows it, so it updates when the creator changes it.
-        Leave the creator empty to use each title's most popular set.
-      </p>
-      <label class="mba-field">
-        <span>Creator</span>
-        <input v-model="creator" type="text" placeholder="Most popular set" :disabled="running" />
+  <section class="mba" aria-label="Import from MediUX">
+    <p class="mba-note">
+      Sends a MediUX set to each selected title and follows it, so it updates when the creator changes it.
+      Nothing is rendered: the creator's artwork goes as it is (overlays optional).
+    </p>
+
+    <fieldset class="mba-group" :disabled="running">
+      <legend>Whose sets</legend>
+      <label class="mba-radio">
+        <input v-model="source" type="radio" value="ranking" :disabled="!ranking.length" />
+        <span>
+          Your creator order
+          <span v-if="ranking.length" class="mba-sub">{{ ranking.map((c, i) => `${i + 1}. ${c}`).join('  ') }}</span>
+          <span v-else class="mba-sub">No creators ranked yet. Add them in <router-link to="/settings?tab=ratings">Settings → Sources</router-link>.</span>
+        </span>
       </label>
+      <label v-if="source === 'ranking'" class="mba-check mba-indent">
+        <input v-model="fallbackPopular" type="checkbox" />
+        If none of them has a set for a title, use its most popular set
+      </label>
+      <label class="mba-radio">
+        <input v-model="source" type="radio" value="creator" />
+        <span>One creator</span>
+      </label>
+      <input v-if="source === 'creator'" v-model="creator" type="text" class="mba-input mba-indent" placeholder="MediUX username" aria-label="Creator" />
+      <label class="mba-radio">
+        <input v-model="source" type="radio" value="popular" />
+        <span>Each title's most popular set</span>
+      </label>
+    </fieldset>
+
+    <fieldset class="mba-group" :disabled="running">
+      <legend>Pieces</legend>
       <div class="mba-pieces">
-        <label v-for="p in PIECES" :key="p">
-          <input type="checkbox" :checked="pieces.has(p)" :disabled="running" @change="togglePiece(p)" />
+        <label v-for="p in PIECES" :key="p" class="mba-check">
+          <input type="checkbox" :checked="pieces.has(p)" @change="togglePiece(p)" />
           {{ PIECE_LABELS[p] }}
         </label>
       </div>
+      <p class="mba-sub">A title gets the pieces its set has. {{ mediaType === 'tv' ? 'The poster brings the season posters too.' : '' }}</p>
+    </fieldset>
+
+    <fieldset class="mba-group" :disabled="running">
+      <legend>Options</legend>
+      <label class="mba-check">
+        <input v-model="skipFollowing" type="checkbox" />
+        Skip titles that already follow a MediUX set
+      </label>
       <div class="mba-overlays">
         <label class="mba-check">
-          <input v-model="withOverlays" type="checkbox" :disabled="running || !pieces.has('poster') || !chosenOverlay" />
-          Add overlays to the poster from
+          <input v-model="withOverlays" type="checkbox" :disabled="!pieces.has('poster') || !chosenOverlay" />
+          Draw overlays on the poster from
         </label>
-        <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="running || !pieces.has('poster')" />
+        <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="!pieces.has('poster')" />
       </div>
-      <p v-if="titles.length > withId.length" class="mba-note">
-        {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
-      </p>
-      <button type="button" class="mba-run" :disabled="!canRun" @click="run">
-        <template v-if="running">Applying {{ done }} of {{ total }}</template>
-        <template v-else>Apply to {{ withId.length }} title{{ withId.length === 1 ? '' : 's' }}</template>
-      </button>
-      <p v-if="error" class="mba-note mba-error">{{ error }}</p>
-      <p v-if="summary" class="mba-note">{{ summary }}</p>
-      <ul v-if="results.length" class="mba-results">
-        <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length }">
-          <strong>{{ r.title }}</strong>
-          <span v-if="r.sent?.length">{{ r.creator }}: {{ r.sent.map(p => PIECE_LABELS[p as FollowPiece]?.toLowerCase() || p).join(', ') }}</span>
-          <span v-if="r.detail">{{ r.detail }}</span>
-        </li>
-      </ul>
-    </div>
+    </fieldset>
+
+    <p v-if="!titles.length" class="mba-note">Select titles below (Select all for the whole library).</p>
+    <p v-else-if="titles.length > withId.length" class="mba-note">
+      {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
+    </p>
+    <button type="button" class="mba-run" :disabled="!canRun" @click="run">
+      <template v-if="running">Importing {{ done }} of {{ total }}…</template>
+      <template v-else>Import for {{ withId.length }} title{{ withId.length === 1 ? '' : 's' }}</template>
+    </button>
+    <div v-if="running" class="mba-bar"><span :style="{ width: total ? `${Math.round(100 * done / total)}%` : '0%' }" /></div>
+    <p v-if="error" class="mba-note mba-error">{{ error }}</p>
+    <p v-if="summary" class="mba-note">{{ summary }}</p>
+    <ul v-if="results.length" class="mba-results">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length }">
+        <strong>{{ r.title }}</strong>
+        <span v-if="r.sent?.length">{{ r.creator }}: {{ r.sent.map(p => PIECE_LABELS[p as FollowPiece]?.toLowerCase() || p).join(', ') }}</span>
+        <span v-if="r.detail">{{ r.detail }}</span>
+      </li>
+    </ul>
   </section>
 </template>
 
 <style scoped>
-.mba { margin-top: 12px; }
-.mba-toggle {
-  background: none; border: 0; padding: 0; color: var(--text-secondary, #aab); cursor: pointer;
-  text-decoration: underline; text-underline-offset: 3px; font: inherit;
-}
-.mba-toggle:hover { color: var(--text-primary); }
-.mba-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.mba-note { margin: 0; color: var(--text-secondary, #aab); font-size: var(--fs-body); line-height: 1.5; }
+.mba { display: flex; flex-direction: column; gap: 14px; }
+.mba-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
 .mba-error { color: #ff6b6b; }
-.mba-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-body); }
-.mba-field input {
-  height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font: inherit;
+.mba-group {
+  margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
 }
-.mba-pieces { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-body); }
-.mba-check { font-size: var(--fs-body); display: flex; align-items: center; gap: 6px; }
-.mba-check input { width: auto; margin: 0; }
+.mba-group legend { padding: 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--text-primary); }
+.mba-radio { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); cursor: pointer; }
+.mba-radio input, .mba-check input { width: auto; margin: 3px 0 0; accent-color: var(--accent); }
+.mba-radio > span { display: flex; flex-direction: column; gap: 2px; }
+.mba-sub { color: var(--text-secondary); font-size: var(--fs-small); white-space: pre-wrap; }
+.mba-sub a { color: var(--accent); }
+.mba-indent { margin-left: 24px; }
+.mba-check { font-size: var(--fs-body); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.mba-check input { margin: 0; }
+.mba-input {
+  height: 34px; max-width: 320px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-soft); color: var(--text-primary); font: inherit;
+}
+.mba-pieces { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .mba-overlays { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mba-run {
-  align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2); background: transparent; color: var(--text-primary);
-  font: inherit; cursor: pointer;
+  align-self: stretch; height: 42px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-contrast); font: inherit; font-weight: 600; cursor: pointer;
 }
-.mba-run:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.4); }
+.mba-run:hover:not(:disabled) { filter: brightness(1.08); }
 .mba-run:disabled { opacity: 0.5; cursor: not-allowed; }
-.mba-results { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; font-size: var(--fs-small); }
-.mba-results li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.mba-results .mba-miss span { color: var(--text-secondary, #aab); }
+.mba-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); overflow: hidden; }
+.mba-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
+.mba-results { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: var(--fs-small); }
+.mba-results li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--border); }
+.mba-results .mba-miss span { color: var(--text-secondary); }
 </style>
