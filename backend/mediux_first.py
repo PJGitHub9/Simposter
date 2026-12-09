@@ -53,6 +53,44 @@ _timers_lock = threading.Lock()
 _run_lock = threading.Lock()
 _RETRY_SECONDS = 15 * 60
 current_title = ""  # the title being worked on (the activity tray shows it)
+# Set while the editor sets the mode (v1.9.35): the title waits for Apply
+# instead of starting on its own.
+_defer = threading.local()
+
+_PENDING = ("CREATE TABLE IF NOT EXISTS mediux_first_pending (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+            "item_key TEXT NOT NULL, since TEXT, PRIMARY KEY (group_id, media_type, item_key))")
+
+
+def deferring():
+    """Context: mode changes inside wait for the editor's Apply."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def cm():
+        _defer.on = True
+        try:
+            yield
+        finally:
+            _defer.on = False
+    return cm()
+
+
+def _set_pending(group_id: str, media_type: str, item_key: str, on: bool) -> None:
+    with db.get_db() as conn:
+        conn.execute(_PENDING)
+        if on:
+            conn.execute("INSERT OR REPLACE INTO mediux_first_pending VALUES (?,?,?,CURRENT_TIMESTAMP)",
+                         (group_id, media_type, item_key))
+        else:
+            conn.execute("DELETE FROM mediux_first_pending WHERE group_id=? AND media_type=? AND item_key=?",
+                         (group_id, media_type, item_key))
+
+
+def is_pending(group_id: str, media_type: str, item_key: str) -> bool:
+    with db.get_db() as conn:
+        conn.execute(_PENDING)
+        return conn.execute("SELECT 1 FROM mediux_first_pending WHERE group_id=? AND media_type=? AND item_key=?",
+                            (group_id, media_type, item_key)).fetchone() is not None
 
 # Notification: what was sent, gathered over a quiet minute so a scan that
 # touches several titles makes one message.
@@ -209,6 +247,12 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
                              f"AND media_type=? AND item_key=? AND status='dropped' AND status_reason IN ({marks})",
                              (group_id, media_type, ikey) + _USER_REASONS)
             mf.schedule_check()
+            if getattr(_defer, "on", False):
+                # Set in the editor: nothing is sent until Apply MediUX first now.
+                _set_pending(group_id, media_type, ikey, True)
+                logger.info("[MEDIUX_FIRST] %s %s: waiting for Apply in the editor", group_id, ikey)
+                return
+            _set_pending(group_id, media_type, ikey, False)
             if tmdb_id:
                 queue(group_id, media_type, tmdb_id, tvdb_id, delay=2.0, ask_mediux=True)
             else:
@@ -216,6 +260,7 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
                             group_id, id_type, item_id)
             return
         # Leaving the mode: what it sent stops being followed, so the new mode applies.
+        _set_pending(group_id, media_type, ikey, False)
         sources = _pieces(group_id, media_type, ikey)
         if not sources:
             return
@@ -237,7 +282,7 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
 # --- Running --------------------------------------------------------------------
 
 def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: float = 60.0,
-          ask_mediux: bool = False, retry: bool = False, resend: bool = False) -> None:
+          ask_mediux: bool = False, retry: bool = False, resend: bool = False, applied: bool = False) -> None:
     """refresh() in the background after `delay` seconds; calls for the same
     title while one waits are merged. `retry`: once more 15 minutes later (a
     server can take a while to show a new season)."""
@@ -250,7 +295,8 @@ def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: flo
             with _timers_lock:
                 _timers.pop(k, None)
             with _run_lock:
-                refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux, resend=resend)
+                refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux, resend=resend,
+                        applied=applied)
             if retry:
                 queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False)
 
@@ -401,13 +447,13 @@ def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict
 
 
 def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False,
-            resend: bool = False) -> Dict[str, Any]:
+            resend: bool = False, applied: bool = False) -> Dict[str, Any]:
     """Fill and upgrade one MediUX first title. Never raises.
     Returns {sent: [...], template: [...], errors: [...], skipped: reason}."""
     global current_title
     out: Dict[str, Any] = {"sent": [], "template": [], "errors": [], "skipped": ""}
     try:
-        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend)
+        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend, applied)
     except Exception as e:
         logger.warning("[MEDIUX_FIRST] %s tmdb %s failed: %s", media_type, tmdb_id, e)
         out["errors"].append(str(e))
@@ -416,7 +462,8 @@ def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_medi
     return out
 
 
-def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bool = False) -> None:
+def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bool = False,
+             applied: bool = False) -> None:
     from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, overlay_only
     is_tv = media_type == "tv"
     if is_tv and not tvdb_id:
@@ -425,6 +472,12 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     if mode not in MODES:
         out["skipped"] = "not MediUX first"
         return
+    pkey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+    if pkey and is_pending(group_id, media_type, pkey):
+        if not applied:
+            out["skipped"] = "waiting for Apply"
+            return
+        _set_pending(group_id, media_type, pkey, False)
     member = mf._member_for_group(group_id, media_type, tmdb_id)
     if not member:
         out["skipped"] = "not in the library"
@@ -615,8 +668,10 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
         gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
         ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
         out["kept_by_hand"] = bool(ikey) and _pieces(gid, media_type, ikey).get(idx) == MANUAL
+        out["pending"] = bool(ikey) and is_pending(gid, media_type, ikey)
     except Exception:
         out["kept_by_hand"] = False
+        out["pending"] = False
     ov = None
     if mode == "mediux_overlay" and ikey:
         show_key = rating_key
@@ -660,7 +715,7 @@ def apply_now(server_id: str, library_id: Optional[str], media_type: str, tmdb_i
     gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
     if mode_of(gid, media_type, tmdb_id, tvdb_id) not in MODES:
         return False
-    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=True, resend=resend)
+    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=True, resend=resend, applied=True)
     return True
 
 
@@ -674,5 +729,6 @@ def choose_overlay_preset(server_id: str, library_id: Optional[str], media_type:
     if not ikey or mode_of(gid, media_type, tmdb_id, tvdb_id) != "mediux_overlay":
         return False
     set_overlay_preset(gid, media_type, ikey, template_id, preset_id)
-    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=False, resend=True)
+    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=False, resend=True,
+          applied=not is_pending(gid, media_type, ikey))
     return True

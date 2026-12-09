@@ -94,6 +94,7 @@ export async function setPosterModes(
   mediaType: 'movie' | 'tv',
   items: ModeItem[],
   mode: PosterMode | null,
+  waitForApply = false,
 ): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/poster-modes/set`, {
     method: 'POST',
@@ -103,6 +104,7 @@ export async function setPosterModes(
       media_type: mediaType,
       items: items.map(i => ({ tmdb_id: i.tmdb_id ?? undefined, tvdb_id: i.tvdb_id ?? undefined })),
       mode,
+      wait_for_apply: waitForApply,
     }),
   })
   if (!res.ok) throw new Error(await res.text())

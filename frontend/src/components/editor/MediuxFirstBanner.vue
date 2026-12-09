@@ -6,7 +6,7 @@ import { computed } from 'vue'
 const props = defineProps<{
   info: {
     status: string; creator?: string; rank?: number; set_title?: string; reason?: string
-    preset_name?: string; overlays?: boolean; kept_by_hand?: boolean
+    preset_name?: string; overlays?: boolean; kept_by_hand?: boolean; pending?: boolean
     overlay_preset?: { template_id: string; preset_id: string; preset_name: string; source: string; source_text?: string } | null
   } | null
   own: boolean
@@ -16,8 +16,12 @@ const props = defineProps<{
   withOverlays?: boolean
   editorPreset?: { template_id: string; preset_id: string } | null
   choosing?: boolean
+  applying?: boolean
 }>()
-const emit = defineEmits<{ (e: 'own', own: boolean): void; (e: 'use-overlays'): void }>()
+const emit = defineEmits<{ (e: 'own', own: boolean): void; (e: 'use-overlays'): void; (e: 'apply'): void }>()
+// Set in the editor, not applied yet. With a MediUX poster showing, the Send
+// button is already "Apply MediUX first now"; otherwise the note offers it.
+const offerApply = computed(() => !props.own && !!props.info?.pending && props.info?.status !== 'mediux')
 
 const ov = computed(() => props.info?.overlay_preset || null)
 // Offer the editor's preset when it isn't the one already used.
@@ -38,7 +42,7 @@ const text = computed(() => {
   if (i.status === 'mediux') {
     const from = `${i.creator}${i.rank ? ` (#${i.rank} in your ranking)` : ''}`
     const set = i.set_title ? `, from the set "${i.set_title}"` : ''
-    let t = `MediUX first sends ${piece.value} from ${from}${set}`
+    let t = `${i.pending ? 'Not sent yet. ' : ''}MediUX first sends ${piece.value} from ${from}${set}`
     if (props.withOverlays) {
       t += ov.value
         ? `, with the overlays of the ${ov.value.preset_name} preset (${ov.value.source_text || ov.value.source}).`
@@ -47,13 +51,14 @@ const text = computed(() => {
       t += '.'
     }
     if (i.kept_by_hand) t += ' You sent this one by hand, so it is left as it is until you set the mode again.'
+    if (i.pending) t += ' Click Apply MediUX first now to send it.'
     return t
   }
   if (i.status === 'template') {
     if (!i.preset_name) {
       return `None of your ranked creators has ${piece.value} yet, and this library has no auto-generate preset, so MediUX first sends nothing for it. Below is your own render.`
     }
-    return `None of your ranked creators has ${piece.value} yet, so MediUX first makes it with the ${i.preset_name} preset until one does. Below is your own render with the editor's settings.`
+    return `${i.pending ? 'Not applied yet. ' : ''}None of your ranked creators has ${piece.value} yet, so MediUX first makes it with the ${i.preset_name} preset until one does. Below is your own render with the editor's settings.`
   }
   if (i.status === 'unavailable') return "MediUX can't be read right now, so MediUX first is waiting. Below is your own render."
   return `${i.reason || 'Could not look up MediUX.'} Below is your own render.`
@@ -68,6 +73,9 @@ const canSwitch = computed(() => props.own || props.info?.status === 'mediux')
       title="Draw the overlays saved in the editor's selected preset on this title's MediUX posters, and send them again"
       @click="emit('use-overlays')">
       {{ choosing ? 'Saving...' : `Use ${editorPreset?.preset_id} overlays` }}
+    </button>
+    <button v-if="offerApply" type="button" class="banner-btn" :disabled="applying" @click="emit('apply')">
+      {{ applying ? 'Starting...' : 'Apply MediUX first now' }}
     </button>
     <button v-if="canSwitch" type="button" class="banner-btn" @click="emit('own', !own)">
       {{ own ? 'Show what MediUX first sends' : 'Preview my own render' }}

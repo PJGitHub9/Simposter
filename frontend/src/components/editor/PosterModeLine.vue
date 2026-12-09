@@ -119,7 +119,7 @@ watch(() => props.movie.key, () => {
 <template>
   <div v-if="applicable && hasIds" class="poster-mode-line" :class="'pm-' + mode">
     <span class="pm-label">Poster mode: <strong>{{ modeLabel(mode) }}</strong> ({{ sourceText }})</span>
-    <PosterModeMenu :group-id="groupId" :media-type="mediaType" :items="modeItems" :disabled="!groupLoaded" @changed="onChanged" />
+    <PosterModeMenu wait-for-apply :group-id="groupId" :media-type="mediaType" :items="modeItems" :disabled="!groupLoaded" @changed="onChanged" />
     <template v-if="mode === 'overlay_only'">
       <p v-if="ooText" class="pm-note">{{ ooText }}</p>
       <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
@@ -127,7 +127,7 @@ watch(() => props.movie.key, () => {
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this title alone; sending will still replace its poster.</p>
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
       Posters come from your highest-ranked MediUX creator, else the library's auto-generate preset, and upgrade when a better creator posts.
-      The preview shows what it sends.
+      The preview shows what it sends; nothing is sent until you click Apply.
     </p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}

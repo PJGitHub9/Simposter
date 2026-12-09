@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.35 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
+
+### Changes
+- **MediUX first set in the editor waits for Apply**: picking the mode in the editor's Poster mode menu used to start a run two seconds later, so the poster went out before you could look at the preview. The editor now sends `wait_for_apply` (`/api/poster-modes/set`); the title is marked in `mediux_first_pending` and every run skips it ("waiting for Apply") until **Apply MediUX first now** (`/api/mediux-first/apply`, now an applied run). The note says "Not sent yet" and offers Apply also when no MediUX poster is shown. Batch Edit and group rules start at once, as before. Leaving the mode clears the wait.
+- "Use (preset) overlays" on a title that is still waiting only saves the choice; Apply sends it.
+
 ## v1.9.34 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.

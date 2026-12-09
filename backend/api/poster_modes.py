@@ -17,6 +17,8 @@ class PosterModeSetRequest(BaseModel):
     media_type: str = "movie"
     items: List[Dict[str, Any]] = Field(default_factory=list)  # [{tmdb_id?, tvdb_id?}]
     mode: Optional[str] = None  # None clears the manual mode
+    # The editor: a MediUX first title waits for "Apply MediUX first now" (v1.9.35).
+    wait_for_apply: bool = False
 
 
 class PosterModeReevaluateRequest(BaseModel):
@@ -53,7 +55,12 @@ def api_set_poster_modes(req: PosterModeSetRequest):
     if len(req.items) > MAX_SET_ITEMS:
         raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
     try:
-        updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
+        if req.wait_for_apply:
+            from .. import mediux_first
+            with mediux_first.deferring():
+                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
+        else:
+            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     logger.info("[MODE] %s: %d title(s) set to %s by hand", req.group_id, updated, req.mode or "rule/default")

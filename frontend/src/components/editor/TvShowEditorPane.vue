@@ -2652,7 +2652,7 @@ function onSendModalConfirm(serverIds: string[]) {
 const posterMode = ref('full')
 type MediuxFirstInfo = {
   status: string; creator?: string; rank?: number; set_title?: string; image_data?: string; reason?: string
-  preset_name?: string; overlays?: boolean; kept_by_hand?: boolean
+  preset_name?: string; overlays?: boolean; kept_by_hand?: boolean; pending?: boolean
   overlay_preset?: { template_id: string; preset_id: string; preset_name: string; source: string; source_text?: string } | null
 }
 const overlayOnly = computed(() => posterMode.value === 'overlay_only' && !isApiMode.value)
@@ -2857,7 +2857,7 @@ async function mxUseEditorOverlays() {
       body: JSON.stringify({ ...mxTitleBody(), template_id: selectedTemplate.value, preset_id: selectedPreset.value }),
     })
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not save the overlays')
-    success(`MediUX first now draws the ${selectedPreset.value} overlays, sending again`)
+    success(`MediUX first now draws the ${selectedPreset.value} overlays`)
     mxInfo.value = null
     render.lastPreview.value = ''
     doPreview()
@@ -2880,6 +2880,7 @@ async function mxApply() {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mxTitleBody()),
     })
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not start MediUX first')
+    if (mxInfo.value) mxInfo.value = { ...mxInfo.value, pending: false }
     success('MediUX first is updating this show now')
     setTimeout(() => { refreshCurrentPoster(); followRefresh.value += 1 }, 8000)
   } catch (err: unknown) {
@@ -4628,8 +4629,8 @@ watch(tmdbId, () => {
             @send="onSendModalConfirm"
           />
           <MediuxFirstBanner v-if="mediuxFirst" :info="mxInfoKey === mxPieceKey ? mxInfo : null" :own="mxOwn" :busy="mxBusy" :with-overlays="posterMode === 'mediux_overlay'"
-            :editor-preset="selectedPreset ? { template_id: selectedTemplate, preset_id: selectedPreset } : null" :choosing="mxChoosing"
-            @use-overlays="mxUseEditorOverlays" :season="mxPieceName" @own="mxUseOwn" />
+            :editor-preset="selectedPreset ? { template_id: selectedTemplate, preset_id: selectedPreset } : null" :choosing="mxChoosing" :applying="mxApplying"
+            @use-overlays="mxUseEditorOverlays" @apply="mxApply" :season="mxPieceName" @own="mxUseOwn" />
           <div v-if="overlayOnly && lastPreview && (overlayOnlyHasOverlays || overlayOnlyOverlaidBase)" class="overlay-only-banner" :class="{ warn: overlayOnlyOverlaidBase }">
             <span v-if="overlayOnlyOverlaidBase">
               The poster on this server already has Simposter's overlays and there's no clean copy to draw on, so they show twice here.

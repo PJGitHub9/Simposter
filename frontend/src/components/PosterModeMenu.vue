@@ -7,6 +7,8 @@ const props = defineProps<{
   mediaType: 'movie' | 'tv'
   items: ModeItem[]
   disabled?: boolean
+  // The editor: MediUX first waits for its Apply button instead of starting at once.
+  waitForApply?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -25,7 +27,7 @@ async function apply() {
   busy.value = true
   message.value = ''
   try {
-    const updated = await setPosterModes(props.groupId, props.mediaType, props.items, mode)
+    const updated = await setPosterModes(props.groupId, props.mediaType, props.items, mode, !!props.waitForApply)
     message.value = updated ? `${updated} title${updated === 1 ? '' : 's'} updated` : 'Nothing to change'
     emit('changed', mode, updated)
   } catch {
