@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.25',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Followed title cards reach new episodes sooner: when a library scan, a Sonarr import or a Tautulli "added" notification brings a new episode, its card from the followed set is sent right away instead of at the next nightly check.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.24',
     date: '2026-12-09',
     sections: [

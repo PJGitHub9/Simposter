@@ -165,7 +165,7 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
 
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, set_entry: Optional[Dict[str, Any]] = None,
-                 progress=None) -> Dict[str, Any]:
+                 progress=None, log_empty: bool = True) -> Dict[str, Any]:
     """Send a show set's title cards to every copy of the show that can take
     them (only the (season, episode) pairs in `only`, when given) and follow
     each card sent. Returns {sent, missing, total, errors}. Never raises."""
@@ -228,8 +228,10 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         done += 1
         if progress:
             progress(done, len(cards))
-    logger.info("[TITLE_CARDS] %s: sent %d of %d title cards from %s's set %s (%d not on your servers, %d error(s))",
-                title or item_key, out["sent"], out["total"], creator or "?", set_id, out["missing"], len(out["errors"]))
+    if out["sent"] or log_empty:
+        logger.info("[TITLE_CARDS] %s: sent %d of %d title cards from %s's set %s (%d not on your servers, %d error(s))",
+                    title or item_key, out["sent"], out["total"], creator or "?", set_id, out["missing"],
+                    len(out["errors"]))
     if out["sent"]:
         mf.schedule_check()
     return out
@@ -268,3 +270,161 @@ def start_import(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
 
     threading.Thread(target=run, daemon=True, name="title-cards-import").start()
     return True
+
+
+# --- New episodes (after a scan, a Sonarr import or a Tautulli "added") ---------
+#
+# A followed set's cards for episodes the servers didn't have yet are sent as
+# soon as the episodes arrive, instead of waiting for the next follow check.
+# Only shows with followed title cards are looked at, and only cards nobody
+# has sent (or dropped) yet; a show with nothing pending costs one database
+# read and no server or MediUX request.
+
+_NEW_EP_RETRY_SECONDS = 15 * 60
+_timers: Dict[str, threading.Timer] = {}
+_timers_lock = threading.Lock()
+_run_lock = threading.Lock()  # one new-episode run at a time (no double sends)
+
+
+def _pending_cards(tmdb_ids: Optional[Set[int]], ask_mediux: bool) -> List[Dict[str, Any]]:
+    """[{group_id, tmdb_id, set_id, set, pairs}] for followed title-card sets
+    that have cards not yet sent. `ask_mediux` False reads the local set
+    cache only (however old); True may ask MediUX once per show (24 h cache)."""
+    from . import database as db, mediux_client, mediux_follow as mf
+    mf.ensure_tables()
+    with db.get_db() as conn:
+        rows = conn.execute(
+            "SELECT group_id, item_key, set_id, season_index, status FROM mediux_follows "
+            "WHERE media_type='tv' AND piece=?", (TITLE_CARD,)).fetchall()
+    have: Dict[Tuple[str, str], Set[int]] = {}
+    sets_followed: Dict[Tuple[str, str], Set[str]] = {}
+    for r in rows:
+        k = (r["group_id"], r["item_key"])
+        have.setdefault(k, set()).add(int(r["season_index"]))
+        if r["status"] == "following" and r["set_id"]:
+            sets_followed.setdefault(k, set()).add(str(r["set_id"]))
+    out: List[Dict[str, Any]] = []
+    for (gid, item_key), set_ids in sets_followed.items():
+        if not item_key.startswith("tmdb:"):
+            continue
+        tmdb_id = int(item_key.split(":", 1)[1])
+        if tmdb_ids is not None and tmdb_id not in tmdb_ids:
+            continue
+        sets = mediux_client.get_show_sets(tmdb_id) if ask_mediux else mediux_client.cached_show_sets(tmdb_id)
+        by_id = {str(x.get("set_id")): x for x in sets or []}
+        for set_id in set_ids:
+            s = by_id.get(set_id)
+            if not s:
+                continue
+            pairs = {(int(n), int(e)) for n, eps in (s.get("title_cards") or {}).items() for e in (eps or {})
+                     if follow_index(n, e) not in have[(gid, item_key)]}
+            if pairs:
+                out.append({"group_id": gid, "tmdb_id": tmdb_id, "set_id": set_id, "set": s, "pairs": pairs})
+    return out
+
+
+def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) -> Dict[str, Any]:
+    """Send followed sets' cards for episodes that are on the servers now and
+    weren't before. Returns {sent, missing, shows, errors}. Never raises."""
+    from . import mediux_follow as mf
+    total: Dict[str, Any] = {"sent": 0, "missing": 0, "shows": 0, "errors": []}
+    try:
+        pending = _pending_cards(tmdb_ids, ask_mediux)
+    except Exception as e:
+        logger.warning("[TITLE_CARDS] New-episode check failed: %s", e)
+        total["errors"].append(str(e))
+        return total
+    for p in pending:
+        try:
+            member = mf._member_for_group(p["group_id"], "tv", p["tmdb_id"])
+            if not member:
+                continue
+            res = import_cards(member[0], member[1], p["tmdb_id"], None, p["set_id"], only=p["pairs"],
+                               set_entry=p["set"], log_empty=False)
+        except Exception as e:
+            total["errors"].append(f"tmdb {p['tmdb_id']}: {e}")
+            continue
+        total["shows"] += 1
+        total["sent"] += res["sent"]
+        total["missing"] += res["missing"]
+        total["errors"].extend(res["errors"][:3])
+    if total["errors"]:
+        logger.info("[TITLE_CARDS] New-episode check: %d error(s), first: %s", len(total["errors"]),
+                    total["errors"][0])
+    return total
+
+
+def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, retry: bool = False) -> None:
+    """Run send_new_episodes in the background after `delay` seconds. Calls for
+    the same show (or for every show) while one is waiting are merged, so a
+    season pack's dozen Sonarr imports make one check. `retry` runs it once
+    more 15 minutes later when cards are still waiting for their episode (the
+    server can take a while to pick a new file up)."""
+    keys = ["*"] if tmdb_ids is None else [str(int(t)) for t in tmdb_ids]
+    with _timers_lock:
+        keys = [k for k in keys if k not in _timers]
+        if not keys:
+            return
+        ids = None if keys == ["*"] else {int(k) for k in keys}
+
+        def run():
+            with _timers_lock:
+                for k in keys:
+                    _timers.pop(k, None)
+            with _run_lock:
+                res = send_new_episodes(ids, ask_mediux=ids is not None)
+            if retry and res["missing"]:
+                queue_new_episodes(ids, delay=_NEW_EP_RETRY_SECONDS, retry=False)
+
+        t = threading.Timer(delay, run)
+        t.daemon = True
+        for k in keys:
+            _timers[k] = t
+    t.start()
+
+
+def tmdb_ids_for_show(tvdb_id=None, rating_key=None, server_id: Optional[str] = None) -> Set[int]:
+    """TMDB ids of a show in the cache, by TVDB id or by its key on a server."""
+    from . import database as db
+    out: Set[int] = set()
+    try:
+        with db.get_db() as conn:
+            if tvdb_id:
+                out |= {int(r[0]) for r in conn.execute(
+                    "SELECT DISTINCT tmdb_id FROM tv_cache WHERE tvdb_id=? AND tmdb_id IS NOT NULL", (int(tvdb_id),))}
+            if not out and rating_key:
+                sql = "SELECT DISTINCT tmdb_id FROM tv_cache WHERE rating_key=? AND tmdb_id IS NOT NULL"
+                args: list = [str(rating_key)]
+                if server_id:
+                    sql += " AND COALESCE(server_id, 'plex-1')=?"
+                    args.append(server_id)
+                out |= {int(r[0]) for r in conn.execute(sql, args)}
+    except Exception:
+        pass
+    return out
+
+
+def has_followed_cards() -> bool:
+    from . import database as db, mediux_follow as mf
+    try:
+        mf.ensure_tables()
+        with db.get_db() as conn:
+            return conn.execute("SELECT 1 FROM mediux_follows WHERE media_type='tv' AND piece=? "
+                                "AND status='following' LIMIT 1", (TITLE_CARD,)).fetchone() is not None
+    except Exception:
+        return False
+
+
+def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str] = None) -> None:
+    """A webhook said a show got new episodes. Cheap when nothing follows."""
+    if not has_followed_cards():
+        return
+    ids = tmdb_ids_for_show(tvdb_id, rating_key, server_id)
+    if ids:
+        queue_new_episodes(ids, delay=120.0, retry=True)
+
+
+def after_scan() -> None:
+    """End of a library scan: send cards for episodes the scan may have found."""
+    if has_followed_cards():
+        queue_new_episodes(None, delay=5.0)

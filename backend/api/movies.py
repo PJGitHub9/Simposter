@@ -2333,6 +2333,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         _log_changed_in_plex(changed_in_plex)
         logger.info(f"[SCAN] Completed full library sync")
         poster_drift.flush_notifications()
+        from .. import title_cards
+        title_cards.after_scan()
         scan_progress.finish_scan("done")
         return result
     except HTTPException as e:

@@ -720,8 +720,10 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
                 coll_label = f"Scanning {server_label}: {display_name} (collections)"
                 results.append(_scan_one_collection_library(client, server_id, library_id, display_name,
                                                             progress=scan_progress.phase(est_colls, coll_label)))
-            from .. import poster_drift
+            from .. import poster_drift, title_cards
             poster_drift.flush_notifications()
+            if media_type == "tv":
+                title_cards.after_scan()
             scan_progress.finish_scan("done")
         except Exception as e:
             scan_progress.finish_scan("error", str(e))
@@ -872,6 +874,9 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
         # match is found, the other media_type has nothing left to check.
         break
 
+    if any(e.get("media_type") == "tv" for e in scanned):
+        from .. import title_cards
+        title_cards.after_scan()
     return {"scanned": scanned, "errors": errors}
 
 

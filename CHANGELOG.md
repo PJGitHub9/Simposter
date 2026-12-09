@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.25 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/title-cards.md`.
+
+### Improvements
+- **Title cards for new episodes**: a followed title-card set's cards for episodes the servers didn't have are sent when the episodes arrive, not only at the follow check. `title_cards.after_scan()` runs at the end of a TV library scan (Plex scan with its linked libraries, a Jellyfin/Emby scan, the linked-libraries scan); `title_cards.on_new_show_episodes()` runs on a Sonarr import (not Grab) and a Tautulli episode "added", 2 minutes later, with one retry 15 minutes after that when cards are still waiting for their episode. Calls for the same show are merged; one run at a time.
+- Only cards nobody has sent or dropped are looked at (a card changed by hand, or Stop following title cards, is left alone). After a scan the set list comes from the local MediUX cache, however old, so a scan makes no MediUX requests; a webhook may ask MediUX once per show (the usual 24 hour cache). A show with nothing pending costs one database read; one with pending cards lists its episodes once per server.
+
 ## v1.9.24 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/title-cards.md`.

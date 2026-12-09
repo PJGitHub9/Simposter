@@ -2248,6 +2248,14 @@ def sonarr_webhook(
                 "message": "Test mode - no poster generated"
             }
 
+        # Followed MediUX title cards for the new episodes (v1.9.25)
+        try:
+            from .. import title_cards
+            if event_type != "grab":
+                title_cards.on_new_show_episodes(tvdb_id=tvdb_id)
+        except Exception as e:
+            logger.debug("[SONARR_WEBHOOK] Title card check not queued: %s", e)
+
         # Cooldown check - prevent duplicate poster generation when multiple
         # episodes for the same season arrive in quick succession
         seasons_key = ",".join(str(s) for s in sorted(affected_seasons)) if affected_seasons else "all"
@@ -2412,6 +2420,15 @@ def tautulli_webhook(
 
         # Skip episode events for "added" category to avoid duplicate processing
         # (Tautulli sends an event for each episode, but we only want to process once per show/season)
+        if media_type == "episode" and event_category == "added" and not test:
+            # Followed MediUX title cards for the new episode (v1.9.25)
+            try:
+                from .. import title_cards
+                title_cards.on_new_show_episodes(tvdb_id=payload.get("grandparent_tvdb_id"),
+                                                 rating_key=payload.get("grandparent_rating_key"),
+                                                 server_id="plex-1")
+            except Exception as e:
+                logger.debug("[TAUTULLI_WEBHOOK] Title card check not queued: %s", e)
         if media_type == "episode" and event_category == "added":
             logger.info(f"[TAUTULLI_WEBHOOK] Skipping episode '{title}' for 'added' event - only process show-level events to avoid duplicates")
             return {"status": "ignored", "reason": "Episode events for 'added' category are skipped to avoid duplicates. Configure Tautulli to send show-level events instead."}

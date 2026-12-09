@@ -333,14 +333,14 @@ def _entries_have_ids(sets: List[Dict[str, Any]]) -> bool:
     return True
 
 
-def _read_cache(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]:
+def _read_cache(media_type: str, tmdb_id: int, any_age: bool = False) -> Optional[List[Dict[str, Any]]]:
     try:
         with db.get_db() as conn:
             conn.execute("CREATE TABLE IF NOT EXISTS mediux_sets (media_type TEXT, tmdb_id INTEGER, "
                          "sets_json TEXT, fetched_at REAL, PRIMARY KEY(media_type, tmdb_id))")
             row = conn.execute("SELECT sets_json, fetched_at FROM mediux_sets WHERE media_type=? AND tmdb_id=?",
                                (media_type, tmdb_id)).fetchone()
-        if row and time.time() - float(row[1]) < CACHE_SECONDS:
+        if row and (any_age or time.time() - float(row[1]) < CACHE_SECONDS):
             sets = json.loads(row[0])
             if sets and any("logo" not in x for x in sets):
                 return None  # cached before logos/square art/thumbs were kept
@@ -489,6 +489,15 @@ def get_movie_sets(tmdb_id: int) -> List[Dict[str, Any]]:
 
 def get_show_sets(tmdb_id: int) -> List[Dict[str, Any]]:
     return _get_sets("show", tmdb_id)
+
+
+def cached_show_sets(tmdb_id: int) -> Optional[List[Dict[str, Any]]]:
+    """A show's sets from the local cache, however old, without asking
+    MediUX (None when not cached). For checks that run after every scan."""
+    try:
+        return _read_cache("show", int(tmdb_id), any_age=True)
+    except (TypeError, ValueError):
+        return None
 
 
 def check_connection() -> Tuple[bool, str]:
