@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.9.32 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/activity-tray.md`.
+
+### New
+- **Activity tray**: a pill at the bottom right of every page while background work runs, with a progress ring, the job's name and percent, and a count of other jobs. Click it for the list (progress bar, current item, how it ended, close button). Finished jobs stay 30 s.
+  - `GET /api/activity` (`backend/api/activity.py`) reads the existing status stores: Batch Edit, MediUX set/batch imports (`_batch_state`, now with a label), title card imports (label "Title cards: Show"), Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the MediUX follow check (`mediux_follow.check_running`) and MediUX first (`mediux_first.current_title`). Nothing is started or stopped by it.
+  - `frontend/src/stores/activity.ts` polls it (1.5 s while something runs, 10 s idle, 30 s with the tab hidden) and watches the app's own requests: starting a job polls fast at once, and imports that finish inside one request (a single MediUX set, boxset collection posters, Kometa YML overlays import) show as a job until the request returns.
+  - The Batch Edit job is hidden while the existing top-right Batch Edit box is showing.
+
+### Improvements
+- **Discord notifications look nicer**: a single title now has the source on the author line, "Title (Year)" as the heading, a sentence saying what happened ("Poster sent to Plex, Jellyfin"), Library/Preset/Asset fields and the poster as the large image. Colours follow the source (manual purple, webhook blue, batch gold, others teal) and switch to orange/red on failures. Every message posts as "Simposter" with "Simposter vX.Y.Z" in the footer. Summaries (MediUX first, MediUX following, Changed outside Simposter) list titles as bullets. Apprise text messages are unchanged apart from dashes. Batch progress edits (PATCH) keep their layout.
+- Em dashes removed from notification text (Media Mirror, Overlay Refresh, auto-generate summary, Apprise titles, the Apprise test error).
+
 ## v1.9.31 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.

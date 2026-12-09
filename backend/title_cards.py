@@ -440,7 +440,8 @@ def start_import(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     with _job_lock:
         if _job["running"]:
             return False
-        _job.update(running=True, done=0, total=0, result=None, title_key=f"tv:{tmdb_id}")
+        _job.update(running=True, done=0, total=0, result=None, title_key=f"tv:{tmdb_id}",
+                    label=f"Title cards: {_show_title(tmdb_id)}")
 
     def prog(done, total):
         with _job_lock:

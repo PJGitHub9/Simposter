@@ -52,6 +52,7 @@ _timers: Dict[Tuple[str, str, int], threading.Timer] = {}
 _timers_lock = threading.Lock()
 _run_lock = threading.Lock()
 _RETRY_SECONDS = 15 * 60
+current_title = ""  # the title being worked on (the activity tray shows it)
 
 # Notification: what was sent, gathered over a quiet minute so a scan that
 # touches several titles makes one message.
@@ -338,12 +339,15 @@ def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict
 def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False) -> Dict[str, Any]:
     """Fill and upgrade one MediUX first title. Never raises.
     Returns {sent: [...], template: [...], errors: [...], skipped: reason}."""
+    global current_title
     out: Dict[str, Any] = {"sent": [], "template": [], "errors": [], "skipped": ""}
     try:
         _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out)
     except Exception as e:
         logger.warning("[MEDIUX_FIRST] %s tmdb %s failed: %s", media_type, tmdb_id, e)
         out["errors"].append(str(e))
+    finally:
+        current_title = ""
     return out
 
 
@@ -369,8 +373,10 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out) -> None:
         out["skipped"] = "MediUX can't be read"
         logger.info("[MEDIUX_FIRST] tmdb %s: MediUX can't be read; trying again later (no template fallback)", tmdb_id)
         return
+    global current_title
     ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
     title = copies[0].get("title") or ikey
+    current_title = title
     year = copies[0].get("year")
     rk = mr.ranking()
     ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]

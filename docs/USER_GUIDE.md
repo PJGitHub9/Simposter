@@ -26,6 +26,7 @@ A page-by-page tour of Simposter, followed by step-by-step guides for the things
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
 - **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Template Manager, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll.
+- **Activity** pill, bottom right: shows whenever something runs in the background (a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check). It stays on whatever page you go to, with a ring that fills as the job progresses. Click it for the list of jobs, each with its progress and how it ended; finished jobs drop off after about 30 seconds, or close them with the x. Batch Edit keeps its own progress box at the top right while that is open.
 - **Show** switch at the top of a library: **Posters** (the grid) or one artwork type: **Logos**, **Backdrops**, **Square Art**, **Thumb Art**. These replace the old Artwork menu entry.
 
 A *library group* is one library as Simposter sees it, even when it's on more than one server (Plex "Movies" plus Jellyfin "Movies"). See [Media Servers](MEDIA_SERVERS.md#library-groups).
@@ -253,7 +254,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 | **Output** | Where saved posters go and how they're named, image format and quality |
 | **Performance** | Concurrent renders, overlay cache, API rate limits |
 | **Automation** | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
-| **Notifications** | Discord and Apprise |
+| **Notifications** | Discord and Apprise. Discord messages for one title show the poster large, the title and year as the heading, where it was sent, and a colour per source (manual purple, webhook blue, batch gold, auto-generate teal; orange or red when something failed). |
 | **Advanced** | Run the setup wizard again, API source order, database backup and restore |
 | **Cleanup** | Clear Simposter's old cache files, compact its database, and run each media server's own maintenance |
 

@@ -273,7 +273,7 @@ def api_batch(req: BatchRequest):
     return _start_batch(req)
 
 
-def _start_batch(req: "BatchRequest", on_done=None):
+def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
     # Checked before taking the lock, so a bad preset can't leave it held.
     choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
     extra = {"overlay_preset": choice} if choice else {}
@@ -283,7 +283,8 @@ def _start_batch(req: "BatchRequest", on_done=None):
                      skip_following=getattr(req, "skip_following", False))
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
-    _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None)
+    _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None,
+                        label=label or f"Importing MediUX sets ({len(req.titles)} title{'s' if len(req.titles) != 1 else ''})")
 
     def prog(done, total, r):
         _batch_state["done"] = done
@@ -534,7 +535,7 @@ def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
             _batch_state["summary"] = {**(_batch_state.get("summary") or {}),
                                        "collections": mediux_boxset.send_collection_posters(
                                            req.server_id, req.library_id, req.media_type, b)}
-    return _start_batch(batch, on_done=done)
+    return _start_batch(batch, on_done=done, label=f"Boxset: {b.get('title') or boxset_id}")
 
 
 class BoxsetLibraryRequest(BaseModel):

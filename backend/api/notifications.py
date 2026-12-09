@@ -219,6 +219,68 @@ def _get_source_label(source: str) -> str:
     }.get(source, source)
 
 
+# Embed colour per source, used when everything went fine. Failures always
+# switch to orange (partial) or red (all failed).
+_SOURCE_COLORS = {
+    "manual": 0x9B7CFF,
+    "webhook": 0x4DA3FF,
+    "auto_generate": 0x3DD6B7,
+    "batch": 0xF5C542,
+    "media_mirror": 0x5EC8E5,
+    "overlay_refresh": 0x3DD6B7,
+}
+_OK, _WARN, _FAIL = 0x3DD6B7, 0xFFA502, 0xFF4757
+
+
+def _status_color(source: str, success_count: int = 1, failed_count: int = 0) -> int:
+    if failed_count > 0 and success_count == 0:
+        return _FAIL
+    if failed_count > 0:
+        return _WARN
+    return _SOURCE_COLORS.get(source, _OK)
+
+
+def _footer(extra: str = "") -> Dict[str, str]:
+    """Footer shared by every Discord embed: "Simposter v1.2.3" plus an optional hint."""
+    try:
+        from .version_info import get_current_version
+        version = get_current_version()
+    except Exception:
+        version = ""
+    text = f"Simposter {version}".strip()
+    return {"text": f"{text} · {extra}" if extra else text}
+
+
+def _payload(embed: Dict[str, Any]) -> Dict[str, Any]:
+    """Body for a new webhook message. Only for POST: a PATCH edit must not
+    carry `username`."""
+    return {"username": "Simposter", "embeds": [embed]}
+
+
+def _bullets(items: List[str], limit: int = 15) -> str:
+    shown = [f"• {t}" for t in items[:limit]]
+    if len(items) > limit:
+        shown.append(f"...and {len(items) - limit} more")
+    return "\n".join(shown)
+
+
+def _action_sentence(action: str, asset_type: str, server_id: Optional[str],
+                     synced_server_ids: Optional[List[str]]) -> str:
+    """One readable line for a single send: "Poster sent to Plex, Jellyfin"."""
+    parts = [p for p in (asset_type or "poster").split("+") if p]
+    names = {"poster": "Poster", "logo": "Logo", "backdrop": "Backdrop",
+             "square_art": "Square art", "thumb_art": "Thumb art"}
+    noun = " and ".join(names.get(p, p) for p in parts) or "Poster"
+    servers = _get_servers_label(action, server_id, synced_server_ids)
+    if action == "overlay_only_sent":
+        return f"Overlays applied on {servers}" if servers else "Overlays applied"
+    if action == "resent_to_plex":
+        return f"{noun} re-sent to {servers}" if servers else f"{noun} re-sent"
+    if action in ("sent_to_plex", "sent_to_media_server"):
+        return f"{noun} sent to {servers}" if servers else f"{noun} sent"
+    return f"{noun} saved in Simposter"
+
+
 def _get_action_text(action: str, server_id: Optional[str] = None) -> str:
     """Human-readable label for a notification's "Action" field/line,
     server-aware. Consolidates what used to be 3 independently-duplicated
@@ -401,50 +463,14 @@ def _send_discord_single(
         return False
 
     try:
-        # Build the embed
-        emoji = _get_source_emoji(source)
-        source_label = _get_source_label(source)
-        library_name = _get_library_name(library_id)
-
-        # Color based on action/status
-        if failed_count > 0 and success_count == 0:
-            color = 0xFF4757  # Red for all failures
-        elif failed_count > 0:
-            color = 0xFFA502  # Orange for partial failures
-        else:
-            color = 0x3DD6B7  # Green for success (Simposter accent color)
-
-        # Build description based on context
-        if count > 1:
-            # Batch notification
-            description = f"**{success_count}** posters generated successfully"
-            if failed_count > 0:
-                description += f"\n**{failed_count}** failed"
-        else:
-            # Single poster notification
-            year_str = f" ({year})" if year else ""
-            description = f"**{title}**{year_str}"
-
-        embed = {
-            "title": f"{emoji} {source_label} Complete",
-            "description": description,
-            "color": color,
-            "fields": [
-                {"name": name, "value": value, "inline": True}
-                for name, value in _summary_fields(library_id, template_id, preset_id, action, server_id, synced_server_ids, asset_type)
-            ],
-            "footer": {
-                "text": "Simposter"
-            },
-            "timestamp": datetime.utcnow().isoformat()
-        }
-
-        # Add poster thumbnail - either from attached file or URL
-        if poster_data:
-            # Use attachment reference for embedded image
-            embed["thumbnail"] = {"url": "attachment://poster.jpg"}
-        elif poster_url:
-            embed["thumbnail"] = {"url": poster_url}
+        embed = _build_notification_embed(
+            title, year, template_id, library_id, source, action, count,
+            success_count, failed_count, poster_data=poster_data, asset_type=asset_type,
+            server_id=server_id, synced_server_ids=synced_server_ids, preset_id=preset_id,
+        )
+        if not poster_data and poster_url:
+            key = "image" if count <= 1 else "thumbnail"
+            embed[key] = {"url": poster_url}
 
         # Send with or without file attachment
         if poster_data:
@@ -453,7 +479,7 @@ def _send_discord_single(
             files = {
                 "file": ("poster.jpg", poster_data, "image/jpeg")
             }
-            payload_json = json.dumps({"embeds": [embed]})
+            payload_json = json.dumps(_payload(embed))
             response = requests.post(
                 webhook_url,
                 data={"payload_json": payload_json},
@@ -462,9 +488,7 @@ def _send_discord_single(
             )
         else:
             # Simple JSON request without file
-            payload = {
-                "embeds": [embed]
-            }
+            payload = _payload(embed)
             response = requests.post(
                 webhook_url,
                 json=payload,
@@ -523,40 +547,50 @@ def _build_notification_embed(
     synced_server_ids: Optional[List[str]] = None,
     preset_id: Optional[str] = None,
 ) -> dict:
-    """Build a Discord embed dict — shared between native Discord and Apprise Discord paths."""
+    """Build a Discord embed dict, shared by the native Discord and Apprise Discord paths."""
     emoji = _get_source_emoji(source)
     source_label = _get_source_label(source)
-
-    if failed_count > 0 and success_count == 0:
-        color = 0xFF4757
-    elif failed_count > 0:
-        color = 0xFFA502
-    else:
-        color = 0x3DD6B7
+    color = _status_color(source, success_count, failed_count)
 
     if count > 1:
         description = f"**{success_count}** posters generated successfully"
         if failed_count > 0:
             description += f"\n**{failed_count}** failed"
-    else:
-        year_str = f" ({year})" if year else ""
-        description = f"**{title}**{year_str}"
+        embed = {
+            "title": f"{emoji} {source_label} Complete",
+            "description": description,
+            "color": color,
+            "fields": [
+                {"name": name, "value": value, "inline": True}
+                for name, value in _summary_fields(library_id, template_id, preset_id, action, server_id, synced_server_ids, asset_type)
+            ],
+            "footer": _footer(),
+            "timestamp": datetime.utcnow().isoformat(),
+        }
+        if poster_data:
+            embed["thumbnail"] = {"url": "attachment://poster.jpg"}
+        return embed
 
+    # One title: source on the author line, the title itself as the heading,
+    # what happened as a sentence, and the poster shown large.
+    year_str = f" ({year})" if year else ""
+    fields = [("Library", _get_library_name(library_id))]
+    if preset_id or template_id:
+        fields.append(("Preset", _get_preset_label(template_id, preset_id)))
+    asset_label = _get_asset_type_label(asset_type)
+    if asset_label:
+        fields.append(("Asset", asset_label))
     embed = {
-        "title": f"{emoji} {source_label} Complete",
-        "description": description,
+        "author": {"name": f"{emoji} {source_label}"},
+        "title": f"{title}{year_str}",
+        "description": _action_sentence(action, asset_type, server_id, synced_server_ids),
         "color": color,
-        "fields": [
-            {"name": name, "value": value, "inline": True}
-            for name, value in _summary_fields(library_id, template_id, preset_id, action, server_id, synced_server_ids, asset_type)
-        ],
-        "footer": {"text": "Simposter"},
+        "fields": [{"name": n, "value": v, "inline": True} for n, v in fields],
+        "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
-
     if poster_data:
-        embed["thumbnail"] = {"url": "attachment://poster.jpg"}
-
+        embed["image"] = {"url": "attachment://poster.jpg"}
     return embed
 
 
@@ -624,14 +658,14 @@ def _send_apprise_single(
                     files = {"file": ("poster.jpg", poster_data, "image/jpeg")}
                     resp = requests.post(
                         webhook_url,
-                        data={"payload_json": _json.dumps({"embeds": [embed]})},
+                        data={"payload_json": _json.dumps(_payload(embed))},
                         files=files,
                         timeout=15,
                     )
                 else:
                     resp = requests.post(
                         webhook_url,
-                        json={"embeds": [embed]},
+                        json=_payload(embed),
                         timeout=10,
                     )
                 if resp.status_code in (200, 204):
@@ -652,7 +686,7 @@ def _send_apprise_single(
                 ap.add(url)
 
             if len(ap) > 0:
-                notify_title = f"{emoji} Simposter — {source_label} Complete"
+                notify_title = f"{emoji} Simposter - {source_label} Complete"
                 if count > 1:
                     body = f"{success_count} posters generated successfully"
                     if failed_count > 0:
@@ -670,7 +704,7 @@ def _send_apprise_single(
                     logger.warning(f"[APPRISE] One or more Apprise services failed")
                     overall_ok = False
         except ImportError:
-            logger.error("[APPRISE] apprise library not installed — add 'apprise' to requirements.txt")
+            logger.error("[APPRISE] apprise library not installed, add 'apprise' to requirements.txt")
             overall_ok = False
         except Exception as e:
             logger.error(f"[APPRISE] Error sending notification: {e}")
@@ -741,7 +775,7 @@ def send_media_mirror_notification(
     group_label = group_name or _get_library_name(library_id)
     servers = None
     if source_server_id:
-        targets = ", ".join(get_server_label(t) for t in target_server_ids) or "—"
+        targets = ", ".join(get_server_label(t) for t in target_server_ids) or "none"
         servers = f"{get_server_label(source_server_id)} → {targets}"
 
     fields: List[tuple] = [("Library", group_label)]
@@ -759,10 +793,10 @@ def send_media_mirror_notification(
             description = f"Run finished with {totals['failed']} failed item(s)"
             color = 0xFFA502
         elif totals.get("updated"):
-            description = f"Run successful — {totals['updated']} of {totals.get('checked', 0)} item(s) updated"
+            description = f"Run successful: {totals['updated']} of {totals.get('checked', 0)} item(s) updated"
             color = 0x3DD6B7
         else:
-            description = f"Run successful — nothing changed ({totals.get('checked', 0)} item(s) checked)"
+            description = f"Run successful, nothing changed ({totals.get('checked', 0)} item(s) checked)"
             color = 0x3DD6B7
 
     title = f"\U0001FA9E {'Scheduled ' if scheduled else ''}Media Mirror Complete"
@@ -771,14 +805,14 @@ def send_media_mirror_notification(
         "description": description,
         "color": color,
         "fields": [{"name": n, "value": v, "inline": True} for n, v in fields],
-        "footer": {"text": "Simposter"},
+        "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
 
     settings = _get_notification_settings()
     if send_discord:
         try:
-            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json=_payload(embed), timeout=10)
             if resp.status_code not in (200, 204):
                 logger.warning("[DISCORD] Media Mirror notification failed: HTTP %s", resp.status_code)
         except Exception as e:
@@ -792,7 +826,7 @@ def send_media_mirror_notification(
             discord_webhook = _resolve_discord_webhook_url(url)
             if discord_webhook:
                 try:
-                    resp = requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    resp = requests.post(discord_webhook, json=_payload(embed), timeout=10)
                     if resp.status_code not in (200, 204):
                         logger.warning("[APPRISE] Media Mirror Discord embed failed: HTTP %s", resp.status_code)
                 except Exception as e:
@@ -806,11 +840,19 @@ def send_media_mirror_notification(
                 for url in other_urls:
                     ap.add(url)
                 body = description + "".join(f"\n{n}: {v}" for n, v in fields)
-                if len(ap) > 0 and not ap.notify(title=f"{title} — Simposter", body=body):
+                if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                     logger.warning("[APPRISE] One or more Apprise services failed (Media Mirror)")
             except Exception as e:
                 logger.error("[APPRISE] Media Mirror notification error: %s", e)
 
+
+
+def _strip_emoji(text: str) -> str:
+    """Drop a leading emoji from a field name for plain-text Apprise bodies."""
+    i = 0
+    while i < len(text) and (ord(text[i]) > 0x2000 or text[i] == " "):
+        i += 1
+    return text[i:] or text
 
 
 def _title_list(titles: List[str], limit: int = 15) -> str:
@@ -826,11 +868,11 @@ def send_mediux_first_notification(sent: List[str], templated: List[str], errors
         return
     fields: List[tuple] = []
     if sent:
-        fields.append(("From MediUX", _title_list(sent, 20)))
+        fields.append(("\U0001F3A8 From MediUX", sent))
     if templated:
-        fields.append(("Made with your template (no ranked creator has it yet)", _title_list(templated, 20)))
+        fields.append(("\U0001F9E9 Made with your template (no ranked creator has it yet)", templated))
     if errors:
-        fields.append(("Problems", f"{len(errors)} (see the log)"))
+        fields.append(("\u26A0\uFE0F Problems", f"{len(errors)} (see the log)"))
     parts = []
     if sent:
         parts.append(f"{len(sent)} from MediUX")
@@ -840,23 +882,32 @@ def send_mediux_first_notification(sent: List[str], templated: List[str], errors
 
 
 def _send_summary(toggle: str, title: str, description: str, fields: List[tuple], warn: bool) -> None:
-    """A titled summary to Discord and Apprise (Discord URLs in Apprise get the embed)."""
+    """A titled summary to Discord and Apprise (Discord URLs in Apprise get the embed).
+    A field value may be a list of titles: Discord shows it as bullets, plain
+    Apprise as a comma list."""
     send_discord = _should_notify(toggle)
     send_apprise = _should_notify_apprise(toggle)
     if not send_discord and not send_apprise:
         return
+
+    def _embed_value(v: Any) -> str:
+        return (_bullets(v) if isinstance(v, list) else str(v))[:1024]
+
+    def _text_value(v: Any) -> str:
+        return _title_list(v, 20) if isinstance(v, list) else str(v)
+
     embed = {
         "title": title,
         "description": description,
-        "color": 0xFFA502 if warn else 0x3DD6B7,
-        "fields": [{"name": n, "value": v[:1024], "inline": False} for n, v in fields],
-        "footer": {"text": "Simposter"},
+        "color": _WARN if warn else _OK,
+        "fields": [{"name": n, "value": _embed_value(v), "inline": False} for n, v in fields],
+        "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
     settings = _get_notification_settings()
     if send_discord:
         try:
-            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json=_payload(embed), timeout=10)
             if resp.status_code not in (200, 204):
                 logger.warning("[DISCORD] %s notification failed: HTTP %s", title, resp.status_code)
         except Exception as e:
@@ -869,7 +920,7 @@ def _send_summary(toggle: str, title: str, description: str, fields: List[tuple]
             discord_webhook = _resolve_discord_webhook_url(url)
             if discord_webhook:
                 try:
-                    resp = requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    resp = requests.post(discord_webhook, json=_payload(embed), timeout=10)
                     if resp.status_code not in (200, 204):
                         logger.warning("[APPRISE] %s Discord embed failed: HTTP %s", title, resp.status_code)
                 except Exception as e:
@@ -882,7 +933,7 @@ def _send_summary(toggle: str, title: str, description: str, fields: List[tuple]
                 ap = apprise.Apprise()
                 for url in other_urls:
                     ap.add(url)
-                body = description + "".join(f"\n{n}: {v}" for n, v in fields)
+                body = description + "".join(f"\n{_strip_emoji(n)}: {_text_value(v)}" for n, v in fields)
                 if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                     logger.warning("[APPRISE] One or more Apprise services failed (%s)", title)
             except Exception as e:
@@ -898,61 +949,16 @@ def send_mediux_follow_notification(updated: List[str], gone: List[str], errors:
     covers every library)."""
     if not updated and not gone:
         return
-    send_discord = _should_notify("mediux_follow")
-    send_apprise = _should_notify_apprise("mediux_follow")
-    if not send_discord and not send_apprise:
-        return
     fields: List[tuple] = []
     if updated:
-        fields.append(("Updated", _title_list(updated)))
+        fields.append(("\U0001F3A8 Updated", updated))
     if gone:
-        fields.append(("Removed by the creator", _title_list(gone)))
+        fields.append(("\U0001F5D1\uFE0F Removed by the creator", gone))
     if errors:
-        fields.append(("Problems", f"{len(errors)} (see the log)"))
+        fields.append(("\u26A0\uFE0F Problems", f"{len(errors)} (see the log)"))
     description = f"{len(updated)} title(s) got the creator's new art" if updated else "No new art"
     title = "\U0001F517 MediUX Following" + (" (weekly check)" if full else "")
-    embed = {
-        "title": title,
-        "description": description,
-        "color": 0xFFA502 if errors else 0x3DD6B7,
-        "fields": [{"name": n, "value": v, "inline": False} for n, v in fields],
-        "footer": {"text": "Simposter"},
-        "timestamp": datetime.utcnow().isoformat(),
-    }
-    settings = _get_notification_settings()
-    if send_discord:
-        try:
-            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
-            if resp.status_code not in (200, 204):
-                logger.warning("[DISCORD] MediUX following notification failed: HTTP %s", resp.status_code)
-        except Exception as e:
-            logger.error("[DISCORD] MediUX following notification error: %s", e)
-    if send_apprise:
-        other_urls: List[str] = []
-        for url in settings.get("appriseUrls", []) or []:
-            if not url.strip():
-                continue
-            discord_webhook = _resolve_discord_webhook_url(url)
-            if discord_webhook:
-                try:
-                    resp = requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
-                    if resp.status_code not in (200, 204):
-                        logger.warning("[APPRISE] MediUX following Discord embed failed: HTTP %s", resp.status_code)
-                except Exception as e:
-                    logger.error("[APPRISE] MediUX following Discord embed error: %s", e)
-            else:
-                other_urls.append(url.strip())
-        if other_urls:
-            try:
-                import apprise
-                ap = apprise.Apprise()
-                for url in other_urls:
-                    ap.add(url)
-                body = description + "".join(f"\n{n}: {v}" for n, v in fields)
-                if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
-                    logger.warning("[APPRISE] One or more Apprise services failed (MediUX following)")
-            except Exception as e:
-                logger.error("[APPRISE] MediUX following notification error: %s", e)
+    _send_summary("mediux_follow", title, description, fields, bool(errors))
 
 
 def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
@@ -985,16 +991,17 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
     embed = {
         "title": title,
         "description": description,
-        "color": 0xFFA502,
-        "fields": [{"name": n, "value": v[:1024], "inline": False} for n, v in fields],
-        "footer": {"text": "Simposter · History → Changed Outside Simposter"
-                            + (" · title cards: the show's Title cards section" if cards else "")},
+        "color": _WARN,
+        "fields": [{"name": n, "value": "\n".join(f"• {ln}" for ln in v.split("\n"))[:1024], "inline": False}
+                   for n, v in fields],
+        "footer": _footer("See History, Changed outside Simposter"
+                          + (", and the show's Title cards section" if cards else "")),
         "timestamp": datetime.utcnow().isoformat(),
     }
     settings = _get_notification_settings()
     if send_discord:
         try:
-            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json=_payload(embed), timeout=10)
             if resp.status_code not in (200, 204):
                 logger.warning("[DISCORD] Poster drift notification failed: HTTP %s", resp.status_code)
         except Exception as e:
@@ -1007,7 +1014,7 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
             discord_webhook = _resolve_discord_webhook_url(url)
             if discord_webhook:
                 try:
-                    requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    requests.post(discord_webhook, json=_payload(embed), timeout=10)
                 except Exception as e:
                     logger.error("[APPRISE] Poster drift Discord embed error: %s", e)
             else:
@@ -1070,7 +1077,7 @@ def send_app_update_notification(
         "description": description,
         "color": 0x3DD6B7,
         "fields": [{"name": n, "value": v, "inline": False} for n, v in fields],
-        "footer": {"text": "Simposter"},
+        "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
     if url:
@@ -1080,7 +1087,7 @@ def send_app_update_notification(
     settings = _get_notification_settings()
     if send_discord:
         try:
-            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json=_payload(embed), timeout=10)
             if resp.status_code in (200, 204):
                 sent = True
             else:
@@ -1096,7 +1103,7 @@ def send_app_update_notification(
             discord_webhook = _resolve_discord_webhook_url(apprise_url)
             if discord_webhook:
                 try:
-                    resp = requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    resp = requests.post(discord_webhook, json=_payload(embed), timeout=10)
                     if resp.status_code in (200, 204):
                         sent = True
                     else:
@@ -1186,7 +1193,7 @@ def send_overlay_refresh_notification(
             titles = entry["titles"]
             shown = ", ".join(titles[:6]) + (f" +{len(titles) - 6} more" if len(titles) > 6 else "")
             count = f" ({len(titles)})" if len(titles) > 1 else ""
-            lines.append(f"**{reason}**{count}: {shown} — {', '.join(entry['servers'])}")
+            lines.append(f"**{reason}**{count}: {shown} ({', '.join(entry['servers'])})")
         text = ""
         for i, line in enumerate(lines):
             rest = len(lines) - i
@@ -1214,14 +1221,14 @@ def send_overlay_refresh_notification(
         "description": description,
         "color": color,
         "fields": [{"name": n, "value": v, "inline": n != "Changes"} for n, v in fields],
-        "footer": {"text": "Simposter"},
+        "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
 
     settings = _get_notification_settings()
     if send_discord:
         try:
-            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json=_payload(embed), timeout=10)
             if resp.status_code not in (200, 204):
                 logger.warning("[DISCORD] Overlay refresh notification failed: HTTP %s", resp.status_code)
         except Exception as e:
@@ -1235,7 +1242,7 @@ def send_overlay_refresh_notification(
             discord_webhook = _resolve_discord_webhook_url(url)
             if discord_webhook:
                 try:
-                    requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    requests.post(discord_webhook, json=_payload(embed), timeout=10)
                 except Exception as e:
                     logger.error("[APPRISE] Overlay refresh Discord embed error: %s", e)
             else:
@@ -1248,7 +1255,7 @@ def send_overlay_refresh_notification(
                     ap.add(url)
                 body = description + "".join(f"\n{n}: {v}" for n, v in fields)
                 body = body.replace("**", "")
-                if len(ap) > 0 and not ap.notify(title=f"{title} — Simposter", body=body):
+                if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                     logger.warning("[APPRISE] One or more Apprise services failed (overlay refresh)")
             except Exception as e:
                 logger.error("[APPRISE] Overlay refresh notification error: %s", e)
@@ -1350,16 +1357,14 @@ def start_batch_progress_notification(
                     "inline": True
                 }
             ],
-            "footer": {
-                "text": "Simposter"
-            },
+            "footer": _footer(),
             "timestamp": datetime.utcnow().isoformat()
         }
 
         # Add ?wait=true to get the message object back (including ID)
         response = requests.post(
             f"{webhook_url}?wait=true",
-            json={"embeds": [embed]},
+            json=_payload(embed),
             timeout=10
         )
 
@@ -1438,9 +1443,7 @@ def update_batch_progress_notification(
                     "inline": True
                 }
             ],
-            "footer": {
-                "text": "Simposter"
-            },
+            "footer": _footer(),
             "timestamp": datetime.utcnow().isoformat()
         }
 
@@ -1564,9 +1567,7 @@ def complete_batch_progress_notification(
             "description": description,
             "color": color,
             "fields": fields,
-            "footer": {
-                "text": "Simposter"
-            },
+            "footer": _footer(),
             "timestamp": datetime.utcnow().isoformat()
         }
 
@@ -1633,7 +1634,7 @@ def test_apprise_notification(request: TestAppriseRequest):
         if result:
             return {"success": True}
         else:
-            return {"success": False, "error": "Apprise failed to deliver to one or more services — check your URLs"}
+            return {"success": False, "error": "Apprise failed to deliver to one or more services. Check your URLs."}
 
     except ImportError:
         return {"success": False, "error": "Apprise library not installed. Run: pip install apprise"}
@@ -1660,15 +1661,11 @@ def test_discord_webhook(request: TestWebhookRequest):
                     "inline": True
                 }
             ],
-            "footer": {
-                "text": "Simposter Notifications"
-            },
+            "footer": _footer(),
             "timestamp": datetime.utcnow().isoformat()
         }
 
-        payload = {
-            "embeds": [embed]
-        }
+        payload = _payload(embed)
 
         response = requests.post(
             request.webhook_url,
@@ -1791,7 +1788,7 @@ def _auto_summary(entries: List[Dict[str, Any]]) -> tuple:
     for e in entries[:_AUTO_SUMMARY_LINES]:
         year = f" ({e['year']})" if e.get("year") else ""
         servers = ", ".join(get_server_label(s) for s in e.get("_servers") or [])
-        lines.append(f"**{e.get('title')}**{year}" + (f" — {servers}" if servers else ""))
+        lines.append(f"**{e.get('title')}**{year}" + (f": {servers}" if servers else ""))
     if len(entries) > _AUTO_SUMMARY_LINES:
         lines.append(f"...and {len(entries) - _AUTO_SUMMARY_LINES} more")
     items_text = ""
@@ -1811,7 +1808,7 @@ def _auto_summary(entries: List[Dict[str, Any]]) -> tuple:
         "description": description,
         "color": 0x3DD6B7,
         "fields": [{"name": n, "value": v, "inline": True} for n, v in fields],
-        "footer": {"text": "Simposter"},
+        "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
     body = description.replace("**", "") + "".join(f"\n{n}: {v}" for n, v in fields)
@@ -1822,10 +1819,10 @@ def _post_embed(url: str, embed: Dict[str, Any], poster: Optional[bytes]) -> boo
     import json as _json
     if poster:
         embed = dict(embed, thumbnail={"url": "attachment://poster.jpg"})
-        resp = requests.post(url, data={"payload_json": _json.dumps({"embeds": [embed]})},
+        resp = requests.post(url, data={"payload_json": _json.dumps(_payload(embed))},
                              files={"file": ("poster.jpg", poster, "image/jpeg")}, timeout=15)
     else:
-        resp = requests.post(url, json={"embeds": [embed]}, timeout=10)
+        resp = requests.post(url, json=_payload(embed), timeout=10)
     return resp.status_code in (200, 204)
 
 
@@ -1858,7 +1855,7 @@ def _send_auto_summary(channel: str, entries: List[Dict[str, Any]], poster: Opti
             ap = apprise.Apprise()
             for url in other_urls:
                 ap.add(url)
-            if len(ap) > 0 and not ap.notify(title=f"{title} — Simposter", body=body):
+            if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                 logger.warning("[APPRISE] One or more Apprise services failed (auto-generate summary)")
         logger.info("[APPRISE] Auto-generate summary sent (%d titles)", len(entries))
     except Exception as e:

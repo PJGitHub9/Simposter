@@ -6,6 +6,7 @@ import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
 import KometaCreatorPane from './components/editor/KometaCreatorPane.vue'
+import ActivityTray from './components/layout/ActivityTray.vue'
 import NotificationContainer from './components/NotificationContainer.vue'
 import UpdateAnnouncementModal from './components/UpdateAnnouncementModal.vue'
 import ChangelogModal from './components/ChangelogModal.vue'
@@ -1185,6 +1186,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 <template>
   <div class="shell">
     <NotificationContainer />
+    <ActivityTray />
     <div v-if="settingsLoadFailed && !settings.loaded.value" class="settings-load-error" role="alert">
       Simposter couldn't load its settings (the server may be busy or restarting).
       <button type="button" @click="retrySettingsLoad">Try again</button>

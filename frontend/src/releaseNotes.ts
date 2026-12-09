@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.32',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Activity tray: a pill at the bottom right shows anything running in the background (MediUX imports, title cards, Kometa YML imports, Batch Edit, Poster Import, Overlay Refresh, Media Mirror) on every page. Click it for progress and results.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Discord notifications: the poster shown large, the title and year as the heading, where it was sent, and a colour for each source.',
+          'Discord summaries list titles one per line.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.31',
     date: '2026-12-09',
     sections: [

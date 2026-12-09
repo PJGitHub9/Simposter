@@ -690,10 +690,18 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
         result["errors"].append(f"{title}: {e}")
 
 
+check_running = False  # the activity tray shows it
+
+
 def run_check(full: bool = False) -> Dict[str, Any]:
     """The follow check, then MediUX first's look for better-ranked creators
     (skipped when MediUX was down). Never raises."""
-    result = _run_follow_check(full)
+    global check_running
+    check_running = True
+    try:
+        result = _run_follow_check(full)
+    finally:
+        check_running = False
     if not result.get("skipped_outage"):
         try:
             from . import mediux_first

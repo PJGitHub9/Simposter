@@ -38,6 +38,7 @@ from . import (
     media_server,
     media_server_send,
     media_mirror,
+    activity,
     overlay_refresh,
     poster_api,
     poster_modes,
@@ -93,3 +94,4 @@ router.include_router(poster_modes.router)
 router.include_router(overlay_only.router)
 router.include_router(first_run.router)
 router.include_router(mediux_follow.router)
+router.include_router(activity.router)
