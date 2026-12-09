@@ -517,6 +517,7 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
     weren't before. Returns {sent, missing, shows, errors}. Never raises."""
     from . import mediux_follow as mf
     total: Dict[str, Any] = {"sent": 0, "missing": 0, "shows": 0, "errors": []}
+    updated: List[str] = []
     try:
         pending = _pending_cards(tmdb_ids, ask_mediux)
     except Exception as e:
@@ -537,10 +538,28 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         total["sent"] += res["sent"]
         total["missing"] += res["missing"]
         total["errors"].extend(res["errors"][:3])
+        if res["sent"]:
+            updated.append(f"{_show_title(p['tmdb_id'])} ({res['sent']} new title card{'s' if res['sent'] != 1 else ''})")
     if total["errors"]:
         logger.info("[TITLE_CARDS] New-episode check: %d error(s), first: %s", len(total["errors"]),
                     total["errors"][0])
+    if updated:
+        try:
+            from .api.notifications import send_mediux_follow_notification
+            send_mediux_follow_notification(updated, [], total["errors"])
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] Notification failed: %s", e)
     return total
+
+
+def _show_title(tmdb_id: int) -> str:
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            r = conn.execute("SELECT title FROM tv_cache WHERE tmdb_id=? LIMIT 1", (int(tmdb_id),)).fetchone()
+        return (r[0] if r else None) or f"tmdb {tmdb_id}"
+    except Exception:
+        return f"tmdb {tmdb_id}"
 
 
 def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, retry: bool = False) -> None:

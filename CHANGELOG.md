@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.31 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
+
+### Improvements
+- **Notifications for MediUX first**: one Discord/Apprise summary per run (gathered over a quiet minute; the daily check sends its own at the end) listing pieces sent from MediUX and pieces made with the template. Uses the **MediUX following** toggles. The template renders' own per-title notifications (source `mediux_first`, which had no toggle and showed the raw source name) are no longer sent; History labels the source "MediUX First".
+- **Title cards for new episodes** now send a MediUX following summary ("Show (2 new title cards)"); they sent none before.
+- **Changed outside Simposter** notification: the text says "item(s)" (title cards are included since v1.9.29), the footer points title cards to the show's Title cards section, and the re-sent marks no longer use dashes.
+
 ## v1.9.30 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.

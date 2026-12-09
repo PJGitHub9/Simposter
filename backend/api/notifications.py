@@ -215,6 +215,7 @@ def _get_source_label(source: str) -> str:
         "auto_generate": "Auto-Generate",
         "media_mirror": "Media Mirror",
         "overlay_refresh": "Overlay Refresh",
+        "mediux_first": "MediUX First",
     }.get(source, source)
 
 
@@ -817,6 +818,77 @@ def _title_list(titles: List[str], limit: int = 15) -> str:
     return shown + (f" and {len(titles) - limit} more" if len(titles) > limit else "")
 
 
+def send_mediux_first_notification(sent: List[str], templated: List[str], errors: List[str]) -> None:
+    """One summary for MediUX first's sends (backend/mediux_first.py): pieces
+    filled or upgraded from MediUX, and pieces made with the template because no
+    ranked creator has them. Uses the "MediUX following" toggles."""
+    if not sent and not templated:
+        return
+    fields: List[tuple] = []
+    if sent:
+        fields.append(("From MediUX", _title_list(sent, 20)))
+    if templated:
+        fields.append(("Made with your template (no ranked creator has it yet)", _title_list(templated, 20)))
+    if errors:
+        fields.append(("Problems", f"{len(errors)} (see the log)"))
+    parts = []
+    if sent:
+        parts.append(f"{len(sent)} from MediUX")
+    if templated:
+        parts.append(f"{len(templated)} with your template")
+    _send_summary("mediux_follow", "\U0001F3C6 MediUX First", ", ".join(parts), fields, bool(errors))
+
+
+def _send_summary(toggle: str, title: str, description: str, fields: List[tuple], warn: bool) -> None:
+    """A titled summary to Discord and Apprise (Discord URLs in Apprise get the embed)."""
+    send_discord = _should_notify(toggle)
+    send_apprise = _should_notify_apprise(toggle)
+    if not send_discord and not send_apprise:
+        return
+    embed = {
+        "title": title,
+        "description": description,
+        "color": 0xFFA502 if warn else 0x3DD6B7,
+        "fields": [{"name": n, "value": v[:1024], "inline": False} for n, v in fields],
+        "footer": {"text": "Simposter"},
+        "timestamp": datetime.utcnow().isoformat(),
+    }
+    settings = _get_notification_settings()
+    if send_discord:
+        try:
+            resp = requests.post(settings.get("discordWebhookUrl", ""), json={"embeds": [embed]}, timeout=10)
+            if resp.status_code not in (200, 204):
+                logger.warning("[DISCORD] %s notification failed: HTTP %s", title, resp.status_code)
+        except Exception as e:
+            logger.error("[DISCORD] %s notification error: %s", title, e)
+    if send_apprise:
+        other_urls: List[str] = []
+        for url in settings.get("appriseUrls", []) or []:
+            if not url.strip():
+                continue
+            discord_webhook = _resolve_discord_webhook_url(url)
+            if discord_webhook:
+                try:
+                    resp = requests.post(discord_webhook, json={"embeds": [embed]}, timeout=10)
+                    if resp.status_code not in (200, 204):
+                        logger.warning("[APPRISE] %s Discord embed failed: HTTP %s", title, resp.status_code)
+                except Exception as e:
+                    logger.error("[APPRISE] %s Discord embed error: %s", title, e)
+            else:
+                other_urls.append(url.strip())
+        if other_urls:
+            try:
+                import apprise
+                ap = apprise.Apprise()
+                for url in other_urls:
+                    ap.add(url)
+                body = description + "".join(f"\n{n}: {v}" for n, v in fields)
+                if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
+                    logger.warning("[APPRISE] One or more Apprise services failed (%s)", title)
+            except Exception as e:
+                logger.error("[APPRISE] %s notification error: %s", title, e)
+
+
 def send_mediux_follow_notification(updated: List[str], gone: List[str], errors: List[str],
                                     full: bool = False) -> None:
     """One summary per MediUX follow check that changed something
@@ -900,12 +972,13 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
         if (i.get("asset_type") or "poster") != "poster":
             line += f" · {i['asset_type']}"
         if "resent" in i:
-            line += " — re-sent" if i["resent"] else " — re-send failed"
+            line += ", re-sent" if i["resent"] else ", re-send failed"
         lines.append(line)
     if len(items) > 15:
         lines.append(f"...and {len(items) - 15} more")
     title = "\U0001F50D Art Changed Outside Simposter"
-    description = f"{len(items)} poster(s), logo(s) or backdrop(s) were changed on the server since Simposter sent them."
+    cards = sum(1 for i in items if i.get("asset_type") == "title card")
+    description = f"{len(items)} item(s) were changed on the server since Simposter sent them."
     if resent:
         description += f" {len(resent)} re-sent."
     fields = [("Items", "\n".join(lines))]
@@ -914,7 +987,8 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
         "description": description,
         "color": 0xFFA502,
         "fields": [{"name": n, "value": v[:1024], "inline": False} for n, v in fields],
-        "footer": {"text": "Simposter · History → Changed Outside Simposter"},
+        "footer": {"text": "Simposter · History → Changed Outside Simposter"
+                            + (" · title cards: the show's Title cards section" if cards else "")},
         "timestamp": datetime.utcnow().isoformat(),
     }
     settings = _get_notification_settings()
@@ -945,7 +1019,7 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
                 for url in other_urls:
                     ap.add(url)
                 body = description + "\n" + "\n".join(lines)
-                if len(ap) > 0 and not ap.notify(title=f"{title} — Simposter", body=body):
+                if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                     logger.warning("[APPRISE] One or more Apprise services failed (poster drift)")
             except Exception as e:
                 logger.error("[APPRISE] Poster drift notification error: %s", e)
@@ -1823,7 +1897,10 @@ _atexit.register(flush_auto_notifications)
 
 def send_discord_notification(**kwargs) -> bool:
     """Per-send Discord notification. Auto-generate sends are held and merged
-    (see above); everything else goes out immediately."""
+    (see above); MediUX first's template renders are in its own summary
+    (send_mediux_first_notification); everything else goes out immediately."""
+    if kwargs.get("source") == "mediux_first":
+        return False
     if kwargs.get("source") == "auto_generate":
         if not _should_notify("auto_generate", kwargs.get("library_id")):
             return False
@@ -1834,6 +1911,8 @@ def send_discord_notification(**kwargs) -> bool:
 
 def send_apprise_notification(**kwargs) -> bool:
     """Per-send Apprise notification, same holding rule as Discord."""
+    if kwargs.get("source") == "mediux_first":
+        return False
     if kwargs.get("source") == "auto_generate":
         if not _should_notify_apprise("auto_generate", kwargs.get("library_id")):
             return False

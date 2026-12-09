@@ -53,6 +53,44 @@ _timers_lock = threading.Lock()
 _run_lock = threading.Lock()
 _RETRY_SECONDS = 15 * 60
 
+# Notification: what was sent, gathered over a quiet minute so a scan that
+# touches several titles makes one message.
+_notes: Dict[str, List[str]] = {"sent": [], "template": [], "errors": []}
+_notes_lock = threading.Lock()
+_notes_timer: Optional[threading.Timer] = None
+_NOTES_QUIET_SECONDS = 60.0
+
+
+def _note(title: str, out: Dict[str, Any]) -> None:
+    global _notes_timer
+    with _notes_lock:
+        _notes["sent"] += [f"{title} {x}" for x in out["sent"]]
+        _notes["template"] += [f"{title} {x}" for x in out["template"]]
+        _notes["errors"] += out["errors"]
+        if _notes_timer is not None:
+            _notes_timer.cancel()
+        _notes_timer = threading.Timer(_NOTES_QUIET_SECONDS, flush_notifications)
+        _notes_timer.daemon = True
+        _notes_timer.start()
+
+
+def flush_notifications() -> None:
+    """Send the gathered summary now (Discord/Apprise, "MediUX following" toggles). Never raises."""
+    global _notes_timer
+    with _notes_lock:
+        if _notes_timer is not None:
+            _notes_timer.cancel()
+            _notes_timer = None
+        sent, templated, errors = _notes["sent"], _notes["template"], _notes["errors"]
+        _notes["sent"], _notes["template"], _notes["errors"] = [], [], []
+    if not sent and not templated:
+        return
+    try:
+        from .api.notifications import send_mediux_first_notification
+        send_mediux_first_notification(sent, templated, errors)
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Notification failed: %s", e)
+
 
 # --- Where each poster came from ----------------------------------------------
 
@@ -264,6 +302,7 @@ def check_all() -> Dict[str, int]:
         out["sent"] += len(res["sent"])
     if out["titles"]:
         logger.info("[MEDIUX_FIRST] Daily check: %d title(s), %d upgrade(s) sent", out["titles"], out["sent"])
+    flush_notifications()
     return out
 
 
@@ -390,6 +429,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out) -> None:
     if is_tv and ranked:
         _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out)
 
+    if out["sent"] or out["template"]:
+        _note(title, out)
     if out["sent"] or out["template"] or out["errors"]:
         logger.info("[MEDIUX_FIRST] %s: %s%s%s", title,
                     ("sent " + ", ".join(out["sent"])) if out["sent"] else "nothing new from MediUX",

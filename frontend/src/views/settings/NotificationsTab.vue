@@ -447,7 +447,7 @@ const testWebhook = async () => {
               <input type="checkbox" v-model="localDiscordNotifyMediuxFollow" />
               <div class="type-content">
                 <span class="type-label">MediUX following</span>
-                <span class="type-description">When followed MediUX sets get the creator's new art</span>
+                <span class="type-description">When followed MediUX sets get the creator's new art, and what MediUX first titles got (from MediUX or your template)</span>
               </div>
             </label>
 
@@ -616,7 +616,7 @@ const testWebhook = async () => {
               <input type="checkbox" v-model="localAppriseNotifyMediuxFollow" />
               <div class="type-content">
                 <span class="type-label">MediUX following</span>
-                <span class="type-description">When followed MediUX sets get the creator's new art</span>
+                <span class="type-description">When followed MediUX sets get the creator's new art, and what MediUX first titles got (from MediUX or your template)</span>
               </div>
             </label>
 

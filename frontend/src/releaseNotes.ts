@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.31',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Discord and Apprise: MediUX first sends one summary of what each title got, from MediUX or from your template, under the MediUX following switch.',
+          'Discord and Apprise: new episodes getting their title cards from a followed set are now announced too.',
+          'The Changed outside Simposter notification covers title cards in its wording.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.30',
     date: '2026-12-09',
     sections: [
