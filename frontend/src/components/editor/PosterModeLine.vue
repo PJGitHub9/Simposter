@@ -125,6 +125,10 @@ watch(() => props.movie.key, () => {
       <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
     </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this title alone; sending will still replace its poster.</p>
+    <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
+      Each poster comes from the highest creator in your MediUX ranking that has it, else this library's auto-generate preset, and is replaced when a higher-ranked creator posts it.
+      Automatic renders skip this title. Sending from here replaces the poster and keeps it until you set the mode again.
+    </p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}
       <button type="button" class="pm-dismiss" :disabled="!groupLoaded" @click="dismissWarning">Dismiss</button>

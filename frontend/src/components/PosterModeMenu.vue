@@ -44,6 +44,8 @@ async function apply() {
       <option value="full" :title="MODE_HELP.full">Full</option>
       <option value="overlay_only" :title="MODE_HELP.overlay_only">Overlay only</option>
       <option value="leave_alone" :title="MODE_HELP.leave_alone">Leave alone</option>
+      <option value="mediux" :title="MODE_HELP.mediux">MediUX first</option>
+      <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">MediUX first with overlays</option>
       <option value="rules">Follow rules</option>
     </select>
     <span v-if="message" class="mode-msg">{{ message }}</span>

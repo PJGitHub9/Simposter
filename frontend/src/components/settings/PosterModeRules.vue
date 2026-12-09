@@ -99,6 +99,8 @@ function inactiveNote(rule: PosterModeRule): string {
       >
         <option value="overlay_only">Overlay only</option>
         <option value="leave_alone">Leave alone</option>
+        <option value="mediux">MediUX first</option>
+        <option value="mediux_overlay">MediUX first with overlays</option>
       </select>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>

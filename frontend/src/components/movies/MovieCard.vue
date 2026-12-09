@@ -158,6 +158,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
           <rect x="5" y="11" width="14" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
+        <svg v-else-if="modeBadge === 'mediux'" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <line x1="6" y1="20" x2="6" y2="12" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="18" y1="20" x2="18" y2="8" />
+        </svg>
         <svg v-else width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <polygon points="12 2 2 7 12 12 22 7 12 2" />
           <polyline points="2 12 12 17 22 12" />
@@ -350,6 +355,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   color: #ffb020;
   border-color: rgba(255, 176, 32, 0.7);
   background: rgba(60, 36, 0, 0.75);
+}
+
+.mode-badge.mode-mediux {
+  color: #a78bfa;
+  border-color: rgba(167, 139, 250, 0.55);
 }
 
 .mode-badge.mode-lock {

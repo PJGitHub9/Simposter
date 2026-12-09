@@ -211,7 +211,7 @@ const selectedModeItems = computed(() => {
   return movies.value.filter(m => keys.has(m.key))
 })
 const selectedOverlayOnlyCount = computed(() => selectedModeItems.value.filter(m => m.poster_mode === 'overlay_only').length)
-const selectedLeaveAloneCount = computed(() => selectedModeItems.value.filter(m => m.poster_mode === 'leave_alone').length)
+const selectedLeaveAloneCount = computed(() => selectedModeItems.value.filter(m => ['leave_alone', 'mediux', 'mediux_overlay'].includes(m.poster_mode || '')).length)
 async function onModeChanged(_mode: PosterMode | null, updated: number) {
   if (updated > 0) await fetchMovies(true)
 }
@@ -1166,12 +1166,12 @@ onMounted(async () => {
         <div v-if="selectedLeaveAloneCount > 0" class="checkboxes">
           <label class="checkbox-label">
             <input type="checkbox" v-model="includeLeaveAlone" />
-            Include Leave alone titles
+            Include Leave alone and MediUX first titles
           </label>
         </div>
         <p v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="mode-note">
           <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Overlay only: the selected preset's overlays are drawn on their current poster, and no new poster is made. </template>
-          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Leave alone ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Leave alone or MediUX first ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
         </p>
 
         <button

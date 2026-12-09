@@ -86,7 +86,7 @@ The editor has three columns.
 
 At the bottom: **Labels to remove on send** (Plex only, e.g. Kometa's "Overlay" label) and **Preview**. The preview also updates by itself a moment after you change something.
 
-**Middle: what's on the server now.** The current poster and logo, with ‹ › to switch between servers when the title is on more than one. **Poster mode** sets how Simposter treats this title: Full (the default), Overlay only (keep another app's poster and only add overlays; the line names the preset Simposter redraws with) or Leave alone. See [Posters from another app](OVERLAYS.md#posters-from-another-app). The column can be hidden with **‹ Hide**.
+**Middle: what's on the server now.** The current poster and logo, with ‹ › to switch between servers when the title is on more than one. **Poster mode** sets how Simposter treats this title: Full (the default), Overlay only (keep another app's poster and only add overlays; the line names the preset Simposter redraws with), Leave alone, or MediUX first (see [MediUX first](#mediux-first)). See [Posters from another app](OVERLAYS.md#posters-from-another-app). The column can be hidden with **‹ Hide**.
 
 **Right: the preview.** The status shows *Rendering...*, *Not up to date* or *Up to date*. **Boxes** draws the logo box (yellow) and text box (blue) on the preview; drag a box to move it or its corner to resize it. **Guides** shows centre lines and a safe area.
 
@@ -129,7 +129,7 @@ Batch Edit works on many titles at once. Pick what to do at the top: **Create po
 
 **Batch Results** above the grid shows the last run for this library, kept on the server, so it's still there after a reload, on another device or after a restart, and a run still going when you open the page shows up when it finishes. It lists only what needs attention: titles that failed (and why), and titles a ticked server didn't get, per server ("Plex ✓, Jellyfin — not linked to this library's group"). A failed logo is listed even when its poster went through. For TV, the failing seasons are listed under their show. Tick **Show all items** for the full list, including servers that simply don't have the title (shown grey, not counted as a problem), or **Fallbacks**, **Skipped** and **Stopped** for those. The last 10 runs for each library can be picked from the list at the top right. Only one batch runs at a time; starting another while one is going is refused.
 
-Titles set to **Leave alone** are skipped unless you tick "Include Leave alone titles". **Set mode...** changes the poster mode of every selected title.
+Titles set to **Leave alone** or **MediUX first** are skipped unless you tick "Include Leave alone and MediUX first titles". **Set mode...** changes the poster mode of every selected title.
 
 TV Batch Edit also has an **Include seasons** option.
 
@@ -337,6 +337,18 @@ A MediUX creator's set can stay up to date by itself. In the movie editor, pick 
 - **Notifications**: one message per check that sent something, switched with *MediUX following* in Settings → Notifications.
 
 - **Title cards for new episodes**: when a followed show gets a new episode, its card from the set is sent as soon as Simposter sees the episode: at the end of a library scan, or a couple of minutes after a Sonarr import or a Tautulli "added" notification (tried again 15 minutes later if the server hasn't picked the file up yet). Otherwise the nightly check sends it. Cards you replaced or stopped following are left alone.
+
+### MediUX first
+
+A poster mode for titles you'd rather take from MediUX than from your template. Set it per title (the editor's **Poster mode**, or **Set mode...** in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag), like the other modes. It uses your creator ranking (Settings → Sources):
+
+- **Each piece from your best creator**: the poster, each season poster and each episode's title card come from the highest-ranked creator who has that piece. They can come from different creators: if your #1 has seasons 1 to 3 and your #2 also has season 4, season 4 comes from #2.
+- **Then your template**: a poster or season poster none of your ranked creators has is made with the library's auto-generate preset (the poster Full mode would make). A title card none of them has keeps the server's own image. Creators outside your ranking are never used.
+- **Upgrades**: when a higher-ranked creator posts a piece later, it replaces what was sent (a template poster, or a lower-ranked creator's). This is looked at every night after the follow check, after library scans (new seasons and episodes) and when Sonarr or Tautulli reports something new.
+- **MediUX first with overlays** draws the auto-generate preset's overlays on the MediUX posters. Template posters look the way the preset makes them either way.
+- **Your changes win**: a poster or season you send yourself is kept and never replaced. Setting the mode again takes the whole title back.
+- **Automatic renders** (webhooks, auto-generate, retries) skip a MediUX first title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to the template; it tries again later.
+- **Switching to another mode** stops following everything MediUX first sent, so the new mode applies.
 
 ### Let another app own the poster
 

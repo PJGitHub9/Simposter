@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.30',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'MediUX first: a poster mode for titles you want from MediUX. Each poster, season poster and title card comes from the highest creator in your MediUX ranking that has it; anything none of them has is made with the library\'s auto-generate preset. When a higher-ranked creator posts a piece later, it replaces what was sent. Set it per title or with a library group rule. MediUX first with overlays adds your preset\'s overlays to the MediUX posters.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.29',
     date: '2026-12-09',
     sections: [

@@ -1,7 +1,10 @@
 """Poster modes: per library group and title, who makes the poster.
 
 full: Simposter makes it. overlay_only: Simposter adds overlays to a clean
-copy. leave_alone: Simposter does not touch it. Effective mode = manual, else
+copy. leave_alone: Simposter does not touch it. mediux / mediux_overlay
+(v1.9.30): each piece from the best-ranked MediUX creator, else the group's
+template, upgraded later (backend/mediux_first.py); automatic renders treat
+it as Leave alone (or Overlay only for pieces followed with overlays). Effective mode = manual, else
 rule, else full. A title is keyed by TMDb id (movies) or TVDB-else-TMDb id
 (shows); a title with no id is always full.
 """
@@ -13,7 +16,8 @@ from . import database as db
 
 logger = logging.getLogger("simposter")
 
-MODES = ("full", "overlay_only", "leave_alone")
+MODES = ("full", "overlay_only", "leave_alone", "mediux", "mediux_overlay")
+MEDIUX_MODES = ("mediux", "mediux_overlay")
 
 
 def group_id_for(server_id: str, library_id: str, media_type: str) -> str:
@@ -144,6 +148,14 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         if followed:
             mode, reason = followed, "following a MediUX set"
+    elif mode in MEDIUX_MODES:
+        # MediUX first sends this title's pieces itself: an automatic render
+        # only prompts it to look (new season, new title), and is skipped.
+        from . import mediux_first
+        mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        followed = None if allow_followed else _followed_mode(server_id, rating_key, library_id, is_tv,
+                                                              tmdb_id, tvdb_id)
+        mode, reason = followed or "leave_alone", "MediUX first"
     if mode != "full":
         logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     return mode
@@ -192,8 +204,10 @@ def infer_is_tv(rating_key: str) -> bool:
 
 RULE_SOURCES = ("plex_label", "arr_tag")
 _ARR_REASONS = ("radarr tag", "sonarr tag")
-_MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full"}
-_RULE_RANK = {"overlay_only": 1, "leave_alone": 2}
+_MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full",
+               "mediux": "MediUX first", "mediux_overlay": "MediUX first with overlays"}
+# Leave alone wins over the others; among equals the earlier rule wins.
+_RULE_RANK = {"overlay_only": 1, "mediux": 1, "mediux_overlay": 1, "leave_alone": 2}
 
 
 def _find_group(group_id: str) -> Optional[Dict[str, Any]]:
@@ -545,8 +559,11 @@ def _member_copies(group_id: str, media_type: str, id_type: str, item_id: str) -
 def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, new_mode: str) -> None:
     """Clean up after a title's effective mode changes. leave_alone: drop its
     retry-queue rows, Overlay Refresh tracking and drift marks on every member
-    server. overlay_only: drop its retry-queue rows and drift marks. full: nothing. Never raises."""
-    if new_mode not in ("leave_alone", "overlay_only"):
+    server. overlay_only and MediUX first: drop its retry-queue rows and drift
+    marks. full: nothing. MediUX first starts (or stops) managing it. Never raises."""
+    from . import mediux_first
+    mediux_first.on_mode_change(group_id, media_type, id_type, item_id, new_mode)
+    if new_mode not in ("leave_alone", "overlay_only") + MEDIUX_MODES:
         return
     try:
         copies = _member_copies(group_id, media_type, id_type, item_id)

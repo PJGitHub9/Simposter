@@ -724,6 +724,8 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             poster_drift.flush_notifications()
             if media_type == "tv":
                 title_cards.after_scan()
+            from .. import mediux_first
+            mediux_first.after_scan()
             scan_progress.finish_scan("done")
         except Exception as e:
             scan_progress.finish_scan("error", str(e))
@@ -877,6 +879,9 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
     if any(e.get("media_type") == "tv" for e in scanned):
         from .. import title_cards
         title_cards.after_scan()
+    if scanned:
+        from .. import mediux_first
+        mediux_first.after_scan()
     return {"scanned": scanned, "errors": errors}
 
 

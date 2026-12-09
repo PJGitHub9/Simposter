@@ -1171,8 +1171,8 @@ def schedule_mediux_follow() -> bool:
     if _scheduler is None:
         return False
     try:
-        from . import mediux_follow
-        if not mediux_follow.any_following():
+        from . import mediux_follow, mediux_first
+        if not mediux_follow.any_following() and not mediux_first.any_titles():
             for job_id in (MEDIUX_FOLLOW_DAILY_JOB, MEDIUX_FOLLOW_FULL_JOB):
                 if _scheduler.get_job(job_id):
                     _scheduler.remove_job(job_id)

@@ -438,7 +438,7 @@ MANUAL_SOURCES = frozenset({"manual", "batch", "poster_import"})
 # way and logged once, so a new source can be sorted into one of these lists.
 AUTOMATIC_SOURCES = frozenset({
     "webhook", "auto_generate", "overlay_refresh", "media_mirror", "resend", "drift_putback",
-    "first_run", SOURCE, "rendered", "library", "pinned", "scheduled",
+    "first_run", SOURCE, "rendered", "library", "pinned", "scheduled", "mediux_first",
 })
 # Actions that didn't change the image on the server.
 _NO_CHANGE_ACTIONS = frozenset({"saved_local", "failed"})
@@ -473,8 +473,10 @@ def on_history(rating_key: str, server_id: str, action: str, source: str, piece:
         if status != "success" or action in _NO_CHANGE_ACTIONS:
             return
         ensure_tables()
+        from . import mediux_first
         with db.get_db() as conn:
-            if not conn.execute("SELECT 1 FROM mediux_follows WHERE status='following' LIMIT 1").fetchone():
+            if not conn.execute("SELECT 1 FROM mediux_follows WHERE status='following' LIMIT 1").fetchone() \
+                    and not mediux_first.any_titles():
                 return
             season_row = conn.execute("SELECT show_rating_key FROM season_media_info WHERE rating_key=?",
                                       (str(rating_key),)).fetchone()
@@ -497,6 +499,8 @@ def on_history(rating_key: str, server_id: str, action: str, source: str, piece:
         if not item_key or not lib:
             return
         gid = poster_mode.group_id_for(server_id or "plex-1", str(lib), media_type)
+        if piece == "poster" and season is not None:
+            mediux_first.on_manual(gid, media_type, item_key, season)  # a template-filled poster too
         if season is None:
             # A season we couldn't place: stop following every season (never
             # the show poster), rather than overwrite the user's change later.
@@ -620,8 +624,12 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                 changed_posters.setdefault(str(r["set_id"]), {})[r["season_index"]] = entry
             else:
                 changed_art.append((r, entry))
+        # MediUX first picks new seasons and episodes by creator rank itself
+        # (mediux_first.refresh after this check), so it isn't done here too.
+        from . import mediux_first
+        managed = mediux_first.is_on(group_id, media_type, tmdb_id)
         # A season poster the creator added to a followed show set.
-        if media_type == "tv":
+        if media_type == "tv" and not managed:
             for r in rows:
                 if r["piece"] == "poster" and r["season_index"] == -1:
                     s = by_id.get(str(r["set_id"])) or {}
@@ -629,7 +637,7 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                         if ("poster", int(n)) not in all_rows:
                             changed_posters.setdefault(str(r["set_id"]), {})[int(n)] = e
         # Title cards the creator added to a followed set (new episodes).
-        if media_type == "tv":
+        if media_type == "tv" and not managed:
             for set_id in {str(r["set_id"]) for r in rows if r["piece"] == TITLE_CARD}:
                 for sn, eps in ((by_id.get(set_id) or {}).get("title_cards") or {}).items():
                     for en in (eps or {}):
@@ -683,6 +691,19 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
 
 
 def run_check(full: bool = False) -> Dict[str, Any]:
+    """The follow check, then MediUX first's look for better-ranked creators
+    (skipped when MediUX was down). Never raises."""
+    result = _run_follow_check(full)
+    if not result.get("skipped_outage"):
+        try:
+            from . import mediux_first
+            mediux_first.check_all()
+        except Exception as e:
+            logger.warning("[MEDIUX_FIRST] Daily check failed: %s", e)
+    return result
+
+
+def _run_follow_check(full: bool = False) -> Dict[str, Any]:
     """Send the changes MediUX creators made to followed sets.
 
     Daily: read the changed-sets feed from the last day read (at most 14

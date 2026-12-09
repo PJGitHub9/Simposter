@@ -1,0 +1,450 @@
+"""MediUX first: a poster mode (v1.9.30).
+
+A title in this mode takes each piece from the best-ranked creator in the
+user's MediUX ranking (Settings → Sources) that has it:
+
+  - the show/movie poster and each season poster the servers have;
+  - each episode's title card (TV).
+
+A poster no ranked creator has is rendered with the library group's
+auto-generate preset (the render Full mode would make), once. A title card
+no ranked creator has keeps the server's image. Unranked creators are never
+used. Later, when a better-ranked creator has a piece (or any ranked creator
+has one that was a template render), it is sent and followed instead: the
+"upgrade". Pieces can come from different creators meanwhile.
+
+"mediux_overlay" draws the group's auto-generate preset's overlays on the
+MediUX posters (as a follow with overlays does); "mediux" sends them as they
+are. Template renders always look the way the preset makes them.
+
+Each MediUX piece sent is an ordinary follow row (mediux_follow), so the
+follow job keeps it up to date when the creator changes it. This module only
+adds what to send where nothing is followed or a better creator exists.
+`mediux_first_pieces` records where each poster came from (mediux, template,
+or manual: changed by hand, never touched again until the mode is set again).
+
+Runs: when a title enters the mode, when an automatic render reaches it
+(poster_mode.gate: a webhook, auto-generate, a retry), after library scans
+(new seasons and episodes; MediUX's cached sets only), and after the daily
+follow check (upgrades). Never while MediUX can't be read: an outage never
+falls back to a template.
+"""
+import logging
+import threading
+import time
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from . import database as db
+
+logger = logging.getLogger("simposter")
+
+MODES = ("mediux", "mediux_overlay")
+SOURCE = "mediux_first"
+MEDIUX, TEMPLATE, MANUAL = "mediux", "template", "manual"
+# Follow rows dropped for these reasons were the user's choice: leave the piece alone.
+_USER_REASONS = ("Changed by hand", "Stopped by you")
+
+_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_pieces (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+          "item_key TEXT NOT NULL, season_index INTEGER NOT NULL, source TEXT NOT NULL, updated_at TEXT, "
+          "PRIMARY KEY (group_id, media_type, item_key, season_index))")
+
+_timers: Dict[Tuple[str, str, int], threading.Timer] = {}
+_timers_lock = threading.Lock()
+_run_lock = threading.Lock()
+_RETRY_SECONDS = 15 * 60
+
+
+# --- Where each poster came from ----------------------------------------------
+
+def _pieces(group_id: str, media_type: str, item_key: str) -> Dict[int, str]:
+    with db.get_db() as conn:
+        conn.execute(_TABLE)
+        return {int(r[0]): r[1] for r in conn.execute(
+            "SELECT season_index, source FROM mediux_first_pieces WHERE group_id=? AND media_type=? AND item_key=?",
+            (group_id, media_type, item_key))}
+
+
+def _mark(group_id: str, media_type: str, item_key: str, season_index: int, source: str) -> None:
+    with db.get_db() as conn:
+        conn.execute(_TABLE)
+        conn.execute("INSERT OR REPLACE INTO mediux_first_pieces VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)",
+                     (group_id, media_type, item_key, int(season_index), source))
+
+
+def _forget(group_id: str, media_type: str, item_key: str) -> None:
+    with db.get_db() as conn:
+        conn.execute(_TABLE)
+        conn.execute("DELETE FROM mediux_first_pieces WHERE group_id=? AND media_type=? AND item_key=?",
+                     (group_id, media_type, item_key))
+
+
+def on_manual(group_id: str, media_type: str, item_key: str, season_index: int) -> None:
+    """The user sent this poster by hand (mediux_follow.on_history): keep it."""
+    try:
+        if season_index is None or season_index < -1:
+            return
+        if _pieces(group_id, media_type, item_key).get(int(season_index)) != MANUAL:
+            _mark(group_id, media_type, item_key, int(season_index), MANUAL)
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Couldn't record a manual change: %s", e)
+
+
+# --- Ids and modes --------------------------------------------------------------
+
+def _tvdb_for(tmdb_id) -> Optional[int]:
+    try:
+        with db.get_db() as conn:
+            r = conn.execute("SELECT tvdb_id FROM tv_cache WHERE tmdb_id=? AND tvdb_id IS NOT NULL LIMIT 1",
+                             (int(tmdb_id),)).fetchone()
+        return int(r[0]) if r else None
+    except Exception:
+        return None
+
+
+def _tmdb_for(media_type: str, id_type: str, item_id: str) -> Optional[int]:
+    if id_type == "tmdb":
+        try:
+            return int(item_id)
+        except (TypeError, ValueError):
+            return None
+    try:
+        with db.get_db() as conn:
+            r = conn.execute("SELECT tmdb_id FROM tv_cache WHERE tvdb_id=? AND tmdb_id IS NOT NULL LIMIT 1",
+                             (int(item_id),)).fetchone()
+        return int(r[0]) if r else None
+    except Exception:
+        return None
+
+
+def mode_of(group_id: str, media_type: str, tmdb_id, tvdb_id=None) -> str:
+    from . import poster_mode
+    if media_type == "tv" and not tvdb_id and tmdb_id:
+        tvdb_id = _tvdb_for(tmdb_id)
+    return poster_mode.effective(group_id, media_type, tmdb_id, tvdb_id)[0]
+
+
+def is_on(group_id: str, media_type: str, tmdb_id, tvdb_id=None) -> bool:
+    try:
+        return mode_of(group_id, media_type, tmdb_id, tvdb_id) in MODES
+    except Exception:
+        return False
+
+
+def titles() -> List[Tuple[str, str, str, str]]:
+    """Every (group_id, media_type, id_type, item_id) whose mode is MediUX first."""
+    marks = ",".join("?" * len(MODES))
+    try:
+        with db.get_db() as conn:
+            rows = conn.execute(
+                f"SELECT group_id, media_type, id_type, item_id FROM poster_modes WHERE manual_mode IN ({marks}) "
+                f"OR (manual_mode IS NULL AND rule_mode IN ({marks}))", MODES + MODES).fetchall()
+        return [(r[0], r[1], r[2], str(r[3])) for r in rows]
+    except Exception:
+        return []
+
+
+def any_titles() -> bool:
+    return bool(titles())
+
+
+# --- Mode changes ---------------------------------------------------------------
+
+def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, new_mode: str) -> None:
+    """poster_mode.on_mode_change(): start managing a title, or stop. Never raises."""
+    try:
+        from . import custom_posters, mediux_follow as mf
+        tmdb_id = _tmdb_for(media_type, id_type, item_id)
+        tvdb_id = int(item_id) if id_type == "tvdb" else None
+        ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        if not ikey:
+            return
+        if new_mode in MODES:
+            # Setting the mode means "manage this title": earlier hand changes no longer hold it back.
+            with db.get_db() as conn:
+                conn.execute(_TABLE)
+                conn.execute("DELETE FROM mediux_first_pieces WHERE group_id=? AND media_type=? AND item_key=? "
+                             "AND source=?", (group_id, media_type, ikey, MANUAL))
+                mf.ensure_tables()
+                marks = ",".join("?" * len(_USER_REASONS))
+                conn.execute(f"UPDATE mediux_follows SET status_reason='Before MediUX first' WHERE group_id=? "
+                             f"AND media_type=? AND item_key=? AND status='dropped' AND status_reason IN ({marks})",
+                             (group_id, media_type, ikey) + _USER_REASONS)
+            mf.schedule_check()
+            if tmdb_id:
+                queue(group_id, media_type, tmdb_id, tvdb_id, delay=2.0, ask_mediux=True)
+            else:
+                logger.info("[MEDIUX_FIRST] %s %s:%s has no TMDb id yet; MediUX first starts after the next scan",
+                            group_id, id_type, item_id)
+            return
+        # Leaving the mode: what it sent stops being followed, so the new mode applies.
+        sources = _pieces(group_id, media_type, ikey)
+        if not sources:
+            return
+        dropped = 0
+        for idx, src in sources.items():
+            if src == MEDIUX:
+                dropped += mf.drop(group_id, media_type, ikey, "poster", idx, reason="Poster mode changed")
+        for r in mf.list_for_item(group_id, media_type, ikey):
+            if r["piece"] == mf.TITLE_CARD and r["status"] == "following":
+                dropped += mf.drop(group_id, media_type, ikey, mf.TITLE_CARD, r["season_index"],
+                                   reason="Poster mode changed")
+        _forget(group_id, media_type, ikey)
+        logger.info("[MEDIUX_FIRST] %s %s is now %s; stopped following the %d piece(s) MediUX first sent",
+                    group_id, ikey, new_mode, dropped)
+    except Exception as e:
+        logger.warning("[MEDIUX_FIRST] Mode change handling failed for %s %s:%s: %s", group_id, id_type, item_id, e)
+
+
+# --- Running --------------------------------------------------------------------
+
+def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: float = 60.0,
+          ask_mediux: bool = False, retry: bool = False) -> None:
+    """refresh() in the background after `delay` seconds; calls for the same
+    title while one waits are merged. `retry`: once more 15 minutes later (a
+    server can take a while to show a new season)."""
+    k = (group_id, media_type, int(tmdb_id))
+    with _timers_lock:
+        if k in _timers:
+            return
+
+        def run():
+            with _timers_lock:
+                _timers.pop(k, None)
+            with _run_lock:
+                refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux)
+            if retry:
+                queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False)
+
+        t = threading.Timer(delay, run)
+        t.daemon = True
+        _timers[k] = t
+    t.start()
+
+
+def nudge(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+          tmdb_id=None, tvdb_id=None) -> None:
+    """An automatic render reached a MediUX first title (poster_mode.gate):
+    look again in a minute and 15 minutes later. Never raises."""
+    try:
+        from . import poster_mode
+        res = poster_mode._resolve(server_id or "plex-1", str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
+        if not res:
+            return
+        group_id, media_type, (id_type, item_id) = res
+        tmdb = _tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
+        if tmdb:
+            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=60.0, retry=True)
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] nudge failed for %s: %s", rating_key, e)
+
+
+def after_scan() -> None:
+    """End of a library scan: new seasons and episodes of MediUX first titles."""
+    for group_id, media_type, id_type, item_id in titles():
+        tmdb = _tmdb_for(media_type, id_type, item_id)
+        if tmdb:
+            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=10.0)
+
+
+def check_all() -> Dict[str, int]:
+    """After the daily follow check: look for better-ranked creators (MediUX's
+    24 h cache, so at most one request per title a day). Never raises."""
+    out = {"titles": 0, "sent": 0}
+    for n, (group_id, media_type, id_type, item_id) in enumerate(titles()):
+        tmdb = _tmdb_for(media_type, id_type, item_id)
+        if not tmdb:
+            continue
+        if n:
+            time.sleep(1.0)
+        with _run_lock:
+            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=True)
+        if res.get("skipped") == "MediUX can't be read":
+            break
+        out["titles"] += 1
+        out["sent"] += len(res["sent"])
+    if out["titles"]:
+        logger.info("[MEDIUX_FIRST] Daily check: %d title(s), %d upgrade(s) sent", out["titles"], out["sent"])
+    return out
+
+
+# --- The work -------------------------------------------------------------------
+
+def _poster_entry(s: Dict[str, Any], idx: int) -> Optional[Dict[str, Any]]:
+    if idx < 0:
+        return s.get("poster") or None
+    sp = s.get("season_posters") or {}
+    return sp.get(idx) or sp.get(str(idx)) or None
+
+
+def _card_entry(s: Dict[str, Any], season: int, episode: int) -> Optional[Dict[str, Any]]:
+    cards = s.get("title_cards") or {}
+    eps = cards.get(season) or cards.get(str(season)) or {}
+    return eps.get(episode) or eps.get(str(episode)) or None
+
+
+def _held_back(row: Optional[Dict[str, Any]]) -> bool:
+    return bool(row) and row["status"] == "dropped" and (row.get("status_reason") or "") in _USER_REASONS
+
+
+def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict[str, Any]]]:
+    from . import mediux_client
+    kind = "show" if media_type == "tv" else "movie"
+    if not ask_mediux:
+        cached = mediux_client._read_cache(kind, int(tmdb_id), any_age=True)
+        if cached is not None:
+            return cached
+    return mediux_client._get_sets(kind, int(tmdb_id), strict=True)
+
+
+def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False) -> Dict[str, Any]:
+    """Fill and upgrade one MediUX first title. Never raises.
+    Returns {sent: [...], template: [...], errors: [...], skipped: reason}."""
+    out: Dict[str, Any] = {"sent": [], "template": [], "errors": [], "skipped": ""}
+    try:
+        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out)
+    except Exception as e:
+        logger.warning("[MEDIUX_FIRST] %s tmdb %s failed: %s", media_type, tmdb_id, e)
+        out["errors"].append(str(e))
+    return out
+
+
+def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out) -> None:
+    from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, overlay_only
+    is_tv = media_type == "tv"
+    if is_tv and not tvdb_id:
+        tvdb_id = _tvdb_for(tmdb_id)
+    mode = mode_of(group_id, media_type, tmdb_id, tvdb_id)
+    if mode not in MODES:
+        out["skipped"] = "not MediUX first"
+        return
+    member = mf._member_for_group(group_id, media_type, tmdb_id)
+    if not member:
+        out["skipped"] = "not in the library"
+        return
+    _gid, copies = mf._copies(member[0], member[1], media_type, tmdb_id, tvdb_id)
+    if not copies:
+        out["skipped"] = "not in the library"
+        return
+    sets = _sets(media_type, tmdb_id, ask_mediux)
+    if sets is None:
+        out["skipped"] = "MediUX can't be read"
+        logger.info("[MEDIUX_FIRST] tmdb %s: MediUX can't be read; trying again later (no template fallback)", tmdb_id)
+        return
+    ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+    title = copies[0].get("title") or ikey
+    year = copies[0].get("year")
+    rk = mr.ranking()
+    ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+    follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
+    sources = _pieces(group_id, media_type, ikey)
+
+    wanted = [-1]
+    if is_tv:
+        try:
+            wanted += sorted(custom_posters._season_keys(copies[0]))
+        except Exception as e:
+            out["errors"].append(f"seasons: {e}")
+    send: Dict[str, Dict[int, Dict[str, Any]]] = {}
+    set_by_id: Dict[str, Dict[str, Any]] = {}
+    need_template: List[int] = []
+    for idx in wanted:
+        row = follows.get(("poster", idx))
+        if _held_back(row) or sources.get(idx) == MANUAL:
+            continue
+        cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
+        best = next(((s, e) for s in ranked for e in [_poster_entry(s, idx)] if e), None)
+        if best:
+            if cur is None or mr.rank_of(best[0].get("creator"), rk) < cur:
+                sid = str(best[0].get("set_id"))
+                send.setdefault(sid, {})[idx] = best[1]
+                set_by_id[sid] = best[0]
+        elif cur is None and sources.get(idx) != TEMPLATE:
+            need_template.append(idx)
+
+    with_overlays = mode == "mediux_overlay"
+    preset = overlay_only._group_auto_generate(member[0], member[1], media_type)
+    for sid, entries in send.items():
+        creator = set_by_id[sid].get("creator") or ""
+        sent: List[str] = []
+        errors: List[str] = []
+        mf._import_posters(group_id, media_type, tmdb_id, tvdb_id, ikey, copies, entries, sid, creator,
+                           with_overlays, title, year, sent, errors, set_mode=False,
+                           overlay_preset=preset if with_overlays else None)
+        out["errors"].extend(errors)
+        now = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
+        for idx in entries:
+            r = now.get(("poster", idx))
+            if r and r["status"] == "following" and str(r["set_id"]) == sid:
+                _mark(group_id, media_type, ikey, idx, MEDIUX)
+                out["sent"].append(f"{_label(idx)} from {creator}")
+
+    if need_template:
+        if not preset or not preset.get("preset_id"):
+            out["errors"].append("no auto-generate preset for this library, so there's no template to fall back to")
+        else:
+            _render_template(copies[0], media_type, preset, need_template)
+            for idx in need_template:
+                _mark(group_id, media_type, ikey, idx, TEMPLATE)
+            out["template"] = [_label(i) for i in need_template]
+
+    if is_tv and ranked:
+        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out)
+
+    if out["sent"] or out["template"] or out["errors"]:
+        logger.info("[MEDIUX_FIRST] %s: %s%s%s", title,
+                    ("sent " + ", ".join(out["sent"])) if out["sent"] else "nothing new from MediUX",
+                    ("; rendered with %s:%s: %s" % (preset.get("template_id"), preset.get("preset_id"),
+                                                     ", ".join(out["template"]))) if out["template"] else "",
+                    ("; " + "; ".join(out["errors"][:3])) if out["errors"] else "")
+
+
+def _label(idx: int) -> str:
+    return "poster" if idx < 0 else "Specials" if idx == 0 else f"season {idx}"
+
+
+def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, Any], idxs: List[int]) -> None:
+    """The render Full mode would make, for these pieces only (the normal webhook pipeline)."""
+    from .api.webhooks import process_webhook_poster_generation
+    is_tv = media_type == "tv"
+    common = dict(rating_key=str(copy["rating_key"]), template_id=preset.get("template_id") or "uniformlogo",
+                  preset_id=preset["preset_id"], auto_send=True, auto_labels=[], library_id=copy.get("library_id"),
+                  is_tv=is_tv, server_id=copy["server_id"], source=SOURCE, mode_checked=True)
+    if -1 in idxs:
+        process_webhook_poster_generation(include_seasons=False, affected_seasons=None, **common)
+    seasons = [i for i in idxs if i >= 0]
+    if is_tv and seasons:
+        process_webhook_poster_generation(include_seasons=True, affected_seasons=seasons, **common)
+
+
+def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out) -> None:
+    """Title cards: each episode on the servers from the best-ranked creator that has one."""
+    from . import mediux_ranking as mr, title_cards as tc
+    if not any(s.get("title_cards") for s in ranked):
+        return
+    try:
+        _g, _copies, able = tc._able_copies(member[0], member[1], tmdb_id, tvdb_id)
+    except Exception as e:
+        out["errors"].append(f"title cards: {e}")
+        return
+    have: Set[Tuple[int, int]] = set()
+    for c in able:
+        try:
+            have |= {(int(e["season"]), int(e["episode"])) for e in tc.episodes(c["server_id"], c["rating_key"])}
+        except Exception as e:
+            out["errors"].append(f"episodes on {c['server_id']}: {e}")
+    by_set: Dict[str, Tuple[Dict[str, Any], Set[Tuple[int, int]]]] = {}
+    for sn, en in sorted(have):
+        row = follows.get((tc.TITLE_CARD, tc.follow_index(sn, en)))
+        if _held_back(row):
+            continue
+        cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
+        for s in ranked:
+            if _card_entry(s, sn, en):
+                if cur is None or mr.rank_of(s.get("creator"), rk) < cur:
+                    by_set.setdefault(str(s.get("set_id")), (s, set()))[1].add((sn, en))
+                break
+    for sid, (s, pairs) in by_set.items():
+        res = tc.import_cards(member[0], member[1], tmdb_id, tvdb_id, sid, only=pairs, set_entry=s, log_empty=False)
+        if res["sent"]:
+            out["sent"].append(f"{res['sent']} title card{'s' if res['sent'] != 1 else ''} from {s.get('creator') or '?'}")
+        out["errors"].extend(f"title cards: {e}" for e in res["errors"][:3])

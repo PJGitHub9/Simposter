@@ -1,15 +1,18 @@
 // Poster modes (backend/poster_mode.py): per library group and title, who makes
 // the poster. full = Simposter; overlay_only = overlays on a clean copy;
-// leave_alone = Simposter doesn't touch it.
+// leave_alone = Simposter doesn't touch it. mediux / mediux_overlay = MediUX
+// first: each piece from the best-ranked MediUX creator, else the template.
 import { ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
-export type PosterMode = 'full' | 'overlay_only' | 'leave_alone'
+export type PosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 
 export const MODE_LABELS: Record<PosterMode, string> = {
   full: 'Full',
   overlay_only: 'Overlay only',
   leave_alone: 'Leave alone',
+  mediux: 'MediUX first',
+  mediux_overlay: 'MediUX first with overlays',
 }
 
 /** What each mode does, for tooltips on the mode pickers. */
@@ -17,7 +20,11 @@ export const MODE_HELP: Record<PosterMode, string> = {
   full: 'Simposter makes the whole poster.',
   overlay_only: "Keeps the title's own poster (from another app or an import) and draws a preset's overlays on it. Which preset: the one picked in the editor or Batch Edit; when Simposter redraws on its own, the preset last drawn on the title, else the one it was last sent with, else the library's auto-generate preset.",
   leave_alone: 'Simposter never changes the poster.',
+  mediux: "Each poster (and season poster, and episode title card) comes from the highest creator in your MediUX ranking that has it. If none of them has it, Simposter makes it with the library's auto-generate preset. When a higher-ranked creator posts it later, it replaces what was sent.",
+  mediux_overlay: "Like MediUX first, with the auto-generate preset's overlays drawn on the MediUX posters.",
 }
+
+export const MEDIUX_MODES: PosterMode[] = ['mediux', 'mediux_overlay']
 
 /** The preset an Overlay only title's overlays come from when Simposter redraws
  *  them on its own (GET /api/overlay-only/preset). */
@@ -49,9 +56,10 @@ export function modeLabel(mode?: string | null): string {
 }
 
 /** Which small icon a card shows: none for Full. */
-export function modeIcon(mode?: string | null): 'overlay' | 'lock' | null {
+export function modeIcon(mode?: string | null): 'overlay' | 'lock' | 'mediux' | null {
   if (mode === 'overlay_only') return 'overlay'
   if (mode === 'leave_alone') return 'lock'
+  if (mode === 'mediux' || mode === 'mediux_overlay') return 'mediux'
   return null
 }
 
@@ -140,6 +148,8 @@ export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost'; label: stri
   { value: 'full', label: 'Full' },
   { value: 'overlay_only', label: 'Overlay only' },
   { value: 'leave_alone', label: 'Leave alone' },
+  { value: 'mediux', label: 'MediUX first' },
+  { value: 'mediux_overlay', label: 'MediUX first with overlays' },
   { value: 'lost', label: 'Lost its rule' },
 ]
 

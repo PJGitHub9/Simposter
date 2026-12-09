@@ -2340,6 +2340,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         if scanned_tv:
             from .. import title_cards
             title_cards.after_scan()
+        from .. import mediux_first
+        mediux_first.after_scan()  # new seasons/episodes of MediUX first titles
         scan_progress.finish_scan("done")
         return result
     except HTTPException as e:

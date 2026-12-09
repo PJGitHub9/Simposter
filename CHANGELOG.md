@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.9.30 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
+
+### New
+- **MediUX first** poster mode (`mediux`, and `mediux_overlay` for overlays on the MediUX posters), set per title or by a group rule like the other modes. `backend/mediux_first.py`:
+  - Each poster (show/movie, each season the servers have) comes from the best-ranked creator in the MediUX ranking that has it; unranked creators are never used. A poster none of them has is rendered once with the group's auto-generate preset (`process_webhook_poster_generation`, source `mediux_first`, the series and the missing seasons only). Each episode's title card comes from the best-ranked creator that has it; none: the server's image stays.
+  - Upgrade: a piece is re-sent when a strictly better-ranked creator has it (or any ranked creator has one that was a template render). MediUX pieces are ordinary follow rows, so the follow check keeps them current.
+  - `mediux_first_pieces` records each poster's source (mediux, template, manual). A poster sent by hand (History, manual sources) or a follow dropped by hand or "Stop" is never touched again until the mode is set again. Leaving the mode drops the follows it made.
+  - Runs: on entering the mode; from `poster_mode.gate` (an automatic render of the title nudges it, 1 and 15 minutes later); after library scans (cached sets only); after the daily follow check (`check_all`, 24 h set cache). MediUX unreadable: nothing happens, never a template fallback.
+  - `gate()` returns Leave alone for these titles (Overlay only for pieces followed with overlays), so webhooks, auto-generate and retries don't render them. The follow check's "creator added a season / title card" sends and `title_cards.send_new_episodes` skip them (MediUX first decides by rank).
+- Mode pickers (editor, Batch Edit, group rules, grid filter) list **MediUX first** and **MediUX first with overlays**; cards show a bars badge.
+
 ## v1.9.29 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/title-cards.md`.

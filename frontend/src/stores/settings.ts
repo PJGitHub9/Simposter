@@ -72,7 +72,7 @@ export type ArrInstance = {
 export type PosterModeRule = {
   source: 'plex_label' | 'arr_tag'  // arr_tag: a tag in the group's linked Radarr/Sonarr
   value: string
-  mode: 'overlay_only' | 'leave_alone'
+  mode: 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 }
 
 export type LibraryGroup = {

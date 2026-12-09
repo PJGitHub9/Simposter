@@ -496,6 +496,9 @@ def _pending_cards(tmdb_ids: Optional[Set[int]], ask_mediux: bool) -> List[Dict[
         tmdb_id = int(item_key.split(":", 1)[1])
         if tmdb_ids is not None and tmdb_id not in tmdb_ids:
             continue
+        from . import mediux_first
+        if mediux_first.is_on(gid, "tv", tmdb_id):
+            continue  # MediUX first picks each new episode's card by creator rank
         sets = mediux_client.get_show_sets(tmdb_id) if ask_mediux else mediux_client.cached_show_sets(tmdb_id)
         by_id = {str(x.get("set_id")): x for x in sets or []}
         for set_id in set_ids:
@@ -607,11 +610,19 @@ def has_followed_cards() -> bool:
 
 def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str] = None) -> None:
     """A webhook said a show got new episodes. Cheap when nothing follows."""
-    if not has_followed_cards():
+    from . import mediux_first
+    managed = mediux_first.any_titles()
+    if not has_followed_cards() and not managed:
         return
     ids = tmdb_ids_for_show(tvdb_id, rating_key, server_id)
-    if ids:
+    if ids and has_followed_cards():
         queue_new_episodes(ids, delay=120.0, retry=True)
+    if ids and managed:
+        for group_id, media_type, id_type, item_id in mediux_first.titles():
+            tmdb = mediux_first._tmdb_for(media_type, id_type, item_id)
+            if media_type == "tv" and tmdb in ids:
+                mediux_first.queue(group_id, "tv", tmdb, int(item_id) if id_type == "tvdb" else None,
+                                   delay=120.0, retry=True)
 
 
 def after_scan() -> None:
