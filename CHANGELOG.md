@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.19 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Fixes
+- **Sidebar library names starting with a number**: "4k movies" showed as "k movies". The sidebar strips the emoji at the start of each label using `\p{Emoji}`, which also matches the digits 0-9, `#` and `*`. It now strips only pictographic emoji (and keycap sequences such as 4️⃣), so "4k movies", "1080p" and "#1 picks" show in full.
+
 ## v1.9.18 (2026-12-08)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

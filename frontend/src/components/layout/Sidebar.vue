@@ -49,7 +49,10 @@ const getIcon = (label: string) => {
   return match ? match[0] : label.charAt(0)
 }
 
-const getTextLabel = (label: string) => label.replace(/^[\p{Emoji_Presentation}\p{Emoji}\uFE0F\s]+/u, '').trim()
+// Strips the leading emoji only. Not \p{Emoji}: it includes the digits 0-9,
+// # and *, which ate the "4" of a library named "4k movies".
+const LEADING_EMOJI = /^(?:[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\uFE0F\u200D\s]|[0-9#*]\uFE0F?\u20E3)+/u
+const getTextLabel = (label: string) => label.replace(LEADING_EMOJI, '').trim()
 
 // Line icons for the top-level entries, keyed by the label's leading emoji
 // (App.vue still builds labels with one; the emoji itself is never shown).
