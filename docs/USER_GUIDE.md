@@ -350,6 +350,7 @@ A poster mode for titles you'd rather take from MediUX than from your template. 
 - **Your changes win**: a poster or season you send yourself is kept and never replaced. Setting the mode again takes the whole title back.
 - **Automatic renders** (webhooks, auto-generate, retries) skip a MediUX first title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to the template; it tries again later.
 - **Switching to another mode** stops following everything MediUX first sent, so the new mode applies.
+- **In the editor**: the preview shows the poster MediUX first sends for the title (on a show, for the series or the season you're viewing), with a note naming the creator and their place in your ranking. **Apply MediUX first now** sends it straight away instead of waiting for the next run. When none of your ranked creators has the poster, the note says which preset makes it and the preview is your own render. **Preview my own render** switches to the normal editor preview; sending that replaces the poster, and MediUX first keeps your poster until you set the mode again.
 
 ### Let another app own the poster
 

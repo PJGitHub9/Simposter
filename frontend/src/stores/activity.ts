@@ -48,6 +48,7 @@ const STARTS: RegExp[] = [
   /\/api\/poster-import\/files(\/\d+\/sync)?$/,
   /\/api\/overlay-refresh\/(run|run-overlay|run-preset|data-refresh\/now)$/,
   /\/api\/media-mirror\/run$/,
+  /\/api\/mediux-first\/apply$/,
   /\/api\/batch(-movies|-tv-shows)?$/,
 ]
 

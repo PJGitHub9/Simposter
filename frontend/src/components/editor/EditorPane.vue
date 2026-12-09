@@ -20,6 +20,7 @@ import UploadPosterModal from './UploadPosterModal.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
 import MediuxFollowLine from './MediuxFollowLine.vue'
+import MediuxFirstBanner from './MediuxFirstBanner.vue'
 import { notifySendSummary } from '../../services/sendNotify'
 import { getApiBase } from '../../services/apiBase'
 import { mediaServerLabel } from '../../services/mediaServerLabel'
@@ -125,6 +126,10 @@ const sendButtonLabel = computed(() => {
 // For an Overlay only title the manual settings don't apply: the poster is the
 // server's current one and only the preset's overlays are drawn on it.
 const posterMode = ref('full')
+type MediuxFirstInfo = {
+  status: string; creator?: string; rank?: number; set_title?: string; image_data?: string; reason?: string
+  preset_name?: string; overlays?: boolean; kept_by_hand?: boolean
+}
 const overlayOnly = computed(() => posterMode.value === 'overlay_only' && !isApiMode.value && props.movie.mediaType !== 'collection')
 const overlayOnlyMessage = ref('')
 // The big empty-preview text in Overlay only mode: the backend's reason when
@@ -243,6 +248,76 @@ async function doOverlayOnlySend() {
   }
 }
 watch([overlayOnly, () => props.movie.key, viewingServerId], ([on]) => { if (on) doOverlayOnlyPreview() })
+
+// ── MediUX first titles (v1.9.33) ──────────────────────────────────────────
+// The preview shows the poster MediUX first sends (the best-ranked creator's,
+// with the auto-generate preset's overlays in the overlays variant). "Preview
+// my own render" switches back to the normal editor render, which Send sends.
+const mediuxFirst = computed(() => (posterMode.value === 'mediux' || posterMode.value === 'mediux_overlay')
+  && !isApiMode.value && props.movie.mediaType !== 'collection')
+const mxOwn = ref(false)
+const mxInfo = ref<MediuxFirstInfo | null>(null)
+const mxBusy = ref(false)
+const mxApplying = ref(false)
+let mxSeq = 0
+const mxShowing = computed(() => mediuxFirst.value && !mxOwn.value && mxInfo.value?.status === 'mediux')
+async function doMediuxFirstPreview(): Promise<string> {
+  const seq = ++mxSeq
+  const key = props.movie.key
+  mxBusy.value = true
+  render.loading.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/preview`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '',
+        media_type: 'movie', tmdb_id: props.movie.tmdb_id || null, rating_key: String(props.movie.key), mode: posterMode.value,
+      }),
+    })
+    const data: MediuxFirstInfo = await res.json().catch(() => ({ status: 'error', reason: 'Could not read the answer.' }))
+    if (seq !== mxSeq || key !== props.movie.key) return 'stale'
+    mxInfo.value = data
+    if (data.status === 'mediux' && data.image_data) {
+      render.lastPreview.value = data.image_data
+      lastPreviewKey.value = key
+      previewDirty.value = false
+    }
+    return data.status
+  } catch {
+    if (seq === mxSeq) mxInfo.value = { status: 'error', reason: 'Could not reach Simposter.' }
+    return 'error'
+  } finally {
+    if (seq === mxSeq) { mxBusy.value = false; render.loading.value = false }
+  }
+}
+function mxUseOwn(own: boolean) {
+  mxOwn.value = own
+  render.lastPreview.value = ''
+  doPreview()
+}
+async function mxApply() {
+  mxApplying.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/apply`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '',
+        media_type: 'movie', tmdb_id: props.movie.tmdb_id || null }),
+    })
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not start MediUX first')
+    success('MediUX first is updating this title now')
+    setTimeout(() => { refreshCurrentPoster(); followRefresh.value += 1 }, 8000)
+  } catch (err: unknown) {
+    notifyError(err instanceof Error ? err.message : 'Could not start MediUX first')
+  } finally {
+    mxApplying.value = false
+  }
+}
+watch([mediuxFirst, posterMode, () => props.movie.key], ([on], old) => {
+  mxInfo.value = null
+  if (old && old[2] !== props.movie.key) mxOwn.value = false
+  if (on && !mxOwn.value) { render.lastPreview.value = ''; doPreview() }
+  else if (!on && old && old[0]) { mxOwn.value = false; render.lastPreview.value = ''; doPreview() }
+})
 function refreshCurrentPoster() {
   fetchExistingPoster(true)
   if (overlayOnly.value) doOverlayOnlyPreview(true)
@@ -1472,6 +1547,13 @@ const toggleLabel = (label: string) => {
 
 const doPreview = async () => {
   if (overlayOnly.value) return doOverlayOnlyPreview()
+  if (mediuxFirst.value && !mxOwn.value) {
+    // Same title and mode: the MediUX poster doesn't change with the editor's settings.
+    if (mxInfo.value?.status === 'mediux' && lastPreviewKey.value === props.movie.key && render.lastPreview.value) { previewDirty.value = false; return }
+    const st = mxInfo.value && mxInfo.value.status !== 'mediux' ? mxInfo.value.status : await doMediuxFirstPreview()
+    if (st === 'mediux' || st === 'stale') return
+    // No ranked creator has it (or MediUX can't be read): the editor's own render below.
+  }
   if (!bgUrl.value) return
   // Capture the target item's identity and this request's sequence number before
   // it goes out. If the user switches to a different movie/collection, or fires
@@ -2649,7 +2731,7 @@ watch(
         <div class="preview-main">
           <div class="preview-header-row">
             <div class="preview-label">
-              Preview<span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
+              Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX first sends for this title"> MediUX first</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
               <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
@@ -2667,7 +2749,11 @@ watch(
               </button>
               <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
               <button v-if="props.movie.mediaType !== 'collection'" type="button" class="btn-save btn-inline" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
-              <button :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
+              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this title's MediUX first posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX first now' }}</span>
+              </button>
+              <button v-else :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
@@ -2680,6 +2766,7 @@ watch(
             @close="showSendModal = false"
             @send="onSendModalConfirm"
           />
+          <MediuxFirstBanner v-if="mediuxFirst" :info="mxInfo" :own="mxOwn" :busy="mxBusy" @own="mxUseOwn" />
           <div v-if="overlayOnly && lastPreview && (overlayOnlyHasOverlays || overlayOnlyOverlaidBase)" class="overlay-only-banner" :class="{ warn: overlayOnlyOverlaidBase }">
             <span v-if="overlayOnlyOverlaidBase">
               The poster on this server already has Simposter's overlays and there's no clean copy to draw on, so they show twice here.
@@ -2719,7 +2806,7 @@ watch(
 
 
             <PreviewOverlay
-              v-if="lastPreview && !overlayOnly"
+              v-if="lastPreview && !overlayOnly && !mxShowing"
               v-model:show-boxes="showBoundingBox"
               :img="previewImgRef"
               :can-show-boxes="isUniformLogo"

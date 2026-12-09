@@ -637,3 +637,37 @@ def api_title_cards_import(req: TitleCardImportRequest):
 def api_title_cards_import_status():
     from .. import title_cards
     return title_cards.job_status()
+
+
+# --- MediUX first (v1.9.33): the editor's preview and Apply now --------------------
+
+class MediuxFirstPreview(_Title):
+    rating_key: str
+    season_index: Optional[int] = None
+    mode: str = "mediux"
+
+
+@router.post("/mediux-first/preview")
+def api_mediux_first_preview(req: MediuxFirstPreview):
+    """The poster MediUX first would send for this title or season, as an image.
+    Nothing is sent. status: mediux | template | unavailable | error."""
+    import base64
+    from .. import mediux_first as mx
+    if not req.tmdb_id:
+        return {"status": "error", "reason": "This title has no TMDb id, so MediUX can't be searched."}
+    res = mx.preview(req.server_id, req.rating_key, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
+                     req.season_index, req.mode)
+    data = res.pop("image_bytes", None)
+    if data:
+        res["image_data"] = "data:image/jpeg;base64," + base64.b64encode(data).decode()
+    return res
+
+
+@router.post("/mediux-first/apply")
+def api_mediux_first_apply(req: _Title):
+    from .. import mediux_first as mx
+    if not req.tmdb_id:
+        raise HTTPException(400, "This title has no TMDb id")
+    if not mx.apply_now(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id):
+        raise HTTPException(409, "This title isn't set to MediUX first")
+    return {"status": "queued"}

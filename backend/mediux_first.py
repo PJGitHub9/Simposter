@@ -495,3 +495,88 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out) ->
         if res["sent"]:
             out["sent"].append(f"{res['sent']} title card{'s' if res['sent'] != 1 else ''} from {s.get('creator') or '?'}")
         out["errors"].extend(f"title cards: {e}" for e in res["errors"][:3])
+
+
+# --- Editor preview (read only) ---------------------------------------------------
+
+def best_poster(media_type: str, tmdb_id: int, idx: int, ask_mediux: bool = False) -> Dict[str, Any]:
+    """The poster MediUX first would use for piece `idx` (-1 = the show/movie,
+    else a season), without sending anything. The same choice _refresh makes:
+    the best-ranked creator that has the piece; unranked creators never.
+    {"status": "mediux", "creator", "rank", "set_id", "set_title", "url"} |
+    {"status": "template"} (no ranked creator has it) |
+    {"status": "unavailable"} (MediUX can't be read)."""
+    from . import mediux_ranking as mr
+    sets = _sets(media_type, int(tmdb_id), ask_mediux)
+    if sets is None:
+        return {"status": "unavailable"}
+    rk = mr.ranking()
+    ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+    for s in ranked:
+        e = _poster_entry(s, idx)
+        if e and e.get("url"):
+            return {"status": "mediux", "creator": s.get("creator") or "", "rank": mr.rank_of(s.get("creator"), rk) + 1,
+                    "set_id": str(s.get("set_id") or ""), "set_title": s.get("title") or "",
+                    "url": e["url"]}
+    return {"status": "template", "ranked_creators": len(rk or [])}
+
+
+def preview(server_id: str, rating_key: str, library_id: Optional[str], media_type: str, tmdb_id: int,
+            tvdb_id=None, season_index: Optional[int] = None, mode: str = "mediux") -> Dict[str, Any]:
+    """What MediUX first sends for this poster, for the editor's preview.
+    Nothing is sent or recorded. With "mediux_overlay" the group's
+    auto-generate preset's overlays are drawn on the MediUX poster, as the
+    real send does. A template piece returns the preset it would use."""
+    import io
+    from PIL import Image
+    from . import custom_posters, overlay_only
+    idx = -1 if season_index is None else int(season_index)
+    preset = overlay_only._group_auto_generate(server_id, library_id, media_type) or {}
+    preset_info = {"template_id": preset.get("template_id") or "", "preset_id": preset.get("preset_id") or "",
+                   "preset_name": overlay_only.preset_name(preset.get("template_id") or "uniformlogo",
+                                                           preset["preset_id"]) if preset.get("preset_id") else ""}
+    out: Dict[str, Any] = dict(best_poster(media_type, tmdb_id, idx), **preset_info)
+    try:
+        gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
+        ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        out["kept_by_hand"] = bool(ikey) and _pieces(gid, media_type, ikey).get(idx) == MANUAL
+    except Exception:
+        out["kept_by_hand"] = False
+    if out["status"] != "mediux":
+        return out
+    try:
+        base = custom_posters.download(out["url"])
+    except Exception as e:
+        return dict(out, status="error", reason=f"couldn't download the MediUX poster: {e}")
+    if mode == "mediux_overlay" and preset.get("preset_id"):
+        template_id = preset.get("template_id") or "uniformlogo"
+        ids, below = overlay_only._overlay_lists(template_id, preset["preset_id"], season_index, None)
+        opts: Dict[str, Any] = {"overlay_config_ids": ids, "overlay_config_ids_below": below,
+                                "preset_id": preset["preset_id"], "metadata": {}}
+        try:
+            from .config import inject_plex_media_metadata
+            inject_plex_media_metadata(opts, rating_key, tmdb_id=tmdb_id, is_tv=media_type == "tv",
+                                       log_prefix="[MEDIUX_FIRST] ")
+        except Exception as e:
+            logger.debug("[MEDIUX_FIRST] Preview metadata failed: %s", e)
+        img = overlay_only.render_overlay_only(base, opts, template_id=template_id)
+        out["overlays"] = True
+    else:
+        img = Image.open(io.BytesIO(base)).convert("RGB")
+        out["overlays"] = False
+    img.thumbnail((1000, 1500), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90, subsampling=0)
+    out["image_bytes"] = buf.getvalue()
+    return out
+
+
+def apply_now(server_id: str, library_id: Optional[str], media_type: str, tmdb_id: int, tvdb_id=None) -> bool:
+    """Run MediUX first for this title now (the editor's Apply button). Pieces
+    you sent by hand stay; set the mode again to hand them back."""
+    from . import custom_posters
+    gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
+    if mode_of(gid, media_type, tmdb_id, tvdb_id) not in MODES:
+        return False
+    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=True)
+    return True

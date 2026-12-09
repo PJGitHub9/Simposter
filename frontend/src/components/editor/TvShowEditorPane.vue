@@ -17,6 +17,7 @@ import PreviewOverlay from './PreviewOverlay.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
 import MediuxFollowLine from './MediuxFollowLine.vue'
+import MediuxFirstBanner from './MediuxFirstBanner.vue'
 import AddToRetryQueueModal from '../AddToRetryQueueModal.vue'
 import SendToServerModal from './SendToServerModal.vue'
 import ImagePickerModal from './ImagePickerModal.vue'
@@ -1908,6 +1909,14 @@ const toggleLabel = (label: string) => {
 
 const doPreview = async (skipBackgroundRender = false) => {
   if (overlayOnly.value) return doOverlayOnlyPreview()
+  if (mediuxFirst.value && !mxOwn.value) {
+    // The MediUX poster doesn't change with the editor's settings: fetched once per piece.
+    const known = mxInfoKey.value === mxPieceKey.value ? mxInfo.value : null
+    if (known?.status === 'mediux' && render.lastPreview.value) { previewDirty.value = false; return }
+    const st = known && known.status !== 'mediux' ? known.status : await doMediuxFirstPreview()
+    if (st === 'mediux' || st === 'stale') return
+    // No ranked creator has it (or MediUX can't be read): the editor's own render below.
+  }
   const capturedChangeSeq = previewChangeSeq
   if (!bgUrl.value) return
   // Cache current settings before rendering
@@ -2641,6 +2650,10 @@ function onSendModalConfirm(serverIds: string[]) {
 // server's current one and only the preset's overlays are drawn on it. A season
 // follows its show's mode.
 const posterMode = ref('full')
+type MediuxFirstInfo = {
+  status: string; creator?: string; rank?: number; set_title?: string; image_data?: string; reason?: string
+  preset_name?: string; overlays?: boolean; kept_by_hand?: boolean
+}
 const overlayOnly = computed(() => posterMode.value === 'overlay_only' && !isApiMode.value)
 const overlayOnlyMessage = ref('')
 // The big empty-preview text in Overlay only mode: the backend's reason when
@@ -2782,6 +2795,83 @@ async function doOverlayOnlySend() {
   }
 }
 watch([overlayOnly, () => currentSeason.value?.key, viewingServerId], ([on]) => { if (on) doOverlayOnlyPreview() })
+
+// ── MediUX first shows (v1.9.33) ───────────────────────────────────────────
+// The preview shows the poster MediUX first sends for the series or the season
+// being viewed. "Preview my own render" switches back to the editor render.
+const mediuxFirst = computed(() => (posterMode.value === 'mediux' || posterMode.value === 'mediux_overlay') && !isApiMode.value)
+const mxOwn = ref(false)
+const mxInfo = ref<MediuxFirstInfo | null>(null)
+const mxInfoKey = ref('')
+const mxBusy = ref(false)
+const mxApplying = ref(false)
+let mxSeq = 0
+const mxPieceKey = computed(() => `${props.movie.key}|${currentSeason.value?.key || 'series'}|${posterMode.value}`)
+const mxShowing = computed(() => mediuxFirst.value && !mxOwn.value && mxInfoKey.value === mxPieceKey.value && mxInfo.value?.status === 'mediux')
+const mxPieceName = computed(() => {
+  const s = currentSeason.value
+  if (!s || s.isSeries) return 'the show poster'
+  return s.index === 0 ? 'the Specials poster' : `the season ${s.index} poster`
+})
+function mxTitleBody() {
+  return {
+    server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '',
+    media_type: 'tv', tmdb_id: props.movie.tmdb_id || null, tvdb_id: props.movie.tvdb_id || null,
+  }
+}
+async function doMediuxFirstPreview(): Promise<string> {
+  const seq = ++mxSeq
+  const pieceKey = mxPieceKey.value
+  const season = currentSeason.value
+  mxBusy.value = true
+  render.loading.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/preview`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...mxTitleBody(), rating_key: String(season && !season.isSeries ? season.key : props.movie.key),
+        season_index: season && !season.isSeries ? season.index : null, mode: posterMode.value }),
+    })
+    const data: MediuxFirstInfo = await res.json().catch(() => ({ status: 'error', reason: 'Could not read the answer.' }))
+    if (seq !== mxSeq || pieceKey !== mxPieceKey.value) return 'stale'
+    mxInfo.value = data
+    mxInfoKey.value = pieceKey
+    if (data.status === 'mediux' && data.image_data) {
+      render.lastPreview.value = data.image_data
+      previewDirty.value = false
+    }
+    return data.status
+  } catch {
+    if (seq === mxSeq) { mxInfo.value = { status: 'error', reason: 'Could not reach Simposter.' }; mxInfoKey.value = pieceKey }
+    return 'error'
+  } finally {
+    if (seq === mxSeq) { mxBusy.value = false; render.loading.value = false }
+  }
+}
+function mxUseOwn(own: boolean) {
+  mxOwn.value = own
+  render.lastPreview.value = ''
+  doPreview()
+}
+async function mxApply() {
+  mxApplying.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/apply`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mxTitleBody()),
+    })
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not start MediUX first')
+    success('MediUX first is updating this show now')
+    setTimeout(() => { refreshCurrentPoster(); followRefresh.value += 1 }, 8000)
+  } catch (err: unknown) {
+    notifyError(err instanceof Error ? err.message : 'Could not start MediUX first')
+  } finally {
+    mxApplying.value = false
+  }
+}
+watch(() => props.movie.key, () => { mxOwn.value = false })
+watch([mediuxFirst, mxPieceKey], ([on], old) => {
+  if (on && !mxOwn.value) { render.lastPreview.value = ''; doPreview() }
+  else if (!on && old && old[0]) { mxOwn.value = false; render.lastPreview.value = ''; doPreview() }
+})
 function refreshCurrentPoster() {
   fetchExistingPoster(true)
   if (overlayOnly.value) doOverlayOnlyPreview(true)
@@ -4479,7 +4569,7 @@ watch(tmdbId, () => {
           <div class="preview-header-row">
             <div class="preview-label">
               <div class="preview-title-row">
-                <span>Preview<span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span></span>
+                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX first sends for this piece"> MediUX first</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span></span>
                 <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               </div>
               <div v-if="currentSeason" class="current-season-label">{{ currentSeason.title }}</div>
@@ -4499,7 +4589,11 @@ watch(tmdbId, () => {
               </button>
               <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
               <button type="button" class="btn-save btn-inline" title="Queue this show to retry automatically with a template/preset of your choice once a textless poster is available (applies to the whole show)" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
-              <button :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
+              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this show's MediUX first posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX first now' }}</span>
+              </button>
+              <button v-else :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
@@ -4512,6 +4606,7 @@ watch(tmdbId, () => {
             @close="showSendModal = false"
             @send="onSendModalConfirm"
           />
+          <MediuxFirstBanner v-if="mediuxFirst" :info="mxInfoKey === mxPieceKey ? mxInfo : null" :own="mxOwn" :busy="mxBusy" :season="mxPieceName" @own="mxUseOwn" />
           <div v-if="overlayOnly && lastPreview && (overlayOnlyHasOverlays || overlayOnlyOverlaidBase)" class="overlay-only-banner" :class="{ warn: overlayOnlyOverlaidBase }">
             <span v-if="overlayOnlyOverlaidBase">
               The poster on this server already has Simposter's overlays and there's no clean copy to draw on, so they show twice here.
@@ -4550,7 +4645,7 @@ watch(tmdbId, () => {
             </div>
 
             <PreviewOverlay
-              v-if="lastPreview && !overlayOnly"
+              v-if="lastPreview && !overlayOnly && !mxShowing"
               v-model:show-boxes="showBoundingBox"
               :img="previewImgRef"
               :can-show-boxes="isUniformLogo"

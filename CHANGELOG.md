@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.33 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
+
+### Fixes
+- **Editor layout with MediUX first**: the mode's note in the Current column was one long line that widened the column and pushed the preview to the side. The poster mode block now wraps at 200 px, and the note is shorter.
+
+### Improvements
+- **The editor previews what MediUX first sends** (movie and TV editors, series and each season): `POST /api/mediux-first/preview` (`mediux_first.preview`, read only) picks the best-ranked creator's poster exactly as a run would (cached sets first), with the auto-generate preset's overlays drawn on it for MediUX first with overlays. A note names the creator, their rank and the set; when no ranked creator has the piece it names the preset that makes it and the preview is the editor's own render; when MediUX can't be read it says so. It also notes a poster you sent by hand (left alone).
+- **Apply MediUX first now** (`POST /api/mediux-first/apply`) replaces the Send button while the MediUX preview shows: it runs MediUX first for the title at once (asks MediUX for fresh sets); the activity pill shows it. **Preview my own render** brings back the normal preview and Send button.
+
 ## v1.9.32 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/activity-tray.md`.

@@ -126,8 +126,8 @@ watch(() => props.movie.key, () => {
     </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this title alone; sending will still replace its poster.</p>
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
-      Each poster comes from the highest creator in your MediUX ranking that has it, else this library's auto-generate preset, and is replaced when a higher-ranked creator posts it.
-      Automatic renders skip this title. Sending from here replaces the poster and keeps it until you set the mode again.
+      Posters come from your highest-ranked MediUX creator, else the library's auto-generate preset, and upgrade when a better creator posts.
+      The preview shows what it sends.
     </p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}
@@ -145,6 +145,9 @@ watch(() => props.movie.key, () => {
   margin: 16px 0 6px;
   font-size: var(--fs-meta);
   color: var(--muted);
+  /* Lives in the narrow Current column: wrap instead of widening it. */
+  max-width: 200px;
+  text-align: left;
 }
 
 .pm-label strong {
