@@ -2,8 +2,8 @@
 
 A MediUX show set can carry one title card (16:9) per episode. On Plex a
 title card is the episode's thumb (uploaded like a poster); on Jellyfin and
-Emby it is the episode's Primary image. Silo isn't supported (episode images
-unverified there).
+Emby it is the episode's Primary image; on Silo it is the episode's "still"
+(Silo versions that report episode_stills).
 
 Imported cards are followed like the other pieces: one mediux_follows row per
 episode, piece "title_card", season_index = season * 1000 + episode (the
@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 logger = logging.getLogger("simposter")
 
 TITLE_CARD = "title_card"
-SERVER_TYPES = ("plex", "jellyfin", "emby")
+SERVER_TYPES = ("plex", "jellyfin", "emby", "silo")
 _EP_CACHE_SECONDS = 600
 _ep_cache: Dict[Tuple[str, str], Tuple[float, List[dict]]] = {}
 _ep_lock = threading.Lock()
@@ -64,12 +64,30 @@ def episodes(server_id: str, show_key: str, refresh: bool = False) -> List[dict]
     return eps
 
 
+_silo_ok: Dict[str, Tuple[float, bool]] = {}
+
+
+def _silo_takes_stills(server_id: str) -> bool:
+    """Does this Silo server take episode stills? (Asked once an hour.)"""
+    hit = _silo_ok.get(server_id)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    client = _client(server_id)
+    ok = bool(client is not None and hasattr(client, "supports_episode_stills") and client.supports_episode_stills())
+    _silo_ok[server_id] = (time.time(), ok)
+    if not ok:
+        logger.info("[TITLE_CARDS] %s doesn't take episode images (Silo needs a version with episode stills)", server_id)
+    return ok
+
+
 def _able_copies(server_id: str, library_id: str, tmdb_id, tvdb_id):
     from . import mediux_follow as mf
     gid, copies = mf._copies(server_id, str(library_id), "tv", tmdb_id, tvdb_id)
     for c in copies:
         c["type"] = mf._server_type(c["server_id"])
-    return gid, copies, [c for c in copies if c["type"] in SERVER_TYPES]
+    able = [c for c in copies if c["type"] in SERVER_TYPES
+            and (c["type"] != "silo" or _silo_takes_stills(c["server_id"]))]
+    return gid, copies, able
 
 
 def server_cards(server_id: str, library_id: str, tmdb_id, tvdb_id) -> Dict[str, Any]:
@@ -87,10 +105,14 @@ def server_cards(server_id: str, library_id: str, tmdb_id, tvdb_id) -> Dict[str,
             errors.append(f"{get_server_label(c['server_id'])}: {e}")
             continue
         servers.append({"server_id": c["server_id"], "label": get_server_label(c["server_id"])})
+        changed = changed_cards(c["server_id"])
         for ep in eps:
             row = seasons.setdefault(ep["season"], {}).setdefault(
-                ep["episode"], {"episode": ep["episode"], "title": ep.get("title") or "", "keys": {}})
+                ep["episode"], {"episode": ep["episode"], "title": ep.get("title") or "", "keys": {},
+                                "changed_on": []})
             row["keys"][c["server_id"]] = ep["key"]
+            if str(ep["key"]) in changed:
+                row["changed_on"].append(get_server_label(c["server_id"]))
             if not row["title"]:
                 row["title"] = ep.get("title") or ""
     others = [c["server_id"] for c in copies if c not in able]
@@ -124,7 +146,10 @@ def current_thumb(server_id: str, item_id: str, refresh: bool = False) -> Option
     client = _client(server_id)
     if client is None:
         return None
-    data = client.download_image(str(item_id), ImageType.POSTER)
+    if hasattr(client, "download_episode_still"):  # Silo: the episode's still
+        data = client.download_episode_still(str(item_id))
+    else:
+        data = client.download_image(str(item_id), ImageType.POSTER)
     if not data:
         return None
     try:
@@ -150,6 +175,161 @@ def _forget_thumb(server_id: str, item_id: str) -> None:
         pass
 
 
+# --- What was sent, for noticing a card changed on the server ------------------
+#
+# Each card sent is remembered per (server, episode): a fingerprint of the
+# image and the server's change stamp for the episode's image (Plex: the thumb
+# path, which ends in a timestamp; Jellyfin/Emby: ImageTags.Primary; Silo:
+# still_thumbhash). After each TV scan, followed shows' episodes are listed
+# once per server: an unchanged stamp costs nothing more; a changed one is
+# downloaded once and compared with the fingerprint, so a server that only
+# re-encoded isn't reported. What happens then follows the "Changed outside
+# Simposter" setting (poster_drift.get_action()).
+
+_SENT_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_sent (server_id TEXT NOT NULL, item_id TEXT NOT NULL, "
+               "fingerprint TEXT, stamp TEXT, changed_at TIMESTAMP, PRIMARY KEY (server_id, item_id))")
+
+
+def _remember_sent(server_id: str, item_id: str, data: bytes) -> None:
+    from . import database as db, poster_drift
+    try:
+        fp = poster_drift.fingerprint(data)
+        with db.get_db() as conn:
+            conn.execute(_SENT_TABLE)
+            conn.execute("INSERT INTO title_card_sent (server_id, item_id, fingerprint, stamp, changed_at) "
+                         "VALUES (?, ?, ?, NULL, NULL) ON CONFLICT(server_id, item_id) DO UPDATE SET "
+                         "fingerprint = excluded.fingerprint, stamp = NULL, changed_at = NULL",
+                         (server_id, str(item_id), fp))
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Couldn't remember the card sent to %s %s: %s", server_id, item_id, e)
+
+
+def _sent_rows(server_id: str) -> Dict[str, Dict[str, Any]]:
+    from . import database as db
+    with db.get_db() as conn:
+        conn.execute(_SENT_TABLE)
+        return {r["item_id"]: dict(r) for r in conn.execute(
+            "SELECT item_id, fingerprint, stamp, changed_at FROM title_card_sent WHERE server_id = ?", (server_id,))}
+
+
+def _set_stamp(server_id: str, item_id: str, stamp: Optional[str], changed: Optional[bool] = None) -> None:
+    from . import database as db
+    sql = "UPDATE title_card_sent SET stamp = ?"
+    if changed is True:
+        sql += ", changed_at = COALESCE(changed_at, CURRENT_TIMESTAMP)"
+    elif changed is False:
+        sql += ", changed_at = NULL"
+    with db.get_db() as conn:
+        conn.execute(sql + " WHERE server_id = ? AND item_id = ?", (stamp, server_id, str(item_id)))
+
+
+def _record_stamps(copies: List[Dict[str, Any]]) -> None:
+    """Just after sending: the stamps the servers now report are ours."""
+    for c in copies:
+        try:
+            sent = _sent_rows(c["server_id"])
+            for ep in episodes(c["server_id"], c["rating_key"], refresh=True):
+                row = sent.get(str(ep["key"]))
+                if row is not None and row["stamp"] is None and ep.get("stamp"):
+                    _set_stamp(c["server_id"], ep["key"], ep["stamp"])
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] Couldn't read stamps on %s: %s", c.get("server_id"), e)
+
+
+def changed_cards(server_id: str) -> Set[str]:
+    """Episode keys on this server whose card was changed outside Simposter."""
+    try:
+        return {k for k, r in _sent_rows(server_id).items() if r["changed_at"]}
+    except Exception:
+        return set()
+
+
+def check_changed(tmdb_ids: Optional[Set[int]] = None) -> Dict[str, Any]:
+    """Followed title cards changed on a server since Simposter sent them.
+    Never raises. Returns {changed: [labels], resent: n}."""
+    from . import mediux_follow as mf, poster_drift
+    from .media_server.registry import get_server_label
+    out: Dict[str, Any] = {"changed": [], "resent": 0}
+    action = poster_drift.get_action()
+    if action == "off":
+        return out
+    try:
+        follows: Dict[Tuple[str, int], Dict[int, Dict[str, Any]]] = {}
+        for r in mf._following_rows():
+            if r["piece"] == TITLE_CARD and r["media_type"] == "tv" and str(r["item_key"]).startswith("tmdb:"):
+                tmdb_id = int(str(r["item_key"]).split(":", 1)[1])
+                if tmdb_ids is None or tmdb_id in tmdb_ids:
+                    follows.setdefault((r["group_id"], tmdb_id), {})[int(r["season_index"])] = r
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Change check skipped: %s", e)
+        return out
+    for (gid, tmdb_id), rows in follows.items():
+        try:
+            member = mf._member_for_group(gid, "tv", tmdb_id)
+            if not member:
+                continue
+            _gid, copies, able = _able_copies(member[0], member[1], tmdb_id, None)
+            title = (copies[0].get("title") if copies else "") or f"tmdb {tmdb_id}"
+            for c in able:
+                sent = _sent_rows(c["server_id"])
+                if not sent:
+                    continue
+                for ep in episodes(c["server_id"], c["rating_key"], refresh=True):
+                    row = sent.get(str(ep["key"]))
+                    stamp = ep.get("stamp")
+                    if row is None or not stamp or stamp == row["stamp"]:
+                        continue
+                    if row["stamp"] is None:  # first look since the send
+                        _set_stamp(c["server_id"], ep["key"], stamp)
+                        continue
+                    now = current_thumb(c["server_id"], ep["key"], refresh=True)
+                    fp = poster_drift.fingerprint(now) if now else None
+                    if not fp or not row["fingerprint"] or not poster_drift.compare(row["fingerprint"], fp)["drift"]:
+                        _set_stamp(c["server_id"], ep["key"], stamp)  # same card, re-encoded
+                        continue
+                    label = f"{title} S{int(ep['season']):02d}E{int(ep['episode']):02d}"
+                    already = bool(row["changed_at"])
+                    _set_stamp(c["server_id"], ep["key"], stamp, changed=True)
+                    where = get_server_label(c["server_id"])
+                    out["changed"].append(f"{label} ({where})")
+                    info: Dict[str, Any] = {"server_id": c["server_id"], "rating_key": str(ep["key"]),
+                                            "asset_type": "title card", "title": label}
+                    follow = rows.get(follow_index(int(ep["season"]), int(ep["episode"])))
+                    if action == "resend" and follow:
+                        info["resent"] = _resend_followed(c, ep, follow, tmdb_id)
+                        out["resent"] += 1 if info["resent"] else 0
+                    with poster_drift._pending_lock:
+                        poster_drift._scan_found.append(f"{label} ({where}, title card)")
+                        if action in ("notify", "resend") and not already:
+                            poster_drift._pending.append(info)
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] Change check failed for tmdb %s: %s", tmdb_id, e)
+    if out["changed"]:
+        logger.info("[TITLE_CARDS] %d title card(s) changed outside Simposter: %s", len(out["changed"]),
+                    ", ".join(out["changed"][:10]))
+    return out
+
+
+def _resend_followed(copy: Dict[str, Any], ep: Dict[str, Any], follow: Dict[str, Any], tmdb_id: int) -> bool:
+    """Put the followed card back on one server's episode."""
+    from . import custom_posters, mediux_client
+    try:
+        sets = mediux_client.cached_show_sets(tmdb_id) or []
+        s = next((x for x in sets if str(x.get("set_id")) == str(follow["set_id"])), None)
+        eps = ((s or {}).get("title_cards") or {})
+        season = eps.get(int(ep["season"])) or eps.get(str(ep["season"])) or {}
+        entry = season.get(int(ep["episode"])) or season.get(str(ep["episode"]))
+        if not entry:
+            return False
+        data = custom_posters.download(entry["url"])
+        _send(copy["type"], copy["server_id"], ep["key"], data)
+        _record_stamps([copy])
+        return True
+    except Exception as e:
+        logger.warning("[TITLE_CARDS] Couldn't put the card back on %s %s: %s", copy["server_id"], ep["key"], e)
+        return False
+
+
 # --- Import --------------------------------------------------------------------
 
 def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
@@ -159,8 +339,12 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     if client is None:
         raise ValueError(f"server {server_id} isn't configured")
     payload, ctype = normalize_backdrop_for_plex(data, for_plex=copy_type == "plex")
-    client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
+    if copy_type == "silo":
+        client.upload_episode_still(str(item_id), payload, ctype)
+    else:
+        client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
     _forget_thumb(server_id, item_id)
+    _remember_sent(server_id, item_id, data)
 
 
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
@@ -190,7 +374,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         out["errors"].append("Show not found in this library group")
         return out
     if not able:
-        out["errors"].append("Title cards go to Plex, Jellyfin and Emby; none of them has this show")
+        out["errors"].append("Title cards go to Plex, Jellyfin, Emby and Silo (with episode stills); none of them has this show")
         return out
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
     title = copies[0].get("title") or ""
@@ -228,6 +412,8 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         done += 1
         if progress:
             progress(done, len(cards))
+    if out["sent"]:
+        _record_stamps([c for c, _k in keys])
     if out["sent"] or log_empty:
         logger.info("[TITLE_CARDS] %s: sent %d of %d title cards from %s's set %s (%d not on your servers, %d error(s))",
                     title or item_key, out["sent"], out["total"], creator or "?", set_id, out["missing"],
@@ -373,6 +559,10 @@ def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, 
                     _timers.pop(k, None)
             with _run_lock:
                 res = send_new_episodes(ids, ask_mediux=ids is not None)
+                if ids is None:  # after a scan: also look for cards changed on the servers
+                    if check_changed()["changed"]:
+                        from . import poster_drift
+                        poster_drift.flush_notifications()
             if retry and res["missing"]:
                 queue_new_episodes(ids, delay=_NEW_EP_RETRY_SECONDS, retry=False)
 
@@ -425,6 +615,7 @@ def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str]
 
 
 def after_scan() -> None:
-    """End of a library scan: send cards for episodes the scan may have found."""
+    """End of a TV scan: send cards for episodes the scan may have found, and
+    look for followed cards changed on the servers."""
     if has_followed_cards():
         queue_new_episodes(None, delay=5.0)

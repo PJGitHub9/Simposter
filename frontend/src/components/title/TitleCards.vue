@@ -273,6 +273,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
               <span v-else-if="followTag(current.season, ep.episode).text" class="tc-tag" :class="'tc-tag-' + followTag(current.season, ep.episode).kind">
                 {{ followTag(current.season, ep.episode).text }}
               </span>
+              <span v-if="!showPreview && ep.changed_on?.length" class="tc-tag tc-tag-gone"
+                :title="'The card on ' + ep.changed_on.join(', ') + ' is not the one Simposter sent. Import again to put it back.'">
+                Changed on {{ ep.changed_on.join(', ') }}
+              </span>
             </div>
           </li>
         </ul>

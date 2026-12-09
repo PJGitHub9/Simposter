@@ -10,6 +10,32 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.29',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Batch Edit (TV): with Send logos on, the show\'s logo goes to the show only, not to each season.',
+        ]
+      },
+      {
+        title: 'New',
+        items: [
+          'Title cards on Silo: Silo versions with episode images take title cards like Plex, Jellyfin and Emby.',
+          'Title cards changed on a server are noticed after each TV scan. The Changed outside Simposter setting decides what happens: listed (the title window marks the episode Changed on the server), a notification, or the followed card put back.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'The title card check after a scan only runs when the scan included TV.',
+          'Tautulli: when the webhook\'s JSON has no grandparent_rating_key or grandparent_tvdb_id, the log says title cards can\'t be checked for the new episode.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.28',
     date: '2026-12-09',
     sections: [

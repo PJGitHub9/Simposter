@@ -102,7 +102,13 @@ export interface SetTitleCards {
   seasons: { season: number; episodes: { episode: number; thumb: string; image_id: string }[] }[]
 }
 
-export interface ServerEpisode { episode: number; title: string; keys: Record<string, string> }
+export interface ServerEpisode {
+  episode: number
+  title: string
+  keys: Record<string, string>
+  // Servers where the followed card was changed outside Simposter.
+  changed_on?: string[]
+}
 
 export interface ServerTitleCards {
   servers: { server_id: string; label: string }[]

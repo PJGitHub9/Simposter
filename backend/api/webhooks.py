@@ -2422,6 +2422,10 @@ def tautulli_webhook(
         # (Tautulli sends an event for each episode, but we only want to process once per show/season)
         if media_type == "episode" and event_category == "added" and not test:
             # Followed MediUX title cards for the new episode (v1.9.25)
+            if not payload.get("grandparent_tvdb_id") and not payload.get("grandparent_rating_key"):
+                logger.info("[TAUTULLI_WEBHOOK] '%s': no grandparent_rating_key or grandparent_tvdb_id in the "
+                            "payload, so followed title cards can't be checked for this episode (add one of "
+                            "them to the Tautulli webhook's JSON)", title)
             try:
                 from .. import title_cards
                 title_cards.on_new_show_episodes(tvdb_id=payload.get("grandparent_tvdb_id"),

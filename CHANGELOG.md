@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.9.29 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/title-cards.md`.
+
+### Fixes
+- **Batch Edit (TV) sent the show's logo to every season**: with "Send logos" on, `_render_and_save_poster()` sent the show logo for each season item as well as the show. Both logo sends (multi-server sync and the direct Plex path) now need `season_index is None`.
+
+### New
+- **Title cards on Silo**: Silo servers that report `episode_stills` (`GET /admin/catalog/capabilities`) take title cards as the episode's still (`POST /admin/items/{id}/images/upload`, `type=still`). Episodes come from each season's listing (`/catalog/series/{id}/seasons/{n}/episodes`); the title window shows the still there now (`still_is_episode_still: false`, the series' art as a fallback, counts as none). An older Silo is left out as before, with a log line.
+- **Title cards changed on a server are noticed**: each card sent is remembered (`title_card_sent`: image fingerprint and the server's change stamp: Plex's thumb path, Jellyfin/Emby `ImageTags.Primary`, Silo `still_thumbhash`). After each TV scan, followed shows' episodes are listed once per server (one request per show on Plex/Jellyfin/Emby, one per season on Silo); only an episode whose stamp moved has its image downloaded and compared, so a re-encode isn't reported. What happens follows **Changed outside Simposter**: Off does nothing, List logs it and marks the episode **Changed on** *server* in the title window, Notify also sends one notification, Resend puts the followed card back.
+
+### Improvements
+- The after-scan title card check runs only when the scan included TV (a movie-only Scan All skips it).
+- Tautulli: an episode "added" event without `grandparent_rating_key` or `grandparent_tvdb_id` logs a line saying title cards can't be checked for it, instead of skipping silently.
+
 ## v1.9.28 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

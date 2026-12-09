@@ -2309,6 +2309,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         # (single-library click, "Scan All", or the scheduled job -- see
         # scan_all_linked_plex_libraries()'s own docstring). Best-effort --
         # a failure here must never fail the Plex scan that already succeeded.
+        linked_result: Dict[str, Any] = {}
         try:
             from .media_server import scan_all_linked_plex_libraries
             linked_result = scan_all_linked_plex_libraries(library_id)
@@ -2333,8 +2334,12 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         _log_changed_in_plex(changed_in_plex)
         logger.info(f"[SCAN] Completed full library sync")
         poster_drift.flush_notifications()
-        from .. import title_cards
-        title_cards.after_scan()
+        # Title cards only change with TV: skip the check after a movie-only scan.
+        scanned_tv = bool(tv_shows) or any(e.get("media_type") == "tv"
+                                           for e in linked_result.get("scanned") or [])
+        if scanned_tv:
+            from .. import title_cards
+            title_cards.after_scan()
         scan_progress.finish_scan("done")
         return result
     except HTTPException as e:

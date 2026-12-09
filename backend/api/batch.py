@@ -2157,7 +2157,9 @@ def _render_and_save_poster(
         try:
             logo_bytes_for_sync = None
             logo_ct_for_sync = None
-            if getattr(req, 'send_logos_to_plex', False) and logo_url:
+            # The show's logo goes on the show only: seasons have no logo of
+            # their own (Plex doesn't show one), so a season item sends none.
+            if getattr(req, 'send_logos_to_plex', False) and logo_url and season_index is None:
                 try:
                     logo_bytes_for_sync, logo_ct_for_sync = fetch_logo_for_upload(logo_url)
                 except Exception as _logo_fetch_err:
@@ -2268,7 +2270,7 @@ def _render_and_save_poster(
             # Send logo to Plex if requested and a logo was used
             logger.info("[BATCH] Logo upload check: send_logos_to_plex=%s logo_url=%s rating_key=%s [%s]",
                         getattr(req, 'send_logos_to_plex', False), bool(logo_url), rating_key, display_title)
-            if getattr(req, 'send_logos_to_plex', False) and logo_url:
+            if getattr(req, 'send_logos_to_plex', False) and logo_url and season_index is None:
                 try:
                     logo_bytes, ct = fetch_logo_for_upload(logo_url)
                     if logo_bytes:
