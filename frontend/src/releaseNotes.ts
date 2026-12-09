@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.27',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Template Manager: Default Batch Settings is now Image and logo defaults, split into Every render (language, logo source, white logo fallback) and Starting values (poster filter, logo filter, logo selection, which only fill in new presets and the editor). Each setting says what it does.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.26',
     date: '2026-12-09',
     sections: [

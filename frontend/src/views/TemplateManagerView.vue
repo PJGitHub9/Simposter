@@ -882,24 +882,27 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Default Batch Settings (collapsible) -->
+        <!-- Image and logo defaults (collapsible) -->
         <div class="section">
           <button class="section-toggle" @click="showDefaultsOpen = !showDefaultsOpen">
             <div class="toggle-left">
-              <h3>Default Batch Settings</h3>
-              <span class="help">Applied when a preset doesn't override — batch, webhook &amp; scheduled renders</span>
+              <h3>Image and logo defaults</h3>
+              <span class="help">How Simposter picks the poster image and logo a template is built from</span>
             </div>
             <svg class="acc-chevron" :class="{ open: showDefaultsOpen }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
           <div v-show="showDefaultsOpen" class="defaults-body">
+            <h4 class="defaults-group">Every render</h4>
+            <p class="help defaults-group-help">Used by the editor, Batch Edit, webhooks and scheduled renders alike.</p>
             <div class="grid preferences-grid">
               <label>
                 <span class="label-text">Language preference (TMDb)</span>
                 <select v-model="languagePreference">
                   <option v-for="lang in languageOptions" :key="lang.code" :value="lang.code">{{ lang.label }} ({{ lang.code }})</option>
                 </select>
+                <span class="help small">The language Simposter asks TMDb for when it fetches posters and logos.</span>
               </label>
               <label>
                 <span class="label-text">Logo source priority</span>
@@ -910,32 +913,7 @@ onMounted(async () => {
                   <option value="fanart_tmdb">Fanart first, TMDb fallback</option>
                   <option value="both">Both merged (all results)</option>
                 </select>
-              </label>
-              <label>
-                <span class="label-text">Default poster filter</span>
-                <select v-model="fallbackPosterFilter">
-                  <option value="all">All posters (no filter)</option>
-                  <option value="en">English only</option>
-                  <option value="original">Original language only</option>
-                  <option value="no_text">Textless only</option>
-                </select>
-              </label>
-              <label>
-                <span class="label-text">Default logo filter</span>
-                <select v-model="fallbackLogoFilter">
-                  <option value="all">All logos (no filter)</option>
-                  <option value="en">English only</option>
-                  <option value="original">Original language only</option>
-                </select>
-              </label>
-              <label>
-                <span class="label-text">Default logo selection</span>
-                <select v-model="fallbackLogoMode">
-                  <option value="first">First available</option>
-                  <option value="white">White / light (low saturation)</option>
-                  <option value="color">Colored (high saturation)</option>
-                  <option value="none">No logo</option>
-                </select>
+                <span class="help small">Where logos come from. Also copied into a preset the first time it's saved; a preset with its own source keeps it.</span>
               </label>
               <label>
                 <span class="label-text">White logo fallback</span>
@@ -943,11 +921,45 @@ onMounted(async () => {
                   <option value="use_next">Use next available logo</option>
                   <option value="skip">Render without logo</option>
                 </select>
+                <span class="help small">What to do when a preset asks for a white logo and the title has none.</span>
+              </label>
+            </div>
+            <h4 class="defaults-group">Starting values</h4>
+            <p class="help defaults-group-help">Only used to fill in new presets and the editor. Changing them doesn't change presets you've already saved.</p>
+            <div class="grid preferences-grid">
+              <label>
+                <span class="label-text">Poster filter</span>
+                <select v-model="fallbackPosterFilter">
+                  <option value="all">All posters (no filter)</option>
+                  <option value="en">English only</option>
+                  <option value="original">Original language only</option>
+                  <option value="no_text">Textless only</option>
+                </select>
+                <span class="help small">Copied into a preset the first time it's saved, and the editor's starting poster filter.</span>
+              </label>
+              <label>
+                <span class="label-text">Logo filter</span>
+                <select v-model="fallbackLogoFilter">
+                  <option value="all">All logos (no filter)</option>
+                  <option value="en">English only</option>
+                  <option value="original">Original language only</option>
+                </select>
+                <span class="help small">The editor's starting logo filter. Not used by batch or webhook renders.</span>
+              </label>
+              <label>
+                <span class="label-text">Logo selection</span>
+                <select v-model="fallbackLogoMode">
+                  <option value="first">First available</option>
+                  <option value="white">White / light (low saturation)</option>
+                  <option value="color">Colored (high saturation)</option>
+                  <option value="none">No logo</option>
+                </select>
+                <span class="help small">Copied into a preset the first time it's saved.</span>
               </label>
             </div>
             <div class="actions" style="justify-content: flex-end; margin-top: 4px;">
               <button class="primary" type="button" @click="saveFallback" :disabled="savingFallback">
-                {{ savingFallback ? 'Saving…' : 'Save Defaults' }}
+                {{ savingFallback ? 'Saving…' : 'Save' }}
               </button>
             </div>
           </div>
@@ -1170,6 +1182,10 @@ onMounted(async () => {
   align-items: flex-end;
 }
 .grid.preferences-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.preferences-grid { align-items: start; }
+.defaults-group { margin: 0 0 2px; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary, #e6e9ef); }
+.defaults-group-help { display: block; margin: 0 0 8px !important; }
+.grid.preferences-grid + .defaults-group { margin-top: 18px; }
 
 .label-text { display: block; margin-bottom: 6px; color: var(--text-secondary, #9aa4b5); font-size: var(--fs-body); }
 

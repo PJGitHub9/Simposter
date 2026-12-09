@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.27 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/settings-save.md`.
+
+### Improvements
+- **Template Manager, Image and logo defaults** (was Default Batch Settings, whose "Applied when a preset doesn't override" was only true for some of it). Wording and layout only; no behaviour change. Two groups:
+  - **Every render**: Language preference (`pref.language`, read on every TMDb fetch), Logo source priority (`pref.logo_source`; also stamped into a preset on its first save by `_apply_global_template_defaults`) and White logo fallback (`fallback.white_logo_fallback`).
+  - **Starting values**: Poster filter (stamped into a preset on save, and the editor's starting filter), Logo filter (the editor's starting filter only; no render reads it), Logo selection (stamped into a preset on save).
+  - A line of help under each setting. The button is now **Save**.
+
 ## v1.9.26 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/settings-save.md`.
