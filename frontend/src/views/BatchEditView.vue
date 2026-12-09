@@ -926,7 +926,9 @@ const fetchPreview = async () => {
       template_id: selectedTemplate.value,
       background_url: posterUrl,
       logo_url: null,
-      options: {},
+      // No preset: prefer a textless poster (the template draws its own logo,
+      // so a poster with its title printed on it would show two).
+      options: selectedPreset.value ? {} : { poster_filter: 'textless' },
       preset_id: selectedPreset.value || undefined,
       movie_title: movie.title,
       movie_year: movie.year ? Number(movie.year) : undefined
@@ -1383,7 +1385,7 @@ onMounted(async () => {
         <!-- Hints -->
         <div v-if="!selectedTemplate || !selectedPreset" class="preview-hints">
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
-          <p v-else-if="!selectedPreset" class="preview-hint">Preset optional - preview will use template defaults</p>
+          <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the template's defaults and a textless poster where there is one</p>
         </div>
 
         <!-- Navigation Controls -->

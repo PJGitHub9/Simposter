@@ -1090,8 +1090,10 @@ const preloadShowPreview = async (show: any) => {
     return
   }
 
-  // Get poster_filter from preset if available
-  let posterFilter = 'all'
+  // Get poster_filter from preset if available. With no preset, prefer a
+  // textless poster: the template draws its logo, so a poster with its title
+  // printed on it (or the show's current poster) would show two.
+  let posterFilter = selectedPreset.value ? 'all' : 'textless'
   if (selectedPreset.value && selectedTemplate.value) {
     const templateData = presetsDataFull.value[selectedTemplate.value]
     if (templateData && templateData.presets) {
@@ -1247,7 +1249,7 @@ const fetchPreview = async (isPreload = false) => {
     }
 
     // Check if we should use poster selection based on preset's poster_filter
-    let posterFilter = 'all'
+    let posterFilter = selectedPreset.value ? 'all' : 'textless'  // see the series preview above
     let seriesPosterFilter = 'all'
     let fallbackPosterAction: string | undefined
     let fallbackPosterTemplate: string | undefined
@@ -1851,7 +1853,7 @@ onMounted(async () => {
         <!-- Hints -->
         <div v-if="!selectedTemplate || !selectedPreset" class="preview-hints">
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
-          <p v-else-if="!selectedPreset" class="preview-hint">Preset optional - preview will use template defaults</p>
+          <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the template's defaults and a textless poster where there is one</p>
         </div>
 
         <!-- Show Navigation -->

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.21 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Fixes
+- **Settings Save stayed on "No Changes"**: on opening Settings, the page took its "saved" baseline only after the Plex connection test finished, which takes a few seconds with a real server. Anything changed meanwhile (adding a preferred MediUX creator, say) became part of the baseline, so Save never lit up. The baseline is now taken first and the Plex test runs after it. Also, when the settings store finished its first load after the page had opened, change tracking was switched off and never back on; it's now switched back on.
+- **Two logos in Batch Edit's preview with no preset**: without a preset the preview picked any poster (movies) or the show's current poster (TV), and the template drew its logo on top of one already printed on it. With no preset it now asks for a textless poster first (falling back to the first poster as before). Batch runs always use the preset's own poster filter and were not affected. The preview endpoint now uses a `poster_filter` sent in the options when there's no preset.
+
 ## v1.9.20 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

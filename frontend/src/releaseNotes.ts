@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.21',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Settings: changes made while the page was still checking the Plex connection (for example adding a preferred MediUX creator) now enable Save.',
+          'Batch Edit preview with no preset picked no longer shows two logos: it uses a textless poster where there is one.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.20',
     date: '2026-12-09',
     sections: [

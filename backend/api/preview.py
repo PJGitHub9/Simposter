@@ -96,7 +96,9 @@ def api_preview(req: PreviewRequest):
         for key, value in explicit_overrides.items():
             if value is not None and key not in render_options:
                 render_options[key] = value
-        poster_filter = "all"
+        # Without a preset, a filter sent in the options is used (Batch Edit's
+        # preview asks for textless then); a preset's filter replaces it below.
+        poster_filter = render_options.get("poster_filter") or "all"
         series_poster_filter = None  # the preset's own series filter (season previews use it to pick the MediUX set)
         logo_preference = render_options.get("logo_preference") or render_options.get("logo_mode") or "first"
         # Map logo_mode values (like "original") to valid pick_logo preferences (like "white")

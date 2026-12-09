@@ -1361,11 +1361,6 @@ onMounted(async () => {
 
   await loadLocalSettings()
   await fetchPresets()
-
-  if (settings.plex.value.url && settings.plex.value.token) {
-    await testPlexConnection()
-  }
-
   await fetchSchedulerStatus()
 
   await nextTick()
@@ -1373,6 +1368,15 @@ onMounted(async () => {
   setTimeout(() => {
     watchersEnabled.value = true
   }, 100)
+
+  // After the baseline, not before it: the Plex test only fills the
+  // connection message and plexLibraries (not in the snapshot), and with a
+  // real server it can take seconds. Awaiting it first meant an edit made
+  // meanwhile (adding a preferred MediUX creator, say) became part of the
+  // baseline, so Save stayed on "No Changes".
+  if (settings.plex.value.url && settings.plex.value.token) {
+    testPlexConnection()
+  }
 })
 
 watch(
@@ -1382,12 +1386,18 @@ watch(
       watchersEnabled.value = false
       await loadLocalSettings()
 
-      if (settings.plex.value.url && settings.plex.value.token) {
-        await testPlexConnection()
-      }
-
       await nextTick()
       captureSettingsSnapshot()
+      // Turn change tracking back on: if this ran after onMounted had already
+      // enabled it, it stayed off for good and Save never lit up.
+      setTimeout(() => {
+        watchersEnabled.value = true
+      }, 100)
+
+      // After the baseline (see onMounted).
+      if (settings.plex.value.url && settings.plex.value.token) {
+        testPlexConnection()
+      }
     }
   }
 )
@@ -1409,15 +1419,16 @@ watch(onboardingJustSaved, async (val, oldVal) => {
   await settings.load()
   await loadLocalSettings()
 
-  if (settings.plex.value.url && settings.plex.value.token) {
-    await testPlexConnection()
-  }
-
   await nextTick()
   captureSettingsSnapshot()
   setTimeout(() => {
     watchersEnabled.value = true
   }, 100)
+
+  // After the baseline (see onMounted).
+  if (settings.plex.value.url && settings.plex.value.token) {
+    testPlexConnection()
+  }
 })
 
 watch([
