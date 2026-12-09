@@ -2,7 +2,7 @@
 // Boxset window (Simposter v2 Phase 3): what a MediUX boxset holds for this
 // library, each title's status, and apply / stop following.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getOverlayPreset, getPosterPresets, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import type { FollowPiece } from '@/services/mediuxFollow'
 import {
@@ -13,13 +13,13 @@ import {
 const props = defineProps<{ boxsetId: string; library: LibraryRef }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void }>()
 
-const PIECES: FollowPiece[] = ['poster', 'backdrop', 'logo', 'square_art', 'thumb']
+const PIECES_ALL: ApplyPiece[] = ['poster', 'backdrop', 'logo', 'square_art', 'thumb', 'title_card']
 const detail = ref<BoxsetDetail | null>(null)
 const loading = ref(true)
 const error = ref('')
 const message = ref('')
 const messageIsError = ref(false)
-const pieces = ref<Set<FollowPiece>>(new Set(['poster']))
+const pieces = ref<Set<ApplyPiece>>(new Set(['poster']))
 const withOverlays = ref(false)
 // Where "with overlays" gets them: this library's auto-generate preset.
 const overlayPreset = ref<OverlayPreset | null>(null)
@@ -61,15 +61,18 @@ async function sendCollections() {
 let timer: number | undefined
 
 const isTv = computed(() => props.library.media_type === 'tv')
+// Title cards are for shows (v1.9.24).
+const PIECES = computed<ApplyPiece[]>(() => PIECES_ALL.filter(p => p !== 'title_card' || isTv.value))
 const kindWord = computed(() => (isTv.value ? 'show' : 'movie'))
 
 // Pieces at least one title in this library has in the boxset.
 const available = computed(() => {
-  const have = new Set<FollowPiece>()
+  const have = new Set<ApplyPiece>()
   for (const i of detail.value?.items || []) {
     if (!i.in_library) continue
-    for (const p of PIECES) if (i.pieces[p]) have.add(p)
+    for (const p of PIECES_ALL) if (p !== 'title_card' && i.pieces[p as FollowPiece]) have.add(p)
     if (i.seasons) have.add('poster')
+    if (i.title_cards) have.add('title_card')
   }
   return have
 })
@@ -112,7 +115,7 @@ async function load(refresh = false) {
   }
 }
 
-function togglePiece(p: FollowPiece) {
+function togglePiece(p: ApplyPiece) {
   const next = new Set(pieces.value)
   if (next.has(p)) next.delete(p)
   else next.add(p)
@@ -144,7 +147,7 @@ async function apply() {
   if (running.value || !pieces.value.size) return
   say('')
   try {
-    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value, chosenOverlay.value,
+    const r = await applyBoxset(props.boxsetId, props.library, PIECES.value.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value, chosenOverlay.value,
       withCollections.value && collectionsOnServer.value.length > 0)
     running.value = true
     total.value = r.total

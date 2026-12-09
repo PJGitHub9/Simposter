@@ -5,9 +5,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import { getOverlayPreset, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
-import type { FollowPiece } from '@/services/mediuxFollow'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
 
@@ -20,10 +19,12 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'done'): void }>()
 
 const apiBase = getApiBase()
-const PIECES: FollowPiece[] = ['poster', 'logo', 'backdrop', 'square_art', 'thumb']
+const PIECES_ALL: ApplyPiece[] = ['poster', 'logo', 'backdrop', 'square_art', 'thumb', 'title_card']
 const settings = useSettingsStore()
 const ranking = computed(() => settings.mediux.value?.creatorRanking || [])
-const pieces = ref<Set<FollowPiece>>(new Set(['poster', 'logo', 'backdrop']))
+const pieces = ref<Set<ApplyPiece>>(new Set(['poster', 'logo', 'backdrop']))
+// Title cards are for shows (v1.9.24).
+const PIECES = computed<ApplyPiece[]>(() => PIECES_ALL.filter(p => p !== 'title_card' || props.mediaType === 'tv'))
 // Where each title's set comes from: your creator order (Settings → Sources),
 // one named creator, or the most popular set.
 const source = ref<'ranking' | 'creator' | 'popular'>(ranking.value.length ? 'ranking' : 'popular')
@@ -54,7 +55,7 @@ const withId = computed(() => props.titles.filter(t => t.tmdb_id))
 const canRun = computed(() => !running.value && withId.value.length > 0 && pieces.value.size > 0 && !!props.libraryId
   && (source.value !== 'creator' || !!creator.value.trim()) && (source.value !== 'ranking' || ranking.value.length > 0))
 
-function togglePiece(p: FollowPiece) {
+function togglePiece(p: ApplyPiece) {
   const next = new Set(pieces.value)
   if (next.has(p)) next.delete(p)
   else next.add(p)
@@ -92,7 +93,7 @@ async function run() {
       tvdb_id: t.tvdb_id ? Number(t.tvdb_id) : null,
       title: t.title || '',
     })),
-    pieces: PIECES.filter(p => pieces.value.has(p)),
+    pieces: PIECES.value.filter(p => pieces.value.has(p)),
     creator: source.value === 'creator' ? creator.value.trim() : '',
     source: source.value,
     fallback_popular: fallbackPopular.value,
@@ -162,7 +163,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
           {{ PIECE_LABELS[p] }}
         </label>
       </div>
-      <p class="mba-sub">A title gets the pieces its set has. {{ mediaType === 'tv' ? 'The poster brings the season posters too.' : '' }}</p>
+      <p class="mba-sub">A title gets the pieces its set has. {{ mediaType === 'tv' ? 'The poster brings the season posters too. Title cards go to every episode on your servers that the set has one for (Plex, Jellyfin, Emby).' : '' }}</p>
     </fieldset>
 
     <fieldset class="mba-group" :disabled="running">
@@ -194,7 +195,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <ul v-if="results.length" class="mba-results">
       <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length }">
         <strong>{{ r.title }}</strong>
-        <span v-if="r.sent?.length">{{ r.creator }}: {{ r.sent.map(p => PIECE_LABELS[p as FollowPiece]?.toLowerCase() || p).join(', ') }}</span>
+        <span v-if="r.sent?.length">{{ r.creator }}: {{ r.sent.map(p => PIECE_LABELS[p as ApplyPiece]?.toLowerCase() || p).join(', ') }}</span>
         <span v-if="r.detail">{{ r.detail }}</span>
       </li>
     </ul>

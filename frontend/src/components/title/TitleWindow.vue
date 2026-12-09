@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
 import OverlayPresetSelect from './OverlayPresetSelect.vue'
+import TitleCards from './TitleCards.vue'
 import { findBoxsets, type CollectionFind } from '@/services/boxsets'
 import LogoEditorModal from '../LogoEditorModal.vue'
 import BackdropEditorModal from '../BackdropEditorModal.vue'
@@ -253,6 +254,9 @@ async function reload() {
 
 // --- Set gallery: filter and order (v1.9.12) ----------------------------
 const setQuery = ref('')
+// TV: only sets with episode title cards (v1.9.24).
+const needCards = ref(false)
+const anyCards = computed(() => isTv.value && sets.value.some(s => titleCardCount(s) > 0))
 const setNeeds = ref<Set<FollowPiece>>(new Set())
 function toggleNeed(p: FollowPiece) {
   const next = new Set(setNeeds.value)
@@ -277,13 +281,17 @@ const shownSets = computed(() => {
   const q = setQuery.value.trim().toLowerCase()
   const list = sets.value.filter(s =>
     (!q || (s.creator || '').toLowerCase().includes(q) || (s.title || '').toLowerCase().includes(q)) &&
-    [...setNeeds.value].every(p => s.pieces[p]))
+    [...setNeeds.value].every(p => s.pieces[p]) && (!needCards.value || titleCardCount(s) > 0))
   const key = (s: MediuxSetSummary) => followedSetIds.value.has(s.set_id) ? 0 : rankOf(s) >= 0 ? 1 : 2
   return list.map((s, i) => ({ s, i })).sort((a, b) =>
     key(a.s) - key(b.s) || (key(a.s) === 1 ? rankOf(a.s) - rankOf(b.s) : 0) || a.i - b.i).map(x => x.s)
 })
 function setCover(s: MediuxSetSummary): string | undefined {
-  return s.pieces.poster?.thumb || s.pieces.backdrop?.thumb || s.pieces.square_art?.thumb || s.pieces.thumb?.thumb
+  return s.pieces.poster?.thumb || s.pieces.backdrop?.thumb || s.pieces.square_art?.thumb || s.pieces.thumb?.thumb ||
+    s.title_card_cover || undefined
+}
+function titleCardCount(s: MediuxSetSummary): number {
+  return Object.values(s.title_cards || {}).reduce((a, b) => a + b, 0)
 }
 
 const followedSetIds = computed(() =>
@@ -339,9 +347,10 @@ const importHint = computed(() => {
   if (!chosen.value) return 'Pick a set to import from.'
   const seasonsNote = isTv.value && importPieces.value.includes('poster') && chosen.value.seasons
     ? ` The poster includes the set's ${chosen.value.seasons} season poster${chosen.value.seasons === 1 ? '' : 's'}.` : ''
-  if (!ticked.value.size) return 'Tick the pieces to import.'
-  if (!importPieces.value.length) return 'This set has none of the ticked pieces.'
-  return `Imports ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')} from ${chosen.value.creator || 'this creator'}'s set and follows them.${seasonsNote}`
+  const cardsNote = isTv.value && titleCardCount(chosen.value) ? ' Its title cards import from Title cards, on the left.' : ''
+  if (!ticked.value.size) return `Tick the pieces to import.${cardsNote}`
+  if (!importPieces.value.length) return `This set has none of the ticked pieces.${cardsNote}`
+  return `Imports ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')} from ${chosen.value.creator || 'this creator'}'s set and follows them.${seasonsNote}${cardsNote}`
 })
 
 function say(text: string, isError = false) {
@@ -587,6 +596,9 @@ watch(() => props.movie.key, async () => {
               </ul>
             </template>
 
+            <TitleCards v-if="isTv && title?.tmdb_id && mediuxEnabled" :title="title" :show-title="movie.title || 'this show'"
+              :sets="sets" :chosen="chosen" :previewing="previewing" @pick="pickSet" />
+
             <section v-if="collection" class="tw-coll" aria-label="Collection">
               <h3 class="tw-h tw-h-gap">Collection</h3>
               <p class="tw-note">
@@ -624,6 +636,8 @@ watch(() => props.movie.key, async () => {
                   <span class="tw-chips-label">Has</span>
                   <button v-for="p in setPieces" :key="p" type="button" class="tw-chip" :class="{ on: setNeeds.has(p) }"
                     :aria-pressed="setNeeds.has(p)" @click="toggleNeed(p)">{{ PIECE_LABELS[p] }}</button>
+                  <button v-if="anyCards" type="button" class="tw-chip" :class="{ on: needCards }"
+                    :aria-pressed="needCards" @click="needCards = !needCards">Title cards</button>
                 </div>
               </div>
             </div>
@@ -633,7 +647,7 @@ watch(() => props.movie.key, async () => {
               <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
               <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
               <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
-              <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set()">Clear filters</button></p>
+              <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set(); needCards = false">Clear filters</button></p>
               <div v-else class="tw-sets">
                 <button v-for="s in shownSets" :key="s.set_id" type="button" class="tw-set"
                   :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="pickSet(s.set_id)">
@@ -650,7 +664,7 @@ watch(() => props.movie.key, async () => {
                     <strong>{{ s.creator || 'Unknown creator' }}</strong>
                     <span class="tw-set-title">{{ s.title || 'Set ' + s.set_id }}</span>
                     <span v-if="setBoxset.get(s.set_id)" class="tw-set-box" :title="`Part of ${setBoxset.get(s.set_id)?.title || 'a boxset'}`">In {{ setBoxset.get(s.set_id)?.title || 'a boxset' }}</span>
-                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template></span>
+                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template><template v-if="isTv && titleCardCount(s)"> · {{ titleCardCount(s) }} title card{{ titleCardCount(s) === 1 ? '' : 's' }}</template></span>
                   </div>
                 </button>
               </div>

@@ -64,7 +64,7 @@ export async function importAndFollow(t: FollowTitle, setId: string, pieces: Fol
   return res.json()
 }
 
-export async function stopFollowing(t: FollowTitle, piece: FollowPiece, seasonIndex: number | null): Promise<number> {
+export async function stopFollowing(t: FollowTitle, piece: FollowPiece | 'title_card', seasonIndex: number | null): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/mediux-follow/drop`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -145,11 +145,14 @@ def _item(media_type: str, obj: Dict[str, Any], set_id: str, set_kind: str) -> O
     except (TypeError, ValueError):
         return None
     seasons = 0
+    title_cards = 0
     if media_type == "tv":
         seasons = sum(1 for s in obj.get("seasons") or [] if isinstance(s, dict) and s.get("poster"))
+        title_cards = sum(1 for s in obj.get("seasons") or [] if isinstance(s, dict)
+                          for e in s.get("episodes") or [] if isinstance(e, dict) and e.get("titlecard"))
     return {"media_type": media_type, "tmdb_id": tmdb, "title": obj.get("title") or "",
             "year": obj.get("year"), "set_id": set_id, "set_kind": set_kind,
-            "pieces": _pieces(obj), "seasons": seasons}
+            "pieces": _pieces(obj), "seasons": seasons, "title_cards": title_cards}
 
 
 def normalize(data: Dict[str, Any]) -> Dict[str, Any]:

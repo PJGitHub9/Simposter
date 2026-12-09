@@ -1,0 +1,353 @@
+<script setup lang="ts">
+// Episode title cards in the TV title window (v1.9.24). One season at a time:
+// each episode on your servers as a 16:9 card with what's there now. With a
+// MediUX set that has title cards chosen (After import), each card shows the
+// set's card with the current one in the corner and a tick; Import sends the
+// ticked ones to every server that has the show (Plex, Jellyfin, Emby) and
+// follows them, so a creator's later changes arrive on their own.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { stopFollowing, type FollowTitle } from '@/services/mediuxFollow'
+import {
+  getServerTitleCards, getSetTitleCards, startTitleCardImport, titleCardJob, titleCardThumbUrl,
+  type MediuxSetSummary, type ServerEpisode, type ServerTitleCards, type SetTitleCards,
+} from '@/services/titleWindow'
+
+const props = defineProps<{
+  title: FollowTitle
+  showTitle: string
+  sets: MediuxSetSummary[]
+  chosen: MediuxSetSummary | null
+  previewing: boolean
+}>()
+const emit = defineEmits<{ (e: 'pick', setId: string): void }>()
+
+const server = ref<ServerTitleCards | null>(null)
+const loadError = ref('')
+const loading = ref(true)
+const season = ref<number | null>(null)
+const setCards = ref<SetTitleCards | null>(null)
+const setLoading = ref(false)
+const ticked = ref<Set<string>>(new Set())
+const running = ref(false)
+const done = ref(0)
+const total = ref(0)
+const message = ref('')
+const messageIsError = ref(false)
+let stamp = Date.now()
+let timer: number | undefined
+
+const k = (s: number, e: number) => `${s}:${e}`
+const label = (s: number) => (s === 0 ? 'Specials' : `Season ${s}`)
+
+const setsWithCards = computed(() => props.sets.filter(s => s.title_cards && Object.keys(s.title_cards).length))
+const chosenHasCards = computed(() => !!props.chosen?.title_cards && Object.keys(props.chosen.title_cards).length > 0)
+const showPreview = computed(() => props.previewing && chosenHasCards.value && !!setCards.value)
+
+const seasons = computed(() => server.value?.seasons || [])
+const current = computed(() => seasons.value.find(s => s.season === season.value) || null)
+
+// The set's card for an episode, by "season:episode".
+const setCardMap = computed(() => {
+  const m = new Map<string, string>()
+  for (const s of setCards.value?.seasons || []) for (const e of s.episodes) m.set(k(s.season, e.episode), e.thumb)
+  return m
+})
+// Episodes on your servers that the set has a card for.
+const importable = computed(() => {
+  const out: string[] = []
+  for (const s of seasons.value) for (const e of s.episodes) if (setCardMap.value.has(k(s.season, e.episode))) out.push(k(s.season, e.episode))
+  return out
+})
+const tickedCount = computed(() => importable.value.filter(x => ticked.value.has(x)).length)
+const followCount = computed(() => Object.values(server.value?.follows || {}).filter(f => f.status === 'following').length)
+const followCreators = computed(() => [...new Set(Object.values(server.value?.follows || {})
+  .filter(f => f.status === 'following').map(f => f.creator || 'a creator'))])
+
+function nowThumb(ep: ServerEpisode): string | null {
+  const own = ep.keys[props.title.server_id]
+  const sid = own ? props.title.server_id : Object.keys(ep.keys)[0]
+  if (!sid) return null
+  return titleCardThumbUrl(sid, ep.keys[sid] as string, stamp)
+}
+const failed = ref<Set<string>>(new Set())
+function onThumbError(key: string) {
+  failed.value = new Set(failed.value).add(key)
+}
+
+function followTag(s: number, e: number): { text: string; kind: string } {
+  const f = server.value?.follows[k(s, e)]
+  if (!f) return { text: '', kind: '' }
+  if (f.status === 'following') return { text: `Following ${f.creator || 'a creator'}`, kind: 'following' }
+  if (f.status === 'gone') return { text: 'Creator removed it', kind: 'gone' }
+  return { text: '', kind: '' }
+}
+
+function toggle(key: string) {
+  if (!setCardMap.value.has(key)) return
+  const next = new Set(ticked.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  ticked.value = next
+}
+function tickSeason(on: boolean) {
+  const next = new Set(ticked.value)
+  for (const e of current.value?.episodes || []) {
+    const key = k(current.value!.season, e.episode)
+    if (!setCardMap.value.has(key)) continue
+    if (on) next.add(key)
+    else next.delete(key)
+  }
+  ticked.value = next
+}
+
+function say(text: string, isError = false) {
+  message.value = text
+  messageIsError.value = isError
+}
+
+async function loadServer() {
+  loadError.value = ''
+  try {
+    server.value = await getServerTitleCards(props.title)
+    stamp = Date.now()
+    failed.value = new Set()
+    if (season.value === null || !server.value.seasons.some(s => s.season === season.value)) {
+      const first = server.value.seasons.find(s => s.season > 0) || server.value.seasons[0]
+      season.value = first ? first.season : null
+    }
+  } catch (e) {
+    loadError.value = `Couldn't list the episodes: ${(e as Error).message}`
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadSetCards() {
+  setCards.value = null
+  if (!props.chosen || !chosenHasCards.value || !props.title.tmdb_id) return
+  setLoading.value = true
+  try {
+    setCards.value = await getSetTitleCards(props.title.tmdb_id, props.chosen.set_id)
+    ticked.value = new Set(importable.value)
+  } catch (e) {
+    say(`Couldn't load the set's title cards: ${(e as Error).message}`, true)
+  } finally {
+    setLoading.value = false
+  }
+}
+
+async function poll() {
+  try {
+    const st = await titleCardJob()
+    done.value = st.done
+    total.value = st.total
+    if (!st.running) {
+      window.clearInterval(timer)
+      running.value = false
+      const r = st.result
+      if (r) {
+        const parts = [`Sent ${r.sent} title card${r.sent === 1 ? '' : 's'}.`]
+        if (r.missing) parts.push(`${r.missing} ${r.missing === 1 ? 'is for an episode' : 'are for episodes'} not on your servers.`)
+        if (r.errors.length) parts.push(`Problems: ${r.errors.slice(0, 3).join('; ')}${r.errors.length > 3 ? '…' : ''}`)
+        say(parts.join(' '), !r.sent && r.errors.length > 0)
+      }
+      await loadServer()
+    }
+  } catch { /* next tick */ }
+}
+
+async function doImport() {
+  if (!props.chosen || running.value || !tickedCount.value) return
+  say('')
+  const all = tickedCount.value === importable.value.length
+  const pairs = importable.value.filter(x => ticked.value.has(x)).map(x => x.split(':').map(Number) as [number, number])
+  try {
+    await startTitleCardImport(props.title, props.chosen.set_id, all ? null : pairs)
+    running.value = true
+    done.value = 0
+    total.value = pairs.length
+    timer = window.setInterval(poll, 1500)
+  } catch (e) {
+    say(`Couldn't start: ${(e as Error).message}`, true)
+  }
+}
+
+async function stopAll() {
+  if (running.value) return
+  if (!window.confirm('Stop following title cards for this show? The cards stay as they are.')) return
+  try {
+    const n = await stopFollowing(props.title, 'title_card', null)
+    say(`Stopped following ${n} title card${n === 1 ? '' : 's'}.`)
+    await loadServer()
+  } catch (e) {
+    say(`Couldn't stop following: ${(e as Error).message}`, true)
+  }
+}
+
+watch(() => props.chosen?.set_id, loadSetCards)
+onMounted(async () => {
+  await loadServer()
+  await loadSetCards()
+  // An import started before the window was reopened.
+  try {
+    const st = await titleCardJob()
+    if (st.running && st.title_key === `tv:${props.title.tmdb_id}`) {
+      running.value = true
+      done.value = st.done
+      total.value = st.total
+      timer = window.setInterval(poll, 1500)
+    }
+  } catch { /* ignore */ }
+})
+onBeforeUnmount(() => window.clearInterval(timer))
+</script>
+
+<template>
+  <section class="tc" aria-label="Title cards">
+    <div class="tc-head">
+      <h3 class="tc-h">Title cards <span v-if="followCount" class="tc-count">{{ followCount }} following</span></h3>
+      <div v-if="seasons.length > 1" class="tc-chips" role="group" aria-label="Season">
+        <button v-for="s in seasons" :key="s.season" type="button" class="tc-chip" :class="{ on: season === s.season }"
+          :aria-pressed="season === s.season" @click="season = s.season">{{ s.season === 0 ? 'Specials' : `S${s.season}` }}</button>
+      </div>
+    </div>
+
+    <p v-if="loading" class="tc-note">Listing episodes…</p>
+    <p v-else-if="loadError" class="tc-note tc-warn">{{ loadError }}</p>
+    <template v-else-if="server">
+      <p v-if="!server.servers.length" class="tc-note">
+        Title cards go to Plex, Jellyfin and Emby; {{ server.errors.length ? `couldn't list this show's episodes (${server.errors.join('; ')})` : 'none of them has this show' }}.
+      </p>
+      <template v-else>
+        <p v-if="showPreview && chosen" class="tc-note">
+          {{ chosen.creator || 'This creator' }}'s title cards for {{ label(season ?? 1).toLowerCase() }}, with what's there now in the corner. Click a card to tick or untick it.
+          <button type="button" class="tc-link" @click="tickSeason(true)">Tick all</button> ·
+          <button type="button" class="tc-link" @click="tickSeason(false)">Untick all</button>
+        </p>
+        <p v-else-if="chosen && chosenHasCards && setLoading" class="tc-note">Loading {{ chosen.creator }}'s title cards…</p>
+        <p v-else-if="chosen && !chosenHasCards" class="tc-note">
+          {{ chosen.creator || 'This set' }}'s set has no title cards.
+          <template v-if="setsWithCards.length">Sets with title cards:</template>
+          <template v-else>None of {{ showTitle }}'s MediUX sets have title cards.</template>
+        </p>
+        <p v-else-if="!chosen" class="tc-note">
+          The episode images on your servers.
+          <template v-if="setsWithCards.length"> Pick a set with title cards to import them:</template>
+          <template v-else> None of {{ showTitle }}'s MediUX sets have title cards.</template>
+        </p>
+        <p v-else class="tc-note">The episode images on your servers. Switch to After import to see {{ chosen.creator }}'s.</p>
+        <div v-if="(!chosen || !chosenHasCards) && setsWithCards.length" class="tc-chips tc-sets">
+          <button v-for="s in setsWithCards" :key="s.set_id" type="button" class="tc-chip" @click="emit('pick', s.set_id)">
+            {{ s.creator || 'Set ' + s.set_id }} · {{ Object.values(s.title_cards || {}).reduce((a, b) => a + b, 0) }}
+          </button>
+        </div>
+        <p v-if="server.not_supported.length" class="tc-note tc-sub">Silo doesn't take title cards; its copy is left alone.</p>
+
+        <ul v-if="current" class="tc-grid">
+          <li v-for="ep in current.episodes" :key="ep.episode" class="tc-item">
+            <button v-if="showPreview" type="button" class="tc-card tc-card-btn"
+              :class="setCardMap.has(k(current.season, ep.episode)) ? (ticked.has(k(current.season, ep.episode)) ? 'tc-on' : 'tc-off') : 'tc-none'"
+              :disabled="!setCardMap.has(k(current.season, ep.episode)) || running"
+              :aria-pressed="ticked.has(k(current.season, ep.episode))"
+              @click="toggle(k(current.season, ep.episode))">
+              <img v-if="setCardMap.has(k(current.season, ep.episode))" :src="setCardMap.get(k(current.season, ep.episode))" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              <img v-else-if="nowThumb(ep) && !failed.has(k(current.season, ep.episode))" :src="nowThumb(ep) as string" alt="" loading="lazy"
+                @error="onThumbError(k(current.season, ep.episode))" />
+              <span v-if="setCardMap.has(k(current.season, ep.episode))" class="tc-now">
+                <img v-if="nowThumb(ep) && !failed.has(k(current.season, ep.episode))" :src="nowThumb(ep) as string" alt="" loading="lazy"
+                  @error="onThumbError(k(current.season, ep.episode))" />
+                <em>{{ nowThumb(ep) && !failed.has(k(current.season, ep.episode)) ? 'Now' : 'Now: none' }}</em>
+              </span>
+              <span v-if="setCardMap.has(k(current.season, ep.episode))" class="tc-tick" aria-hidden="true">{{ ticked.has(k(current.season, ep.episode)) ? '✓' : '' }}</span>
+            </button>
+            <div v-else class="tc-card">
+              <img v-if="nowThumb(ep) && !failed.has(k(current.season, ep.episode))" :src="nowThumb(ep) as string" alt="" loading="lazy"
+                @error="onThumbError(k(current.season, ep.episode))" />
+              <span v-else class="tc-empty">No image</span>
+            </div>
+            <div class="tc-meta">
+              <span class="tc-ep" :title="ep.title">E{{ ep.episode }}<template v-if="ep.title"> · {{ ep.title }}</template></span>
+              <span v-if="showPreview" class="tc-tag" :class="{ 'tc-tag-on': ticked.has(k(current.season, ep.episode)) }">
+                {{ !setCardMap.has(k(current.season, ep.episode)) ? 'Not in this set, stays' : ticked.has(k(current.season, ep.episode)) ? 'Will import' : 'Not ticked' }}
+              </span>
+              <span v-else-if="followTag(current.season, ep.episode).text" class="tc-tag" :class="'tc-tag-' + followTag(current.season, ep.episode).kind">
+                {{ followTag(current.season, ep.episode).text }}
+              </span>
+            </div>
+          </li>
+        </ul>
+        <p v-else class="tc-note">No episodes found on your servers.</p>
+
+        <p v-if="message" class="tc-note" :class="{ 'tc-warn': messageIsError }" role="status">{{ message }}</p>
+        <div class="tc-actions">
+          <button v-if="followCount" type="button" class="tc-btn" :disabled="running" @click="stopAll"
+            :title="`Following ${followCreators.join(', ')}`">Stop following title cards</button>
+          <button v-if="chosen && chosenHasCards" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="doImport">
+            <template v-if="running">Sending {{ done }} of {{ total }}</template>
+            <template v-else>Import {{ tickedCount }} title card{{ tickedCount === 1 ? '' : 's' }} from {{ chosen.creator || 'this set' }}</template>
+          </button>
+        </div>
+        <p v-if="chosen && chosenHasCards && !running" class="tc-note tc-sub">
+          All seasons: {{ tickedCount }} of {{ importable.length }} ticked. Imported cards follow the set and update when the creator changes them.
+        </p>
+      </template>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.tc { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.tc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tc-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }
+.tc-count { font-size: var(--fs-meta); font-weight: 400; color: var(--accent); }
+.tc-note { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.5; max-width: 75ch; }
+.tc-sub { color: var(--text-tertiary, var(--text-secondary)); font-size: var(--fs-meta); }
+.tc-warn { color: #ff6b6b; }
+.tc-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tc-chip {
+  height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-meta);
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.tc-chip:hover { color: var(--text-primary); }
+.tc-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.tc-grid { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.tc-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tc-card {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center; padding: 0; width: 100%;
+}
+.tc-card > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tc-card-btn { cursor: pointer; font: inherit; color: inherit; }
+.tc-card-btn:disabled { cursor: default; }
+.tc-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tc-off > img, .tc-none > img { opacity: 0.4; }
+.tc-empty { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); }
+.tc-now {
+  position: absolute; right: 5px; bottom: 5px; width: 36%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden;
+  background: rgba(10, 12, 18, 0.85); border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.tc-now img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tc-now em { position: absolute; left: 3px; bottom: 2px; font-size: 10px; font-style: normal; color: #fff; text-shadow: 0 1px 2px #000; }
+.tc-tick {
+  position: absolute; left: 6px; top: 6px; width: 20px; height: 20px; border-radius: 5px; font-size: 13px; line-height: 20px;
+  background: rgba(10, 12, 18, 0.75); border: 1px solid rgba(255, 255, 255, 0.6); color: #fff; text-align: center;
+}
+.tc-on .tc-tick { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.tc-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tc-ep { font-size: var(--fs-meta); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-tag { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-tag-on, .tc-tag-following { color: var(--accent); }
+.tc-tag-gone { color: #f0a020; }
+.tc-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+.tc-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent); background: transparent;
+  color: var(--text-primary); font: inherit; font-size: var(--fs-small); cursor: pointer;
+}
+.tc-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.tc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.tc-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.tc-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); }
+</style>

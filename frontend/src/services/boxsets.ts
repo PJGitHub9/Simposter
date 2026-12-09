@@ -21,6 +21,7 @@ export interface BoxsetItem {
   set_id: string
   pieces: Partial<Record<FollowPiece, ImageRef>>
   seasons: number
+  title_cards?: number
   in_library: boolean
   status: 'following' | 'other' | 'gone' | 'dropped' | 'not_applied' | 'missing'
   text: string
@@ -30,7 +31,7 @@ export interface AppliedBoxset {
   id: string
   title: string
   creator: string
-  pieces: FollowPiece[]
+  pieces: (FollowPiece | 'title_card')[]
   with_overlays: boolean
   applied_at: string
   overlay_template_id?: string | null
@@ -90,7 +91,7 @@ export const appliedBoxsets = (lib: LibraryRef) =>
 export const getBoxset = (id: string, lib: LibraryRef, refresh = false) =>
   send<BoxsetDetail>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}?${q(lib)}${refresh ? '&refresh=1' : ''}`)
 
-export const applyBoxset = (id: string, lib: LibraryRef, pieces: FollowPiece[], withOverlays: boolean,
+export const applyBoxset = (id: string, lib: LibraryRef, pieces: (FollowPiece | 'title_card')[], withOverlays: boolean,
   overlayPreset?: { template_id: string; preset_id: string } | null, collectionPosters = false) =>
   send<{ started: boolean; total: number }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/apply`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

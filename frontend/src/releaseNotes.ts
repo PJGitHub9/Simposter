@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.24',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Episode title cards from MediUX: the TV title window has a Title cards section with each season\'s episodes. Pick a set with title cards to preview them over what you have now, tick the episodes you want, and import. Imported cards follow the set and update when the creator changes them. Plex, Jellyfin and Emby.',
+          'Batch Edit (Import from MediUX) and the boxset window have a Title cards piece for TV libraries.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.23',
     date: '2026-12-09',
     sections: [

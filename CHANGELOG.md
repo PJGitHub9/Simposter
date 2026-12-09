@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.9.24 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/title-cards.md`.
+
+### New
+- **Episode title cards from MediUX** (first step of title cards: MediUX import; rendering our own comes later). MediUX's `/seasons/{id}/assets`, which Simposter already reads for season posters, lists every episode's title cards with the set each belongs to, so the sets now carry `title_cards` (`{season: {episode: entry}}`) at no extra request. Sets with only title cards are now listed too.
+- **Title window, Title cards section** (TV): one season at a time, each episode's current card (a small JPEG made from the server's image, cached until a card is sent) and, with a set that has title cards chosen and After import on, the set's card with the current one inset, a tick per episode, and **Import N title cards**. Runs in the background with progress. **Stop following title cards**. A **Title cards** filter chip in the set gallery; set cards say how many title cards they have.
+- **Servers**: Plex takes a card as the episode's poster (`/library/metadata/{episode}/posters`, which sets the thumb), Jellyfin and Emby as the episode's Primary image. Episodes are listed with Plex `/allLeaves` and Jellyfin `/Items?IncludeItemTypes=Episode`. Silo is left alone.
+- **Following**: one `mediux_follows` row per episode, piece `title_card`, `season_index` = season × 1000 + episode. The daily check re-sends a changed card, sends cards the creator added to a followed set, and marks removed ones as gone. Title card rows are left out of the title window's piece list and the editor's follow line.
+- **Batch Edit and boxsets**: `title_card` is accepted as a piece (TV), imported per show through the same code.
+- New: `backend/title_cards.py`; `GET /api/mediux-follow/title-cards`, `GET /api/title-cards/server`, `GET /api/title-cards/thumb`, `POST`/`GET /api/title-cards/import`; `list_episodes()` on the Plex and Jellyfin clients.
+- Not in History (one row per poster would flood it); one log line per import.
+
 ## v1.9.23 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

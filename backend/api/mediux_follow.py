@@ -95,7 +95,7 @@ def api_item(server_id: str = "plex-1", library_id: str = "", media_type: str = 
         raise HTTPException(400, "library_id is required")
     gid, key = _key(_Title(server_id=server_id, library_id=library_id, media_type=media_type,
                            tmdb_id=tmdb_id, tvdb_id=tvdb_id))
-    return {"pieces": mf.list_for_item(gid, media_type, key)}
+    return {"pieces": [r for r in mf.list_for_item(gid, media_type, key) if r["piece"] != mf.TITLE_CARD]}
 
 
 @router.get("/mediux-follow/overlay-presets")
@@ -135,7 +135,8 @@ def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str =
     t = _Title(server_id=server_id, library_id=library_id, media_type=media_type, tmdb_id=tmdb_id, tvdb_id=tvdb_id)
     gid, key = _key(t)
     info = mf.title_targets(server_id, library_id, media_type, tmdb_id, tvdb_id)
-    rows = mf.list_for_item(gid, media_type, key)
+    # Title card rows (one per episode) have their own section and endpoint.
+    rows = [r for r in mf.list_for_item(gid, media_type, key) if r["piece"] != mf.TITLE_CARD]
     try:
         from .. import mediux_boxset
         boxsets = mediux_boxset.boxsets_for_sets(
@@ -175,16 +176,47 @@ def api_sets(media_type: str = "movie", tmdb_id: int = 0):
                     "season_posters": [{"season": int(n), "thumb": (e or {}).get("thumb") or (e or {}).get("url")}
                                        for n, e in sorted((s.get("season_posters") or {}).items(),
                                                           key=lambda kv: int(kv[0]))
-                                       if (e or {}).get("thumb") or (e or {}).get("url")]})
+                                       if (e or {}).get("thumb") or (e or {}).get("url")],
+                    # Episode title cards (v1.9.24): how many, by season.
+                    "title_cards": {str(n): len(eps or {}) for n, eps in
+                                    sorted((s.get("title_cards") or {}).items(), key=lambda kv: int(kv[0]))
+                                    if eps},
+                    "title_card_cover": _first_card_thumb(s)})
     return {"enabled": True, "sets": out}
+
+
+def _first_card_thumb(s: dict) -> Optional[str]:
+    """The set's first title card, as a cover for a set that has only title cards."""
+    for n in sorted((s.get("title_cards") or {}), key=int):
+        eps = s["title_cards"][n] or {}
+        for e in sorted(eps, key=int):
+            return (eps[e] or {}).get("thumb")
+    return None
+
+
+@router.get("/mediux-follow/title-cards")
+def api_set_title_cards(tmdb_id: int, set_id: str):
+    """A show set's episode title cards, by season (from the cached set list)."""
+    from .. import mediux_client
+    if not mediux_client.is_enabled():
+        return {"seasons": []}
+    s = next((x for x in mediux_client.get_show_sets(int(tmdb_id)) or [] if str(x.get("set_id")) == str(set_id)), None)
+    if not s:
+        raise HTTPException(404, "Set not found on MediUX for this show")
+    seasons = []
+    for n, eps in sorted((s.get("title_cards") or {}).items(), key=lambda kv: int(kv[0])):
+        seasons.append({"season": int(n), "episodes": [
+            {"episode": int(e), "thumb": c.get("thumb"), "image_id": c.get("image_id")}
+            for e, c in sorted((eps or {}).items(), key=lambda kv: int(kv[0]))]})
+    return {"set_id": str(set_id), "creator": s.get("creator") or "", "seasons": seasons}
 
 
 @router.post("/mediux-follow/import")
 def api_import(req: ImportRequest):
     _key(req)
-    bad = [p for p in req.pieces if p not in mf.PIECES]
+    bad = [p for p in req.pieces if p not in mf.ALL_PIECES]
     if bad or not req.pieces:
-        raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+        raise HTTPException(400, f"pieces must be some of {', '.join(mf.ALL_PIECES)}")
     if not req.tmdb_id:
         raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
     choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
@@ -227,9 +259,9 @@ def api_batch(req: BatchRequest):
     titles in the background. Poll GET /mediux-follow/batch."""
     if req.media_type not in ("movie", "tv"):
         raise HTTPException(400, "media_type must be movie or tv")
-    bad = [p for p in req.pieces if p not in mf.PIECES]
+    bad = [p for p in req.pieces if p not in mf.ALL_PIECES]
     if bad or not req.pieces:
-        raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+        raise HTTPException(400, f"pieces must be some of {', '.join(mf.ALL_PIECES)}")
     if not req.titles:
         raise HTTPException(400, "No titles picked")
     if not mediux_client.is_enabled():
@@ -284,8 +316,8 @@ def api_batch_status():
 @router.post("/mediux-follow/drop")
 def api_drop(req: DropRequest):
     gid, key = _key(req)
-    if req.piece not in mf.PIECES:
-        raise HTTPException(400, f"piece must be one of {', '.join(mf.PIECES)}")
+    if req.piece not in mf.ALL_PIECES:
+        raise HTTPException(400, f"piece must be one of {', '.join(mf.ALL_PIECES)}")
     n = mf.drop(gid, req.media_type, key, req.piece, req.season_index, reason="Stopped by you")
     mf.schedule_check()
     return {"dropped": n}
@@ -477,9 +509,9 @@ def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
     from .. import mediux_boxset
     if req.media_type not in ("movie", "tv"):
         raise HTTPException(400, "media_type must be movie or tv")
-    bad = [p for p in req.pieces if p not in mf.PIECES]
+    bad = [p for p in req.pieces if p not in mf.ALL_PIECES]
     if bad or not req.pieces:
-        raise HTTPException(400, f"pieces must be some of {', '.join(mf.PIECES)}")
+        raise HTTPException(400, f"pieces must be some of {', '.join(mf.ALL_PIECES)}")
     if req.with_overlays:
         _overlay_choice(req.overlay_template_id, req.overlay_preset_id)
     b = _boxset_or_error(boxset_id)
@@ -536,3 +568,71 @@ def api_boxset_stop(boxset_id: str, req: BoxsetStopRequest):
     n = mediux_boxset.stop_following(req.server_id, req.library_id, req.media_type, b)
     mf.schedule_check()
     return {"dropped": n}
+
+
+# --- Episode title cards (v1.9.24) ------------------------------------------
+
+@router.get("/title-cards/server")
+def api_title_cards_server(server_id: str = "plex-1", library_id: str = "", tmdb_id: Optional[int] = None,
+                           tvdb_id: Optional[int] = None):
+    """A show's episodes on the library group's servers, by season, with the
+    MediUX title card each one follows."""
+    from .. import title_cards
+    if not library_id or not (tmdb_id or tvdb_id):
+        raise HTTPException(400, "library_id and tmdb_id are needed")
+    out = title_cards.server_cards(server_id, library_id, tmdb_id, tvdb_id)
+    t = _Title(server_id=server_id, library_id=library_id, media_type="tv", tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    gid, key = _key(t)
+    follows = {}
+    for r in mf.list_for_item(gid, "tv", key):
+        if r["piece"] == mf.TITLE_CARD:
+            sn, en = title_cards.split_index(r["season_index"])
+            follows[f"{sn}:{en}"] = {"status": r["status"], "set_id": r["set_id"], "creator": r["creator"],
+                                     "reason": r.get("status_reason")}
+    out["follows"] = follows
+    return out
+
+
+@router.get("/title-cards/thumb")
+def api_title_card_thumb(server_id: str, item_id: str, v: Optional[str] = None):
+    """The episode's title card on the server now, as a small JPEG (404 if none)."""
+    from fastapi import Response
+    from .. import title_cards
+    data = title_cards.current_thumb(server_id, item_id)
+    if not data:
+        raise HTTPException(404, "No title card")
+    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+class TitleCardImportRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    tmdb_id: int
+    tvdb_id: Optional[int] = None
+    set_id: str
+    episodes: Optional[List[List[int]]] = None  # [[season, episode], ...]; None = all of the set's
+
+
+@router.post("/title-cards/import")
+def api_title_cards_import(req: TitleCardImportRequest):
+    """Send a set's title cards to the show's episodes and follow them (background)."""
+    from .. import title_cards
+    if not mediux_client.is_enabled():
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+    only = None
+    if req.episodes is not None:
+        try:
+            only = {(int(p[0]), int(p[1])) for p in req.episodes}
+        except (TypeError, ValueError, IndexError):
+            raise HTTPException(400, "episodes must be [season, episode] pairs")
+        if not only:
+            raise HTTPException(400, "No episodes picked")
+    if not title_cards.start_import(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.set_id, only):
+        raise HTTPException(409, "A title card import is already running")
+    return {"started": True}
+
+
+@router.get("/title-cards/import")
+def api_title_cards_import_status():
+    from .. import title_cards
+    return title_cards.job_status()

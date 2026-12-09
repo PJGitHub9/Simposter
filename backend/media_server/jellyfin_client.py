@@ -591,6 +591,22 @@ class JellyfinClient(MediaServerClient):
             logger.debug("[JELLYFIN_CLIENT:%s] list_episode_media failed (series=%s): %s", self.server_id, series_item_id, e)
             return []
 
+    def list_episodes(self, series_item_id: str) -> List[dict]:
+        """Every episode of a series: [{key, season, episode, title}] (v1.9.24,
+        title cards; an episode's Primary image is its title card). Raises on a
+        failed request."""
+        params = {"ParentId": series_item_id, "IncludeItemTypes": "Episode", "Recursive": "true"}
+        r = requests.get(f"{self.url}/Items", headers=self._headers(), params=params, timeout=30)
+        r.raise_for_status()
+        out = []
+        for item in r.json().get("Items", []):
+            try:
+                out.append({"key": str(item["Id"]), "season": int(item.get("ParentIndexNumber")),
+                            "episode": int(item.get("IndexNumber")), "title": item.get("Name") or ""})
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
+
     def list_seasons(self, series_item_id: str) -> List[dict]:
         # Same confirmed /Items?ParentId=...&IncludeItemTypes=Season query as
         # find_season_by_index() (Quirk #100), just returning every season

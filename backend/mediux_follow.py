@@ -14,6 +14,10 @@ from . import database as db
 logger = logging.getLogger("simposter")
 
 PIECES: tuple = ("poster", "logo", "backdrop", "square_art", "thumb")
+# Episode title cards (v1.9.24, backend/title_cards.py): TV only, one follow
+# row per episode. Kept out of PIECES, which the title window lists as tiles.
+TITLE_CARD = "title_card"
+ALL_PIECES: tuple = PIECES + (TITLE_CARD,)
 
 _COLUMNS = ("group_id", "media_type", "item_key", "piece", "season_index", "set_id", "creator",
             "image_id", "with_overlays", "status", "status_reason", "title", "updated_at")
@@ -64,7 +68,7 @@ def _rows(cur) -> List[Dict[str, Any]]:
 def follow(group_id: str, media_type: str, item_key: str, piece: str, season_index: int,
            set_id: str, creator: str, image_id: str, with_overlays: bool, title: str) -> None:
     """Start (or restart) following one piece of a title."""
-    if piece not in PIECES:
+    if piece not in ALL_PIECES:
         raise ValueError("Unknown piece: %s" % piece)
     ensure_tables()
     with db.get_db() as conn:
@@ -268,6 +272,21 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     creator = s.get("creator") or ""
 
     for piece in dict.fromkeys(pieces):
+        if piece == TITLE_CARD:
+            if not is_tv:
+                skipped.append({"piece": piece, "reason": "Title cards are for shows"})
+                continue
+            if not s.get("title_cards"):
+                skipped.append({"piece": piece, "reason": "Not in this set"})
+                continue
+            from . import title_cards
+            tc = title_cards.import_cards(server_id, library_id, int(tmdb_id), tvdb_id, set_id, set_entry=s)
+            if tc["sent"]:
+                sent.append(TITLE_CARD)
+            elif not tc["errors"]:
+                skipped.append({"piece": piece, "reason": "None of the set's episodes are on your servers"})
+            errors.extend(f"title cards: {e}" for e in tc["errors"][:5])
+            continue
         if piece not in PIECES:
             skipped.append({"piece": piece, "reason": "Unknown piece"})
             continue
@@ -575,8 +594,18 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
         changed_art: List[tuple] = []
         gone = False
         all_rows = {(r["piece"], r["season_index"]) for r in list_for_item(group_id, media_type, item_key)}
+        changed_cards: Dict[str, set] = {}
         for r in rows:
             s = by_id.get(str(r["set_id"]))
+            if r["piece"] == TITLE_CARD:
+                sn, en = divmod(int(r["season_index"]), 1000)
+                entry = (((s or {}).get("title_cards") or {}).get(sn) or {}).get(en)
+                if not entry:
+                    mark_gone(group_id, media_type, item_key, r["piece"], r["season_index"])
+                    gone = True
+                elif entry.get("image_id") != r["image_id"]:
+                    changed_cards.setdefault(str(r["set_id"]), set()).add((sn, en))
+                continue
             if r["piece"] == "poster" and r["season_index"] >= 0:
                 entry = ((s or {}).get("season_posters") or {}).get(r["season_index"])
             else:
@@ -599,9 +628,16 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                     for n, e in (s.get("season_posters") or {}).items():
                         if ("poster", int(n)) not in all_rows:
                             changed_posters.setdefault(str(r["set_id"]), {})[int(n)] = e
+        # Title cards the creator added to a followed set (new episodes).
+        if media_type == "tv":
+            for set_id in {str(r["set_id"]) for r in rows if r["piece"] == TITLE_CARD}:
+                for sn, eps in ((by_id.get(set_id) or {}).get("title_cards") or {}).items():
+                    for en in (eps or {}):
+                        if (TITLE_CARD, int(sn) * 1000 + int(en)) not in all_rows:
+                            changed_cards.setdefault(set_id, set()).add((int(sn), int(en)))
         if gone:
             result["gone"].append(title)
-        if not changed_posters and not changed_art:
+        if not changed_posters and not changed_art and not changed_cards:
             return
         member = _member_for_group(group_id, media_type, tmdb_id)
         if not member:
@@ -630,6 +666,14 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
             creator = (by_id.get(str(r["set_id"])) or {}).get("creator") or r.get("creator") or ""
             _import_art(group_id, media_type, item_key, copies, r["piece"], entry, r["set_id"], creator,
                         title, sent, skipped, errors)
+        if changed_cards:
+            from . import title_cards
+            for set_id, pairs in changed_cards.items():
+                tc = title_cards.import_cards(member[0], member[1], tmdb_id, None, set_id, only=pairs,
+                                              set_entry=by_id.get(set_id))
+                if tc["sent"]:
+                    sent.append(TITLE_CARD)
+                errors.extend(f"title cards: {e}" for e in tc["errors"][:5])
         if sent:
             result["updated"].append(title)
         result["errors"].extend(f"{title}: {e}" for e in errors)
@@ -717,6 +761,12 @@ def schedule_check() -> bool:
 
 # --- Batch apply (Simposter v2 Phase 5b) -------------------------------------
 
+def _has_piece(s: Dict[str, Any], p: str) -> bool:
+    if p == TITLE_CARD:
+        return bool(s.get("title_cards"))
+    return bool(s.get(p) or (p == "poster" and s.get("season_posters")))
+
+
 def pick_set(sets: List[Dict[str, Any]], creator: str = "", pieces: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
     """The set to apply for one title: the named creator's (case-insensitive),
     or with no creator the most popular set. With several sets by that
@@ -724,7 +774,7 @@ def pick_set(sets: List[Dict[str, Any]], creator: str = "", pieces: Optional[Lis
     want = (creator or "").strip().lower()
     pool = [s for s in sets if not want or (s.get("creator") or "").lower() == want]
     if pieces:
-        has = [s for s in pool if any(s.get(p) or (p == "poster" and s.get("season_posters")) for p in pieces)]
+        has = [s for s in pool if any(_has_piece(s, p) for p in pieces)]
         pool = has or pool
     if not pool:
         return None
@@ -736,7 +786,7 @@ def pick_ranked(sets: List[Dict[str, Any]], ranking: List[str], pieces: Optional
     """The set from the best-ranked creator (Settings → Sources) that has a
     ticked piece; else, if allowed, the most popular set."""
     def has(s):
-        return not pieces or any(s.get(p) or (p == "poster" and s.get("season_posters")) for p in pieces)
+        return not pieces or any(_has_piece(s, p) for p in pieces)
     for name in ranking:
         mine = [x for x in sets if (x.get("creator") or "").strip().lower() == name and has(x)]
         if mine:

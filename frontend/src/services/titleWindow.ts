@@ -89,6 +89,74 @@ export interface MediuxSetSummary {
   pieces: Partial<Record<FollowPiece, { thumb?: string; image_id?: string }>>
   seasons: number
   season_posters?: { season: number; thumb: string }[]
+  /** Episode title cards by season number ("1": 8). */
+  title_cards?: Record<string, number>
+  title_card_cover?: string | null
+}
+
+// --- Episode title cards (v1.9.24) ------------------------------------------
+
+export interface SetTitleCards {
+  set_id: string
+  creator: string
+  seasons: { season: number; episodes: { episode: number; thumb: string; image_id: string }[] }[]
+}
+
+export interface ServerEpisode { episode: number; title: string; keys: Record<string, string> }
+
+export interface ServerTitleCards {
+  servers: { server_id: string; label: string }[]
+  not_supported: string[]
+  errors: string[]
+  seasons: { season: number; episodes: ServerEpisode[] }[]
+  /** "season:episode" → the set its title card follows */
+  follows: Record<string, { status: string; set_id: string; creator: string; reason?: string | null }>
+}
+
+export interface TitleCardJob {
+  running: boolean
+  done: number
+  total: number
+  title_key: string | null
+  result: { sent: number; missing: number; total: number; errors: string[] } | null
+}
+
+export function getSetTitleCards(tmdbId: number, setId: string): Promise<SetTitleCards> {
+  return getJson(`${getApiBase()}/api/mediux-follow/title-cards?tmdb_id=${tmdbId}&set_id=${encodeURIComponent(setId)}`)
+}
+
+export function getServerTitleCards(t: FollowTitle): Promise<ServerTitleCards> {
+  const q = new URLSearchParams({ server_id: t.server_id, library_id: t.library_id })
+  if (t.tmdb_id) q.set('tmdb_id', String(t.tmdb_id))
+  if (t.tvdb_id) q.set('tvdb_id', String(t.tvdb_id))
+  return getJson(`${getApiBase()}/api/title-cards/server?${q}`)
+}
+
+export function titleCardThumbUrl(serverId: string, itemId: string, v: number): string {
+  return `${getApiBase()}/api/title-cards/thumb?server_id=${encodeURIComponent(serverId)}&item_id=${encodeURIComponent(itemId)}&v=${v}`
+}
+
+export async function startTitleCardImport(t: FollowTitle, setId: string, episodes: [number, number][] | null): Promise<void> {
+  const res = await fetch(`${getApiBase()}/api/title-cards/import`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ server_id: t.server_id, library_id: t.library_id, tmdb_id: t.tmdb_id, tvdb_id: t.tvdb_id,
+      set_id: setId, episodes }),
+  })
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`
+    try { msg = (await res.json()).detail || msg } catch { /* keep */ }
+    throw new Error(msg)
+  }
+}
+
+export function titleCardJob(): Promise<TitleCardJob> {
+  return getJson(`${getApiBase()}/api/title-cards/import`)
+}
+
+/** A piece Batch Edit and boxsets can apply: the title pieces, plus episode title cards for shows (v1.9.24). */
+export type ApplyPiece = FollowPiece | 'title_card'
+export const APPLY_LABELS: Record<ApplyPiece, string> = {
+  poster: 'Poster', logo: 'Logo', backdrop: 'Backdrop', square_art: 'Square art', thumb: 'Thumb art', title_card: 'Title cards',
 }
 
 export const PIECE_LABELS: Record<FollowPiece, string> = {

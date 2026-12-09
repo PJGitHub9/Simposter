@@ -222,9 +222,11 @@ def _set_info(family: str, mid: int) -> Dict[str, Dict[str, Any]]:
 
 
 def _build_sets(assets: Dict[str, Any], season_assets: Dict[int, List[dict]],
-                info: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+                info: Dict[str, Dict[str, Any]],
+                season_episodes: Optional[Dict[int, List[dict]]] = None) -> List[Dict[str, Any]]:
     """Group a title's assets by the set they belong to: one poster and backdrop
-    per set (the first of each), season posters by season number."""
+    per set (the first of each), season posters by season number, and (shows,
+    v1.9.24) episode title cards as {season: {episode: entry}}."""
     sets: Dict[str, Dict[str, Any]] = {}
 
     def slot(raw: dict) -> Optional[Dict[str, Any]]:
@@ -242,7 +244,7 @@ def _build_sets(assets: Dict[str, Any], season_assets: Dict[int, List[dict]],
                          "popularity": meta.get("popularity", 0.0),
                          "date_updated": meta.get("date_updated") or str(raw.get("updatedAt") or ""),
                          "poster": None, "backdrop": None, "logo": None, "square_art": None,
-                         "thumb": None, "season_posters": {}}
+                         "thumb": None, "season_posters": {}, "title_cards": {}}
         return sets[sid]
 
     for key, field in (("posters", "poster"), ("backdrops", "backdrop"), ("logos", "logo"),
@@ -258,8 +260,24 @@ def _build_sets(assets: Dict[str, Any], season_assets: Dict[int, List[dict]],
                 e = _entry(raw, s["set_id"], s["creator"])
                 if e:
                     s["season_posters"][n] = e
+    # /seasons/{id}/assets lists each episode's title cards with their set.
+    for n, eps in (season_episodes or {}).items():
+        for ep in eps or []:
+            try:
+                e_no = int((ep or {}).get("episodeNumber"))
+            except (TypeError, ValueError):
+                continue
+            for raw in (ep or {}).get("titlecards") or []:
+                s = slot(raw)
+                if s is not None:
+                    cards = s["title_cards"].setdefault(n, {})
+                    if e_no not in cards:
+                        e = _entry(raw, s["set_id"], s["creator"])
+                        if e:
+                            cards[e_no] = e
     out = [s for s in sets.values()
-           if s["poster"] or s["backdrop"] or s["logo"] or s["square_art"] or s["thumb"] or s["season_posters"]]
+           if s["poster"] or s["backdrop"] or s["logo"] or s["square_art"] or s["thumb"] or s["season_posters"]
+           or s["title_cards"]]
     out.sort(key=lambda x: x["date_updated"], reverse=True)
     out.sort(key=lambda x: x["popularity"], reverse=True)
     return out
@@ -282,6 +300,7 @@ def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
         info = f_info.result()
         detail = f_detail.result() or {}
         season_assets: Dict[int, List[dict]] = {}
+        season_episodes: Dict[int, List[dict]] = {}
         if family == "movies":
             # A film's posters from its collection's sets: their download counts
             # are on the collection, so read those too (ranking by popularity).
@@ -298,8 +317,10 @@ def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
                     continue
                 jobs[n] = pool.submit(_json, "/seasons/%d/assets" % sid)
             for n, f in jobs.items():
-                season_assets[n] = (f.result() or {}).get("posters") or []
-    return _build_sets(assets, season_assets, info)
+                res = f.result() or {}
+                season_assets[n] = res.get("posters") or []
+                season_episodes[n] = res.get("episodes") or []
+    return _build_sets(assets, season_assets, info, season_episodes)
 
 
 def _entries_have_ids(sets: List[Dict[str, Any]]) -> bool:
@@ -325,9 +346,13 @@ def _read_cache(media_type: str, tmdb_id: int) -> Optional[List[Dict[str, Any]]]
                 return None  # cached before logos/square art/thumbs were kept
             if sets and not _entries_have_ids(sets):
                 return None  # cached before entries carried their image id
+            if media_type in ("tv", "show") and sets and any("title_cards" not in x for x in sets):
+                return None  # cached before title cards were kept (v1.9.24)
             # JSON turns int season keys into strings
             for s in sets:
                 s["season_posters"] = {int(k): v for k, v in (s.get("season_posters") or {}).items()}
+                s["title_cards"] = {int(k): {int(e): c for e, c in (v or {}).items()}
+                                    for k, v in (s.get("title_cards") or {}).items()}
             return sets
     except Exception as e:
         logger.debug("[MEDIUX] cache read failed: %s", config.redact_secrets(str(e)))

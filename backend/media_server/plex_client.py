@@ -288,6 +288,22 @@ class PlexClient(MediaServerClient):
     def get_folder_name(self, item_id: str, is_tv: bool = False) -> Optional[str]:
         return get_media_folder_name(item_id, is_tv)
 
+    def list_episodes(self, series_item_id: str) -> List[dict]:
+        """Every episode of a show: [{key, season, episode, title}] (v1.9.24,
+        title cards). One /allLeaves request; an episode's thumb is its title
+        card. Raises on a failed request."""
+        r = plex_session.get(f"{settings.PLEX_URL}/library/metadata/{series_item_id}/allLeaves",
+                             headers={**plex_headers(), "Accept": "application/json"}, timeout=20)
+        r.raise_for_status()
+        out = []
+        for m in (r.json().get("MediaContainer") or {}).get("Metadata") or []:
+            try:
+                out.append({"key": str(m["ratingKey"]), "season": int(m.get("parentIndex")),
+                            "episode": int(m.get("index")), "title": m.get("title") or ""})
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
+
     def find_season_by_index(self, series_item_id: str, season_index: int) -> Optional[str]:
         # Mirrors the exact /children XML-parsing pattern already established
         # in batch.py's own season-enumeration code (_render_all_tv_seasons())
