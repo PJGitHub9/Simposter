@@ -2653,6 +2653,7 @@ const posterMode = ref('full')
 type MediuxFirstInfo = {
   status: string; creator?: string; rank?: number; set_title?: string; image_data?: string; reason?: string
   preset_name?: string; overlays?: boolean; kept_by_hand?: boolean
+  overlay_preset?: { template_id: string; preset_id: string; preset_name: string; source: string; source_text?: string } | null
 }
 const overlayOnly = computed(() => posterMode.value === 'overlay_only' && !isApiMode.value)
 const overlayOnlyMessage = ref('')
@@ -2845,6 +2846,26 @@ async function doMediuxFirstPreview(): Promise<string> {
     return 'error'
   } finally {
     if (seq === mxSeq) { mxBusy.value = false; render.loading.value = false }
+  }
+}
+const mxChoosing = ref(false)
+async function mxUseEditorOverlays() {
+  mxChoosing.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/overlay-preset`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...mxTitleBody(), template_id: selectedTemplate.value, preset_id: selectedPreset.value }),
+    })
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not save the overlays')
+    success(`MediUX first now draws the ${selectedPreset.value} overlays, sending again`)
+    mxInfo.value = null
+    render.lastPreview.value = ''
+    doPreview()
+    setTimeout(() => { refreshCurrentPoster() }, 10000)
+  } catch (err: unknown) {
+    notifyError(err instanceof Error ? err.message : 'Could not save the overlays')
+  } finally {
+    mxChoosing.value = false
   }
 }
 function mxUseOwn(own: boolean) {
@@ -4606,7 +4627,9 @@ watch(tmdbId, () => {
             @close="showSendModal = false"
             @send="onSendModalConfirm"
           />
-          <MediuxFirstBanner v-if="mediuxFirst" :info="mxInfoKey === mxPieceKey ? mxInfo : null" :own="mxOwn" :busy="mxBusy" :season="mxPieceName" @own="mxUseOwn" />
+          <MediuxFirstBanner v-if="mediuxFirst" :info="mxInfoKey === mxPieceKey ? mxInfo : null" :own="mxOwn" :busy="mxBusy" :with-overlays="posterMode === 'mediux_overlay'"
+            :editor-preset="selectedPreset ? { template_id: selectedTemplate, preset_id: selectedPreset } : null" :choosing="mxChoosing"
+            @use-overlays="mxUseEditorOverlays" :season="mxPieceName" @own="mxUseOwn" />
           <div v-if="overlayOnly && lastPreview && (overlayOnlyHasOverlays || overlayOnlyOverlaidBase)" class="overlay-only-banner" :class="{ warn: overlayOnlyOverlaidBase }">
             <span v-if="overlayOnlyOverlaidBase">
               The poster on this server already has Simposter's overlays and there's no clean copy to draw on, so they show twice here.

@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.34',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'MediUX first with overlays: overlays were missing when the library has no auto-generate preset. The editor now says whose overlays it draws, and Use (preset) overlays picks the editor\'s preset for the title.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.33',
     date: '2026-12-09',
     sections: [

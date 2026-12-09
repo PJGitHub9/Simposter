@@ -7,12 +7,25 @@ const props = defineProps<{
   info: {
     status: string; creator?: string; rank?: number; set_title?: string; reason?: string
     preset_name?: string; overlays?: boolean; kept_by_hand?: boolean
+    overlay_preset?: { template_id: string; preset_id: string; preset_name: string; source: string; source_text?: string } | null
   } | null
   own: boolean
   busy: boolean
   season?: string
+  // MediUX first with overlays: the preset picked in the editor, offered as the overlays to use.
+  withOverlays?: boolean
+  editorPreset?: { template_id: string; preset_id: string } | null
+  choosing?: boolean
 }>()
-const emit = defineEmits<{ (e: 'own', own: boolean): void }>()
+const emit = defineEmits<{ (e: 'own', own: boolean): void; (e: 'use-overlays'): void }>()
+
+const ov = computed(() => props.info?.overlay_preset || null)
+// Offer the editor's preset when it isn't the one already used.
+const offerEditor = computed(() => {
+  const ep = props.editorPreset
+  if (!props.withOverlays || props.own || !ep?.preset_id || props.info?.status !== 'mediux') return false
+  return !(ov.value && ov.value.preset_id === ep.preset_id && ov.value.template_id === ep.template_id)
+})
 
 const piece = computed(() => props.season || 'this poster')
 
@@ -25,8 +38,14 @@ const text = computed(() => {
   if (i.status === 'mediux') {
     const from = `${i.creator}${i.rank ? ` (#${i.rank} in your ranking)` : ''}`
     const set = i.set_title ? `, from the set "${i.set_title}"` : ''
-    const ov = i.overlays ? ` with your ${i.preset_name || 'auto-generate'} overlays` : ''
-    let t = `MediUX first sends ${piece.value} from ${from}${set}${ov}.`
+    let t = `MediUX first sends ${piece.value} from ${from}${set}`
+    if (props.withOverlays) {
+      t += ov.value
+        ? `, with the overlays of the ${ov.value.preset_name} preset (${ov.value.source_text || ov.value.source}).`
+        : '. No overlays are drawn: none of this title\'s presets has any. Use the editor\'s preset below, or set an auto-generate preset with overlays in Settings, Libraries.'
+    } else {
+      t += '.'
+    }
     if (i.kept_by_hand) t += ' You sent this one by hand, so it is left as it is until you set the mode again.'
     return t
   }
@@ -43,8 +62,13 @@ const canSwitch = computed(() => props.own || props.info?.status === 'mediux')
 </script>
 
 <template>
-  <div v-if="text" class="mx-first-banner" :class="{ own }">
+  <div v-if="text" class="mx-first-banner" :class="{ own, warn: withOverlays && !own && info?.status === 'mediux' && !ov }">
     <span>{{ text }}</span>
+    <button v-if="offerEditor" type="button" class="banner-btn" :disabled="choosing"
+      title="Draw the overlays saved in the editor's selected preset on this title's MediUX posters, and send them again"
+      @click="emit('use-overlays')">
+      {{ choosing ? 'Saving...' : `Use ${editorPreset?.preset_id} overlays` }}
+    </button>
     <button v-if="canSwitch" type="button" class="banner-btn" @click="emit('own', !own)">
       {{ own ? 'Show what MediUX first sends' : 'Preview my own render' }}
     </button>
@@ -66,6 +90,10 @@ const canSwitch = computed(() => props.own || props.info?.status === 'mediux')
   font-size: var(--fs-meta);
 }
 .mx-first-banner span { flex: 1 1 260px; }
+.mx-first-banner.warn {
+  border-color: color-mix(in srgb, #fbbf24 55%, transparent);
+  background: color-mix(in srgb, #fbbf24 12%, transparent);
+}
 .mx-first-banner.own {
   border-color: var(--border);
   background: var(--surface-strong);

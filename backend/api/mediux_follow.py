@@ -663,6 +663,27 @@ def api_mediux_first_preview(req: MediuxFirstPreview):
     return res
 
 
+class MediuxFirstOverlay(_Title):
+    template_id: str = Field("uniformlogo", min_length=1, max_length=128)
+    preset_id: str = Field(..., min_length=1, max_length=256)
+
+
+@router.post("/mediux-first/overlay-preset")
+def api_mediux_first_overlay_preset(req: MediuxFirstOverlay):
+    """Use this preset's overlays on this title's MediUX posters (and send them again)."""
+    from .. import mediux_first as mx
+    from .. import overlay_only
+    if not req.tmdb_id:
+        raise HTTPException(400, "This title has no TMDb id")
+    ids, _b = overlay_only._overlay_lists(req.template_id, req.preset_id, None, None)
+    if not ids and not overlay_only._legacy_overlay(req.template_id, req.preset_id):
+        raise HTTPException(400, "That preset has no overlays. Tick some and save the preset first.")
+    if not mx.choose_overlay_preset(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
+                                    req.template_id, req.preset_id):
+        raise HTTPException(409, "This title isn't set to MediUX first with overlays")
+    return {"status": "queued"}
+
+
 @router.post("/mediux-first/apply")
 def api_mediux_first_apply(req: _Title):
     from .. import mediux_first as mx

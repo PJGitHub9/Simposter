@@ -237,7 +237,7 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
 # --- Running --------------------------------------------------------------------
 
 def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: float = 60.0,
-          ask_mediux: bool = False, retry: bool = False) -> None:
+          ask_mediux: bool = False, retry: bool = False, resend: bool = False) -> None:
     """refresh() in the background after `delay` seconds; calls for the same
     title while one waits are merged. `retry`: once more 15 minutes later (a
     server can take a while to show a new season)."""
@@ -250,7 +250,7 @@ def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: flo
             with _timers_lock:
                 _timers.pop(k, None)
             with _run_lock:
-                refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux)
+                refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux, resend=resend)
             if retry:
                 queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False)
 
@@ -307,6 +307,70 @@ def check_all() -> Dict[str, int]:
     return out
 
 
+# --- Overlays (MediUX first with overlays) -------------------------------------
+
+_OV_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_overlay (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+             "item_key TEXT NOT NULL, template_id TEXT NOT NULL, preset_id TEXT NOT NULL, updated_at TEXT, "
+             "PRIMARY KEY (group_id, media_type, item_key))")
+
+OVERLAY_SOURCES = {
+    "chosen": "picked for this title",
+    "auto_generate": "this library's auto-generate preset",
+    "last_drawn": "the preset last drawn on it",
+    "last_sent": "the preset it was last sent with",
+}
+
+
+def set_overlay_preset(group_id: str, media_type: str, item_key: str, template_id: str, preset_id: str) -> None:
+    with db.get_db() as conn:
+        conn.execute(_OV_TABLE)
+        conn.execute("INSERT OR REPLACE INTO mediux_first_overlay VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)",
+                     (group_id, media_type, item_key, template_id or "uniformlogo", preset_id))
+
+
+def _chosen_overlay(group_id: str, media_type: str, item_key: str) -> Optional[Dict[str, str]]:
+    with db.get_db() as conn:
+        conn.execute(_OV_TABLE)
+        r = conn.execute("SELECT template_id, preset_id FROM mediux_first_overlay WHERE group_id=? AND media_type=? "
+                         "AND item_key=?", (group_id, media_type, item_key)).fetchone()
+    return {"template_id": r[0], "preset_id": r[1]} if r else None
+
+
+def overlay_preset(group_id: str, media_type: str, item_key: str, server_id: str, library_id: Optional[str],
+                   rating_key: Optional[str], tmdb_id) -> Optional[Dict[str, Any]]:
+    """Whose overlays MediUX first with overlays draws: the preset picked for
+    this title in the editor, else the library's auto-generate preset, else the
+    preset last drawn on the title, else the one it was last sent with. The
+    first of those that has overlays; None when none has any.
+    {template_id, preset_id, preset_name, source}."""
+    from . import overlay_only
+    cands: List[Tuple[str, Optional[Dict[str, Any]]]] = []
+    try:
+        cands.append(("chosen", _chosen_overlay(group_id, media_type, item_key)))
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Overlay choice lookup failed: %s", e)
+    cands.append(("auto_generate", overlay_only._group_auto_generate(server_id, library_id, media_type)))
+    if rating_key:
+        try:
+            st = db.get_overlay_state(server_id, str(rating_key), None) or {}
+            cands.append(("last_drawn", {"template_id": st.get("template_id"), "preset_id": st.get("preset_id")}))
+        except Exception:
+            pass
+    try:
+        cands.append(("last_sent", db.get_last_plex_send_preset(media_type, tmdb_id)))
+    except Exception:
+        pass
+    for source, c in cands:
+        if not c or not c.get("preset_id"):
+            continue
+        template_id = c.get("template_id") or "uniformlogo"
+        ids, _below = overlay_only._overlay_lists(template_id, c["preset_id"], None, None)
+        if ids or overlay_only._legacy_overlay(template_id, c["preset_id"]):
+            return {"template_id": template_id, "preset_id": c["preset_id"], "source": source,
+                    "preset_name": overlay_only.preset_name(template_id, c["preset_id"])}
+    return None
+
+
 # --- The work -------------------------------------------------------------------
 
 def _poster_entry(s: Dict[str, Any], idx: int) -> Optional[Dict[str, Any]]:
@@ -336,13 +400,14 @@ def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict
     return mediux_client._get_sets(kind, int(tmdb_id), strict=True)
 
 
-def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False) -> Dict[str, Any]:
+def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False,
+            resend: bool = False) -> Dict[str, Any]:
     """Fill and upgrade one MediUX first title. Never raises.
     Returns {sent: [...], template: [...], errors: [...], skipped: reason}."""
     global current_title
     out: Dict[str, Any] = {"sent": [], "template": [], "errors": [], "skipped": ""}
     try:
-        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out)
+        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend)
     except Exception as e:
         logger.warning("[MEDIUX_FIRST] %s tmdb %s failed: %s", media_type, tmdb_id, e)
         out["errors"].append(str(e))
@@ -351,7 +416,7 @@ def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_medi
     return out
 
 
-def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out) -> None:
+def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bool = False) -> None:
     from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, overlay_only
     is_tv = media_type == "tv"
     if is_tv and not tvdb_id:
@@ -399,7 +464,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out) -> None:
         cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
         best = next(((s, e) for s in ranked for e in [_poster_entry(s, idx)] if e), None)
         if best:
-            if cur is None or mr.rank_of(best[0].get("creator"), rk) < cur:
+            # resend: the overlays changed, so the current MediUX pieces go out again.
+            if cur is None or mr.rank_of(best[0].get("creator"), rk) < cur or (resend and sources.get(idx) == MEDIUX):
                 sid = str(best[0].get("set_id"))
                 send.setdefault(sid, {})[idx] = best[1]
                 set_by_id[sid] = best[0]
@@ -408,13 +474,21 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out) -> None:
 
     with_overlays = mode == "mediux_overlay"
     preset = overlay_only._group_auto_generate(member[0], member[1], media_type)
+    ov = None
+    if with_overlays and send:
+        ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
+                            copies[0].get("rating_key"), tmdb_id)
+        if not ov:
+            out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (MediUX first "
+                                 "note) or set an auto-generate preset in Settings, Libraries")
+            send = {}
     for sid, entries in send.items():
         creator = set_by_id[sid].get("creator") or ""
         sent: List[str] = []
         errors: List[str] = []
         mf._import_posters(group_id, media_type, tmdb_id, tvdb_id, ikey, copies, entries, sid, creator,
                            with_overlays, title, year, sent, errors, set_mode=False,
-                           overlay_preset=preset if with_overlays else None)
+                           overlay_preset=ov if with_overlays else None)
         out["errors"].extend(errors)
         now = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
         for idx in entries:
@@ -536,23 +610,29 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
                    "preset_name": overlay_only.preset_name(preset.get("template_id") or "uniformlogo",
                                                            preset["preset_id"]) if preset.get("preset_id") else ""}
     out: Dict[str, Any] = dict(best_poster(media_type, tmdb_id, idx), **preset_info)
+    gid, ikey = "", None
     try:
         gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
         ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
         out["kept_by_hand"] = bool(ikey) and _pieces(gid, media_type, ikey).get(idx) == MANUAL
     except Exception:
         out["kept_by_hand"] = False
+    ov = None
+    if mode == "mediux_overlay" and ikey:
+        show_key = rating_key
+        ov = overlay_preset(gid, media_type, ikey, server_id, library_id, show_key, tmdb_id)
+        out["overlay_preset"] = dict(ov, source_text=OVERLAY_SOURCES.get(ov["source"], "")) if ov else None
     if out["status"] != "mediux":
         return out
     try:
         base = custom_posters.download(out["url"])
     except Exception as e:
         return dict(out, status="error", reason=f"couldn't download the MediUX poster: {e}")
-    if mode == "mediux_overlay" and preset.get("preset_id"):
-        template_id = preset.get("template_id") or "uniformlogo"
-        ids, below = overlay_only._overlay_lists(template_id, preset["preset_id"], season_index, None)
+    if ov:
+        template_id = ov["template_id"]
+        ids, below = overlay_only._overlay_lists(template_id, ov["preset_id"], season_index, None)
         opts: Dict[str, Any] = {"overlay_config_ids": ids, "overlay_config_ids_below": below,
-                                "preset_id": preset["preset_id"], "metadata": {}}
+                                "preset_id": ov["preset_id"], "metadata": {}}
         try:
             from .config import inject_plex_media_metadata
             inject_plex_media_metadata(opts, rating_key, tmdb_id=tmdb_id, is_tv=media_type == "tv",
@@ -571,12 +651,28 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
     return out
 
 
-def apply_now(server_id: str, library_id: Optional[str], media_type: str, tmdb_id: int, tvdb_id=None) -> bool:
+def apply_now(server_id: str, library_id: Optional[str], media_type: str, tmdb_id: int, tvdb_id=None,
+              resend: bool = False) -> bool:
     """Run MediUX first for this title now (the editor's Apply button). Pieces
-    you sent by hand stay; set the mode again to hand them back."""
+    you sent by hand stay; set the mode again to hand them back. `resend`
+    sends the current MediUX pieces again (new overlays)."""
     from . import custom_posters
     gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
     if mode_of(gid, media_type, tmdb_id, tvdb_id) not in MODES:
         return False
-    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=True)
+    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=True, resend=resend)
+    return True
+
+
+def choose_overlay_preset(server_id: str, library_id: Optional[str], media_type: str, tmdb_id: int, tvdb_id,
+                          template_id: str, preset_id: str) -> bool:
+    """The editor's "Use these overlays": remember the preset for this title
+    and send its MediUX posters again with them."""
+    from . import custom_posters
+    gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
+    ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+    if not ikey or mode_of(gid, media_type, tmdb_id, tvdb_id) != "mediux_overlay":
+        return False
+    set_overlay_preset(gid, media_type, ikey, template_id, preset_id)
+    queue(gid, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=False, resend=True)
     return True

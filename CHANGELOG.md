@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.34 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
+
+### Fixes
+- **MediUX first with overlays drew no overlays** when the library has no auto-generate preset: the import logged "preset has no overlays" on every server and sent nothing, and the editor preview showed the plain poster without saying why.
+  - The overlay preset is now resolved by `mediux_first.overlay_preset`: the preset picked for the title in the editor (new table `mediux_first_overlay`), else the library's auto-generate preset, else the preset last drawn on the title, else the one it was last sent with; the first that has overlays. It is passed to the import, so the follow keeps drawing it.
+  - None has overlays: the MediUX poster isn't sent (as before) and the run's error says how to fix it; the preview note says so in orange.
+  - New in the editor note: **Use {preset} overlays** (`POST /api/mediux-first/overlay-preset`) stores the editor's selected preset for the title and sends its MediUX posters again with those overlays (`refresh(resend=True)`). A preset without overlays is refused.
+- The preview note names the preset whose overlays it shows and where it came from.
+
 ## v1.9.33 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
