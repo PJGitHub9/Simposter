@@ -319,6 +319,15 @@ function previewClick(p: FollowPiece) {
   else edit(p)
 }
 
+// TV: season posters come with the poster, so they import when it does.
+const seasonsImport = computed(() => previewState('poster') === 'import')
+const seasonPreviewNote = computed(() => {
+  const n = chosen.value?.season_posters?.length || 0
+  const what = `${n} season poster${n === 1 ? '' : 's'}`
+  if (seasonsImport.value) return `The set's ${what} come with the poster and replace those seasons' posters. Seasons the set doesn't have keep theirs.`
+  return `The set has ${what}. They come with the poster: tick Poster to import them.`
+})
+
 // Ticked pieces the chosen set has and some server can take.
 const importPieces = computed<FollowPiece[]>(() => {
   const s = chosen.value
@@ -555,7 +564,19 @@ watch(() => props.movie.key, async () => {
               </div>
             </div>
 
-            <template v-if="isTv && seasonRows.length">
+            <template v-if="previewing && isTv && chosen?.season_posters?.length">
+              <h3 class="tw-h tw-h-gap">Season posters</h3>
+              <p class="tw-note tw-sub">
+                {{ seasonPreviewNote }}
+              </p>
+              <div class="tw-pv-seasons">
+                <figure v-for="sp in chosen.season_posters" :key="sp.season" class="tw-pv-season" :class="{ 'tw-pv-season-off': !seasonsImport }">
+                  <img :src="sp.thumb" alt="" loading="lazy" />
+                  <figcaption>{{ seasonLabel(sp.season) }}</figcaption>
+                </figure>
+              </div>
+            </template>
+            <template v-else-if="isTv && seasonRows.length">
               <h3 class="tw-h tw-h-gap">Season posters</h3>
               <ul class="tw-seasons">
                 <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
@@ -918,6 +939,11 @@ watch(() => props.movie.key, async () => {
 .tw-note { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.5; max-width: 75ch; }
 .tw-warn { color: #ff6b6b; }
 
+.tw-pv-seasons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.tw-pv-season { margin: 0; }
+.tw-pv-season img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--accent); display: block; }
+.tw-pv-season figcaption { font-size: var(--fs-small); color: var(--text-secondary); margin-top: 4px; text-align: center; }
+.tw-pv-season-off img { opacity: 0.4; border-color: var(--border); }
 .tw-seasons { list-style: none; margin: 0; padding: 0; }
 .tw-season { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); }
 .tw-season:last-child { border-bottom: 1px solid var(--border); }

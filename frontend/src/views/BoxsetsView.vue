@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BoxsetWindow from '@/components/boxsets/BoxsetWindow.vue'
 import {
-  appliedBoxsets, availableBoxsets, findBoxsets, scanStatus, startScan,
+  appliedBoxsets, availableBoxsets, findBoxsets, scanStatus, setAutoScan, startScan,
   type AppliedBoxset, type AvailableBoxsets, type BoxsetScan, type CollectionFind, type LibraryRef,
 } from '@/services/boxsets'
 
@@ -31,6 +31,17 @@ const openId = ref<string | null>(null)
 
 // --- Boxsets for your library (scan) ---
 const avail = ref<AvailableBoxsets | null>(null)
+// Weekly rescan (v1.9.22), off unless switched on for this library.
+async function toggleAutoScan(e: Event) {
+  const on = (e.target as HTMLInputElement).checked
+  if (!avail.value) return
+  try {
+    await setAutoScan(library.value, on)
+    avail.value = { ...avail.value, auto_scan: on }
+  } catch {
+    (e.target as HTMLInputElement).checked = !on
+  }
+}
 const availError = ref('')
 const scan = ref<BoxsetScan | null>(null)
 const scanError = ref('')
@@ -207,6 +218,10 @@ onBeforeUnmount(() => { if (poll) clearTimeout(poll) })
           Checked {{ avail.scanned }} of {{ avail.library_total }} {{ kindWord }}<template v-if="avail.last_scan">, last on {{ scanDate(avail.last_scan) }}</template>.
           <template v-if="!avail.boxsets.length"> None of them are in a boxset.</template>
         </p>
+        <label class="bx-check bx-auto">
+          <input type="checkbox" :checked="!!avail.auto_scan" @change="toggleAutoScan" />
+          Scan again every week, to find new boxsets and newly added {{ kindWord }}
+        </label>
         <div v-if="avail.boxsets.length" class="bx-filters">
           <input v-model="query" type="search" class="bx-search" placeholder="Boxset, creator or title" aria-label="Filter boxsets" />
           <label class="bx-check"><input v-model="hideApplied" type="checkbox" /> Hide applied</label>
@@ -285,6 +300,7 @@ onBeforeUnmount(() => { if (poll) clearTimeout(poll) })
   flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 6px;
   border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-body);
 }
+.bx-auto { margin: 6px 0 4px; }
 .bx-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.5; max-width: 70ch; }
 .bx-warn { color: #ff8a8a; }
 .bx-btn {

@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.22 (2026-12-09)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Improvements
+- **Collection posters from a boxset**: a boxset's collection sets carry the collection's own poster. The boxset window (movie libraries) now has a **Collection posters** section: the collections that match one on your library group's servers (by TMDb collection id when Simposter has looked it up, otherwise by name with a trailing "Collection" ignored, plus manual matches from Collection matching), with the others behind a "not on your servers" chip. **Also send the collection poster** (on by default when one matches) sends them after an apply; **Send collection posters now** sends them alone. They go as they are: collection posters aren't followed and get no overlays. New `POST /api/mediux-boxsets/{id}/collection-posters`; the apply takes `collection_posters`.
+- **Boxsets remember the overlay preset**: an applied boxset stores the overlay preset it used (new `overlay_preset` column on `mediux_boxsets`), and the window starts on it next time.
+- **Weekly boxset rescan**: a per-library switch on the Boxsets page, **Scan again every week**, off by default. A daily job scans each switched-on library whose last scan is a week old, one at a time. New table `mediux_boxset_autoscan`, `POST /api/mediux-boxsets/auto-scan`.
+- **Season posters in the title window preview** (TV): After import lists the set's season posters, which come with the poster.
+- **Square art and thumb art default to stock-poster** (when it exists) instead of the first preset in the list (usually simposter-main).
+
 ## v1.9.21 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

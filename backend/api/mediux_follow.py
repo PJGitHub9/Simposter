@@ -170,7 +170,12 @@ def api_sets(media_type: str = "movie", tmdb_id: int = 0):
                   for p in mf.PIECES if s.get(p)}
         out.append({"set_id": str(s.get("set_id")), "title": s.get("title") or "", "creator": s.get("creator") or "",
                     "popularity": s.get("popularity") or 0, "pieces": pieces,
-                    "seasons": len(s.get("season_posters") or {})})
+                    "seasons": len(s.get("season_posters") or {}),
+                    # The set's season posters, for the title window's preview (v1.9.22).
+                    "season_posters": [{"season": int(n), "thumb": (e or {}).get("thumb") or (e or {}).get("url")}
+                                       for n, e in sorted((s.get("season_posters") or {}).items(),
+                                                          key=lambda kv: int(kv[0]))
+                                       if (e or {}).get("thumb") or (e or {}).get("url")]})
     return {"enabled": True, "sets": out}
 
 
@@ -411,6 +416,23 @@ def api_boxset_scan_status():
     return mediux_boxset.scan_status()
 
 
+class BoxsetAutoScanRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    enabled: bool
+
+
+@router.post("/mediux-boxsets/auto-scan")
+def api_boxset_auto_scan(req: BoxsetAutoScanRequest):
+    """Switch the weekly boxset rescan on or off for a library."""
+    from .. import mediux_boxset
+    if req.media_type not in ("movie", "tv") or not req.library_id:
+        raise HTTPException(400, "library_id and media_type (movie or tv) are needed")
+    mediux_boxset.set_auto_scan(req.server_id, req.library_id, req.media_type, req.enabled)
+    return {"auto_scan": req.enabled}
+
+
 @router.get("/mediux-boxsets/available")
 def api_boxsets_available(server_id: str = "plex-1", library_id: str = "", media_type: str = "movie"):
     """Boxsets this library's titles are in, from past scans."""
@@ -432,7 +454,8 @@ def api_boxset(boxset_id: str, server_id: str = "plex-1", library_id: str = "", 
     st = mediux_boxset.status_for(server_id, library_id, media_type, b)
     applied = next((x for x in mediux_boxset.applied(gid, media_type) if x["id"] == b["id"]), None)
     return {"boxset": {k: b[k] for k in ("id", "title", "creator", "description", "poster", "counts")},
-            "applied": applied, **st}
+            "applied": applied, "collections": mediux_boxset.collections_status(server_id, library_id, media_type, b),
+            **st}
 
 
 class BoxsetApplyRequest(BaseModel):
@@ -444,6 +467,7 @@ class BoxsetApplyRequest(BaseModel):
     only_tmdb_ids: Optional[List[int]] = None
     overlay_template_id: Optional[str] = None
     overlay_preset_id: Optional[str] = None
+    collection_posters: bool = False
 
 
 @router.post("/mediux-boxsets/{boxset_id}/apply")
@@ -469,8 +493,33 @@ def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
     batch = BatchRequest(server_id=req.server_id, library_id=req.library_id, media_type=req.media_type,
                          titles=titles, pieces=req.pieces, with_overlays=req.with_overlays,
                          overlay_template_id=req.overlay_template_id, overlay_preset_id=req.overlay_preset_id)
-    return _start_batch(batch, on_done=lambda out: mediux_boxset.remember(
-        gid, req.media_type, b, req.pieces, req.with_overlays) if out["applied"] else None)
+    def done(out):
+        if out["applied"]:
+            mediux_boxset.remember(gid, req.media_type, b, req.pieces, req.with_overlays,
+                                   req.overlay_template_id if req.with_overlays else None,
+                                   req.overlay_preset_id if req.with_overlays else None)
+        if req.collection_posters:
+            _batch_state["summary"] = {**(_batch_state.get("summary") or {}),
+                                       "collections": mediux_boxset.send_collection_posters(
+                                           req.server_id, req.library_id, req.media_type, b)}
+    return _start_batch(batch, on_done=done)
+
+
+class BoxsetLibraryRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+
+
+@router.post("/mediux-boxsets/{boxset_id}/collection-posters")
+def api_boxset_collection_posters(boxset_id: str, req: BoxsetLibraryRequest):
+    """Send the boxset's collection posters to the matching collections in this
+    library group, without touching its titles."""
+    from .. import mediux_boxset
+    if req.media_type != "movie":
+        raise HTTPException(400, "Collection posters are for movie libraries")
+    b = _boxset_or_error(boxset_id)
+    return mediux_boxset.send_collection_posters(req.server_id, req.library_id, req.media_type, b)
 
 
 class BoxsetStopRequest(BaseModel):

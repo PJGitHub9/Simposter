@@ -73,8 +73,22 @@ _CREATE_INFO = (
 )
 
 
+_CREATE_AUTO = (
+    "CREATE TABLE IF NOT EXISTS mediux_boxset_autoscan ("
+    " server_id TEXT NOT NULL, library_id TEXT NOT NULL, media_type TEXT NOT NULL,"
+    " enabled INTEGER NOT NULL DEFAULT 0, last_run REAL NOT NULL DEFAULT 0,"
+    " PRIMARY KEY (server_id, library_id, media_type))"
+)
+
+
 def init_table(cursor) -> None:
     cursor.execute(_CREATE)
+    cursor.execute(_CREATE_AUTO)
+    # v1.9.22: the overlay preset an apply used ("template:preset"), to pre-fill
+    # the window next time. Older rows have none: the picker uses the default.
+    cols = {r[1] for r in cursor.execute("PRAGMA table_info(mediux_boxsets)").fetchall()}
+    if "overlay_preset" not in cols:
+        cursor.execute("ALTER TABLE mediux_boxsets ADD COLUMN overlay_preset TEXT")
     cursor.execute(_CREATE_SETS)
     cursor.execute(_CREATE_SET_GROUPS)
     cursor.execute(_CREATE_TITLE_BOXSETS)
@@ -297,15 +311,17 @@ def status_for(server_id: str, library_id: str, media_type: str, boxset: Dict[st
 # --- Remembering applied boxsets ---------------------------------------------
 
 def remember(group_id: str, media_type: str, boxset: Dict[str, Any], pieces: List[str],
-             with_overlays: bool) -> None:
+             with_overlays: bool, overlay_template_id: Optional[str] = None,
+             overlay_preset_id: Optional[str] = None) -> None:
     from datetime import datetime, timezone
     ensure_tables()
     with _conn() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO mediux_boxsets (group_id, media_type, boxset_id, title, creator, pieces,"
-            " with_overlays, applied_at) VALUES (?,?,?,?,?,?,?,?)",
+            " with_overlays, applied_at, overlay_preset) VALUES (?,?,?,?,?,?,?,?,?)",
             (group_id, media_type, str(boxset["id"]), boxset.get("title") or "", boxset.get("creator") or "",
-             ",".join(pieces), 1 if with_overlays else 0, datetime.now(timezone.utc).isoformat()))
+             ",".join(pieces), 1 if with_overlays else 0, datetime.now(timezone.utc).isoformat(),
+             f"{overlay_template_id}:{overlay_preset_id}" if overlay_template_id and overlay_preset_id else None))
         for sid in boxset.get("set_ids") or []:
             conn.execute("INSERT OR IGNORE INTO mediux_boxset_sets (boxset_id, set_id) VALUES (?,?)",
                          (str(boxset["id"]), str(sid)))
@@ -324,11 +340,16 @@ def applied(group_id: str, media_type: str) -> List[Dict[str, Any]]:
     ensure_tables()
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT boxset_id, title, creator, pieces, with_overlays, applied_at FROM mediux_boxsets"
+            "SELECT boxset_id, title, creator, pieces, with_overlays, applied_at, overlay_preset FROM mediux_boxsets"
             " WHERE group_id=? AND media_type=? ORDER BY applied_at DESC", (group_id, media_type)).fetchall()
-    return [{"id": r["boxset_id"], "title": r["title"], "creator": r["creator"],
-             "pieces": [p for p in (r["pieces"] or "").split(",") if p],
-             "with_overlays": bool(r["with_overlays"]), "applied_at": r["applied_at"]} for r in rows]
+    out = []
+    for r in rows:
+        tpl, _, pid = (r["overlay_preset"] or "").partition(":")
+        out.append({"id": r["boxset_id"], "title": r["title"], "creator": r["creator"],
+                    "pieces": [p for p in (r["pieces"] or "").split(",") if p],
+                    "with_overlays": bool(r["with_overlays"]), "applied_at": r["applied_at"],
+                    "overlay_template_id": tpl or None, "overlay_preset_id": pid or None})
+    return out
 
 
 def boxsets_for_sets(group_id: str, media_type: str, set_ids: List[str]) -> List[Dict[str, str]]:
@@ -614,9 +635,77 @@ def start_scan(server_id: str, library_id: str, media_type: str, force: bool = F
             return False
         _scan.update(running=True, done=0, total=0, skipped=0, found=0, error="", finished_at=None,
                      server_id=server_id, library_id=str(library_id), media_type=media_type)
+    try:
+        _mark_scanned(server_id, library_id, media_type)
+    except Exception as e:
+        logger.debug("[MEDIUX_BOXSET] Couldn't record the scan time: %s", e)
     threading.Thread(target=run_scan, args=(server_id, library_id, media_type, force),
                      name="mediux-boxset-scan", daemon=True).start()
     return True
+
+
+# --- Weekly rescan (v1.9.22) -----------------------------------------------
+#
+# Off unless switched on for a library on its Boxsets page. A daily job scans
+# each switched-on library whose last scan is a week old. Titles read in the
+# last week are skipped (the cache), so it mostly reads new titles.
+
+AUTO_SCAN_DAYS = 7
+
+
+def _mark_scanned(server_id: str, library_id: str, media_type: str) -> None:
+    ensure_tables()
+    with _conn() as conn:
+        conn.execute("INSERT INTO mediux_boxset_autoscan (server_id, library_id, media_type, enabled, last_run)"
+                     " VALUES (?,?,?,0,?) ON CONFLICT(server_id, library_id, media_type) DO UPDATE SET last_run=excluded.last_run",
+                     (server_id, str(library_id), media_type, time.time()))
+        conn.commit()
+
+
+def auto_scan_enabled(server_id: str, library_id: str, media_type: str) -> bool:
+    ensure_tables()
+    with _conn() as conn:
+        r = conn.execute("SELECT enabled FROM mediux_boxset_autoscan WHERE server_id=? AND library_id=? AND media_type=?",
+                         (server_id, str(library_id), media_type)).fetchone()
+    return bool(r and r["enabled"])
+
+
+def set_auto_scan(server_id: str, library_id: str, media_type: str, enabled: bool) -> None:
+    ensure_tables()
+    with _conn() as conn:
+        conn.execute("INSERT INTO mediux_boxset_autoscan (server_id, library_id, media_type, enabled, last_run)"
+                     " VALUES (?,?,?,?,0) ON CONFLICT(server_id, library_id, media_type) DO UPDATE SET enabled=excluded.enabled",
+                     (server_id, str(library_id), media_type, 1 if enabled else 0))
+        conn.commit()
+
+
+def run_due_scans() -> int:
+    """The daily job: scan each switched-on library whose last scan is a week
+    old, one after another. Returns how many were scanned."""
+    from . import mediux_client
+    if not mediux_client.is_enabled():
+        return 0
+    ensure_tables()
+    cutoff = time.time() - AUTO_SCAN_DAYS * 86400
+    with _conn() as conn:
+        due = [dict(r) for r in conn.execute(
+            "SELECT server_id, library_id, media_type FROM mediux_boxset_autoscan WHERE enabled=1 AND last_run < ?",
+            (cutoff,)).fetchall()]
+    n = 0
+    for d in due:
+        with _scan_lock:
+            if _scan["running"]:
+                logger.info("[MEDIUX_BOXSET] Weekly rescan waits: a scan is already running")
+                return n
+            _scan.update(running=True, done=0, total=0, skipped=0, found=0, error="", finished_at=None,
+                         server_id=d["server_id"], library_id=d["library_id"], media_type=d["media_type"])
+        logger.info("[MEDIUX_BOXSET] Weekly rescan of %s library %s", d["media_type"], d["library_id"])
+        _mark_scanned(d["server_id"], d["library_id"], d["media_type"])
+        run_scan(d["server_id"], d["library_id"], d["media_type"])
+        n += 1
+        if scan_status().get("error"):
+            break  # MediUX is struggling: try the rest tomorrow
+    return n
 
 
 def available(server_id: str, library_id: str, media_type: str) -> Dict[str, Any]:
@@ -669,4 +758,105 @@ def available(server_id: str, library_id: str, media_type: str) -> Dict[str, Any
     out.sort(key=lambda x: (-x["in_library"], x["title"].lower()))
     from datetime import datetime, timezone
     return {"boxsets": out, "scanned": n_scanned, "library_total": len(names),
-            "last_scan": datetime.fromtimestamp(last, timezone.utc).isoformat() if last else None}
+            "last_scan": datetime.fromtimestamp(last, timezone.utc).isoformat() if last else None,
+            "auto_scan": auto_scan_enabled(server_id, library_id, media_type)}
+
+
+# --- Collection posters (v1.9.22) --------------------------------------------
+#
+# A boxset's collection sets carry the collection's own poster. Matched to a
+# collection on the library group's servers by the TMDb collection id (when
+# Simposter has looked it up) or the name, with "Collection" at the end
+# ignored, the same rule the Collections page uses to merge servers. A manual
+# match from Collection matching pulls in the other servers' copies too.
+# Sent as is: collection posters aren't followed and get no overlays.
+
+def collection_targets(server_id: str, library_id: str, media_type: str,
+                       coll: Dict[str, Any]) -> List[Dict[str, Any]]:
+    from . import custom_posters, database, config
+    _gid, members = custom_posters.group_members(server_id, str(library_id), media_type)
+    try:
+        rows = database.get_cached_collections_multi(members, merge_items=False)
+    except Exception as e:
+        logger.debug("[MEDIUX] Collection lookup failed: %s", e)
+        return []
+    if not rows:
+        return []
+    overrides: Dict[str, str] = {}
+    try:
+        g = config.get_library_group_for(server_id, str(library_id), media_type) or {}
+        overrides = g.get("collectionMatchOverrides") or {}
+    except Exception:
+        pass
+    want_id = int(coll.get("tmdb_id") or 0)
+    want_name = config.normalize_collection_title(coll.get("title") or "")
+    ids: Dict[str, Optional[int]] = {}
+    with _conn() as conn:
+        for r in conn.execute("SELECT rating_key, tmdb_collection_id FROM collection_cache").fetchall():
+            ids[str(r["rating_key"])] = r["tmdb_collection_id"]
+
+    def hit(r):
+        cid = ids.get(str(r["rating_key"]))
+        if cid and want_id:
+            return int(cid) == want_id
+        return bool(want_name) and config.normalize_collection_title(r.get("title") or "") == want_name
+
+    keys = {database.collection_match_key(r, overrides) for r in rows if hit(r)}
+    return [r for r in rows if hit(r) or database.collection_match_key(r, overrides) in keys]
+
+
+def collections_status(server_id: str, library_id: str, media_type: str,
+                       boxset: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The boxset's collections with a poster, and the servers that have each."""
+    if media_type != "movie":
+        return []
+    out = []
+    for c in boxset.get("collections") or []:
+        poster = (c.get("pieces") or {}).get("poster")
+        if not poster:
+            continue
+        targets = collection_targets(server_id, library_id, media_type, c)
+        out.append({"tmdb_id": c.get("tmdb_id"), "title": c.get("title") or "", "thumb": poster.get("thumb"),
+                    "servers": sorted({t["server_id"] for t in targets}),
+                    "names": sorted({t.get("title") or "" for t in targets})})
+    return out
+
+
+def send_collection_posters(server_id: str, library_id: str, media_type: str,
+                            boxset: Dict[str, Any]) -> Dict[str, Any]:
+    """Send each collection set's poster to the matching collections. Returns
+    {sent: [title], missing: [title], errors: [text]}."""
+    from . import custom_posters
+    sent: List[str] = []
+    missing: List[str] = []
+    errors: List[str] = []
+    if media_type != "movie":
+        return {"sent": sent, "missing": missing, "errors": errors}
+    for c in boxset.get("collections") or []:
+        poster = (c.get("pieces") or {}).get("poster")
+        if not poster:
+            continue
+        name = c.get("title") or f"collection {c.get('tmdb_id')}"
+        targets = collection_targets(server_id, library_id, media_type, c)
+        if not targets:
+            missing.append(name)
+            continue
+        try:
+            data = custom_posters.download(poster["url"])
+        except Exception as e:
+            errors.append(f"{name}: {e}")
+            continue
+        ok = False
+        for t in targets:
+            try:
+                custom_posters._upload_as_is(
+                    {"server_id": t["server_id"], "rating_key": t["rating_key"], "library_id": t.get("library_id")},
+                    False, None, data, t.get("title") or name, t.get("year"), is_collection=True,
+                    source="mediux_follow")
+                ok = True
+            except Exception as e:
+                errors.append(f"{name} on {t['server_id']}: {getattr(e, 'detail', e)}")
+        if ok:
+            sent.append(name)
+            logger.info("[MEDIUX] Sent the collection poster for %s (%d server copies)", name, len(targets))
+    return {"sent": sent, "missing": missing, "errors": errors}

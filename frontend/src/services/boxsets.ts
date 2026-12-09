@@ -33,11 +33,24 @@ export interface AppliedBoxset {
   pieces: FollowPiece[]
   with_overlays: boolean
   applied_at: string
+  overlay_template_id?: string | null
+  overlay_preset_id?: string | null
 }
+
+export interface BoxsetCollection {
+  tmdb_id: number
+  title: string
+  thumb: string
+  servers: string[]
+  names: string[]
+}
+
+export interface CollectionPosterResult { sent: string[]; missing: string[]; errors: string[] }
 
 export interface BoxsetDetail {
   boxset: BoxsetSummary
   applied: AppliedBoxset | null
+  collections?: BoxsetCollection[]
   items: BoxsetItem[]
   summary: { in_library: number; following: number; missing: number; total: number }
   other_kind_count: number
@@ -78,13 +91,19 @@ export const getBoxset = (id: string, lib: LibraryRef, refresh = false) =>
   send<BoxsetDetail>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}?${q(lib)}${refresh ? '&refresh=1' : ''}`)
 
 export const applyBoxset = (id: string, lib: LibraryRef, pieces: FollowPiece[], withOverlays: boolean,
-  overlayPreset?: { template_id: string; preset_id: string } | null) =>
+  overlayPreset?: { template_id: string; preset_id: string } | null, collectionPosters = false) =>
   send<{ started: boolean; total: number }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/apply`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...lib, pieces, with_overlays: withOverlays,
       ...(withOverlays && overlayPreset ? { overlay_template_id: overlayPreset.template_id, overlay_preset_id: overlayPreset.preset_id } : {}),
+      ...(collectionPosters ? { collection_posters: true } : {}),
     }),
+  })
+
+export const sendCollectionPosters = (id: string, lib: LibraryRef) =>
+  send<CollectionPosterResult>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/collection-posters`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lib),
   })
 
 export const stopBoxset = (id: string, lib: LibraryRef) =>
@@ -93,7 +112,7 @@ export const stopBoxset = (id: string, lib: LibraryRef) =>
   })
 
 export const batchStatus = () =>
-  send<{ running: boolean; done: number; total: number; summary: { applied?: number; skipped?: number; error?: string } | null }>(
+  send<{ running: boolean; done: number; total: number; summary: { applied?: number; skipped?: number; error?: string; collections?: CollectionPosterResult } | null }>(
     `${getApiBase()}/api/mediux-follow/batch`)
 
 export interface AvailableBoxset {
@@ -112,7 +131,13 @@ export interface AvailableBoxsets {
   scanned: number
   library_total: number
   last_scan: string | null
+  auto_scan?: boolean
 }
+
+export const setAutoScan = (lib: LibraryRef, enabled: boolean) =>
+  send<{ auto_scan: boolean }>(`${getApiBase()}/api/mediux-boxsets/auto-scan`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...lib, enabled }),
+  })
 
 export interface BoxsetScan {
   running: boolean

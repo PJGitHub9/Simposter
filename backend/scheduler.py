@@ -145,6 +145,7 @@ def init_scheduler(restore_from_settings: bool = True):
     # Update check: tell the user (Discord/Apprise) when a newer version is on
     # their branch. First check 5 minutes after start-up.
     schedule_update_check()
+    schedule_boxset_rescan()
 
     return _scheduler
 
@@ -168,6 +169,31 @@ def schedule_update_check() -> bool:
         return True
     except Exception as e:
         logger.debug("[SCHEDULER] Could not schedule the update check: %s", e)
+        return False
+
+
+def schedule_boxset_rescan() -> bool:
+    """Daily check for MediUX boxset scans that are due (backend/mediux_boxset.py).
+    Does nothing for libraries without the weekly rescan switched on."""
+    if _scheduler is None:
+        return False
+    try:
+        from datetime import datetime, timedelta
+        from apscheduler.triggers.interval import IntervalTrigger
+        from .mediux_boxset import run_due_scans
+        _scheduler.add_job(
+            run_due_scans,
+            trigger=IntervalTrigger(hours=24),
+            id="mediux_boxset_rescan",
+            name="Weekly MediUX boxset rescan",
+            replace_existing=True,
+            next_run_time=datetime.now() + timedelta(minutes=30),
+            max_instances=1,
+            coalesce=True,
+        )
+        return True
+    except Exception as e:
+        logger.debug("[SCHEDULER] Could not schedule the boxset rescan: %s", e)
         return False
 
 

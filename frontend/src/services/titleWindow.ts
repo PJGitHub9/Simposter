@@ -88,6 +88,7 @@ export interface MediuxSetSummary {
   popularity: number
   pieces: Partial<Record<FollowPiece, { thumb?: string; image_id?: string }>>
   seasons: number
+  season_posters?: { season: number; thumb: string }[]
 }
 
 export const PIECE_LABELS: Record<FollowPiece, string> = {

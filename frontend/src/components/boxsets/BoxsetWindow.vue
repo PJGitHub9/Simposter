@@ -2,12 +2,12 @@
 // Boxset window (Simposter v2 Phase 3): what a MediUX boxset holds for this
 // library, each title's status, and apply / stop following.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getOverlayPreset, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import { getOverlayPreset, getPosterPresets, PIECE_LABELS, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import type { FollowPiece } from '@/services/mediuxFollow'
 import {
-  applyBoxset, batchStatus, getBoxset, stopBoxset,
-  type BoxsetDetail, type BoxsetItem, type LibraryRef,
+  applyBoxset, batchStatus, getBoxset, sendCollectionPosters, stopBoxset,
+  type BoxsetDetail, type CollectionPosterResult, type BoxsetItem, type LibraryRef,
 } from '@/services/boxsets'
 
 const props = defineProps<{ boxsetId: string; library: LibraryRef }>()
@@ -29,6 +29,35 @@ const running = ref(false)
 const done = ref(0)
 const total = ref(0)
 const showMissing = ref(false)
+// Collection posters (v1.9.22): the boxset's collection sets' own posters,
+// sent to the matching collections on your servers.
+const collections = computed(() => detail.value?.collections || [])
+const collectionsOnServer = computed(() => collections.value.filter(c => c.servers.length))
+const withCollections = ref(true)
+const showAllCollections = ref(false)
+const shownCollections = computed(() => (showAllCollections.value ? collections.value : collectionsOnServer.value))
+const sendingCollections = ref(false)
+const serverName = (id: string) => (id.startsWith('plex') ? 'Plex' : id.startsWith('jellyfin') ? 'Jellyfin' : id.startsWith('emby') ? 'Emby' : id.startsWith('silo') ? 'Silo' : id)
+function collectionText(r: CollectionPosterResult): string {
+  const parts: string[] = []
+  if (r.sent.length) parts.push(`Collection poster sent for ${r.sent.join(', ')}.`)
+  if (r.missing.length) parts.push(`No matching collection on your servers for ${r.missing.join(', ')}.`)
+  if (r.errors.length) parts.push(`Problems: ${r.errors.join('; ')}.`)
+  return parts.join(' ')
+}
+async function sendCollections() {
+  if (sendingCollections.value || running.value) return
+  sendingCollections.value = true
+  say('')
+  try {
+    const r = await sendCollectionPosters(props.boxsetId, props.library)
+    say(collectionText(r) || 'Nothing to send.', r.errors.length > 0 && !r.sent.length)
+  } catch (e) {
+    say(`Couldn't send: ${(e as Error).message}`, true)
+  } finally {
+    sendingCollections.value = false
+  }
+}
 let timer: number | undefined
 
 const isTv = computed(() => props.library.media_type === 'tv')
@@ -68,6 +97,13 @@ async function load(refresh = false) {
     if (detail.value.applied?.pieces.length) {
       pieces.value = new Set(detail.value.applied.pieces)
       withOverlays.value = detail.value.applied.with_overlays
+      // The overlay preset the last apply used (v1.9.22), when it still has overlays.
+      const a = detail.value.applied
+      if (a.overlay_template_id && a.overlay_preset_id) {
+        const list = await getPosterPresets()
+        const hit = list.find(p => p.template_id === a.overlay_template_id && p.preset_id === a.overlay_preset_id && p.has_overlays)
+        if (hit) chosenOverlay.value = hit
+      }
     }
   } catch (e) {
     error.value = `Couldn't load this boxset: ${(e as Error).message}`
@@ -97,7 +133,7 @@ async function poll() {
       window.clearInterval(timer)
       running.value = false
       if (st.summary?.error) say(`The import stopped: ${st.summary.error}`, true)
-      else if (st.summary) say(`Applied to ${st.summary.applied} of ${st.total}.${st.summary.skipped ? ` ${st.summary.skipped} skipped.` : ''}`)
+      else if (st.summary) say(`Applied to ${st.summary.applied} of ${st.total}.${st.summary.skipped ? ` ${st.summary.skipped} skipped.` : ''}${st.summary.collections ? ` ${collectionText(st.summary.collections)}` : ''}`)
       emit('changed')
       await load()
     }
@@ -108,7 +144,8 @@ async function apply() {
   if (running.value || !pieces.value.size) return
   say('')
   try {
-    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value, chosenOverlay.value)
+    const r = await applyBoxset(props.boxsetId, props.library, PIECES.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value, chosenOverlay.value,
+      withCollections.value && collectionsOnServer.value.length > 0)
     running.value = true
     total.value = r.total
     done.value = 0
@@ -171,6 +208,36 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
               It also has {{ detail.other_kind_count }} {{ isTv ? 'movies' : 'TV shows' }}; open it from a {{ isTv ? 'movie' : 'TV' }} library's Boxsets page to apply those.
             </p>
 
+            <section v-if="collections.length" class="bw-colls" aria-label="Collections">
+              <div class="bw-list-head">
+                <h3 class="bw-h">Collection posters <span class="bw-count">{{ collectionsOnServer.length }}</span></h3>
+                <div class="bw-chips">
+                <button v-if="collections.length > collectionsOnServer.length" type="button" class="bw-chip" :class="{ on: showAllCollections }"
+                  :aria-pressed="showAllCollections" @click="showAllCollections = !showAllCollections">
+                  {{ collections.length - collectionsOnServer.length }} not on your servers
+                </button>
+                <button type="button" class="bw-btn bw-btn-sm" :disabled="running || sendingCollections || !collectionsOnServer.length" @click="sendCollections">
+                  {{ sendingCollections ? 'Sending…' : 'Send collection posters now' }}
+                </button>
+                </div>
+              </div>
+              <p v-if="!shownCollections.length" class="bw-note">
+                None of this boxset's {{ collections.length }} collections match a collection on your servers by name.
+              </p>
+              <ul v-else class="bw-grid">
+                <li v-for="c in shownCollections" :key="c.tmdb_id" class="bw-item" :class="{ 'bw-missing': !c.servers.length }">
+                  <div class="bw-poster">
+                    <img v-if="c.thumb" :src="c.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
+                  </div>
+                  <span class="bw-title" :title="c.title">{{ c.title }}</span>
+                  <span class="bw-meta">
+                    <span v-if="c.servers.length" class="bw-status" :title="c.names.join(', ')">On {{ c.servers.map(serverName).join(', ') }}</span>
+                    <span v-else class="bw-status">Not on your servers</span>
+                  </span>
+                </li>
+              </ul>
+            </section>
+
             <div class="bw-list-head">
               <h3 class="bw-h">{{ isTv ? 'Shows' : 'Movies' }} <span class="bw-count">{{ visibleItems.length }}</span></h3>
               <div class="bw-chips" role="group" aria-label="Show">
@@ -215,6 +282,10 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
               </label>
               <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="running || !pieces.has('poster')" />
             </div>
+            <label v-if="collectionsOnServer.length" class="bw-check">
+              <input v-model="withCollections" type="checkbox" :disabled="running" />
+              Also send the collection poster{{ collectionsOnServer.length === 1 ? '' : 's' }} ({{ collectionsOnServer.map(c => c.title).join(', ') }})
+            </label>
             <p v-if="message" class="bw-note" :class="{ 'bw-warn': messageIsError }" role="status">{{ message }}</p>
             <p v-else class="bw-note bw-hint">Each title follows the boxset and updates when the creator changes it. Editing a piece by hand stops that piece following.</p>
           </div>
@@ -249,6 +320,8 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
 }
 :root[data-theme='light'] .bw-panel { background: #fff; }
 .bw-header { display: flex; align-items: flex-start; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--border); flex: none; }
+.bw-colls { margin-bottom: 20px; }
+.bw-btn.bw-btn-sm { padding: 5px 10px; font-size: var(--fs-small); }
 .bw-cover { width: 56px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
 .bw-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .bw-heading h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; color: var(--text-primary); }

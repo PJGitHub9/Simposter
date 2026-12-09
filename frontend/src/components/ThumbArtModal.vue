@@ -94,6 +94,13 @@ const saving = ref(false)
 const saveMessage = ref<string | null>(null)
 const saveError = ref<string | null>(null)
 
+// Square and thumb art start on the stock poster preset (the plain poster with
+// its logo), which suits most titles; the first preset otherwise.
+const DEFAULT_PRESET = 'stock-poster'
+function defaultPresetId(presets: PresetRecord[]): string {
+  return (presets.find((p) => p.id === DEFAULT_PRESET) || presets[0])?.id || ''
+}
+
 async function loadPresets() {
   loadingPresets.value = true
   try {
@@ -106,7 +113,7 @@ async function loadPresets() {
       }
       const presets = templatesData.value[selectedTemplate.value]?.presets || []
       if (!presets.find((p) => p.id === selectedPreset.value)) {
-        selectedPreset.value = presets[0]?.id || ''
+        selectedPreset.value = defaultPresetId(presets)
       }
     }
   } catch {
@@ -119,7 +126,7 @@ async function loadPresets() {
 watch(selectedTemplate, () => {
   const presets = availablePresets.value
   if (!presets.find((p) => p.id === selectedPreset.value)) {
-    selectedPreset.value = presets[0]?.id || ''
+    selectedPreset.value = defaultPresetId(presets)
   }
 })
 

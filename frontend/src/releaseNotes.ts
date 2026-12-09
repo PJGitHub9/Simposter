@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.22',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Boxsets: the window lists the boxset\'s collection posters with the matching collection on your servers, and can send them (with an apply, or on their own).',
+          'Boxsets: applying again starts on the overlay preset you used last time.',
+          'Boxsets page: "Scan again every week" per library, off unless you switch it on.',
+          'Title window (TV): After import shows the set\'s season posters too.',
+          'Square art and thumb art start on the stock-poster preset.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.21',
     date: '2026-12-09',
     sections: [
