@@ -534,3 +534,27 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   .batch-results-panel { padding: 1rem; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .batch-results-header h3 { color: var(--text-primary); }
+:root[data-theme='light'] .run-picker { color: var(--text-primary); }
+:root[data-theme='light'] .btn-dismiss:hover { color: var(--text-primary); }
+:root[data-theme='light'] .run-note.running { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .summary-stat.ok .stat-num { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .summary-stat.error .stat-num { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .summary-stat.notsent .stat-num { color: color-mix(in srgb, #fb923c 55%, black); }
+:root[data-theme='light'] .summary-stat.cancelled .stat-num { color: var(--text-secondary); }
+:root[data-theme='light'] .summary-stat.fallback .stat-num { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .result-title { color: var(--text-primary); }
+:root[data-theme='light'] .result-error .result-title { color: var(--text-secondary); }
+:root[data-theme='light'] .result-notsent .result-title { color: color-mix(in srgb, #fdba74 55%, black); }
+:root[data-theme='light'] .result-cancelled .result-title { color: var(--text-primary); }
+:root[data-theme='light'] .result-fallback .result-title { color: color-mix(in srgb, #fde68a 55%, black); }
+:root[data-theme='light'] .srv-ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .srv-notsent { color: color-mix(in srgb, #fb923c 55%, black); }
+:root[data-theme='light'] .srv-failed { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .srv-quiet { color: var(--text-secondary); }
+:root[data-theme='light'] .season-title { color: var(--text-primary); }
+:root[data-theme='light'] .all-good { color: color-mix(in srgb, #3dd6b7 55%, black); }
+</style>

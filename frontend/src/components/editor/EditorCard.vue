@@ -108,3 +108,8 @@ watch(open, (val) => {
   padding: 2px 12px 12px;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .editor-card-header { color: var(--text-primary); }
+</style>

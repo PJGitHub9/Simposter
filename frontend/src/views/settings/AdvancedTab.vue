@@ -724,3 +724,11 @@ button:disabled {
   border-color: rgba(255, 200, 0, 0.4);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .note strong { color: color-mix(in srgb, #ffb000 55%, black); }
+:root[data-theme='light'] .file-summary { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .file-error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .api-index { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

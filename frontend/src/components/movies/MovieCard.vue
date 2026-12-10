@@ -585,3 +585,16 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .refresh-btn:hover { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .mode-badge.mode-overlay { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .mode-badge.mode-mediux { color: var(--text-secondary); }
+:root[data-theme='light'] .mode-badge.mode-lock { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .changed-badge:hover { background: var(--surface-soft); }
+:root[data-theme='light'] .resend-btn:hover { color: var(--text-secondary); }
+:root[data-theme='light'] .resend-feedback.done { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .resend-feedback.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .meta .title { color: var(--text-primary); }
+</style>

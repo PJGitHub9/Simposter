@@ -110,3 +110,12 @@ const { notifications, remove } = useNotification()
   font-weight: 500;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .notification { background: var(--surface-soft); }
+:root[data-theme='light'] .notification.success .notification-icon { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .notification.error .notification-icon { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .notification.info .notification-icon { color: color-mix(in srgb, #5b8dee 55%, black); }
+:root[data-theme='light'] .notification-message { color: var(--text-primary); }
+</style>

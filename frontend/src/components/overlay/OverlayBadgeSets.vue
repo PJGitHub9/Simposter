@@ -224,3 +224,12 @@ const addHide = (el: SetElement, indexText: string) => {
 .chip { padding: 0.18rem 0.5rem; border-radius: 12px; border: 1px solid rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.1); color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
 .chip.stale { border-style: dashed; border-color: #f87171; background: transparent; color: #f87171; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .rank-n { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-small { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .link.danger:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .chip { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .chip.stale { color: color-mix(in srgb, #f87171 55%, black); }
+</style>

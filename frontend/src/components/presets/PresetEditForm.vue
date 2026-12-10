@@ -405,3 +405,12 @@ defineExpose({ dirty })
 .pef-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .pef-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .pef-switch button.active,
+:root[data-theme='light'] .pef-groups button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pef-fallback-warn { color: color-mix(in srgb, #f0b429 55%, black); }
+:root[data-theme='light'] .pef-season-tag { color: var(--text-secondary); }
+:root[data-theme='light'] .pef-dirty { color: color-mix(in srgb, #ffa502 55%, black); }
+</style>

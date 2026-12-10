@@ -1093,7 +1093,7 @@ onMounted(async () => {
       <div class="selection-row template-row">
         <div class="form-group">
           <label>Preset</label>
-          <select v-model="selectedPreset" class="form-control">
+          <select aria-label="Preset" v-model="selectedPreset" class="form-control">
             <option value="">Select a preset...</option>
             <option
               v-for="preset in filteredPresets"
@@ -1224,21 +1224,21 @@ onMounted(async () => {
               <option value="addedAt-asc">Date Added (Oldest First)</option>
             </select>
           </div>
-          <select v-model="filterLabel" class="filter-select">
+          <select aria-label="Label" v-model="filterLabel" class="filter-select">
             <option value="">All Labels</option>
             <option v-for="label in allLabels" :key="label" :value="label">
               {{ label }}
             </option>
           </select>
-          <select v-model="filterMode" class="filter-select" title="Poster plan">
+          <select aria-label="Poster plan" v-model="filterMode" class="filter-select" title="Poster plan">
             <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
-          <select v-model="sentFilter" class="filter-select">
+          <select aria-label="Sent state" v-model="sentFilter" class="filter-select">
             <option value="all">All Sent States</option>
             <option value="sent">Sent</option>
             <option value="unsent">Not Sent</option>
           </select>
-          <select v-model="savedFilter" class="filter-select">
+          <select aria-label="Save state" v-model="savedFilter" class="filter-select">
             <option value="all">All Save States</option>
             <option value="saved">Saved</option>
             <option value="unsaved">Not Saved</option>
@@ -1260,7 +1260,7 @@ onMounted(async () => {
             </select>
           </div>
         </div>
-        <input
+        <input aria-label="Filter movies"
           v-model="searchQuery"
           type="text"
           placeholder="Filter movies..."
@@ -2508,4 +2508,18 @@ onMounted(async () => {
     display: none;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .limit-notice { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .preview-hint { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pill { color: var(--text-primary); }
+:root[data-theme='light'] .pill-template { color: var(--text-secondary); }
+:root[data-theme='light'] .pill-sent { color: var(--text-primary); }
+:root[data-theme='light'] .pill-unsent { color: var(--text-primary); }
+:root[data-theme='light'] .pill-saved { color: color-mix(in srgb, #ffe28a 55%, black); }
+:root[data-theme='light'] .pill-unsaved { color: var(--text-primary); }
+:root[data-theme='light'] .movie-list-item.active { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

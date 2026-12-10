@@ -1057,3 +1057,12 @@ code {
   border-color: rgba(255, 200, 0, 0.4);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .test-result.success { color: var(--text-secondary); }
+:root[data-theme='light'] .test-result.error { color: color-mix(in srgb, #ff4757 55%, black); }
+:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .remove-btn { color: color-mix(in srgb, #ff4757 55%, black); }
+:root[data-theme='light'] a { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

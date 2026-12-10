@@ -504,3 +504,11 @@ nav:not(.nav-bottom) { overflow-y: auto; }
 .nav-bottom .collapse-btn { margin-top: 6px; align-self: flex-start; }
 .sidebar.collapsed .nav-bottom .collapse-btn { align-self: center; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .sidebar__title-accent { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .nav-btn.active .nav-svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .collapse-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .collapse-btn:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

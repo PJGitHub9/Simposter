@@ -262,3 +262,14 @@ onMounted(load)
 .link.danger:hover { color: #f87171; }
 @media (max-width: 700px) { .form { grid-template-columns: 1fr; } }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .paused-tag { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .file-status.error { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .file-status.updated { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .err { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .link.danger:hover { color: color-mix(in srgb, #f87171 55%, black); }
+</style>

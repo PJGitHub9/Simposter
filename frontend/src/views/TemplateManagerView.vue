@@ -1062,7 +1062,7 @@ onMounted(async () => {
           <button class="icon-btn" @click="showMovieSearch = false">×</button>
         </div>
         <div class="modal-body">
-          <input type="text" v-model="movieSearchTerm" placeholder="Search by title…" autofocus />
+          <input aria-label="Search by title" type="text" v-model="movieSearchTerm" placeholder="Search by title…" autofocus />
           <div class="search-results">
             <button v-for="movie in movieSearchResults" :key="movie.key" class="search-result" @click="selectPreviewMovie(movie)">
               <span class="title">{{ movie.title }}</span>
@@ -1474,4 +1474,21 @@ select:focus, textarea:focus, input:focus {
 }
 .preset-id-line { font-size: var(--fs-meta); color: var(--text-secondary); margin-bottom: 8px; }
 .preset-id-line code { font-size: var(--fs-meta); }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .header h2 { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .pill { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .help.overlay-info { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .template-header h4 { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .chip-default { color: var(--text-secondary); }
+:root[data-theme='light'] .chip-white { color: var(--text-primary); }
+:root[data-theme='light'] .chip-accent { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .chip-muted { color: var(--text-secondary); }
+:root[data-theme='light'] .chip-warn { color: color-mix(in srgb, #ffaa50 55%, black); }
+:root[data-theme='light'] .chip-season { color: var(--text-secondary); }
+:root[data-theme='light'] .icon-btn.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .preview-template { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-state { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

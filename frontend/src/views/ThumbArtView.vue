@@ -164,12 +164,12 @@ onMounted(() => refresh())
         <div class="stats">
           <span class="stat-total">{{ eligibleItems.length }} on Jellyfin/Emby</span>
         </div>
-        <input v-model="search" class="search-input" type="text" placeholder="Search..." />
-        <select v-model="filterLabel" class="toolbar-select">
+        <input aria-label="Search" v-model="search" class="search-input" type="text" placeholder="Search..." />
+        <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
           <option value="">All Labels</option>
           <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
         </select>
-        <select v-model="sortBy" class="toolbar-select">
+        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
           <option value="title_asc">Title (A–Z)</option>
           <option value="title_desc">Title (Z–A)</option>
           <option value="year_desc">Year (Newest)</option>
@@ -540,4 +540,31 @@ onMounted(() => refresh())
     gap: 10px;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .stat-cached { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .stat-sep { color: var(--text-tertiary); }
+:root[data-theme='light'] .stat-total { color: var(--text-secondary); }
+:root[data-theme='light'] .stat-missing { color: color-mix(in srgb, rgba(255, 180, 100, 0.7) 55%, black); }
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .search-input::placeholder { color: var(--text-tertiary); }
+:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-label { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-refresh { color: var(--text-primary); }
+:root[data-theme='light'] .btn-refresh:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .state-msg { color: var(--text-secondary); }
+:root[data-theme='light'] .plex-only-note { color: var(--text-secondary); }
+:root[data-theme='light'] .page-btn { color: var(--text-primary); }
+:root[data-theme='light'] .page-btn:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] .page-indicator { color: var(--text-secondary); }
+:root[data-theme='light'] .art-card { background: var(--surface); }
+:root[data-theme='light'] .art-area { background: var(--surface-soft); }
+:root[data-theme='light'] .no-art-placeholder { color: var(--text-tertiary); }
+:root[data-theme='light'] .art-title { color: var(--text-primary); }
+:root[data-theme='light'] .art-year { color: var(--text-secondary); }
 </style>

@@ -406,3 +406,10 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
   .bw-buttons .bw-btn { width: 100%; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .bw-warn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .bw-s-following { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .bw-s-gone { color: color-mix(in srgb, #f0a020 55%, black); }
+</style>

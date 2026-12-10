@@ -317,7 +317,7 @@ const clearLogs = async () => {
             </div>
           </div>
           <div class="filter-group">
-            <input
+            <input aria-label="Search logs"
               v-model="searchQuery"
               type="text"
               placeholder="Search logs..."
@@ -734,7 +734,7 @@ const clearLogs = async () => {
   flex-shrink: 0;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   min-width: 50px;
   text-align: center;
@@ -744,7 +744,7 @@ const clearLogs = async () => {
   flex-shrink: 0;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   min-width: 45px;
   text-align: center;
@@ -1063,18 +1063,18 @@ const clearLogs = async () => {
 
   .log-level-badge {
     padding: 2px 4px;
-    font-size: 7px;
+    font-size: 10px;
     min-width: 40px;
   }
 
   .log-category-badge {
     padding: 2px 4px;
-    font-size: 7px;
+    font-size: 10px;
     min-width: 35px;
   }
 
   .log-timestamp {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .log-text {
@@ -1095,4 +1095,34 @@ const clearLogs = async () => {
     font-size: var(--fs-small);
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .config-panel h3 { color: var(--text-primary); }
+:root[data-theme='light'] .header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .log-search { color: var(--text-primary); }
+:root[data-theme='light'] .log-filter { color: var(--text-primary); }
+:root[data-theme='light'] .auto-refresh-btn { color: var(--text-primary); }
+:root[data-theme='light'] .auto-refresh-btn.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .ghost { color: var(--text-primary); }
+:root[data-theme='light'] .callout { color: var(--text-primary); }
+:root[data-theme='light'] .problems-count { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .problems-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .problem.error .problem-level { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .problem.warning .problem-level { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .ghost.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .log-category-badge { color: var(--text-secondary); }
+:root[data-theme='light'] .log-line.debug .log-level-badge { color: var(--text-secondary); }
+:root[data-theme='light'] .log-line.info .log-level-badge { color: color-mix(in srgb, #5b8dee 55%, black); }
+:root[data-theme='light'] .log-line.warning .log-level-badge { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .log-line.error .log-level-badge { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .log-text { color: var(--text-primary); }
+:root[data-theme='light'] .log-line.error .log-text { color: var(--text-secondary); }
+:root[data-theme='light'] .log-line.warning .log-text { color: var(--text-primary); }
+:root[data-theme='light'] .log-line.debug .log-text { color: var(--text-secondary); }
+:root[data-theme='light'] .settings-panel h3 { color: var(--text-primary); }
+:root[data-theme='light'] .setting-input { color: var(--text-primary); }
+:root[data-theme='light'] .btn-save { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .btn-cancel { color: var(--text-primary); }
 </style>

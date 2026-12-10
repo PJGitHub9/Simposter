@@ -361,3 +361,9 @@ onBeforeUnmount(() => { if (poll) clearTimeout(poll) })
   .bx-filters { flex-wrap: wrap; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .bx-warn { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .bx-card-have { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

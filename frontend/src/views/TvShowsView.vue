@@ -1005,3 +1005,15 @@ button {
   }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .control-select { color: var(--text-primary); }
+:root[data-theme='light'] .refresh-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .filter-check.active { color: var(--text-secondary); }
+:root[data-theme='light'] .refresh-btn.danger { color: color-mix(in srgb, #ff7e7e 55%, black); }
+:root[data-theme='light'] .pager { color: var(--text-primary); }
+:root[data-theme='light'] .pager button { color: var(--text-primary); }
+:root[data-theme='light'] .callout { color: var(--text-primary); }
+:root[data-theme='light'] button { color: var(--text-primary); }
+</style>

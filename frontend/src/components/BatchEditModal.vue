@@ -20,13 +20,13 @@
 
             <!-- Filter and Sort -->
             <div class="filter-bar">
-              <input
+              <input aria-label="Filter movies"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Filter movies..."
                 class="filter-input"
               />
-              <select v-model="sortBy" class="sort-select">
+              <select aria-label="Sort" v-model="sortBy" class="sort-select">
                 <option value="title-asc">Title (A-Z)</option>
                 <option value="title-desc">Title (Z-A)</option>
                 <option value="year-asc">Year (Oldest)</option>
@@ -97,7 +97,7 @@
         <!-- Template Selection -->
         <div class="section">
           <label>Template</label>
-          <select v-model="selectedTemplate" class="form-control">
+          <select aria-label="Template" v-model="selectedTemplate" class="form-control">
             <option value="">Select a template...</option>
             <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">
               {{ tpl.name }}
@@ -108,7 +108,7 @@
         <!-- Preset Selection -->
         <div class="section">
           <label>Preset (Optional)</label>
-          <select v-model="selectedPreset" class="form-control">
+          <select aria-label="Preset" v-model="selectedPreset" class="form-control">
             <option value="">No preset</option>
             <option v-for="pre in presets" :key="pre.id" :value="pre.id">
               {{ pre.name }}
@@ -797,4 +797,10 @@ const processBatch = async () => {
   padding: 2rem;
   margin: 0;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .warning { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .remove-btn:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

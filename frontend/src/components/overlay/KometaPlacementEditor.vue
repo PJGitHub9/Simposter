@@ -201,3 +201,10 @@ const pickerValue = (v: string | undefined, fallback: string) => {
 .color-wrap input[type='color'] { width: 30px; padding: 0; height: 28px; flex: none; cursor: pointer; }
 .color-wrap input[type='text'] { flex: 1; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .kp-remove:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .kp-sec-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .kp-add { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

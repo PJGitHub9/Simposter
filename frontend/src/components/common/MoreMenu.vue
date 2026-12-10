@@ -55,3 +55,8 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
 .more-menu :slotted(.more-item small) { color: var(--text-secondary); font-size: var(--fs-meta); }
 .more-menu :slotted(.more-item.danger) { color: #ff8a8a; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .more-menu :slotted(.more-item.danger) { color: color-mix(in srgb, #ff8a8a 55%, black); }
+</style>

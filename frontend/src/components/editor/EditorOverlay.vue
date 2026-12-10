@@ -289,7 +289,7 @@ watch(
         <!-- Template Selection -->
         <div class="section">
           <h3>Template</h3>
-          <select v-model="selectedTemplate" class="select-input">
+          <select aria-label="Template" v-model="selectedTemplate" class="select-input">
             <option v-for="t in templates" :key="t" :value="t">{{ t }}</option>
           </select>
         </div>
@@ -297,7 +297,7 @@ watch(
         <!-- Preset Selection -->
         <div class="section">
           <h3>Preset</h3>
-          <select v-model="selectedPreset" class="select-input">
+          <select aria-label="Preset" v-model="selectedPreset" class="select-input">
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </select>
         </div>
@@ -693,4 +693,15 @@ watch(
   border-radius: 6px;
   font-size: var(--fs-small);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .back-btn { color: var(--text-primary); }
+:root[data-theme='light'] .section h3 { color: var(--text-secondary); }
+:root[data-theme='light'] .select-input { color: var(--text-primary); }
+:root[data-theme='light'] .filter-tabs button { color: var(--text-secondary); }
+:root[data-theme='light'] .section label { color: var(--text-secondary); }
+:root[data-theme='light'] .label-chip { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-secondary { color: var(--text-primary); }
 </style>

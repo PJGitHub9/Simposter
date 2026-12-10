@@ -237,3 +237,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .mba-results li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--border); }
 .mba-results .mba-miss span { color: var(--text-secondary); }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .mba-error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .mba-sub a { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

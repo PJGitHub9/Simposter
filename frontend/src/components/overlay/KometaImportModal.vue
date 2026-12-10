@@ -467,3 +467,22 @@ const KIND_LABEL: Record<string, string> = {
   color: #a78bfa;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn.on { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .chip.missing { color: var(--text-secondary); }
+:root[data-theme='light'] .ki-error { color: var(--text-secondary); }
+:root[data-theme='light'] .seg button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ki-name .replace { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .badge.ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .badge.warning { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .badge.hidden { color: var(--text-primary); }
+:root[data-theme='light'] .badge.skipped { color: var(--text-secondary); }
+:root[data-theme='light'] .ki-ov-img { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .ki-ov-img.missing { color: var(--text-secondary); }
+:root[data-theme='light'] .ki-missing-title { color: var(--text-secondary); }
+:root[data-theme='light'] .ki-done-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .beta-badge { color: var(--text-secondary); }
+</style>

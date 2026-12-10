@@ -121,3 +121,13 @@ onMounted(() => load())
 .so-btn { flex-shrink: 0; padding: 0.4rem 0.95rem; border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.45); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
 .so-btn:disabled { opacity: 0.5; cursor: default; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .so-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-added { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-meta a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-msg.bad { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .so-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

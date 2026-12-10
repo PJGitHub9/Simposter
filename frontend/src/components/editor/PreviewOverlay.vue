@@ -322,3 +322,9 @@ const toolbarStyle = computed(() => rect.value.width
   background: rgba(0, 220, 255, 0.95);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .overlay-btn:hover { background: var(--surface-soft); }
+:root[data-theme='light'] .overlay-btn.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
+</style>

@@ -41,7 +41,7 @@ async function apply() {
 
 <template>
   <span class="mode-menu">
-    <select v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length" @change="apply">
+    <select aria-label="Set poster plan" v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length" @change="apply">
       <option value="">Set poster plan...</option>
       <optgroup label="Simposter makes it">
         <option value="full" :title="MODE_HELP.full">{{ MODE_LABELS.full }}</option>

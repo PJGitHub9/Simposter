@@ -195,3 +195,11 @@ function inactiveNote(rule: PosterModeRule): string {
   cursor: pointer;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .rule-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-inactive { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .rule-remove:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .rule-add { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

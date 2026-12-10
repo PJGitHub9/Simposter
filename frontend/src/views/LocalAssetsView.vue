@@ -461,7 +461,7 @@ onMounted(() => {
 
     <!-- Filters -->
     <div class="assets-filters">
-      <input
+      <input aria-label="Search assets"
         v-model="assetSearchQuery"
         type="text"
         placeholder="Search assets..."
@@ -474,7 +474,7 @@ onMounted(() => {
           {{ showMovieTitles ? 'Show movie titles' : 'Show filenames' }}
         </span>
       </label>
-      <select v-model="assetFolderFilter" class="filter-select">
+      <select aria-label="Folder" v-model="assetFolderFilter" class="filter-select">
         <option value="">All Folders</option>
         <option v-for="folder in assetFolders" :key="folder" :value="folder">
           {{ folder }}
@@ -1338,4 +1338,21 @@ onMounted(() => {
   .assets-filters .filter-input { flex: 1 1 100%; }
   .assets-filters .filter-select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .selection-bar { color: var(--text-primary); }
+:root[data-theme='light'] .btn-resend-bulk { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-delete-bulk { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .resend-summary { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .rename-error { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .image-overlay svg { color: var(--text-primary); }
+:root[data-theme='light'] .asset-library { color: var(--text-secondary); }
+:root[data-theme='light'] .asset-folder { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .modal-overlay { background: var(--surface-soft); }
+:root[data-theme='light'] .modal-close { color: var(--text-primary); }
+:root[data-theme='light'] .btn-delete-modal { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

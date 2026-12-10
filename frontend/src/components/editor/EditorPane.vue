@@ -4611,3 +4611,16 @@ button:disabled {
 .btn-label { font-weight: inherit; }
 .btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .section-title { color: var(--text-primary); }
+:root[data-theme='light'] .type-badge { color: var(--text-primary); }
+:root[data-theme='light'] .uniform-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-text { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .status-badge.stale { color: color-mix(in srgb, #ffb84d 55%, black); }
+:root[data-theme='light'] .overlay-only-banner.warn { color: var(--text-primary); }
+:root[data-theme='light'] .pinned-labels-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .acc-header:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .acc-header:hover .acc-chevron { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

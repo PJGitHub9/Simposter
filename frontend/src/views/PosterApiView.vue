@@ -531,7 +531,7 @@ onMounted(async () => {
       </div>
 
       <div class="row wrap">
-        <input class="text-input" v-model="search" placeholder="Search title or TMDb id" />
+        <input aria-label="Search title or TMDb id" class="text-input" v-model="search" placeholder="Search title or TMDb id" />
         <select class="text-input" v-model="typeFilter">
           <option value="">All types</option>
           <option value="movie">Movies</option>
@@ -610,7 +610,7 @@ onMounted(async () => {
         </span>
       </div>
       <div class="row wrap">
-        <input class="text-input" v-model="reqSearch" placeholder="Search title or TMDb id" />
+        <input aria-label="Search title or TMDb id" class="text-input" v-model="reqSearch" placeholder="Search title or TMDb id" />
         <select class="text-input" v-model="reqResult">
           <option value="">All results</option>
           <option v-for="r in REQUEST_RESULTS" :key="r.value" :value="r.value">{{ r.label }}</option>
@@ -654,7 +654,7 @@ onMounted(async () => {
           <option value="movie">Movie</option>
           <option value="tv">TV</option>
         </select>
-        <input class="text-input grow" v-model="addQuery" placeholder="Search TMDb" @keyup.enter="runAddSearch" />
+        <input aria-label="Search TMDb" class="text-input grow" v-model="addQuery" placeholder="Search TMDb" @keyup.enter="runAddSearch" />
         <button class="primary" @click="runAddSearch" :disabled="addLoading">{{ addLoading ? 'Searching…' : 'Search' }}</button>
       </div>
       <ul v-if="addResults.length" class="results">
@@ -734,4 +734,27 @@ button.secondary-small:disabled { opacity: 0.5; cursor: default; }
 .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .results li { padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
 @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .muted,
+:root[data-theme='light'] .hint { color: var(--text-secondary); }
+:root[data-theme='light'] .warn { color: var(--text-primary); }
+:root[data-theme='light'] .tpl-label { color: var(--text-secondary); }
+:root[data-theme='light'] .thumb-missing { color: var(--text-secondary); }
+:root[data-theme='light'] button.secondary-small.danger:hover:not(:disabled) { color: var(--text-secondary); }
+:root[data-theme='light'] .b-pinned { color: color-mix(in srgb, #ffd479 55%, black); }
+:root[data-theme='light'] .b-rendered { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .b-library { color: var(--text-secondary); }
+:root[data-theme='light'] .r-library { color: var(--text-secondary); }
+:root[data-theme='light'] .r-pinned { color: color-mix(in srgb, #ffd479 55%, black); }
+:root[data-theme='light'] .r-rendered { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .r-generated { color: color-mix(in srgb, #b48cff 55%, black); }
+:root[data-theme='light'] .r-redirect { color: color-mix(in srgb, #ffb36b 55%, black); }
+:root[data-theme='light'] .r-not_found,
+:root[data-theme='light'] .r-bad_key { color: color-mix(in srgb, #ff7b7b 55%, black); }
+:root[data-theme='light'] .meta .sub { color: var(--text-secondary); }
+:root[data-theme='light'] button.secondary:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary-small:hover:not(:disabled) { color: var(--text-primary); }
 </style>

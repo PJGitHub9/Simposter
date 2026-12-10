@@ -529,7 +529,7 @@ onUnmounted(() => {
             Changing a preset's overlays later applies to a poster the next time it's sent.
           </p>
           <div class="tracked-toolbar">
-            <input v-model="trackedSearch" type="text" class="text-input search-input" placeholder="Search title or overlay..." />
+            <input aria-label="Search title or overlay" v-model="trackedSearch" type="text" class="text-input search-input" placeholder="Search title or overlay..." />
             <select v-model="presetFilter" class="text-input overlay-filter">
               <option value="">All presets</option>
               <option v-for="p in presetOptions" :key="p.name" :value="p.name">{{ p.name }} ({{ p.count }})</option>
@@ -953,4 +953,20 @@ button:disabled {
   color: var(--text-secondary, #9aa4b2);
   font-size: 0.85em;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .daily-hint { color: color-mix(in srgb, #f0b429 55%, black); }
+:root[data-theme='light'] .next-run-note { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .save-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-msg { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .status-pill.updated { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .status-pill.failed { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .status-pill.removed { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .status-pill.changed { color: color-mix(in srgb, #ffb347 55%, black); }
+:root[data-theme='light'] .overlay-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .sort-btn.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .preset-link:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .overlay-chip.missing { color: color-mix(in srgb, #f87171 55%, black); }
 </style>

@@ -209,3 +209,13 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   .qs-modal { padding: 20px 16px 18px; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .qs-modal { background: var(--surface-soft); }
+:root[data-theme='light'] .qs-title { color: var(--text-primary); }
+:root[data-theme='light'] .qs-sub { color: var(--text-secondary); }
+:root[data-theme='light'] .qs-card-name { color: var(--text-primary); }
+:root[data-theme='light'] .qs-card-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .qs-card-nav { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

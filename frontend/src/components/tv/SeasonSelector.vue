@@ -212,3 +212,13 @@ function selectSeason(season: Season) {
   white-space: nowrap;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .back-btn { color: var(--text-primary); }
+:root[data-theme='light'] .show-info h2 { color: var(--text-primary); }
+:root[data-theme='light'] .show-info .muted { color: var(--text-secondary); }
+:root[data-theme='light'] .loading-state,
+:root[data-theme='light'] .empty-state { color: var(--text-secondary); }
+:root[data-theme='light'] .season-meta .title { color: var(--text-primary); }
+</style>

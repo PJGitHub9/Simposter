@@ -143,3 +143,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .fp-empty { margin: 0.5rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 @media (max-width: 520px) { .fp-meta { display: none; } }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .fp-root.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .fp-up,
+:root[data-theme='light'] .fp-go { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .fp-err { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .fp-row.file .fp-name { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

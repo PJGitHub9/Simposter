@@ -155,7 +155,7 @@ onMounted(load)
         </div>
         <template v-else>
           <div class="toolbar">
-            <input v-model="search" class="search-input" type="text" placeholder="Search collections..." />
+            <input aria-label="Search collections" v-model="search" class="search-input" type="text" placeholder="Search collections..." />
             <label class="manual-toggle">
               <input type="checkbox" v-model="showManualOnly" /> Manual matches only
             </label>
@@ -378,4 +378,10 @@ h3 {
 .error {
   color: #f05d7b;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .manual-badge { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #f05d7b 55%, black); }
 </style>

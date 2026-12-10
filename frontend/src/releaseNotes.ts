@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.39',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'The light theme is readable on every page: titles, headings, cards, badges and the Batch Edit bar no longer use dark-theme colours.',
+          'Small text is easier to read: faint grey labels have more contrast, and log badges are larger.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.38',
     date: '2026-12-10',
     sections: [

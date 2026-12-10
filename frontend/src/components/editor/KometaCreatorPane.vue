@@ -1765,3 +1765,8 @@ onMounted(async () => {
 .btn-label { font-weight: inherit; }
 .btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .sub-section-title { color: var(--text-primary); }
+</style>

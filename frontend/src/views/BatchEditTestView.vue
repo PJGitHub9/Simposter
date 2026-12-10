@@ -190,7 +190,7 @@ onMounted(async () => {
     </div>
 
     <div class="filters">
-      <input v-model="search" class="input" placeholder="Search title or year..." />
+      <input aria-label="Search title or year" v-model="search" class="input" placeholder="Search title or year..." />
       <select v-model="templateFilter" class="input select">
         <option value="all">All templates</option>
         <option v-for="tmpl in uniqueTemplates" :key="tmpl" :value="tmpl">
@@ -419,4 +419,13 @@ onMounted(async () => {
   border-radius: 999px;
   font-size: var(--fs-meta);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .eyebrow { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pill { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn.ghost:hover:not(:disabled) { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge.success { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge.info { color: var(--text-secondary); }
 </style>

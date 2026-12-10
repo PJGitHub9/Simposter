@@ -87,3 +87,11 @@ const emit = defineEmits<{ resend: []; dismiss: [] }>()
 .btn-dismiss:hover:not(:disabled) { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.4); color: #ef4444; }
 .btn-retry-now:disabled, .btn-dismiss:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .drift-asset { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-retry-now { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .btn-dismiss { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-dismiss:hover:not(:disabled) { color: color-mix(in srgb, #ef4444 55%, black); }
+</style>

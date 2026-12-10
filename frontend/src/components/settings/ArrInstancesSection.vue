@@ -424,3 +424,13 @@ button.secondary-small:hover:not(:disabled) {
   border-color: var(--accent);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .server-type-badge.radarr { color: color-mix(in srgb, #ffc230 55%, black); }
+:root[data-theme='light'] .server-type-badge.sonarr { color: color-mix(in srgb, #35c5f4 55%, black); }
+:root[data-theme='light'] .test-result-inline.ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .reentry-hint { color: color-mix(in srgb, #f5a524 55%, black); }
+:root[data-theme='light'] .remove-btn-text { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .icon-btn:hover { color: color-mix(in srgb, #f05d7b 55%, black); }
+</style>

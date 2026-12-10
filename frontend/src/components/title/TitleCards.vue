@@ -355,3 +355,15 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tc-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
 .tc-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .tc-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tc-warn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .tc-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tc-now { background: var(--surface-soft); }
+:root[data-theme='light'] .tc-now em { color: var(--text-primary); }
+:root[data-theme='light'] .tc-tag-on,
+:root[data-theme='light'] .tc-tag-following { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tc-tag-gone { color: color-mix(in srgb, #f0a020 55%, black); }
+</style>

@@ -602,3 +602,15 @@ onMounted(fetchAvailableBackdrops)
   to { transform: rotate(360deg); }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-year { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .section-label { color: var(--text-secondary); }
+:root[data-theme='light'] .backdrop-loading { color: var(--text-secondary); }
+:root[data-theme='light'] .upload-area { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-clear-upload { color: color-mix(in srgb, rgba(255, 100, 100, 0.8) 55%, black); }
+:root[data-theme='light'] .btn-clear-upload:hover { color: color-mix(in srgb, #ff6464 55%, black); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
+</style>

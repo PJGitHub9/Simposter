@@ -429,3 +429,9 @@ button:disabled {
 }
 .rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 24px; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .warning-message { color: color-mix(in srgb, #ffb000 55%, black); }
+:root[data-theme='light'] button.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
+</style>

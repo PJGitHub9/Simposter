@@ -77,3 +77,9 @@ const emit = defineEmits<{
   }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .drawer__handle { color: var(--text-primary); }
+:root[data-theme='light'] .drawer__body { background: var(--surface-soft); }
+</style>

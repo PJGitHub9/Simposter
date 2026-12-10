@@ -2741,7 +2741,7 @@ onMounted(() => {
                   </div>
                 </div>
                 <div v-if="leftTab === 'layers' && selectedConfig.elements.length > 3" class="elements-toolbar">
-                  <input v-model="elementFilter" class="elements-search" type="search" placeholder="Find a layer..." />
+                  <input aria-label="Find a layer" v-model="elementFilter" class="elements-search" type="search" placeholder="Find a layer..." />
                   <button class="btn-link" @click="setAllExpanded(true)">Expand all</button>
                   <button class="btn-link" @click="setAllExpanded(false)">Collapse all</button>
                 </div>
@@ -4383,4 +4383,33 @@ onMounted(() => {
   .element-title { flex: 1 1 150px; }
   .element-actions { margin-left: auto; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-secondary-sm:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .live-badge { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .config-notes a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-icon:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-icon.danger:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .btn-add-main { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-mini.danger:hover:not(:disabled) { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .el-tabs button.on { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rename-btn:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .overlay-off-note { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .look-sec-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge-remove-override:hover { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .badge-alias-to { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge-alias-add-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .align-btn-group button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-clear-poster:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .element-warn { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .warn-list { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .compare-x:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .compare-add { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .item-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-back:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .beta-badge { color: var(--text-secondary); }
 </style>

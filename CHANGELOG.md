@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.39 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.
+
+### Changes
+- **Light theme readable everywhere**: many pages hard-coded dark-theme colours (near-white text, dark panels), so in the light theme movie titles, page headings, Batch Edit's Send to bar, the Logos/Backdrops/Square/Thumb cards, Poster Import's tabs, Template Manager chips, Poster API badges and log levels were white on white or dark on dark. Light-only overrides now map them to the theme's colours (status colours keep their hue, darkened to read on white). An automated check of every page went from 338 low-contrast text elements to 3 (two placeholder labels inside dark logo boxes, one badge at 4.4:1). Dark themes are pixel-identical apart from the item below.
+- Theme variables some components used but no theme defined (`--surface-alt`, `--input-bg` and five more) are now set for the light theme, which is what left those dark panels behind.
+- The faintest grey (sidebar section headings, settings tab groups, boxset title lists) is a little brighter in the dark themes and darker in the light one, to reach 4.5:1.
+- Search boxes and filter/sort dropdowns that had only placeholder text now have names for screen readers (58 controls, plus the top search).
+- Log level and category badges are 11px instead of 9px (10px instead of 7px on phones). The Backup page's emoji asset icons are gone.
+
 ## v1.9.38 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md`.

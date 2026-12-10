@@ -235,3 +235,11 @@ const reachableCount = (s: Server) => s.connections.filter(c => c.reachable).len
 }
 @keyframes psi-spin { to { transform: rotate(360deg); } }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .psi-hint a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .psi-ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .psi-error { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .psi-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

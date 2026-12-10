@@ -776,3 +776,11 @@ button:disabled {
   border-color: rgba(255, 200, 0, 0.4);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .help-text code { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .info-dot { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .example-line code { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .var-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

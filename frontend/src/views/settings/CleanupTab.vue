@@ -1183,3 +1183,17 @@ button:disabled {
   border-color: rgba(255, 200, 0, 0.4);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .badge { color: color-mix(in srgb, #ffc107 55%, black); }
+:root[data-theme='light'] .next-run strong { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-text { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .success-text { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] button.danger { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .server-type-pill.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .server-type-pill.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-pill.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .error-note { color: color-mix(in srgb, #f05d7b 55%, black); }
+</style>

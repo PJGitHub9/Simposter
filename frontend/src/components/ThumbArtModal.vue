@@ -436,13 +436,13 @@ onMounted(async () => {
           <div class="controls-row">
             <div class="control">
               <label>Template</label>
-              <select v-model="selectedTemplate" :disabled="loadingPresets">
+              <select aria-label="Template" v-model="selectedTemplate" :disabled="loadingPresets">
                 <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
               </select>
             </div>
             <div class="control">
               <label>Preset</label>
-              <select v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
+              <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
                 <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </div>
@@ -998,4 +998,19 @@ onMounted(async () => {
 @media (max-width: 640px) {
   .slider-pair { grid-template-columns: 1fr; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-year { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .control label { color: var(--text-secondary); }
+:root[data-theme='light'] .poster-shift-control label { color: var(--text-secondary); }
+:root[data-theme='light'] .preview-loading,
+:root[data-theme='light'] .preview-empty { color: var(--text-secondary); }
+:root[data-theme='light'] .section-label { color: var(--text-secondary); }
+:root[data-theme='light'] .refresh-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .logo-thumb.no-logo { color: var(--text-secondary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
 </style>

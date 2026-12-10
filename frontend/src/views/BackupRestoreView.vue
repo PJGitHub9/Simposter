@@ -9,10 +9,10 @@ const apiBase = getApiBase()
 type AssetType = 'poster' | 'logo' | 'backdrop' | 'square_art' | 'thumb_art'
 const ASSET_TYPES: { value: AssetType; label: string; icon: string }[] = [
   { value: 'poster', label: 'Posters', icon: '' },
-  { value: 'logo', label: 'Logos', icon: '\u{1F5BC}️' },
-  { value: 'backdrop', label: 'Backdrops', icon: '\u{1F39E}️' },
-  { value: 'square_art', label: 'Square Art', icon: '\u{1F533}' },
-  { value: 'thumb_art', label: 'Thumb Art', icon: '\u{1F304}' },
+  { value: 'logo', label: 'Logos', icon: '' },
+  { value: 'backdrop', label: 'Backdrops', icon: '' },
+  { value: 'square_art', label: 'Square Art', icon: '' },
+  { value: 'thumb_art', label: 'Thumb Art', icon: '' },
 ]
 
 type BackupStatus = { count: number; last_date: string | null; total_size: number; path: string }
@@ -565,7 +565,7 @@ onMounted(() => {
           <svg class="assign-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input
+          <input aria-label="Search library"
             v-model="assignSearch"
             class="assign-search"
             type="text"
@@ -1413,4 +1413,27 @@ onMounted(() => {
 
   .assign-modal { width: 96%; max-height: 80vh; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .section-header svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .status-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-icon-danger:hover:not(:disabled) { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .type-tab.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .icon-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .format-label { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-danger-outline { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .stat-matched { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .stat-unmatched { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .preview-match-target { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .preview-no-match { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .match-badge.manifest { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .match-badge.name_match { color: color-mix(in srgb, #60a5fa 55%, black); }
+:root[data-theme='light'] .match-badge.manual { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .match-badge.unmatched { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .preview-item.unmatched .btn-assign { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .btn-assign:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .assign-item-badge { color: color-mix(in srgb, #60a5fa 55%, black); }
 </style>

@@ -2365,3 +2365,33 @@ onMounted(async () => {
   color: var(--text-muted, #888);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .error-message { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .btn-open-item { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .source-auto { color: color-mix(in srgb, #22c55e 55%, black); }
+:root[data-theme='light'] .source-batch { color: color-mix(in srgb, #a855f7 55%, black); }
+:root[data-theme='light'] .source-webhook { color: color-mix(in srgb, #0ea5e9 55%, black); }
+:root[data-theme='light'] .source-manual { color: var(--text-secondary); }
+:root[data-theme='light'] .action-plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .action-resent { color: var(--text-secondary); }
+:root[data-theme='light'] .action-local { color: color-mix(in srgb, #3b82f6 55%, black); }
+:root[data-theme='light'] .action-failed { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .error-message-text { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .fallback-badge { color: color-mix(in srgb, #fb923c 55%, black); }
+:root[data-theme='light'] .btn-preview { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .preview-error { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .preview-close:hover { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .drift-group-count,
+:root[data-theme='light'] .drift-type-head span { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .drift-view-toggle button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .drift-link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-retry-now { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .btn-dismiss { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-dismiss:hover:not(:disabled) { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .reason-logo { color: color-mix(in srgb, #fb923c 55%, black); }
+:root[data-theme='light'] .reason-poster { color: color-mix(in srgb, #a855f7 55%, black); }
+:root[data-theme='light'] .reason-both { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .reason-unknown { color: var(--text-secondary); }
+</style>

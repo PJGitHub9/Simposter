@@ -202,3 +202,12 @@ watch(() => shown.value.length, n => { if (!n) open.value = false })
   .act-panel { width: auto; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .bad { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .is-done .act-icon { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .is-error .act-icon { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .is-error .act-detail { color: var(--text-secondary); }
+</style>

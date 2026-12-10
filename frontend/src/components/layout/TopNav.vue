@@ -488,6 +488,7 @@ onUnmounted(() => {
         @focus="searchFocused = true"
         @blur="handleBlur"
         type="search"
+        aria-label="Search"
         :placeholder="serverless ? 'Search TMDb for movies or shows...' : 'Search for movies, shows, or collections...'"
         class="search-input"
       />
@@ -938,4 +939,24 @@ onUnmounted(() => {
     font-size: var(--fs-caption);
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .back-btn { color: var(--text-primary); }
+:root[data-theme='light'] .logo-text { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .logo-text.logo-warn { color: color-mix(in srgb, #f59e0b 55%, black); }
+:root[data-theme='light'] .unsupported-tag-badge { color: var(--text-secondary); }
+:root[data-theme='light'] .branch-notice-badge { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .branch-notice-badge:hover { color: color-mix(in srgb, #f59e0b 55%, black); }
+:root[data-theme='light'] .version-badge { color: var(--text-primary); }
+:root[data-theme='light'] .version-badge:hover { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .version-badge.update-available { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .version-badge.update-available:hover { color: color-mix(in srgb, #f59e0b 55%, black); }
+:root[data-theme='light'] .plex-status-badge.up { color: var(--text-primary); }
+:root[data-theme='light'] .plex-status-badge.down { color: var(--text-secondary); }
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .search-dropdown { background: var(--surface-soft); }
+:root[data-theme='light'] .search-separator { color: var(--text-secondary); }
+:root[data-theme='light'] .result-title { color: var(--text-primary); }
 </style>

@@ -685,3 +685,44 @@ details summary { cursor: pointer; font-size: var(--fs-meta); color: #a8b3cf; }
 .stored-meta { display: flex; flex-direction: column; gap: 2px; color: #d6ddf0; }
 .stored-meta .link-danger { align-self: flex-start; padding: 0; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .section-note,
+:root[data-theme='light'] .hint { color: var(--text-secondary); }
+:root[data-theme='light'] .section h3 { color: var(--text-primary); }
+:root[data-theme='light'] .tabs button { color: var(--text-secondary); }
+:root[data-theme='light'] .tabs button.active { color: var(--text-primary); }
+:root[data-theme='light'] .count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] textarea,
+:root[data-theme='light'] input[type='text'],
+:root[data-theme='light'] input[type='search'],
+:root[data-theme='light'] select { color: var(--text-primary); }
+:root[data-theme='light'] .settings-grid label { color: var(--text-secondary); }
+:root[data-theme='light'] button.secondary,
+:root[data-theme='light'] button.secondary-small { color: var(--text-primary); }
+:root[data-theme='light'] .link-danger { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .summary { color: var(--text-secondary); }
+:root[data-theme='light'] .ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .bad { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .warn { color: color-mix(in srgb, #f5c26b 55%, black); }
+:root[data-theme='light'] .muted { color: var(--text-secondary); }
+:root[data-theme='light'] th { color: var(--text-secondary); background: var(--surface-soft); }
+:root[data-theme='light'] td { color: var(--text-primary); }
+:root[data-theme='light'] td a { color: var(--text-primary); }
+:root[data-theme='light'] .pill.matched { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pill.collection { color: var(--text-secondary); }
+:root[data-theme='light'] .pill.not_found,
+:root[data-theme='light'] .pill.ambiguous,
+:root[data-theme='light'] .pill.paused { color: color-mix(in srgb, #f5c26b 55%, black); }
+:root[data-theme='light'] .job-head { color: var(--text-secondary); }
+:root[data-theme='light'] .results { color: var(--text-secondary); }
+:root[data-theme='light'] .results li.error { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .results li.partial { color: color-mix(in srgb, #f5c26b 55%, black); }
+:root[data-theme='light'] details summary { color: var(--text-secondary); }
+:root[data-theme='light'] .check { color: var(--text-secondary); }
+:root[data-theme='light'] .pending { color: color-mix(in srgb, #f5c26b 55%, black); }
+:root[data-theme='light'] .pending ul { color: var(--text-primary); }
+:root[data-theme='light'] .stored-meta { color: var(--text-primary); }
+</style>

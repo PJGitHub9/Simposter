@@ -124,13 +124,13 @@ onMounted(loadPresets)
         <div class="controls-row">
           <div class="control">
             <label>Template</label>
-            <select v-model="selectedTemplate" :disabled="loadingPresets">
+            <select aria-label="Template" v-model="selectedTemplate" :disabled="loadingPresets">
               <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
             </select>
           </div>
           <div class="control">
             <label>Preset</label>
-            <select v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
+            <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
               <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </div>
@@ -309,4 +309,18 @@ onMounted(loadPresets)
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-panel { background: var(--surface-soft); }
+:root[data-theme='light'] .modal-title { color: var(--text-primary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close:hover { color: var(--text-primary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .control label { color: var(--text-secondary); }
+:root[data-theme='light'] .control select { color: var(--text-primary); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .btn-cancel { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-cancel:hover:not(:disabled) { color: var(--text-primary); }
 </style>

@@ -64,3 +64,9 @@ p { margin: 0; font-size: var(--fs-meta); line-height: 1.4; color: var(--text-se
 strong { color: var(--text-primary, #fff); font-weight: 600; }
 .btn-link { padding: 0; background: none; border: none; color: var(--accent, #3dd6b7); cursor: pointer; font-size: inherit; text-decoration: underline; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .num { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

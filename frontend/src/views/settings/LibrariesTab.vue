@@ -1344,3 +1344,15 @@ button:disabled {
   border-color: rgba(255, 200, 0, 0.4);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .plex-connection-hint a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .next-run strong { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .labels-loading .spinner { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .refresh-labels-btn svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .library-labels-title { color: var(--text-primary); }
+:root[data-theme='light'] .library-type-badge.movie { color: color-mix(in srgb, #7b9bff 55%, black); }
+:root[data-theme='light'] .library-type-badge.show { color: color-mix(in srgb, #ffb74d 55%, black); }
+</style>

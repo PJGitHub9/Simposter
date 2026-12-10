@@ -107,3 +107,9 @@ function add() {
 .pol-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .pol-btn:hover:not(:disabled), .pol-icon:hover:not(:disabled) { border-color: var(--accent, #3dd6b7); }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .pol-row.missing .pol-name { color: color-mix(in srgb, #ffa502 55%, black); }
+:root[data-theme='light'] .pol-icon.danger:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
+</style>

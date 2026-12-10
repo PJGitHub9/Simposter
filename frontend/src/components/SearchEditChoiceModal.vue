@@ -163,3 +163,11 @@ const emit = defineEmits<{
   color: #eef2ff;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal { background: var(--surface-soft); }
+:root[data-theme='light'] .modal h3 { color: var(--text-primary); }
+:root[data-theme='light'] .choice-item .name { color: var(--text-primary); }
+:root[data-theme='light'] .cancel:hover { color: var(--text-primary); }
+</style>

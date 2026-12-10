@@ -269,3 +269,11 @@ onMounted(load)
 .daily-hint { margin-left: 0.4rem; font-size: var(--fs-caption); color: #f0b429; white-space: nowrap; }
 .link { color: var(--accent, #3dd6b7); }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .msg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .msg.bad { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .daily-hint { color: color-mix(in srgb, #f0b429 55%, black); }
+:root[data-theme='light'] .link { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

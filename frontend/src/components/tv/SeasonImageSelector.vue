@@ -347,3 +347,15 @@ async function uploadImage() {
   color: #000;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .back-btn { color: var(--text-primary); }
+:root[data-theme='light'] .selector-header h3 { color: var(--text-primary); }
+:root[data-theme='light'] .selector-header .muted { color: var(--text-secondary); }
+:root[data-theme='light'] .upload-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .loading-state,
+:root[data-theme='light'] .empty-state,
+:root[data-theme='light'] .error-state { color: var(--text-secondary); }
+:root[data-theme='light'] .retry-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+</style>

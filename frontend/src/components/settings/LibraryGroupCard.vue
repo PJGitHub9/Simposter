@@ -1123,3 +1123,28 @@ function removeGroup() {
 }
 .group-status-link:hover { text-decoration: underline; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .icon-btn:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .edit-toggle:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .summary-type.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .summary-type.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .summary-type.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .summary-type.silo { color: color-mix(in srgb, #4f8fd6 55%, black); }
+:root[data-theme='light'] .summary-warn { color: color-mix(in srgb, #ffb86b 55%, black); }
+:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .chip-warning { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .chip-remove:hover { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .server-type-badge.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .server-type-badge.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.silo { color: color-mix(in srgb, #4f8fd6 55%, black); }
+:root[data-theme='light'] .unsaved-dot { color: color-mix(in srgb, #f0c040 55%, black) !important; }
+:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .scan-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .remove-btn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .scan-error { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .group-status-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

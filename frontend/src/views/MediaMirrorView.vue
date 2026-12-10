@@ -625,7 +625,7 @@ onUnmounted(() => {
         <div class="config-grid">
           <div class="config-field">
             <label class="field-label">Source (the truth)</label>
-            <select v-model="sourceServerId" class="toolbar-select">
+            <select aria-label="Source server" v-model="sourceServerId" class="toolbar-select">
               <option v-for="opt in memberOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
             </select>
           </div>
@@ -812,12 +812,12 @@ onUnmounted(() => {
               class="search-input"
               :placeholder="isCollectionsTab ? 'Search collections...' : 'Search titles...'"
             />
-            <select v-model="mappingFilter" class="toolbar-select">
+            <select aria-label="Show" v-model="mappingFilter" class="toolbar-select">
               <option value="all">All</option>
               <option value="mapped">Mapped</option>
               <option value="unmapped">No match</option>
             </select>
-            <select v-model="mappingSort" class="toolbar-select">
+            <select aria-label="Sort" v-model="mappingSort" class="toolbar-select">
               <option value="title_asc">Title A–Z</option>
               <option value="title_desc">Title Z–A</option>
             </select>
@@ -869,7 +869,7 @@ onUnmounted(() => {
               <span class="page-indicator">Page {{ Math.min(page, totalPages) }} of {{ totalPages }}</span>
               <button class="page-btn" :disabled="page >= totalPages" @click="page++">Next ›</button>
               <button class="page-btn" :disabled="page >= totalPages" @click="page = totalPages">»</button>
-              <select v-model.number="pageSize" class="toolbar-select page-size-select">
+              <select aria-label="Rows per page" v-model.number="pageSize" class="toolbar-select page-size-select">
                 <option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }} / page</option>
               </select>
             </div>
@@ -1355,4 +1355,47 @@ button.secondary-small:disabled {
 .send-result-ok {
   color: var(--accent, #3dd6b7);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .save-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .state-msg { color: var(--text-secondary); }
+:root[data-theme='light'] .state-msg.error-msg { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .section h3 { color: var(--text-primary); }
+:root[data-theme='light'] .section-description { color: var(--text-secondary); }
+:root[data-theme='light'] .enable-toggle { color: var(--text-primary); }
+:root[data-theme='light'] .field-label { color: var(--text-secondary); }
+:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .checkbox-item { color: var(--text-primary); }
+:root[data-theme='light'] .checkbox-item-disabled { color: var(--text-secondary); }
+:root[data-theme='light'] .no-labels-hint { color: var(--text-secondary); }
+:root[data-theme='light'] .help-text { color: var(--text-secondary); }
+:root[data-theme='light'] .next-run-note { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] button.secondary { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary-small { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary-small:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] .last-run-note { color: var(--text-secondary); }
+:root[data-theme='light'] .progress-text { color: var(--text-secondary); }
+:root[data-theme='light'] .unmapped-warning { color: color-mix(in srgb, rgba(255, 180, 100, 0.9) 55%, black); }
+:root[data-theme='light'] .mapping-tab { color: var(--text-secondary); }
+:root[data-theme='light'] .mapping-tab:hover { color: var(--text-primary); }
+:root[data-theme='light'] .mapping-tab.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .tab-count { color: var(--text-secondary); }
+:root[data-theme='light'] .page-btn { color: var(--text-primary); }
+:root[data-theme='light'] .page-indicator { color: var(--text-secondary); }
+:root[data-theme='light'] .force-toggle { color: var(--text-secondary); }
+:root[data-theme='light'] .mapping-table th,
+:root[data-theme='light'] .mapping-table td { color: var(--text-primary); }
+:root[data-theme='light'] .mapping-table th { color: var(--text-secondary); }
+:root[data-theme='light'] .mapping-year { color: var(--text-secondary); }
+:root[data-theme='light'] .mapped-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .mapped-missing { color: var(--text-secondary); }
+:root[data-theme='light'] .send-result-inline { color: var(--text-secondary); }
+:root[data-theme='light'] .send-result-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

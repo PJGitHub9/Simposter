@@ -424,3 +424,10 @@ function viewFullChangelog() {
   margin-top: 0;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .announcement-header h2 { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .close-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .highlight-title { color: var(--text-primary); }
+</style>

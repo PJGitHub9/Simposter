@@ -216,3 +216,8 @@ const rows = computed<Row[]>(() => {
   }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .other-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

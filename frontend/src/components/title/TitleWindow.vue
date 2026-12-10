@@ -992,3 +992,16 @@ watch(() => props.movie.key, async () => {
   .tw-import-idle { display: none; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .tw-pv-tag-import { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tw-pv-now { color: var(--text-primary); }
+:root[data-theme='light'] .tw-pv-now em.tw-pv-none-now { color: var(--text-primary); }
+:root[data-theme='light'] .tw-tag-following { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tw-tag-gone { color: color-mix(in srgb, #f0a020 55%, black); }
+:root[data-theme='light'] .tw-set-box { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tw-ext { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tw-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tw-warn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+</style>

@@ -164,3 +164,9 @@ watch(() => props.refresh, () => { message.value = ''; load() })
   color: #ff4757;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .mf-stop { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .mf-err { color: color-mix(in srgb, #ff4757 55%, black); }
+</style>

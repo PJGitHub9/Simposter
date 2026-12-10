@@ -119,3 +119,9 @@ button {
   color: #ff8f8f;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .status { color: var(--text-secondary); }
+:root[data-theme='light'] .error { color: var(--text-secondary); }
+</style>

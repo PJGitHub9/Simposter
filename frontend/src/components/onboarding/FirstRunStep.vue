@@ -96,3 +96,8 @@ const OPTIONS: { mode: FirstRunMode; title: string; desc: string }[] = [
 .fr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fr-name { font-size: var(--fs-body); font-weight: 600; color: #eef2ff; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .fr-name { color: var(--text-primary); }
+</style>

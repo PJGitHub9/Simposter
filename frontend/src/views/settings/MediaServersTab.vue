@@ -1081,3 +1081,19 @@ button:disabled {
 .arr-fold { margin-top: 16px; }
 .arr-fold .fold-body { padding-left: 16px; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .reentry-hint { color: color-mix(in srgb, #f5a524 55%, black); }
+:root[data-theme='light'] .poster-api-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .server-type-badge.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .server-type-badge.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.silo { color: color-mix(in srgb, #4f8fd6 55%, black); }
+:root[data-theme='light'] .testing-badge { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .test-result-inline.ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .remove-btn-text { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .icon-btn:hover { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] button.danger { color: color-mix(in srgb, #f05d7b 55%, black); }
+</style>

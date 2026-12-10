@@ -218,3 +218,10 @@ const props = defineProps<Props>()
   padding: 20px;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .season-editor-modal { background: var(--surface-soft); }
+:root[data-theme='light'] .modal-header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .close-btn { color: var(--text-primary); }
+</style>

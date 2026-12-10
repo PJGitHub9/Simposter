@@ -399,3 +399,11 @@ watch(() => props.movie.key, () => {
   cursor: pointer;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .pp-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pm-overlay_only .pm-label strong { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pm-leave_alone .pm-label strong { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .pm-warn { color: color-mix(in srgb, #fbbf24 55%, black); }
+</style>

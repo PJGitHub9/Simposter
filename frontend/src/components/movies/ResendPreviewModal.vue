@@ -399,3 +399,8 @@ const confirm = (includeSeasons: boolean) => emit('confirm', includeSeasons, Arr
   }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .btn-primary { color: var(--text-secondary); }
+</style>

@@ -2065,3 +2065,45 @@ onMounted(() => {
   .ob-preset-card { flex-wrap: wrap; }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .ob-modal { background: var(--surface-soft); }
+:root[data-theme='light'] .ob-title { color: var(--text-primary); }
+:root[data-theme='light'] .ob-sub { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-label { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-input { color: var(--text-primary); }
+:root[data-theme='light'] .ob-key-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-key-status.ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-key-status.error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-btn-test { color: var(--text-primary); }
+:root[data-theme='light'] .ob-required { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-optional { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-preset-card-err { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-success { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .ob-info-box { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-server-heading { color: var(--text-primary); }
+:root[data-theme='light'] .ob-lib-heading { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-lib-row { color: var(--text-primary); }
+:root[data-theme='light'] .ob-lib-row.selected { color: var(--text-primary); }
+:root[data-theme='light'] .ob-quality-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-switch-label { color: var(--text-primary); }
+:root[data-theme='light'] .ob-switch-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-seg-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-seg-btn:hover { color: var(--text-primary); }
+:root[data-theme='light'] .ob-seg-btn.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-hint-text { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-field-label { color: var(--text-primary); }
+:root[data-theme='light'] .ob-field-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-toggle-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-toggle-btn.active { color: var(--text-primary); }
+:root[data-theme='light'] .ob-slider-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-preset-card-name { color: var(--text-primary); }
+:root[data-theme='light'] .ob-preset-card-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-imported-badge { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-btn-secondary { color: var(--text-primary); }
+:root[data-theme='light'] .ob-btn-ghost { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-btn-ghost:hover { color: var(--text-primary); }
+:root[data-theme='light'] .ob-link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

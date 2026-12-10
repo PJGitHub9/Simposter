@@ -2317,3 +2317,12 @@ onMounted(() => {
 .tab-content-wrapper :deep(.tab-content),
 .tab-content-wrapper :deep(.media-servers-tab) { padding-top: 16px; }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .unsaved-badge { color: color-mix(in srgb, #ffb000 55%, black); }
+:root[data-theme='light'] .version-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .save-status.success { color: color-mix(in srgb, #00ff00 55%, black); }
+:root[data-theme='light'] .save-status.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .tab-content-wrapper :deep(.fold-status.on) { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

@@ -361,3 +361,12 @@ function useUrl() {
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .field-label { color: var(--text-secondary); }
+:root[data-theme='light'] .preview-status.ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .preview-status.error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
+</style>

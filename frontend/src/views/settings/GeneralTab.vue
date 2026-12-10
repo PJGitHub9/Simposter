@@ -1242,3 +1242,15 @@ button:disabled {
 .poster-api-fold.section-unsaved { border-color: rgba(255, 200, 0, 0.4); background: rgba(255, 200, 0, 0.08); }
 @media (min-width: 1100px) { .mdx-ranking { grid-column: span 2; } }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .connect-ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .help-text a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .api-test-result.success { color: var(--text-secondary); }
+:root[data-theme='light'] .api-test-result.error { color: color-mix(in srgb, #ff4757 55%, black); }
+:root[data-theme='light'] .required { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .mdx-rank { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .mdx-warning { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .poster-api-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

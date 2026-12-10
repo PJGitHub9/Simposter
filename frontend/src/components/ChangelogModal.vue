@@ -271,3 +271,9 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   color: #1a202c;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .changelog-header h2 { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .close-btn { color: var(--text-secondary); }
+</style>

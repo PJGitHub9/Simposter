@@ -767,3 +767,10 @@ button:disabled {
   color: #e5a00d;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .help-text code { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .config-code { color: var(--text-primary); }
+:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
+</style>

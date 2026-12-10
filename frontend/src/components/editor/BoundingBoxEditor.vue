@@ -51,3 +51,8 @@
   color: #d8e3ff;
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .value { color: var(--text-primary); }
+</style>

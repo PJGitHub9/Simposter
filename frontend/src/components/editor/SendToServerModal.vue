@@ -204,3 +204,8 @@ function confirm() {
   background: color-mix(in srgb, var(--accent) 88%, white);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

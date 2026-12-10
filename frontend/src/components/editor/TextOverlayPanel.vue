@@ -655,3 +655,8 @@ input:checked + .toggle-slider:before {
   border-left: 2px solid color-mix(in srgb, var(--accent) 20%, transparent);
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .panel-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>

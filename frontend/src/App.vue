@@ -1824,3 +1824,20 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   }
 }
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .settings-load-error { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .global-scan-overlay .current { color: var(--text-primary); }
+:root[data-theme='light'] .global-scan-overlay .progress-text { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .title { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .current { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .step { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .global-operation-overlay .batch-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .global-operation-overlay .batch-step { color: var(--text-secondary); }
+:root[data-theme='light'] .global-operation-overlay .batch-movie { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .progress-text { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .error-text { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .stop-batch-btn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .hamburger-btn { color: var(--text-primary); }
+</style>

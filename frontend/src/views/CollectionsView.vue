@@ -313,7 +313,7 @@ watch(defaultLibraryId, (val, oldVal) => {
         <h2 class="page-title">{{ libraryLabel }}</h2>
       </div>
       <div class="header-actions">
-        <input
+        <input aria-label="Search"
           v-model="search"
           class="search-input"
           type="text"
@@ -327,7 +327,7 @@ watch(defaultLibraryId, (val, oldVal) => {
           <option value="">All Servers</option>
           <option v-for="opt in serverFilterOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
         </select>
-        <select v-model="sortBy" class="toolbar-select">
+        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
           <option value="title_asc">Title (A–Z)</option>
           <option value="title_desc">Title (Z–A)</option>
         </select>
@@ -608,4 +608,15 @@ watch(defaultLibraryId, (val, oldVal) => {
   .header { flex-direction: column; align-items: stretch; gap: 10px; }
   .header-actions .search-input { flex: 1 1 100%; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .search-input::placeholder { color: var(--text-tertiary); }
+:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .refresh-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .creator-item .pill { color: var(--text-primary); }
 </style>

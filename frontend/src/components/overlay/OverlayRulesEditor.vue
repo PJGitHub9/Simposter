@@ -336,3 +336,11 @@ const removeCondition = (i: number) => {
 .chip-x { margin-left: 0.25rem; padding: 0; background: none; border: none; color: inherit; cursor: pointer; font-size: var(--fs-caption); }
 
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .cond-note.warn { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .chip.on { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-small { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-x:hover { color: color-mix(in srgb, #f87171 55%, black); }
+</style>
