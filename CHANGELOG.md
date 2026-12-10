@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.51 (2026-12-10)
+
+`simposter-v2` branch (cloud agent).
+
+### Changes
+- **Help page, Examples**: three worked set-ups, each with the poster setup guide answers and where to set it by hand: MediUX first with your design as the fallback; your design first with MediUX artwork ahead of TMDb, TVDB and Fanart; a TV library with MediUX sets only.
+
 ## v1.9.50 (2026-12-10)
 
 `simposter-v2` branch (cloud agent).

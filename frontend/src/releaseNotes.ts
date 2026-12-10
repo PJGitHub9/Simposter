@@ -10,13 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: 'v1.9.50',
+    version: 'v1.9.51',
     date: '2026-12-10',
     sections: [
       {
         title: 'New',
         items: [
           'A Help page in the sidebar: quick tips for setting up posters, the guides again, and links to report a bug or request a feature on GitHub.',
+          'Help has three worked examples: MediUX first with your design as the fallback, your design first with MediUX artwork, and a TV library with MediUX sets only.',
         ]
       }
     ]

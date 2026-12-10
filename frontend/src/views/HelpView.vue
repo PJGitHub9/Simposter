@@ -59,6 +59,33 @@ const POSTER_TIPS: Tip[] = [
     how: 'Use the Mode filter above the grid. The badge on each poster shows its plan; hover for details.',
     where: 'Movies or TV Shows grid' },
 ]
+interface Example { name: string; want: string; guide: string[]; settings: string; note?: string }
+const EXAMPLES: Example[] = [
+  { name: 'MediUX first, your design as the fallback',
+    want: 'Every title gets a MediUX poster from your favourite creators. A title none of them has gets your design until one of them posts it.',
+    guide: ['Automatic posters: tick the library and pick your preset (this is the fallback)',
+      'Use MediUX: Yes, and list your creators, best first',
+      'Priority: MediUX first'],
+    settings: 'Settings, Libraries: Every title set to MediUX, automatic posters on with your preset. Creators in Settings, Sources, MediUX.',
+    note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
+  { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
+    want: 'Every title gets your design. When it can\'t be made (no textless poster or logo), the poster with text comes from your MediUX creators first.',
+    guide: ['Automatic posters: tick the library and pick your preset',
+      'Use MediUX: Yes, and list your creators',
+      'Priority: your preset first, and tick "take the artwork from your MediUX creators first"',
+      'When your preset can\'t be made: Use a poster with text'],
+    settings: 'Settings, Libraries: Every title set to Simposter design. Settings, Advanced, API Source Priority: MediUX at the top.',
+    note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. To switch to your design once it can be made, turn on Retry until the preset can be met in Settings, Automation.' },
+  { name: 'A TV library with MediUX sets only',
+    want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',
+    guide: ['Automatic posters: leave the TV library unticked',
+      'Use MediUX: Yes, and list your creators',
+      'Priority: MediUX first',
+      'Webhooks: set up Sonarr so new shows get theirs straight away'],
+    settings: 'Settings, Libraries: the TV library\'s Every title set to MediUX, automatic posters off.',
+    note: 'To have one show follow a set you picked yourself, open it and press Use this set.' },
+]
+
 const MORE_TIPS: Tip[] = [
   { title: 'A preset that can\'t be made yet',
     how: 'Titles with no textless poster or logo wait in the retry queue and switch to your preset once one exists. Set what they get meanwhile in the preset\'s Fallback tab.',
@@ -98,6 +125,23 @@ const MORE_TIPS: Tip[] = [
           <strong>{{ t.title }}</strong>
           <p>{{ t.how }}</p>
           <span class="tip-where">{{ t.where }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="help-card">
+      <h2>Examples</h2>
+      <p class="help-note">Each library can have its own. Answer the poster setup guide like this, or set it by hand where it says.</p>
+      <div class="examples">
+        <div v-for="(e, i) in EXAMPLES" :key="e.name" class="example">
+          <span class="ex-tag">Library {{ 'ABC'[i] }}</span>
+          <strong>{{ e.name }}</strong>
+          <p>{{ e.want }}</p>
+          <span class="ex-label">In the guide</span>
+          <ol><li v-for="g in e.guide" :key="g">{{ g }}</li></ol>
+          <span class="ex-label">Or by hand</span>
+          <p>{{ e.settings }}</p>
+          <p v-if="e.note" class="ex-note">{{ e.note }}</p>
         </div>
       </div>
     </section>
@@ -149,4 +193,11 @@ const MORE_TIPS: Tip[] = [
 .tip { border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .tip p { margin: 0; font-size: 0.9em; color: var(--text-secondary, #9aa4b2); }
 .tip-where { margin-top: auto; font-size: 0.8em; color: var(--accent, #3ddbb0); }
+.examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.example { border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.example p { margin: 0; font-size: 0.9em; color: var(--text-secondary, #9aa4b2); }
+.example ol { margin: 0; padding-left: 18px; font-size: 0.9em; display: flex; flex-direction: column; gap: 2px; }
+.ex-tag { align-self: flex-start; font-size: 0.75em; padding: 2px 8px; border-radius: 999px; background: rgba(61,219,176,0.12); color: var(--accent, #3ddbb0); }
+.ex-label { margin-top: 4px; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary, #9aa4b2); }
+.example .ex-note { font-size: 0.82em; font-style: italic; }
 </style>
