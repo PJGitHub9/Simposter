@@ -96,15 +96,18 @@ def from_mode(mode: str, reason: str = "", followed: Optional[str] = None,
     if mode in ("mediux", "mediux_overlay"):
         plan.update(poster="mediux", overlays=mode == "mediux_overlay", fallback="design",
                     mediux={"pick": "ranked"})
+    elif followed:
+        # The poster follows a MediUX set (imported and followed). An import
+        # stores Overlay only / Leave alone so the poster stays put if the
+        # follow ever stops; while it follows, the set is the poster's source
+        # and the follow decides the overlays (v1.9.42).
+        plan.update(poster="mediux", overlays=followed == "overlay_only", origin="following",
+                    mediux={"pick": "set", "set_id": (follow or {}).get("set_id"),
+                            "creator": (follow or {}).get("creator")})
     elif mode == "overlay_only":
         plan.update(poster="server", overlays=True)
     elif mode == "leave_alone":
         plan.update(poster="server", overlays=False)
-    elif followed:
-        # Full, but the poster follows a MediUX set (imported and followed).
-        plan.update(poster="mediux", overlays=followed == "overlay_only", origin="following",
-                    mediux={"pick": "set", "set_id": (follow or {}).get("set_id"),
-                            "creator": (follow or {}).get("creator")})
     else:
         # Full: the design's own preset draws its overlays, if it has any.
         plan.update(poster="design", overlays=None)
@@ -186,7 +189,7 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
             tmdb = res[2][1] if res[2][0] == "tmdb" else tmdb_id
             tvdb = res[2][1] if res[2][0] == "tvdb" else tvdb_id
             ikey = custom_posters._item_key(media_type, tmdb, tvdb)
-        if mode in ("full",) + poster_mode.MEDIUX_MODES:
+        if mode in ("full", "overlay_only", "leave_alone") + poster_mode.MEDIUX_MODES:
             followed = poster_mode._followed_mode(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
             if followed and group_id and ikey:
                 follow = _follow_row(group_id, media_type, ikey)
@@ -339,7 +342,7 @@ def _paused(plan: Dict[str, Any], group_id: str, media_type: str, ikey: str) -> 
             if pieces:
                 return {"kind": "mediux", "pieces": [mediux_first._label(i) for i in pieces]}
             return None
-        if plan["poster"] == "design":
+        if plan["poster"] in ("design", "server"):
             from . import mediux_follow as mf
             rows = [r for r in mf.list_for_item(group_id, media_type, ikey)
                     if r["piece"] == "poster" and int(r["season_index"]) == -1]

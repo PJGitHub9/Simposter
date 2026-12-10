@@ -31,12 +31,16 @@ const props = defineProps<{
   // Poster mode (backend/poster_mode.py); no icon for Full.
   posterMode?: string | null
   posterModeReason?: string | null
+  // The poster follows a MediUX set (v1.9.42): shown as MediUX, whatever the stored mode.
+  posterFollowing?: { creator: string; overlays: boolean } | null
   // Set when the title dropped to Full because its rule stopped matching.
   posterModeWarning?: string | null
 }>()
 
-const modeBadge = computed(() => modeIcon(props.posterMode))
-const modeBadgeTitle = computed(() => modeTooltip(props.posterMode, props.posterModeReason))
+const modeBadge = computed(() => (props.posterFollowing ? 'mediux' : modeIcon(props.posterMode)))
+const modeBadgeTitle = computed(() => (props.posterFollowing
+  ? `MediUX: following ${props.posterFollowing.creator || 'a creator'}'s set${props.posterFollowing.overlays ? ', with overlays' : ''}`
+  : modeTooltip(props.posterMode, props.posterModeReason)))
 
 // This card's own server plus every other linked server (Quirk #75's
 // {server_id, rating_key} pairs) -- what the resend picker offers, and what

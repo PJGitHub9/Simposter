@@ -319,6 +319,21 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors}
 
 
+def _each_copy(copies, fn) -> List[Any]:
+    """fn(copy) for every copy, one server at a time per server but the
+    servers side by side (v1.9.42: a set's 9 MB backdrop to three servers
+    took 17 s one after another). Copies on the same server stay in order."""
+    by_server: Dict[str, List[Dict[str, Any]]] = {}
+    for c in copies:
+        by_server.setdefault(str(c.get("server_id")), []).append(c)
+    if len(by_server) < 2:
+        return [fn(c) for c in copies]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(4, len(by_server))) as ex:
+        groups = list(ex.map(lambda cs: [fn(c) for c in cs], by_server.values()))
+    return [r for g in groups for r in g]
+
+
 def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator, title,
                 sent, skipped, errors) -> bool:
     """Send a logo/backdrop/square art/thumb to every copy that can take it,
@@ -333,13 +348,14 @@ def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator
     except Exception as e:
         errors.append(f"{piece}: {e}")
         return False
-    ok = False
-    for c in able:
+    def one(c):
         try:
             _send_art(c, piece, data)
-            ok = True
+            return True
         except Exception as e:
             errors.append(f"{piece} on {c['server_id']}: {getattr(e, 'detail', e)}")
+            return False
+    ok = any(_each_copy(able, one))
     if ok:
         follow(gid, media_type, item_key, piece, -1, set_id, creator, entry.get("image_id"), False, title)
         sent.append(piece)
@@ -401,7 +417,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
     else:
         if set_mode:
             poster_mode.set_manual(gid, media_type, ids, "leave_alone")
-        for c in copies:
+        def one(c):
             season_keys: Dict[int, str] = {}
             if any(k >= 0 for k in images):
                 try:
@@ -421,6 +437,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
                 except Exception as ex:
                     errors.append(f"{'poster' if idx < 0 else f'season {idx}'} on {c['server_id']}: "
                                   f"{getattr(ex, 'detail', ex)}")
+        _each_copy(copies, one)
     for idx in sorted(done):
         follow(gid, media_type, item_key, "poster", idx, set_id, creator, entries[idx].get("image_id"),
                with_overlays, title)

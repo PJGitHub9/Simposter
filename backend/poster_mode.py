@@ -648,13 +648,38 @@ def annotate(items: List[Dict[str, Any]], server_id: str, library_id: Optional[s
             modes = modes_for_group(group_id_for(server_id or "plex-1", str(library_id), media_type), media_type)
         except Exception as e:
             logger.debug("[MODE] Couldn't load poster modes for %s: %s", library_id, e)
+    follows = _poster_follows(server_id, library_id, media_type)
     for it in items:
         key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
         m = modes.get(key) if key else None
         it["poster_mode"] = m["mode"] if m else "full"
         it["poster_mode_reason"] = m["reason"] if m else ""
         it["poster_mode_warning"] = m["warning"] if m else ""
+        # A poster that follows a MediUX set shows as that set (v1.9.42), as
+        # the editor's Poster plan does; MediUX first keeps its own label.
+        tmdb, tvdb = _s(it.get("tmdb_id")), _s(it.get("tvdb_id"))
+        fkey = f"tmdb:{tmdb}" if tmdb else (f"tvdb:{tvdb}" if media_type == "tv" and tvdb else None)
+        f = follows.get(fkey) if fkey and follows else None
+        it["poster_following"] = f if f and it["poster_mode"] not in MEDIUX_MODES else None
     return items
+
+
+def _poster_follows(server_id: str, library_id: Optional[str], media_type: str) -> Dict[str, Dict[str, Any]]:
+    """item_key -> {creator, overlays} for the group's posters that follow a MediUX set. Never raises."""
+    if not library_id:
+        return {}
+    try:
+        from . import mediux_follow
+        mediux_follow.ensure_tables()
+        gid = group_id_for(server_id or "plex-1", str(library_id), media_type)
+        with db.get_db() as conn:
+            rows = conn.execute(
+                "SELECT item_key, creator, with_overlays FROM mediux_follows WHERE group_id=? AND media_type=? "
+                "AND piece='poster' AND season_index=-1 AND status='following'", (gid, media_type)).fetchall()
+        return {r[0]: {"creator": r[1] or "", "overlays": bool(r[2])} for r in rows}
+    except Exception as e:
+        logger.debug("[MODE] Couldn't load MediUX follows for %s: %s", library_id, e)
+        return {}
 
 
 def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str]) -> int:

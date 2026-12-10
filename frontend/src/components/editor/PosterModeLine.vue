@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
 import type { MovieInput } from '@/services/types'
+import { stopFollowing } from '@/services/mediuxFollow'
 
 const props = defineProps<{ movie: MovieInput }>()
 
@@ -128,9 +129,32 @@ function modeFor(poster: string, overlays: boolean): PosterMode | null {
   if (poster === 'mediux') return overlays ? 'mediux_overlay' : 'mediux'
   return null // 'set': changed from the follow line
 }
-async function choose(poster: string, overlays: boolean) {
+async function choose(poster: string, overlays: boolean, ev?: Event) {
   const next = modeFor(poster, overlays)
-  if (!next || next === mode.value || !groupLoaded.value) return
+  if (!next || !groupLoaded.value) return
+  // Following a MediUX set: a different source means the set stops sending
+  // this poster (v1.9.42). Before, the pick did nothing while the set was followed.
+  if (posterChoice.value === 'set') {
+    const who = followingCreator.value
+    if (!confirm(`Stop following ${who}'s MediUX set for this poster? The poster on your servers stays as it is until the new plan sends one.`)) {
+      if (ev?.target) (ev.target as HTMLSelectElement).value = 'set'
+      return
+    }
+    saving.value = true
+    try {
+      await stopFollowing({ server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
+        tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null, tvdb_id: props.movie.tvdb_id ? Number(props.movie.tvdb_id) : null }, 'poster', null)
+    } catch {
+      saving.value = false
+      saveMsg.value = 'Could not stop following'
+      await loadPlan()
+      return
+    }
+    saving.value = false
+    if (next === mode.value) { await loadPlan(); saveMsg.value = 'Saved'; return }
+  } else if (next === mode.value) {
+    return
+  }
   await setMode(next)
 }
 async function setMode(next: PosterMode | null) {
@@ -253,7 +277,7 @@ watch(() => props.movie.key, () => {
     <label class="pp-field">
       <span class="pp-label">Poster from</span>
       <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving"
-        @change="choose(($event.target as HTMLSelectElement).value, overlaysOn)">
+        @change="choose(($event.target as HTMLSelectElement).value, overlaysOn, $event)">
         <option value="design" title="Simposter makes the poster with a template and preset.">Simposter design</option>
         <option value="mediux" title="Your highest-ranked MediUX creator that has it; if none does, the library's auto-generate preset. Upgrades when a better-ranked creator posts.">MediUX</option>
         <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
@@ -294,7 +318,8 @@ watch(() => props.movie.key, () => {
       <span v-if="saveMsg" class="pp-msg">{{ saveMsg }}</span>
     </div>
 
-    <template v-if="mode === 'overlay_only'">
+    <p v-if="posterChoice === 'set'" class="pm-note">Following {{ followingCreator }}'s MediUX set{{ overlaysOn ? ', with overlays' : '' }}: the set's updates are sent. Pick another source above to stop following it.</p>
+    <template v-else-if="mode === 'overlay_only'">
       <p v-if="ooText" class="pm-note">{{ ooText }}</p>
       <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
     </template>
@@ -302,7 +327,6 @@ watch(() => props.movie.key, () => {
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
       The preview shows what MediUX sends; nothing is sent until you click Apply.
     </p>
-    <p v-else-if="posterChoice === 'set'" class="pm-note">Following a MediUX set: the creator's updates are sent. Stop following it from the line under the poster.</p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}
       <button type="button" class="pm-dismiss" :disabled="!groupLoaded" @click="dismissWarning">Dismiss</button>

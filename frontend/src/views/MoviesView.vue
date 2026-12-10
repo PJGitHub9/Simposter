@@ -25,6 +25,7 @@ type Movie = {
   other_servers?: { server_id: string; rating_key: string }[] | null
   poster_mode?: string | null
   poster_mode_reason?: string | null
+  poster_following?: { creator: string; overlays: boolean } | null
   poster_mode_warning?: string | null
 }
 

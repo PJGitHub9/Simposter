@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.9.42 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.42 section).
+
+### Fixes
+- **Imported MediUX set shown as Keep server poster**: an import stores Overlay only (with overlays) or Leave alone (without) so the poster stays if following stops, and the Poster plan card read that as "Keep server poster". While the poster follows the set, the card now shows **MediUX: (creator)'s set** with the import's overlays. Nothing the automatic paths do changes.
+- **Use library rules flipped the card**: that link cleared the import's stored mode, which is what made the card show the set. It is hidden while a set is followed, as before; picking another **Poster from** source now asks, stops following the set for the poster, then saves the new choice (before, it did nothing while the set was followed).
+- **Mode filter**: titles whose poster follows a MediUX set are listed under a new **MediUX set you follow** option (and no longer under Simposter design, Keep server poster or Server poster + overlays); their card badge is the MediUX one, with the creator in its tooltip.
+- **Paused** also shows for an imported set whose poster you replaced by hand (it only showed for sets followed from a Simposter design).
+
+### Changes
+- **Faster MediUX imports**: a set's pieces go to your servers side by side instead of one server after another (a 9 MB backdrop to Plex, Jellyfin and Silo took about 17 s). Copies on the same server still go one at a time.
+
 ## v1.9.41 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/boxset-follow.md`.

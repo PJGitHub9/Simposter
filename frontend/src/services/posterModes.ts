@@ -147,23 +147,28 @@ export async function fetchRuleCounts(groupId: string): Promise<(number | null)[
 export const ruleMatchCounts = ref<Record<string, (number | null)[]>>({})
 
 // 'lost' = Full titles whose rule stopped matching (poster_mode_warning set).
-export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost'; label: string }[] = [
+// 'following' = posters that follow a MediUX set (imported and followed, v1.9.42).
+export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost' | 'following'; label: string }[] = [
   { value: '', label: 'All poster plans' },
   { value: 'full', label: MODE_LABELS.full },
   { value: 'mediux', label: MODE_LABELS.mediux },
   { value: 'mediux_overlay', label: MODE_LABELS.mediux_overlay },
   { value: 'leave_alone', label: MODE_LABELS.leave_alone },
+  { value: 'following', label: 'MediUX set you follow' },
   { value: 'overlay_only', label: MODE_LABELS.overlay_only },
   { value: 'lost', label: 'Lost its rule' },
 ]
 
 /** Poster mode filter used by the Movies / TV Shows grids. */
 export function matchesModeFilter(
-  item: { poster_mode?: string | null; poster_mode_warning?: string | null },
+  item: { poster_mode?: string | null; poster_mode_warning?: string | null; poster_following?: unknown },
   filter: string,
 ): boolean {
   if (!filter) return true
   if (filter === 'lost') return !!item.poster_mode_warning
+  // A followed set's poster is the set's, whatever mode is stored under it.
+  if (filter === 'following') return !!item.poster_following
+  if (item.poster_following) return false
   return (item.poster_mode || 'full') === filter
 }
 

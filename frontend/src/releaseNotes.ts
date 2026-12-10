@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.42',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          "A MediUX set you imported now shows as that set in the Poster plan card (it said Keep server poster), and picking another source there stops following it.",
+          'The Mode filter has a "MediUX set you follow" option, and those titles no longer show under Simposter design.',
+        ]
+      },
+      {
+        title: 'Changes',
+        items: [
+          'MediUX imports send to all your servers at the same time, so they finish sooner.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.41',
     date: '2026-12-10',
     sections: [
