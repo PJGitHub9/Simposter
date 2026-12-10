@@ -200,6 +200,7 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
         if with_presets:
             lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
             _presets(plan, server_id, lib, media_type, group_id, ikey, str(rating_key), tmdb_id)
+        plan["now"] = _now(plan, str(rating_key), group_id, media_type, ikey)
         return plan
     except Exception as e:
         logger.warning("[PLAN] lookup failed for %s, treating it as a Simposter design: %s", rating_key, e)
@@ -328,6 +329,73 @@ def put_back(server_id: str, rating_key: str, plan: Dict[str, Any]) -> bool:
         return mediux_first.apply_now(server_id, lib, plan["media_type"], int(tmdb), tvdb, resend=True)
     from . import poster_drift
     return poster_drift.resend(server_id, str(rating_key))
+
+
+# --- What the plan is doing right now (v1.9.43) ----------------------------------
+
+_RETRY_WHY = {
+    "poster_fallback": "no poster the preset accepts, for example no textless one",
+    "logo_fallback": "no logo the preset accepts",
+    "no_logo": "no logo",
+    "no_logo_and_poster_fallback": "no poster the preset accepts and no logo",
+    "manual_textless_pending": "no textless poster",
+}
+
+
+def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
+         ikey: Optional[str]) -> Optional[Dict[str, Any]]:
+    """A fallback in use, or a wait for something better: {kind, text}, else
+    None. Read only, never raises.
+      design: the title is in the retry queue (the preset couldn't be met, so
+              its fallback was sent, or a better-ranked MediUX creator may post)
+      mediux: MediUX first sent the auto-generate design (no ranked creator has
+              it yet), or a creator below your #1"""
+    try:
+        if plan.get("poster") == "design" and rating_key:
+            with db.get_db() as conn:
+                r = conn.execute("SELECT * FROM poster_retry_queue WHERE rating_key=? AND status='pending'",
+                                 (rating_key,)).fetchone()
+            if not r:
+                return None
+            r = dict(r)
+            from . import overlay_only
+            name = overlay_only.preset_name(r.get("template_id") or "uniformlogo", r.get("preset_id") or "") \
+                if r.get("preset_id") else "The preset"
+            parts = []
+            why = _RETRY_WHY.get(r.get("reason") or "")
+            if why:
+                parts.append(f"{name} can't be made yet ({why}), so its fallback was sent.")
+            sent = r.get("sent_creator")
+            if sent:
+                parts.append(f"The poster used is {sent}'s from MediUX.")
+            if r.get("creator_wait"):
+                parts.append("A better-ranked MediUX creator's poster replaces it when one posts.")
+            if why:
+                parts.append(f"Simposter keeps trying and switches to {name} when it can.")
+            return {"kind": "design_fallback" if why else "creator_wait", "text": " ".join(parts)} if parts else None
+        if plan.get("mode") in ("mediux", "mediux_overlay") and ikey:
+            from . import mediux_first, mediux_ranking
+            with db.get_db() as conn:
+                conn.execute(mediux_first._TABLE)
+                r = conn.execute("SELECT source FROM mediux_first_pieces WHERE group_id=? AND media_type=? "
+                                 "AND item_key=? AND season_index=-1", (group_id, media_type, ikey)).fetchone()
+            src = r[0] if r else None
+            if src == "template":
+                preset = (plan.get("design_preset") or {}).get("preset_name") or "the library's auto-generate preset"
+                return {"kind": "mediux_fallback",
+                        "text": f"None of your ranked MediUX creators has this yet, so {preset} was sent. "
+                                f"It switches to a ranked creator's poster when one posts."}
+            if src == "mediux":
+                f = _follow_row(group_id, media_type, ikey)
+                creator = (f or {}).get("creator") or ""
+                rank = mediux_ranking.rank_of(creator)
+                if creator and 0 < rank < mediux_ranking.UNRANKED:
+                    return {"kind": "creator_wait",
+                            "text": f"Using {creator}'s poster (your #{rank + 1} creator). "
+                                    f"It moves to a better-ranked creator when one posts."}
+    except Exception as e:
+        logger.debug("[PLAN] Status lookup failed: %s", e)
+    return None
 
 
 # --- Paused by a hand send (v1.9.38) --------------------------------------------------

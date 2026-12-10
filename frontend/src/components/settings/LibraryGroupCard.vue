@@ -151,14 +151,16 @@
     <!-- Poster mode rules: a Plex label or a Radarr/Sonarr tag gives a title
          Overlay only / Leave alone. Shown when the group has a source for one. -->
     <PosterModeRules
-      v-if="plexMember || group.arrInstanceId || (group.posterModeRules || []).length"
       :group-id="group.id"
       :rules="group.posterModeRules || []"
       :available-labels="availableLabels"
       :has-plex="!!plexMember"
       :arr-label="arrLabel"
       :arr-instance-id="arrLinkedId"
+      :default-mode="group.posterModeDefault || null"
+      :can-rule="!!(plexMember || group.arrInstanceId)"
       @update:rules="onRulesChange"
+      @update:default-mode="onDefaultModeChange"
     />
 
     <!-- Plex labels removed when a poster is sent to this group's Plex library
@@ -248,6 +250,7 @@ import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/si
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
+import { MODE_LABELS } from '@/services/posterModes'
 
 interface GroupStatus {
   mirror: {
@@ -364,6 +367,7 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
     const n = new Set([...(props.removeLabels || []), ...(props.kometaCompatibility ? [KOMETA_LABEL] : [])]).size
     if (n) parts.push({ text: `Removes ${n} Plex label${n === 1 ? '' : 's'}` })
   }
+  if (props.group.posterModeDefault) parts.push({ text: `Every title: ${MODE_LABELS[props.group.posterModeDefault]}` })
   const rules = (props.group.posterModeRules || []).length
   if (rules) parts.push({ text: `${rules} poster mode rule${rules === 1 ? '' : 's'}` })
   return parts
@@ -621,6 +625,9 @@ function onArrChange(value: string) {
 // Poster mode rules are staged like the other group fields; the page-wide Save sends them.
 function onRulesChange(rules: PosterModeRule[]) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeRules: rules } : g)
+}
+function onDefaultModeChange(mode: PosterModeRule['mode'] | null) {
+  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeDefault: mode } : g)
 }
 const mergeUnsaved = computed(() => {
   if (!props.initialGroup) return false

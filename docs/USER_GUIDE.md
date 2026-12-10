@@ -327,7 +327,13 @@ Either:
 
 ### Poster plans
 
-Every title has a **poster plan**: three choices that say what Simposter does with its poster. In the editor it's the **Poster plan** card under the current poster; in Batch Edit, **Set poster plan...**; for a whole library, the poster plan rules in Settings → Libraries (a Plex label or a Radarr/Sonarr tag).
+Every title has a **poster plan**: three choices that say what Simposter does with its poster. In the editor it's the **Poster plan** card under the current poster; in Batch Edit, **Set poster plan...**; for a whole library, **Poster plan** in the group's Edit in Settings → Libraries: **Every title** sets the plan of the whole library, and **Rules** give titles with a Plex label or a Radarr/Sonarr tag another one.
+
+- **Every title** (library default): Simposter design unless you pick another. A rule that matches a title wins over it, and a plan set by hand in the editor or Batch Edit wins over both. New titles get it as soon as they arrive. Saving it applies it to every title in the library: with MediUX, their posters are sent (as when you set MediUX on many titles by hand). Setting it back to Simposter design returns the titles to Simposter design without a "lost its rule" note.
+- Example, shows always from MediUX: set the TV library's **Every title** to **MediUX** and its auto-generate preset to simposter-main (auto-generate on). Each show gets your best-ranked creator's poster among the up to 5 you rank in Settings → Sources; a show none of them has gets simposter-main, replaced when one of them posts. A show from your #3 creator moves to #1 or #2 when they post it.
+- Example, movies from your design with fallbacks: keep **Every title** on Simposter design, set simposter-main's **If no poster** and **If no logo** to another template (for example stock-poster), turn on **Retry until the preset can be met** (Automation) and put MediUX first in API Source Priority. A movie with no textless poster or logo gets stock-poster on your best-ranked creator's MediUX poster; it moves to a better creator's poster when one posts, and to simposter-main when a textless poster and logo exist.
+- **What's happening now**: when a fallback is in use the card says so, for example "simposter-main can't be made yet (no poster the preset accepts), so its fallback was sent", or "None of your ranked MediUX creators has this yet, so simposter-main was sent", or "Using bob's poster (your #2 creator)".
+
 
 - **Poster from**:
   - **Simposter design**: Simposter makes it with a template and preset (the default).

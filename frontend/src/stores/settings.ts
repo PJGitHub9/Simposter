@@ -85,6 +85,7 @@ export type LibraryGroup = {
   autoGenerateTemplateId?: string | null
   labelsToRemove?: string[]
   posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles Overlay only / Leave alone
+  posterModeDefault?: PosterModeRule['mode'] | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
   arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server

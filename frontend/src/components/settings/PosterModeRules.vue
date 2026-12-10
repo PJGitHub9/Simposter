@@ -14,10 +14,15 @@ const props = defineProps<{
   arrLabel: string
   // The linked Radarr/Sonarr instance, if any (tag rules can match).
   arrInstanceId?: string | null
+  // v1.9.43: the plan of every title no rule matches; null = Simposter design.
+  defaultMode?: PosterModeRule['mode'] | null
+  // Labels or tags can match here (a Plex library or a linked Radarr/Sonarr).
+  canRule?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:rules', rules: PosterModeRule[]): void
+  (e: 'update:defaultMode', mode: PosterModeRule['mode'] | null): void
 }>()
 
 const labelListId = computed(() => `pm-labels-${props.groupId}`)
@@ -69,9 +74,32 @@ function inactiveNote(rule: PosterModeRule): string {
 
 <template>
   <div class="mode-rules">
-    <span class="rules-title">Poster plan rules</span>
+    <span class="rules-title">Poster plan</span>
+    <label class="rule-row">
+      <span class="rules-help default-label">Every title</span>
+      <select
+        :value="defaultMode || ''"
+        class="rule-select"
+        aria-label="Poster plan for every title"
+        @change="emit('update:defaultMode', (($event.target as HTMLSelectElement).value || null) as PosterModeRule['mode'] | null)"
+      >
+        <option value="">Simposter design</option>
+        <option value="mediux">MediUX</option>
+        <option value="mediux_overlay">MediUX + overlays</option>
+        <option value="leave_alone">Keep server poster</option>
+        <option value="overlay_only">Server poster + overlays</option>
+      </select>
+    </label>
     <span class="rules-help">
-      A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead of Simposter design.
+      <template v-if="defaultMode === 'mediux' || defaultMode === 'mediux_overlay'">
+        Each title gets the poster of your best-ranked MediUX creator (Settings, Sources) that has it. If none of them does, the auto-generate preset above is used (auto-generate must be on) until one posts.
+      </template>
+      Rules below and plans set by hand in the editor or Batch Edit win over this. Saving it applies it to every title in the library, so with MediUX their posters are sent.
+    </span>
+    <template v-if="canRule !== false || rules.length">
+    <span class="rules-title">Rules</span>
+    <span class="rules-help">
+      A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
       "Keep server poster" wins over the others; a plan set by hand in the editor or Batch Edit wins over every rule.
       "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the preset last used on it, else this group's auto-generate preset.
     </span>
@@ -113,6 +141,7 @@ function inactiveNote(rule: PosterModeRule): string {
       <option v-for="t in knownTags" :key="t" :value="t" />
     </datalist>
     <button type="button" class="rule-add" @click="add">+ Add rule</button>
+    </template>
   </div>
 </template>
 
@@ -136,6 +165,10 @@ function inactiveNote(rule: PosterModeRule): string {
   font-size: var(--fs-caption);
   color: var(--text-muted);
   line-height: 1.3;
+}
+
+.default-label {
+  min-width: 80px;
 }
 
 .rule-row {

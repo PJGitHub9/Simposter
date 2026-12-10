@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.43',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Poster plan for every title in a library (Settings, Libraries, Edit): for example MediUX for all your shows, with the auto-generate preset when none of your ranked creators has one. Rules and plans set by hand still win.',
+          'The Poster plan card says when a fallback is in use and what it is waiting for: a textless poster, a logo, or a better-ranked MediUX creator.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.42',
     date: '2026-12-10',
     sections: [

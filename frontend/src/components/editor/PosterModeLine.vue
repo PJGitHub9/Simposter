@@ -93,6 +93,8 @@ type Plan = {
   on_change_default?: string
   on_change_custom?: boolean
   paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
+  // A fallback in use, or a wait for something better (v1.9.43).
+  now?: { kind: string; text: string } | null
 }
 const plan = ref<Plan | null>(null)
 const ON_CHANGE_TEXT: Record<string, string> = {
@@ -311,6 +313,8 @@ watch(() => props.movie.key, () => {
           title="Keep your poster and stop following the set" @click="pauseAction('keep-mine')">Keep mine</button>
       </div>
     </div>
+
+    <p v-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
 
     <div class="pp-actions">
       <button v-if="reason === 'manual' && plan?.origin !== 'following'" type="button" class="pp-link" :disabled="saving" title="Clear the choice made here; the library's rules (or Simposter design) apply"

@@ -61,6 +61,32 @@ def _eff(row) -> Tuple[str, str]:
 
 _WHERE = "group_id=? AND media_type=? AND id_type=? AND item_id=?"
 
+# v1.9.43: a library's default poster plan (LibraryGroup.posterModeDefault)
+# for the titles no label/tag rule matches. Stored per title as a rule mode
+# with this reason, so everything that reads rule modes (MediUX first's title
+# list, the grid, the editor) sees it; it never wins over a real rule.
+DEFAULT_REASON = "library default"
+
+
+def default_for(group_id: str) -> Optional[str]:
+    """The group's default poster plan mode, or None (Simposter design)."""
+    if str(group_id).startswith("lib:"):
+        return None
+    g = _find_group(group_id)
+    m = (g or {}).get("posterModeDefault")
+    return m if m in _RULE_RANK else None
+
+
+def _eff_d(row, group_id: str) -> Tuple[str, str]:
+    """_eff(), with the library default for a title nothing else decides (a
+    title not evaluated yet, such as a new webhook item)."""
+    mode, reason = _eff(row)
+    if mode == "full" and not reason:
+        d = default_for(group_id)
+        if d:
+            return d, DEFAULT_REASON
+    return mode, reason
+
 
 def _row(conn, group_id, media_type, key):
     return conn.execute(f"SELECT * FROM poster_modes WHERE {_WHERE}",
@@ -72,7 +98,7 @@ def effective(group_id: str, media_type: str, tmdb_id=None, tvdb_id=None) -> Tup
     if not key:
         return ("full", "")
     with db.get_db() as conn:
-        return _eff(_row(conn, group_id, media_type, key))
+        return _eff_d(_row(conn, group_id, media_type, key), group_id)
 
 
 def _resolve(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
@@ -108,7 +134,7 @@ def effective_for_item(server_id: str, rating_key: str, library_id: Optional[str
             return ("full", "")
         group_id, media_type, key = res
         with db.get_db() as conn:
-            return _eff(_row(conn, group_id, media_type, key))
+            return _eff_d(_row(conn, group_id, media_type, key), group_id)
     except Exception as e:
         logger.warning("[MODE] lookup failed for %s, treating it as Full: %s", rating_key, e)
         return ("full", "")
@@ -435,6 +461,7 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
     applied), and the match count of a tag rule is None (unknown).
     apply False: only count the matches (Settings shows them), change nothing."""
     media_types, members, rules = _group_shape(group_id)
+    default = default_for(group_id)
     matched = changed = 0
     per_rule: List[Optional[int]] = [0] * len(rules)
     tags: Optional[Dict[Tuple[str, str], List[str]]] = None
@@ -456,7 +483,7 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
         matches: Dict[Tuple[str, str], Tuple[str, str]] = {}
         tag_modes: Dict[Tuple[str, str], Tuple[str, str]] = {}
         rule_keys: List[set] = [set() for _ in rules]
-        if rules:
+        if rules or default:
             for row in _cached_rows(members, mt):
                 key = item_key(mt, row["tmdb_id"], row["tvdb_id"] if mt == "tv" else None)
                 if not key:
@@ -474,9 +501,11 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
                     tag_modes[key] = tag
                 best = _combine((lab_rule["mode"], _rule_reason(lab_rule)) if lab_rule else None, tag)
                 if best is None:
-                    continue
+                    if not default:
+                        continue
+                    best = (default, DEFAULT_REASON)
                 prev = matches.get(key)
-                if prev is None or _RULE_RANK[best[0]] > _RULE_RANK[prev[0]]:
+                if prev is None or _rank(best) > _rank(prev):
                     matches[key] = best
         if outage:
             # A tag-ruled title that isn't in the cache right now keeps its mode too.
@@ -492,8 +521,14 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
             continue
         changed += len(set_rule_modes(group_id, mt, matches, None if outage else tag_modes))
     if changed:
-        logger.info("[MODE] %s: %d title(s) matched poster mode rules, %d changed", group_id, matched, changed)
+        logger.info("[MODE] %s: %d title(s) matched poster mode rules%s, %d changed", group_id, matched,
+                    f" or the library default ({_MODE_NAMES.get(default, default)})" if default else "", changed)
     return {"matched": matched, "changed": changed, "per_rule": per_rule}
+
+
+def _rank(result: Tuple[str, str]) -> int:
+    """A rule result's strength: the library default is below every rule."""
+    return 0 if result[1] == DEFAULT_REASON else _RULE_RANK.get(result[0], 0)
 
 
 def _cached_labels(group_id: str, media_type: str, key: Tuple[str, str]) -> List[str]:
@@ -538,7 +573,7 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
         use_tags = fresh_tags and tag_rules
         if not (use_labels or use_tags):
             with db.get_db() as conn:
-                return _eff(_row(conn, group_id, media_type, key))
+                return _eff_d(_row(conn, group_id, media_type, key), group_id)
         if not use_labels:
             labels = _cached_labels(group_id, media_type, key)
         item_tags: Optional[List[str]] = None
@@ -554,7 +589,7 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
         lab = (lab_rule["mode"], _rule_reason(lab_rule)) if lab_rule else None
         with db.get_db() as conn:
             row = _row(conn, group_id, media_type, key)
-            before = _eff(row)[0]
+            before = _eff_d(row, group_id)[0]
             if not tag_rules:
                 tag_val, tag_write = None, (None, None)
             elif item_tags is not None:
@@ -563,9 +598,11 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
             else:
                 tag_val, tag_write = _stored_tag(row), _KEEP
             best = _combine(lab, tag_val)
+            if best is None and default_for(group_id):
+                best = (default_for(group_id), DEFAULT_REASON)
             _apply_rule(conn, group_id, media_type, key, row,
                         best[0] if best else None, best[1] if best else None, tag_write)
-            result = _eff(_row(conn, group_id, media_type, key))
+            result = _eff_d(_row(conn, group_id, media_type, key), group_id)
         if result[0] != before:
             on_mode_change(group_id, media_type, key[0], key[1], result[0])
         return result
@@ -643,15 +680,22 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
 def annotate(items: List[Dict[str, Any]], server_id: str, library_id: Optional[str], media_type: str) -> List[Dict[str, Any]]:
     """Add poster_mode/poster_mode_reason to list items with one lookup per request."""
     modes: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    default = None
     if library_id:
         try:
-            modes = modes_for_group(group_id_for(server_id or "plex-1", str(library_id), media_type), media_type)
+            gid = group_id_for(server_id or "plex-1", str(library_id), media_type)
+            modes = modes_for_group(gid, media_type)
+            default = default_for(gid)
         except Exception as e:
             logger.debug("[MODE] Couldn't load poster modes for %s: %s", library_id, e)
+    if default:
+        default_m = {"mode": default, "reason": DEFAULT_REASON, "warning": ""}
     follows = _poster_follows(server_id, library_id, media_type)
     for it in items:
         key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
         m = modes.get(key) if key else None
+        if default and (m is None or (m["mode"] == "full" and not m["reason"])):
+            m = default_m
         it["poster_mode"] = m["mode"] if m else "full"
         it["poster_mode_reason"] = m["reason"] if m else ""
         it["poster_mode_warning"] = m["warning"] if m else ""
@@ -693,7 +737,7 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
             if not key:
                 continue
             row = _row(conn, group_id, media_type, key)
-            before = _eff(row)[0]
+            before = _eff_d(row, group_id)[0]
             args = (group_id, media_type, key[0], key[1])
             if row is None:
                 if mode is None:
@@ -711,7 +755,7 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
                     conn.execute(f"UPDATE poster_modes SET manual_mode=?, lost_mode=NULL, lost_reason=NULL, "
                                  f"lost_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}", (mode,) + args)
             count += 1
-            after = _eff(_row(conn, group_id, media_type, key))[0]
+            after = _eff_d(_row(conn, group_id, media_type, key), group_id)[0]
             if after != before:
                 changes.append((key[0], key[1], after))
     for id_type, item_id, new_mode in changes:
@@ -751,6 +795,13 @@ def _apply_rule(conn, group_id: str, media_type: str, key: Tuple[str, str], row,
     if row["manual_mode"]:
         conn.execute(f"UPDATE poster_modes SET rule_mode=NULL, rule_reason=NULL, tag_mode=NULL, tag_reason=NULL, "
                      f"updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}", args)
+    elif row["rule_mode"] and row["rule_reason"] == DEFAULT_REASON:
+        # The library default was changed back to Simposter design: no "lost its rule" heads-up.
+        if row["lost_mode"]:
+            conn.execute(f"UPDATE poster_modes SET rule_mode=NULL, rule_reason=NULL, tag_mode=NULL, tag_reason=NULL "
+                         f"WHERE {_WHERE}", args)
+        else:
+            conn.execute(f"DELETE FROM poster_modes WHERE {_WHERE}", args)
     elif row["rule_mode"]:
         conn.execute(f"UPDATE poster_modes SET rule_mode=NULL, rule_reason=NULL, tag_mode=NULL, tag_reason=NULL, "
                      f"lost_mode=?, lost_reason=?, lost_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP "

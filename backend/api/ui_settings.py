@@ -595,6 +595,22 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             if isinstance(g, dict) and g.get("id") not in sent_rules and g.get("id") in stored_rules:
                 g["posterModeRules"] = stored_rules[g.get("id")] or []
 
+        # The library default poster plan (v1.9.43): kept when not sent, like the rules.
+        sent_default = set()
+        if "libraryGroups" in payload.model_fields_set:
+            for pg in payload.libraryGroups or []:
+                if "posterModeDefault" in pg.model_fields_set:
+                    sent_default.add(pg.id)
+        stored_default = {g.get("id"): g.get("posterModeDefault") for g in (current.get("libraryGroups") or [])
+                          if isinstance(g, dict)}
+        for g in merged.get("libraryGroups") or []:
+            if not isinstance(g, dict):
+                continue
+            if g.get("id") not in sent_default and g.get("id") in stored_default:
+                g["posterModeDefault"] = stored_default[g.get("id")]
+            if g.get("posterModeDefault") not in (None, "overlay_only", "leave_alone", "mediux", "mediux_overlay"):
+                g["posterModeDefault"] = None
+
         # A group's Radarr/Sonarr link: kept when the group's payload doesn't
         # carry the field, and cleared when the instance no longer exists.
         sent_arr = set()

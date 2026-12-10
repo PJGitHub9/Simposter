@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.43 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.43 section).
+
+### Changes
+- **Library default poster plan**: Settings → Libraries, a group's Edit, **Poster plan → Every title** (`LibraryGroup.posterModeDefault`: Simposter design, MediUX, MediUX + overlays, Keep server poster, Server poster + overlays). Every title no label/tag rule matches gets it; rules and hand-set plans win. Stored per title as a rule mode with the reason "library default" on each scan and on Save, and read straight from the setting for a title not scanned yet (a new webhook item). Changing it back to Simposter design drops it without the "lost its rule" heads-up. Libraries without it behave as before. A Settings save that doesn't send the field keeps it.
+- **Poster plan card says what is happening now**: a Simposter design whose preset can't be met yet (its fallback was sent, the title is in the retry queue), the MediUX creator that poster came from and a wait for a better-ranked creator; for MediUX, that the auto-generate preset was sent because none of your ranked creators has it, or that the poster is from a creator below your #1 (`now` in `GET /api/poster-plan`).
+
 ## v1.9.42 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.42 section).

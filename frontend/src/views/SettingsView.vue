@@ -833,7 +833,7 @@ const saveSettings = async () => {
 
   // Poster mode rules that changed since the last save (compared with the last-saved
   // groups); re-applied to the library cache right after the save succeeds.
-  const rulesOf = (g: any) => JSON.stringify([g?.posterModeRules || [], g?.arrInstanceId || null])
+  const rulesOf = (g: any) => JSON.stringify([g?.posterModeRules || [], g?.arrInstanceId || null, g?.posterModeDefault || null])
   const savedGroupById = new Map<string, any>((initialLibraryGroups.value || []).map((g: any) => [String(g.id), g]))
   const groupsWithChangedRules = settings.libraryGroups.value
     .filter(g => rulesOf(g) !== rulesOf(savedGroupById.get(String(g.id))))

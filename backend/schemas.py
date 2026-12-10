@@ -442,6 +442,9 @@ class LibraryGroup(BaseModel):
     # Poster mode rules (plex_label -> overlay_only/leave_alone). Applied after
     # every scan by poster_mode.evaluate_group(); manual modes win over them.
     posterModeRules: List[PosterModeRule] = Field(default_factory=list)
+    # v1.9.43: the poster plan of every title no rule matches (None = Simposter
+    # design): overlay_only | leave_alone | mediux | mediux_overlay.
+    posterModeDefault: Optional[str] = None
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None
