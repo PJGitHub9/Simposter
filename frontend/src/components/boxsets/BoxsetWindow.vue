@@ -6,7 +6,7 @@ import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type 
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import type { FollowPiece } from '@/services/mediuxFollow'
 import {
-  applyBoxset, batchStatus, getBoxset, sendCollectionPosters, stopBoxset,
+  applyBoxset, setBoxsetFollow, batchStatus, getBoxset, sendCollectionPosters, stopBoxset,
   type BoxsetDetail, type CollectionPosterResult, type BoxsetItem, type LibraryRef,
 } from '@/services/boxsets'
 
@@ -97,6 +97,7 @@ async function load(refresh = false) {
   error.value = ''
   try {
     detail.value = await getBoxset(props.boxsetId, props.library, refresh)
+    followBoxset.value = detail.value.applied ? !!detail.value.applied.follow_new : true
     if (detail.value.applied?.pieces.length) {
       pieces.value = new Set(detail.value.applied.pieces)
       withOverlays.value = detail.value.applied.with_overlays
@@ -143,12 +144,30 @@ async function poll() {
   } catch { /* try again next tick */ }
 }
 
+// Follow boxset (v1.9.41): its titles that reach the library later get the
+// same pieces and overlays. On for a new apply; on an applied boxset the box
+// switches it straight away.
+const followBoxset = ref(true)
+async function toggleFollow() {
+  if (!detail.value?.applied) return
+  const on = followBoxset.value
+  try {
+    await setBoxsetFollow(props.boxsetId, props.library, on)
+    say(on ? `Following the boxset: its ${kindWord.value}s added to your library later get it too.`
+      : `${kindWord.value === 'show' ? 'Shows' : 'Movies'} added later won't get the boxset. Titles already applied keep following their sets.`)
+    if (detail.value.applied) detail.value.applied.follow_new = on
+  } catch (e) {
+    followBoxset.value = !on
+    say(`Couldn't change it: ${(e as Error).message}`, true)
+  }
+}
+
 async function apply() {
   if (running.value || !pieces.value.size) return
   say('')
   try {
     const r = await applyBoxset(props.boxsetId, props.library, PIECES.value.filter(p => pieces.value.has(p)), withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value, chosenOverlay.value,
-      withCollections.value && collectionsOnServer.value.length > 0)
+      withCollections.value && collectionsOnServer.value.length > 0, followBoxset.value)
     running.value = true
     total.value = r.total
     done.value = 0
@@ -288,6 +307,10 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
             <label v-if="collectionsOnServer.length" class="bw-check">
               <input v-model="withCollections" type="checkbox" :disabled="running" />
               Also send the collection poster{{ collectionsOnServer.length === 1 ? '' : 's' }} ({{ collectionsOnServer.map(c => c.title).join(', ') }})
+            </label>
+            <label class="bw-check" :title="`Titles of this boxset that are not in your library yet get the same pieces${withOverlays ? ' and overlays' : ''} when they arrive, and follow their set`">
+              <input v-model="followBoxset" type="checkbox" :disabled="running" @change="toggleFollow" />
+              Follow boxset: also apply to its {{ kindWord }}s added to your library later<template v-if="detail.summary.missing"> ({{ detail.summary.missing }} not in it yet)</template>
             </label>
             <p v-if="message" class="bw-note" :class="{ 'bw-warn': messageIsError }" role="status">{{ message }}</p>
             <p v-else class="bw-note bw-hint">Each title follows the boxset and updates when the creator changes it. Editing a piece by hand stops that piece following.</p>

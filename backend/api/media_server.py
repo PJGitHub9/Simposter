@@ -726,6 +726,8 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
                 title_cards.after_scan()
             from .. import mediux_first
             mediux_first.after_scan()
+            from .. import mediux_boxset
+            mediux_boxset.queue_apply_new()
             scan_progress.finish_scan("done")
         except Exception as e:
             scan_progress.finish_scan("error", str(e))
@@ -882,6 +884,8 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
     if scanned:
         from .. import mediux_first
         mediux_first.after_scan()
+        from .. import mediux_boxset
+        mediux_boxset.queue_apply_new()
     return {"scanned": scanned, "errors": errors}
 
 

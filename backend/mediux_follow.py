@@ -728,6 +728,12 @@ def run_check(full: bool = False) -> Dict[str, Any]:
             mediux_first.check_all()
         except Exception as e:
             logger.warning("[MEDIUX_FIRST] Daily check failed: %s", e)
+        try:
+            from . import mediux_boxset
+            if mediux_boxset.any_followed():
+                mediux_boxset.apply_new(refresh=True)  # sets the creator added, titles added since
+        except Exception as e:
+            logger.warning("[MEDIUX_BOXSET] Daily boxset check failed: %s", e)
     return result
 
 

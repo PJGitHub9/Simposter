@@ -36,6 +36,8 @@ export interface AppliedBoxset {
   applied_at: string
   overlay_template_id?: string | null
   overlay_preset_id?: string | null
+  /** v1.9.41: titles of the boxset added to the library later get it too. */
+  follow_new?: boolean
 }
 
 export interface BoxsetCollection {
@@ -92,14 +94,22 @@ export const getBoxset = (id: string, lib: LibraryRef, refresh = false) =>
   send<BoxsetDetail>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}?${q(lib)}${refresh ? '&refresh=1' : ''}`)
 
 export const applyBoxset = (id: string, lib: LibraryRef, pieces: (FollowPiece | 'title_card')[], withOverlays: boolean,
-  overlayPreset?: { template_id: string; preset_id: string } | null, collectionPosters = false) =>
+  overlayPreset?: { template_id: string; preset_id: string } | null, collectionPosters = false, followBoxset = false) =>
   send<{ started: boolean; total: number }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/apply`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...lib, pieces, with_overlays: withOverlays,
       ...(withOverlays && overlayPreset ? { overlay_template_id: overlayPreset.template_id, overlay_preset_id: overlayPreset.preset_id } : {}),
       ...(collectionPosters ? { collection_posters: true } : {}),
+      ...(followBoxset ? { follow_boxset: true } : {}),
     }),
+  })
+
+/** Follow boxset on or off for an applied boxset (v1.9.41). */
+export const setBoxsetFollow = (id: string, lib: LibraryRef, enabled: boolean) =>
+  send<{ follow_new: boolean }>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/follow`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...lib, enabled }),
   })
 
 export const sendCollectionPosters = (id: string, lib: LibraryRef) =>

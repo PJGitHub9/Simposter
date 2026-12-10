@@ -501,6 +501,8 @@ class BoxsetApplyRequest(BaseModel):
     overlay_template_id: Optional[str] = None
     overlay_preset_id: Optional[str] = None
     collection_posters: bool = False
+    # v1.9.41: also apply to the boxset's titles that reach the library later
+    follow_boxset: bool = False
 
 
 @router.post("/mediux-boxsets/{boxset_id}/apply")
@@ -530,12 +532,40 @@ def api_boxset_apply(boxset_id: str, req: BoxsetApplyRequest):
         if out["applied"]:
             mediux_boxset.remember(gid, req.media_type, b, req.pieces, req.with_overlays,
                                    req.overlay_template_id if req.with_overlays else None,
-                                   req.overlay_preset_id if req.with_overlays else None)
+                                   req.overlay_preset_id if req.with_overlays else None,
+                                   follow_new=req.follow_boxset, server_id=req.server_id,
+                                   library_id=str(req.library_id),
+                                   seen_tmdb_ids=[i["tmdb_id"] for i in st["items"] if i["in_library"]])
+            if req.follow_boxset:
+                mf.schedule_check()
         if req.collection_posters:
             _batch_state["summary"] = {**(_batch_state.get("summary") or {}),
                                        "collections": mediux_boxset.send_collection_posters(
                                            req.server_id, req.library_id, req.media_type, b)}
     return _start_batch(batch, on_done=done, label=f"Boxset: {b.get('title') or boxset_id}")
+
+
+class BoxsetFollowRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    enabled: bool
+
+
+@router.post("/mediux-boxsets/{boxset_id}/follow")
+def api_boxset_follow(boxset_id: str, req: BoxsetFollowRequest):
+    """Follow boxset on or off for an applied boxset: its titles that reach
+    the library later get it too. Turning it on doesn't touch titles already
+    in the library."""
+    from .. import mediux_boxset
+    if req.media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    b = _boxset_or_error(boxset_id)
+    gid, _m = custom_posters.group_members(req.server_id, str(req.library_id), req.media_type)
+    if not mediux_boxset.set_follow_new(gid, req.media_type, b, req.enabled, req.server_id, str(req.library_id)):
+        raise HTTPException(400, "Apply this boxset first")
+    mf.schedule_check()
+    return {"follow_new": req.enabled}
 
 
 class BoxsetLibraryRequest(BaseModel):

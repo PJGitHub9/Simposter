@@ -961,6 +961,17 @@ def send_mediux_follow_notification(updated: List[str], gone: List[str], errors:
     _send_summary("mediux_follow", title, description, fields, bool(errors))
 
 
+def send_mediux_boxset_notification(applied: List[str]) -> None:
+    """Titles a followed boxset was applied to on its own when they reached
+    the library (backend/mediux_boxset.apply_new). Uses the "MediUX following"
+    toggles."""
+    if not applied:
+        return
+    _send_summary("mediux_follow", "\U0001F4E6 MediUX boxset",
+                  f"{len(applied)} new title(s) got their boxset's artwork",
+                  [("Applied", applied)], False)
+
+
 def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
     """One summary per scan of posters changed outside Simposter (poster_drift.py).
     Only sent when the drift action is "notify" or "resend"; uses the normal

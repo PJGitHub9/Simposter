@@ -47,6 +47,17 @@ _CREATE_SETS = (
     " boxset_id TEXT NOT NULL, set_id TEXT NOT NULL, PRIMARY KEY (boxset_id, set_id))"
 )
 
+# Followed boxsets: each member title (so an automatic render can tell at once
+# that a boxset will send its poster) and whether it was handled already
+# (`seen`: applied, or in the library when the boxset was followed, or the set
+# had nothing to send). Only titles never seen are applied on their own.
+_CREATE_MEMBERS = (
+    "CREATE TABLE IF NOT EXISTS mediux_boxset_members ("
+    " group_id TEXT NOT NULL, media_type TEXT NOT NULL, boxset_id TEXT NOT NULL,"
+    " tmdb_id INTEGER NOT NULL, set_id TEXT, title TEXT, seen INTEGER NOT NULL DEFAULT 0,"
+    " PRIMARY KEY (group_id, media_type, boxset_id, tmdb_id))"
+)
+
 _CACHE_SECONDS = 3600
 _cache: Dict[str, Any] = {}
 _cache_lock = threading.Lock()
@@ -89,6 +100,13 @@ def init_table(cursor) -> None:
     cols = {r[1] for r in cursor.execute("PRAGMA table_info(mediux_boxsets)").fetchall()}
     if "overlay_preset" not in cols:
         cursor.execute("ALTER TABLE mediux_boxsets ADD COLUMN overlay_preset TEXT")
+    # v1.9.41: Follow boxset. follow_new: titles of the boxset that reach this
+    # library later get it too; server_id/library_id: the library it was
+    # applied from (the apply needs one of the group's libraries).
+    for col, typ in (("follow_new", "INTEGER DEFAULT 0"), ("server_id", "TEXT"), ("library_id", "TEXT")):
+        if col not in cols:
+            cursor.execute(f"ALTER TABLE mediux_boxsets ADD COLUMN {col} {typ}")
+    cursor.execute(_CREATE_MEMBERS)
     cursor.execute(_CREATE_SETS)
     cursor.execute(_CREATE_SET_GROUPS)
     cursor.execute(_CREATE_TITLE_BOXSETS)
@@ -315,26 +333,192 @@ def status_for(server_id: str, library_id: str, media_type: str, boxset: Dict[st
 
 def remember(group_id: str, media_type: str, boxset: Dict[str, Any], pieces: List[str],
              with_overlays: bool, overlay_template_id: Optional[str] = None,
-             overlay_preset_id: Optional[str] = None) -> None:
+             overlay_preset_id: Optional[str] = None, follow_new: bool = False,
+             server_id: Optional[str] = None, library_id: Optional[str] = None,
+             seen_tmdb_ids: Optional[List[int]] = None) -> None:
+    """Remember an applied boxset. With `follow_new`, its titles that reach
+    the library later get it too (apply_new); `seen_tmdb_ids` are the titles
+    handled now, which apply_new leaves alone."""
     from datetime import datetime, timezone
     ensure_tables()
     with _conn() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO mediux_boxsets (group_id, media_type, boxset_id, title, creator, pieces,"
-            " with_overlays, applied_at, overlay_preset) VALUES (?,?,?,?,?,?,?,?,?)",
+            " with_overlays, applied_at, overlay_preset, follow_new, server_id, library_id)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (group_id, media_type, str(boxset["id"]), boxset.get("title") or "", boxset.get("creator") or "",
              ",".join(pieces), 1 if with_overlays else 0, datetime.now(timezone.utc).isoformat(),
-             f"{overlay_template_id}:{overlay_preset_id}" if overlay_template_id and overlay_preset_id else None))
+             f"{overlay_template_id}:{overlay_preset_id}" if overlay_template_id and overlay_preset_id else None,
+             1 if follow_new else 0, server_id, str(library_id) if library_id is not None else None))
         for sid in boxset.get("set_ids") or []:
             conn.execute("INSERT OR IGNORE INTO mediux_boxset_sets (boxset_id, set_id) VALUES (?,?)",
                          (str(boxset["id"]), str(sid)))
         conn.commit()
+    if follow_new:
+        _save_members(group_id, media_type, boxset, seen_tmdb_ids or [])
+
+
+def _save_members(group_id: str, media_type: str, boxset: Dict[str, Any], seen: List[int]) -> None:
+    """Record the boxset's titles of this kind (new ones unseen) and mark `seen`."""
+    bid = str(boxset["id"])
+    with _conn() as conn:
+        for it in boxset.get("items") or []:
+            if it.get("media_type") != media_type or not it.get("tmdb_id"):
+                continue
+            conn.execute("INSERT OR IGNORE INTO mediux_boxset_members (group_id, media_type, boxset_id, tmdb_id,"
+                         " set_id, title, seen) VALUES (?,?,?,?,?,?,0)",
+                         (group_id, media_type, bid, int(it["tmdb_id"]), str(it.get("set_id") or ""),
+                          it.get("title") or ""))
+            conn.execute("UPDATE mediux_boxset_members SET set_id=?, title=? WHERE group_id=? AND media_type=?"
+                         " AND boxset_id=? AND tmdb_id=?", (str(it.get("set_id") or ""), it.get("title") or "",
+                                                            group_id, media_type, bid, int(it["tmdb_id"])))
+        for t in seen:
+            conn.execute("UPDATE mediux_boxset_members SET seen=1 WHERE group_id=? AND media_type=? AND boxset_id=?"
+                         " AND tmdb_id=?", (group_id, media_type, bid, int(t)))
+        conn.commit()
+
+
+def set_follow_new(group_id: str, media_type: str, boxset: Dict[str, Any], on: bool,
+                   server_id: str, library_id: str) -> bool:
+    """Switch Follow boxset on or off for an applied boxset. Turning it on
+    marks the titles in the library now as handled: only titles added later
+    are applied. False when the boxset isn't applied in this group."""
+    ensure_tables()
+    with _conn() as conn:
+        n = conn.execute("UPDATE mediux_boxsets SET follow_new=?, server_id=COALESCE(server_id, ?),"
+                         " library_id=COALESCE(library_id, ?) WHERE group_id=? AND media_type=? AND boxset_id=?",
+                         (1 if on else 0, server_id, str(library_id), group_id, media_type,
+                          str(boxset["id"]))).rowcount
+        conn.commit()
+    if n and on:
+        here = [i["tmdb_id"] for i in status_for(server_id, library_id, media_type, boxset)["items"]
+                if i.get("in_library")]
+        _save_members(group_id, media_type, boxset, here)
+    return bool(n)
+
+
+def followed() -> List[Dict[str, Any]]:
+    """Applied boxsets with Follow boxset on."""
+    ensure_tables()
+    with _conn() as conn:
+        rows = conn.execute("SELECT * FROM mediux_boxsets WHERE follow_new=1").fetchall()
+    return [dict(r) for r in rows]
+
+
+def any_followed() -> bool:
+    try:
+        return bool(followed())
+    except Exception:
+        return False
+
+
+def claims(group_id: str, media_type: str, tmdb_id) -> Optional[str]:
+    """The title of a followed boxset that will send this title's poster (it's
+    a member, not handled yet), else None. Local only, for poster_mode.gate."""
+    try:
+        with _conn() as conn:
+            r = conn.execute(
+                "SELECT b.title FROM mediux_boxset_members m JOIN mediux_boxsets b ON b.group_id=m.group_id"
+                " AND b.media_type=m.media_type AND b.boxset_id=m.boxset_id WHERE m.group_id=? AND m.media_type=?"
+                " AND m.tmdb_id=? AND m.seen=0 AND b.follow_new=1 AND (',' || b.pieces || ',') LIKE '%,poster,%'",
+                (group_id, media_type, int(tmdb_id))).fetchone()
+        return (r[0] or "a followed boxset") if r else None
+    except Exception:
+        return None
+
+
+_apply_lock = threading.Lock()
+_apply_timer: Optional[threading.Timer] = None
+_apply_timer_lock = threading.Lock()
+
+
+def queue_apply_new(delay: float = 10.0, refresh: bool = False) -> None:
+    """apply_new in the background after `delay` (repeated calls merge)."""
+    global _apply_timer
+    if not any_followed():
+        return
+    with _apply_timer_lock:
+        if _apply_timer is not None:
+            _apply_timer.cancel()
+        _apply_timer = threading.Timer(delay, lambda: apply_new(refresh=refresh))
+        _apply_timer.daemon = True
+        _apply_timer.start()
+
+
+def apply_new(refresh: bool = False) -> Dict[str, Any]:
+    """For each followed boxset: its titles now in the library that were never
+    handled get the boxset's pieces (same overlays) and follow their set.
+    `refresh` re-reads the boxset from MediUX (sets the creator added).
+    A title whose apply failed (MediUX down) is tried again next time. Never raises."""
+    from . import mediux_follow as mf
+    out: Dict[str, Any] = {"applied": [], "errors": []}
+    if not _apply_lock.acquire(blocking=False):
+        return out
+    try:
+        for row in followed():
+            try:
+                _apply_new_one(row, refresh, out, mf)
+            except Exception as e:
+                logger.warning("[MEDIUX_BOXSET] Follow %s: %s", row.get("title") or row.get("boxset_id"), e)
+                out["errors"].append(str(e))
+    finally:
+        _apply_lock.release()
+    if out["applied"]:
+        try:
+            from .api.notifications import send_mediux_boxset_notification
+            send_mediux_boxset_notification(out["applied"])
+        except Exception as e:
+            logger.debug("[MEDIUX_BOXSET] Notification failed: %s", e)
+    return out
+
+
+def _apply_new_one(row: Dict[str, Any], refresh: bool, out: Dict[str, Any], mf) -> None:
+    gid, mt, bid = row["group_id"], row["media_type"], str(row["boxset_id"])
+    server_id, library_id = row.get("server_id"), row.get("library_id")
+    if not server_id or not library_id:
+        return
+    b = get_boxset(int(bid), force=refresh)
+    if not b:
+        return
+    with _conn() as conn:
+        seen = {int(r[0]) for r in conn.execute(
+            "SELECT tmdb_id FROM mediux_boxset_members WHERE group_id=? AND media_type=? AND boxset_id=? AND seen=1",
+            (gid, mt, bid)).fetchall()}
+    _save_members(gid, mt, b, [])
+    st = status_for(server_id, library_id, mt, b)
+    new = [i for i in st["items"] if i.get("in_library") and i["status"] == "not_applied"
+           and int(i["tmdb_id"]) not in seen]
+    # In the library already but following another set or changed by hand: leave them.
+    done = [int(i["tmdb_id"]) for i in st["items"] if i.get("in_library") and i["status"] != "not_applied"]
+    if new:
+        pieces = [p for p in (row.get("pieces") or "").split(",") if p]
+        preset = None
+        if row.get("with_overlays") and row.get("overlay_preset") and ":" in row["overlay_preset"]:
+            t, p = row["overlay_preset"].split(":", 1)
+            preset = {"template_id": t, "preset_id": p}
+        titles = [{"tmdb_id": i["tmdb_id"], "title": i["title"], "set_id": i["set_id"]} for i in new]
+        logger.info("[MEDIUX_BOXSET] %s: applying to %d new title(s): %s", row.get("title") or bid, len(titles),
+                    ", ".join(t["title"] for t in titles))
+        res = mf.apply_to_titles(server_id, library_id, mt, titles, pieces, "", bool(row.get("with_overlays")),
+                                 **({"overlay_preset": preset} if preset else {}))
+        for r in res["results"]:
+            if r.get("sent") or r.get("status") == "skipped":
+                done.append(int(r["tmdb_id"]))
+            if r.get("sent"):
+                out["applied"].append(f"{r['title']} ({row.get('title') or 'boxset'})")
+            elif r.get("status") == "error" or r.get("detail"):
+                out["errors"].append(f"{r['title']}: {r.get('detail')}")
+        mf.schedule_check()
+    if done:
+        _save_members(gid, mt, b, done)
 
 
 def forget(group_id: str, media_type: str, boxset_id: str) -> None:
     ensure_tables()
     with _conn() as conn:
         conn.execute("DELETE FROM mediux_boxsets WHERE group_id=? AND media_type=? AND boxset_id=?",
+                     (group_id, media_type, str(boxset_id)))
+        conn.execute("DELETE FROM mediux_boxset_members WHERE group_id=? AND media_type=? AND boxset_id=?",
                      (group_id, media_type, str(boxset_id)))
         conn.commit()
 
@@ -343,7 +527,8 @@ def applied(group_id: str, media_type: str) -> List[Dict[str, Any]]:
     ensure_tables()
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT boxset_id, title, creator, pieces, with_overlays, applied_at, overlay_preset FROM mediux_boxsets"
+            "SELECT boxset_id, title, creator, pieces, with_overlays, applied_at, overlay_preset, follow_new"
+            " FROM mediux_boxsets"
             " WHERE group_id=? AND media_type=? ORDER BY applied_at DESC", (group_id, media_type)).fetchall()
     out = []
     for r in rows:
@@ -351,7 +536,8 @@ def applied(group_id: str, media_type: str) -> List[Dict[str, Any]]:
         out.append({"id": r["boxset_id"], "title": r["title"], "creator": r["creator"],
                     "pieces": [p for p in (r["pieces"] or "").split(",") if p],
                     "with_overlays": bool(r["with_overlays"]), "applied_at": r["applied_at"],
-                    "overlay_template_id": tpl or None, "overlay_preset_id": pid or None})
+                    "overlay_template_id": tpl or None, "overlay_preset_id": pid or None,
+                    "follow_new": bool(r["follow_new"])})
     return out
 
 

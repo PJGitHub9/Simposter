@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.41 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/boxset-follow.md`.
+
+### Changes
+- **Follow boxset**: a new box in the boxset window's bar (on by default when applying). A followed boxset's titles that reach the library later get its pieces with the same overlay preset and follow their set. It runs after library scans and in the nightly MediUX check, which re-reads the boxset for sets the creator added. An automatic render (webhook, auto-generate, retry) of such a title is skipped, so it doesn't get a template poster first. Titles in the library at apply time and titles changed by hand or following another set are left alone; a failed apply is tried again. On an applied boxset the box switches it at once (`POST /api/mediux-boxsets/{id}/follow`); Stop following ends it. A notification lists what it applied (MediUX following switches).
+
 ## v1.9.40 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-politeness.md`.

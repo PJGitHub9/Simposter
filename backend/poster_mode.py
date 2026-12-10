@@ -153,9 +153,42 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     if not allow_followed and mode in ("full",) + MEDIUX_MODES:
         followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
     mode, reason = automatic_mode(mode, reason, followed)
+    if mode == "full" and not allow_followed:
+        # A followed boxset will send this new title's poster: don't render a
+        # template first (v1.9.41).
+        box = _boxset_claim(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        if box:
+            mode, reason = "leave_alone", f"the {box} boxset sends its poster"
     if mode != "full":
         logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     return mode
+
+
+def _boxset_claim(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                  tmdb_id=None, tvdb_id=None) -> Optional[str]:
+    """The followed boxset that will send this title's poster (and start it
+    now), else None. Never raises."""
+    try:
+        from . import mediux_boxset
+        if not mediux_boxset.any_followed():
+            return None
+        res = _resolve(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
+        if not res:
+            return None
+        group_id, media_type, (id_type, item_id) = res
+        tmdb = int(item_id) if id_type == "tmdb" else None
+        if tmdb is None:
+            from . import mediux_first
+            tmdb = mediux_first._tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
+        if not tmdb:
+            return None
+        box = mediux_boxset.claims(group_id, media_type, tmdb)
+        if box:
+            mediux_boxset.queue_apply_new(delay=5.0)
+        return box
+    except Exception as e:
+        logger.debug("[MODE] boxset check failed for %s: %s", rating_key, e)
+        return None
 
 
 def automatic_mode(mode: str, reason: str, followed: Optional[str]) -> Tuple[str, str]:
