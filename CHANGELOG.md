@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.45 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.45 section).
+
+### Changes
+- **If it changes on the server, three choices**: the card's list is now **Library setting**, **Put our poster back**, **Draw the overlays again** and **Leave it**, with a **Tell me when it happens** box under Leave it (stored as notify; unticked is list). A title saved earlier with Do nothing shows as Leave it and keeps doing nothing until changed. Nothing changes in what happens on the server.
+
 ## v1.9.44 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.44 section).

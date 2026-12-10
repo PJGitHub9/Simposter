@@ -196,6 +196,37 @@ async function setOnChange(value: string) {
   }
 }
 const onChangeValue = computed(() => (plan.value?.on_change_custom ? plan.value.on_change : ''))
+// Three choices (v1.9.45): put ours back, redraw the overlays, or leave it.
+// "Leave it" is stored as list (in History) or notify (Tell me), and an old
+// per-title "ignore" shows as Leave it too. Put back already tells you.
+const LEAVE = ['list', 'notify', 'ignore']
+const CHOICE_TEXT: Record<string, string> = {
+  put_back: 'Put our poster back',
+  redraw: 'Draw the overlays again',
+  leave: 'Leave it',
+}
+const choiceOf = (v: string) => (LEAVE.includes(v) ? 'leave' : v)
+const onChangeChoices = computed(() => {
+  const opts = plan.value?.on_change_options || []
+  const out = opts.filter(o => !LEAVE.includes(o))
+  if (opts.some(o => LEAVE.includes(o))) out.push('leave')
+  return out
+})
+const onChangeChoice = computed(() => (onChangeValue.value ? choiceOf(onChangeValue.value) : ''))
+const defaultChoiceText = computed(() => {
+  const d = plan.value?.on_change_default || ''
+  if (d === 'notify') return 'Leave it and tell me'
+  return CHOICE_TEXT[choiceOf(d)] || d
+})
+const tellMe = computed(() => onChangeValue.value === 'notify')
+function pickOnChange(choice: string) {
+  if (choice === 'leave') {
+    const opts = plan.value?.on_change_options || []
+    setOnChange(opts.includes('list') ? 'list' : 'ignore')
+  } else {
+    setOnChange(choice)
+  }
+}
 
 // Paused by a hand send (v1.9.38): Resume plan / Keep mine.
 const pauseBusy = ref(false)
@@ -341,11 +372,16 @@ watch(() => props.movie.key, () => {
 
     <label v-if="plan && (plan.on_change_options?.length || 0) > 1" class="pp-field">
       <span class="pp-label">If it changes on the server</span>
-      <select class="pp-select" :value="onChangeValue" :disabled="!groupLoaded || saving"
-        @change="setOnChange(($event.target as HTMLSelectElement).value)">
-        <option value="">Default: {{ ON_CHANGE_TEXT[plan.on_change_default || ''] || plan.on_change_default }}</option>
-        <option v-for="o in plan.on_change_options" :key="o" :value="o">{{ ON_CHANGE_TEXT[o] || o }}</option>
+      <select class="pp-select" :value="onChangeChoice" :disabled="!groupLoaded || saving"
+        @change="pickOnChange(($event.target as HTMLSelectElement).value)">
+        <option value="">Library setting: {{ defaultChoiceText }}</option>
+        <option v-for="o in onChangeChoices" :key="o" :value="o">{{ CHOICE_TEXT[o] || o }}</option>
       </select>
+    </label>
+    <label v-if="onChangeChoice === 'leave' && (plan?.on_change_options || []).includes('notify')" class="pp-check">
+      <input type="checkbox" :checked="tellMe" :disabled="!groupLoaded || saving"
+        @change="setOnChange(($event.target as HTMLInputElement).checked ? 'notify' : 'list')" />
+      <span>Tell me when it happens</span>
     </label>
     <p v-else-if="plan" class="pp-line">If it changes on the server: <strong>{{ ON_CHANGE_TEXT[plan.on_change] || plan.on_change }}</strong></p>
 
