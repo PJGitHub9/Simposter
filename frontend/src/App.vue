@@ -103,7 +103,8 @@ const tabs = computed<MenuItem[]>(() => {
       { key: 'template-manager', label: '\u{1F3A8} Template Manager' },
       { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
       { key: 'logs', label: '\u{1F4DD} Logs' },
-      { key: 'settings', label: '\u{2699}\uFE0F Settings' }
+      { key: 'settings', label: '\u{2699}\uFE0F Settings' },
+      { key: 'help', label: '\u{2753} Help' }
     ]
   }
 
@@ -169,7 +170,8 @@ const tabs = computed<MenuItem[]>(() => {
     ...(settings.posterApiEnabledSaved.value ? [{ key: 'poster-api', label: '\u{1F50C} Poster API' }] : []),
     { key: 'history', label: '\u{1F4CB} History' },
     { key: 'settings', label: '\u{2699}\uFE0F Settings' },
-    { key: 'logs', label: '\u{1F4DD} Logs' }
+    { key: 'logs', label: '\u{1F4DD} Logs' },
+    { key: 'help', label: '\u{2753} Help' }
   ]
 })
 

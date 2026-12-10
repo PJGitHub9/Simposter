@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.50 (2026-12-10)
+
+`simposter-v2` branch (cloud agent).
+
+### New
+- **Help page** (sidebar, under Logs; `/help`): opens the poster setup guide, the page tour and What's new again, links to the user guide, and has quick tips for each way to set up posters (a library plan, one title by hand, following a MediUX set, label/tag rules, Batch Edit, the Mode filter) plus the retry queue, changes made outside Simposter and overlays. **Report a bug** opens GitHub's bug form with the version filled in; **Request a feature**, **See open issues** and **Copy version details** sit next to it.
+
 ## v1.9.49 (2026-12-10)
 
 `simposter-v2` branch (cloud agent).

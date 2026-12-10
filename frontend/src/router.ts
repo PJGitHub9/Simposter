@@ -3,6 +3,7 @@ import MoviesView from './views/MoviesView.vue'
 import TvShowsView from './views/TvShowsView.vue'
 import SettingsView from './views/SettingsView.vue'
 import LogsView from './views/LogsView.vue'
+import HelpView from './views/HelpView.vue'
 import BatchEditView from './views/BatchEditView.vue'
 import TvBatchEditView from './views/TvBatchEditView.vue'
 import LocalAssetsView from './views/LocalAssetsView.vue'
@@ -58,6 +59,7 @@ export const router = createRouter({
     { path: '/settings', name: 'settings', component: SettingsView },
     { path: '/poster-api', name: 'poster-api', component: PosterApiView },
     { path: '/logs', name: 'logs', component: LogsView },
+    { path: '/help', name: 'help', component: HelpView },
     // An unknown address used to render an empty page; send it home instead.
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]

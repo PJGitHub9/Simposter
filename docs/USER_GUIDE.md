@@ -325,6 +325,10 @@ Either:
 - send to both: link the libraries in one group (Settings → Libraries) and tick both servers when you send, or
 - copy one to the other: **Tools → Media Mirror**, source Plex, target Jellyfin, then **Run Now** or a schedule.
 
+### Help page
+
+**Help** at the bottom of the sidebar has quick tips for each way to set up posters, buttons to open the poster setup guide, the page tour and What's new again, and links to report a bug or request a feature on GitHub (the bug form gets your version filled in).
+
 ### Poster setup guide
 
 The quickest way to set up automatic posters. It opens once after the first setup, and any time from **Settings → Libraries → Poster setup guide**. For each library it asks: should new titles get a poster automatically (and with which preset), should Radarr/Sonarr tell Simposter the moment a title arrives (webhooks), do you want MediUX posters (and your top 5 creators), MediUX first or your design first, what to do when your preset can't be made yet (no textless poster or logo), and whether MediUX posters get overlays (and which preset). It shows a summary before saving. Everything it sets can be changed later in the places below; titles with a plan set by hand, or matched by a label or tag rule, keep theirs.

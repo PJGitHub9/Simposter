@@ -65,8 +65,9 @@ const ICONS: Record<string, string> = {
   '\u{2699}': 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4', // settings (sliders)
   '\u{1F4DD}': 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', // logs (file)
   '\u{1F50C}': 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3', // poster api (plug)
+  '\u{2753}': 'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5', // help (question)
 }
-const BOTTOM: string[] = ['settings', 'logs']
+const BOTTOM: string[] = ['settings', 'logs', 'help']
 const mainTabs = computed(() => props.tabs.filter(t => !BOTTOM.includes(t.key)))
 const bottomTabs = computed(() => BOTTOM.map(k => props.tabs.find(t => t.key === k)).filter((t): t is MenuItem => !!t))
 
