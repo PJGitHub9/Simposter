@@ -151,6 +151,23 @@ def api_poster_plan_resume(req: PosterPlanApplyRequest):
                               req.tmdb_id, req.tvdb_id)
 
 
+class PosterPlanOverlaysRequest(PosterPlanApplyRequest):
+    template_id: str = "uniformlogo"
+    preset_id: str = Field(..., min_length=1)
+
+
+@router.post("/poster-plan/overlays")
+def api_poster_plan_overlays(req: PosterPlanOverlaysRequest):
+    """The card's overlay preset (v1.9.44): draw this preset's overlays on the
+    title's poster now, and keep using it for later redraws."""
+    from .. import poster_plan
+    res = poster_plan.choose_overlays(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
+                                      req.template_id, req.preset_id, req.tmdb_id, req.tvdb_id)
+    if res.get("status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("reason") or "Can't pick overlays for this plan")
+    return res
+
+
 @router.post("/poster-plan/keep-mine")
 def api_poster_plan_keep_mine(req: PosterPlanApplyRequest):
     """Keep the poster sent by hand and stop following the set for good."""

@@ -460,6 +460,44 @@ def resume(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bo
     return {"status": "queued", "reason": ""}
 
 
+def choose_overlays(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                    template_id: str, preset_id: str, tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
+    """The overlay preset picked in the card (v1.9.44), drawn now in the
+    background. MediUX (ranked) + overlays: remembered for the title and the
+    MediUX posters sent again (mediux_first.choose_overlay_preset). Keep
+    server poster + overlays, or a followed set with overlays: drawn on the
+    poster by overlay_only.apply_for_title, which records it as the preset
+    last drawn, so later redraws and the set's updates use it. A Simposter
+    design draws its own preset's overlays: nothing to pick."""
+    plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, with_presets=False)
+    if not plan.get("overlays") or plan.get("poster") == "design":
+        return {"status": "error", "reason": "This poster plan has no overlays to pick"}
+    lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+    tmdb, tvdb = db.get_ids_for_rating_key(str(rating_key))
+    tmdb, tvdb = tmdb or tmdb_id, tvdb or tvdb_id
+    media_type = plan["media_type"]
+    if plan.get("mode") == "mediux_overlay":
+        from . import mediux_first
+        if not tmdb:
+            return {"status": "error", "reason": "no TMDb id"}
+        ok = mediux_first.choose_overlay_preset(server_id, lib, media_type, int(tmdb), tvdb, template_id, preset_id)
+        return {"status": "queued" if ok else "error", "reason": "" if ok else "not a MediUX + overlays title"}
+    from . import overlay_only, mediux_follow as mf
+    following = plan.get("origin") == "following"
+    # Not a hand change: a followed set keeps following, and its source says who drew it.
+    source = mf.SOURCE if following else "overlay_refresh"
+
+    def run():
+        res = overlay_only.apply_for_title(server_id, str(rating_key), lib, is_tv, template_id or "uniformlogo",
+                                           preset_id, source, include_series=True, include_seasons=is_tv,
+                                           tmdb_id=tmdb, tvdb_id=tvdb)
+        ok = sum(1 for r in res.get("results", []) if r.get("status") == "ok")
+        logger.info("[PLAN] %s: overlays from preset %s drawn on %d copy(ies)", plan.get("item_key"), preset_id, ok)
+    import threading
+    threading.Thread(target=run, daemon=True).start()
+    return {"status": "queued", "reason": ""}
+
+
 def keep_mine(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
               tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
     """"Keep mine" for a paused followed set: stop following it for good (as Stop does)."""

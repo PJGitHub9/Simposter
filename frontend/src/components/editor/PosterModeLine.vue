@@ -4,6 +4,8 @@ import { getApiBase } from '@/services/apiBase'
 import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
 import type { MovieInput } from '@/services/types'
 import { stopFollowing } from '@/services/mediuxFollow'
+import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
+import type { PosterPreset } from '@/services/titleWindow'
 
 const props = defineProps<{ movie: MovieInput }>()
 
@@ -87,8 +89,8 @@ type Plan = {
   mediux: { pick: 'ranked' | 'set'; creator?: string; set_id?: string } | null
   on_change: string
   origin: string
-  overlay_preset?: { preset_name?: string; preset_id?: string } | null
-  design_preset?: { preset_name?: string } | null
+  overlay_preset?: { preset_name?: string; preset_id?: string; template_id?: string } | null
+  design_preset?: { preset_name?: string; preset_id?: string; template_id?: string } | null
   on_change_options?: string[]
   on_change_default?: string
   on_change_custom?: boolean
@@ -226,10 +228,48 @@ async function pauseAction(kind: 'resume' | 'keep-mine') {
   }
 }
 
+// The overlay preset is picked right in the card (v1.9.44) when the plan draws
+// overlays on someone else's poster (the server's, MediUX's, a followed set's).
+const canPickOverlays = computed(() => !!plan.value && overlaysOn.value && posterChoice.value !== 'design')
+const ovChoice = ref<PosterPreset | null>(null)
+watch(plan, p => {
+  const o = p?.overlay_preset
+  ovChoice.value = o?.preset_id
+    ? { template_id: o.template_id || 'uniformlogo', preset_id: o.preset_id, preset_name: o.preset_name || o.preset_id, has_overlays: true }
+    : null
+})
+// The library's auto-generate preset: marked "(library default)" in the list.
+const ovAuto = computed(() => {
+  const o = plan.value?.design_preset
+  return o?.preset_id ? { template_id: o.template_id || 'uniformlogo', preset_id: o.preset_id, preset_name: o.preset_name || o.preset_id } : null
+})
+async function pickOverlays(p: PosterPreset | null) {
+  if (!p || saving.value) return
+  saving.value = true
+  saveMsg.value = ''
+  try {
+    const res = await fetch(`${apiBase}/api/poster-plan/overlays`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: serverId.value, rating_key: String(props.movie.key), library_id: libraryId.value,
+        media_type: mediaType.value, tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
+        tvdb_id: props.movie.tvdb_id ? Number(props.movie.tvdb_id) : null,
+        template_id: p.template_id, preset_id: p.preset_id }),
+    })
+    if (!res.ok) throw new Error()
+    saveMsg.value = `Drawing the ${p.preset_name} overlays on your servers`
+    setTimeout(() => { loadPlan() }, 4000)
+  } catch {
+    saveMsg.value = 'Could not change the overlays'
+  } finally {
+    saving.value = false
+    setTimeout(() => { saveMsg.value = '' }, 4000)
+  }
+}
+
 const overlayText = computed(() => {
   const p = plan.value
   if (posterChoice.value === 'design') return "from the design's own preset"
-  if (!overlaysOn.value) return ''
+  if (!overlaysOn.value || canPickOverlays.value) return ''
   const name = p?.overlay_preset?.preset_name
   return name ? `from ${name}` : 'no preset with overlays yet'
 })
@@ -293,6 +333,11 @@ watch(() => props.movie.key, () => {
         @change="choose(posterChoice, ($event.target as HTMLInputElement).checked)" />
       <span>Overlays<template v-if="overlayText">: {{ overlayText }}</template></span>
     </label>
+    <label v-if="canPickOverlays" class="pp-field">
+      <span class="pp-label">Overlays from</span>
+      <OverlayPresetSelect v-model="ovChoice" :auto-preset="ovAuto" :disabled="!groupLoaded || saving" no-default
+        @picked="pickOverlays" />
+    </label>
 
     <label v-if="plan && (plan.on_change_options?.length || 0) > 1" class="pp-field">
       <span class="pp-label">If it changes on the server</span>
@@ -324,7 +369,7 @@ watch(() => props.movie.key, () => {
 
     <p v-if="posterChoice === 'set'" class="pm-note">Following {{ followingCreator }}'s MediUX set{{ overlaysOn ? ', with overlays' : '' }}: the set's updates are sent. Pick another source above to stop following it.</p>
     <template v-else-if="mode === 'overlay_only'">
-      <p v-if="ooText" class="pm-note">{{ ooText }}</p>
+      <p v-if="ooText && !canPickOverlays" class="pm-note">{{ ooText }}</p>
       <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
     </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this poster alone; sending will still replace it.</p>

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.44',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Pick the overlay preset right in the Poster plan card; the overlays are drawn again with it straight away.',
+          'Importing a MediUX set is one button, Use this set, with an Overlays box next to it.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.43',
     date: '2026-12-10',
     sections: [

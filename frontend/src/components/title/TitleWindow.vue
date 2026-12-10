@@ -362,6 +362,11 @@ function say(text: string, isError = false) {
 const overlayPreset = computed(() => info.value?.overlay_preset ?? null)
 // The poster preset whose overlays "Import with overlays" draws (v1.9.14).
 const chosenOverlay = ref<PosterPreset | null>(null)
+// One import button (v1.9.44): "Overlays" is a choice next to it, starting on
+// what the title's poster has now (a followed set with overlays keeps them).
+const withOverlays = ref(false)
+watch(() => rowFor('poster'), r => { if (r && r.status === 'following') withOverlays.value = !!r.with_overlays })
+const posterTicked = computed(() => importPieces.value.includes('poster'))
 const overlayNote = computed(() =>
   chosenOverlay.value
     ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are.`
@@ -680,15 +685,17 @@ watch(() => props.movie.key, async () => {
                 </span>
               </div>
               <div class="tw-import-buttons">
-                <div class="tw-overlay-group" :title="overlayNote">
-                  <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
-                  <button type="button" class="tw-btn" :disabled="busy || !importPieces.includes('poster') || !chosenOverlay"
-                    @click="doImport(true)">
-                    Import with overlays
-                  </button>
+                <div class="tw-overlay-group" :title="withOverlays ? overlayNote : 'Send the poster as the creator made it'">
+                  <label class="tw-ov-check" :class="{ dim: !posterTicked }">
+                    <input v-model="withOverlays" type="checkbox" :disabled="busy || !posterTicked" />
+                    Overlays
+                  </label>
+                  <OverlayPresetSelect v-if="withOverlays && posterTicked" v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
                 </div>
-                <button type="button" class="tw-btn tw-primary" :disabled="busy || !importPieces.length" @click="doImport(false)">
-                  {{ busy ? 'Working…' : 'Import ticked pieces' }}
+                <button type="button" class="tw-btn tw-primary"
+                  :disabled="busy || !importPieces.length || (withOverlays && posterTicked && !chosenOverlay)"
+                  @click="doImport(withOverlays && posterTicked)">
+                  {{ busy ? 'Working…' : 'Use this set' }}
                 </button>
               </div>
             </div>
@@ -715,6 +722,8 @@ watch(() => props.movie.key, async () => {
 </template>
 
 <style scoped>
+.tw-ov-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; }
+.tw-ov-check.dim { opacity: 0.5; cursor: default; }
 /* Title window (v1.9.12 layout): a large two-pane sheet. Left: what's on the
    server, each piece at its real shape. Right: the MediUX set gallery, with
    filters and an import bar that stays at the bottom. Theme tokens only. */

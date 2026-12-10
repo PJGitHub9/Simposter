@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.44 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.44 section).
+
+### Changes
+- **Overlay preset in the Poster plan card**: with overlays on a poster from the server, MediUX or a followed set, **Overlays from** lists the poster presets and shows the one in use (also one outside the list). Picking one draws it now (`POST /api/poster-plan/overlays`): MediUX + overlays remembers it for the title and sends the MediUX posters again; the others redraw on every copy, recorded as the preset last drawn, so later redraws and the set's updates use it. A followed set keeps following. The separate Overlay only note under the card is gone (the picker shows the same preset).
+- **One import button in the title window**: **Import ticked pieces** and **Import with overlays** became **Use this set**, with an **Overlays** box and the preset picker next to it. The box starts ticked when the title's poster follows a set with overlays.
+
 ## v1.9.43 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.43 section).
