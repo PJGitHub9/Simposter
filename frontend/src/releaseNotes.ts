@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.47',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Poster setup guide: a few yes/no questions set up automatic posters, Radarr/Sonarr webhooks, MediUX creators, MediUX or your design first, fallbacks and MediUX overlays. It opens after first setup, and any time from Settings, Libraries.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.45',
     date: '2026-12-10',
     sections: [

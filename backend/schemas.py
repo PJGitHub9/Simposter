@@ -445,6 +445,10 @@ class LibraryGroup(BaseModel):
     # v1.9.43: the poster plan of every title no rule matches (None = Simposter
     # design): overlay_only | leave_alone | mediux | mediux_overlay.
     posterModeDefault: Optional[str] = None
+    # v1.9.47: the preset whose overlays MediUX + overlays draws on this
+    # library's MediUX posters (before the auto-generate preset).
+    mediuxOverlayTemplateId: Optional[str] = None
+    mediuxOverlayPresetId: Optional[str] = None
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None

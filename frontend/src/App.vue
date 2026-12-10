@@ -11,6 +11,7 @@ import NotificationContainer from './components/NotificationContainer.vue'
 import UpdateAnnouncementModal from './components/UpdateAnnouncementModal.vue'
 import ChangelogModal from './components/ChangelogModal.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
+import PosterSetupGuide from './components/settings/PosterSetupGuide.vue'
 import QuickStartGuide from './components/QuickStartGuide.vue'
 import SectionTabs, { type SectionTab } from './components/layout/SectionTabs.vue'
 import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
@@ -241,8 +242,13 @@ watch(() => route.query.apiEdit, (apiEdit) => {
   if (apiEdit !== expected) ui.setSelectedMovie(null)
 })
 
+// After the first setup (v1.9.47): how each library gets its posters, once.
+const showPosterGuide = ref(false)
 const handleQuickGuideDone = () => {
   showQuickGuide.value = false
+  if (anyServerConfigured.value && settings.libraryGroups.value.some(g => (g.members || []).length > 0)) {
+    showPosterGuide.value = true
+  }
   const firstLib = settings.plex.value.libraryMappings?.[0]
   if (firstLib?.id) {
     router.push({ name: 'movies', query: { library: firstLib.id } })
@@ -1193,6 +1199,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     </div>
     <OnboardingModal v-if="showOnboarding" @done="onOnboardingDone" />
     <QuickStartGuide v-if="showQuickGuide" :serverless="!anyServerConfigured" @done="handleQuickGuideDone" />
+    <PosterSetupGuide v-if="showPosterGuide" @close="showPosterGuide = false" />
     <UpdateAnnouncementModal v-if="showUpdateAnnouncement" @view-full-changelog="showChangelog = true" />
 
     <!-- Mobile sidebar overlay -->

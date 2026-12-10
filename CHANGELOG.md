@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.47 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.47 section).
+
+### New
+- **Poster setup guide**: opens once after the first-run setup and quick guide (when a server and a library group exist), and any time from **Settings → Libraries → Poster setup guide → Open guide**. It asks, per library group: make a poster for new titles automatically (and with which preset); add the Radarr/Sonarr webhook; use MediUX (and your top 5 creators); MediUX first or your design first (plus MediUX artwork first in the source order); what your preset does when it can't be made yet (poster with text, another preset, or skip); and overlays on MediUX posters (and which preset). A summary shows what will happen before Save. It writes the same settings you can change later: auto-generate, the library's **Every title** plan, the MediUX creator ranking, API source order, Retry until the preset can be met and the preset's fallbacks. A library on Keep server poster or Server poster + overlays keeps it unless you pick MediUX first. Hand-set plans and label/tag rules are untouched.
+- **Library overlays for MediUX posters** (`LibraryGroup.mediuxOverlayTemplateId/PresetId`, set by the guide): MediUX + overlays uses it after a preset picked for the title and before the auto-generate preset.
+
 ## v1.9.46 (2026-12-10)
 
 `simposter-v2` branch (cloud agent).

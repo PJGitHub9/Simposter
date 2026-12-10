@@ -385,6 +385,7 @@ _OV_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_overlay (group_id TEXT NOT
 
 OVERLAY_SOURCES = {
     "chosen": "picked for this title",
+    "library": "this library's overlays for MediUX posters",
     "auto_generate": "this library's auto-generate preset",
     "last_drawn": "the preset last drawn on it",
     "last_sent": "the preset it was last sent with",
@@ -406,6 +407,23 @@ def _chosen_overlay(group_id: str, media_type: str, item_key: str) -> Optional[D
     return {"template_id": r[0], "preset_id": r[1]} if r else None
 
 
+def library_overlay(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, str]]:
+    """The library group's preset for overlays on MediUX posters
+    (LibraryGroup.mediuxOverlayPresetId, set by the poster setup guide,
+    v1.9.47), else None. Never raises."""
+    if not library_id:
+        return None
+    try:
+        from .config import get_library_group_for
+        g = get_library_group_for(server_id, str(library_id), media_type) or {}
+        if g.get("mediuxOverlayPresetId"):
+            return {"template_id": g.get("mediuxOverlayTemplateId") or "uniformlogo",
+                    "preset_id": g["mediuxOverlayPresetId"]}
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Library overlay lookup failed: %s", e)
+    return None
+
+
 def overlay_preset(group_id: str, media_type: str, item_key: str, server_id: str, library_id: Optional[str],
                    rating_key: Optional[str], tmdb_id) -> Optional[Dict[str, Any]]:
     """Whose overlays MediUX first with overlays draws: the preset picked for
@@ -419,6 +437,7 @@ def overlay_preset(group_id: str, media_type: str, item_key: str, server_id: str
         cands.append(("chosen", _chosen_overlay(group_id, media_type, item_key)))
     except Exception as e:
         logger.debug("[MEDIUX_FIRST] Overlay choice lookup failed: %s", e)
+    cands.append(("library", library_overlay(server_id, library_id, media_type)))
     cands.append(("auto_generate", overlay_only._group_auto_generate(server_id, library_id, media_type)))
     if rating_key:
         try:

@@ -3,6 +3,7 @@ import { computed, ref, onMounted, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore, type LibraryGroup } from '@/stores/settings'
 import LibraryGroupCard from '@/components/settings/LibraryGroupCard.vue'
+import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 
 interface DiscoveredLibrary {
   serverId: string
@@ -644,6 +645,15 @@ watch(
   { deep: true }
 )
 
+
+// Poster setup guide (v1.9.47). It saves the settings itself; reload so this
+// page's own copies of the library settings aren't stale (and can't overwrite it).
+const showPosterGuide = ref(false)
+const groupsWithMembers = computed(() => settingsStore.libraryGroups.value.some(g => (g.members || []).length > 0))
+function onPosterGuideClose(saved: boolean) {
+  showPosterGuide.value = false
+  if (saved) window.location.reload()
+}
 </script>
 
 <template>
@@ -653,6 +663,15 @@ watch(
     <p class="plex-connection-hint">
       Manage your media servers in <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>.
     </p>
+
+    <div v-if="groupsWithMembers" class="guide-row">
+      <div>
+        <strong>Poster setup guide</strong>
+        <span>A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.</span>
+      </div>
+      <button type="button" class="guide-btn" @click="showPosterGuide = true">Open guide</button>
+    </div>
+    <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
 
     <div v-if="plexConfigured" :class="['kometa-row', { 'section-unsaved': changed?.labels }]">
       <label class="checkbox-label">
@@ -846,6 +865,10 @@ watch(
 </template>
 
 <style scoped>
+.guide-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.guide-row div { display: flex; flex-direction: column; gap: 2px; }
+.guide-row span { font-size: var(--fs-caption); color: var(--text-secondary); }
+.guide-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
 .kometa-row {
   margin-bottom: 14px;
   padding: 12px 16px;
