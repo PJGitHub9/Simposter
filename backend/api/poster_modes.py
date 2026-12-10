@@ -88,3 +88,36 @@ def api_poster_mode_rule_counts(group_id: str):
     """How many titles each rule of the group matches now, from the cached library
     and the Radarr/Sonarr tags read last time. Changes no modes and contacts nothing."""
     return poster_mode.evaluate_group(group_id, tags_max_age=None, apply=False)
+
+
+# --- Poster plans (v1.9.36): the same settings, described as three choices ---------
+
+@router.get("/poster-plan")
+def api_poster_plan(server_id: str = "plex-1", rating_key: str = "", library_id: Optional[str] = None,
+                    media_type: str = "movie", tmdb_id: Optional[int] = None, tvdb_id: Optional[int] = None):
+    """Where a title's poster comes from, its overlays, and what a change on
+    the server does (backend/poster_plan.py). Read only."""
+    from .. import poster_plan
+    if not rating_key:
+        raise HTTPException(status_code=400, detail="rating_key is required")
+    plan = poster_plan.plan_for(server_id, rating_key, library_id, _media_type(media_type) == "tv",
+                                tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    plan["summary"] = poster_plan.describe(plan)
+    return plan
+
+
+class PosterPlanApplyRequest(BaseModel):
+    server_id: str = "plex-1"
+    rating_key: str = Field(..., min_length=1)
+    library_id: Optional[str] = None
+    media_type: str = "movie"
+    tmdb_id: Optional[int] = None
+    tvdb_id: Optional[int] = None
+
+
+@router.post("/poster-plan/apply")
+def api_poster_plan_apply(req: PosterPlanApplyRequest):
+    """Carry out the title's plan now (poster_plan.reconcile)."""
+    from .. import poster_plan
+    return poster_plan.reconcile(req.server_id, req.rating_key, req.library_id,
+                                 _media_type(req.media_type) == "tv", req.tmdb_id, req.tvdb_id)

@@ -144,21 +144,32 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     else:
         mode, reason = effective_for_item(server_id, rating_key, library_id, is_tv,
                                           tmdb_id=tmdb_id, tvdb_id=tvdb_id)
-    if mode == "full" and not allow_followed:
-        followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
-        if followed:
-            mode, reason = followed, "following a MediUX set"
-    elif mode in MEDIUX_MODES:
+    if mode in MEDIUX_MODES:
         # MediUX first sends this title's pieces itself: an automatic render
         # only prompts it to look (new season, new title), and is skipped.
         from . import mediux_first
         mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
-        followed = None if allow_followed else _followed_mode(server_id, rating_key, library_id, is_tv,
-                                                              tmdb_id, tvdb_id)
-        mode, reason = followed or "leave_alone", "MediUX first"
+    followed = None
+    if not allow_followed and mode in ("full",) + MEDIUX_MODES:
+        followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+    mode, reason = automatic_mode(mode, reason, followed)
     if mode != "full":
         logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     return mode
+
+
+def automatic_mode(mode: str, reason: str, followed: Optional[str]) -> Tuple[str, str]:
+    """What an automatic path does with a title (v1.9.36, shared by gate() and
+    poster_plan): "full" renders it, "overlay_only" draws overlays on the
+    server's poster, "leave_alone" skips it. `followed` is _followed_mode():
+    a poster that follows a MediUX set is left to the follow job (overlays
+    only if it follows with overlays). MediUX first titles are sent by
+    mediux_first, never rendered here."""
+    if mode == "full" and followed:
+        return followed, "following a MediUX set"
+    if mode in MEDIUX_MODES:
+        return followed or "leave_alone", "MediUX first"
+    return mode, reason
 
 
 def _followed_mode(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,

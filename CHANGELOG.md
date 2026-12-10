@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.36 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md`.
+
+### Internal
+- **Poster plans, step 1 (no visible change)**: `backend/poster_plan.py` describes each title as three choices instead of a mode: **poster** (`design` = a Simposter template, `mediux` = best-ranked creator or one followed set, `server` = keep the server's poster), **overlays** (off, or the preset drawn), **on_change** (`put_back`, `redraw`, `notify`, `list`, `ignore`). `plan_for()` maps the stored modes and MediUX follows onto a plan, read only; `to_mode()` maps a plan back; `reconcile()` carries a plan out now by calling the existing senders. `GET /api/poster-plan`, `POST /api/poster-plan/apply`.
+- `poster_mode.automatic_mode()`: the automatic-render decision taken out of `gate()` and shared with the plans, so they can't disagree. Behaviour unchanged (tests compare every mode and follow combination with `gate()` and the Changed outside Simposter handling).
+
 ## v1.9.35 (2026-12-09)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-first.md`.
