@@ -335,6 +335,8 @@ Every title has a **poster plan**: three choices that say what Simposter does wi
   - **Keep server poster**: the poster on the server stays (another app's, or one you uploaded).
 - **Overlays**: draw a preset's overlays on that poster. A Simposter design draws the overlays saved in its own preset.
 - **If it changes on the server**: what happens when something else replaces the poster. For a Simposter design it's the **Changed outside Simposter** setting (list it, tell me, or put ours back); with **Keep server poster + overlays** the overlays are drawn on the new poster; otherwise nothing.
+  - Each title can have its own choice: pick it in the card's **If it changes on the server** list. **Default** follows the Changed outside Simposter setting (or, for Server poster + overlays, redraws the overlays). The choices depend on the plan: **Put our poster back** (a Simposter design, or MediUX from your best creator), **Draw the overlays again** (when the plan has overlays), **Tell me**, **List it**, **Do nothing**. Keep server poster has only Do nothing.
+- **Paused**: when you send a poster by hand to a MediUX title, or to a title following a MediUX set, that poster is kept and the card says **Paused: you sent this by hand**. **Resume plan** goes back to the plan (MediUX sends its poster again; a followed set sends the set's poster and follows it again). **Keep mine** (followed sets) keeps your poster and stops asking.
 
 Older names: Full is **Simposter design**, Overlay only is **Server poster + overlays**, Leave alone is **Keep server poster**, MediUX first is **MediUX**, and MediUX first with overlays is **MediUX + overlays**.
 

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.38',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Each title can choose what happens if its poster changes on the server: put ours back, draw the overlays again, tell me, list it, or do nothing. Default keeps the Changed outside Simposter setting.',
+          'A poster you send by hand to a MediUX title or a followed set now shows Paused in the Poster plan card, with Resume plan to go back to the plan.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.37',
     date: '2026-12-10',
     sections: [

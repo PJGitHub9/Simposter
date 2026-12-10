@@ -333,12 +333,23 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
     server_id = server_id or "plex-1"
     try:
         poster_mode, season_index = ("full", None)
+        override, plan = (None, None)
         if asset_type == "poster":
             poster_mode, season_index = poster_mode_for(server_id, rating_key)
+            # The title's own "If it changes on the server" (poster plans, v1.9.38) wins.
+            from . import poster_plan
+            override, plan = poster_plan.change_override(server_id, str(rating_key))
+            if override == "ignore":
+                _clear_mark(server_id, rating_key)
+                return None
+            if override == "redraw":
+                poster_mode = "overlay_only"
+            elif override:
+                poster_mode = "full"
             if poster_mode == "leave_alone":
                 _clear_mark(server_id, rating_key)
                 return None
-        action = get_action()
+        action = {"put_back": "resend", "notify": "notify", "list": "list"}.get(override or "", "") or get_action()
         # Overlay-only titles are checked even with the drift action off: it's
         # how the other app's new poster gets its overlays back.
         if action == "off" and poster_mode != "overlay_only":
@@ -394,7 +405,11 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
             )
         info = {"server_id": server_id, "rating_key": str(rating_key), "asset_type": asset_type, "title": title, **result}
         if action == "resend":
-            info["resent"] = resend(server_id, str(rating_key), asset_type)
+            if override == "put_back" and plan:
+                from . import poster_plan
+                info["resent"] = poster_plan.put_back(server_id, str(rating_key), plan)
+            else:
+                info["resent"] = resend(server_id, str(rating_key), asset_type)
         if action in ("notify", "resend") and not already:
             with _pending_lock:
                 _pending.append(info)

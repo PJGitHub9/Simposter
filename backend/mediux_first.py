@@ -226,6 +226,38 @@ def any_titles() -> bool:
 
 # --- Mode changes ---------------------------------------------------------------
 
+def _unpause(group_id: str, media_type: str, ikey: str) -> None:
+    """Forget the hand changes that hold pieces back (MANUAL marks, follows
+    dropped by hand or by Stop)."""
+    from . import mediux_follow as mf
+    with db.get_db() as conn:
+        conn.execute(_TABLE)
+        conn.execute("DELETE FROM mediux_first_pieces WHERE group_id=? AND media_type=? AND item_key=? "
+                     "AND source=?", (group_id, media_type, ikey, MANUAL))
+        mf.ensure_tables()
+        marks = ",".join("?" * len(_USER_REASONS))
+        conn.execute(f"UPDATE mediux_follows SET status_reason='Before MediUX first' WHERE group_id=? "
+                     f"AND media_type=? AND item_key=? AND status='dropped' AND status_reason IN ({marks})",
+                     (group_id, media_type, ikey) + _USER_REASONS)
+
+
+def paused_pieces(group_id: str, media_type: str, ikey: str) -> List[int]:
+    """Posters you sent by hand, which MediUX leaves alone (-1 = the show/movie)."""
+    return sorted(i for i, src in _pieces(group_id, media_type, ikey).items() if src == MANUAL)
+
+
+def resume(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None) -> bool:
+    """The editor's "Resume plan": hand the paused pieces back to MediUX and send now."""
+    from . import custom_posters
+    ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+    if not ikey or mode_of(group_id, media_type, tmdb_id, tvdb_id) not in MODES:
+        return False
+    _unpause(group_id, media_type, ikey)
+    _set_pending(group_id, media_type, ikey, False)
+    queue(group_id, media_type, int(tmdb_id), tvdb_id, delay=0.5, ask_mediux=True, applied=True)
+    return True
+
+
 def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, new_mode: str) -> None:
     """poster_mode.on_mode_change(): start managing a title, or stop. Never raises."""
     try:
@@ -237,15 +269,7 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
             return
         if new_mode in MODES:
             # Setting the mode means "manage this title": earlier hand changes no longer hold it back.
-            with db.get_db() as conn:
-                conn.execute(_TABLE)
-                conn.execute("DELETE FROM mediux_first_pieces WHERE group_id=? AND media_type=? AND item_key=? "
-                             "AND source=?", (group_id, media_type, ikey, MANUAL))
-                mf.ensure_tables()
-                marks = ",".join("?" * len(_USER_REASONS))
-                conn.execute(f"UPDATE mediux_follows SET status_reason='Before MediUX first' WHERE group_id=? "
-                             f"AND media_type=? AND item_key=? AND status='dropped' AND status_reason IN ({marks})",
-                             (group_id, media_type, ikey) + _USER_REASONS)
+            _unpause(group_id, media_type, ikey)
             mf.schedule_check()
             if getattr(_defer, "on", False):
                 # Set in the editor: nothing is sent until Apply MediUX first now.

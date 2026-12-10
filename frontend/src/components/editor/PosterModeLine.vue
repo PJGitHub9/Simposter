@@ -88,10 +88,14 @@ type Plan = {
   origin: string
   overlay_preset?: { preset_name?: string; preset_id?: string } | null
   design_preset?: { preset_name?: string } | null
+  on_change_options?: string[]
+  on_change_default?: string
+  on_change_custom?: boolean
+  paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
 }
 const plan = ref<Plan | null>(null)
 const ON_CHANGE_TEXT: Record<string, string> = {
-  put_back: 'put Simposter\'s poster back',
+  put_back: 'put our poster back',
   redraw: 'draw the overlays on the new poster',
   notify: 'tell me (and list it in History)',
   list: 'list it in History',
@@ -145,6 +149,57 @@ async function setMode(next: PosterMode | null) {
     setTimeout(() => { saveMsg.value = '' }, 2500)
   }
 }
+// "If it changes on the server", per title (v1.9.38). '' = the default.
+async function setOnChange(value: string) {
+  saving.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/poster-plan/on-change`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group_id: groupId.value, media_type: mediaType.value, items: modeItems.value, on_change: value || null }),
+    })
+    if (!res.ok) throw new Error()
+    await loadPlan()
+    saveMsg.value = 'Saved'
+  } catch {
+    saveMsg.value = 'Could not save'
+  } finally {
+    saving.value = false
+    setTimeout(() => { saveMsg.value = '' }, 2500)
+  }
+}
+const onChangeValue = computed(() => (plan.value?.on_change_custom ? plan.value.on_change : ''))
+
+// Paused by a hand send (v1.9.38): Resume plan / Keep mine.
+const pauseBusy = ref(false)
+const pausedText = computed(() => {
+  const p = plan.value?.paused
+  if (!p) return ''
+  if (p.kind === 'set') return `Paused: you sent a poster by hand, so ${p.creator || 'the creator'}'s MediUX set stopped updating it.`
+  const what = p.pieces.map(x => (x === 'poster' ? 'the poster' : x)).join(', ')
+  return `Paused: you sent ${what} by hand, so MediUX leaves ${p.pieces.length === 1 ? 'it' : 'them'} alone.`
+})
+async function pauseAction(kind: 'resume' | 'keep-mine') {
+  pauseBusy.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/poster-plan/${kind}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: serverId.value, rating_key: String(props.movie.key), library_id: libraryId.value,
+        media_type: mediaType.value, tmdb_id: props.movie.tmdb_id || null, tvdb_id: props.movie.tvdb_id || null }),
+    })
+    const data = await res.json().catch(() => ({}))
+    saveMsg.value = !res.ok ? 'Could not do that' : kind === 'resume'
+      ? (data.status === 'queued' ? 'Resumed: sending the poster now' : (data.reason || 'Nothing to resume'))
+      : 'Kept your poster'
+    await reloadMode()
+    await loadPlan()
+  } catch {
+    saveMsg.value = 'Could not do that'
+  } finally {
+    pauseBusy.value = false
+    setTimeout(() => { saveMsg.value = '' }, 4000)
+  }
+}
+
 const overlayText = computed(() => {
   const p = plan.value
   if (posterChoice.value === 'design') return "from the design's own preset"
@@ -213,7 +268,25 @@ watch(() => props.movie.key, () => {
       <span>Overlays<template v-if="overlayText">: {{ overlayText }}</template></span>
     </label>
 
-    <p v-if="plan" class="pp-line">If it changes on the server: <strong>{{ ON_CHANGE_TEXT[plan.on_change] || plan.on_change }}</strong></p>
+    <label v-if="plan && (plan.on_change_options?.length || 0) > 1" class="pp-field">
+      <span class="pp-label">If it changes on the server</span>
+      <select class="pp-select" :value="onChangeValue" :disabled="!groupLoaded || saving"
+        @change="setOnChange(($event.target as HTMLSelectElement).value)">
+        <option value="">Default: {{ ON_CHANGE_TEXT[plan.on_change_default || ''] || plan.on_change_default }}</option>
+        <option v-for="o in plan.on_change_options" :key="o" :value="o">{{ ON_CHANGE_TEXT[o] || o }}</option>
+      </select>
+    </label>
+    <p v-else-if="plan" class="pp-line">If it changes on the server: <strong>{{ ON_CHANGE_TEXT[plan.on_change] || plan.on_change }}</strong></p>
+
+    <div v-if="pausedText" class="pp-paused">
+      <span>{{ pausedText }}</span>
+      <div class="pp-paused-actions">
+        <button type="button" class="pp-btn" :disabled="pauseBusy" title="Hand the poster back to the plan and send it now"
+          @click="pauseAction('resume')">Resume plan</button>
+        <button v-if="plan?.paused?.kind === 'set'" type="button" class="pp-btn subtle" :disabled="pauseBusy"
+          title="Keep your poster and stop following the set" @click="pauseAction('keep-mine')">Keep mine</button>
+      </div>
+    </div>
 
     <div class="pp-actions">
       <button v-if="reason === 'manual' && plan?.origin !== 'following'" type="button" class="pp-link" :disabled="saving" title="Clear the choice made here; the library's rules (or Simposter design) apply"
@@ -268,6 +341,19 @@ watch(() => props.movie.key, () => {
 .pp-actions:empty { display: none; }
 .pp-link { padding: 0; border: none; background: none; color: var(--accent); font-size: inherit; cursor: pointer; text-decoration: underline; }
 .pp-msg { font-size: var(--fs-meta); }
+.pp-paused {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #fbbf24 55%, transparent);
+  background: color-mix(in srgb, #fbbf24 10%, transparent);
+  color: var(--text);
+}
+.pp-paused-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.pp-btn {
+  padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--accent); color: #111; font-size: var(--fs-meta); cursor: pointer;
+}
+.pp-btn.subtle { background: transparent; color: var(--text); }
+.pp-btn:disabled { opacity: 0.6; }
 .poster-mode-line {
   display: flex;
   flex-direction: column;

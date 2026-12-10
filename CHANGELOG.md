@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.38 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md`.
+
+### Changes
+- **If it changes on the server, per title**: the Poster plan card has a list with **Default** (the Changed outside Simposter setting, as before) and the choices the plan allows: put our poster back (Simposter design or MediUX ranked), draw the overlays again (plans with overlays), tell me, list it, do nothing. Stored in `poster_plan_on_change` (`POST /api/poster-plan/on-change`). A title with no choice behaves exactly as before. A choice the plan doesn't offer (after switching plans) is kept but not used. With a choice, MediUX titles are now compared after a download too, and "put back" on a MediUX title sends the MediUX poster again.
+- **Paused + Resume plan**: a hand send still pauses a MediUX title (that piece) or a followed set's poster, as before; the card now says **Paused: you sent this by hand** with **Resume plan** (`POST /api/poster-plan/resume`: MediUX sends its pieces again; a set is imported again and followed) and, for a set, **Keep mine** (`POST /api/poster-plan/keep-mine`).
+
 ## v1.9.37 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md`.

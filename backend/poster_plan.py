@@ -65,8 +65,24 @@ def _follow_row(group_id: str, media_type: str, item_key: str) -> Optional[Dict[
     return None
 
 
+def on_change_options(plan: Dict[str, Any]) -> list:
+    """What "If it changes on the server" can be set to for this plan (v1.9.38).
+    Put back needs something to put back: Simposter's render, or MediUX's
+    current piece (best creator; a followed set's piece isn't kept)."""
+    poster, overlays = plan.get("poster"), plan.get("overlays")
+    if poster == "design":
+        return ["put_back", "notify", "list", "ignore"]
+    if poster == "server":
+        return ["redraw", "notify", "list", "ignore"] if overlays else ["ignore"]
+    opts = ["put_back"] if (plan.get("mediux") or {}).get("pick") == "ranked" else []
+    if overlays:
+        opts.append("redraw")
+    return opts + ["notify", "list", "ignore"]
+
+
 def from_mode(mode: str, reason: str = "", followed: Optional[str] = None,
-              follow: Optional[Dict[str, Any]] = None, drift_on_change: Optional[str] = None) -> Dict[str, Any]:
+              follow: Optional[Dict[str, Any]] = None, drift_on_change: Optional[str] = None,
+              on_change_override: Optional[str] = None) -> Dict[str, Any]:
     """The plan for a stored mode. `followed` is poster_mode._followed_mode()
     ("leave_alone"/"overlay_only" when the poster follows a MediUX set),
     `follow` that follow row (set id, creator). No database reads apart from
@@ -100,6 +116,13 @@ def from_mode(mode: str, reason: str = "", followed: Optional[str] = None,
         plan["on_change"] = "redraw"
     else:
         plan["on_change"] = on_drift
+    # Per title (v1.9.38): a choice made in the editor wins while the plan allows it.
+    plan["on_change_default"] = plan["on_change"]
+    plan["on_change_options"] = on_change_options(plan)
+    plan["on_change_custom"] = False
+    if on_change_override and on_change_override in plan["on_change_options"]:
+        plan["on_change"] = on_change_override
+        plan["on_change_custom"] = True
     return plan
 
 
@@ -167,8 +190,10 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
             followed = poster_mode._followed_mode(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
             if followed and group_id and ikey:
                 follow = _follow_row(group_id, media_type, ikey)
-        plan = from_mode(mode, reason, followed, follow)
+        override = _override(group_id, media_type, res[2]) if res else None
+        plan = from_mode(mode, reason, followed, follow, on_change_override=override)
         plan.update(group_id=group_id, media_type=media_type, item_key=ikey)
+        plan["paused"] = _paused(plan, group_id, media_type, ikey) if group_id and ikey else None
         if with_presets:
             lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
             _presets(plan, server_id, lib, media_type, group_id, ikey, str(rating_key), tmdb_id)
@@ -227,3 +252,153 @@ def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
                                       library_id=lib, is_tv=is_tv, server_id=server_id, source="manual",
                                       mode_checked=True)
     return {"action": "design", "status": "done", "reason": ""}
+
+
+# --- Per-title "If it changes on the server" (v1.9.38) ------------------------------
+
+_OC_TABLE = ("CREATE TABLE IF NOT EXISTS poster_plan_on_change (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+             "id_type TEXT NOT NULL, item_id TEXT NOT NULL, on_change TEXT NOT NULL, updated_at TEXT, "
+             "PRIMARY KEY (group_id, media_type, id_type, item_id))")
+
+
+def _override(group_id: str, media_type: str, key) -> Optional[str]:
+    try:
+        with db.get_db() as conn:
+            conn.execute(_OC_TABLE)
+            r = conn.execute("SELECT on_change FROM poster_plan_on_change WHERE group_id=? AND media_type=? "
+                             "AND id_type=? AND item_id=?", (group_id, media_type, key[0], key[1])).fetchone()
+        return r[0] if r else None
+    except Exception as e:
+        logger.debug("[PLAN] on_change lookup failed: %s", e)
+        return None
+
+
+def set_on_change(group_id: str, media_type: str, items, on_change: Optional[str]) -> int:
+    """Store (or with None clear) the titles' own "If it changes" choice.
+    A choice the title's plan doesn't offer is kept but not used."""
+    from .poster_mode import item_key
+    if on_change is not None and on_change not in ON_CHANGE:
+        raise ValueError(f"on_change must be one of {', '.join(ON_CHANGE)}")
+    n = 0
+    with db.get_db() as conn:
+        conn.execute(_OC_TABLE)
+        for it in items:
+            key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id"))
+            if not key:
+                continue
+            if on_change is None:
+                conn.execute("DELETE FROM poster_plan_on_change WHERE group_id=? AND media_type=? AND id_type=? "
+                             "AND item_id=?", (group_id, media_type, key[0], key[1]))
+            else:
+                conn.execute("INSERT OR REPLACE INTO poster_plan_on_change VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)",
+                             (group_id, media_type, key[0], key[1], on_change))
+            n += 1
+    return n
+
+
+def change_override(server_id: str, rating_key: str) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+    """For poster_drift: the title's own "If it changes" choice when it has one
+    its plan allows, with the plan; else (None, None) and the usual handling
+    applies. A season poster uses its show's choice."""
+    from .poster_mode import _resolve, infer_is_tv
+    try:
+        is_tv = infer_is_tv(rating_key)
+        res = _resolve(server_id, str(rating_key), None, is_tv)
+        if not res or not _override(res[0], res[1], res[2]):
+            return None, None
+        plan = plan_for(server_id, str(rating_key), None, is_tv, with_presets=False)
+        return (plan["on_change"], plan) if plan.get("on_change_custom") else (None, None)
+    except Exception as e:
+        logger.debug("[PLAN] change override failed for %s: %s", rating_key, e)
+        return None, None
+
+
+def put_back(server_id: str, rating_key: str, plan: Dict[str, Any]) -> bool:
+    """"Put ours back" for a changed poster: MediUX's current piece for a MediUX
+    plan, else Simposter's last render (poster_drift.resend)."""
+    if plan.get("poster") == "mediux" and (plan.get("mediux") or {}).get("pick") == "ranked":
+        from . import mediux_first
+        tmdb, tvdb = db.get_ids_for_rating_key(str(rating_key))
+        lib = db.get_library_id_for_rating_key(str(rating_key))
+        if not tmdb or not lib:
+            return False
+        return mediux_first.apply_now(server_id, lib, plan["media_type"], int(tmdb), tvdb, resend=True)
+    from . import poster_drift
+    return poster_drift.resend(server_id, str(rating_key))
+
+
+# --- Paused by a hand send (v1.9.38) --------------------------------------------------
+
+def _paused(plan: Dict[str, Any], group_id: str, media_type: str, ikey: str) -> Optional[Dict[str, Any]]:
+    """What a hand send paused: MediUX pieces kept as you sent them, or a
+    followed MediUX set that stopped because you changed its poster."""
+    try:
+        if plan["mode"] in ("mediux", "mediux_overlay"):
+            from . import mediux_first
+            pieces = mediux_first.paused_pieces(group_id, media_type, ikey)
+            if pieces:
+                return {"kind": "mediux", "pieces": [mediux_first._label(i) for i in pieces]}
+            return None
+        if plan["poster"] == "design":
+            from . import mediux_follow as mf
+            rows = [r for r in mf.list_for_item(group_id, media_type, ikey)
+                    if r["piece"] == "poster" and int(r["season_index"]) == -1]
+            if rows and rows[0]["status"] == "dropped" and (rows[0].get("status_reason") or "") == "Changed by hand":
+                return {"kind": "set", "creator": rows[0].get("creator") or "", "set_id": str(rows[0].get("set_id") or ""),
+                        "with_overlays": bool(rows[0].get("with_overlays")), "pieces": ["poster"]}
+    except Exception as e:
+        logger.debug("[PLAN] Pause lookup failed: %s", e)
+    return None
+
+
+def resume(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+           tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
+    """"Resume plan": undo the pause. MediUX: the paused pieces go back to
+    MediUX and are sent now. A followed set: follow it again and send the
+    set's poster (and the other pieces dropped by hand) in the background."""
+    plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, with_presets=False)
+    paused = plan.get("paused")
+    if not paused:
+        return {"status": "skipped", "reason": "nothing is paused"}
+    lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+    tmdb, tvdb = db.get_ids_for_rating_key(str(rating_key))
+    tmdb, tvdb = tmdb or tmdb_id, tvdb or tvdb_id
+    if not tmdb:
+        return {"status": "skipped", "reason": "no TMDb id"}
+    media_type = plan["media_type"]
+    if paused["kind"] == "mediux":
+        from . import mediux_first
+        ok = mediux_first.resume(plan["group_id"], media_type, int(tmdb), tvdb)
+        return {"status": "queued" if ok else "skipped", "reason": ""}
+    from . import mediux_follow as mf, overlay_only
+    pieces = sorted({r["piece"] for r in mf.list_for_item(plan["group_id"], media_type, plan["item_key"])
+                     if r["status"] == "dropped" and (r.get("status_reason") or "") == "Changed by hand"
+                     and r["piece"] != mf.TITLE_CARD})
+    preset = None
+    if paused.get("with_overlays"):
+        state = db.get_overlay_state(server_id, str(rating_key), None) or {}
+        preset = overlay_only.resolve_preset(state, media_type, tmdb, server_id, lib)
+
+    def run():
+        res = mf.import_set(server_id, str(lib), media_type, int(tmdb), tvdb, paused["set_id"], pieces or ["poster"],
+                            paused.get("with_overlays", False), overlay_preset=preset)
+        logger.info("[PLAN] Resumed following %s's set for %s: sent %s", paused.get("creator"), plan["item_key"],
+                    ", ".join(res.get("sent") or []) or "nothing")
+    import threading
+    threading.Thread(target=run, daemon=True).start()
+    return {"status": "queued", "reason": ""}
+
+
+def keep_mine(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+              tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
+    """"Keep mine" for a paused followed set: stop following it for good (as Stop does)."""
+    plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, with_presets=False)
+    if not plan.get("paused") or plan["paused"]["kind"] != "set":
+        return {"status": "skipped"}
+    from . import mediux_follow as mf
+    with db.get_db() as conn:
+        mf.ensure_tables()
+        conn.execute("UPDATE mediux_follows SET status_reason='Stopped by you' WHERE group_id=? AND media_type=? "
+                     "AND item_key=? AND status='dropped' AND status_reason='Changed by hand'",
+                     (plan["group_id"], plan["media_type"], plan["item_key"]))
+    return {"status": "done"}

@@ -121,3 +121,39 @@ def api_poster_plan_apply(req: PosterPlanApplyRequest):
     from .. import poster_plan
     return poster_plan.reconcile(req.server_id, req.rating_key, req.library_id,
                                  _media_type(req.media_type) == "tv", req.tmdb_id, req.tvdb_id)
+
+
+class PosterPlanOnChangeRequest(BaseModel):
+    group_id: str
+    media_type: str = "movie"
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+    on_change: Optional[str] = None  # None: back to the default
+
+
+@router.post("/poster-plan/on-change")
+def api_poster_plan_on_change(req: PosterPlanOnChangeRequest):
+    """A title's own "If it changes on the server" (v1.9.38)."""
+    from .. import poster_plan
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    try:
+        n = poster_plan.set_on_change(req.group_id, _media_type(req.media_type), req.items, req.on_change)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"updated": n}
+
+
+@router.post("/poster-plan/resume")
+def api_poster_plan_resume(req: PosterPlanApplyRequest):
+    """Undo a pause from a hand send (v1.9.38): the plan takes the poster back."""
+    from .. import poster_plan
+    return poster_plan.resume(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
+                              req.tmdb_id, req.tvdb_id)
+
+
+@router.post("/poster-plan/keep-mine")
+def api_poster_plan_keep_mine(req: PosterPlanApplyRequest):
+    """Keep the poster sent by hand and stop following the set for good."""
+    from .. import poster_plan
+    return poster_plan.keep_mine(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
+                                 req.tmdb_id, req.tvdb_id)
