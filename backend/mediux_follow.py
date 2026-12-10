@@ -727,6 +727,115 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
         result["errors"].append(f"{title}: {e}")
 
 
+# --- New seasons of a followed show (v1.9.52) -----------------------------------
+
+def has_followed_shows() -> bool:
+    """True when a show poster is followed (its set's season posters go out
+    as the seasons arrive)."""
+    try:
+        ensure_tables()
+        with db.get_db() as conn:
+            return conn.execute("SELECT 1 FROM mediux_follows WHERE media_type='tv' AND piece='poster' "
+                                "AND season_index=-1 AND status='following' LIMIT 1").fetchone() is not None
+    except Exception:
+        return False
+
+
+def _pending_seasons(tmdb_ids, ask_mediux: bool) -> List[Dict[str, Any]]:
+    """[{group_id, tmdb_id, item_key, set_id, set, seasons, with_overlays, title}]
+    for followed show posters whose set has season posters with no follow row
+    yet (any status: a season changed by hand is left alone). `ask_mediux`
+    False reads the local set cache only; True may ask MediUX (24 h cache)."""
+    from . import mediux_client, mediux_first
+    ensure_tables()
+    with db.get_db() as conn:
+        rows = _rows(conn.execute("SELECT %s FROM mediux_follows WHERE media_type='tv' AND piece='poster'"
+                                  % ", ".join(_COLUMNS)))
+    have: Dict[tuple, Set[int]] = {}
+    shows: Dict[tuple, Dict[str, Any]] = {}
+    for r in rows:
+        k = (r["group_id"], r["item_key"])
+        have.setdefault(k, set()).add(int(r["season_index"]))
+        if int(r["season_index"]) == -1 and r["status"] == "following" and r["set_id"]:
+            shows[k] = r
+    out: List[Dict[str, Any]] = []
+    for (gid, item_key), r in shows.items():
+        if not item_key.startswith("tmdb:"):
+            continue
+        tmdb_id = int(item_key.split(":", 1)[1])
+        if tmdb_ids is not None and tmdb_id not in tmdb_ids:
+            continue
+        if not any(i >= 0 for i in have[(gid, item_key)]):
+            continue  # imported without season posters: leave the seasons alone
+        if mediux_first.is_on(gid, "tv", tmdb_id):
+            continue  # MediUX first picks each new season by creator rank
+        sets = mediux_client.get_show_sets(tmdb_id) if ask_mediux else mediux_client.cached_show_sets(tmdb_id)
+        s = next((x for x in sets or [] if str(x.get("set_id")) == str(r["set_id"])), None)
+        if not s:
+            continue
+        seasons = {int(n): e for n, e in (s.get("season_posters") or {}).items()
+                   if e and int(n) not in have[(gid, item_key)]}
+        if seasons:
+            out.append({"group_id": gid, "tmdb_id": tmdb_id, "item_key": item_key, "set_id": str(r["set_id"]),
+                        "set": s, "seasons": seasons, "with_overlays": bool(r["with_overlays"]),
+                        "title": r.get("title") or item_key})
+    return out
+
+
+def send_new_seasons(tmdb_ids=None, ask_mediux: bool = False) -> Dict[str, Any]:
+    """Send a followed show set's season posters for seasons that are on the
+    servers now and weren't followed before (a new season arrived after the
+    set had its poster). Seasons not on any server yet are counted in
+    `missing` and tried again next time. Returns {sent, missing, updated,
+    errors}. Never raises."""
+    from . import custom_posters
+    total: Dict[str, Any] = {"sent": 0, "missing": 0, "updated": [], "errors": []}
+    try:
+        pending = _pending_seasons(tmdb_ids, ask_mediux)
+    except Exception as e:
+        logger.warning("[MEDIUX_FOLLOW] New-season check failed: %s", e)
+        total["errors"].append(str(e))
+        return total
+    for p in pending:
+        try:
+            member = _member_for_group(p["group_id"], "tv", p["tmdb_id"])
+            if not member:
+                continue
+            _gid, copies = _copies(member[0], member[1], "tv", p["tmdb_id"], None)
+            if not copies:
+                continue
+            on_server: Set[int] = set()
+            for c in copies:
+                try:
+                    on_server |= set(custom_posters._season_keys(c))
+                except Exception as ex:
+                    total["errors"].append(f"{p['title']}: seasons on {c['server_id']}: {ex}")
+            present = {i: e for i, e in p["seasons"].items() if i in on_server}
+            total["missing"] += len(p["seasons"]) - len(present)
+            if not present:
+                continue
+            with db.get_db() as conn:
+                t = conn.execute("SELECT tvdb_id FROM tv_cache WHERE tmdb_id=? AND tvdb_id IS NOT NULL LIMIT 1",
+                                 (p["tmdb_id"],)).fetchone()
+            sent: List[str] = []
+            errors: List[str] = []
+            _import_posters(p["group_id"], "tv", p["tmdb_id"], t[0] if t else None, p["item_key"], copies, present,
+                            p["set_id"], p["set"].get("creator") or "", p["with_overlays"], p["title"],
+                            copies[0].get("year"), sent, errors, set_mode=False)
+            now = {int(r["season_index"]) for r in list_for_item(p["group_id"], "tv", p["item_key"])
+                   if r["piece"] == "poster" and r["status"] == "following"}
+            done = sorted(i for i in present if i in now)
+            total["sent"] += len(done)
+            total["errors"].extend(f"{p['title']}: {e}" for e in errors[:3])
+            if done:
+                names = ", ".join("Specials" if i == 0 else f"Season {i}" for i in done)
+                total["updated"].append(f"{p['title']} ({names} poster)")
+                logger.info("[MEDIUX_FOLLOW] %s: sent the set's %s poster(s) for the new season(s)", p["title"], names)
+        except Exception as e:
+            total["errors"].append(f"tmdb {p['tmdb_id']}: {e}")
+    return total
+
+
 check_running = False  # the activity tray shows it
 
 

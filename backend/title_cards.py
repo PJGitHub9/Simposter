@@ -541,6 +541,14 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         total["errors"].extend(res["errors"][:3])
         if res["sent"]:
             updated.append(f"{_show_title(p['tmdb_id'])} ({res['sent']} new title card{'s' if res['sent'] != 1 else ''})")
+    # Season posters a followed show set already has, for seasons that just arrived (v1.9.52).
+    try:
+        ns = mf.send_new_seasons(tmdb_ids, ask_mediux)
+        total["missing"] += ns["missing"]
+        total["errors"].extend(ns["errors"])
+        updated.extend(ns["updated"])
+    except Exception as e:
+        total["errors"].append(f"new seasons: {e}")
     if total["errors"]:
         logger.info("[TITLE_CARDS] New-episode check: %d error(s), first: %s", len(total["errors"]),
                     total["errors"][0])
@@ -617,6 +625,12 @@ def tmdb_ids_for_show(tvdb_id=None, rating_key=None, server_id: Optional[str] = 
     return out
 
 
+def _has_followed() -> bool:
+    """Title cards or a show poster followed: new episodes may need something."""
+    from . import mediux_follow as mf
+    return has_followed_cards() or mf.has_followed_shows()
+
+
 def has_followed_cards() -> bool:
     from . import database as db, mediux_follow as mf
     try:
@@ -632,10 +646,10 @@ def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str]
     """A webhook said a show got new episodes. Cheap when nothing follows."""
     from . import mediux_first
     managed = mediux_first.any_titles()
-    if not has_followed_cards() and not managed:
+    if not _has_followed() and not managed:
         return
     ids = tmdb_ids_for_show(tvdb_id, rating_key, server_id)
-    if ids and has_followed_cards():
+    if ids and _has_followed():
         queue_new_episodes(ids, delay=120.0, retry=True)
     if ids and managed:
         for group_id, media_type, id_type, item_id in mediux_first.titles():
@@ -648,5 +662,5 @@ def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str]
 def after_scan() -> None:
     """End of a TV scan: send cards for episodes the scan may have found, and
     look for followed cards changed on the servers."""
-    if has_followed_cards():
+    if _has_followed():
         queue_new_episodes(None, delay=5.0)

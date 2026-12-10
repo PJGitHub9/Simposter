@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.52 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.52).
+
+### Fixes
+- **New season of a followed show**: when a followed show set already has a season's poster and that season arrives later, the poster is now sent with the new-episode check (after a library scan, a Sonarr import or a Tautulli "added"), like title cards. Before, it waited for the weekly full follow check, and the new season showed the server's own poster until then. A season not on any server yet is tried again 15 minutes later and at the next scan. Shows imported without season posters, seasons changed by hand, and MediUX plan titles are left alone.
+
 ## v1.9.51 (2026-12-10)
 
 `simposter-v2` branch (cloud agent).

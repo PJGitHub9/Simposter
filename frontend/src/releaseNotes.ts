@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.52',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'A new season of a show that follows a MediUX set gets the set\'s season poster as soon as it arrives, instead of at the weekly check.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.51',
     date: '2026-12-10',
     sections: [
