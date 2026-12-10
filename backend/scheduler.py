@@ -1165,7 +1165,8 @@ MEDIUX_FOLLOW_FULL_JOB = "mediux_follow_full"
 
 
 def schedule_mediux_follow() -> bool:
-    """Daily MediUX follow check at 04:30 and a full one on Sundays at 05:00,
+    """Daily MediUX follow check at 04:MM and a full one on Sundays at 05:MM
+    (MM picked at random once per install, mediux_follow.schedule_minute),
     while any piece is followed (backend/mediux_follow.py). Removes both jobs
     when nothing is. True when the jobs are scheduled."""
     if _scheduler is None:
@@ -1177,11 +1178,12 @@ def schedule_mediux_follow() -> bool:
                 if _scheduler.get_job(job_id):
                     _scheduler.remove_job(job_id)
             return False
-        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(hour=4, minute=30),
+        minute = mediux_follow.schedule_minute()
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(hour=4, minute=minute),
                            kwargs={"full": False}, id=MEDIUX_FOLLOW_DAILY_JOB,
                            name="MediUX follow check (daily)", replace_existing=True,
                            max_instances=1, coalesce=True)
-        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(day_of_week="sun", hour=5, minute=0),
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(day_of_week="sun", hour=5, minute=minute),
                            kwargs={"full": True}, id=MEDIUX_FOLLOW_FULL_JOB,
                            name="MediUX follow check (full, weekly)", replace_existing=True,
                            max_instances=1, coalesce=True)

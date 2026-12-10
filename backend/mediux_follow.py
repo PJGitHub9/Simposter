@@ -528,6 +528,7 @@ def on_manual_send(rating_key: str, server_id: Optional[str], piece: str,
 
 _MAX_FEED_DAYS = 14
 _FULL_CHECK_GAP = 1.0  # seconds between titles on a full check
+_MAX_HOLD_WAIT = 300  # longest 429 Retry-After the check waits out before stopping for the night
 
 
 def _ensure_state(conn) -> None:
@@ -547,6 +548,25 @@ def _set_state(key: str, value: str) -> None:
         conn.execute("INSERT OR REPLACE INTO mediux_follow_state (key, value) VALUES (?,?)", (key, value))
         conn.commit()
 
+
+
+def schedule_minute() -> int:
+    """The minute past the hour the checks start (daily 04:MM, Sundays
+    05:MM). Picked at random once per install and kept, never 0, 15, 30 or 45:
+    MediUX asked tools not to all sync at the same moment."""
+    try:
+        v = int(_get_state("schedule_minute") or -1)
+        if 1 <= v <= 59 and v % 15:
+            return v
+    except (TypeError, ValueError):
+        pass
+    import random
+    v = random.choice([m for m in range(1, 60) if m % 15])
+    try:
+        _set_state("schedule_minute", str(v))
+    except Exception:
+        pass
+    return v
 
 def mark_gone(group_id: str, media_type: str, item_key: str, piece: str, season_index: int,
               reason: str = "Removed by the creator") -> None:
@@ -753,6 +773,11 @@ def _run_follow_check(full: bool = False) -> Dict[str, Any]:
                     import time
                     time.sleep(_FULL_CHECK_GAP)
                 sets = mediux_client.fetch_sets_now(mt, tmdb_id)
+                if sets is None and 0 < mediux_client.held_seconds() <= _MAX_HOLD_WAIT:
+                    # MediUX asked us to slow down: wait what it asked, then carry on
+                    import time
+                    time.sleep(mediux_client.held_seconds() + 0.5)
+                    sets = mediux_client.fetch_sets_now(mt, tmdb_id)
                 if sets is None:
                     # MediUX is down or paused: leave everything for next run.
                     result["skipped_outage"] = True

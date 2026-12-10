@@ -344,7 +344,7 @@ Older names: Full is **Simposter design**, Overlay only is **Server poster + ove
 
 A MediUX creator's set can stay up to date by itself. In the movie editor, pick a MediUX poster (switch MediUX on in Settings → Sources first) and press **Use this set and follow it** under the current poster. Simposter sends the set's poster, logo and backdrop to every server the movie is on, then follows them: when the creator changes one, the new version is sent for you.
 
-- **When it checks**: every night at 4:30 it looks at the sets MediUX says changed that day; every Sunday at 5:00 it reads every set you follow. Nothing is checked while you follow nothing.
+- **When it checks**: every night between 4:00 and 5:00 it looks at the sets MediUX says changed that day; every Sunday between 5:00 and 6:00 it reads every set you follow. The exact minute is picked at random once per install, so not every Simposter asks MediUX at the same moment. Nothing is checked while you follow nothing.
 - **Your changes win**: send a poster, logo or backdrop yourself (editor, Batch Edit, Poster Import, the Logos or Backdrops pages) and only that piece stops following. For a show, a season you replace stops following on its own.
 - **Stop following**: the editor shows *Following <creator>'s set · Stop*. Stop ends following for the poster (and its seasons); the logo and backdrop keep following.
 - **If the creator removes a piece**, you keep the last one. If MediUX is down, the check waits until the next night; nothing stops following because of it.

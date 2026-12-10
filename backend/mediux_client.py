@@ -35,9 +35,9 @@ API = "https://api.mediux.io"
 IMG = "https://img.mediux.io"
 BASE = IMG  # kept for older callers
 CACHE_SECONDS = 24 * 3600
-# One short retry: these requests sit in front of the editor's poster list, so a
-# struggling MediUX must not hold it up (a missed result is just retried later).
-_RETRY_WAITS = (1,)
+# Longest 429 hold a request waits out; a longer one fails the request at once
+# (these requests sit in front of the editor's poster list, so a struggling
+# MediUX must not hold it up; a missed result is tried again later).
 _RETRY_AFTER_CAP = 3
 _TIMEOUT = 10
 # A title whose MediUX requests failed (5xx, rate limit, unreachable) is skipped
@@ -159,37 +159,152 @@ class _Failed(Exception):
     pass
 
 
-def _get(path: str, *, follow: bool = False) -> requests.Response:
-    """GET api.mediux.io<path> with 429/503 retries. 404 is returned, other
-    errors raise _Failed. Redirects are never followed (lookups read Location)."""
-    waits = list(_RETRY_WAITS)
+class _RateLimited(_Failed):
+    """MediUX asked us to slow down (429); nothing is sent until the hold ends."""
+
+
+class _Resp:
+    """What callers read from a MediUX answer: status, headers, JSON body.
+    Kept so the same answer can be reused (memo, ETag) without a request."""
+
+    def __init__(self, status_code: int, headers: Dict[str, str], text: str):
+        self.status_code = status_code
+        self.headers = headers
+        self.text = text
+
+    def json(self) -> Any:
+        return json.loads(self.text)
+
+
+# MediUX asks clients to fetch each thing once per sync, to use ETags, and to
+# wait the Retry-After a 429 gives (it slows down a client that asks for the
+# same thing more than 5 times in 10 seconds). So:
+# - an identical GET within _MEMO_SECONDS reuses the answer, and identical GETs
+#   running at the same time share one request;
+# - the last 200 for each path is stored with its ETag (mediux_etags) and sent
+#   back as If-None-Match; a 304 reuses it;
+# - a 429 holds every request until its Retry-After has passed. A caller that
+#   would wait at most _RETRY_AFTER_CAP seconds waits; others fail at once
+#   (_RateLimited) and are tried again later, as for any failure.
+_MEMO_SECONDS = 300
+_memo: Dict[str, Tuple[float, _Resp]] = {}
+_memo_locks: Dict[str, threading.Lock] = {}
+_memo_guard = threading.Lock()
+_hold_until = 0.0
+_RETRY_AFTER_DEFAULT = 30.0
+_RETRY_AFTER_MAX = 600.0
+_ETAG_KEEP_SECONDS = 30 * 86400
+
+
+def held_seconds() -> float:
+    """Seconds left on a 429 hold (0 when MediUX hasn't asked us to wait)."""
+    return max(0.0, _hold_until - time.time())
+
+
+def _etag_table(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS mediux_etags (path TEXT PRIMARY KEY, etag TEXT, body TEXT, "
+                 "fetched_at REAL)")
+
+
+def _etag_get(path: str) -> Optional[Tuple[str, str]]:
+    try:
+        with db.get_db() as conn:
+            _etag_table(conn)
+            row = conn.execute("SELECT etag, body FROM mediux_etags WHERE path=?", (path,)).fetchone()
+        return (str(row[0]), str(row[1])) if row and row[0] else None
+    except Exception:
+        return None
+
+
+def _etag_put(path: str, etag: str, body: str) -> None:
+    try:
+        now = time.time()
+        with db.get_db() as conn:
+            _etag_table(conn)
+            conn.execute("INSERT OR REPLACE INTO mediux_etags VALUES (?,?,?,?)", (path, etag, body, now))
+            if int(now) % 50 == 0:
+                conn.execute("DELETE FROM mediux_etags WHERE fetched_at < ?", (now - _ETAG_KEEP_SECONDS,))
+            conn.commit()
+    except Exception as e:
+        logger.debug("[MEDIUX] etag store failed: %s", e)
+
+
+def _retry_after(r) -> float:
+    try:
+        v = float((r.headers or {}).get("Retry-After"))
+        return min(max(v, 1.0), _RETRY_AFTER_MAX)
+    except (TypeError, ValueError):
+        return _RETRY_AFTER_DEFAULT
+
+
+def _request(path: str) -> _Resp:
+    """One GET to MediUX, honouring a 429 hold and the stored ETag."""
+    global _hold_until
     while True:
+        wait = held_seconds()
+        if wait > 0:
+            if wait > _RETRY_AFTER_CAP:
+                raise _RateLimited("MediUX rate limit (asked to wait %d s)" % round(wait))
+            time.sleep(wait)
+        headers = _headers()
+        stored = _etag_get(path)
+        if stored:
+            headers["If-None-Match"] = stored[0]
         try:
-            r = _session.get(API + path, headers=_headers(), timeout=_TIMEOUT, allow_redirects=False)
+            r = _session.get(API + path, headers=headers, timeout=_TIMEOUT, allow_redirects=False)
         except requests.RequestException as e:
             raise _Failed(config.redact_secrets(str(e)))
+        if r.status_code == 304 and stored:
+            return _Resp(200, {"ETag": stored[0]}, stored[1])
         if r.status_code == 503:
             # MediUX's API is down (its Retry-After is ~30 s): don't wait for it.
             raise _Failed("MediUX is temporarily unavailable")
         if r.status_code == 429:
-            if not waits:
-                raise _Failed("MediUX rate limit")
-            wait = waits.pop(0)
-            try:
-                wait = min(float(r.headers.get("Retry-After")), _RETRY_AFTER_CAP)
-            except (TypeError, ValueError):
-                pass
-            time.sleep(wait)
-            continue
-        if r.status_code == 404 or (r.status_code in (301, 302, 307, 308) and not follow):
-            return r
-        if r.status_code >= 300:
-            raise _Failed("MediUX returned HTTP %d" % r.status_code)
+            _hold_until = max(_hold_until, time.time() + _retry_after(r))
+            logger.info("[MEDIUX] MediUX asked us to slow down; waiting %d s before the next request",
+                        round(held_seconds()))
+            continue  # waits (short hold) or raises (long hold) at the top
+        hdrs = {k: v for k, v in r.headers.items() if k.lower() in ("location", "etag")}
+        if r.status_code == 200 and r.headers.get("ETag"):
+            _etag_put(path, r.headers["ETag"], r.text)
+        return _Resp(r.status_code, hdrs, r.text)
+
+
+def _get(path: str, *, follow: bool = False, fresh: bool = False) -> _Resp:
+    """GET api.mediux.io<path>. 404 is returned, other errors raise _Failed
+    (_RateLimited for a 429). Redirects are never followed (lookups read
+    Location). An identical GET in the last _MEMO_SECONDS is answered from
+    memory unless `fresh`."""
+    now = time.time()
+    with _memo_guard:
+        hit = _memo.get(path)
+        lock = _memo_locks.setdefault(path, threading.Lock())
+    if hit and not fresh and now - hit[0] < _MEMO_SECONDS:
+        r = hit[1]
+    else:
+        with lock:  # identical requests running at once share one
+            with _memo_guard:
+                hit = _memo.get(path)
+            if hit and not fresh and time.time() - hit[0] < _MEMO_SECONDS:
+                r = hit[1]
+            else:
+                r = _request(path)
+                with _memo_guard:
+                    _memo[path] = (time.time(), r)
+                    if len(_memo) > 4000:
+                        cut = time.time() - _MEMO_SECONDS
+                        for k in [k for k, (t, _) in _memo.items() if t < cut]:
+                            _memo.pop(k, None)
+                            _memo_locks.pop(k, None)
+    if r.status_code == 404 or (r.status_code in (301, 302, 307, 308) and not follow):
         return r
+    if r.status_code >= 300:
+        raise _Failed("MediUX returned HTTP %d" % r.status_code)
+    return r
 
 
-def _json(path: str) -> Any:
-    r = _get(path)
+def _json(path: str, fresh: bool = False) -> Any:
+    r = _get(path, fresh=fresh)
     if r.status_code == 404:
         return None
     try:
@@ -419,6 +534,9 @@ def _get_sets(media_type: str, tmdb_id: int, force: bool = False,
                 return cached
         key = (media_type, tmdb_id)
         now = time.time()
+        if held_seconds() > _RETRY_AFTER_CAP:
+            logger.debug("[MEDIUX] %s %s: skipped, MediUX asked us to wait", media_type, tmdb_id)
+            return fail
         if now < _paused_until:
             logger.debug("[MEDIUX] %s %s: skipped, MediUX keeps failing (%s)", media_type, tmdb_id, _pause_reason)
             return fail
@@ -427,6 +545,9 @@ def _get_sets(media_type: str, tmdb_id: int, force: bool = False,
             return fail
         try:
             sets = _fetch(media_type, tmdb_id)
+        except _RateLimited as e:
+            logger.info("[MEDIUX] %s %s: %s; trying again later", media_type, tmdb_id, e)
+            return fail
         except _Failed as e:
             if _record_failure(key, str(e)):
                 logger.warning("[MEDIUX] %s %s: %s; several titles failed in a row, skipping MediUX for %d minutes",
@@ -503,7 +624,7 @@ def cached_show_sets(tmdb_id: int) -> Optional[List[Dict[str, Any]]]:
 def check_connection() -> Tuple[bool, str]:
     """Settings' Test button: can Simposter read MediUX? (No key involved.)"""
     try:
-        data = _json("/movies/603")
+        data = _json("/movies/603", fresh=True)
     except _Failed as e:
         return False, str(e)
     if not isinstance(data, dict):

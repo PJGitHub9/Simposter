@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.40 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/mediux-politeness.md`.
+
+### Changes
+- **Lighter on MediUX**, following MediUX's notice to tool builders:
+  - Identical requests within 5 minutes reuse the answer, and identical requests made at the same time share one (a collection's sets used to be read again for every film in it).
+  - Answers are kept with their ETag and asked for again with If-None-Match, so an unchanged answer costs MediUX almost nothing.
+  - A "slow down" (429) is waited out for the time MediUX gives before anything else is sent. Overnight checks wait and carry on, and a rate limit no longer pauses MediUX for 5 minutes as if it were down.
+  - The nightly and Sunday follow checks start at a minute picked at random once per install (between 4:00 and 5:00, and 5:00 and 6:00) instead of 4:30 and 5:00 everywhere.
+
 ## v1.9.39 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/ui-polish.md`.

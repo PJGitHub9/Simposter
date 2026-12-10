@@ -601,7 +601,8 @@ def run_scan(server_id: str, library_id: str, media_type: str, force: bool = Fal
                     break
                 except mediux_client._Failed as e:
                     if attempt == 1 and "rate limit" in str(e).lower():
-                        time.sleep(_RATE_LIMIT_PAUSE)  # MediUX asked us to slow down
+                        # MediUX asked us to slow down: wait what it asked (at most 5 min)
+                        time.sleep(max(_RATE_LIMIT_PAUSE, min(mediux_client.held_seconds(), 300)))
                         continue
                     logger.warning("[MEDIUX_BOXSET] Scan %s %s: %s", media_type, t, e)
                     with _scan_lock:

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.40',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Simposter asks MediUX for less: repeated requests reuse the answer, unchanged answers are almost free, and a request to slow down is waited out.',
+          'The nightly MediUX checks start at a random minute between 4:00 and 5:00 (Sundays 5:00 to 6:00), picked once per install, so not every Simposter asks at the same moment.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.39',
     date: '2026-12-10',
     sections: [
