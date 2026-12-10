@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import PosterModeMenu from '../PosterModeMenu.vue'
 import { getApiBase } from '@/services/apiBase'
-import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeLabel, modeReasonText, OVERLAY_ONLY_SOURCE, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
+import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
 import type { MovieInput } from '@/services/types'
 
 const props = defineProps<{ movie: MovieInput }>()
@@ -78,9 +77,81 @@ async function dismissWarning() {
   }
 }
 
-async function onChanged(_m: PosterMode | null, updated: number) {
-  if (updated > 0) await reloadMode()
+// ── The poster plan (v1.9.37): where the poster comes from, its overlays, and
+// what a change on the server does (GET /api/poster-plan). Choices map back to
+// the stored modes (backend/poster_plan.to_mode).
+type Plan = {
+  poster: 'design' | 'mediux' | 'server'
+  overlays: boolean | null
+  mediux: { pick: 'ranked' | 'set'; creator?: string; set_id?: string } | null
+  on_change: string
+  origin: string
+  overlay_preset?: { preset_name?: string; preset_id?: string } | null
+  design_preset?: { preset_name?: string } | null
 }
+const plan = ref<Plan | null>(null)
+const ON_CHANGE_TEXT: Record<string, string> = {
+  put_back: 'put Simposter\'s poster back',
+  redraw: 'draw the overlays on the new poster',
+  notify: 'tell me (and list it in History)',
+  list: 'list it in History',
+  ignore: 'nothing',
+}
+async function loadPlan() {
+  if (!applicable.value || !hasIds.value) { plan.value = null; return }
+  const p = new URLSearchParams({ server_id: serverId.value, rating_key: String(props.movie.key), library_id: libraryId.value,
+    media_type: mediaType.value })
+  if (props.movie.tmdb_id) p.set('tmdb_id', String(props.movie.tmdb_id))
+  if (props.movie.tvdb_id) p.set('tvdb_id', String(props.movie.tvdb_id))
+  try {
+    const res = await fetch(`${apiBase}/api/poster-plan?${p}`)
+    plan.value = res.ok ? await res.json() : null
+  } catch { plan.value = null }
+}
+// The picker's value: MediUX's followed set is its own entry (it is changed from the follow line).
+const posterChoice = computed(() => {
+  const p = plan.value
+  if (!p) return mode.value === 'overlay_only' || mode.value === 'leave_alone' ? 'server' : mode.value.startsWith('mediux') ? 'mediux' : 'design'
+  return p.poster === 'mediux' && p.mediux?.pick === 'set' ? 'set' : p.poster
+})
+const overlaysOn = computed(() => (plan.value ? !!plan.value.overlays : mode.value === 'overlay_only' || mode.value === 'mediux_overlay'))
+const followingCreator = computed(() => plan.value?.mediux?.pick === 'set' ? (plan.value.mediux.creator || 'a creator') : '')
+const saving = ref(false)
+const saveMsg = ref('')
+function modeFor(poster: string, overlays: boolean): PosterMode | null {
+  if (poster === 'design') return 'full'
+  if (poster === 'server') return overlays ? 'overlay_only' : 'leave_alone'
+  if (poster === 'mediux') return overlays ? 'mediux_overlay' : 'mediux'
+  return null // 'set': changed from the follow line
+}
+async function choose(poster: string, overlays: boolean) {
+  const next = modeFor(poster, overlays)
+  if (!next || next === mode.value || !groupLoaded.value) return
+  await setMode(next)
+}
+async function setMode(next: PosterMode | null) {
+  saving.value = true
+  saveMsg.value = ''
+  try {
+    // From the editor a MediUX plan waits for Apply (v1.9.35).
+    await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, true)
+    await reloadMode()
+    await loadPlan()
+    saveMsg.value = 'Saved'
+  } catch {
+    saveMsg.value = 'Could not save'
+  } finally {
+    saving.value = false
+    setTimeout(() => { saveMsg.value = '' }, 2500)
+  }
+}
+const overlayText = computed(() => {
+  const p = plan.value
+  if (posterChoice.value === 'design') return "from the design's own preset"
+  if (!overlaysOn.value) return ''
+  const name = p?.overlay_preset?.preset_name
+  return name ? `from ${name}` : 'no preset with overlays yet'
+})
 
 // Overlay only: which preset Simposter redraws on its own (v1.9.13).
 const ooPreset = ref<OverlayOnlyPreset | null>(null)
@@ -113,22 +184,52 @@ watch(() => props.movie.key, () => {
   reason.value = props.movie.poster_mode_reason || ''
   warning.value = props.movie.poster_mode_warning || ''
   loadGroup()
+  loadPlan()
 }, { immediate: true })
 </script>
 
 <template>
-  <div v-if="applicable && hasIds" class="poster-mode-line" :class="'pm-' + mode">
-    <span class="pm-label">Poster mode: <strong>{{ modeLabel(mode) }}</strong> ({{ sourceText }})</span>
-    <PosterModeMenu wait-for-apply :group-id="groupId" :media-type="mediaType" :items="modeItems" :disabled="!groupLoaded" @changed="onChanged" />
+  <div v-if="applicable && hasIds" class="poster-mode-line poster-plan" :class="'pm-' + mode">
+    <div class="pp-head">
+      <span class="pp-title">Poster plan</span>
+      <span class="pp-origin">{{ plan?.origin === 'following' ? 'following a MediUX set' : sourceText }}</span>
+    </div>
+
+    <label class="pp-field">
+      <span class="pp-label">Poster from</span>
+      <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving"
+        @change="choose(($event.target as HTMLSelectElement).value, overlaysOn)">
+        <option value="design" title="Simposter makes the poster with a template and preset.">Simposter design</option>
+        <option value="mediux" title="Your highest-ranked MediUX creator that has it; if none does, the library's auto-generate preset. Upgrades when a better-ranked creator posts.">MediUX</option>
+        <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
+        <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded).">Keep server poster</option>
+      </select>
+    </label>
+
+    <label class="pp-check" :class="{ dim: posterChoice === 'design' || posterChoice === 'set' }">
+      <input type="checkbox" :checked="overlaysOn || posterChoice === 'design'"
+        :disabled="!groupLoaded || saving || posterChoice === 'design' || posterChoice === 'set'"
+        @change="choose(posterChoice, ($event.target as HTMLInputElement).checked)" />
+      <span>Overlays<template v-if="overlayText">: {{ overlayText }}</template></span>
+    </label>
+
+    <p v-if="plan" class="pp-line">If it changes on the server: <strong>{{ ON_CHANGE_TEXT[plan.on_change] || plan.on_change }}</strong></p>
+
+    <div class="pp-actions">
+      <button v-if="reason === 'manual' && plan?.origin !== 'following'" type="button" class="pp-link" :disabled="saving" title="Clear the choice made here; the library's rules (or Simposter design) apply"
+        @click="setMode(null)">Use library rules</button>
+      <span v-if="saveMsg" class="pp-msg">{{ saveMsg }}</span>
+    </div>
+
     <template v-if="mode === 'overlay_only'">
       <p v-if="ooText" class="pm-note">{{ ooText }}</p>
       <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
     </template>
-    <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this title alone; sending will still replace its poster.</p>
+    <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this poster alone; sending will still replace it.</p>
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
-      Posters come from your highest-ranked MediUX creator, else the library's auto-generate preset, and upgrade when a better creator posts.
-      The preview shows what it sends; nothing is sent until you click Apply.
+      The preview shows what MediUX sends; nothing is sent until you click Apply.
     </p>
+    <p v-else-if="posterChoice === 'set'" class="pm-note">Following a MediUX set: the creator's updates are sent. Stop following it from the line under the poster.</p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}
       <button type="button" class="pm-dismiss" :disabled="!groupLoaded" @click="dismissWarning">Dismiss</button>
@@ -137,6 +238,36 @@ watch(() => props.movie.key, () => {
 </template>
 
 <style scoped>
+.poster-plan {
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-strong, rgba(255, 255, 255, 0.03));
+}
+.pp-head { display: flex; flex-direction: column; gap: 1px; }
+.pp-title { color: var(--text); font-weight: 600; font-size: var(--fs-small); }
+.pp-origin { font-size: var(--fs-meta); }
+.pp-field { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.pp-label { font-size: var(--fs-meta); }
+.pp-select {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: var(--fs-small);
+}
+.pp-check { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; }
+.pp-check.dim { opacity: 0.75; cursor: default; }
+.pp-check input { margin-top: 2px; }
+.pp-line { margin: 0; }
+.pp-line strong { color: var(--text); font-weight: 500; }
+.pp-actions { display: flex; gap: 8px; align-items: center; }
+.pp-actions:empty { display: none; }
+.pp-link { padding: 0; border: none; background: none; color: var(--accent); font-size: inherit; cursor: pointer; text-decoration: underline; }
+.pp-msg { font-size: var(--fs-meta); }
 .poster-mode-line {
   display: flex;
   flex-direction: column;

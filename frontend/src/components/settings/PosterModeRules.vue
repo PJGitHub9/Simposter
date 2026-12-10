@@ -69,11 +69,11 @@ function inactiveNote(rule: PosterModeRule): string {
 
 <template>
   <div class="mode-rules">
-    <span class="rules-title">Poster mode rules</span>
+    <span class="rules-title">Poster plan rules</span>
     <span class="rules-help">
-      A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that mode.
-      "Leave alone" wins over "Overlay only"; a mode set by hand wins over both.
-      Overlay only keeps the title's own poster and draws overlays on it: the preset last used on that title, else this group's auto-generate preset.
+      A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead of Simposter design.
+      "Keep server poster" wins over the others; a plan set by hand in the editor or Batch Edit wins over every rule.
+      "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the preset last used on it, else this group's auto-generate preset.
     </span>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <select
@@ -97,10 +97,10 @@ function inactiveNote(rule: PosterModeRule): string {
         class="rule-select"
         @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
       >
-        <option value="overlay_only">Overlay only</option>
-        <option value="leave_alone">Leave alone</option>
-        <option value="mediux">MediUX first</option>
-        <option value="mediux_overlay">MediUX first with overlays</option>
+        <option value="mediux">MediUX</option>
+        <option value="mediux_overlay">MediUX + overlays</option>
+        <option value="leave_alone">Keep server poster</option>
+        <option value="overlay_only">Server poster + overlays</option>
       </select>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>

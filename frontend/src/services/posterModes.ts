@@ -7,21 +7,23 @@ import { getApiBase } from '@/services/apiBase'
 
 export type PosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 
+// Poster plan wording (v1.9.37): where the poster comes from, plus overlays.
+// The stored mode names (full, overlay_only, ...) are unchanged.
 export const MODE_LABELS: Record<PosterMode, string> = {
-  full: 'Full',
-  overlay_only: 'Overlay only',
-  leave_alone: 'Leave alone',
-  mediux: 'MediUX first',
-  mediux_overlay: 'MediUX first with overlays',
+  full: 'Simposter design',
+  overlay_only: 'Server poster + overlays',
+  leave_alone: 'Keep server poster',
+  mediux: 'MediUX',
+  mediux_overlay: 'MediUX + overlays',
 }
 
 /** What each mode does, for tooltips on the mode pickers. */
 export const MODE_HELP: Record<PosterMode, string> = {
-  full: 'Simposter makes the whole poster.',
+  full: 'Simposter makes the poster with a template and preset.',
   overlay_only: "Keeps the title's own poster (from another app or an import) and draws a preset's overlays on it. Which preset: the one picked in the editor or Batch Edit; when Simposter redraws on its own, the preset last drawn on the title, else the one it was last sent with, else the library's auto-generate preset.",
-  leave_alone: 'Simposter never changes the poster.',
-  mediux: "Each poster (and season poster, and episode title card) comes from the highest creator in your MediUX ranking that has it. If none of them has it, Simposter makes it with the library's auto-generate preset. When a higher-ranked creator posts it later, it replaces what was sent.",
-  mediux_overlay: "Like MediUX first, with the auto-generate preset's overlays drawn on the MediUX posters.",
+  leave_alone: "Keeps the poster on the server as it is (another app's, or one you uploaded). Simposter never changes it automatically.",
+  mediux: "MediUX (best creator): each poster (and season poster, and episode title card) comes from the highest creator in your MediUX ranking that has it. If none of them has it, Simposter makes it with the library's auto-generate preset. When a higher-ranked creator posts it later, it replaces what was sent.",
+  mediux_overlay: "Like MediUX, with a preset's overlays drawn on the MediUX posters (the one picked in the editor, else the library's auto-generate preset).",
 }
 
 export const MEDIUX_MODES: PosterMode[] = ['mediux', 'mediux_overlay']
@@ -52,7 +54,7 @@ export async function getOverlayOnlyPreset(q: {
 }
 
 export function modeLabel(mode?: string | null): string {
-  return MODE_LABELS[(mode || 'full') as PosterMode] || 'Full'
+  return MODE_LABELS[(mode || 'full') as PosterMode] || MODE_LABELS.full
 }
 
 /** Which small icon a card shows: none for Full. */
@@ -146,12 +148,12 @@ export const ruleMatchCounts = ref<Record<string, (number | null)[]>>({})
 
 // 'lost' = Full titles whose rule stopped matching (poster_mode_warning set).
 export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost'; label: string }[] = [
-  { value: '', label: 'All modes' },
-  { value: 'full', label: 'Full' },
-  { value: 'overlay_only', label: 'Overlay only' },
-  { value: 'leave_alone', label: 'Leave alone' },
-  { value: 'mediux', label: 'MediUX first' },
-  { value: 'mediux_overlay', label: 'MediUX first with overlays' },
+  { value: '', label: 'All poster plans' },
+  { value: 'full', label: MODE_LABELS.full },
+  { value: 'mediux', label: MODE_LABELS.mediux },
+  { value: 'mediux_overlay', label: MODE_LABELS.mediux_overlay },
+  { value: 'leave_alone', label: MODE_LABELS.leave_alone },
+  { value: 'overlay_only', label: MODE_LABELS.overlay_only },
   { value: 'lost', label: 'Lost its rule' },
 ]
 

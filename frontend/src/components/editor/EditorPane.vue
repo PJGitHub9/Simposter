@@ -300,7 +300,7 @@ async function mxUseEditorOverlays() {
       body: JSON.stringify({ ...{ server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '', media_type: 'movie', tmdb_id: props.movie.tmdb_id || null }, template_id: selectedTemplate.value, preset_id: selectedPreset.value }),
     })
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not save the overlays')
-    success(`MediUX first now draws the ${selectedPreset.value} overlays`)
+    success(`MediUX now draws the ${selectedPreset.value} overlays`)
     mxInfo.value = null
     render.lastPreview.value = ''
     doPreview()
@@ -324,12 +324,12 @@ async function mxApply() {
       body: JSON.stringify({ server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '',
         media_type: 'movie', tmdb_id: props.movie.tmdb_id || null }),
     })
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not start MediUX first')
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not apply MediUX')
     if (mxInfo.value) mxInfo.value = { ...mxInfo.value, pending: false }
-    success('MediUX first is updating this title now')
+    success('Sending the MediUX posters now')
     setTimeout(() => { refreshCurrentPoster(); followRefresh.value += 1 }, 8000)
   } catch (err: unknown) {
-    notifyError(err instanceof Error ? err.message : 'Could not start MediUX first')
+    notifyError(err instanceof Error ? err.message : 'Could not apply MediUX')
   } finally {
     mxApplying.value = false
   }
@@ -2753,7 +2753,7 @@ watch(
         <div class="preview-main">
           <div class="preview-header-row">
             <div class="preview-label">
-              Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX first sends for this title"> MediUX first</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
+              Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this title"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
               <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
@@ -2771,9 +2771,9 @@ watch(
               </button>
               <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
               <button v-if="props.movie.mediaType !== 'collection'" type="button" class="btn-save btn-inline" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
-              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this title's MediUX first posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
+              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this title's MediUX posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX first now' }}</span>
+                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</span>
               </button>
               <button v-else :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>

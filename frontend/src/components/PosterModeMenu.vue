@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { MODE_HELP, setPosterModes, type ModeItem, type PosterMode } from '@/services/posterModes'
+import { MODE_HELP, MODE_LABELS, setPosterModes, type ModeItem, type PosterMode } from '@/services/posterModes'
 
 const props = defineProps<{
   groupId: string
@@ -31,7 +31,7 @@ async function apply() {
     message.value = updated ? `${updated} title${updated === 1 ? '' : 's'} updated` : 'Nothing to change'
     emit('changed', mode, updated)
   } catch {
-    message.value = 'Could not set the mode'
+    message.value = 'Could not set the plan'
   } finally {
     busy.value = false
     setTimeout(() => { message.value = '' }, 3000)
@@ -42,13 +42,19 @@ async function apply() {
 <template>
   <span class="mode-menu">
     <select v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length" @change="apply">
-      <option value="">Set mode...</option>
-      <option value="full" :title="MODE_HELP.full">Full</option>
-      <option value="overlay_only" :title="MODE_HELP.overlay_only">Overlay only</option>
-      <option value="leave_alone" :title="MODE_HELP.leave_alone">Leave alone</option>
-      <option value="mediux" :title="MODE_HELP.mediux">MediUX first</option>
-      <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">MediUX first with overlays</option>
-      <option value="rules">Follow rules</option>
+      <option value="">Set poster plan...</option>
+      <optgroup label="Simposter makes it">
+        <option value="full" :title="MODE_HELP.full">{{ MODE_LABELS.full }}</option>
+      </optgroup>
+      <optgroup label="From MediUX (best creator)">
+        <option value="mediux" :title="MODE_HELP.mediux">{{ MODE_LABELS.mediux }}</option>
+        <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">{{ MODE_LABELS.mediux_overlay }}</option>
+      </optgroup>
+      <optgroup label="Keep the server's poster">
+        <option value="leave_alone" :title="MODE_HELP.leave_alone">{{ MODE_LABELS.leave_alone }}</option>
+        <option value="overlay_only" :title="MODE_HELP.overlay_only">{{ MODE_LABELS.overlay_only }}</option>
+      </optgroup>
+      <option value="rules">Use library rules</option>
     </select>
     <span v-if="message" class="mode-msg">{{ message }}</span>
   </span>

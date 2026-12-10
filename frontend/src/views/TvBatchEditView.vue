@@ -1617,12 +1617,12 @@ onMounted(async () => {
         <div v-if="selectedLeaveAloneCount > 0" class="checkboxes">
           <label class="checkbox-label">
             <input type="checkbox" v-model="includeLeaveAlone" />
-            Include Leave alone and MediUX first titles
+            Include titles kept as the server's poster or from MediUX
           </label>
         </div>
         <p v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="mode-note">
-          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Overlay only: the selected preset's overlays are drawn on their current poster, and no new poster is made. </template>
-          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Leave alone or MediUX first ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the selected preset's overlays are drawn on their current poster, and no new poster is made. </template>
+          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
         </p>
 
         <button
@@ -1681,7 +1681,7 @@ onMounted(async () => {
               {{ label }}
             </option>
           </select>
-          <select v-model="filterMode" class="filter-select" title="Poster mode">
+          <select v-model="filterMode" class="filter-select" title="Poster plan">
             <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
           <select v-model="sentFilter" class="filter-select">

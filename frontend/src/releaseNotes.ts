@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.37',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Poster modes are now poster plans: choose where the poster comes from (Simposter design, MediUX, or keep the server\'s poster), whether overlays go on it, and see what happens if it changes on the server. The editor has a Poster plan card.',
+          'New names: Full is Simposter design, Overlay only is Server poster + overlays, Leave alone is Keep server poster, MediUX first is MediUX.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.35',
     date: '2026-12-09',
     sections: [

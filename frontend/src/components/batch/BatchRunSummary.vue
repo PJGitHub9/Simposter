@@ -273,8 +273,8 @@ const listedItems = computed(() => {
 
 function itemProblem(i: RunItem): string {
   if (i.status === 'cancelled') return 'Not started: the batch was stopped'
-  if (i.status === 'skipped_leave_alone') return 'Leave alone: Simposter doesn\'t touch this poster'
-  if (i.status === 'skipped_overlay_only') return `Overlay only: ${i.error || 'nothing to send'}`
+  if (i.status === 'skipped_leave_alone') return 'Keep server poster: Simposter doesn\'t touch this poster'
+  if (i.status === 'skipped_overlay_only') return `Server poster + overlays: ${i.error || 'nothing to send'}`
   if (i.status === 'no_poster_available') return 'No poster art available yet'
   if (i.status.startsWith('skipped')) return i.error || 'Skipped'
   if (i.status === 'error') return shortError(i.error)

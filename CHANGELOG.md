@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.37 (2026-12-10)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md`.
+
+### Changes
+- **Poster plans in the UI** (step 3 of the plan clean-up; the stored modes and the API are unchanged):
+  - The editor's poster mode line is now a **Poster plan** card: **Poster from** (Simposter design, MediUX, MediUX: (creator)'s set when following one, Keep server poster), **Overlays** (the preset it draws, or "from the design's own preset"), and **If it changes on the server** (from `GET /api/poster-plan`). A change is saved as the matching mode; MediUX still waits for Apply. **Use library rules** clears a choice made by hand.
+  - New names everywhere a mode is picked or shown (Batch Edit **Set poster plan...**, group rules, grid filter, card tooltips, Batch run summary): Full is **Simposter design**, Overlay only is **Server poster + overlays**, Leave alone is **Keep server poster**, MediUX first is **MediUX**, MediUX first with overlays is **MediUX + overlays**. The Batch Edit menu groups them by where the poster comes from.
+  - Editor MediUX wording: **Apply MediUX now**, "MediUX sends ...".
+
 ## v1.9.36 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md`.
