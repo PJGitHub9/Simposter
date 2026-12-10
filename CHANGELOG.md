@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.48 (2026-12-10)
+
+`simposter-v2` branch (cloud agent).
+
+### Fixes
+- **Poster setup guide**: the MediUX first library fallback (your preset when none of your creators has a poster) only works with automatic posters on. The first step's note said otherwise; it now says so, and picking MediUX first with automatic posters off shows a note with a **Use <preset> for those** link that turns them on.
+
 ## v1.9.47 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.47 section).

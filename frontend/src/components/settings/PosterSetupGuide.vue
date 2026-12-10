@@ -285,7 +285,7 @@ async function save() {
               <option v-for="p in presetList" :key="p.key" :value="p.key">{{ p.name }}</option>
             </select>
           </div>
-          <p class="psg-note">The preset is also the fallback when MediUX has nothing, so pick it even if the box is off.</p>
+          <p class="psg-note">If a library will use MediUX first, this preset is its fallback when your creators have nothing. That only works with the box ticked.</p>
         </template>
 
         <template v-else-if="step === 'webhooks'">
@@ -327,7 +327,11 @@ async function save() {
           <div v-for="g in groups" :key="g.id" class="psg-block">
             <strong>{{ g.name || kind(g) }}</strong>
             <label class="psg-radio"><input v-model="answers[g.id]!.first" type="radio" value="mediux" />
-              MediUX first: your best-ranked creator's poster; {{ nameOf(answers[g.id]!.preset) }} when none of them has it</label>
+              MediUX first: your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</label>
+            <p v-if="answers[g.id]!.first === 'mediux' && !answers[g.id]!.auto" class="psg-warn">
+              With automatic posters off, a title none of your creators has keeps its current poster.
+              <button type="button" class="psg-link" @click="answers[g.id]!.auto = true">Use {{ nameOf(answers[g.id]!.preset) }} for those</button>
+            </p>
             <label class="psg-radio"><input v-model="answers[g.id]!.first" type="radio" value="design" />
               {{ nameOf(answers[g.id]!.preset) }} first</label>
           </div>
@@ -416,4 +420,6 @@ async function save() {
 .psg-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-primary); cursor: pointer; font-size: var(--fs-small); }
 .psg-btn:disabled { opacity: 0.5; cursor: default; }
 .psg-primary { background: var(--accent); border-color: var(--accent); color: #0b1220; font-weight: 600; }
+.psg-warn { margin: 4px 0 0 24px; font-size: 0.85em; color: var(--warning, #e0a83b); }
+.psg-link { background: none; border: 0; padding: 0; margin-left: 4px; color: var(--accent, #3ddbb0); cursor: pointer; text-decoration: underline; font: inherit; }
 </style>
