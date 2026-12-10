@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.49 (2026-12-10)
+
+`simposter-v2` branch (cloud agent).
+
+### Fixes
+- **Poster setup guide, MediUX for everything**: the Radarr/Sonarr webhook step now also shows for a library on MediUX first with automatic posters off (before, it only showed with automatic posters on), so new titles get their MediUX poster when they arrive instead of at the next scan. The webhook only prompts MediUX first to look; nothing is drawn from the preset in its URL. The step now comes last, after the MediUX questions.
+
 ## v1.9.48 (2026-12-10)
 
 `simposter-v2` branch (cloud agent).

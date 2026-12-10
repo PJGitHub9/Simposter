@@ -111,11 +111,12 @@ const arrs = computed(() => settings.arrInstances.value || [])
 type Step = 'intro' | 'new' | 'webhooks' | 'mediux' | 'priority' | 'fallback' | 'overlays' | 'summary'
 const steps = computed<Step[]>(() => {
   const s: Step[] = ['intro', 'new']
-  if (anyAuto.value) s.push('webhooks')
   s.push('mediux')
   if (mediuxOn.value) s.push('priority')
   if (designPresets.value.length) s.push('fallback')
   if (mediuxGroups.value.length) s.push('overlays')
+  // Last, once it's known what new titles get: automatic posters, or MediUX first (a webhook prompts it to look).
+  if (anyAuto.value || mediuxGroups.value.length) s.push('webhooks')
   s.push('summary')
   return s
 })
@@ -130,6 +131,8 @@ const hook = reactive<Record<string, { busy: boolean; text: string; ok: boolean 
 function presetForArr(type: string): string {
   const mt = type === 'sonarr' ? 'tv' : 'movie'
   const g = groups.value.find(x => x.mediaType === mt && answers[x.id]?.auto)
+    // MediUX first without automatic posters: the webhook only wakes MediUX first; the preset in its URL isn't drawn.
+    || mediuxGroups.value.find(x => x.mediaType === mt)
   return g ? answers[g.id]!.preset : ''
 }
 async function setUpWebhook(inst: { id: string; type: string }) {
@@ -160,7 +163,7 @@ function sentence(g: LibraryGroup): string {
   if (mediuxOn.value && a.first === 'mediux') {
     const ov = a.ovOn ? `, with ${a.ovPreset ? nameOf(a.ovPreset) : design}'s overlays` : ''
     const fb = a.auto ? `If none of your ranked creators has one, ${design} is used until one posts.`
-      : 'If none of your ranked creators has one, nothing is sent (turn on new titles to use your preset instead).'
+      : 'If none of your ranked creators has one, its poster stays as it is (tick automatic posters in the first step to use your preset instead).'
     return `All ${k} get a poster from your best-ranked MediUX creator${ov}. ${fb} Existing ${k} get theirs when you save.`
   }
   const f = fallback[a.preset]
