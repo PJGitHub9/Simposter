@@ -218,7 +218,11 @@ const defaultChoiceText = computed(() => {
   if (d === 'notify') return 'Leave it and tell me'
   return CHOICE_TEXT[choiceOf(d)] || d
 })
-const tellMe = computed(() => onChangeValue.value === 'notify')
+// The box shows whenever the title ends up on Leave it, its own choice or the
+// library's; it reflects what happens now and ticking it saves notify for the title.
+const leaveInEffect = computed(() => choiceOf(plan.value?.on_change || '') === 'leave'
+  && (plan.value?.on_change_options || []).includes('notify'))
+const tellMe = computed(() => plan.value?.on_change === 'notify')
 function pickOnChange(choice: string) {
   if (choice === 'leave') {
     const opts = plan.value?.on_change_options || []
@@ -370,19 +374,21 @@ watch(() => props.movie.key, () => {
         @picked="pickOverlays" />
     </label>
 
-    <label v-if="plan && (plan.on_change_options?.length || 0) > 1" class="pp-field">
-      <span class="pp-label">If it changes on the server</span>
-      <select class="pp-select" :value="onChangeChoice" :disabled="!groupLoaded || saving"
-        @change="pickOnChange(($event.target as HTMLSelectElement).value)">
-        <option value="">Library setting: {{ defaultChoiceText }}</option>
-        <option v-for="o in onChangeChoices" :key="o" :value="o">{{ CHOICE_TEXT[o] || o }}</option>
-      </select>
-    </label>
-    <label v-if="onChangeChoice === 'leave' && (plan?.on_change_options || []).includes('notify')" class="pp-check">
-      <input type="checkbox" :checked="tellMe" :disabled="!groupLoaded || saving"
-        @change="setOnChange(($event.target as HTMLInputElement).checked ? 'notify' : 'list')" />
-      <span>Tell me when it happens</span>
-    </label>
+    <template v-if="plan && (plan.on_change_options?.length || 0) > 1">
+      <label class="pp-field">
+        <span class="pp-label">If it changes on the server</span>
+        <select class="pp-select" :value="onChangeChoice" :disabled="!groupLoaded || saving"
+          @change="pickOnChange(($event.target as HTMLSelectElement).value)">
+          <option value="">Library: {{ defaultChoiceText }}</option>
+          <option v-for="o in onChangeChoices" :key="o" :value="o">{{ CHOICE_TEXT[o] || o }}</option>
+        </select>
+      </label>
+      <label v-if="leaveInEffect" class="pp-check">
+        <input type="checkbox" :checked="tellMe" :disabled="!groupLoaded || saving"
+          @change="setOnChange(($event.target as HTMLInputElement).checked ? 'notify' : 'list')" />
+        <span>Tell me when it happens</span>
+      </label>
+    </template>
     <p v-else-if="plan" class="pp-line">If it changes on the server: <strong>{{ ON_CHANGE_TEXT[plan.on_change] || plan.on_change }}</strong></p>
 
     <div v-if="pausedText" class="pp-paused">

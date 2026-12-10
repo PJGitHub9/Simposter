@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.46 (2026-12-10)
+
+`simposter-v2` branch (cloud agent).
+
+### Fixes
+- **Poster plan card, If it changes on the server**: **Tell me when it happens** now shows when the title is on Leave it through the library setting too (before, only after picking Leave it for the title). A stray "If it changes on the server: list it in History" line under the list is gone. The default entry reads **Library: Leave it** so it fits the card.
+
 ## v1.9.45 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.45 section).
