@@ -369,6 +369,7 @@ A MediUX creator's set can stay up to date by itself. In the movie editor, pick 
 - **Notifications**: one message per check that sent something, switched with *MediUX following* in Settings → Notifications.
 
 - **Title cards for new episodes**: when a followed show gets a new episode, its card from the set is sent as soon as Simposter sees the episode: at the end of a library scan, or a couple of minutes after a Sonarr import or a Tautulli "added" notification (tried again 15 minutes later if the server hasn't picked the file up yet). Otherwise the nightly check sends it. Cards you replaced or stopped following are left alone.
+- **Title cards after an upgrade**: when Sonarr imports a new file for an episode that already has its card, the server can drop the card, so Simposter sends it again (a couple of minutes after the import, and once more 15 minutes later).
 
 ### MediUX (best creator)
 

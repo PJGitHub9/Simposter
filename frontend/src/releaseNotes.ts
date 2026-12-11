@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.65',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'When Sonarr replaces an episode\'s file (an upgrade or a re-import), its title card is sent again, since the server drops it.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.64',
     date: '2026-12-11',
     sections: [

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.65 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.65).
+
+### Fixes
+- **Title cards lost when Sonarr replaces an episode's file**: when Sonarr imported a new file for an episode that already had its card (an upgrade or a re-import), the server dropped the custom image and Simposter didn't send it again, because it only sent cards for episodes it hadn't sent before. Now a Sonarr import sends the followed card again for each episode it names: a couple of minutes after the import, and once more 15 minutes later in case the server was slow to pick the file up. Cards you replaced or stopped following are left alone. Works for followed sets and MediUX first shows.
+
 ## v1.9.64 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.64).

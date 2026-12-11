@@ -590,6 +590,90 @@ def _pending_cards(tmdb_ids: Optional[Set[int]], ask_mediux: bool) -> List[Dict[
     return out
 
 
+# Episodes Sonarr just imported a file for (v1.9.65), whose followed card is
+# sent again: once about 2 minutes after the import, then once more 15 minutes
+# later (a server can take a while to pick the new file up and reset its image).
+# {tmdb_id: {(season, episode): (passes left, marked at)}}; in memory only.
+_reimported: Dict[int, Dict[Tuple[int, int], Tuple[int, float]]] = {}
+_reimported_lock = threading.Lock()
+_REIMPORT_PASSES = 2
+_REIMPORT_MAX_AGE = 2 * 3600
+
+
+def _mark_reimported(tmdb_ids: Set[int], episodes: Set[Tuple[int, int]]) -> None:
+    now = time.time()
+    with _reimported_lock:
+        for t in tmdb_ids:
+            d = _reimported.setdefault(int(t), {})
+            for pair in episodes:
+                d[(int(pair[0]), int(pair[1]))] = (_REIMPORT_PASSES, now)
+
+
+def _take_reimported(tmdb_ids: Optional[Set[int]]) -> Dict[int, Set[Tuple[int, int]]]:
+    """The re-imported episodes to resend now; each is kept for its next pass."""
+    now = time.time()
+    out: Dict[int, Set[Tuple[int, int]]] = {}
+    with _reimported_lock:
+        for t in list(_reimported):
+            if tmdb_ids is not None and t not in tmdb_ids:
+                continue
+            d = _reimported[t]
+            for pair, (left, at) in list(d.items()):
+                if now - at > _REIMPORT_MAX_AGE or left <= 0:
+                    d.pop(pair, None)
+                    continue
+                out.setdefault(t, set()).add(pair)
+                if left - 1 <= 0:
+                    d.pop(pair, None)
+                else:
+                    d[pair] = (left - 1, at)
+            if not d:
+                _reimported.pop(t, None)
+    return out
+
+
+def _resend_reimported(tmdb_ids: Optional[Set[int]], ask_mediux: bool, total: Dict[str, Any],
+                       updated: List[str]) -> None:
+    """Send again the followed cards of episodes that just got a new file.
+    Whatever set a card follows (picked by hand, followed, or MediUX first's
+    choice) is what goes back. Never raises."""
+    from . import database as db, mediux_client, mediux_follow as mf
+    todo = _take_reimported(tmdb_ids)
+    if not todo:
+        return
+    for tmdb_id, pairs in todo.items():
+        try:
+            with db.get_db() as conn:
+                rows = conn.execute(
+                    "SELECT group_id, set_id, season_index FROM mediux_follows WHERE media_type='tv' AND piece=? "
+                    "AND item_key=? AND status='following'", (TITLE_CARD, f"tmdb:{int(tmdb_id)}")).fetchall()
+            by: Dict[Tuple[str, str], Set[Tuple[int, int]]] = {}
+            for r in rows:
+                pair = split_index(int(r["season_index"]))
+                if pair in pairs and r["set_id"]:
+                    by.setdefault((r["group_id"], str(r["set_id"])), set()).add(pair)
+            if not by:
+                continue
+            sets = mediux_client.get_show_sets(tmdb_id) if ask_mediux else mediux_client.cached_show_sets(tmdb_id)
+            by_id = {str(x.get("set_id")): x for x in sets or []}
+            for (gid, set_id), want in by.items():
+                s = by_id.get(set_id)
+                member = mf._member_for_group(gid, "tv", tmdb_id) if s else None
+                if not member:
+                    continue
+                res = import_cards(member[0], member[1], tmdb_id, None, set_id, only=want, set_entry=s,
+                                   log_empty=False)
+                total["sent"] += res["sent"]
+                total["errors"].extend(res["errors"][:3])
+                if res["sent"]:
+                    logger.info("[TITLE_CARDS] %s: sent %d title card(s) again after Sonarr imported a new file (%s)",
+                                _show_title(tmdb_id), res["sent"],
+                                ", ".join(f"S{a:02d}E{b:02d}" for a, b in sorted(want)))
+                    updated.append(f"{_show_title(tmdb_id)} ({res['sent']} title card{'s' if res['sent'] != 1 else ''} sent again)")
+        except Exception as e:
+            total["errors"].append(f"tmdb {tmdb_id}: {e}")
+
+
 def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) -> Dict[str, Any]:
     """Send followed sets' cards for episodes that are on the servers now and
     weren't before. Returns {sent, missing, shows, errors}. Never raises."""
@@ -618,6 +702,7 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         total["errors"].extend(res["errors"][:3])
         if res["sent"]:
             updated.append(f"{_show_title(p['tmdb_id'])} ({res['sent']} new title card{'s' if res['sent'] != 1 else ''})")
+    _resend_reimported(tmdb_ids, ask_mediux, total, updated)
     # Season posters a followed show set already has, for seasons that just arrived (v1.9.52).
     try:
         ns = mf.send_new_seasons(tmdb_ids, ask_mediux)
@@ -671,7 +756,7 @@ def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, 
                     if check_changed()["changed"]:
                         from . import poster_drift
                         poster_drift.flush_notifications()
-            if retry and res["missing"]:
+            if retry and (res["missing"] or _has_reimported(ids)):
                 queue_new_episodes(ids, delay=_NEW_EP_RETRY_SECONDS, retry=False)
 
         t = threading.Timer(delay, run)
@@ -679,6 +764,11 @@ def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, 
         for k in keys:
             _timers[k] = t
     t.start()
+
+
+def _has_reimported(tmdb_ids: Optional[Set[int]]) -> bool:
+    with _reimported_lock:
+        return any(tmdb_ids is None or t in tmdb_ids for t in _reimported)
 
 
 def tmdb_ids_for_show(tvdb_id=None, rating_key=None, server_id: Optional[str] = None) -> Set[int]:
@@ -719,13 +809,18 @@ def has_followed_cards() -> bool:
         return False
 
 
-def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str] = None) -> None:
-    """A webhook said a show got new episodes. Cheap when nothing follows."""
+def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str] = None,
+                         episodes: Optional[Set[Tuple[int, int]]] = None) -> None:
+    """A webhook said a show got new episodes. Cheap when nothing follows.
+    `episodes` (Sonarr's import): those episodes got a new file, which can
+    drop a card Simposter sent, so their followed cards are sent again."""
     from . import mediux_first
     managed = mediux_first.any_titles()
     if not _has_followed() and not managed:
         return
     ids = tmdb_ids_for_show(tvdb_id, rating_key, server_id)
+    if ids and episodes and has_followed_cards():
+        _mark_reimported(ids, episodes)
     if ids and _has_followed():
         queue_new_episodes(ids, delay=120.0, retry=True)
     if ids and managed:

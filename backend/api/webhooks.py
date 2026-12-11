@@ -2270,7 +2270,15 @@ def sonarr_webhook(
         try:
             from .. import title_cards
             if event_type != "grab":
-                title_cards.on_new_show_episodes(tvdb_id=tvdb_id)
+                # The imported episodes (v1.9.65): a new file can drop the card
+                # Simposter sent, so their followed cards go out again.
+                imported = set()
+                for ep in episodes or []:
+                    try:
+                        imported.add((int(ep.get("seasonNumber")), int(ep.get("episodeNumber"))))
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+                title_cards.on_new_show_episodes(tvdb_id=tvdb_id, episodes=imported)
         except Exception as e:
             logger.debug("[SONARR_WEBHOOK] Title card check not queued: %s", e)
 
