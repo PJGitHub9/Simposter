@@ -88,18 +88,33 @@ def _rows(cur) -> List[Dict[str, Any]]:
     return out
 
 
+# A following row's status_reason when the user picked that set themselves in
+# the title window (v1.9.63): MediUX first then leaves those pieces alone.
+BY_HAND = "Picked by hand"
+
+
 def follow(group_id: str, media_type: str, item_key: str, piece: str, season_index: int,
-           set_id: str, creator: str, image_id: str, with_overlays: bool, title: str) -> None:
-    """Start (or restart) following one piece of a title."""
+           set_id: str, creator: str, image_id: str, with_overlays: bool, title: str,
+           by_hand: bool = False) -> None:
+    """Start (or restart) following one piece of a title. A piece picked by
+    hand stays marked so while it follows the same set."""
     if piece not in ALL_PIECES:
         raise ValueError("Unknown piece: %s" % piece)
     ensure_tables()
     with db.get_db() as conn:
+        reason = BY_HAND if by_hand else None
+        if not by_hand:
+            old = conn.execute(
+                "SELECT set_id, status, status_reason FROM mediux_follows WHERE group_id=? AND media_type=? "
+                "AND item_key=? AND piece=? AND season_index=?",
+                (group_id, media_type, item_key, piece, int(season_index))).fetchone()
+            if old and str(old[0]) == str(set_id) and old[1] == "following" and old[2] == BY_HAND:
+                reason = BY_HAND
         conn.execute(
-            "INSERT OR REPLACE INTO mediux_follows (%s) VALUES (?,?,?,?,?,?,?,?,?,'following',NULL,?,?)"
+            "INSERT OR REPLACE INTO mediux_follows (%s) VALUES (?,?,?,?,?,?,?,?,?,'following',?,?,?)"
             % ", ".join(_COLUMNS),
             (group_id, media_type, item_key, piece, int(season_index), str(set_id), creator,
-             image_id, 1 if with_overlays else 0, title, _now()))
+             image_id, 1 if with_overlays else 0, reason, title, _now()))
         conn.commit()
 
 

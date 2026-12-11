@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.63 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.63).
+
+### Changes
+- **Title card imports queue up**: starting a title card import while another is running no longer fails with "A title card import is already running". It waits its turn: the button says **Queued, N ahead**, then shows progress and its own result when it runs. The Activity tray shows how many are queued.
+- **Title cards you pick by hand stay put on MediUX first shows**: importing a set's title cards from the title window marks them as your choice, so MediUX first no longer replaces them with a higher-ranked creator's cards. They still follow that set (the creator's updates come through, and new episodes get the set's cards). Choosing MediUX first for the show again hands its title cards back to MediUX first, and leaving MediUX first no longer stops following cards you picked yourself. Posters were already safe: importing a set's poster from the title window takes the show off MediUX first.
+
+### Fixes
+- **"MediUX has no sets" when MediUX just didn't answer**: if MediUX timed out, the title window said the title had no sets (seen on Fallout, which has 37) and kept saying so for 10 minutes. It now says **MediUX didn't answer just now** with **Try again**, which asks MediUX again right away (still respecting MediUX asking Simposter to slow down). When sets were read before, those are shown, with a note that they're from the last time MediUX answered.
+
 ## v1.9.62 (2026-12-11)
 
 `simposter-v2` branch (cloud agent).

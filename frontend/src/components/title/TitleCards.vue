@@ -29,6 +29,9 @@ const setCards = ref<SetTitleCards | null>(null)
 const setLoading = ref(false)
 const ticked = ref<Set<string>>(new Set())
 const running = ref(false)
+// Waiting behind other shows' title card imports (v1.9.63): how many are ahead.
+const ahead = ref(0)
+const myKey = computed(() => `tv:${props.title.tmdb_id}`)
 const done = ref(0)
 const total = ref(0)
 const message = ref('')
@@ -139,12 +142,18 @@ async function loadSetCards() {
 async function poll() {
   try {
     const st = await titleCardJob()
-    done.value = st.done
-    total.value = st.total
-    if (!st.running) {
+    const place = (st.queued || []).findIndex(q => q.title_key === myKey.value)
+    const mineNow = st.running && st.title_key === myKey.value
+    ahead.value = place >= 0 ? place + 1 : 0
+    if (mineNow) {
+      done.value = st.done
+      total.value = st.total
+    }
+    if (!mineNow && place < 0) {
       window.clearInterval(timer)
       running.value = false
-      const r = st.result
+      ahead.value = 0
+      const r = st.results?.[myKey.value] ?? (st.title_key === myKey.value ? st.result : null)
       if (r) {
         const parts = [`Sent ${r.sent} title card${r.sent === 1 ? '' : 's'}.`]
         if (r.missing) parts.push(`${r.missing} ${r.missing === 1 ? 'is for an episode' : 'are for episodes'} not on your servers.`)
@@ -156,19 +165,22 @@ async function poll() {
   } catch { /* next tick */ }
 }
 
-async function doImport() {
-  if (!props.chosen || running.value || !tickedCount.value) return
+async function doImport(): Promise<number | null> {
+  if (!props.chosen || running.value || !tickedCount.value) return null
   say('')
   const all = tickedCount.value === importable.value.length
   const pairs = importable.value.filter(x => ticked.value.has(x)).map(x => x.split(':').map(Number) as [number, number])
   try {
-    await startTitleCardImport(props.title, props.chosen.set_id, all ? null : pairs)
+    const queued = await startTitleCardImport(props.title, props.chosen.set_id, all ? null : pairs)
     running.value = true
+    ahead.value = queued
     done.value = 0
     total.value = pairs.length
     timer = window.setInterval(poll, 1500)
+    return queued
   } catch (e) {
     say(`Couldn't start: ${(e as Error).message}`, true)
+    return null
   }
 }
 
@@ -194,8 +206,10 @@ onMounted(async () => {
   // An import started before the window was reopened.
   try {
     const st = await titleCardJob()
-    if (st.running && st.title_key === `tv:${props.title.tmdb_id}`) {
+    const place = (st.queued || []).findIndex(q => q.title_key === myKey.value)
+    if ((st.running && st.title_key === myKey.value) || place >= 0) {
       running.value = true
+      ahead.value = place >= 0 ? place + 1 : 0
       done.value = st.done
       total.value = st.total
       timer = window.setInterval(poll, 1500)
@@ -290,7 +304,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
           <button v-if="followCount" type="button" class="tc-btn" :disabled="running" @click="stopAll"
             :title="`Following ${followCreators.join(', ')}`">Stop following title cards</button>
           <button v-if="chosen && chosenHasCards" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="doImport">
-            <template v-if="running">Sending {{ done }} of {{ total }}</template>
+            <template v-if="running && ahead">Queued, {{ ahead }} ahead</template>
+            <template v-else-if="running">Sending {{ done }} of {{ total }}</template>
             <template v-else>Import {{ tickedCount }} title card{{ tickedCount === 1 ? '' : 's' }} from {{ chosen.creator || 'this set' }}</template>
           </button>
         </div>

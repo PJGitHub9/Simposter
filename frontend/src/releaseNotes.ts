@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.63',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Title card imports now queue: start another while one runs and it waits its turn instead of failing.',
+          'Title cards you import by hand are kept on MediUX first shows: a higher-ranked creator no longer replaces them.',
+        ]
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Title window: when MediUX doesn\'t answer, it now says so with a Try again button, instead of saying the title has no sets.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.62',
     date: '2026-12-11',
     sections: [

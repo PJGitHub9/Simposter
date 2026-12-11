@@ -133,8 +133,14 @@ export interface TitleCardJob {
   done: number
   total: number
   title_key: string | null
-  result: { sent: number; missing: number; total: number; errors: string[] } | null
+  result: TitleCardResult | null
+  /** Imports waiting their turn, in order (v1.9.63). */
+  queued?: { title_key: string; label: string }[]
+  /** The last result per show ("tv:<tmdb>"). */
+  results?: Record<string, TitleCardResult>
 }
+
+export interface TitleCardResult { sent: number; missing: number; total: number; errors: string[] }
 
 export function getSetTitleCards(tmdbId: number, setId: string): Promise<SetTitleCards> {
   return getJson(`${getApiBase()}/api/mediux-follow/title-cards?tmdb_id=${tmdbId}&set_id=${encodeURIComponent(setId)}`)
@@ -151,7 +157,9 @@ export function titleCardThumbUrl(serverId: string, itemId: string, v: number): 
   return `${getApiBase()}/api/title-cards/thumb?server_id=${encodeURIComponent(serverId)}&item_id=${encodeURIComponent(itemId)}&v=${v}`
 }
 
-export async function startTitleCardImport(t: FollowTitle, setId: string, episodes: [number, number][] | null): Promise<void> {
+/** Starts the import, or queues it behind the one running: returns how many
+ *  imports are ahead of it (0 = started now). */
+export async function startTitleCardImport(t: FollowTitle, setId: string, episodes: [number, number][] | null): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/title-cards/import`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ server_id: t.server_id, library_id: t.library_id, tmdb_id: t.tmdb_id, tvdb_id: t.tvdb_id,
@@ -162,6 +170,8 @@ export async function startTitleCardImport(t: FollowTitle, setId: string, episod
     try { msg = (await res.json()).detail || msg } catch { /* keep */ }
     throw new Error(msg)
   }
+  const body = await res.json().catch(() => ({}))
+  return Number(body?.queued) || 0
 }
 
 export function titleCardJob(): Promise<TitleCardJob> {
@@ -202,8 +212,11 @@ export function getTitleInfo(t: FollowTitle): Promise<TitleInfo> {
   return getJson(`${getApiBase()}/api/mediux-follow/title?${q}`)
 }
 
-export async function getMediuxSets(mediaType: 'movie' | 'tv', tmdbId: number): Promise<{ enabled: boolean; sets: MediuxSetSummary[] }> {
-  return getJson(`${getApiBase()}/api/mediux-follow/sets?media_type=${mediaType}&tmdb_id=${tmdbId}`)
+/** unavailable: MediUX couldn't be read just now (v1.9.63); stale: the sets
+ *  shown are the last ones read. retry asks MediUX again now. */
+export async function getMediuxSets(mediaType: 'movie' | 'tv', tmdbId: number, retry = false): Promise<{
+  enabled: boolean; sets: MediuxSetSummary[]; unavailable?: boolean; stale?: boolean }> {
+  return getJson(`${getApiBase()}/api/mediux-follow/sets?media_type=${mediaType}&tmdb_id=${tmdbId}${retry ? '&retry=1' : ''}`)
 }
 
 /** The tag a piece shows: who it follows, or why not. */

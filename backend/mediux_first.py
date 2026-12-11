@@ -239,6 +239,10 @@ def _unpause(group_id: str, media_type: str, ikey: str) -> None:
         conn.execute(f"UPDATE mediux_follows SET status_reason='Before MediUX first' WHERE group_id=? "
                      f"AND media_type=? AND item_key=? AND status='dropped' AND status_reason IN ({marks})",
                      (group_id, media_type, ikey) + _USER_REASONS)
+        # Title cards picked by hand stop holding the show's cards back (v1.9.63).
+        conn.execute("UPDATE mediux_follows SET status_reason=NULL WHERE group_id=? AND media_type=? "
+                     "AND item_key=? AND status='following' AND status_reason=?",
+                     (group_id, media_type, ikey, mf.BY_HAND))
 
 
 def paused_pieces(group_id: str, media_type: str, ikey: str) -> List[int]:
@@ -293,7 +297,8 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
             if src == MEDIUX:
                 dropped += mf.drop(group_id, media_type, ikey, "poster", idx, reason="Poster mode changed")
         for r in mf.list_for_item(group_id, media_type, ikey):
-            if r["piece"] == mf.TITLE_CARD and r["status"] == "following":
+            if r["piece"] == mf.TITLE_CARD and r["status"] == "following" \
+                    and (r.get("status_reason") or "") != mf.BY_HAND:  # picked by hand: not ours
                 dropped += mf.drop(group_id, media_type, ikey, mf.TITLE_CARD, r["season_index"],
                                    reason="Poster mode changed")
         _forget(group_id, media_type, ikey)
@@ -635,8 +640,13 @@ def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, An
 
 def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out) -> None:
     """Title cards: each episode on the servers from the best-ranked creator that has one."""
-    from . import mediux_ranking as mr, title_cards as tc
+    from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc
     if not any(s.get("title_cards") for s in ranked):
+        return
+    # Title cards picked by hand in the title window (v1.9.63) are the user's
+    # choice: MediUX first leaves the show's title cards alone.
+    if any(p == tc.TITLE_CARD and r["status"] == "following" and (r.get("status_reason") or "") == mf.BY_HAND
+           for (p, _i), r in follows.items()):
         return
     try:
         _g, _copies, able = tc._able_copies(member[0], member[1], tmdb_id, tvdb_id)

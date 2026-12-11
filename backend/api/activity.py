@@ -92,7 +92,9 @@ def _jobs() -> List[Dict[str, Any]]:
         res = s.get("result") or {}
         text = f"{res.get('sent', 0)} sent" if res else ""
         err = "; ".join(res.get("errors") or [])[:200] if res and not res.get("sent") else ""
-        return _job("title-cards", "mediux", s.get("label") or "Title cards", bool(s.get("running")),
+        waiting = len(s.get("queued") or [])
+        label = (s.get("label") or "Title cards") + (f" (+{waiting} queued)" if waiting else "")
+        return _job("title-cards", "mediux", label, bool(s.get("running")),
                     s.get("done"), s.get("total"), "", text, err)
 
     def poster_import():

@@ -62,6 +62,9 @@ const sets = ref<MediuxSetSummary[]>([])
 const mediuxEnabled = ref(true)
 const setsLoading = ref(false)
 const setsError = ref('')
+// MediUX couldn't be read just now (v1.9.63): not the same as "no sets".
+const setsUnavailable = ref(false)
+const setsStale = ref(false)
 const chosenSet = ref<string | null>(null)
 
 const editing = ref<FollowPiece | null>(null)
@@ -183,14 +186,16 @@ async function loadInfo() {
   }
 }
 
-async function loadSets() {
+async function loadSets(retry = false) {
   if (!title.value?.tmdb_id) return
   setsLoading.value = true
   setsError.value = ''
   try {
-    const out = await getMediuxSets(mediaType.value, title.value.tmdb_id)
+    const out = await getMediuxSets(mediaType.value, title.value.tmdb_id, retry)
     mediuxEnabled.value = out.enabled
     sets.value = out.sets
+    setsUnavailable.value = !!out.unavailable
+    setsStale.value = !!out.stale
     const followedSet = rowFor('poster')?.status === 'following' ? rowFor('poster')?.set_id : null
     if (!chosenSet.value) chosenSet.value = followedSet || null
   } catch (e) {
@@ -347,7 +352,7 @@ const waitPieces = computed<FollowPiece[]>(() => PIECES.filter(p => waitTicked.v
 // TV: the set has no title cards yet.
 // TV: Import + follow also starts the title card import for the cards ticked
 // under Title cards (v1.9.62), when Title cards is ticked in the bar.
-const cardsRef = ref<{ doImport: () => Promise<void>; tickedCount: number; running: boolean; setLoading: boolean } | null>(null)
+const cardsRef = ref<{ doImport: () => Promise<number | null>; tickedCount: number; running: boolean; setLoading: boolean } | null>(null)
 const withCards = ref(true)
 const setHasCards = computed(() => isTv.value && !!chosen.value && titleCardCount(chosen.value) > 0)
 const cardsToSend = computed(() => (setHasCards.value && withCards.value && !cardsRef.value?.running && !cardsRef.value?.setLoading)
@@ -458,8 +463,9 @@ async function doImport(withOverlays: boolean) {
     }
     if (nCards && cardsRef.value) {
       // Runs in the background; its progress shows under Title cards.
-      await cardsRef.value.doImport()
-      text = `${text} Sending ${nCards} title card${nCards === 1 ? '' : 's'}: progress is under Title cards.`.trim()
+      const ahead = await cardsRef.value.doImport()
+      const what = `${nCards} title card${nCards === 1 ? '' : 's'}`
+      if (ahead !== null) text = `${text} ${ahead ? `Queued ${what} behind ${ahead} other import${ahead === 1 ? '' : 's'}` : `Sending ${what}`}: progress is under Title cards.`.trim()
     }
     say(text, isError)
   } catch (e) {
@@ -754,9 +760,17 @@ watch(() => props.movie.key, async () => {
               <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
               <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
               <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
+              <p v-else-if="setsUnavailable && !sets.length" class="tw-note tw-warn">
+                MediUX didn't answer just now, so its sets can't be shown.
+                <button type="button" class="tw-link" @click="loadSets(true)">Try again</button>
+              </p>
               <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
               <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set(); needCards = false">Clear filters</button></p>
-              <div v-else class="tw-sets">
+              <p v-if="setsStale && sets.length && !setsLoading" class="tw-note tw-warn">
+                MediUX didn't answer just now: these are the sets from the last time it did.
+                <button type="button" class="tw-link" @click="loadSets(true)">Try again</button>
+              </p>
+              <div v-if="sets.length && shownSets.length && !setsLoading && !setsError && mediuxEnabled" class="tw-sets">
                 <button v-for="s in shownSets" :key="s.set_id" type="button" class="tw-set"
                   :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="pickSet(s.set_id)">
                   <div class="tw-set-cover">

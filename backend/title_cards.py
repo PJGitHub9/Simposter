@@ -349,7 +349,7 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
 
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, set_entry: Optional[Dict[str, Any]] = None,
-                 progress=None, log_empty: bool = True) -> Dict[str, Any]:
+                 progress=None, log_empty: bool = True, by_hand: bool = False) -> Dict[str, Any]:
     """Send a show set's title cards to every copy of the show that can take
     them (only the (season, episode) pairs in `only`, when given) and follow
     each card sent. Returns {sent, missing, total, errors}. Never raises."""
@@ -408,7 +408,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             if ok:
                 out["sent"] += 1
                 mf.follow(gid, "tv", item_key, TITLE_CARD, follow_index(sn, en), str(set_id), creator,
-                          entry.get("image_id") or "", False, title)
+                          entry.get("image_id") or "", False, title, by_hand=by_hand)
         done += 1
         if progress:
             progress(done, len(cards))
@@ -427,36 +427,62 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
 
 _job: Dict[str, Any] = {"running": False, "done": 0, "total": 0, "result": None, "title_key": None}
 _job_lock = threading.Lock()
+# v1.9.63: imports started while one runs wait here and run in order.
+_queue: List[Dict[str, Any]] = []
+# The last result per show, so a window waiting in the queue can show its own.
+_results: Dict[str, Dict[str, Any]] = {}
+_RESULTS_KEEP = 20
 
 
 def job_status() -> Dict[str, Any]:
     with _job_lock:
-        return dict(_job)
+        out = dict(_job)
+        out["queued"] = [{"title_key": q["title_key"], "label": q["label"]} for q in _queue]
+        out["results"] = dict(_results)
+        return out
 
 
 def start_import(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
-                 only: Optional[Set[Tuple[int, int]]] = None) -> bool:
-    """Run import_cards in the background. False if an import is running."""
+                 only: Optional[Set[Tuple[int, int]]] = None) -> int:
+    """Run import_cards in the background, picked by hand (the title window).
+    Returns 0 when it starts now, else its place in the queue (1 = next)."""
+    entry = {"args": (server_id, library_id, tmdb_id, tvdb_id, set_id, only),
+             "title_key": f"tv:{tmdb_id}", "label": f"Title cards: {_show_title(tmdb_id)}"}
     with _job_lock:
         if _job["running"]:
-            return False
-        _job.update(running=True, done=0, total=0, result=None, title_key=f"tv:{tmdb_id}",
-                    label=f"Title cards: {_show_title(tmdb_id)}")
+            _queue.append(entry)
+            logger.info("[TITLE_CARDS] %s queued (%d waiting)", entry["label"], len(_queue))
+            return len(_queue)
+        _begin(entry)
+    threading.Thread(target=_worker, args=(entry,), daemon=True, name="title-cards-import").start()
+    return 0
 
-    def prog(done, total):
-        with _job_lock:
-            _job.update(done=done, total=total)
 
-    def run():
+def _begin(entry: Dict[str, Any]) -> None:
+    """Make `entry` the running job. Hold _job_lock."""
+    _job.update(running=True, done=0, total=0, result=None, title_key=entry["title_key"], label=entry["label"])
+
+
+def _worker(entry: Dict[str, Any]) -> None:
+    while entry:
+        def prog(done, total):
+            with _job_lock:
+                _job.update(done=done, total=total)
         try:
-            res = import_cards(server_id, library_id, tmdb_id, tvdb_id, set_id, only=only, progress=prog)
+            res = import_cards(*entry["args"], progress=prog, by_hand=True)
         except Exception as e:  # import_cards doesn't raise; belt and braces
             res = {"sent": 0, "missing": 0, "total": 0, "errors": [str(e)]}
         with _job_lock:
-            _job.update(running=False, result=res)
-
-    threading.Thread(target=run, daemon=True, name="title-cards-import").start()
-    return True
+            _results.pop(entry["title_key"], None)
+            _results[entry["title_key"]] = res
+            while len(_results) > _RESULTS_KEEP:
+                _results.pop(next(iter(_results)))
+            if _queue:
+                entry = _queue.pop(0)
+                _begin(entry)
+            else:
+                entry = None
+                _job.update(running=False, result=res)
 
 
 # --- New episodes (after a scan, a Sonarr import or a Tautulli "added") ---------

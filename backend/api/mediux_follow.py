@@ -160,16 +160,32 @@ def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str =
 
 
 @router.get("/mediux-follow/sets")
-def api_sets(media_type: str = "movie", tmdb_id: int = 0):
-    """A title's MediUX sets, lean: what each set has, with thumbs."""
+def api_sets(media_type: str = "movie", tmdb_id: int = 0, retry: bool = False):
+    """A title's MediUX sets, lean: what each set has, with thumbs.
+    When MediUX can't be read now (v1.9.63) this says so ("unavailable"),
+    with the last sets read if there are any ("stale"), instead of an empty
+    list that reads as "no sets". `retry` (the window's Try again) asks again
+    now instead of waiting out the few minutes after a failed read; MediUX's
+    own "slow down" and the pause after many failures still apply."""
     from .. import mediux_client
     if media_type not in ("movie", "tv"):
         raise HTTPException(400, "media_type must be movie or tv")
     if not mediux_client.is_enabled() or not tmdb_id:
         return {"enabled": mediux_client.is_enabled(), "sets": []}
+    kind = "show" if media_type == "tv" else "movie"
     fetch = mediux_client.get_show_sets if media_type == "tv" else mediux_client.get_movie_sets
+    unavailable = stale = False
+    got = mediux_client.fetch_sets_now(kind, int(tmdb_id)) if retry else None
+    if not got:
+        got = fetch(int(tmdb_id))
+    # An empty answer with nothing freshly cached: MediUX wasn't read (a
+    # successful read is cached, even when the title has no sets).
+    if not got and mediux_client._read_cache(kind, int(tmdb_id)) is None:
+        unavailable = True
+        got = mediux_client._read_cache(kind, int(tmdb_id), any_age=True)
+        stale = bool(got)
     out = []
-    for s in fetch(int(tmdb_id)) or []:
+    for s in got or []:
         pieces = {p: {"thumb": (s.get(p) or {}).get("thumb") or (s.get(p) or {}).get("url"),
                       "image_id": (s.get(p) or {}).get("image_id")}
                   for p in mf.PIECES if s.get(p)}
@@ -186,7 +202,7 @@ def api_sets(media_type: str = "movie", tmdb_id: int = 0):
                                     sorted((s.get("title_cards") or {}).items(), key=lambda kv: int(kv[0]))
                                     if eps},
                     "title_card_cover": _first_card_thumb(s)})
-    return {"enabled": True, "sets": out}
+    return {"enabled": True, "sets": out, "unavailable": unavailable, "stale": stale}
 
 
 def _first_card_thumb(s: dict) -> Optional[str]:
@@ -703,9 +719,9 @@ def api_title_cards_import(req: TitleCardImportRequest):
             raise HTTPException(400, "episodes must be [season, episode] pairs")
         if not only:
             raise HTTPException(400, "No episodes picked")
-    if not title_cards.start_import(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.set_id, only):
-        raise HTTPException(409, "A title card import is already running")
-    return {"started": True}
+    # One import runs at a time; the rest wait their turn (v1.9.63).
+    place = title_cards.start_import(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.set_id, only)
+    return {"started": True, "queued": place}
 
 
 @router.get("/title-cards/import")
