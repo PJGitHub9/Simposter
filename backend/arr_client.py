@@ -115,6 +115,32 @@ def _field(entry: Dict[str, Any], name: str):
     return None
 
 
+def _find_webhook(url, key, type_: str) -> Optional[Dict[str, Any]]:
+    """The Webhook connection in this Radarr/Sonarr that points at Simposter, if any."""
+    existing = _get(url, key, "/api/v3/notification", 15)
+    for n in existing if isinstance(existing, list) else []:
+        if not isinstance(n, dict) or n.get("implementation") != "Webhook":
+            continue
+        f = _field(n, "url")
+        if f and f"/api/webhook/{type_}/" in str(f.get("value") or ""):
+            return n
+    return None
+
+
+def webhook_status(instance: Dict[str, Any]) -> Dict[str, Any]:
+    """Read only: is a Simposter webhook already in this Radarr/Sonarr?
+    Returns {status: exists|missing|error, name, on_import, error}."""
+    type_ = str(instance.get("type") or "")
+    try:
+        n = _find_webhook(instance.get("url"), instance.get("apiKey"), type_)
+    except ArrError as e:
+        return {"status": "error", "name": "", "on_import": False, "error": str(e)}
+    if not n:
+        return {"status": "missing", "name": "", "on_import": False, "error": ""}
+    return {"status": "exists", "name": str(n.get("name") or ""),
+            "on_import": bool(n.get("onDownload")), "error": ""}
+
+
 def create_webhook(instance: Dict[str, Any], webhook_url: str) -> Dict[str, Any]:
     """Add a "Simposter" webhook (on import and upgrade) to one Radarr/Sonarr.
     Leaves things alone when a Simposter webhook is already there. Radarr/
@@ -126,13 +152,9 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str) -> Dict[str, Any]
     url, key = instance.get("url"), instance.get("apiKey")
     out = {"status": "error", "name": "", "error": ""}
     try:
-        existing = _get(url, key, "/api/v3/notification", 15)
-        for n in existing if isinstance(existing, list) else []:
-            if not isinstance(n, dict) or n.get("implementation") != "Webhook":
-                continue
-            f = _field(n, "url")
-            if f and f"/api/webhook/{type_}/" in str(f.get("value") or ""):
-                return {"status": "exists", "name": str(n.get("name") or ""), "error": ""}
+        found = _find_webhook(url, key, type_)
+        if found:
+            return {"status": "exists", "name": str(found.get("name") or ""), "error": ""}
         schema = _get(url, key, "/api/v3/notification/schema", 15)
         entry = next((s for s in schema if isinstance(s, dict) and s.get("implementation") == "Webhook"), None)             if isinstance(schema, list) else None
         if not entry:

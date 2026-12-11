@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.55 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.55).
+
+### Changes
+- **Webhooks already in Radarr or Sonarr are spotted**: the poster setup guide ("Posters the moment a title arrives?") and the setup wizard's Radarr/Sonarr step now look in each connected Radarr and Sonarr for a webhook that points at Simposter. When there is one, they say "Already set up" with its name instead of showing the "Set up webhook" button. If that webhook has "On Import" turned off, they say so, since new titles then won't reach Simposter. The check only reads; nothing in Radarr or Sonarr is changed.
+
 ## v1.9.54 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.54).

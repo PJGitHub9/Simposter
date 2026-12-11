@@ -51,6 +51,15 @@ class ArrWebhookRequest(BaseModel):
     preset_id: str
 
 
+@router.get("/arr/{instance_id}/webhook")
+def api_arr_webhook_status(instance_id: str):
+    """Read only: does this Radarr/Sonarr already have a Simposter webhook?"""
+    instance = arr_client.get_instance(instance_id)
+    if not instance:
+        raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
+    return arr_client.webhook_status(instance)
+
+
 @router.post("/arr/{instance_id}/webhook")
 def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     """Create the Simposter webhook inside a saved Radarr/Sonarr instance

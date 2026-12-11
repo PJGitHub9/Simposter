@@ -4,7 +4,8 @@
 // setting (auto-generate, the library's "Every title" poster plan, MediUX and
 // its creator ranking, a preset's "can't be made" fallback, the Arr webhook),
 // so Settings shows the result and it can be run again at any time.
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { checkArrWebhook, existingWebhookText } from '@/services/arrWebhook'
 import { useSettingsStore, type LibraryGroup, type PosterModeRule } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
@@ -127,7 +128,19 @@ const back = () => { step.value = steps.value[Math.max(idx.value - 1, 0)]! }
 
 // Webhooks: one button per Radarr/Sonarr, with the preset of the library it serves.
 const simposterUrl = ref(window.location.origin)
-const hook = reactive<Record<string, { busy: boolean; text: string; ok: boolean }>>({})
+const hook = reactive<Record<string, { busy: boolean; text: string; ok: boolean; exists?: boolean }>>({})
+// On reaching this step, look in each Radarr/Sonarr for a Simposter webhook that's already there.
+watch(step, async (s) => {
+  if (s !== 'webhooks') return
+  for (const i of arrs.value) {
+    if (hook[i.id]) continue
+    const r = await checkArrWebhook(i.id)
+    if (r?.status === 'exists' && !hook[i.id]) {
+      hook[i.id] = { busy: false, ok: r.on_import, exists: true,
+        text: existingWebhookText(r, i.type === 'sonarr' ? 'Sonarr' : 'Radarr') }
+    }
+  }
+})
 function presetForArr(type: string): string {
   const mt = type === 'sonarr' ? 'tv' : 'movie'
   const g = groups.value.find(x => x.mediaType === mt && answers[x.id]?.auto)
@@ -147,7 +160,7 @@ async function setUpWebhook(inst: { id: string; type: string }) {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) hook[inst.id] = { busy: false, ok: false, text: data.detail || `Failed (${res.status})` }
     else if (data.status === 'created') hook[inst.id] = { busy: false, ok: true, text: 'Webhook created' }
-    else if (data.status === 'exists') hook[inst.id] = { busy: false, ok: true, text: 'Already set up, left as is' }
+    else if (data.status === 'exists') hook[inst.id] = { busy: false, ok: true, exists: true, text: `Already set up${data.name ? ` ("${data.name}")` : ''}` }
     else hook[inst.id] = { busy: false, ok: false, text: data.error || 'Failed' }
   } catch {
     hook[inst.id] = { busy: false, ok: false, text: 'Failed' }
@@ -299,7 +312,7 @@ async function save() {
             <input v-model="simposterUrl" class="psg-input" placeholder="http://simposter:8003" />
             <div v-for="i in arrs" :key="i.id" class="psg-row">
               <span>{{ i.name || i.type }} ({{ i.type === 'sonarr' ? 'shows' : 'movies' }})</span>
-              <button type="button" class="psg-btn" :disabled="hook[i.id]?.busy || !presetForArr(i.type)" @click="setUpWebhook(i)">
+              <button v-if="!hook[i.id]?.exists" type="button" class="psg-btn" :disabled="hook[i.id]?.busy || !presetForArr(i.type)" @click="setUpWebhook(i)">
                 {{ hook[i.id]?.busy ? 'Setting up…' : 'Set up webhook' }}
               </button>
               <span v-if="hook[i.id]?.text" :class="hook[i.id]!.ok ? 'psg-ok' : 'psg-err'">{{ hook[i.id]!.text }}</span>

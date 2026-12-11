@@ -3,10 +3,11 @@
 // them. A connection is saved as soon as it tests fine (like Settings →
 // Media Servers), so the webhook button can use the stored key. Linking to
 // library groups happens at Finish (the groups don't exist yet here).
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
+import { checkArrWebhook, existingWebhookText } from '@/services/arrWebhook'
 
 type ArrType = 'radarr' | 'sonarr'
 type Result = { ok: boolean; message: string }
@@ -30,6 +31,15 @@ const hookBusy = reactive<Record<string, boolean>>({})
 // The webhook endpoint reads the saved instance, so its button waits for the save.
 const saving = reactive<Record<string, boolean>>({})
 const hookResults = reactive<Record<string, Result>>({})
+// Instances that already have a Simposter webhook: no button, just a note.
+const hookExists = reactive<Record<string, boolean>>({})
+const checkHook = async (inst: ArrInstance) => {
+  const r = await checkArrWebhook(inst.id)
+  if (r?.status !== 'exists') return
+  hookExists[inst.id] = true
+  hookResults[inst.id] = { ok: r.on_import, message: existingWebhookText(r, label(inst.type)) }
+}
+onMounted(() => { for (const i of settings.arrInstances.value) void checkHook(i) })
 // With several of one type: which one every movie (Radarr) / TV (Sonarr) library uses.
 const chosen = reactive<Record<ArrType, string>>({ radarr: '', sonarr: '' })
 // Show the instance a library group already uses, else the first one.
@@ -83,6 +93,7 @@ const testAndAdd = async (type: ArrType) => {
   saving[id] = true
   try { await settings.save() } catch { /* the page-wide save at Finish sends it too */ }
   saving[id] = false
+  void checkHook(entry)
   testResults[id] = d.result
   touched.value = true
   Object.assign(d, { name: '', url: '', apiKey: '', open: false, result: null })
@@ -99,7 +110,10 @@ const setUpWebhook = async (inst: ArrInstance) => {
     const data = await res.json()
     if (!res.ok) hookResults[inst.id] = { ok: false, message: data.detail || `Failed (${res.status})` }
     else if (data.status === 'created') hookResults[inst.id] = { ok: true, message: 'Webhook created' }
-    else if (data.status === 'exists') hookResults[inst.id] = { ok: true, message: `Already set up (${data.name || 'existing webhook'}), left as is` }
+    else if (data.status === 'exists') {
+      hookExists[inst.id] = true
+      hookResults[inst.id] = { ok: true, message: `Already set up (${data.name || 'existing webhook'}), left as is` }
+    }
     else hookResults[inst.id] = { ok: false, message: data.error || 'Failed' }
   } catch {
     hookResults[inst.id] = { ok: false, message: 'Failed' }
@@ -147,7 +161,7 @@ defineExpose({ defaultLinks, touched: () => touched.value })
           <button class="ob-small-btn" :disabled="testing[inst.id]" @click="testExisting(inst)">
             <span v-if="testing[inst.id]" class="ob-spinner" /> Test
           </button>
-          <button class="ob-small-btn" :disabled="!canHook || hookBusy[inst.id] || saving[inst.id]" @click="setUpWebhook(inst)">
+          <button v-if="!hookExists[inst.id]" class="ob-small-btn" :disabled="!canHook || hookBusy[inst.id] || saving[inst.id]" @click="setUpWebhook(inst)">
             <span v-if="hookBusy[inst.id] || saving[inst.id]" class="ob-spinner" /> Set up webhook
           </button>
         </div>
