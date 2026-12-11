@@ -20,6 +20,7 @@ from . import (
     test_api_keys,
     scheduler,
     database,
+    database_file,
     notifications,
     backup,
     overlay_config,
@@ -69,6 +70,7 @@ router.include_router(cache_api.router)
 router.include_router(test_api_keys.router)
 router.include_router(scheduler.router)
 router.include_router(database.router)
+router.include_router(database_file.router)
 router.include_router(notifications.router)
 router.include_router(backup.router)
 router.include_router(overlay_config.router)

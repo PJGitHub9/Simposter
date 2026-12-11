@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { launchOnboarding } from '@/composables/useOnboardingLauncher'
 import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
+import FullDbBackup from '@/components/settings/FullDbBackup.vue'
 import { useSettingsStore } from '@/stores/settings'
 
 interface APISource {
@@ -229,7 +230,7 @@ const moveApiDown = (api: string) => {
     </div>
 
     <div class="section">
-      <h3>Backup</h3>
+      <h3>Settings backup</h3>
       <p class="section-description" title="Not included: poster and logo caches, History and the retry queue. Scan your libraries after restoring to rebuild the caches.">Settings, presets and overlays (with their badge images) in one JSON file. Caches and History aren't included.</p>
 
       <div class="preset-actions">
@@ -263,6 +264,8 @@ const moveApiDown = (api: string) => {
         </div>
       </div>
     </div>
+
+    <FullDbBackup />
 
     <div class="section">
       <div class="preset-action-item">

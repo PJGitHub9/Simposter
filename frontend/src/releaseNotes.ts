@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.58',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Settings, Advanced: download or restore the full database, including the copies saved before each upgrade. Every restore saves the current database first, so you can undo it.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.57',
     date: '2026-12-11',
     sections: [

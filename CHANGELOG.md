@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.58 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.58).
+
+### New
+- **Full database backup and restore** (Settings, Advanced, "Full database"). Download the whole database file (settings, presets, History, follows, poster plans and caches), restore one you downloaded, or restore one of the copies Simposter saves before each upgrade. Before every restore the current database is saved too, so a restore can be undone from the same list. A restore waits until no scan or other background job is running, refuses a damaged file, a file that isn't a Simposter database, and a backup from a newer Simposter. An older backup gets this version's tables when restored. Image files (cached art, saved posters, overlay images, fonts) are in folders, not in the database, so a restore never deletes them; scan your libraries afterwards so the caches catch up.
+- The JSON backup above it is now called "Settings backup".
+
 ## v1.9.57 (2026-12-11)
 
 `simposter-v2` branch (cloud agent).
