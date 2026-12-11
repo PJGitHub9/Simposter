@@ -53,6 +53,9 @@ def make_art_cache(cache_dir: str, route_prefix: str, plex_image_type: str, dire
     _kind = _PLEX_TYPE_TO_IMAGE_TYPE.get(plex_image_type, "backdrop")
     # Set by fetch_and_cache(full_copy_to=...) for the duration of one call.
     _full_copy = threading.local()
+    # True after a fetch where Plex answered and the item has no such image
+    # (not a timeout or an error): lets a scan skip asking again (v1.9.59).
+    _absent = threading.local()
 
     def cache_path(rating_key: str) -> Optional[Path]:
         for ext in ("png", "jpg", "jpeg", "webp"):
@@ -94,7 +97,14 @@ def make_art_cache(cache_dir: str, route_prefix: str, plex_image_type: str, dire
                 _full_copy.path = None
         return _fetch(rating_key, force_refresh)
 
+    def was_absent() -> bool:
+        """Did this thread's last fetch confirm the item has no such image on Plex?"""
+        return bool(getattr(_absent, "v", False))
+
+    fetch_and_cache.was_absent = was_absent
+
     def _fetch(rating_key: str, force_refresh: bool = False) -> Optional[Path]:
+        _absent.v = False
         if not force_refresh:
             cached = cache_path(rating_key)
             if cached:
@@ -129,12 +139,14 @@ def make_art_cache(cache_dir: str, route_prefix: str, plex_image_type: str, dire
             # e.g. Thumb Art: Plex has no such slot, so never query Plex for it.
             return None
 
+        direct_answered = direct_endpoint is None  # no direct path: the Image[] lookup decides
         if direct_endpoint:
             try:
                 import time as _time
                 cache_buster = f"?t={int(_time.time())}" if force_refresh else ""
                 direct_url = f"{settings.PLEX_URL}/library/metadata/{rating_key}/{direct_endpoint}{cache_buster}"
                 r = plex_session.get(direct_url, headers=plex_headers(), timeout=10)
+                direct_answered = r.status_code == 404
                 if r.status_code == 200 and r.content:
                     content_type = r.headers.get("content-type", "image/jpeg")
                     saved = save_cache(rating_key, r.content, content_type)
@@ -168,6 +180,7 @@ def make_art_cache(cache_dir: str, route_prefix: str, plex_image_type: str, dire
                 pass
 
             if not asset_url:
+                _absent.v = direct_answered
                 return None
 
             if asset_url.startswith("/"):

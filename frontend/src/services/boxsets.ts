@@ -46,7 +46,10 @@ export interface BoxsetCollection {
   thumb: string
   servers: string[]
   names: string[]
+  linked?: boolean  // linked by hand to a collection on your servers (v1.9.59)
 }
+
+export interface CollectionChoice { server_id: string; rating_key: string; title: string; servers: string[] }
 
 export interface CollectionPosterResult { sent: string[]; missing: string[]; errors: string[] }
 
@@ -115,6 +118,18 @@ export const setBoxsetFollow = (id: string, lib: LibraryRef, enabled: boolean) =
 export const sendCollectionPosters = (id: string, lib: LibraryRef) =>
   send<CollectionPosterResult>(`${getApiBase()}/api/mediux-boxsets/${encodeURIComponent(id)}/collection-posters`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lib),
+  })
+
+/** The library group's collections, for linking a boxset collection by hand (v1.9.59). */
+export const getCollectionChoices = (lib: LibraryRef) =>
+  send<{ collections: CollectionChoice[] }>(`${getApiBase()}/api/mediux-boxset-collections?${q(lib)}`)
+
+/** Link a boxset's collection to one of yours; no target removes the link. */
+export const linkCollection = (lib: LibraryRef, tmdbCollectionId: number, target: CollectionChoice | null) =>
+  send<{ ok: boolean }>(`${getApiBase()}/api/mediux-boxset-collections/link`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...lib, tmdb_collection_id: tmdbCollectionId,
+      target_server_id: target?.server_id ?? null, target_rating_key: target?.rating_key ?? null }),
   })
 
 export const stopBoxset = (id: string, lib: LibraryRef) =>

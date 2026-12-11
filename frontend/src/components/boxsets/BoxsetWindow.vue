@@ -7,7 +7,8 @@ import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import type { FollowPiece } from '@/services/mediuxFollow'
 import {
   applyBoxset, setBoxsetFollow, batchStatus, getBoxset, sendCollectionPosters, stopBoxset,
-  type BoxsetDetail, type CollectionPosterResult, type BoxsetItem, type LibraryRef,
+  getCollectionChoices, linkCollection,
+  type BoxsetDetail, type CollectionPosterResult, type BoxsetItem, type LibraryRef, type CollectionChoice, type BoxsetCollection,
 } from '@/services/boxsets'
 
 const props = defineProps<{ boxsetId: string; library: LibraryRef }>()
@@ -35,7 +36,44 @@ const collections = computed(() => detail.value?.collections || [])
 const collectionsOnServer = computed(() => collections.value.filter(c => c.servers.length))
 const withCollections = ref(true)
 const showAllCollections = ref(false)
-const shownCollections = computed(() => (showAllCollections.value ? collections.value : collectionsOnServer.value))
+// None match: show them all, so each can be linked by hand.
+const shownCollections = computed(() => (showAllCollections.value || !collectionsOnServer.value.length ? collections.value : collectionsOnServer.value))
+// Link a collection by hand (v1.9.59): when its name on your server is different.
+const linking = ref<number | null>(null)
+const choices = ref<CollectionChoice[] | null>(null)
+const choiceFilter = ref('')
+const linkBusy = ref(false)
+const filteredChoices = computed(() => {
+  const f = choiceFilter.value.trim().toLowerCase()
+  return (choices.value || []).filter(c => !f || c.title.toLowerCase().includes(f))
+})
+async function startLink(c: BoxsetCollection) {
+  linking.value = linking.value === c.tmdb_id ? null : c.tmdb_id
+  choiceFilter.value = ''
+  if (linking.value !== null && choices.value === null) {
+    try {
+      choices.value = (await getCollectionChoices(props.library)).collections
+    } catch (e) {
+      choices.value = []
+      say(`Couldn't list your collections: ${(e as Error).message}`, true)
+    }
+  }
+}
+async function chooseLink(c: BoxsetCollection, target: CollectionChoice | null) {
+  linkBusy.value = true
+  try {
+    await linkCollection(props.library, c.tmdb_id, target)
+    linking.value = null
+    // Only the collections change: keep the rest of the window as you set it.
+    const fresh = await getBoxset(props.boxsetId, props.library)
+    if (detail.value) detail.value = { ...detail.value, collections: fresh.collections }
+    say(target ? `${c.title} is linked to ${target.title}.` : `${c.title} matches by name again.`)
+  } catch (e) {
+    say(`Couldn't link: ${(e as Error).message}`, true)
+  } finally {
+    linkBusy.value = false
+  }
+}
 const sendingCollections = ref(false)
 const serverName = (id: string) => (id.startsWith('plex') ? 'Plex' : id.startsWith('jellyfin') ? 'Jellyfin' : id.startsWith('emby') ? 'Emby' : id.startsWith('silo') ? 'Silo' : id)
 function collectionText(r: CollectionPosterResult): string {
@@ -243,19 +281,36 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
                 </button>
                 </div>
               </div>
-              <p v-if="!shownCollections.length" class="bw-note">
+              <p v-if="!collectionsOnServer.length" class="bw-note">
                 None of this boxset's {{ collections.length }} collections match a collection on your servers by name.
+                If yours is called something else, use Link to pick it.
               </p>
-              <ul v-else class="bw-grid">
+              <ul v-if="shownCollections.length" class="bw-grid">
                 <li v-for="c in shownCollections" :key="c.tmdb_id" class="bw-item" :class="{ 'bw-missing': !c.servers.length }">
                   <div class="bw-poster">
                     <img v-if="c.thumb" :src="c.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
                   </div>
                   <span class="bw-title" :title="c.title">{{ c.title }}</span>
                   <span class="bw-meta">
-                    <span v-if="c.servers.length" class="bw-status" :title="c.names.join(', ')">On {{ c.servers.map(serverName).join(', ') }}</span>
+                    <span v-if="c.servers.length" class="bw-status" :title="c.names.join(', ')">{{ c.linked ? `Linked to ${c.names.join(', ')}` : `On ${c.servers.map(serverName).join(', ')}` }}</span>
                     <span v-else class="bw-status">Not on your servers</span>
                   </span>
+                  <button type="button" class="bw-link-btn" :disabled="linkBusy" @click="startLink(c)">
+                    {{ linking === c.tmdb_id ? 'Cancel' : c.linked ? 'Change link' : 'Link' }}
+                  </button>
+                  <div v-if="linking === c.tmdb_id" class="bw-linker">
+                    <input v-model="choiceFilter" class="bw-link-filter" placeholder="Find your collection" aria-label="Find your collection" />
+                    <p v-if="choices === null" class="bw-note">Loading…</p>
+                    <p v-else-if="!choices.length" class="bw-note">No collections found in this library. Scan it first.</p>
+                    <ul v-else class="bw-link-list">
+                      <li v-for="o in filteredChoices.slice(0, 50)" :key="o.server_id + ':' + o.rating_key">
+                        <button type="button" :disabled="linkBusy" @click="chooseLink(c, o)">
+                          {{ o.title }} <span class="bw-link-srv">{{ o.servers.map(serverName).join(', ') }}</span>
+                        </button>
+                      </li>
+                    </ul>
+                    <button v-if="c.linked" type="button" class="bw-link-btn" :disabled="linkBusy" @click="chooseLink(c, null)">Remove link</button>
+                  </div>
                 </li>
               </ul>
             </section>
@@ -347,6 +402,14 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
 :root[data-theme='light'] .bw-panel { background: #fff; }
 .bw-header { display: flex; align-items: flex-start; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--border); flex: none; }
 .bw-colls { margin-bottom: 20px; }
+.bw-link-btn { align-self: flex-start; background: none; border: none; padding: 0; color: var(--accent); font-size: var(--fs-meta); cursor: pointer; }
+.bw-link-btn:disabled { opacity: 0.5; cursor: default; }
+.bw-linker { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.bw-link-filter { width: 100%; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input, rgba(255,255,255,0.04)); color: var(--text-primary); font-size: var(--fs-small); }
+.bw-link-list { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+.bw-link-list button { width: 100%; text-align: left; background: none; border: none; padding: 6px 8px; color: var(--text-primary); font-size: var(--fs-small); cursor: pointer; }
+.bw-link-list button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.bw-link-srv { color: var(--text-secondary); font-size: var(--fs-meta); }
 .bw-btn.bw-btn-sm { padding: 5px 10px; font-size: var(--fs-small); }
 .bw-cover { width: 56px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
 .bw-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

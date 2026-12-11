@@ -585,6 +585,45 @@ def api_boxset_collection_posters(boxset_id: str, req: BoxsetLibraryRequest):
     return mediux_boxset.send_collection_posters(req.server_id, req.library_id, req.media_type, b)
 
 
+@router.get("/mediux-boxset-collections")
+def api_boxset_collection_choices(server_id: str, library_id: str, media_type: str = "movie"):
+    """Collections in this library group, for linking a boxset's collection by hand."""
+    from .. import mediux_boxset
+    return {"collections": mediux_boxset.collection_choices(server_id, library_id, media_type)}
+
+
+class CollectionLinkRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    media_type: str = "movie"
+    tmdb_collection_id: int
+    target_server_id: Optional[str] = None  # none: remove the link
+    target_rating_key: Optional[str] = None
+
+
+@router.post("/mediux-boxset-collections/link")
+def api_boxset_collection_link(req: CollectionLinkRequest):
+    """Link a boxset's collection to a collection on your servers (or unlink)."""
+    from .. import mediux_boxset
+    if req.media_type != "movie":
+        raise HTTPException(400, "Collection posters are for movie libraries")
+    if req.target_server_id and req.target_rating_key:
+        known = {(c["server_id"], c["rating_key"]) for c in
+                 mediux_boxset.collection_choices(req.server_id, req.library_id, req.media_type)}
+        rows_ok = (req.target_server_id, str(req.target_rating_key)) in known
+        if not rows_ok:
+            # Any server copy of a listed collection is fine too.
+            from .. import custom_posters, database
+            _g, members = custom_posters.group_members(req.server_id, req.library_id, req.media_type)
+            rows_ok = any(r["server_id"] == req.target_server_id and str(r["rating_key"]) == str(req.target_rating_key)
+                          for r in database.get_cached_collections_multi(members, merge_items=False))
+        if not rows_ok:
+            raise HTTPException(400, "That collection isn't in this library group. Scan the library first.")
+    mediux_boxset.set_collection_link(req.server_id, req.library_id, req.media_type, req.tmdb_collection_id,
+                                      req.target_server_id, req.target_rating_key)
+    return {"ok": True}
+
+
 class BoxsetStopRequest(BaseModel):
     server_id: str = "plex-1"
     library_id: str

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.59',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Boxsets: link a boxset\'s collection to any of your collections, so its poster goes there even when the names differ.',
+          'Plex scans no longer ask again for logos, backdrops and square art an item doesn\'t have, until the item changes.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.58',
     date: '2026-12-11',
     sections: [

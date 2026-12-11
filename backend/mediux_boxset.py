@@ -92,8 +92,19 @@ _CREATE_AUTO = (
 )
 
 
+# v1.9.59: a boxset's collection linked by hand to a collection on your servers
+# (when its name there is different). Per library group, by TMDb collection id.
+_CREATE_COLL_LINKS = (
+    "CREATE TABLE IF NOT EXISTS mediux_collection_links ("
+    " group_id TEXT NOT NULL, tmdb_collection_id INTEGER NOT NULL,"
+    " server_id TEXT NOT NULL, rating_key TEXT NOT NULL,"
+    " PRIMARY KEY (group_id, tmdb_collection_id))"
+)
+
+
 def init_table(cursor) -> None:
     cursor.execute(_CREATE)
+    cursor.execute(_CREATE_COLL_LINKS)
     cursor.execute(_CREATE_AUTO)
     # v1.9.22: the overlay preset an apply used ("template:preset"), to pre-fill
     # the window next time. Older rows have none: the picker uses the default.
@@ -961,6 +972,57 @@ def available(server_id: str, library_id: str, media_type: str) -> Dict[str, Any
 # match from Collection matching pulls in the other servers' copies too.
 # Sent as is: collection posters aren't followed and get no overlays.
 
+def get_collection_link(group_id: str, tmdb_collection_id) -> Optional[Dict[str, str]]:
+    if not tmdb_collection_id:
+        return None
+    with _conn() as conn:
+        r = conn.execute("SELECT server_id, rating_key FROM mediux_collection_links"
+                         " WHERE group_id = ? AND tmdb_collection_id = ?",
+                         (group_id, int(tmdb_collection_id))).fetchone()
+    return {"server_id": r["server_id"], "rating_key": str(r["rating_key"])} if r else None
+
+
+def set_collection_link(server_id: str, library_id: str, media_type: str, tmdb_collection_id: int,
+                        target_server_id: Optional[str], target_rating_key: Optional[str]) -> None:
+    """Link a boxset's collection to one collection on your servers, or with no
+    target, remove the link (back to matching by TMDb id or name)."""
+    from . import custom_posters
+    gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
+    with _conn() as conn:
+        if target_server_id and target_rating_key:
+            conn.execute("INSERT OR REPLACE INTO mediux_collection_links"
+                         " (group_id, tmdb_collection_id, server_id, rating_key) VALUES (?, ?, ?, ?)",
+                         (gid, int(tmdb_collection_id), target_server_id, str(target_rating_key)))
+        else:
+            conn.execute("DELETE FROM mediux_collection_links WHERE group_id = ? AND tmdb_collection_id = ?",
+                         (gid, int(tmdb_collection_id)))
+
+
+def collection_choices(server_id: str, library_id: str, media_type: str) -> List[Dict[str, Any]]:
+    """The library group's collections, one entry per collection (copies on
+    several servers merged the way the Collections page merges them)."""
+    from . import custom_posters, database, config
+    _gid, members = custom_posters.group_members(server_id, str(library_id), media_type)
+    try:
+        rows = database.get_cached_collections_multi(members, merge_items=False)
+    except Exception:
+        return []
+    overrides: Dict[str, str] = {}
+    try:
+        overrides = (config.get_library_group_for(server_id, str(library_id), media_type) or {}).get(
+            "collectionMatchOverrides") or {}
+    except Exception:
+        pass
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        k = database.collection_match_key(r, overrides)
+        e = out.setdefault(k, {"server_id": r["server_id"], "rating_key": str(r["rating_key"]),
+                               "title": r.get("title") or "", "servers": []})
+        if r["server_id"] not in e["servers"]:
+            e["servers"].append(r["server_id"])
+    return sorted(out.values(), key=lambda e: e["title"].lower())
+
+
 def collection_targets(server_id: str, library_id: str, media_type: str,
                        coll: Dict[str, Any]) -> List[Dict[str, Any]]:
     from . import custom_posters, database, config
@@ -985,6 +1047,14 @@ def collection_targets(server_id: str, library_id: str, media_type: str,
         for r in conn.execute("SELECT rating_key, tmdb_collection_id FROM collection_cache").fetchall():
             ids[str(r["rating_key"])] = r["tmdb_collection_id"]
 
+    link = get_collection_link(_gid, want_id)
+    if link and any(r["server_id"] == link["server_id"] and str(r["rating_key"]) == link["rating_key"] for r in rows):
+        # Linked by hand: that collection, and its copies on the group's other servers.
+        def hit(r):
+            return r["server_id"] == link["server_id"] and str(r["rating_key"]) == link["rating_key"]
+        keys = {database.collection_match_key(r, overrides) for r in rows if hit(r)}
+        return [r for r in rows if hit(r) or database.collection_match_key(r, overrides) in keys]
+
     def hit(r):
         cid = ids.get(str(r["rating_key"]))
         if cid and want_id:
@@ -1000,13 +1070,19 @@ def collections_status(server_id: str, library_id: str, media_type: str,
     """The boxset's collections with a poster, and the servers that have each."""
     if media_type != "movie":
         return []
+    from . import custom_posters
+    gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
     out = []
     for c in boxset.get("collections") or []:
         poster = (c.get("pieces") or {}).get("poster")
         if not poster:
             continue
         targets = collection_targets(server_id, library_id, media_type, c)
+        link = get_collection_link(gid, c.get("tmdb_id"))
+        linked = bool(link) and any(t["server_id"] == link["server_id"] and str(t["rating_key"]) == link["rating_key"]
+                                    for t in targets)
         out.append({"tmdb_id": c.get("tmdb_id"), "title": c.get("title") or "", "thumb": poster.get("thumb"),
+                    "linked": linked,
                     "servers": sorted({t["server_id"] for t in targets}),
                     "names": sorted({t.get("title") or "" for t in targets})})
     return out

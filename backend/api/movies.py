@@ -364,6 +364,33 @@ def record_asset_version(kind: str, rating_key: str, version: Optional[str]) -> 
         pass
 
 
+_ABSENT_DIRS = {"logo": LOGO_CACHE_DIR, "backdrop": ART_CACHE_DIR, "square_art": SQUARE_ART_CACHE_DIR}
+
+
+def fetch_unless_absent(kind: str, fetch, rating_key: str, stamp: Optional[str], force_refresh: bool) -> Optional[Path]:
+    """Scan-time fetch of a Plex logo/backdrop/square art that skips items Plex
+    already said have none, until the item changes. `stamp` is the item's
+    poster path, which ends in its update time (Plex bumps it when any of its
+    art changes, Quirk #152). Before v1.9.59 every scan asked Plex again for
+    every item without the image: one or two requests per item per kind."""
+    marker = Path(_ABSENT_DIRS[kind]) / f"{rating_key}.none"
+    if not force_refresh and stamp:
+        try:
+            if marker.read_text().strip() == stamp:
+                return None
+        except OSError:
+            pass
+    path = fetch(rating_key, force_refresh=force_refresh)
+    try:
+        if path:
+            marker.unlink(missing_ok=True)
+        elif stamp and getattr(fetch, "was_absent", lambda: False)():
+            marker.write_text(stamp)
+    except OSError:
+        pass
+    return path
+
+
 def poster_changed_on_server(rating_key: str, version: Optional[str]) -> bool:
     return asset_changed_on_server("poster", rating_key, version)
 
@@ -1876,7 +1903,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         def fetch_logo_for_movie(movie_key):
             try:
                 refresh, version = _art_refresh("logo", movie_key)
-                logo_path = fetch_and_cache_logo(movie_key, force_refresh=refresh)
+                logo_path = fetch_unless_absent("logo", fetch_and_cache_logo, movie_key,
+                                                bulk_thumb_versions.get(movie_key), refresh)
                 if logo_path:
                     if refresh:
                         _after_art_refresh("logo", movie_key, version, logo_path)
@@ -1891,7 +1919,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         def fetch_backdrop_for_movie(movie_key):
             try:
                 refresh, version = _art_refresh("backdrop", movie_key)
-                art_path = fetch_and_cache_backdrop(movie_key, force_refresh=refresh)
+                art_path = fetch_unless_absent("backdrop", fetch_and_cache_backdrop, movie_key,
+                                               bulk_thumb_versions.get(movie_key), refresh)
                 if not art_path and refresh:
                     record_asset_version("backdrop", movie_key, version)  # none on the server: checked
                 if art_path:
@@ -1911,7 +1940,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
 
         def fetch_square_art_for_movie(movie_key):
             try:
-                sq_path = fetch_and_cache_square_art(movie_key, force_refresh=force_poster_refresh)
+                sq_path = fetch_unless_absent("square_art", fetch_and_cache_square_art, movie_key,
+                                              bulk_thumb_versions.get(movie_key), force_poster_refresh)
                 if sq_path:
                     _square_art_thumbnail(movie_key, sq_path)
                     return movie_key, _square_art_cache_url(movie_key, sq_path)
@@ -2083,7 +2113,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             try:
                 logo_version = show.get("thumb")
                 logo_refresh = _tv_art_refresh("logo", logo_version)
-                logo_path = fetch_and_cache_logo(key, force_refresh=logo_refresh)
+                logo_path = fetch_unless_absent("logo", fetch_and_cache_logo, key, show.get("thumb"), logo_refresh)
                 if not logo_path and logo_refresh:
                     # No image on the server: still record the version, or an item without one is re-checked every scan.
                     record_asset_version("logo", key, logo_version)
@@ -2099,7 +2129,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             try:
                 art_version = show.get("art")
                 art_refresh = _tv_art_refresh("backdrop", art_version)
-                art_path = fetch_and_cache_backdrop(key, force_refresh=art_refresh)
+                art_path = fetch_unless_absent("backdrop", fetch_and_cache_backdrop, key, show.get("thumb"), art_refresh)
                 if not art_path and art_refresh:
                     record_asset_version("backdrop", key, art_version)  # none on the server: checked
                 if art_path:
@@ -2115,7 +2145,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
 
             square_art_url = None
             try:
-                sq_path = fetch_and_cache_square_art(key, force_refresh=force_poster_refresh)
+                sq_path = fetch_unless_absent("square_art", fetch_and_cache_square_art, key, show.get("thumb"),
+                                              force_poster_refresh)
                 if sq_path:
                     _square_art_thumbnail(key, sq_path)
                     square_art_url = _square_art_cache_url(key, sq_path)

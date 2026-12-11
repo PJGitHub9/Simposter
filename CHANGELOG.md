@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.59 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.59).
+
+### New
+- **Link a boxset's collection to your own collection**: in a boxset window, each collection poster has a **Link** button. Pick any collection in the library, whatever it's called on your server, and the boxset's collection poster goes there (and to its copies on the group's other servers). **Change link** and **Remove link** are there too; removing it goes back to matching by TMDb id or name. A link to a collection that's since been deleted is ignored. When none of a boxset's collections match by name, they're all listed so you can link them.
+
+### Faster scans
+- **Plex scans skip art an item doesn't have**: before, every scan asked Plex again for the logo, backdrop and square art of every movie and show that has none (one or two requests each, every scan). Now, once Plex has answered that an item has none, Simposter doesn't ask again until the item changes in Plex. Timeouts and errors aren't remembered, and "Scan and re-download all art" still asks for everything.
+
 ## v1.9.58 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.58).
