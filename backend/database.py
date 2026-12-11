@@ -5389,6 +5389,8 @@ def get_poster_history(
             "status": row["status"] if "status" in row_keys else "success",
             "error_message": row["error_message"] if "error_message" in row_keys else None,
             "server_id": row["server_id"] if "server_id" in row_keys else "plex-1",
+            # v1.9.66: written since v1.9.64 but never read back, so History said "sent".
+            "detail": row["detail"] if "detail" in row_keys else None,
             "created_at": row["created_at"],
         })
     return out

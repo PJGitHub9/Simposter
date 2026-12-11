@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.66',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'A replaced episode\'s title card goes out a couple of minutes after the Sonarr import, instead of waiting for an earlier 15-minute retry.',
+          'History title card lines say which episodes went and why, for example "S01E09 title card sent again (Sonarr replaced the file)".',
+          'History merges a send to servers that name the show differently (Dig (2026) and DIG) into one row.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.65',
     date: '2026-12-11',
     sections: [

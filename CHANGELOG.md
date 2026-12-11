@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.66 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.66).
+
+### Fixes
+- **A replaced episode's title card could wait 15 minutes**: after a Sonarr import, Simposter waits a couple of minutes and then sends the cards. If a 15-minute retry for the show was already waiting (from an earlier import), the new import joined that retry instead, so the card only went out at the retry or at the next library scan. The waiting check now moves forward to the sooner time.
+- **History title card lines just said "sent"**: the detail written since v1.9.64 was never read back. Lines now read, for example, **Plex + Jellyfin: S01E09 title card sent again (Sonarr replaced the file)**, **Plex: S01E06 title card from tallinex (new episode)** or **Plex: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**.
+- **History shows one row when servers name a show differently**: a send to Plex ("Dig (2026)") and Jellyfin ("DIG") made two rows. Rows for the same send are now merged when the names match apart from case and the year.
+
 ## v1.9.65 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.65).

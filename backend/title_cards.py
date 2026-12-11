@@ -350,12 +350,14 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, set_entry: Optional[Dict[str, Any]] = None,
                  progress=None, log_empty: bool = True, by_hand: bool = False,
-                 source: Optional[str] = None) -> Dict[str, Any]:
+                 source: Optional[str] = None, reason: Optional[str] = None) -> Dict[str, Any]:
     """Send a show set's title cards to every copy of the show that can take
     them (only the (season, episode) pairs in `only`, when given) and follow
     each card sent. Returns {sent, missing, total, errors}. Never raises.
     One History line per server says what went (v1.9.64); `source` is its
-    Source (manual for the title window, mediux_first, else the follow)."""
+    Source (manual for the title window, mediux_first, else the follow).
+    `reason` (v1.9.66): "new_episode" or "again" (Sonarr replaced the file)
+    names the episodes in that line."""
     from . import custom_posters, mediux_follow as mf
     out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": []}
     try:
@@ -396,6 +398,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     kinds = {"new": 0, "updated": 0, "replaced": 0}
     replaced_from: List[str] = []
     per_server: Dict[str, int] = {}
+    sent_pairs: List[Tuple[int, int]] = []
     done = 0
     for (sn, en), entry in sorted(cards.items()):
         targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
@@ -418,6 +421,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                     out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
             if ok:
                 out["sent"] += 1
+                sent_pairs.append((sn, en))
                 prev = before.get(follow_index(sn, en))
                 if not prev:
                     kinds["new"] += 1
@@ -441,27 +445,18 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                     len(out["errors"]))
     if out["sent"]:
         _history(copies, able, per_server, title, creator, kinds, replaced_from,
-                 source or ("manual" if by_hand else mf.SOURCE))
+                 source or ("manual" if by_hand else mf.SOURCE), sent_pairs, reason)
         mf.schedule_check()
     return out
 
 
 def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
-             kinds: Dict[str, int], replaced_from: List[str], source: str) -> None:
+             kinds: Dict[str, int], replaced_from: List[str], source: str,
+             pairs: Optional[List[Tuple[int, int]]] = None, reason: Optional[str] = None) -> None:
     """One History line per server the cards went to, e.g. "10 title cards
     from tallinex (4 replaced willtong93's)". Never raises."""
     from . import database as db
-    n = sum(kinds.values())
-    text = f"{n} title card{'s' if n != 1 else ''} from {creator or 'MediUX'}"
-    parts = []
-    if kinds["replaced"]:
-        parts.append(f"{kinds['replaced']} replaced {', '.join(replaced_from)}'s")
-    if kinds["updated"]:
-        parts.append(f"{kinds['updated']} updated")
-    if kinds["new"] and parts:
-        parts.insert(0, f"{kinds['new']} new")
-    if parts:
-        text += f" ({', '.join(parts)})"
+    text = history_text(creator, kinds, replaced_from, pairs, reason)
     year = copies[0].get("year") if copies else None
     for c in able:
         if not per_server.get(c["server_id"]):
@@ -472,6 +467,40 @@ def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
                                      piece=TITLE_CARD, detail=text)
         except Exception as e:
             logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
+
+
+_EPISODES_NAMED = 4
+
+
+def history_text(creator: str, kinds: Dict[str, int], replaced_from: List[str],
+                 pairs: Optional[List[Tuple[int, int]]] = None, reason: Optional[str] = None) -> str:
+    """The History line's detail. A few episodes sent for a new episode or a
+    replaced file are named: "S01E09 title card sent again (Sonarr replaced
+    the file)", "S01E06 title card from tallinex (new episode)"."""
+    pairs = sorted(pairs or [])
+    if reason in ("new_episode", "again") and pairs and len(pairs) <= _EPISODES_NAMED:
+        eps = ", ".join(f"S{a:02d}E{b:02d}" for a, b in pairs)
+        many = len(pairs) != 1
+        if reason == "again":
+            return (f"{eps} title card{'s' if many else ''} sent again "
+                    f"(Sonarr replaced the file{'s' if many else ''})")
+        return f"{eps} title card{'s' if many else ''} from {creator or 'MediUX'} (new episode{'s' if many else ''})"
+    n = sum(kinds.values())
+    text = f"{n} title card{'s' if n != 1 else ''} from {creator or 'MediUX'}"
+    parts = []
+    if kinds["replaced"]:
+        parts.append(f"{kinds['replaced']} replaced {', '.join(replaced_from)}'s")
+    if kinds["updated"]:
+        parts.append(f"{kinds['updated']} updated")
+    if kinds["new"] and parts:
+        parts.insert(0, f"{kinds['new']} new")
+    if reason == "again":
+        parts.append("sent again, Sonarr replaced the files")
+    elif reason == "new_episode":
+        parts.append("new episodes")
+    if parts:
+        text += f" ({', '.join(parts)})"
+    return text
 
 
 # --- Background job (the title window) ------------------------------------------
@@ -662,7 +691,7 @@ def _resend_reimported(tmdb_ids: Optional[Set[int]], ask_mediux: bool, total: Di
                 if not member:
                     continue
                 res = import_cards(member[0], member[1], tmdb_id, None, set_id, only=want, set_entry=s,
-                                   log_empty=False)
+                                   log_empty=False, reason="again")
                 total["sent"] += res["sent"]
                 total["errors"].extend(res["errors"][:3])
                 if res["sent"]:
@@ -692,7 +721,7 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
             if not member:
                 continue
             res = import_cards(member[0], member[1], p["tmdb_id"], None, p["set_id"], only=p["pairs"],
-                               set_entry=p["set"], log_empty=False)
+                               set_entry=p["set"], log_empty=False, reason="new_episode")
         except Exception as e:
             total["errors"].append(f"tmdb {p['tmdb_id']}: {e}")
             continue
@@ -740,7 +769,18 @@ def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, 
     more 15 minutes later when cards are still waiting for their episode (the
     server can take a while to pick a new file up)."""
     keys = ["*"] if tmdb_ids is None else [str(int(t)) for t in tmdb_ids]
+    due = time.time() + delay
     with _timers_lock:
+        # v1.9.66: a waiting run that is later than this one (the 15-minute
+        # retry) is brought forward, so a Sonarr import while a retry waits
+        # isn't held up until the retry.
+        for k in list(keys):
+            old = _timers.get(k)
+            if old is not None and getattr(old, "due", 0) > due + 1 and set(getattr(old, "keys", [k])) <= set(keys):
+                old.cancel()
+                retry = retry or bool(getattr(old, "retry", False))
+                for ok in getattr(old, "keys", [k]):
+                    _timers.pop(ok, None)
         keys = [k for k in keys if k not in _timers]
         if not keys:
             return
@@ -761,6 +801,7 @@ def queue_new_episodes(tmdb_ids: Optional[Set[int]] = None, delay: float = 5.0, 
 
         t = threading.Timer(delay, run)
         t.daemon = True
+        t.due, t.keys, t.retry = due, list(keys), retry
         for k in keys:
             _timers[k] = t
     t.start()

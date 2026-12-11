@@ -447,6 +447,12 @@ const actionKind = (action: string): string | null => {
   if (action === 'title_cards_sent') return action
   return null
 }
+// "Plex + Silo: S01E09 title card sent again (Sonarr replaced the file)" (v1.9.66).
+const titleCardsLabel = (names: string, detail?: string | null) =>
+  detail ? `${names}: ${detail}` : `Title cards sent to ${names}`
+// The same show can have another name on another server ("Dig (2026)" on
+// Plex, "DIG" on Jellyfin): merge on the name without case or a year.
+const mergeTitle = (t?: string | null) => (t || '').toLowerCase().replace(/\s*\(\d{4}\)\s*/g, ' ').trim()
 const recordTime = (r: HistoryRecord) => {
   const t = Date.parse(r.created_at.includes('T') || r.created_at.includes('Z') ? r.created_at : r.created_at.replace(' ', 'T') + 'Z')
   return isNaN(t) ? 0 : t
@@ -461,7 +467,7 @@ const displayRows = computed<HistoryRow[]>(() => {
       rows.push({ ...r, servers: [server] })
       continue
     }
-    const key = [r.title, r.year, r.template_id, r.preset_id, r.source, kind, r.detail || ''].join('|')
+    const key = [mergeTitle(r.title), r.year, r.template_id, r.preset_id, r.source, kind, r.detail || ''].join('|')
     const time = recordTime(r)
     const hit = open.get(key)
     if (hit && !hit.row.servers.includes(server) && Math.abs(hit.time - time) <= MERGE_WINDOW_MS) {
@@ -491,7 +497,7 @@ const rowActionLabel = (row: HistoryRow) => {
     case 'overlay_refresh': return `Overlay refreshed on ${names}`
     case 'overlay_removed': return `Overlays removed on ${names}`
     case 'overlay_only_sent': return `Overlays applied on ${names}`
-    case 'title_cards_sent': return `Title cards on ${names}: ${row.detail || 'sent'}`
+    case 'title_cards_sent': return titleCardsLabel(names, row.detail)
     default: return getActionLabel(row)
   }
 }
@@ -667,7 +673,7 @@ const getActionLabel = (record: HistoryRecord) => {
     case 'overlay_only_sent':
       return `Overlays applied on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
     case 'title_cards_sent':
-      return `Title cards on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}: ${record.detail || 'sent'}`
+      return titleCardsLabel(mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value), record.detail)
     case 'saved_local':
       return 'Saved Locally'
     case 'failed':
