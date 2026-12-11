@@ -314,7 +314,7 @@ function previewState(p: FollowPiece): PreviewState {
   return ticked.value.has(p) ? 'import' : 'unticked'
 }
 const PREVIEW_TAG: Record<PreviewState, string> = {
-  import: 'Will import', unticked: 'Not ticked', none: 'Not in this set, stays', off: '',
+  import: 'Import + follow', unticked: 'Not ticked, stays', none: 'Not in set, stays', off: '',
 }
 function previewSrc(p: FollowPiece): string | null {
   const st = previewState(p)
@@ -350,7 +350,10 @@ const importHint = computed(() => {
   const cardsNote = isTv.value && titleCardCount(chosen.value) ? ' Its title cards import from Title cards, on the left.' : ''
   if (!ticked.value.size) return `Tick the pieces to import.${cardsNote}`
   if (!importPieces.value.length) return `This set has none of the ticked pieces.${cardsNote}`
-  return `Imports ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')} from ${chosen.value.creator || 'this creator'}'s set and follows them.${seasonsNote}${cardsNote}`
+  const who = chosen.value.creator || 'the creator'
+  return `Imports and follows: ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.${seasonsNote} `
+    + `When ${who} updates a followed piece, Simposter sends it again; change one by hand and that piece stops following. `
+    + `Everything else stays as it is.${cardsNote}`
 })
 
 function say(text: string, isError = false) {
@@ -548,7 +551,7 @@ watch(() => props.movie.key, async () => {
                     <input type="checkbox" :checked="ticked.has(p)" :disabled="!canTake(p)" @change="toggle(p)" />
                     <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
                   </label>
-                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)">{{ PREVIEW_TAG[previewState(p)] }}</span>
+                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)" :title="PREVIEW_TAG[previewState(p)]">{{ PREVIEW_TAG[previewState(p)] }}</span>
                   <span v-else-if="canTake(p)" class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind" :title="pieceTag(rowFor(p)).text">{{ pieceTag(rowFor(p)).text }}</span>
                 </div>
                 <button v-if="canTake(p) && previewing" type="button" class="tw-thumb tw-thumb-btn tw-pv"
@@ -696,7 +699,7 @@ watch(() => props.movie.key, async () => {
                 <button type="button" class="tw-btn tw-primary"
                   :disabled="busy || !importPieces.length || (withOverlays && posterTicked && !chosenOverlay)"
                   @click="doImport(withOverlays && posterTicked)">
-                  {{ busy ? 'Working…' : 'Use this set' }}
+                  {{ busy ? 'Working…' : 'Import + follow' }}
                 </button>
               </div>
             </div>

@@ -47,7 +47,7 @@ const POSTER_TIPS: Tip[] = [
     how: 'Open the title and change Poster from in the Poster plan card. A plan set by hand always wins over the library\'s.',
     where: 'Click a poster, Poster plan card' },
   { title: 'Follow a MediUX set for one title',
-    how: 'Open the title window, pick the set and press Use this set. When the creator updates the set, the new posters come in on their own.',
+    how: 'Open the title window, pick the set and press Import + follow. When the creator updates the set, the new posters come in on their own.',
     where: 'Click a poster, MediUX sets' },
   { title: 'A group of titles by label or tag',
     how: 'Add a rule: titles with a Plex label or a Radarr/Sonarr tag get another plan, for example Keep server poster.',
@@ -83,7 +83,7 @@ const EXAMPLES: Example[] = [
       'Priority: MediUX first',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
     settings: 'Settings, Libraries: the TV library\'s Every title set to MediUX, automatic posters off.',
-    note: 'To have one show follow a set you picked yourself, open it and press Use this set.' },
+    note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
 ]
 
 const MORE_TIPS: Tip[] = [

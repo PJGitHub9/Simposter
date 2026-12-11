@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.60 (2026-12-11)
+
+`simposter-v2` branch (cloud agent).
+
+### Changes
+- **Title window, importing a MediUX set says it follows**: the button is now **Import + follow** (was "Use this set"), ticked pieces say **Import + follow** (was "Will import"), and unticked ones say **Not ticked, stays**. The line above the button explains what following means: when the creator updates a followed piece Simposter sends it again, changing one by hand stops that piece following, and everything else stays as it is. Behaviour is unchanged.
+
 ## v1.9.59 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.59).
