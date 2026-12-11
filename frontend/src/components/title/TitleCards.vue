@@ -184,6 +184,9 @@ async function stopAll() {
   }
 }
 
+// The title window's Import + follow starts the same import (v1.9.62).
+defineExpose({ doImport, tickedCount, running, setLoading })
+
 watch(() => props.chosen?.set_id, loadSetCards)
 onMounted(async () => {
   await loadServer()

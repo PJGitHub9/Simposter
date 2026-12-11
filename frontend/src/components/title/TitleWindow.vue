@@ -345,6 +345,13 @@ const PREVIEW_TIP: Partial<Record<PreviewState, string>> = {
 }
 const waitPieces = computed<FollowPiece[]>(() => PIECES.filter(p => waitTicked.value.has(p) && missing(p) && canTake(p)))
 // TV: the set has no title cards yet.
+// TV: Import + follow also starts the title card import for the cards ticked
+// under Title cards (v1.9.62), when Title cards is ticked in the bar.
+const cardsRef = ref<{ doImport: () => Promise<void>; tickedCount: number; running: boolean; setLoading: boolean } | null>(null)
+const withCards = ref(true)
+const setHasCards = computed(() => isTv.value && !!chosen.value && titleCardCount(chosen.value) > 0)
+const cardsToSend = computed(() => (setHasCards.value && withCards.value && !cardsRef.value?.running && !cardsRef.value?.setLoading)
+  ? (cardsRef.value?.tickedCount || 0) : 0)
 const setLacksCards = computed(() => isTv.value && !!chosen.value && !titleCardCount(chosen.value))
 
 // What's waiting for a set to add it, as saved.
@@ -390,11 +397,15 @@ const importHint = computed(() => {
   if (!chosen.value) return 'Pick a set to import from.'
   const seasonsNote = isTv.value && importPieces.value.includes('poster') && chosen.value.seasons
     ? ` The poster includes the set's ${chosen.value.seasons} season poster${chosen.value.seasons === 1 ? '' : 's'}.` : ''
-  const cardsNote = isTv.value && titleCardCount(chosen.value) ? ' Its title cards import from Title cards, on the left.' : ''
+  const nCards = cardsToSend.value
+  const cardsNote = !setHasCards.value ? ''
+    : nCards ? ` Also imports ${nCards} title card${nCards === 1 ? '' : 's'} (pick episodes under Title cards).`
+      : ' Its title cards are not included: tick Title cards to add them.'
   const who = chosen.value.creator || 'the creator'
   const waits = [...waitPieces.value.map(p => PIECE_LABELS[p].toLowerCase()), ...(waitCards.value && setLacksCards.value ? ['title cards'] : [])]
   const waitNote = waits.length ? ` Follows when added: ${waits.join(', ')}. Sent as soon as ${who} adds them to the set.` : ''
-  if (!importPieces.value.length && waits.length) return `${waitNote.trim()} Everything else stays as it is.`
+  if (!importPieces.value.length && !waits.length && nCards) return `Imports and follows ${nCards} title card${nCards === 1 ? '' : 's'} (pick episodes under Title cards). Everything else stays as it is.`
+  if (!importPieces.value.length && waits.length) return `${waitNote.trim()}${cardsNote} Everything else stays as it is.`
   if (!ticked.value.size) return `Tick the pieces to import.${cardsNote}`
   if (!importPieces.value.length) return `This set has none of the ticked pieces. Tick a piece it lacks to get it when ${who} adds it.${cardsNote}`
   return `Imports and follows: ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.${seasonsNote}${waitNote} `
@@ -418,7 +429,7 @@ watch(() => rowFor('poster'), r => { if (r && r.status === 'following') withOver
 const posterTicked = computed(() => importPieces.value.includes('poster') || waitPieces.value.includes('poster'))
 const waitList = computed<(FollowPiece | 'title_card')[]>(() =>
   [...waitPieces.value, ...(waitCards.value && setLacksCards.value ? ['title_card' as const] : [])])
-const canImport = computed(() => importPieces.value.length > 0 || waitList.value.length > 0)
+const canImport = computed(() => importPieces.value.length > 0 || waitList.value.length > 0 || cardsToSend.value > 0)
 const overlayNote = computed(() =>
   chosenOverlay.value
     ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are.`
@@ -429,15 +440,28 @@ async function doImport(withOverlays: boolean) {
   busy.value = true
   say('')
   try {
-    const r = await importAndFollow(title.value, chosen.value.set_id, [...importPieces.value, ...waitList.value], withOverlays,
-      withOverlays ? chosenOverlay.value : null, waitList.value.length > 0)
-    say(importSummary(r), r.status === 'error')
-    if (r.sent.length) {
-      changedSomething.value = true
-      await reload()
-    } else if (r.waiting?.length) {
-      await loadInfo()
+    const nCards = cardsToSend.value
+    const pieces = [...importPieces.value, ...waitList.value]
+    let text = ''
+    let isError = false
+    if (pieces.length) {
+      const r = await importAndFollow(title.value, chosen.value.set_id, pieces, withOverlays,
+        withOverlays ? chosenOverlay.value : null, waitList.value.length > 0)
+      text = importSummary(r)
+      isError = r.status === 'error'
+      if (r.sent.length) {
+        changedSomething.value = true
+        await reload()
+      } else if (r.waiting?.length) {
+        await loadInfo()
+      }
     }
+    if (nCards && cardsRef.value) {
+      // Runs in the background; its progress shows under Title cards.
+      await cardsRef.value.doImport()
+      text = `${text} Sending ${nCards} title card${nCards === 1 ? '' : 's'}: progress is under Title cards.`.trim()
+    }
+    say(text, isError)
   } catch (e) {
     say(`Couldn't import: ${(e as Error).message}`, true)
   } finally {
@@ -680,7 +704,7 @@ watch(() => props.movie.key, async () => {
               </ul>
             </template>
 
-            <TitleCards v-if="isTv && title?.tmdb_id && mediuxEnabled" :title="title" :show-title="movie.title || 'this show'"
+            <TitleCards ref="cardsRef" v-if="isTv && title?.tmdb_id && mediuxEnabled" :title="title" :show-title="movie.title || 'this show'"
               :sets="sets" :chosen="chosen" :previewing="previewing" @pick="pickSet" />
 
             <section v-if="collection" class="tw-coll" aria-label="Collection">
@@ -771,6 +795,10 @@ watch(() => props.movie.key, async () => {
                   </label>
                   <OverlayPresetSelect v-if="withOverlays && posterTicked" v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
                 </div>
+                <label v-if="setHasCards" class="tw-ov-check" :title="`Also import the title cards ticked under Title cards (${cardsRef?.tickedCount ?? 0})`">
+                  <input v-model="withCards" type="checkbox" :disabled="busy" />
+                  Title cards
+                </label>
                 <button type="button" class="tw-btn tw-primary"
                   :disabled="busy || !canImport || (withOverlays && posterTicked && !chosenOverlay)"
                   @click="doImport(withOverlays && posterTicked)">

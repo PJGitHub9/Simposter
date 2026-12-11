@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.62 (2026-12-11)
+
+`simposter-v2` branch (cloud agent).
+
+### Changes
+- **Import + follow includes title cards**: for a show whose chosen set has title cards, the bar at the bottom of the title window has a **Title cards** tick box (ticked by default). **Import + follow** then imports and follows the set's pieces and its title cards in one go. It sends the cards ticked under **Title cards** (all of them unless you untick some), and their progress shows there as before. Untick **Title cards** to import only the pieces. The separate title card import button is still there.
+
 ## v1.9.61 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.61).
