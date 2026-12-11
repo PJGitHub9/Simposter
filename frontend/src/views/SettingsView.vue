@@ -1099,8 +1099,7 @@ const scanLibrary = async (libraryId?: string, forceRefresh = false) => {
         setTimeout(checkScanStatus, 5000)
       }
     }, 10000)
-    const actionLabel = forceRefresh ? 'Force-refreshing all art for' : 'Rescanning'
-    saved.value = libraryId ? `${actionLabel} library ${libraryId}...` : `${actionLabel} all libraries...`
+    // Progress shows in the Activity tray (bottom right); this page only reports the result.
     scan.visible.value = true
     scan.log.value = ['Starting rescan...']
     scan.progress.value = { processed: 0, total: 0 }

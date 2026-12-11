@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.57 (2026-12-11)
+
+`simposter-v2` branch (cloud agent).
+
+### Fixes
+- **Settings, Libraries**: starting a scan no longer shows a green "Rescanning library 1..." note at the top right (it named the library by its Plex id and repeated the Activity tray). The note still shows how the scan ended.
+
 ## v1.9.56 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.56).
