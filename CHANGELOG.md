@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.56 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.56).
+
+### Changes
+- **Library scans show in the Activity tray**: a library scan (Plex, Jellyfin or Emby, started by hand, on a schedule or by the setup wizard) now shows in the Activity tray at the bottom right with its progress, like other background jobs. The separate "Rescanning library..." box at the top right is gone, so it no longer covers the page. A short scan that ends between two checks still shows as done for a little while.
+
 ## v1.9.55 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.55).

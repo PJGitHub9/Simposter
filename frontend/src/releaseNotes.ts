@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.56',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Library scans now show in the Activity tray at the bottom right, instead of a box at the top right.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.55',
     date: '2026-12-11',
     sections: [

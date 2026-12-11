@@ -1273,28 +1273,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
         </button>
       </template>
     </TopNav>
-    <!-- Legacy scan overlay (for backwards compatibility) -->
-    <div v-if="scan.visible.value" class="global-scan-overlay glass">
-      <div v-if="scan.running.value" class="spinner"></div>
-      <div v-else class="checkmark">✓</div>
-      <div class="scan-body">
-        <p class="title">{{ scan.running.value ? 'Rescanning library...' : 'Completed library scan!' }}</p>
-        <p v-if="scan.current.value" class="current">Now: {{ scan.current.value }}</p>
-        <div v-if="scan.progress.value.total" class="progress-row">
-          <div class="progress-bar">
-            <div
-              class="progress-fill"
-              :style="{ width: Math.min(100, Math.round((scan.progress.value.processed / scan.progress.value.total) * 100)) + '%' }"
-            ></div>
-          </div>
-          <span class="progress-text">{{ Math.min(100, Math.round((scan.progress.value.processed / scan.progress.value.total) * 100)) }}%</span>
-        </div>
-        <ul class="scan-list">
-          <li v-for="line in scan.log.value" :key="line">{{ line }}</li>
-        </ul>
-      </div>
-    </div>
-
+    <!-- Library scans show in the Activity tray (bottom right), from /api/activity. -->
     <!-- New unified operation status overlay -->
     <div v-if="operationStatus.visible.value" class="global-operation-overlay glass">
       <div v-if="operationStatus.state.value === 'running'" class="spinner"></div>

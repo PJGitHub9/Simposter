@@ -150,7 +150,28 @@ def _jobs() -> List[Dict[str, Any]]:
         title = getattr(mx, "current_title", "")
         return _job("mediux-first", "mediux", "MediUX first", bool(title), current=title or "")
 
-    for fn in (batch_edit, mediux_batch, title_cards, poster_import, overlay_refresh, mirror, boxset_scan,
+    def library_scan():
+        # The library scan (Plex and Jellyfin/Emby share one status, movies.scan_status).
+        from .movies import scan_status
+        st = dict(scan_status)
+        running = st.get("state") == "running"
+        if not running and st.get("finished_at"):
+            # A short scan can end between two polls: still show it as just finished.
+            try:
+                from datetime import datetime
+                ended = datetime.fromisoformat(str(st["finished_at"])).timestamp()
+                if time.time() - ended < DONE_KEEP:
+                    with _lock:
+                        if "library-scan" not in _seen_running:
+                            _seen_running["library-scan"] = ended
+                            _finished["library-scan"] = ended
+            except (TypeError, ValueError):
+                pass
+        return _job("library-scan", "scan", "Library scan", running, st.get("processed"), st.get("total"),
+                    st.get("current") or "", "Done" if st.get("state") == "done" else "",
+                    str(st.get("error") or "") if st.get("state") == "error" else "")
+
+    for fn in (library_scan, batch_edit, mediux_batch, title_cards, poster_import, overlay_refresh, mirror, boxset_scan,
                follow_check, mediux_first):
         add(fn)
     return [j for j in out if j]
