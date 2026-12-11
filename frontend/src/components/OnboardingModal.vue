@@ -440,7 +440,26 @@ const groupDraft = ref<LibraryGroup[]>([])
 const groupExistingIds = ref<string[]>([])
 const groupLockedMembers = ref<string[]>([])
 // Groups saved by this wizard run: still editable after going Back to Libraries.
-let wizardGroupIds = new Set<string>()
+// Kept in the browser until setup is finished (v1.9.53), so a first run that
+// was closed half way and opened again still treats them as its own: a library
+// unticked this time leaves its group, instead of keeping a hidden group (with
+// auto-generate turned on) for a library the user didn't pick.
+const WIZARD_GROUPS_KEY = 'simposter-onboarding-groups'
+const loadWizardGroups = (): Set<string> => {
+  if (isRerun) return new Set()
+  try {
+    const ids = JSON.parse(localStorage.getItem(WIZARD_GROUPS_KEY) || '[]')
+    const known = new Set(settings.libraryGroups.value.map(g => g.id))
+    return new Set((Array.isArray(ids) ? ids : []).filter((id: unknown) => typeof id === 'string' && known.has(id)))
+  } catch { return new Set() }
+}
+const rememberWizardGroups = () => {
+  try {
+    if (isRerun || !wizardGroupIds.size) localStorage.removeItem(WIZARD_GROUPS_KEY)
+    else localStorage.setItem(WIZARD_GROUPS_KEY, JSON.stringify([...wizardGroupIds]))
+  } catch { /* private mode: only this visit's groups are tidied */ }
+}
+let wizardGroupIds = loadWizardGroups()
 
 const pickedCandidates = (): LibCandidate[] => {
   const out: LibCandidate[] = []
@@ -489,6 +508,7 @@ const saveGroups = async () => {
   const byId = new Map(final.map(g => [g.id, g]))
   settings.libraryGroups.value = [...saved.map(g => byId.get(g.id) || g), ...created]
   wizardGroupIds = new Set(created.map(g => g.id))
+  rememberWizardGroups()
   await settings.save()
 }
 const extrasRef = ref<InstanceType<typeof ExtrasStep> | null>(null)
@@ -940,7 +960,7 @@ const goNextInner = async () => {
       initialScansStarted = true
       const nonPlexScans = nonPlexDiscovered.value
         .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
-        .map(d => `${apiBase}/api/media-server/${d.serverId}/scan?${new URLSearchParams({ library_id: d.libraryId, media_type: d.mediaType }).toString()}`)
+        .map(d => `${apiBase}/api/media-server/${d.serverId}/scan?${new URLSearchParams({ library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }).toString()}`)
       void runInitialScans(wantsPlex.value ? [`${apiBase}/api/scan-library`, ...nonPlexScans] : nonPlexScans)
     }
   }
@@ -1012,6 +1032,7 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     if (saveWizardSettings) await saveSettings()
     settings.onboardingCompleted.value = true
     await settings.save()
+    try { localStorage.removeItem(WIZARD_GROUPS_KEY) } catch { /* ignore */ }
     if (saveWizardSettings) await startFirstRun()
   } catch { /* non-fatal */ }
 }

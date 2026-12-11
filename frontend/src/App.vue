@@ -191,11 +191,15 @@ const showUpdateAnnouncement = computed(
   () => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value
 )
 
+const POSTER_GUIDE_PENDING = 'simposter-poster-guide-pending'
 function onOnboardingDone() {
   // The wizard was the introduction; don't follow it with this version's notes.
   try { localStorage.setItem('simposter-last-seen-version', APP_VERSION) } catch { /* ignore */ }
   showOnboarding.value = false
   showQuickGuide.value = true
+  // The poster setup guide follows the quick guide; remembered so a reload in
+  // between still shows it once (v1.9.53).
+  try { localStorage.setItem(POSTER_GUIDE_PENDING, '1') } catch { /* ignore */ }
   notifyOnboardingSaved()
 }
 
@@ -246,9 +250,21 @@ watch(() => route.query.apiEdit, (apiEdit) => {
 
 // After the first setup (v1.9.47): how each library gets its posters, once.
 const showPosterGuide = ref(false)
+const posterGuideReady = () =>
+  anyServerConfigured.value && settings.libraryGroups.value.some(g => (g.members || []).length > 0)
+const posterGuidePending = () => { try { return localStorage.getItem(POSTER_GUIDE_PENDING) === '1' } catch { return false } }
+const closePosterGuide = () => {
+  showPosterGuide.value = false
+  try { localStorage.removeItem(POSTER_GUIDE_PENDING) } catch { /* ignore */ }
+}
+// A reload after setup (quick guide closed by the reload, not "Let's go!"): show it now.
+const checkPendingPosterGuide = () => {
+  if (settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value && !showQuickGuide.value
+      && !showPosterGuide.value && posterGuidePending() && posterGuideReady()) showPosterGuide.value = true
+}
 const handleQuickGuideDone = () => {
   showQuickGuide.value = false
-  if (anyServerConfigured.value && settings.libraryGroups.value.some(g => (g.members || []).length > 0)) {
+  if (posterGuideReady()) {
     showPosterGuide.value = true
   }
   const firstLib = settings.plex.value.libraryMappings?.[0]
@@ -280,6 +296,9 @@ const closeSidebar = () => {
 const { movies, hydratePostersFromSession } = useMovies()
 const { tvShows } = useTvShows()
 const settings = useSettingsStore()
+// The poster setup guide still pending after a reload (see checkPendingPosterGuide).
+watch([() => settings.loaded.value, () => settings.onboardingCompleted.value, showOnboarding, showQuickGuide], checkPendingPosterGuide)
+onMounted(checkPendingPosterGuide)
 const { anyServerConfigured, serverless } = useServerless()
 const scan = useScanStore()
 const operationStatus = useOperationStatus()
@@ -1201,7 +1220,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     </div>
     <OnboardingModal v-if="showOnboarding" @done="onOnboardingDone" />
     <QuickStartGuide v-if="showQuickGuide" :serverless="!anyServerConfigured" @done="handleQuickGuideDone" />
-    <PosterSetupGuide v-if="showPosterGuide" @close="showPosterGuide = false" />
+    <PosterSetupGuide v-if="showPosterGuide" @close="closePosterGuide" />
     <UpdateAnnouncementModal v-if="showUpdateAnnouncement" @view-full-changelog="showChangelog = true" />
 
     <!-- Mobile sidebar overlay -->

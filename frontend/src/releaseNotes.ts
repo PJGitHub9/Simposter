@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.53',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Setup wizard: re-opening it and unticking a library no longer leaves a hidden library group with automatic posters on.',
+          'The first scan shows Jellyfin and Emby library names, and editor errors read as plain sentences.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.52',
     date: '2026-12-10',
     sections: [

@@ -22,7 +22,7 @@ const SERVERLESS_FEATURES = [
   {
     icon: '🎨',
     name: 'Template Manager',
-    desc: 'Create and customize presets — logo position, poster effects, text overlays, and fallback behaviour.',
+    desc: 'Create and customize presets: logo position, poster effects, text overlays, and fallback behaviour.',
     nav: 'Template Manager',
   },
   {
@@ -49,7 +49,7 @@ const SERVER_FEATURES = [
   {
     icon: '🎬',
     name: 'Movie & TV Libraries',
-    desc: 'Your poster grid. Click any title to open the editor — pick artwork, adjust the logo, and send it to Plex.',
+    desc: 'Your poster grid. Click any title to open the editor, pick artwork, adjust the logo, and send it to your server.',
     nav: 'Movies / TV Shows',
   },
   {
@@ -61,7 +61,7 @@ const SERVER_FEATURES = [
   {
     icon: '🎨',
     name: 'Template Manager',
-    desc: 'Create and customize presets — logo position, poster effects, text overlays, and fallback behaviour.',
+    desc: 'Create and customize presets: logo position, poster effects, text overlays, and fallback behaviour.',
     nav: 'Template Manager',
   },
   {
@@ -73,7 +73,7 @@ const SERVER_FEATURES = [
   {
     icon: '🗂️',
     name: 'Local Assets',
-    desc: 'Browse every poster Simposter has saved to disk. Re-send any saved poster to Plex any time.',
+    desc: 'Browse every poster Simposter has saved to disk. Send any saved poster to your server again any time.',
     nav: 'Local Assets',
   },
   {

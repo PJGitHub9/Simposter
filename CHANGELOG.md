@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.53 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Found by running a fresh install against a real Jellyfin server and TMDb.
+
+### Fixes
+- **Setup wizard, closed half way and opened again**: unticking a library the second time now removes the library group the first visit made for it. Before, that group stayed (hidden on the groups step) and got automatic posters turned on, and it showed in the sidebar and on "Your existing titles". The wizard remembers the groups it made in the browser until setup is finished; groups made any other way are never touched.
+- **First scan progress** named a Jellyfin/Emby library by its id ("Scanning Jellyfin: f137a2dd… (movies)"); it shows the library's name now.
+- **Poster setup guide after a reload**: it opens once after setup even when the page was reloaded while the quick start guide was up (before, it only opened from the quick start guide's button).
+- **Quick start guide** no longer says "send it to Plex" to a Jellyfin or Emby user.
+- **Editor errors** show the reason in words ("Preview failed: Invalid background image.") instead of the raw server reply.
+
 ## v1.9.52 (2026-12-10)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.52).
