@@ -958,10 +958,14 @@ const goNextInner = async () => {
     // Libraries save scans just what changed, Quirk #33).
     if (!isRerun && !initialScansStarted) {
       initialScansStarted = true
-      const nonPlexScans = nonPlexDiscovered.value
+      // Queued on the server (v1.9.54), so closing the tab doesn't stop the later scans.
+      const libraries = nonPlexDiscovered.value
         .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
-        .map(d => `${apiBase}/api/media-server/${d.serverId}/scan?${new URLSearchParams({ library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }).toString()}`)
-      void runInitialScans(wantsPlex.value ? [`${apiBase}/api/scan-library`, ...nonPlexScans] : nonPlexScans)
+        .map(d => ({ server_id: d.serverId, library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }))
+      void fetch(`${apiBase}/api/media-server/initial-scans`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plex: wantsPlex.value, libraries }),
+      }).catch(() => { /* the scheduled scan picks them up */ })
     }
   }
   if (step.value === 'libraries') buildGroupDraft()
@@ -989,19 +993,6 @@ const goNextInner = async () => {
 // after another. Starting them all at once left every library but one
 // unscanned. A 409 (another scan is running) waits and tries again.
 let initialScansStarted = false  // once per wizard, even if the user steps back
-const runInitialScans = async (urls: string[]) => {
-  for (const url of urls) {
-    for (let attempt = 0; attempt < 60; attempt++) {
-      try {
-        const res = await fetch(url, { method: 'POST' })
-        if (res.status !== 409) break
-      } catch {
-        break
-      }
-      await new Promise(r => setTimeout(r, 5000))
-    }
-  }
-}
 
 const goBack = () => {
   let idx = STEPS.indexOf(step.value) - 1

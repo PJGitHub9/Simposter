@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.54 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.54).
+
+### Fixes
+- **First scans keep going if you close the tab**: the setup wizard now hands the first library scans to the server, which runs them one after another. Before, the browser ran them, so closing or reloading the tab stopped the libraries still waiting. Asking again while they run does nothing.
+- **Title window, Square art on Jellyfin and Emby**: the "Plex only" note no longer squeezes the piece's header. The header shows just the name, and the reason sits inside the empty box.
+
 ## v1.9.53 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Found by running a fresh install against a real Jellyfin server and TMDb.

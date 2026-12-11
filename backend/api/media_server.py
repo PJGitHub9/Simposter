@@ -797,6 +797,78 @@ def api_media_server_status():
     return {"servers": results}
 
 
+# --- First-run scans (v1.9.54) -------------------------------------------------
+# The setup wizard used to start each picked library's scan from the browser,
+# one after another (each waits out a running scan with 409s), so closing the
+# tab during the first scan left the rest unscanned until the scheduled scan.
+# The queue now runs here, in one background thread, whatever the browser does.
+
+class InitialScanLibrary(BaseModel):
+    server_id: str
+    library_id: str
+    media_type: str
+    library_name: Optional[str] = None
+
+
+class InitialScansRequest(BaseModel):
+    plex: bool = False
+    libraries: list[InitialScanLibrary] = []
+
+
+_initial_scans_running = False
+_INITIAL_SCAN_WAIT_SECONDS = 5
+_INITIAL_SCAN_MAX_WAITS = 720  # an hour of waiting for one running scan
+
+
+def _run_initial_scans(req: InitialScansRequest) -> None:
+    global _initial_scans_running
+    import time
+    import logging
+    log = logging.getLogger("simposter")
+    jobs = []
+    if req.plex:
+        def plex_scan():
+            from .movies import api_scan_library
+            api_scan_library(library_id=None, force_poster_refresh=False)
+        jobs.append(("Plex libraries", plex_scan))
+    for lib in req.libraries:
+        def one(lib=lib):
+            api_scan_media_server(lib.server_id, library_id=lib.library_id, media_type=lib.media_type,
+                                  library_name=lib.library_name or lib.library_id)
+        jobs.append((lib.library_name or lib.library_id, one))
+    try:
+        for name, job in jobs:
+            for _ in range(_INITIAL_SCAN_MAX_WAITS):
+                try:
+                    job()
+                    break
+                except HTTPException as e:
+                    if e.status_code != 409:
+                        log.warning("[SCAN] First-run scan of %s failed: %s", name, e.detail)
+                        break
+                    time.sleep(_INITIAL_SCAN_WAIT_SECONDS)
+                except Exception as e:
+                    log.warning("[SCAN] First-run scan of %s failed: %s", name, e)
+                    break
+    finally:
+        _initial_scans_running = False
+
+
+@router.post("/initial-scans")
+def api_initial_scans(req: InitialScansRequest):
+    """Scan the libraries picked in the setup wizard, one after another, in
+    the background. A second call while a queue is running is ignored."""
+    global _initial_scans_running
+    import threading
+    if _initial_scans_running:
+        return {"status": "already_running"}
+    if not req.plex and not req.libraries:
+        return {"status": "nothing_to_scan"}
+    _initial_scans_running = True
+    threading.Thread(target=_run_initial_scans, args=(req,), daemon=True, name="initial-scans").start()
+    return {"status": "queued", "count": len(req.libraries) + (1 if req.plex else 0)}
+
+
 @router.post("/scan-linked")
 def api_scan_linked_libraries(server_id: str, library_id: str):
     """The real scan trigger for the merged-grid feature (Quirk #65): given a

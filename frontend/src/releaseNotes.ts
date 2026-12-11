@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.54',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'First library scans keep running on the server if you close the tab during setup.',
+          'Title window: the Square art header is no longer cut off on Jellyfin and Emby.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.53',
     date: '2026-12-11',
     sections: [

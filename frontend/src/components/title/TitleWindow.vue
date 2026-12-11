@@ -548,9 +548,8 @@ watch(() => props.movie.key, async () => {
                     <input type="checkbox" :checked="ticked.has(p)" :disabled="!canTake(p)" @change="toggle(p)" />
                     <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
                   </label>
-                  <span v-if="!canTake(p)" class="tw-tag tw-tag-off" :title="reasonFor(p)">{{ reasonFor(p) }}</span>
-                  <span v-else-if="previewing" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)">{{ PREVIEW_TAG[previewState(p)] }}</span>
-                  <span v-else class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind" :title="pieceTag(rowFor(p)).text">{{ pieceTag(rowFor(p)).text }}</span>
+                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)">{{ PREVIEW_TAG[previewState(p)] }}</span>
+                  <span v-else-if="canTake(p)" class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind" :title="pieceTag(rowFor(p)).text">{{ pieceTag(rowFor(p)).text }}</span>
                 </div>
                 <button v-if="canTake(p) && previewing" type="button" class="tw-thumb tw-thumb-btn tw-pv"
                   :class="'tw-pv-' + previewState(p)"
@@ -574,6 +573,8 @@ watch(() => props.movie.key, async () => {
                 </button>
                 <div v-else class="tw-thumb">
                   <img v-if="images[p]" :src="images[p] as string" :alt="PIECE_LABELS[p]" @error="onImageError(p)" />
+                  <!-- Why it can't be taken, in the tile: the header is too narrow for it (v1.9.54). -->
+                  <span v-if="reasonFor(p)" class="tw-off-reason" :class="{ 'tw-off-reason-over': images[p] }">{{ reasonFor(p) }}</span>
                 </div>
               </div>
             </div>
@@ -810,6 +811,8 @@ watch(() => props.movie.key, async () => {
 }
 :root[data-theme='light'] .tw-thumb { background: #f1f4f9; }
 .tw-off .tw-thumb { opacity: 0.55; }
+.tw-off-reason { padding: 8px; text-align: center; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.35; }
+.tw-off-reason-over { position: absolute; inset: auto 0 0 0; background: rgba(0, 0, 0, 0.65); color: #fff; }
 .tw-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .tw-thumb-btn { cursor: pointer; transition: border-color 0.15s ease; }
 .tw-thumb-btn:hover, .tw-thumb-btn:focus-visible { border-color: var(--accent); }
