@@ -29,6 +29,8 @@ interface HistoryRecord {
   status: string | null
   error_message: string | null
   server_id: string | null
+  /** A line of detail, e.g. "10 title cards from tallinex" (v1.9.64). */
+  detail?: string | null
 }
 
 interface RetryQueueItem {
@@ -442,6 +444,7 @@ const actionKind = (action: string): string | null => {
   if (action === 'sent_to_plex' || action === 'sent_to_media_server') return 'sent'
   if (action === 'resent_to_plex' || action === 'resent_to_media_server') return 'resent'
   if (action === 'overlay_refresh' || action === 'overlay_removed' || action === 'overlay_only_sent') return action
+  if (action === 'title_cards_sent') return action
   return null
 }
 const recordTime = (r: HistoryRecord) => {
@@ -458,7 +461,7 @@ const displayRows = computed<HistoryRow[]>(() => {
       rows.push({ ...r, servers: [server] })
       continue
     }
-    const key = [r.title, r.year, r.template_id, r.preset_id, r.source, kind].join('|')
+    const key = [r.title, r.year, r.template_id, r.preset_id, r.source, kind, r.detail || ''].join('|')
     const time = recordTime(r)
     const hit = open.get(key)
     if (hit && !hit.row.servers.includes(server) && Math.abs(hit.time - time) <= MERGE_WINDOW_MS) {
@@ -488,6 +491,7 @@ const rowActionLabel = (row: HistoryRow) => {
     case 'overlay_refresh': return `Overlay refreshed on ${names}`
     case 'overlay_removed': return `Overlays removed on ${names}`
     case 'overlay_only_sent': return `Overlays applied on ${names}`
+    case 'title_cards_sent': return `Title cards on ${names}: ${row.detail || 'sent'}`
     default: return getActionLabel(row)
   }
 }
@@ -662,6 +666,8 @@ const getActionLabel = (record: HistoryRecord) => {
       return `Overlays removed on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
     case 'overlay_only_sent':
       return `Overlays applied on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
+    case 'title_cards_sent':
+      return `Title cards on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}: ${record.detail || 'sent'}`
     case 'saved_local':
       return 'Saved Locally'
     case 'failed':
@@ -682,6 +688,8 @@ const getActionClass = (action: string) => {
     case 'overlay_removed':
     case 'overlay_only_sent':
       return 'action-resent'
+    case 'title_cards_sent':
+      return 'action-plex'
     case 'saved_local':
       return 'action-local'
     case 'failed':
@@ -708,6 +716,10 @@ const getSourceLabel = (source: string | null) => {
       return 'Scheduled'
     case 'overlay_refresh':
       return 'Refresh (manual)'
+    case 'mediux_first':
+      return 'MediUX first'
+    case 'mediux_follow':
+      return 'MediUX follow'
     default:
       return 'Manual'
   }
@@ -727,6 +739,9 @@ const getSourceClass = (source: string | null) => {
       return 'source-manual'
     case 'poster_import':
       return 'source-batch'
+    case 'mediux_first':
+    case 'mediux_follow':
+      return 'source-auto'
     default:
       return 'source-manual'
   }
@@ -990,6 +1005,7 @@ onMounted(async () => {
             <option value="overlay_refresh">Overlay Refreshed</option>
             <option value="overlay_removed">Overlays Removed</option>
             <option value="overlay_only_sent">Overlays Applied</option>
+            <option value="title_cards_sent">Title cards</option>
             <option value="saved_local">Saved Locally</option>
             <option value="failed">Failed</option>
           </select>
@@ -1003,6 +1019,8 @@ onMounted(async () => {
             <option value="batch">Batch</option>
             <option value="webhook">Webhook</option>
             <option value="auto">Auto</option>
+            <option value="mediux_first">MediUX first</option>
+            <option value="mediux_follow">MediUX follow</option>
           </select>
         </label>
 

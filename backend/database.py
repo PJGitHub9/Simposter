@@ -867,6 +867,10 @@ def init_database():
             # See the matching movie_cache 'server_id' migration comment (CLAUDE.md Quirk #57).
             cursor.execute("ALTER TABLE poster_history ADD COLUMN server_id TEXT NOT NULL DEFAULT 'plex-1'")
             logger.info("[DB] Added 'server_id' column to poster_history table")
+        if "detail" not in history_cols:
+            # v1.9.64: a line of detail, e.g. "10 title cards from tallinex".
+            cursor.execute("ALTER TABLE poster_history ADD COLUMN detail TEXT")
+            logger.info("[DB] Added 'detail' column to poster_history table")
 
         # Migration: Consolidate 'default' and 'universal' templates into 'uniformlogo'
         # Convert logo_scale/logo_offset to bounding box zones
@@ -5221,6 +5225,7 @@ def record_poster_history(
     error_message: Optional[str] = None,
     server_id: str = 'plex-1',
     piece: str = 'poster',
+    detail: Optional[str] = None,
 ) -> None:
     """Record a poster-related action for tracking, including fallback information.
     `piece` (poster, logo, backdrop, square_art, thumb) says what was sent, so
@@ -5277,8 +5282,8 @@ def record_poster_history(
             (rating_key, library_id, title, year, template_id, preset_id, action, save_path, source,
              poster_fallback_used, poster_fallback_template, poster_fallback_preset,
              logo_fallback_used, logo_fallback_template, logo_fallback_preset, thumbnail_path,
-             status, error_message, server_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+             status, error_message, server_id, detail, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """,
             (
                 rating_key,
@@ -5300,6 +5305,7 @@ def record_poster_history(
                 status,
                 error_message,
                 server_id,
+                detail,
             ),
         )
 

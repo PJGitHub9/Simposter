@@ -583,7 +583,20 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (MediUX first "
                                  "note) or set an auto-generate preset in Settings, Libraries")
             send = {}
+    # A run takes a while (downloads, overlays, cards). If the title stops
+    # being MediUX first meanwhile (Import + follow in the title window, a new
+    # plan), stop before the next step instead of sending over it (v1.9.64).
+    def still_on() -> bool:
+        if mode_of(group_id, media_type, tmdb_id, tvdb_id) in MODES:
+            return True
+        if not out.get("skipped"):
+            out["skipped"] = "plan changed while sending"
+            logger.info("[MEDIUX_FIRST] %s: no longer MediUX first; stopped sending", title)
+        return False
+
     for sid, entries in send.items():
+        if not still_on():
+            break
         creator = set_by_id[sid].get("creator") or ""
         sent: List[str] = []
         errors: List[str] = []
@@ -598,7 +611,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 _mark(group_id, media_type, ikey, idx, MEDIUX)
                 out["sent"].append(f"{_label(idx)} from {creator}")
 
-    if need_template:
+    if need_template and still_on():
         if not preset or not preset.get("preset_id"):
             out["errors"].append("no auto-generate preset for this library, so there's no template to fall back to")
         else:
@@ -607,8 +620,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 _mark(group_id, media_type, ikey, idx, TEMPLATE)
             out["template"] = [_label(i) for i in need_template]
 
-    if is_tv and ranked:
-        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out)
+    if is_tv and ranked and still_on():
+        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on)
 
     if out["sent"] or out["template"]:
         _note(title, out)
@@ -638,7 +651,7 @@ def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, An
         process_webhook_poster_generation(include_seasons=True, affected_seasons=seasons, **common)
 
 
-def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out) -> None:
+def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on=None) -> None:
     """Title cards: each episode on the servers from the best-ranked creator that has one."""
     from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc
     if not any(s.get("title_cards") for s in ranked):
@@ -671,7 +684,10 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out) ->
                     by_set.setdefault(str(s.get("set_id")), (s, set()))[1].add((sn, en))
                 break
     for sid, (s, pairs) in by_set.items():
-        res = tc.import_cards(member[0], member[1], tmdb_id, tvdb_id, sid, only=pairs, set_entry=s, log_empty=False)
+        if still_on and not still_on():
+            return
+        res = tc.import_cards(member[0], member[1], tmdb_id, tvdb_id, sid, only=pairs, set_entry=s, log_empty=False,
+                              source="mediux_first")
         if res["sent"]:
             out["sent"].append(f"{res['sent']} title card{'s' if res['sent'] != 1 else ''} from {s.get('creator') or '?'}")
         out["errors"].extend(f"title cards: {e}" for e in res["errors"][:3])

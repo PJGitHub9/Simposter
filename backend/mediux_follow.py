@@ -553,7 +553,9 @@ AUTOMATIC_SOURCES = frozenset({
     "first_run", SOURCE, "rendered", "library", "pinned", "scheduled", "mediux_first",
 })
 # Actions that didn't change the image on the server.
-_NO_CHANGE_ACTIONS = frozenset({"saved_local", "failed"})
+# title_cards_sent: one History line per import (v1.9.64); the cards follow
+# (or not) by how they were sent, never by this line.
+_NO_CHANGE_ACTIONS = frozenset({"saved_local", "failed", "title_cards_sent"})
 _logged_unknown: set = set()
 
 

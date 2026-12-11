@@ -19,6 +19,7 @@ import SquareArtModal from '../SquareArtModal.vue'
 import ThumbArtModal from '../ThumbArtModal.vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
+import { useActivity } from '@/stores/activity'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import type { MovieInput } from '@/services/types'
 import {
@@ -312,6 +313,14 @@ function pickSet(id: string) {
   chosenSet.value = id
   view.value = 'preview'
 }
+// MediUX first is working on this title right now (v1.9.64): say so, since
+// a new title's artwork takes a little while to arrive. Reload when it's done.
+const activity = useActivity()
+const norm = (t: string) => t.toLowerCase().replace(/\s*\(\d{4}\)\s*$/, '').trim()
+const mediuxFirstHere = computed(() => activity.jobs.value.some(j => j.id === 'mediux-first' && j.state === 'running'
+  && !!j.current && norm(j.current) === norm(props.movie.title || '')))
+watch(mediuxFirstHere, (now, was) => { if (was && !now) void reload() })
+
 // Pieces the chosen set doesn't have yet, ticked to wait for (v1.9.61): sent
 // and followed when the creator adds them. Opt-in, so it starts empty.
 const waitTicked = ref<Set<FollowPiece>>(new Set())
@@ -639,6 +648,10 @@ watch(() => props.movie.key, async () => {
               What {{ chosen.creator || 'this creator' }}'s set puts on your server, with what's there now in the corner. Click a piece to tick or untick it.
             </p>
             <p v-else class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
+            <p v-if="mediuxFirstHere" class="tw-note tw-msg" role="status">
+              MediUX first is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your ranked creators now. It shows here when it's done.
+              Importing a set by hand switches the {{ isTv ? 'show' : 'movie' }} to that set instead.
+            </p>
             <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
             <div class="tw-pieces">
               <div v-for="p in PIECES" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">

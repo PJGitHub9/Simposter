@@ -349,10 +349,13 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
 
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, set_entry: Optional[Dict[str, Any]] = None,
-                 progress=None, log_empty: bool = True, by_hand: bool = False) -> Dict[str, Any]:
+                 progress=None, log_empty: bool = True, by_hand: bool = False,
+                 source: Optional[str] = None) -> Dict[str, Any]:
     """Send a show set's title cards to every copy of the show that can take
     them (only the (season, episode) pairs in `only`, when given) and follow
-    each card sent. Returns {sent, missing, total, errors}. Never raises."""
+    each card sent. Returns {sent, missing, total, errors}. Never raises.
+    One History line per server says what went (v1.9.64); `source` is its
+    Source (manual for the title window, mediux_first, else the follow)."""
     from . import custom_posters, mediux_follow as mf
     out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": []}
     try:
@@ -386,6 +389,13 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                              for e in episodes(c["server_id"], c["rating_key"], refresh=True)}))
         except Exception as e:
             out["errors"].append(f"episodes on {c['server_id']}: {e}")
+    # What each card followed before: says whether this is new, an update
+    # from the same set, or replaces another creator's card (History).
+    before = {int(r["season_index"]): r for r in mf.list_for_item(gid, "tv", item_key)
+              if r["piece"] == TITLE_CARD and r["status"] == "following"}
+    kinds = {"new": 0, "updated": 0, "replaced": 0}
+    replaced_from: List[str] = []
+    per_server: Dict[str, int] = {}
     done = 0
     for (sn, en), entry in sorted(cards.items()):
         targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
@@ -403,10 +413,21 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                 try:
                     _send(c["type"], c["server_id"], ep_key, data)
                     ok = True
+                    per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
                 except Exception as e:
                     out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
             if ok:
                 out["sent"] += 1
+                prev = before.get(follow_index(sn, en))
+                if not prev:
+                    kinds["new"] += 1
+                elif str(prev.get("set_id")) == str(set_id):
+                    kinds["updated"] += 1
+                else:
+                    kinds["replaced"] += 1
+                    who = prev.get("creator") or "another creator"
+                    if who not in replaced_from:
+                        replaced_from.append(who)
                 mf.follow(gid, "tv", item_key, TITLE_CARD, follow_index(sn, en), str(set_id), creator,
                           entry.get("image_id") or "", False, title, by_hand=by_hand)
         done += 1
@@ -419,8 +440,38 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                     title or item_key, out["sent"], out["total"], creator or "?", set_id, out["missing"],
                     len(out["errors"]))
     if out["sent"]:
+        _history(copies, able, per_server, title, creator, kinds, replaced_from,
+                 source or ("manual" if by_hand else mf.SOURCE))
         mf.schedule_check()
     return out
+
+
+def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
+             kinds: Dict[str, int], replaced_from: List[str], source: str) -> None:
+    """One History line per server the cards went to, e.g. "10 title cards
+    from tallinex (4 replaced willtong93's)". Never raises."""
+    from . import database as db
+    n = sum(kinds.values())
+    text = f"{n} title card{'s' if n != 1 else ''} from {creator or 'MediUX'}"
+    parts = []
+    if kinds["replaced"]:
+        parts.append(f"{kinds['replaced']} replaced {', '.join(replaced_from)}'s")
+    if kinds["updated"]:
+        parts.append(f"{kinds['updated']} updated")
+    if kinds["new"] and parts:
+        parts.insert(0, f"{kinds['new']} new")
+    if parts:
+        text += f" ({', '.join(parts)})"
+    year = copies[0].get("year") if copies else None
+    for c in able:
+        if not per_server.get(c["server_id"]):
+            continue
+        try:
+            db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
+                                     None, None, "title_cards_sent", source=source, server_id=c["server_id"],
+                                     piece=TITLE_CARD, detail=text)
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
 
 
 # --- Background job (the title window) ------------------------------------------
