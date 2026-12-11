@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.61 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.61).
+
+### New
+- **Follow pieces a set doesn't have yet**: in the title window's **After import** view, a piece the chosen set lacks (say a logo or backdrop) can now be ticked. It says **Follow when added**, and when the creator adds that piece to the set, the daily follow check sends it and follows it from then on. For a show whose set has no title cards yet, tick **Get them when** *creator* **adds them** under the pieces. You can wait for pieces on their own, without importing anything else. **On your server** shows **Waiting for** *creator* on those pieces; **Stop following ticked** (or **Stop** for title cards) stops waiting. If the set is removed from MediUX, the wait ends and you're told, as with followed pieces. Titles on MediUX first are left to it. Nothing changes unless you tick a missing piece.
+
 ## v1.9.60 (2026-12-11)
 
 `simposter-v2` branch (cloud agent).

@@ -31,6 +31,8 @@ class ImportRequest(_Title):
     # The poster preset whose overlays to draw; empty = the library's auto-generate preset.
     overlay_template_id: Optional[str] = None
     overlay_preset_id: Optional[str] = None
+    # Ticked pieces the set doesn't have yet: wait for the creator to add them (v1.9.61).
+    wait_missing: bool = False
 
 
 POSTER_TEMPLATES = ("uniformlogo",)
@@ -95,7 +97,8 @@ def api_item(server_id: str = "plex-1", library_id: str = "", media_type: str = 
         raise HTTPException(400, "library_id is required")
     gid, key = _key(_Title(server_id=server_id, library_id=library_id, media_type=media_type,
                            tmdb_id=tmdb_id, tvdb_id=tvdb_id))
-    return {"pieces": [r for r in mf.list_for_item(gid, media_type, key) if r["piece"] != mf.TITLE_CARD]}
+    return {"pieces": [r for r in mf.list_for_item(gid, media_type, key) if r["piece"] != mf.TITLE_CARD],
+            "waiting": mf.wanted_for_item(gid, media_type, key)}
 
 
 @router.get("/mediux-follow/overlay-presets")
@@ -152,7 +155,8 @@ def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str =
         logger.debug("[MEDIUX] Overlay preset lookup: %s", e)
         overlay_preset = None
     return {"pieces": rows, "boxsets": boxsets, "overlay_preset": overlay_preset, "copies": info["copies"],
-            "can_take": info["can_take"], "reasons": info["reasons"]}
+            "can_take": info["can_take"], "reasons": info["reasons"],
+            "waiting": mf.wanted_for_item(gid, media_type, key)}
 
 
 @router.get("/mediux-follow/sets")
@@ -221,7 +225,9 @@ def api_import(req: ImportRequest):
         raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
     choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
     return mf.import_set(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
-                         req.set_id, req.pieces, req.with_overlays, **({"overlay_preset": choice} if choice else {}))
+                         req.set_id, req.pieces, req.with_overlays,
+                         **({"wait_missing": True} if req.wait_missing else {}),
+                         **({"overlay_preset": choice} if choice else {}))
 
 
 class BatchTitle(BaseModel):

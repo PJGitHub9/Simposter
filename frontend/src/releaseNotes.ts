@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.61',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Title window: tick a piece the set doesn\'t have yet (for example title cards or a logo) and it says Follow when added. When the creator adds it to the set, Simposter sends it and follows it.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.60',
     date: '2026-12-11',
     sections: [

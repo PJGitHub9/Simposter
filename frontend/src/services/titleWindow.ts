@@ -20,6 +20,15 @@ export interface TitleInfo {
   boxsets?: { id: string; title: string }[]
   /** The library's auto-generate template and preset: where "with overlays" gets them. */
   overlay_preset?: OverlayPreset | null
+  /** Pieces waiting for a followed set to add them (v1.9.61). */
+  waiting?: WaitingPiece[]
+}
+
+export interface WaitingPiece {
+  piece: FollowPiece | 'title_card'
+  set_id: string
+  creator: string
+  created_at?: string
 }
 
 /** Imports "with overlays" draw this library's auto-generate preset's overlays

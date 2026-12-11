@@ -41,9 +41,32 @@ _CREATE = """
     )"""
 
 
+# v1.9.61: pieces you ticked that the set doesn't have yet. The follow check
+# sends each one when the creator adds it, then follows it like the rest.
+_CREATE_WANTED = """
+    CREATE TABLE IF NOT EXISTS mediux_follow_wanted (
+        group_id TEXT NOT NULL,
+        media_type TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        piece TEXT NOT NULL,
+        set_id TEXT NOT NULL,
+        creator TEXT,
+        server_id TEXT NOT NULL,
+        library_id TEXT NOT NULL,
+        tvdb_id INTEGER,
+        with_overlays INTEGER DEFAULT 0,
+        overlay_template_id TEXT,
+        overlay_preset_id TEXT,
+        title TEXT,
+        created_at TEXT,
+        PRIMARY KEY (group_id, media_type, item_key, piece)
+    )"""
+
+
 def init_table(cursor) -> None:
     """Create the table on an init_database() cursor."""
     cursor.execute(_CREATE)
+    cursor.execute(_CREATE_WANTED)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_mediux_follows_set ON mediux_follows (set_id, status)")
 
 
@@ -93,10 +116,52 @@ def drop(group_id: str, media_type: str, item_key: str, piece: str,
         args.append(int(season_index))
     with db.get_db() as conn:
         n = conn.execute(sql, args).rowcount
+        if season_index is None or int(season_index) == -1 or piece == TITLE_CARD:
+            # Waiting for the set to add it: stop waiting too.
+            w = conn.execute("DELETE FROM mediux_follow_wanted WHERE group_id=? AND media_type=? AND item_key=? "
+                             "AND piece=?", (group_id, media_type, item_key, piece)).rowcount
+            if w:
+                logger.info("[MEDIUX_FOLLOW] Stopped waiting for %s of %s (%s)", piece, item_key, reason)
+            n += w
         conn.commit()
     if n:
         logger.info("[MEDIUX_FOLLOW] Stopped following %s %s of %s (%s)", n, piece, item_key, reason)
     return n
+
+
+def wanted_for_item(group_id: str, media_type: str, item_key: str) -> List[Dict[str, Any]]:
+    ensure_tables()
+    with db.get_db() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT piece, set_id, creator, created_at FROM mediux_follow_wanted "
+            "WHERE group_id=? AND media_type=? AND item_key=?", (group_id, media_type, item_key)).fetchall()]
+
+
+def _wanted_rows() -> List[Dict[str, Any]]:
+    ensure_tables()
+    with db.get_db() as conn:
+        return [dict(r) for r in conn.execute("SELECT * FROM mediux_follow_wanted").fetchall()]
+
+
+def _set_wanted(group_id: str, media_type: str, item_key: str, piece: str, set_id: str, creator: str,
+                server_id: str, library_id: str, tvdb_id, with_overlays: bool,
+                overlay_preset: Optional[Dict[str, str]], title: str) -> None:
+    with db.get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO mediux_follow_wanted (group_id, media_type, item_key, piece, set_id, creator,"
+            " server_id, library_id, tvdb_id, with_overlays, overlay_template_id, overlay_preset_id, title,"
+            " created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (group_id, media_type, item_key, piece, str(set_id), creator, server_id, str(library_id),
+             int(tvdb_id) if tvdb_id else None, 1 if with_overlays else 0,
+             (overlay_preset or {}).get("template_id"), (overlay_preset or {}).get("preset_id"), title, _now()))
+        conn.commit()
+
+
+def _clear_wanted(group_id: str, media_type: str, item_key: str, piece: str) -> None:
+    with db.get_db() as conn:
+        conn.execute("DELETE FROM mediux_follow_wanted WHERE group_id=? AND media_type=? AND item_key=? AND piece=?",
+                     (group_id, media_type, item_key, piece))
+        conn.commit()
 
 
 def list_for_item(group_id: str, media_type: str, item_key: str) -> List[Dict[str, Any]]:
@@ -249,7 +314,8 @@ def _send_art(copy: Dict[str, Any], piece: str, data: bytes) -> None:
 
 def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
                tvdb_id: Optional[int], set_id: str, pieces: List[str], with_overlays: bool,
-               seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+               seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None,
+               wait_missing: bool = False) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. Never raises."""
@@ -310,13 +376,27 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
         _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator, title,
                     sent, skipped, errors)
 
-    status = "error" if not sent else ("partial" if errors else "ok")
-    if sent:
+    # A piece now sent from a set replaces any wait for it.
+    for piece in sent:
+        _clear_wanted(gid, media_type, item_key, piece)
+    waiting: List[str] = []
+    if wait_missing and item_key:
+        for x in list(skipped):
+            if x["reason"] == "Not in this set" and (x["piece"] in PIECES or (x["piece"] == TITLE_CARD and is_tv)):
+                _set_wanted(gid, media_type, item_key, x["piece"], set_id, creator, server_id, library_id,
+                            tvdb_id, with_overlays, overlay_preset, title)
+                waiting.append(x["piece"])
+                skipped.remove(x)
+    status = "error" if not sent and not waiting else ("partial" if errors else "ok")
+    if sent or waiting:
         schedule_check()
+    if waiting:
+        logger.info("[MEDIUX_FOLLOW] Waiting for %s from %s's set %s for %s", waiting, creator or "?", set_id,
+                    title or item_key)
     logger.info("[MEDIUX_FOLLOW] Imported set %s by %s for %s: sent %s, skipped %s, %d error(s)",
                 set_id, creator or "?", title or item_key, sent or "nothing",
                 [x["piece"] for x in skipped] or "nothing", len(errors))
-    return {"status": status, "sent": sent, "skipped": skipped, "errors": errors}
+    return {"status": status, "sent": sent, "skipped": skipped, "errors": errors, "waiting": waiting}
 
 
 def _each_copy(copies, fn) -> List[Any]:
@@ -599,7 +679,8 @@ def mark_gone(group_id: str, media_type: str, item_key: str, piece: str, season_
 def any_following() -> bool:
     ensure_tables()
     with db.get_db() as conn:
-        return conn.execute("SELECT 1 FROM mediux_follows WHERE status='following' LIMIT 1").fetchone() is not None
+        return conn.execute("SELECT 1 FROM mediux_follows WHERE status='following' LIMIT 1").fetchone() is not None \
+            or conn.execute("SELECT 1 FROM mediux_follow_wanted LIMIT 1").fetchone() is not None
 
 
 def _following_rows() -> List[Dict[str, Any]]:
@@ -875,10 +956,11 @@ def _run_follow_check(full: bool = False) -> Dict[str, Any]:
     result: Dict[str, Any] = {"checked": 0, "updated": [], "gone": [], "errors": [], "skipped_outage": False}
     try:
         rows = _following_rows()
-        if not rows:
+        wanted = _wanted_rows()
+        if not rows and not wanted:
             return result
         today = date.today()
-        followed = {str(r["set_id"]) for r in rows}
+        followed = {str(r["set_id"]) for r in rows} | {str(w["set_id"]) for w in wanted}
         if full:
             targets = followed
         else:
@@ -918,6 +1000,8 @@ def _run_follow_check(full: bool = False) -> Dict[str, Any]:
             result["checked"] += 1
             _check_title(gid, mt, key, trows, fetched[(mt, tmdb_id)], result)
         if not result["skipped_outage"]:
+            _check_wanted([w for w in wanted if str(w["set_id"]) in targets], fetched, full, result)
+        if not result["skipped_outage"]:
             _set_state("last_feed_date", today.isoformat())
         logger.info("[MEDIUX_FOLLOW] %s check: %d title(s) checked, %d updated, %d gone, %d error(s)%s",
                     "Full" if full else "Daily", result["checked"], len(result["updated"]), len(result["gone"]),
@@ -932,6 +1016,49 @@ def _run_follow_check(full: bool = False) -> Dict[str, Any]:
         logger.warning("[MEDIUX_FOLLOW] Check failed: %s", e)
         result["errors"].append(str(e))
     return result
+
+
+def _check_wanted(wanted: List[Dict[str, Any]], fetched: Dict[tuple, Any], full: bool,
+                  result: Dict[str, Any]) -> None:
+    """Send each waited-for piece the creator has now added to the set; it is
+    followed from then on. Never raises."""
+    from . import mediux_client, mediux_first
+    for w in wanted:
+        try:
+            key = str(w["item_key"])
+            if not key.startswith("tmdb:"):
+                continue
+            mt, tmdb_id = w["media_type"], int(key.split(":", 1)[1])
+            if mediux_first.is_on(w["group_id"], mt, tmdb_id):
+                continue  # MediUX first picks pieces by creator rank itself
+            if (mt, tmdb_id) not in fetched:
+                if full and fetched:
+                    import time
+                    time.sleep(_FULL_CHECK_GAP)
+                sets = mediux_client.fetch_sets_now(mt, tmdb_id)
+                if sets is None:
+                    result["skipped_outage"] = True
+                    return
+                fetched[(mt, tmdb_id)] = sets
+            s = next((x for x in fetched[(mt, tmdb_id)] if str(x.get("set_id")) == str(w["set_id"])), None)
+            title = w.get("title") or key
+            if s is None:
+                _clear_wanted(w["group_id"], mt, key, w["piece"])
+                result["gone"].append(title)
+                continue
+            if not _has_piece(s, w["piece"]):
+                continue
+            ov = ({"template_id": w["overlay_template_id"], "preset_id": w["overlay_preset_id"]}
+                  if w.get("overlay_template_id") and w.get("overlay_preset_id") else None)
+            out = import_set(w["server_id"], w["library_id"], mt, tmdb_id, w.get("tvdb_id"), str(w["set_id"]),
+                             [w["piece"]], bool(w.get("with_overlays")), **({"overlay_preset": ov} if ov else {}))
+            if w["piece"] in out.get("sent", []):
+                label = "title cards" if w["piece"] == TITLE_CARD else w["piece"].replace("_", " ")
+                who = f"{w['creator']}'s set" if w.get("creator") else "the set"
+                result["updated"].append(f"{title}: {label}, just added to {who}")
+            result["errors"].extend(f"{title}: {e}" for e in out.get("errors", [])[:3])
+        except Exception as e:
+            result["errors"].append(f"{w.get('title') or w.get('item_key')}: {e}")
 
 
 def schedule_check() -> bool:

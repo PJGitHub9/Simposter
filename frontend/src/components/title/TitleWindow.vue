@@ -307,15 +307,57 @@ function pickSet(id: string) {
   chosenSet.value = id
   view.value = 'preview'
 }
-type PreviewState = 'import' | 'unticked' | 'none' | 'off'
+// Pieces the chosen set doesn't have yet, ticked to wait for (v1.9.61): sent
+// and followed when the creator adds them. Opt-in, so it starts empty.
+const waitTicked = ref<Set<FollowPiece>>(new Set())
+const waitCards = ref(false)
+watch(chosenSet, () => { waitTicked.value = new Set(); waitCards.value = false })
+function missing(p: FollowPiece): boolean {
+  return !!chosen.value && !chosen.value.pieces[p]
+}
+function toggleWait(p: FollowPiece) {
+  if (!canTake(p)) return
+  const next = new Set(waitTicked.value)
+  if (next.has(p)) next.delete(p)
+  else next.add(p)
+  waitTicked.value = next
+}
+// The tick box: in the preview, a piece the set lacks ticks "wait for it".
+function isChecked(p: FollowPiece): boolean {
+  return previewing.value && missing(p) ? waitTicked.value.has(p) : ticked.value.has(p)
+}
+function onCheck(p: FollowPiece) {
+  if (previewing.value && missing(p)) toggleWait(p)
+  else toggle(p)
+}
+type PreviewState = 'import' | 'unticked' | 'wait' | 'none' | 'off'
 function previewState(p: FollowPiece): PreviewState {
   if (!canTake(p)) return 'off'
-  if (!chosen.value?.pieces[p]) return 'none'
+  if (missing(p)) return waitTicked.value.has(p) ? 'wait' : 'none'
   return ticked.value.has(p) ? 'import' : 'unticked'
 }
 const PREVIEW_TAG: Record<PreviewState, string> = {
-  import: 'Import + follow', unticked: 'Not ticked, stays', none: 'Not in set, stays', off: '',
+  import: 'Import + follow', unticked: 'Not ticked, stays', wait: 'Follow when added', none: 'Not in set, stays', off: '',
 }
+const PREVIEW_TIP: Partial<Record<PreviewState, string>> = {
+  wait: 'The set has no such piece yet. Simposter sends it when the creator adds it, then follows it.',
+  none: 'The set has no such piece yet. Tick it to get it when the creator adds it.',
+}
+const waitPieces = computed<FollowPiece[]>(() => PIECES.filter(p => waitTicked.value.has(p) && missing(p) && canTake(p)))
+// TV: the set has no title cards yet.
+const setLacksCards = computed(() => isTv.value && !!chosen.value && !titleCardCount(chosen.value))
+
+// What's waiting for a set to add it, as saved.
+function waitingFor(p: FollowPiece | 'title_card') {
+  return (info.value?.waiting || []).find(w => w.piece === p)
+}
+function tagFor(p: FollowPiece): { text: string; kind: string } {
+  const row = rowFor(p)
+  const w = waitingFor(p)
+  if (w && row?.status !== 'following') return { text: `Waiting for ${w.creator || 'a creator'}`, kind: 'following' }
+  return pieceTag(row)
+}
+const cardsWaiting = computed(() => waitingFor('title_card'))
 function previewSrc(p: FollowPiece): string | null {
   const st = previewState(p)
   if (st === 'import' || st === 'unticked') return chosen.value?.pieces[p]?.thumb || null
@@ -324,6 +366,7 @@ function previewSrc(p: FollowPiece): string | null {
 function previewClick(p: FollowPiece) {
   const st = previewState(p)
   if (st === 'import' || st === 'unticked') toggle(p)
+  else if (st === 'wait' || st === 'none') toggleWait(p)
   else edit(p)
 }
 
@@ -348,10 +391,13 @@ const importHint = computed(() => {
   const seasonsNote = isTv.value && importPieces.value.includes('poster') && chosen.value.seasons
     ? ` The poster includes the set's ${chosen.value.seasons} season poster${chosen.value.seasons === 1 ? '' : 's'}.` : ''
   const cardsNote = isTv.value && titleCardCount(chosen.value) ? ' Its title cards import from Title cards, on the left.' : ''
-  if (!ticked.value.size) return `Tick the pieces to import.${cardsNote}`
-  if (!importPieces.value.length) return `This set has none of the ticked pieces.${cardsNote}`
   const who = chosen.value.creator || 'the creator'
-  return `Imports and follows: ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.${seasonsNote} `
+  const waits = [...waitPieces.value.map(p => PIECE_LABELS[p].toLowerCase()), ...(waitCards.value && setLacksCards.value ? ['title cards'] : [])]
+  const waitNote = waits.length ? ` Follows when added: ${waits.join(', ')}. Sent as soon as ${who} adds them to the set.` : ''
+  if (!importPieces.value.length && waits.length) return `${waitNote.trim()} Everything else stays as it is.`
+  if (!ticked.value.size) return `Tick the pieces to import.${cardsNote}`
+  if (!importPieces.value.length) return `This set has none of the ticked pieces. Tick a piece it lacks to get it when ${who} adds it.${cardsNote}`
+  return `Imports and follows: ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.${seasonsNote}${waitNote} `
     + `When ${who} updates a followed piece, Simposter sends it again; change one by hand and that piece stops following. `
     + `Everything else stays as it is.${cardsNote}`
 })
@@ -369,23 +415,28 @@ const chosenOverlay = ref<PosterPreset | null>(null)
 // what the title's poster has now (a followed set with overlays keeps them).
 const withOverlays = ref(false)
 watch(() => rowFor('poster'), r => { if (r && r.status === 'following') withOverlays.value = !!r.with_overlays })
-const posterTicked = computed(() => importPieces.value.includes('poster'))
+const posterTicked = computed(() => importPieces.value.includes('poster') || waitPieces.value.includes('poster'))
+const waitList = computed<(FollowPiece | 'title_card')[]>(() =>
+  [...waitPieces.value, ...(waitCards.value && setLacksCards.value ? ['title_card' as const] : [])])
+const canImport = computed(() => importPieces.value.length > 0 || waitList.value.length > 0)
 const overlayNote = computed(() =>
   chosenOverlay.value
     ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are.`
     : '')
 
 async function doImport(withOverlays: boolean) {
-  if (!title.value || !chosen.value || !importPieces.value.length || busy.value) return
+  if (!title.value || !chosen.value || !canImport.value || busy.value) return
   busy.value = true
   say('')
   try {
-    const r = await importAndFollow(title.value, chosen.value.set_id, importPieces.value, withOverlays,
-      withOverlays ? chosenOverlay.value : null)
+    const r = await importAndFollow(title.value, chosen.value.set_id, [...importPieces.value, ...waitList.value], withOverlays,
+      withOverlays ? chosenOverlay.value : null, waitList.value.length > 0)
     say(importSummary(r), r.status === 'error')
     if (r.sent.length) {
       changedSomething.value = true
       await reload()
+    } else if (r.waiting?.length) {
+      await loadInfo()
     }
   } catch (e) {
     say(`Couldn't import: ${(e as Error).message}`, true)
@@ -395,7 +446,22 @@ async function doImport(withOverlays: boolean) {
 }
 
 const tickedFollowing = computed(() => PIECES.filter(p => ticked.value.has(p) &&
-  (rowFor(p)?.status === 'following' || (p === 'poster' && seasonsFollowing.value.length > 0))))
+  (rowFor(p)?.status === 'following' || !!waitingFor(p) || (p === 'poster' && seasonsFollowing.value.length > 0))))
+
+async function stopWaitingCards() {
+  if (!title.value || busy.value) return
+  busy.value = true
+  say('')
+  try {
+    await stopFollowing(title.value, 'title_card', null)
+    say('Stopped waiting for title cards.')
+    await loadInfo()
+  } catch (e) {
+    say(`Couldn't stop: ${(e as Error).message}`, true)
+  } finally {
+    busy.value = false
+  }
+}
 
 async function doStop() {
   if (!title.value || !tickedFollowing.value.length || busy.value) return
@@ -548,15 +614,15 @@ watch(() => props.movie.key, async () => {
               <div v-for="p in PIECES" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
                 <div class="tw-piece-head">
                   <label class="tw-piece-pick">
-                    <input type="checkbox" :checked="ticked.has(p)" :disabled="!canTake(p)" @change="toggle(p)" />
+                    <input type="checkbox" :checked="isChecked(p)" :disabled="!canTake(p)" @change="onCheck(p)" />
                     <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
                   </label>
-                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)" :title="PREVIEW_TAG[previewState(p)]">{{ PREVIEW_TAG[previewState(p)] }}</span>
-                  <span v-else-if="canTake(p)" class="tw-tag" :class="'tw-tag-' + pieceTag(rowFor(p)).kind" :title="pieceTag(rowFor(p)).text">{{ pieceTag(rowFor(p)).text }}</span>
+                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)" :title="PREVIEW_TIP[previewState(p)] || PREVIEW_TAG[previewState(p)]">{{ PREVIEW_TAG[previewState(p)] }}</span>
+                  <span v-else-if="canTake(p)" class="tw-tag" :class="'tw-tag-' + tagFor(p).kind" :title="tagFor(p).text">{{ tagFor(p).text }}</span>
                 </div>
                 <button v-if="canTake(p) && previewing" type="button" class="tw-thumb tw-thumb-btn tw-pv"
                   :class="'tw-pv-' + previewState(p)"
-                  :aria-label="previewState(p) === 'none' ? `Edit ${PIECE_LABELS[p].toLowerCase()}` : `${ticked.has(p) ? 'Untick' : 'Tick'} ${PIECE_LABELS[p].toLowerCase()}`"
+                  :aria-label="`${isChecked(p) ? 'Untick' : 'Tick'} ${PIECE_LABELS[p].toLowerCase()}`"
                   @click="previewClick(p)">
                   <img v-if="previewSrc(p)" :src="previewSrc(p) as string" alt="" />
                   <span v-else class="tw-empty">None yet</span>
@@ -581,6 +647,15 @@ watch(() => props.movie.key, async () => {
                 </div>
               </div>
             </div>
+
+            <p v-if="!previewing && cardsWaiting" class="tw-note tw-wait-cards">
+              Title cards: waiting for {{ cardsWaiting.creator || 'the creator' }} to add them to the set.
+              <button type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopWaitingCards">Stop</button>
+            </p>
+            <label v-if="previewing && setLacksCards && mediuxEnabled" class="tw-note tw-wait-cards">
+              <input v-model="waitCards" type="checkbox" />
+              This set has no title cards yet. Get them when {{ chosen?.creator || 'the creator' }} adds them.
+            </label>
 
             <template v-if="previewing && isTv && chosen?.season_posters?.length">
               <h3 class="tw-h tw-h-gap">Season posters</h3>
@@ -697,7 +772,7 @@ watch(() => props.movie.key, async () => {
                   <OverlayPresetSelect v-if="withOverlays && posterTicked" v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
                 </div>
                 <button type="button" class="tw-btn tw-primary"
-                  :disabled="busy || !importPieces.length || (withOverlays && posterTicked && !chosenOverlay)"
+                  :disabled="busy || !canImport || (withOverlays && posterTicked && !chosenOverlay)"
                   @click="doImport(withOverlays && posterTicked)">
                   {{ busy ? 'Working…' : 'Import + follow' }}
                 </button>
@@ -841,7 +916,9 @@ watch(() => props.movie.key, async () => {
 .tw-seg button + button { border-left: 1px solid var(--border); }
 .tw-seg button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-primary); font-weight: 600; }
 .tw-pv-import { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
-.tw-pv-unticked > img, .tw-pv-none > img { opacity: 0.4; }
+.tw-pv-unticked > img, .tw-pv-none > img, .tw-pv-wait > img { opacity: 0.4; }
+.tw-pv-tag-wait { color: var(--accent); }
+.tw-wait-cards { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .tw-pv-tag-import { color: var(--accent); }
 .tw-pv-tag-unticked, .tw-pv-tag-none { color: var(--text-tertiary, var(--text-secondary)); }
 .tw-pv-now {

@@ -30,6 +30,8 @@ export interface ImportResult {
   sent: string[]
   skipped: { piece: string; reason: string }[]
   errors: string[]
+  /** Pieces the set doesn't have yet, sent when the creator adds them. */
+  waiting?: string[]
 }
 
 async function errorText(res: Response): Promise<string> {
@@ -50,13 +52,14 @@ export async function getFollows(t: FollowTitle): Promise<FollowRow[]> {
   return (await res.json()).pieces || []
 }
 
-export async function importAndFollow(t: FollowTitle, setId: string, pieces: FollowPiece[],
-  withOverlays = false, overlayPreset?: { template_id: string; preset_id: string } | null): Promise<ImportResult> {
+export async function importAndFollow(t: FollowTitle, setId: string, pieces: (FollowPiece | 'title_card')[],
+  withOverlays = false, overlayPreset?: { template_id: string; preset_id: string } | null,
+  waitMissing = false): Promise<ImportResult> {
   const res = await fetch(`${getApiBase()}/api/mediux-follow/import`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      ...t, set_id: setId, pieces, with_overlays: withOverlays,
+      ...t, set_id: setId, pieces, with_overlays: withOverlays, wait_missing: waitMissing,
       ...(withOverlays && overlayPreset ? { overlay_template_id: overlayPreset.template_id, overlay_preset_id: overlayPreset.preset_id } : {}),
     }),
   })
@@ -79,6 +82,7 @@ export function importSummary(r: ImportResult): string {
   const parts: string[] = []
   if (r.sent.length) parts.push(`Sent ${r.sent.join(', ').replace(/_/g, ' ')}.`)
   if (r.skipped.length) parts.push(`Skipped ${r.skipped.map(s => `${s.piece.replace(/_/g, ' ')} (${s.reason})`).join(', ')}.`)
+  if (r.waiting?.length) parts.push(`Waiting for ${r.waiting.map(w => w === 'title_card' ? 'title cards' : w.replace(/_/g, ' ')).join(', ')}: sent when the creator adds ${r.waiting.length === 1 ? 'it' : 'them'}.`)
   if (r.errors.length) parts.push(`Problems: ${r.errors.join('; ')}`)
   return parts.join(' ') || 'Nothing was sent.'
 }
