@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.9.64 (2026-12-11)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.64).
+
+### New
+- **Title cards in History**: every title card import now adds one line per server, for example **Title cards on Plex + Jellyfin: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**. It says how many were new, updated by the same creator, or replaced another creator's. The Source column says **Manual** (title window), **MediUX first** or **MediUX follow** (new episodes, the follow check), and both can be filtered on. **Title cards** is in the Action filter.
+- **The title window says when MediUX first is working on the title**: a new show's artwork takes a little while (poster, overlays, seasons, title cards). While it runs the window says so, and it refreshes when it's done.
+
+### Fixes
+- **MediUX first kept sending after you picked a set by hand**: if you used Import + follow while MediUX first was still sending a new title's artwork, it carried on and sent its season posters and title cards too (Dig got its poster and cards twice). It now checks the title's plan before each step and stops once it's no longer MediUX first.
+- **Radarr webhook errors on events with no movie id**: an event without a TMDb id made Simposter answer with an error (Missing tmdbId), so Radarr showed the webhook as failing. It now also reads the id from the event's remote movie, and an event with no id at all is answered OK and noted in the log with its type.
+- **A Sonarr webhook with the Radarr address (or the reverse) is spotted**: Sonarr events sent to the Radarr address failed with "Missing tmdbId" every time. Now the log says plainly "This is a Sonarr event, sent to the Radarr webhook address" and how to fix it, the event is answered OK instead of with an error, and the poster setup guide and the setup wizard's Radarr/Sonarr step say when an instance's Simposter webhook uses the other app's address.
+- History's Source column showed **Manual** for MediUX first and MediUX follow lines; they now say which.
+
 ## v1.9.63 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.63).

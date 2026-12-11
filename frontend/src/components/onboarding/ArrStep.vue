@@ -7,7 +7,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
-import { checkArrWebhook, existingWebhookText } from '@/services/arrWebhook'
+import { checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
 
 type ArrType = 'radarr' | 'sonarr'
 type Result = { ok: boolean; message: string }
@@ -35,6 +35,10 @@ const hookResults = reactive<Record<string, Result>>({})
 const hookExists = reactive<Record<string, boolean>>({})
 const checkHook = async (inst: ArrInstance) => {
   const r = await checkArrWebhook(inst.id)
+  if (r?.status === 'wrong_app') {
+    hookResults[inst.id] = { ok: false, message: wrongAppWebhookText(r, label(inst.type)) }
+    return
+  }
   if (r?.status !== 'exists') return
   hookExists[inst.id] = true
   hookResults[inst.id] = { ok: r.on_import, message: existingWebhookText(r, label(inst.type)) }

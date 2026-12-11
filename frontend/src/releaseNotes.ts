@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.64',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'History lists title card imports: how many, from which creator, and whether they were new, updated or replaced another creator\'s.',
+          'The title window says when MediUX first is still sending a title\'s artwork.',
+        ]
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'MediUX first stops sending when you pick a set by hand while it runs, instead of sending its posters and title cards too.',
+          'Radarr events with no movie id no longer show as a failing webhook.',
+          'A Sonarr webhook pasted with the Radarr address (or the reverse) is now pointed out in the log and in the poster setup guide.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.63',
     date: '2026-12-11',
     sections: [

@@ -136,6 +136,15 @@ def webhook_status(instance: Dict[str, Any]) -> Dict[str, Any]:
     except ArrError as e:
         return {"status": "error", "name": "", "on_import": False, "error": str(e)}
     if not n:
+        # A Simposter webhook with the other app's address (a Sonarr one pasted
+        # into Radarr, or the reverse): its events can't be used (v1.9.64).
+        other = "radarr" if type_ == "sonarr" else "sonarr"
+        try:
+            w = _find_webhook(instance.get("url"), instance.get("apiKey"), other)
+        except ArrError:
+            w = None
+        if w:
+            return {"status": "wrong_app", "name": str(w.get("name") or ""), "on_import": False, "error": ""}
         return {"status": "missing", "name": "", "on_import": False, "error": ""}
     return {"status": "exists", "name": str(n.get("name") or ""),
             "on_import": bool(n.get("onDownload")), "error": ""}

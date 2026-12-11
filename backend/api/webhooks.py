@@ -1963,14 +1963,26 @@ def radarr_webhook(
             logger.debug(f"[RADARR_WEBHOOK] Skipping event type: {event_type}")
             return {"status": "ignored", "reason": f"Event type {event_type} not processed"}
 
-        movie = payload.get("movie", {})
-        tmdb_id = movie.get("tmdbId")
-        title = movie.get("title", "Unknown")
-        year = movie.get("year")
+        if not payload.get("movie") and (payload.get("series") or payload.get("episodes")):
+            # A Sonarr event on the Radarr address (v1.9.64): say how to fix it.
+            logger.warning("[RADARR_WEBHOOK] This is a Sonarr event (%s), sent to the Radarr webhook address. "
+                           "In Sonarr, change the Simposter webhook's URL to the Sonarr one (/api/webhook/sonarr/...)",
+                           (payload.get("series") or {}).get("title") or "a show")
+            return {"status": "ignored", "reason": "Sonarr event sent to the Radarr webhook address"}
+        movie = payload.get("movie") or {}
+        remote = payload.get("remoteMovie") or {}
+        # Radarr puts the id on "movie"; some events only carry it on "remoteMovie" (v1.9.64).
+        tmdb_id = movie.get("tmdbId") or remote.get("tmdbId")
+        title = movie.get("title") or remote.get("title") or "Unknown"
+        year = movie.get("year") or remote.get("year")
 
         if not tmdb_id:
-            logger.warning("[RADARR_WEBHOOK] No TMDb ID found in payload")
-            raise HTTPException(status_code=400, detail="Missing tmdbId in payload")
+            # Nothing to make a poster for (an event about no particular movie,
+            # or one Radarr hasn't matched). Answer OK so Radarr doesn't mark the
+            # webhook as failing, and say what came in (v1.9.64).
+            logger.info("[RADARR_WEBHOOK] %s event with no TMDb id (title %r, fields: %s); nothing to do",
+                        event_type or "unknown", title, ", ".join(sorted(payload.keys()))[:200])
+            return {"status": "ignored", "reason": "No TMDb id in the event"}
 
         logger.info(f"[RADARR_WEBHOOK{'_TEST' if test else ''}] Processing: {title} ({year}) - TMDb ID: {tmdb_id}")
 
@@ -2171,6 +2183,12 @@ def sonarr_webhook(
             logger.debug(f"[SONARR_WEBHOOK] Skipping event type: {event_type}")
             return {"status": "ignored", "reason": f"Event type {event_type} not processed"}
 
+        if not payload.get("series") and payload.get("movie"):
+            # A Radarr event on the Sonarr address (v1.9.64): say how to fix it.
+            logger.warning("[SONARR_WEBHOOK] This is a Radarr event (%s), sent to the Sonarr webhook address. "
+                           "In Radarr, change the Simposter webhook's URL to the Radarr one (/api/webhook/radarr/...)",
+                           (payload.get("movie") or {}).get("title") or "a movie")
+            return {"status": "ignored", "reason": "Radarr event sent to the Sonarr webhook address"}
         series = payload.get("series", {})
         tvdb_id = series.get("tvdbId")
         title = series.get("title", "Unknown")

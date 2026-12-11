@@ -5,7 +5,7 @@
 // its creator ranking, a preset's "can't be made" fallback, the Arr webhook),
 // so Settings shows the result and it can be run again at any time.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { checkArrWebhook, existingWebhookText } from '@/services/arrWebhook'
+import { checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
 import { useSettingsStore, type LibraryGroup, type PosterModeRule } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
@@ -135,6 +135,9 @@ watch(step, async (s) => {
   for (const i of arrs.value) {
     if (hook[i.id]) continue
     const r = await checkArrWebhook(i.id)
+    if (r?.status === 'wrong_app' && !hook[i.id]) {
+      hook[i.id] = { busy: false, ok: false, text: wrongAppWebhookText(r, i.type === 'sonarr' ? 'Sonarr' : 'Radarr') }
+    }
     if (r?.status === 'exists' && !hook[i.id]) {
       hook[i.id] = { busy: false, ok: r.on_import, exists: true,
         text: existingWebhookText(r, i.type === 'sonarr' ? 'Sonarr' : 'Radarr') }
