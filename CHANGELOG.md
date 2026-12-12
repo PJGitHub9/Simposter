@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.69 (2026-12-12)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.69).
+
+### Fixes
+- **Title cards changed outside Simposter weren't in History**: a scan noticed them (the log said so, and the title window marked the episode), but the **Changed Outside Simposter** tab only listed posters, logos and backdrops. Title cards now have their own section there, with what Simposter sent beside what's on the server now, **Put Simposter's back** and **Keep server's**. Cards noticed before this update are added at the next TV scan.
+
+### Logging
+- Sonarr imports: the log names the episodes and says when it was an upgrade or replaced a file, for example **Episodes: S03E01 (download event, upgrade, replaced 1 file(s))**.
+- For a show with followed title cards, an import logs what happens to each episode's card: sent again, sent when a set has one, or left alone because it isn't followed. When a card can't go out yet, the reason is logged (episode not on the servers yet, or the set has no card).
+- A title card changed outside Simposter gets its own log line with the difference and your setting. A Sonarr webhook for a show Simposter hasn't scanned yet says so.
+
 ## v1.9.68 (2026-12-12)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.68).

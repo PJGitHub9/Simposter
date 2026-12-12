@@ -102,7 +102,7 @@ const activeTab = ref<'history' | 'retry-queue' | 'drift'>('history')
 interface DriftItem {
   server_id: string
   rating_key: string
-  asset_type?: 'poster' | 'logo' | 'backdrop'
+  asset_type?: 'poster' | 'logo' | 'backdrop' | 'title_card'
   title: string
   is_tv: boolean
   sent_at: string
@@ -157,6 +157,7 @@ const setDriftAction = async (action: string) => {
 }
 
 const driftAsset = (item: DriftItem) => item.asset_type || 'poster'
+const driftAssetWord = (item: DriftItem) => (DRIFT_ASSET_LABELS[driftAsset(item)] || driftAsset(item)).toLowerCase()
 const driftKey = (item: DriftItem) => `${item.server_id}:${item.rating_key}:${driftAsset(item)}`
 
 /** One Put back / Keep request. Throws with the server's reason on failure. */
@@ -176,7 +177,7 @@ const driftDo = async (item: DriftItem, what: 'resend' | 'dismiss') => {
   driftMessage.value = ''
   try {
     await driftPost(item, what)
-    if (what === 'resend') driftMessage.value = `Re-sent Simposter's ${driftAsset(item)} for ${item.title}.`
+    if (what === 'resend') driftMessage.value = `Re-sent Simposter's ${driftAssetWord(item)} for ${item.title}.`
     await fetchDrift()
   } catch (e: any) {
     driftMessage.value = e.message || String(e)
@@ -195,14 +196,17 @@ const driftSentUrl = (item: DriftItem) => {
 const driftCurrentUrl = (item: DriftItem) => {
   const key = encodeURIComponent(item.rating_key)
   const v = encodeURIComponent(item.drift_detected_at || '')
+  if (driftAsset(item) === 'title_card') {
+    return `${apiBase}/api/title-cards/thumb?server_id=${encodeURIComponent(item.server_id)}&item_id=${key}&v=${v}`
+  }
   if (driftAsset(item) === 'logo') return `${apiBase}/api/logo/${key}?raw=1&v=${v}`
   if (driftAsset(item) === 'backdrop') return `${apiBase}/api/backdrop/${key}?raw=1&v=${v}`
   const kind = item.is_tv && item.server_id !== 'plex-1' ? 'tv-show' : 'movie'
   return `${apiBase}/api/${kind}/${key}/poster?raw=1&v=${v}`
 }
-const DRIFT_ASSET_LABELS: Record<string, string> = { poster: 'Poster', logo: 'Logo', backdrop: 'Backdrop' }
-const DRIFT_ASSET_ORDER = ['poster', 'logo', 'backdrop'] as const
-const DRIFT_ASSET_PLURAL: Record<string, string> = { poster: 'Posters', logo: 'Logos', backdrop: 'Backdrops' }
+const DRIFT_ASSET_LABELS: Record<string, string> = { poster: 'Poster', logo: 'Logo', backdrop: 'Backdrop', title_card: 'Title card' }
+const DRIFT_ASSET_ORDER = ['poster', 'logo', 'backdrop', 'title_card'] as const
+const DRIFT_ASSET_PLURAL: Record<string, string> = { poster: 'Posters', logo: 'Logos', backdrop: 'Backdrops', title_card: 'Title cards' }
 
 /** Changed items by library group (or library when it isn't in a group), then by type. */
 const driftGroups = computed(() => {
@@ -1334,7 +1338,7 @@ onMounted(async () => {
               :meta="`${driftServerName(item)} · noticed ${formatDate(item.drift_detected_at)}${item.drift_action === 'resend' ? ' · re-send was tried' : ''}`"
               :sent-url="driftSentUrl(item)" :current-url="driftCurrentUrl(item)" :wide="driftAsset(item) !== 'poster'"
               :busy="driftCopyBusy(item)" :disabled="driftLocked"
-              :keep-title="`Keep the server's ${driftAsset(item)} and stop reporting this change`"
+              :keep-title="`Keep the server's ${driftAssetWord(item)} and stop reporting this change`"
               @resend="driftDo(item, 'resend')" @dismiss="driftDo(item, 'dismiss')" />
           </div>
           <div v-else class="drift-list">
@@ -1363,7 +1367,7 @@ onMounted(async () => {
                   :meta="`${driftServerName(item)} · noticed ${formatDate(item.drift_detected_at)}${item.drift_action === 'resend' ? ' · re-send was tried' : ''}`"
                   :sent-url="driftSentUrl(item)" :current-url="driftCurrentUrl(item)" :wide="driftAsset(item) !== 'poster'"
                   :busy="driftCopyBusy(item)" :disabled="driftLocked"
-                  :keep-title="`Keep the server's ${driftAsset(item)} and stop reporting this change`"
+                  :keep-title="`Keep the server's ${driftAssetWord(item)} and stop reporting this change`"
                   @resend="driftDo(item, 'resend')" @dismiss="driftDo(item, 'dismiss')" />
               </div>
             </div>

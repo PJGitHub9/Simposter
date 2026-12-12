@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.69',
+    date: '2026-12-12',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Title cards changed outside Simposter are now listed in History, Changed Outside Simposter, with Put back and Keep.',
+          'Clearer logs for Sonarr imports and title cards: which episodes, upgrades, and why a card did or didn\'t go out.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.68',
     date: '2026-12-12',
     sections: [

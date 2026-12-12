@@ -2209,6 +2209,17 @@ def sonarr_webhook(
                 affected_seasons.add(season_num)
 
         logger.info(f"[SONARR_WEBHOOK{'_TEST' if test else ''}] Affected seasons: {sorted(affected_seasons) if affected_seasons else 'Series only'}")
+        # v1.9.69: which episodes, and whether this replaced an existing file.
+        try:
+            _eps = ", ".join(f"S{int(e.get('seasonNumber')):02d}E{int(e.get('episodeNumber')):02d}"
+                             for e in (episodes or []) if e.get("seasonNumber") is not None
+                             and e.get("episodeNumber") is not None)
+            _upgrade = payload.get("isUpgrade")
+            _replaced = len(payload.get("deletedFiles") or [])
+            logger.info("[SONARR_WEBHOOK] Episodes: %s (%s event%s%s)", _eps or "none listed", event_type or "?",
+                        ", upgrade" if _upgrade else "", f", replaced {_replaced} file(s)" if _replaced else "")
+        except Exception:
+            pass
 
         # Get automation settings
         auto_send = settings.WEBHOOK_AUTO_SEND

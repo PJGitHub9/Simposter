@@ -195,7 +195,7 @@ def _remember_sent(server_id: str, item_id: str, data: bytes) -> None:
     try:
         fp = poster_drift.fingerprint(data)
         with db.get_db() as conn:
-            conn.execute(_SENT_TABLE)
+            _ensure_sent_table(conn)
             conn.execute("INSERT INTO title_card_sent (server_id, item_id, fingerprint, stamp, changed_at) "
                          "VALUES (?, ?, ?, NULL, NULL) ON CONFLICT(server_id, item_id) DO UPDATE SET "
                          "fingerprint = excluded.fingerprint, stamp = NULL, changed_at = NULL",
@@ -207,9 +207,128 @@ def _remember_sent(server_id: str, item_id: str, data: bytes) -> None:
 def _sent_rows(server_id: str) -> Dict[str, Dict[str, Any]]:
     from . import database as db
     with db.get_db() as conn:
-        conn.execute(_SENT_TABLE)
+        _ensure_sent_table(conn)
         return {r["item_id"]: dict(r) for r in conn.execute(
-            "SELECT item_id, fingerprint, stamp, changed_at FROM title_card_sent WHERE server_id = ?", (server_id,))}
+            "SELECT item_id, fingerprint, stamp, changed_at, label FROM title_card_sent WHERE server_id = ?",
+            (server_id,))}
+
+
+# v1.9.69: what a changed card is, so History's Changed Outside Simposter tab
+# can list it (episode label, show, season/episode, the show's key there).
+_SENT_META = (("label", "TEXT"), ("tmdb_id", "INTEGER"), ("season", "INTEGER"), ("episode", "INTEGER"),
+              ("show_key", "TEXT"), ("library_id", "TEXT"))
+
+
+def _ensure_sent_table(conn) -> None:
+    conn.execute(_SENT_TABLE)
+    have = {r[1] for r in conn.execute("PRAGMA table_info(title_card_sent)")}
+    for name, typ in _SENT_META:
+        if name not in have:
+            conn.execute(f"ALTER TABLE title_card_sent ADD COLUMN {name} {typ}")
+
+
+def _set_meta(server_id: str, item_id: str, label: str, tmdb_id: int, season: int, episode: int,
+              show_key: str, library_id: Optional[str]) -> None:
+    from . import database as db
+    with db.get_db() as conn:
+        _ensure_sent_table(conn)
+        conn.execute("UPDATE title_card_sent SET label = ?, tmdb_id = ?, season = ?, episode = ?, show_key = ?, "
+                     "library_id = ? WHERE server_id = ? AND item_id = ?",
+                     (label, int(tmdb_id), int(season), int(episode), str(show_key),
+                      str(library_id) if library_id else None, server_id, str(item_id)))
+
+
+def changed_list() -> List[Dict[str, Any]]:
+    """Title cards changed outside Simposter, in the shape of
+    poster_drift.list_drifted() (asset_type "title_card"). Never raises."""
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            _ensure_sent_table(conn)
+            rows = [dict(r) for r in conn.execute(
+                "SELECT server_id, item_id, changed_at, label, library_id FROM title_card_sent "
+                "WHERE changed_at IS NOT NULL AND label IS NOT NULL ORDER BY changed_at DESC")]
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Changed list failed: %s", e)
+        return []
+    return [{"server_id": r["server_id"], "rating_key": str(r["item_id"]), "asset_type": "title_card",
+             "sent_at": None, "drift_detected_at": r["changed_at"], "drift_score": None, "drift_action": None,
+             "title": r["label"], "is_tv": True, "library_id": r["library_id"]} for r in rows]
+
+
+def _changed_row(server_id: str, item_id: str) -> Optional[Dict[str, Any]]:
+    from . import database as db
+    with db.get_db() as conn:
+        _ensure_sent_table(conn)
+        r = conn.execute("SELECT * FROM title_card_sent WHERE server_id = ? AND item_id = ?",
+                         (server_id, str(item_id))).fetchone()
+    return dict(r) if r else None
+
+
+def _followed_entry(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """(the follow row, the set's card entry) for a changed card, or Nones."""
+    from . import mediux_client, mediux_follow as mf, poster_mode
+    if not row or row.get("tmdb_id") is None or row.get("season") is None:
+        return None, None
+    tmdb_id, sn, en = int(row["tmdb_id"]), int(row["season"]), int(row["episode"])
+    gid = poster_mode.group_id_for(row["server_id"], str(row.get("library_id") or ""), "tv")
+    follow = next((r for r in mf.list_for_item(gid, "tv", f"tmdb:{tmdb_id}")
+                   if r["piece"] == TITLE_CARD and int(r["season_index"]) == follow_index(sn, en)
+                   and r["status"] == "following"), None)
+    if not follow:
+        return None, None
+    sets = mediux_client.cached_show_sets(tmdb_id) or mediux_client.get_show_sets(tmdb_id) or []
+    s = next((x for x in sets if str(x.get("set_id")) == str(follow["set_id"])), None)
+    eps = ((s or {}).get("title_cards") or {})
+    season = eps.get(sn) or eps.get(str(sn)) or {}
+    return follow, (season.get(en) or season.get(str(en)))
+
+
+def sent_image(server_id: str, item_id: str) -> Optional[bytes]:
+    """The followed card Simposter sent to this episode (from MediUX), or None."""
+    from . import custom_posters
+    try:
+        _follow, entry = _followed_entry(_changed_row(server_id, item_id) or {})
+        return custom_posters.download(entry["url"]) if entry else None
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Sent card for %s on %s: %s", item_id, server_id, e)
+        return None
+
+
+def resend_changed(server_id: str, item_id: str) -> bool:
+    """Put the followed card back (History's Put Simposter's back)."""
+    from . import mediux_follow as mf
+    row = _changed_row(server_id, item_id)
+    follow, entry = _followed_entry(row or {})
+    if not row or not follow or not entry:
+        logger.info("[TITLE_CARDS] Can't put %s back on %s: it no longer follows a set with this card",
+                    (row or {}).get("label") or item_id, server_id)
+        return False
+    copy = {"server_id": server_id, "type": mf._server_type(server_id), "rating_key": row.get("show_key")}
+    ep = {"key": str(item_id), "season": int(row["season"]), "episode": int(row["episode"])}
+    ok = _resend_followed(copy, ep, follow, int(row["tmdb_id"]))
+    if ok:
+        logger.info("[TITLE_CARDS] Put %s's card back on %s", row.get("label"), server_id)
+    return ok
+
+
+def dismiss_changed(server_id: str, item_id: str) -> None:
+    """Keep the server's card: adopt it as the baseline and stop reporting it."""
+    from . import database as db, poster_drift
+    fp = None
+    try:
+        now = current_thumb(server_id, item_id, refresh=True)
+        fp = poster_drift.fingerprint(now) if now else None
+    except Exception:
+        pass
+    with db.get_db() as conn:
+        _ensure_sent_table(conn)
+        if fp:
+            conn.execute("UPDATE title_card_sent SET fingerprint = ?, changed_at = NULL WHERE server_id = ? AND item_id = ?",
+                         (fp, server_id, str(item_id)))
+        else:
+            conn.execute("UPDATE title_card_sent SET changed_at = NULL WHERE server_id = ? AND item_id = ?",
+                         (server_id, str(item_id)))
 
 
 def _set_stamp(server_id: str, item_id: str, stamp: Optional[str], changed: Optional[bool] = None) -> None:
@@ -277,6 +396,10 @@ def check_changed(tmdb_ids: Optional[Set[int]] = None) -> Dict[str, Any]:
                 for ep in episodes(c["server_id"], c["rating_key"], refresh=True):
                     row = sent.get(str(ep["key"]))
                     stamp = ep.get("stamp")
+                    if row is not None and row.get("changed_at") and not row.get("label"):
+                        # Changed before v1.9.69: name it for History's tab.
+                        _set_meta(c["server_id"], ep["key"], f"{title} S{int(ep['season']):02d}E{int(ep['episode']):02d}",
+                                  tmdb_id, int(ep["season"]), int(ep["episode"]), c["rating_key"], c.get("library_id"))
                     if row is None or not stamp or stamp == row["stamp"]:
                         continue
                     if row["stamp"] is None:  # first look since the send
@@ -284,12 +407,19 @@ def check_changed(tmdb_ids: Optional[Set[int]] = None) -> Dict[str, Any]:
                         continue
                     now = current_thumb(c["server_id"], ep["key"], refresh=True)
                     fp = poster_drift.fingerprint(now) if now else None
-                    if not fp or not row["fingerprint"] or not poster_drift.compare(row["fingerprint"], fp)["drift"]:
+                    label = f"{title} S{int(ep['season']):02d}E{int(ep['episode']):02d}"
+                    cmp = poster_drift.compare(row["fingerprint"], fp) if fp and row["fingerprint"] else None
+                    if not cmp or not cmp["drift"]:
+                        logger.debug("[TITLE_CARDS] %s on %s: new image stamp, same card (re-encoded)", label,
+                                     c["server_id"])
                         _set_stamp(c["server_id"], ep["key"], stamp)  # same card, re-encoded
                         continue
-                    label = f"{title} S{int(ep['season']):02d}E{int(ep['episode']):02d}"
                     already = bool(row["changed_at"])
                     _set_stamp(c["server_id"], ep["key"], stamp, changed=True)
+                    _set_meta(c["server_id"], ep["key"], label, tmdb_id, int(ep["season"]), int(ep["episode"]),
+                              c["rating_key"], c.get("library_id"))
+                    logger.info("[TITLE_CARDS] %s on %s changed outside Simposter (difference %.1f); setting: %s",
+                                label, get_server_label(c["server_id"]), cmp.get("score", 0), action)
                     where = get_server_label(c["server_id"])
                     out["changed"].append(f"{label} ({where})")
                     info: Dict[str, Any] = {"server_id": c["server_id"], "rating_key": str(ep["key"]),
@@ -633,6 +763,35 @@ _REIMPORT_PASSES = 2
 _REIMPORT_MAX_AGE = 2 * 3600
 
 
+def _log_import_plan(tmdb_ids: Set[int], episodes: Set[Tuple[int, int]]) -> None:
+    """One line per show saying what happens to each imported episode's card (v1.9.69)."""
+    from . import database as db, mediux_follow as mf
+    try:
+        mf.ensure_tables()
+        for t in tmdb_ids:
+            with db.get_db() as conn:
+                rows = conn.execute("SELECT season_index, status, creator FROM mediux_follows WHERE media_type='tv' "
+                                    "AND piece=? AND item_key=?", (TITLE_CARD, f"tmdb:{int(t)}")).fetchall()
+            if not rows:
+                continue  # no title cards followed for this show
+            by = {int(r["season_index"]): r for r in rows}
+            parts = []
+            for sn, en in sorted(episodes):
+                r = by.get(follow_index(sn, en))
+                lab = f"S{sn:02d}E{en:02d}"
+                if r is None:
+                    parts.append(f"{lab}: no card sent yet (sent if a followed set has one)")
+                elif r["status"] == "following":
+                    parts.append(f"{lab}: {r['creator'] or 'followed'}'s card goes out again")
+                else:
+                    parts.append(f"{lab}: card not followed ({r['status']}), left alone")
+            if parts:
+                logger.info("[TITLE_CARDS] %s, Sonarr import: %s. Check in about 2 minutes.",
+                            _show_title(t), "; ".join(parts))
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Import plan log failed: %s", e)
+
+
 def _mark_reimported(tmdb_ids: Set[int], episodes: Set[Tuple[int, int]]) -> None:
     now = time.time()
     with _reimported_lock:
@@ -696,6 +855,11 @@ def _resend_reimported(tmdb_ids: Optional[Set[int]], ask_mediux: bool, total: Di
                     continue
                 res = import_cards(member[0], member[1], tmdb_id, None, set_id, only=want, set_entry=s,
                                    log_empty=False, reason="again")
+                if not res["sent"]:
+                    logger.info("[TITLE_CARDS] %s: card(s) for %s not sent again yet (%s)", _show_title(tmdb_id),
+                                ", ".join(f"S{a:02d}E{b:02d}" for a, b in sorted(want)),
+                                "episode not on the servers yet" if res["missing"] else
+                                (res["errors"][0] if res["errors"] else "set has no card for it"))
                 total["sent"] += res["sent"]
                 total["errors"].extend(res["errors"][:3])
                 if res["sent"]:
@@ -732,6 +896,9 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         total["shows"] += 1
         total["sent"] += res["sent"]
         total["missing"] += res["missing"]
+        if res["missing"]:
+            logger.info("[TITLE_CARDS] %s: %d new card(s) from %s's set wait for their episode on your servers",
+                        _show_title(p["tmdb_id"]), res["missing"], res.get("creator") or "the creator")
         total["errors"].extend(res["errors"][:3])
         if res["sent"]:
             _notify(p["tmdb_id"], res, "new_episode")
@@ -875,8 +1042,13 @@ def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str]
     if not _has_followed() and not managed:
         return
     ids = tmdb_ids_for_show(tvdb_id, rating_key, server_id)
-    if ids and episodes and has_followed_cards():
+    if not ids:
+        logger.info("[TITLE_CARDS] No title card check: show not found in Simposter's TV cache (tvdb %s, key %s)",
+                    tvdb_id, rating_key)
+        return
+    if episodes and has_followed_cards():
         _mark_reimported(ids, episodes)
+        _log_import_plan(ids, episodes)
     if ids and _has_followed():
         queue_new_episodes(ids, delay=120.0, retry=True)
     if ids and managed:
