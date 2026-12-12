@@ -469,8 +469,7 @@ def _send_discord_single(
             server_id=server_id, synced_server_ids=synced_server_ids, preset_id=preset_id,
         )
         if not poster_data and poster_url:
-            key = "image" if count <= 1 else "thumbnail"
-            embed[key] = {"url": poster_url}
+            embed["thumbnail"] = {"url": poster_url}
 
         # Send with or without file attachment
         if poster_data:
@@ -590,7 +589,8 @@ def _build_notification_embed(
         "timestamp": datetime.utcnow().isoformat(),
     }
     if poster_data:
-        embed["image"] = {"url": "attachment://poster.jpg"}
+        # A small picture beside the text (v1.9.68): the large one filled the channel.
+        embed["thumbnail"] = {"url": "attachment://poster.jpg"}
     return embed
 
 
@@ -959,6 +959,78 @@ def send_mediux_follow_notification(updated: List[str], gone: List[str], errors:
     description = f"{len(updated)} title(s) got the creator's new art" if updated else "No new art"
     title = "\U0001F517 MediUX Following" + (" (weekly check)" if full else "")
     _send_summary("mediux_follow", title, description, fields, bool(errors))
+
+
+def send_title_card_notification(show: str, episodes: List[str], servers: List[str], reason: str,
+                                 card: Optional[bytes] = None, creator: str = "") -> None:
+    """Title cards sent on their own (a new episode, or Sonarr replaced an
+    episode's file), v1.9.68: "Title card for Dig (2026) S01E09 sent", with
+    the card as a small picture. "MediUX following" toggles. Never raises."""
+    try:
+        send_discord = _should_notify("mediux_follow")
+        send_apprise = _should_notify_apprise("mediux_follow")
+        if not episodes or (not send_discord and not send_apprise):
+            return
+        shown = ", ".join(episodes[:6]) + (f" and {len(episodes) - 6} more" if len(episodes) > 6 else "")
+        many = len(episodes) != 1
+        title = f"Title card{'s' if many else ''} for {show} {shown} sent"
+        why = {"again": f"Sonarr replaced the file{'s' if many else ''}, so the card{'s were' if many else ' was'} sent again.",
+               "new_episode": f"New episode{'s' if many else ''} on your server."}.get(reason, "")
+        fields = []
+        if creator:
+            fields.append(("Creator", creator))
+        if servers:
+            fields.append(("Sent to", " + ".join(_server_names(servers))))
+        embed = {
+            "author": {"name": "\U0001F517 MediUX Following"},
+            "title": title[:256],
+            "description": why,
+            "color": _OK,
+            "fields": [{"name": n, "value": str(v)[:1024], "inline": True} for n, v in fields],
+            "footer": _footer(),
+            "timestamp": datetime.utcnow().isoformat(),
+        }
+        settings = _get_notification_settings()
+        if send_discord and settings.get("discordWebhookUrl"):
+            try:
+                if not _post_embed(settings["discordWebhookUrl"], embed, card):
+                    logger.warning("[DISCORD] Title card notification failed")
+            except Exception as e:
+                logger.error("[DISCORD] Title card notification error: %s", e)
+        if send_apprise:
+            other: List[str] = []
+            for url in settings.get("appriseUrls", []) or []:
+                if not url.strip():
+                    continue
+                hook = _resolve_discord_webhook_url(url)
+                if hook:
+                    try:
+                        _post_embed(hook, embed, card)
+                    except Exception as e:
+                        logger.error("[APPRISE] Title card Discord embed error: %s", e)
+                else:
+                    other.append(url.strip())
+            if other:
+                import apprise
+                ap = apprise.Apprise()
+                for url in other:
+                    ap.add(url)
+                body = why + "".join(f"\n{n}: {v}" for n, v in fields)
+                if len(ap) > 0:
+                    ap.notify(title=f"{title} - Simposter", body=body)
+    except Exception as e:
+        logger.debug("[NOTIFY] Title card notification failed: %s", e)
+
+
+def _server_names(server_ids: List[str]) -> List[str]:
+    from ..media_server import get_server_label
+    out = []
+    for sid in server_ids:
+        try:
+            out.append(get_server_label(sid))
+        except Exception:
+            out.append(sid)
+    return out
 
 
 def send_mediux_boxset_notification(applied: List[str]) -> None:

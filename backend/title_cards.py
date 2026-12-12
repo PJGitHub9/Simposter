@@ -359,7 +359,8 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     `reason` (v1.9.66): "new_episode" or "again" (Sonarr replaced the file)
     names the episodes in that line."""
     from . import custom_posters, mediux_follow as mf
-    out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": []}
+    out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": [], "pairs": [], "servers": [],
+                           "preview": None, "creator": ""}
     try:
         s = set_entry or mf._find_set("tv", tmdb_id, set_id)
     except Exception as e:
@@ -422,6 +423,8 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             if ok:
                 out["sent"] += 1
                 sent_pairs.append((sn, en))
+                if out["preview"] is None:
+                    out["preview"] = data   # the notification's small picture
                 prev = before.get(follow_index(sn, en))
                 if not prev:
                     kinds["new"] += 1
@@ -437,6 +440,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         done += 1
         if progress:
             progress(done, len(cards))
+    out["pairs"], out["servers"], out["creator"] = sent_pairs, list(per_server), creator
     if out["sent"]:
         _record_stamps([c for c, _k in keys])
     if out["sent"] or log_empty:
@@ -698,7 +702,7 @@ def _resend_reimported(tmdb_ids: Optional[Set[int]], ask_mediux: bool, total: Di
                     logger.info("[TITLE_CARDS] %s: sent %d title card(s) again after Sonarr imported a new file (%s)",
                                 _show_title(tmdb_id), res["sent"],
                                 ", ".join(f"S{a:02d}E{b:02d}" for a, b in sorted(want)))
-                    updated.append(f"{_show_title(tmdb_id)} ({res['sent']} title card{'s' if res['sent'] != 1 else ''} sent again)")
+                    _notify(tmdb_id, res, "again")
         except Exception as e:
             total["errors"].append(f"tmdb {tmdb_id}: {e}")
 
@@ -730,7 +734,7 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         total["missing"] += res["missing"]
         total["errors"].extend(res["errors"][:3])
         if res["sent"]:
-            updated.append(f"{_show_title(p['tmdb_id'])} ({res['sent']} new title card{'s' if res['sent'] != 1 else ''})")
+            _notify(p["tmdb_id"], res, "new_episode")
     _resend_reimported(tmdb_ids, ask_mediux, total, updated)
     # Season posters a followed show set already has, for seasons that just arrived (v1.9.52).
     try:
@@ -750,6 +754,17 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         except Exception as e:
             logger.debug("[TITLE_CARDS] Notification failed: %s", e)
     return total
+
+
+def _notify(tmdb_id: int, res: Dict[str, Any], reason: str) -> None:
+    """One notification per show with its card as a small picture (v1.9.68):
+    "Title card for Dig (2026) S01E09 sent". Never raises."""
+    try:
+        from .api.notifications import send_title_card_notification
+        send_title_card_notification(_show_title(tmdb_id), [f"S{a:02d}E{b:02d}" for a, b in sorted(res.get("pairs") or [])],
+                                     res.get("servers") or [], reason, res.get("preview"), res.get("creator") or "")
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Notification failed: %s", e)
 
 
 def _show_title(tmdb_id: int) -> str:

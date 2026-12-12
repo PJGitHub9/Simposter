@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.68 (2026-12-12)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.68).
+
+### Changes
+- **Smaller posters in notifications**: a one-title Discord notification (and a Discord URL in Apprise) shows the poster as a small picture beside the text instead of a large image under it.
+- **Title card notifications**: a title card sent for a new episode, or sent again after Sonarr replaced an episode's file, gets its own notification, for example **Title card for Dig (2026) S01E09 sent**, with the reason, the creator, the servers and the card as a small picture. These used to be a line in the MediUX Following summary. They use the MediUX following toggles in Settings, Notifications.
+
 ## v1.9.67 (2026-12-12)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.67).

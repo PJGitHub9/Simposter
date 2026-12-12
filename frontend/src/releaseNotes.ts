@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.68',
+    date: '2026-12-12',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Discord notifications show the poster as a small picture beside the text.',
+          'Title cards for new or replaced episodes get their own notification, like "Title card for Dig (2026) S01E09 sent", with a small card preview.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.67',
     date: '2026-12-12',
     sections: [
