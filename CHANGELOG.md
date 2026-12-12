@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.67 (2026-12-12)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.67).
+
+### Changes
+- **Clearer MediUX names**: the poster plans are now **MediUX (auto pick)** and **MediUX (auto pick) + overlays** (Simposter picks your best-ranked creator's set), and the grid filter for sets you chose yourself in the title window is **MediUX set you picked** (was "MediUX set you follow"). Names only; nothing works differently.
+- The Rules hint now lists every place "+ overlays" takes its preset from, including the poster setup guide's overlay preset.
+
 ## v1.9.66 (2026-12-11)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.66).

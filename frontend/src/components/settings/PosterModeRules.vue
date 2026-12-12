@@ -84,8 +84,8 @@ function inactiveNote(rule: PosterModeRule): string {
         @change="emit('update:defaultMode', (($event.target as HTMLSelectElement).value || null) as PosterModeRule['mode'] | null)"
       >
         <option value="">Simposter design</option>
-        <option value="mediux">MediUX</option>
-        <option value="mediux_overlay">MediUX + overlays</option>
+        <option value="mediux">MediUX (auto pick)</option>
+        <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
         <option value="leave_alone">Keep server poster</option>
         <option value="overlay_only">Server poster + overlays</option>
       </select>
@@ -101,7 +101,7 @@ function inactiveNote(rule: PosterModeRule): string {
     <span class="rules-help">
       A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
       "Keep server poster" wins over the others; a plan set by hand in the editor or Batch Edit wins over every rule.
-      "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the preset last used on it, else this group's auto-generate preset.
+      "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this group's auto-generate preset, else the preset last used on it.
     </span>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <select
@@ -125,8 +125,8 @@ function inactiveNote(rule: PosterModeRule): string {
         class="rule-select"
         @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
       >
-        <option value="mediux">MediUX</option>
-        <option value="mediux_overlay">MediUX + overlays</option>
+        <option value="mediux">MediUX (auto pick)</option>
+        <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
         <option value="leave_alone">Keep server poster</option>
         <option value="overlay_only">Server poster + overlays</option>
       </select>

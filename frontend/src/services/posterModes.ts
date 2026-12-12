@@ -13,8 +13,8 @@ export const MODE_LABELS: Record<PosterMode, string> = {
   full: 'Simposter design',
   overlay_only: 'Server poster + overlays',
   leave_alone: 'Keep server poster',
-  mediux: 'MediUX',
-  mediux_overlay: 'MediUX + overlays',
+  mediux: 'MediUX (auto pick)',
+  mediux_overlay: 'MediUX (auto pick) + overlays',
 }
 
 /** What each mode does, for tooltips on the mode pickers. */
@@ -154,7 +154,7 @@ export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost' | 'following
   { value: 'mediux', label: MODE_LABELS.mediux },
   { value: 'mediux_overlay', label: MODE_LABELS.mediux_overlay },
   { value: 'leave_alone', label: MODE_LABELS.leave_alone },
-  { value: 'following', label: 'MediUX set you follow' },
+  { value: 'following', label: 'MediUX set you picked' },
   { value: 'overlay_only', label: MODE_LABELS.overlay_only },
   { value: 'lost', label: 'Lost its rule' },
 ]
