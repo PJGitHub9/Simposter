@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.75 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.75).
+
+### Fixed
+- Custom text on thumb art (and anywhere its box was wider than the picture) ran off both sides, for example "LAW & ORDER: SPECIAL VICTIMS UNIT". Text now wraps inside the picture, and text placed near the bottom that wraps onto more lines is kept above the bottom edge. Text that already fit is drawn exactly as before.
+
 ## v1.9.74 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.74).

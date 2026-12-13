@@ -951,6 +951,15 @@ def _render_text_overlay(
         box_cx = W / 2
         box_cy = H * position_y
 
+    # Keep the wrap width inside the canvas. A box that already fits is untouched
+    # (same pixels as before). One that runs past an edge -- e.g. text using the
+    # logo's box on the Thumb canvas, where the Thumb Art editor's Logo Size (150%
+    # by default) made a 1523 px box 2284 px wide on a 2000 px canvas -- wrapped
+    # its lines to that width, so they ran off both sides.
+    room = 2 * min(box_cx, W - box_cx)
+    if max_text_width > room:
+        max_text_width = max(50, int(room - 2 * max(20, W * 0.03)))
+
     def layout_at_size(size: int):
         """Load the font at `size`, wrap `text` to max_text_width, and measure the
         resulting block. Returns (font, wrapped_lines, line_widths, line_heights,
@@ -1087,6 +1096,14 @@ def _render_text_overlay(
     # Calculate Y position — centered on the block's anchor (which is the box center
     # unless bbox mode + a non-center vertical align shifted it, see above).
     y_pos = int(anchor_cy - total_height / 2)
+    # Keep the block on the canvas: text placed low (e.g. a box near the bottom)
+    # that wraps to more lines grew past the bottom edge and was cut off. Text
+    # that already fits is untouched.
+    _edge = int(max(20, H * 0.03))
+    if y_pos + total_height > H - _edge:
+        y_pos = int(H - _edge - total_height)
+    if y_pos < _edge and total_height <= H - 2 * _edge:
+        y_pos = _edge
 
     # Create layer for text with extra space for shadow/stroke
     padding = max(shadow_blur + abs(shadow_offset_x) + abs(shadow_offset_y), stroke_width) + 50

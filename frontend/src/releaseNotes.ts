@@ -10,6 +10,16 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.75',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ['Custom text on thumb art wraps inside the picture instead of running off the sides.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.74',
     date: '2026-12-13',
     sections: [
