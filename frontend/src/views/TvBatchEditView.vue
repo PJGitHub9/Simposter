@@ -193,6 +193,9 @@ const selectedPreset = ref('')
 const sendToPlex = ref(true)
 const saveLocally = ref(false)
 const sendLogos = ref(false)
+// v1.9.71: also send a backdrop / Thumb Art for each title (backend/batch_art.py).
+const sendBackdrops = ref(false)
+const sendThumbArt = ref(false)
 // Multi-server send targets (Quirk #95's follow-up, Batch Edit punch-list item 1) --
 // covers both series and season posters (Quirk #100 added real season-level
 // Jellyfin/Emby resolution; sync_render_to_linked_servers() resolves each
@@ -754,7 +757,7 @@ const toggleLabelToRemove = (label: string) => {
 
 const processBatch = async () => {
   if (selectedShows.value.size === 0 || !selectedTemplate.value) {
-    showError('Please select movies and a template')
+    showError('Please select shows and a template')
     return
   }
 
@@ -802,6 +805,8 @@ const processBatch = async () => {
       targets: Array.from(selectedTargets.value),
       source_server_id: currentServer.value || undefined,
       include_leave_alone: includeLeaveAlone.value,
+      send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
+      send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
       include_series: includeSeries.value,
       include_seasons: includeSeasons.value,
       // Include fallback settings so batch endpoint can handle template fallbacks
@@ -1581,6 +1586,16 @@ onMounted(async () => {
             <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
             Send logos
           </label>
+          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }"
+            title="The first textless backdrop from your image sources, sent to the same servers">
+            <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
+            Send backdrops
+          </label>
+          <label class="checkbox-label" :class="{ 'disabled-label': selectedTargets.size === 0 }"
+            title="This template on a 16:9 canvas over the backdrop with the logo. Jellyfin and Emby only">
+            <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
+            Send thumb art
+          </label>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />
             Save locally
@@ -1710,10 +1725,10 @@ onMounted(async () => {
             </select>
           </div>
         </div>
-        <input aria-label="Filter movies"
+        <input aria-label="Filter shows"
           v-model="searchQuery"
           type="text"
-          placeholder="Filter movies..."
+          placeholder="Filter shows..."
           class="filter-input"
         />
       </div>
@@ -1742,7 +1757,7 @@ onMounted(async () => {
     <div class="content-area">
       <!-- Movie Grid Container -->
       <div class="grid-container">
-        <div v-if="loading" class="loading">Loading movies...</div>
+        <div v-if="loading" class="loading">Loading shows...</div>
         <div v-else-if="error" class="error">{{ error }}</div>
         <div v-else class="movie-grid">
           <div

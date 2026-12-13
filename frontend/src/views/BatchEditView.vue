@@ -196,6 +196,9 @@ const selectedPreset = ref('')
 const sendToPlex = ref(true)
 const saveLocally = ref(false)
 const sendLogos = ref(false)
+// v1.9.71: also send a backdrop / Thumb Art for each title (backend/batch_art.py).
+const sendBackdrops = ref(false)
+const sendThumbArt = ref(false)
 // Multi-server send targets (Quirk #95's follow-up, Batch Edit punch-list item 1) --
 // only meaningful once the current library is actually linked to a Jellyfin/Emby
 // server via a Library Group, purely additive to sendToPlex (see
@@ -782,7 +785,9 @@ const processBatch = async () => {
       library_id: currentLibrary.value || undefined,
       targets: Array.from(selectedTargets.value),
       source_server_id: currentServer.value || undefined,
-      include_leave_alone: includeLeaveAlone.value
+      include_leave_alone: includeLeaveAlone.value,
+      send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
+      send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
     }
 
     // Use the global batch progress overlay (polls real backend status, persists across pages)
@@ -1137,6 +1142,16 @@ onMounted(async () => {
           <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }">
             <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
             Send logos
+          </label>
+          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }"
+            title="The first textless backdrop from your image sources, sent to the same servers">
+            <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
+            Send backdrops
+          </label>
+          <label class="checkbox-label" :class="{ 'disabled-label': selectedTargets.size === 0 }"
+            title="This template on a 16:9 canvas over the backdrop with the logo. Jellyfin and Emby only">
+            <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
+            Send thumb art
           </label>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />

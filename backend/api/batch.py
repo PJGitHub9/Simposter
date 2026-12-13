@@ -2473,6 +2473,20 @@ def _save_overlay_only_local(req, image_bytes: bytes, rating_key: str, library_i
 
 
 def _batch_poster_mode_item(idx, rating_key, req, is_tv_batch, fn, *args):
+    """The poster (below), then the backdrop and Thumb Art when ticked (v1.9.71)."""
+    result = _batch_poster_mode_item_poster(idx, rating_key, req, is_tv_batch, fn, *args)
+    try:
+        from .. import batch_art
+        if batch_art.wanted(req) and isinstance(result, dict) and result.get("status") in (
+                "ok", "skipped_overlay_only") and not _is_batch_cancel_requested():
+            base_options = args[3] if len(args) > 3 and isinstance(args[3], dict) else {}
+            result["extras"] = batch_art.send_extras(rating_key, req, is_tv_batch, base_options)
+    except Exception as e:
+        logger.warning("[BATCH] Backdrop/thumb art step failed for %s: %s", rating_key, e)
+    return result
+
+
+def _batch_poster_mode_item_poster(idx, rating_key, req, is_tv_batch, fn, *args):
     """Run one Batch Edit item through the poster mode gate: Leave alone titles
     are skipped (unless req.include_leave_alone), Overlay only titles get the
     preset's overlays on their clean copy (to the servers the batch sends to),

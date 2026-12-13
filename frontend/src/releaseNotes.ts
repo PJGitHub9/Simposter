@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.71',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Batch Edit can also send backdrops and thumb art (Jellyfin and Emby) for each title, with the Send backdrops and Send thumb art options.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['TV Batch Edit no longer says "movies" in a few places.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.70',
     date: '2026-12-13',
     sections: [

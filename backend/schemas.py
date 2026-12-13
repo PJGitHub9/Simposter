@@ -621,6 +621,8 @@ class MovieBatchRequest(BaseModel):
     # RETRY_REASON_MANUAL_TEXTLESS retry item (database.py), since the ordinary needs_retry check
     # doesn't catch a missing textless poster when fallbackPosterAction is "continue" (the default).
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    send_backdrops: bool = False  # v1.9.71: also send a backdrop (backend/batch_art.py)
+    send_thumb_art: bool = False  # v1.9.71: also send Thumb Art (Jellyfin/Emby)
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # Non-Plex server_ids to ALSO sync the rendered poster/logo to, in
     # addition to whatever send_to_plex already does (or doesn't) -- purely additive, does not
@@ -666,6 +668,8 @@ class TVShowBatchRequest(BaseModel):
     mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    send_backdrops: bool = False  # v1.9.71: see MovieBatchRequest
+    send_thumb_art: bool = False
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # See MovieBatchRequest.targets -- covers both series- and season-level
     # posters/logos (JellyfinClient gained real season-level item resolution in Quirk #100; the

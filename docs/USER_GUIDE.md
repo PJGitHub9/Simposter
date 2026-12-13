@@ -134,6 +134,8 @@ Titles set to **Leave alone** or **MediUX first** are skipped unless you tick "I
 
 TV Batch Edit also has an **Include seasons** option.
 
+**Send backdrops** sends each title's first backdrop without text to the same servers as its poster. **Send thumb art** renders your template on a 16:9 thumb over that backdrop, with the logo and no overlays, and sends it to the Jellyfin and Emby servers you ticked (Plex has no thumb art). Both go after each title's poster.
+
 ---
 
 ## Collections

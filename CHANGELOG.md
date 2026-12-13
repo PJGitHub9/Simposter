@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.71 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.71).
+
+### New
+- **Batch Edit can send backdrops and thumb art** (Create posters): tick **Send backdrops** to send each title's first backdrop without text to the same servers as its poster, and **Send thumb art** to render your template on a 16:9 thumb over that backdrop (no overlays) and send it to the Jellyfin and Emby servers you ticked. Both go after the title's poster.
+
+### Fixed
+- TV Batch Edit said "movies" in the filter box, loading text and the "select ... and a template" message.
+
 ## v1.9.70 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.70).
