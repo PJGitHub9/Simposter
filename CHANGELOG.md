@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.73 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.73).
+
+### Fixed
+- Thumb Art and Square Art editor previews drew a tall logo too big (it could run off the bottom), so what you sent from the editor didn't match the template's real layout or Batch Edit's thumb art. The preview now sizes the logo (and text box) for the shorter canvas, as the full render does. Posters are unchanged.
+
 ## v1.9.72 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.72).

@@ -478,7 +478,11 @@ def render_with_overlay_cache(
 
                 if template_id == "uniformlogo":
                     max_w = render_options.get("uniform_logo_max_w", 600)
-                    max_h = render_options.get("uniform_logo_max_h", 240)
+                    # Height-anchored limits follow the canvas, as the full render does
+                    # (uniformlogo.py -> scale_options_for_canvas): without this a thumb
+                    # or square preview drew a tall logo larger than the real render.
+                    from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
+                    max_h = _scale_for_canvas(render_options).get("uniform_logo_max_h", 240)
                     offset_x_pct = render_options.get("uniform_logo_offset_x", 0.5)
                     offset_y_pct = render_options.get("uniform_logo_offset_y", 0.78)
 
@@ -545,7 +549,8 @@ def render_with_overlay_cache(
             if text_overlay_enabled:
                 custom_text = str(render_options.get("custom_text", ""))
                 if custom_text:
-                    canvas = _render_text_overlay(canvas, custom_text, render_options)
+                    from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
+                    canvas = _render_text_overlay(canvas, custom_text, _scale_for_canvas(render_options))
 
             # Border
             if render_options.get("border_enabled", False):
