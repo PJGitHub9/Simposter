@@ -127,12 +127,12 @@ def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str]
         from .rendering import render_poster_image
         opts = dict(base_options or {})
         opts["canvas_mode"] = "thumb"
-        # The Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%,
-        # vertical shift 0), so a batch thumb matches one made there by default.
+        # The Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%;
+        # backdrop position starts at the preset's poster_shift_y, kept as is),
+        # so a batch thumb matches one made there by default.
         for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
             if opts.get(k) is not None:
                 opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
-        opts["poster_shift_y"] = 0
         for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
             opts.pop(k, None)
         img = render_poster_image(req.template_id, backdrop, logo, opts)

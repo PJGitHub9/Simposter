@@ -85,6 +85,23 @@ def _resize_cover(
     return out
 
 
+def place_on_short_canvas(img: Image.Image, target_w: int, target_h: int, zoom: float = 1.0,
+                          shift_y: float = 0.0, shift_x: float = 0.0, thumb: bool = False) -> tuple:
+    """Square/Thumb canvas: (image, paste_y). The shift moves the crop window within
+    the cover-resize's slack (real content revealed, Quirk #43/#44). On the Thumb
+    canvas a 16:9 backdrop has no vertical slack, so the shift did nothing there;
+    with no slack the shift is a pixel offset instead, as on the poster canvas
+    (Quirk #53). Square (2:3 poster, lots of slack) is unchanged."""
+    out = _resize_cover(img, target_w, target_h, zoom=zoom, shift_y=shift_y, shift_x=shift_x)
+    if thumb and shift_y:
+        w, h = img.size
+        if w and h:
+            new_h = int(h * max(target_w / w, target_h / h) * max(zoom, 0.01))
+            if new_h - target_h < 2:
+                return out, int(shift_y * target_h)
+    return out, 0
+
+
 def _add_vignette(img: Image.Image, strength: float) -> Image.Image:
     """Radial vignette; strength 0..1."""
     if strength <= 0:
@@ -1229,8 +1246,9 @@ def build_base_poster(
         # slack, revealing more real source content -- there's genuinely more
         # slack to work with on a square canvas (a 2:3 poster covering a 1:1
         # canvas), and no black-border look is wanted here (Quirk #43/#44).
-        poster = _resize_cover(background, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y, shift_x=poster_shift_x)
-        base.paste(poster, (0, 0))
+        poster, paste_y = place_on_short_canvas(background, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
+                                                shift_x=poster_shift_x, thumb=options.get("canvas_mode") == "thumb")
+        base.paste(poster, (0, paste_y))
     else:
         # Default 2:3 canvas: shift is a raw pixel paste-offset onto the black
         # base canvas, not a crop-window move -- at larger values this can move

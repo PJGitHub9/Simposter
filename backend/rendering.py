@@ -433,8 +433,10 @@ def render_with_overlay_cache(
             # intentionally letting the black base canvas show through as a
             # border at larger shift values (Quirk #53).
             if render_options.get("canvas_mode") in ("square", "thumb"):
-                base = _resize_cover(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y, shift_x=poster_shift_x)
-                canvas.paste(base, (0, 0))
+                from .templates.universal import place_on_short_canvas
+                base, paste_y = place_on_short_canvas(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
+                                                      shift_x=poster_shift_x, thumb=render_options.get("canvas_mode") == "thumb")
+                canvas.paste(base, (0, paste_y))
             else:
                 base = _resize_cover(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_x=poster_shift_x)
                 shift_px = int(poster_shift_y * canvas_h)

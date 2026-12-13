@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.74 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.74).
+
+### Fixed
+- Thumb Art editor: **Backdrop Position** did nothing. A backdrop is already 16:9, so there was no room to move it. It now moves the picture up or down, as in the poster editor (moving it down leaves a dark band at the top). Square Art is unchanged.
+- Batch Edit's thumb art starts at the preset's backdrop position, as the Thumb Art editor does (v1.9.72 set it to 0).
+
 ## v1.9.73 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.73).
