@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.76 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.76).
+
+### New
+- **Thumb art preview in Batch Edit**: with **Send thumb art** ticked, the Preview panel shows the thumb art under the poster, exactly as the batch will send it (same backdrop, logo and preset).
+
+### Fixed
+- Batch Edit's thumb art left custom text such as {title} empty. It now fills in the title and year, as the poster does.
+
 ## v1.9.75 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.75).

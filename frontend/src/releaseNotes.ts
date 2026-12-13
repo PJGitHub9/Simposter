@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.76',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'New',
+        items: ['Batch Edit shows a thumb art preview under the poster preview when Send thumb art is ticked.'],
+      },
+      {
+        title: 'Fixed',
+        items: ["Batch Edit's thumb art now fills in custom text such as {title}."],
+      },
+    ],
+  },
+  {
     version: 'v1.9.75',
     date: '2026-12-13',
     sections: [

@@ -64,7 +64,8 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
     title = ""
     try:
         from . import mediux_follow as mf
-        title = (db.get_title_for_rating_key(rating_key) or ("",))[0] or rating_key
+        title, year = db.get_title_for_rating_key(rating_key)
+        title = title or rating_key
         servers = _servers(req)
         if not servers:
             return {"error": "no server selected to send to"}
@@ -83,9 +84,9 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
         if getattr(req, "send_backdrops", False):
             out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
         if getattr(req, "send_thumb_art", False):
-            logos = [i for i in images.get("logos") or [] if isinstance(i, dict) and i.get("url")]
-            logo = logos[0]["url"] if logos else None  # the Thumb Art editor's default logo
-            out["thumb_art"] = _send_thumb(copies, backdrop, logo, req, base_options or {}, is_tv, title)
+            logo = _first_logo(images)
+            opts = dict(base_options or {}, movie_title=title, movie_year=str(year) if year else "")
+            out["thumb_art"] = _send_thumb(copies, backdrop, logo, req, opts, is_tv, title)
     except Exception as e:
         logger.warning("[BATCH] Backdrop/thumb art for %s failed: %s", title or rating_key, e)
         out["error"] = str(e)
@@ -115,6 +116,47 @@ def _send_backdrop(copies: List[Dict[str, Any]], url: str, is_tv: bool, title: s
     return res
 
 
+def _first_logo(images: Dict[str, Any]) -> Optional[str]:
+    logos = [i for i in images.get("logos") or [] if isinstance(i, dict) and i.get("url")]
+    return logos[0]["url"] if logos else None  # the Thumb Art editor's default logo
+
+
+def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_options: Dict[str, Any]) -> bytes:
+    """The batch's thumb art as JPEG bytes: the template on the 16:9 canvas, no overlays,
+    with the Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%;
+    backdrop position starts at the preset's poster_shift_y, kept as is)."""
+    from .rendering import render_poster_image
+    opts = dict(base_options or {})
+    opts["canvas_mode"] = "thumb"
+    for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
+        if opts.get(k) is not None:
+            opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
+    for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
+        opts.pop(k, None)
+    img = render_poster_image(template_id, backdrop, logo, opts)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=92)
+    return buf.getvalue()
+
+
+def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], is_tv: bool,
+                  options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Batch Edit's thumb art preview: exactly what send_extras would render for this
+    title (same backdrop, logo, options). {image_base64} or {error}."""
+    from .tmdb_render import load_preset_context
+    title, year = db.get_title_for_rating_key(rating_key)
+    tmdb_id, _tvdb = db.get_ids_for_rating_key(rating_key)
+    if not tmdb_id:
+        return {"error": "No TMDb id, so no backdrop to pick"}
+    images = _images(tmdb_id, is_tv)
+    backdrop = _pick(images.get("backdrops") or [])
+    if not backdrop:
+        return {"error": "No backdrop found for this title"}
+    base = dict(load_preset_context(template_id, preset_id, options or {}, log_label="[BATCH_THUMB]").options)
+    base.update(movie_title=title or "", movie_year=str(year) if year else "")
+    return {"image_base64": base64.b64encode(render_thumb(template_id, backdrop, _first_logo(images), base)).decode()}
+
+
 def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str], req, base_options: Dict[str, Any],
                 is_tv: bool, title: str) -> Dict[str, Any]:
     from .api.media_server_send import MediaServerSendRequest, api_send_thumb_art
@@ -124,21 +166,7 @@ def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str]
         res["errors"].append("Thumb art goes to Jellyfin and Emby; none of the servers sent to has this title")
         return res
     try:
-        from .rendering import render_poster_image
-        opts = dict(base_options or {})
-        opts["canvas_mode"] = "thumb"
-        # The Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%;
-        # backdrop position starts at the preset's poster_shift_y, kept as is),
-        # so a batch thumb matches one made there by default.
-        for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
-            if opts.get(k) is not None:
-                opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
-        for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
-            opts.pop(k, None)
-        img = render_poster_image(req.template_id, backdrop, logo, opts)
-        buf = io.BytesIO()
-        img.convert("RGB").save(buf, "JPEG", quality=92)
-        data_url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        data_url = "data:image/jpeg;base64," + base64.b64encode(render_thumb(req.template_id, backdrop, logo, base_options)).decode()
     except Exception as e:
         res["errors"].append(f"render failed: {e}")
         logger.warning("[BATCH] %s: thumb art render failed: %s", title, e)

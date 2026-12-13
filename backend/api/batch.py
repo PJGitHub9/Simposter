@@ -26,6 +26,7 @@ from .. import mediux_ranking, retry_queue, batch_runs
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
 from typing import Optional, List, Dict, Any, Union
+from pydantic import BaseModel
 
 router = APIRouter()
 
@@ -135,6 +136,28 @@ def _report_logo(report: List[Dict], server_id: str, res: tuple) -> None:
             e["logo"] = {"outcome": res[0], "reason": res[1]}
             return
     report.append(batch_runs.server_entry(server_id, None, res))
+
+
+class BatchThumbPreviewRequest(BaseModel):
+    rating_key: str
+    template_id: str
+    preset_id: Optional[str] = None
+    is_tv: bool = False
+    options: dict = {}
+
+
+@router.post("/batch-thumb-preview")
+def api_batch_thumb_preview(req: BatchThumbPreviewRequest):
+    """Batch Edit's thumb art preview (v1.9.76): what Send thumb art would render for one title."""
+    from .. import batch_art
+    try:
+        out = batch_art.preview_thumb(req.rating_key, req.template_id, req.preset_id, req.is_tv, req.options)
+    except Exception as e:
+        logger.warning("[BATCH] Thumb art preview for %s failed: %s", req.rating_key, e)
+        raise HTTPException(status_code=500, detail="Thumb art preview failed")
+    if out.get("error"):
+        raise HTTPException(status_code=404, detail=out["error"])
+    return out
 
 
 @router.get("/batch-runs")

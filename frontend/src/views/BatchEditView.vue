@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
+import { useBatchThumbPreview } from '@/composables/useBatchThumbPreview'
 import { compareTitles } from '@/services/sortTitle'
 import { useNotification } from '@/composables/useNotification'
 import { useMovies } from '../composables/useMovies'
@@ -893,6 +894,18 @@ watch(selectedMoviesList, (list) => {
 
 // Preview rendering
 const previewImage = ref<string | null>(null)
+// Thumb art preview under the poster while "Send thumb art" is ticked (v1.9.76)
+const thumbPreview = useBatchThumbPreview({
+  apiBase,
+  enabled: computed(() => sendThumbArt.value && selectedTargets.value.size > 0),
+  ratingKey: computed(() => currentPreviewMovie.value?.key),
+  templateId: selectedTemplate,
+  presetId: selectedPreset,
+  isTv: false,
+})
+const thumbPreviewImage = thumbPreview.image
+const thumbPreviewLoading = thumbPreview.loading
+const thumbPreviewError = thumbPreview.error
 const previewLoading = ref(false)
 const previewCache = ref<Record<string, string>>({})
 let previewAbortController: AbortController | null = null
@@ -1397,6 +1410,16 @@ onMounted(async () => {
           />
         </div>
 
+        <!-- Thumb art preview (Send thumb art ticked) -->
+        <div v-if="sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
+          <p class="preview-thumb-label">Thumb art</p>
+          <div class="preview-thumb">
+            <div v-if="thumbPreviewLoading" class="preview-loading">Rendering...</div>
+            <img v-else-if="thumbPreviewImage" :src="thumbPreviewImage" :alt="`${currentPreviewMovie.title} thumb art`" />
+            <div v-else-if="thumbPreviewError" class="preview-loading">{{ thumbPreviewError }}</div>
+          </div>
+        </div>
+
         <!-- Hints -->
         <div v-if="!selectedTemplate || !selectedPreset" class="preview-hints">
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
@@ -1861,6 +1884,30 @@ onMounted(async () => {
   color: var(--text-secondary, #aaa);
   font-size: var(--fs-body);
   white-space: nowrap;
+}
+
+.preview-thumb-block {
+  margin-top: 0.75rem;
+}
+
+.preview-thumb-label {
+  margin: 0 0 0.35rem;
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--text-secondary, #9aa4b2);
+}
+
+.preview-thumb {
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: var(--surface-alt, #242933);
+  border-radius: 6px;
+  position: relative;
+}
+
+.preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .preview-poster {

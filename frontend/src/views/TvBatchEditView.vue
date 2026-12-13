@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
+import { useBatchThumbPreview } from '@/composables/useBatchThumbPreview'
 import { compareTitles } from '@/services/sortTitle'
 import { useNotification } from '@/composables/useNotification'
 import { useTvShows } from '../composables/useTvShows'
@@ -1052,6 +1053,18 @@ watch(includeSeries, async () => {
 
 // Preview rendering
 const previewImage = ref<string | null>(null)
+// Thumb art preview under the poster while "Send thumb art" is ticked (v1.9.76)
+const thumbPreview = useBatchThumbPreview({
+  apiBase,
+  enabled: computed(() => sendThumbArt.value && selectedTargets.value.size > 0),
+  ratingKey: computed(() => currentPreviewMovie.value?.key),
+  templateId: selectedTemplate,
+  presetId: selectedPreset,
+  isTv: true,
+})
+const thumbPreviewImage = thumbPreview.image
+const thumbPreviewLoading = thumbPreview.loading
+const thumbPreviewError = thumbPreview.error
 const previewLoading = ref(false)
 const previewCache = ref<Record<string, string>>({})
 let preloadTimeout: ReturnType<typeof setTimeout> | null = null
@@ -1844,6 +1857,16 @@ onMounted(async () => {
           <div v-else class="preview-loading">Waiting for preview...</div>
         </div>
 
+        <!-- Thumb art preview (Send thumb art ticked) -->
+        <div v-if="sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
+          <p class="preview-thumb-label">Thumb art</p>
+          <div class="preview-thumb">
+            <div v-if="thumbPreviewLoading" class="preview-loading">Rendering...</div>
+            <img v-else-if="thumbPreviewImage" :src="thumbPreviewImage" :alt="`${currentPreviewMovie.title} thumb art`" />
+            <div v-else-if="thumbPreviewError" class="preview-loading">{{ thumbPreviewError }}</div>
+          </div>
+        </div>
+
         <!-- Season Navigation - Below Poster -->
         <div v-if="includeSeasons && currentSeasons.length > 0" class="season-nav-inline">
           <button
@@ -2329,6 +2352,30 @@ onMounted(async () => {
   color: var(--text-secondary, #aaa);
   font-size: var(--fs-body);
   white-space: nowrap;
+}
+
+.preview-thumb-block {
+  margin-top: 0.75rem;
+}
+
+.preview-thumb-label {
+  margin: 0 0 0.35rem;
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--text-secondary, #9aa4b2);
+}
+
+.preview-thumb {
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: var(--surface-alt, #242933);
+  border-radius: 6px;
+  position: relative;
+}
+
+.preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .preview-poster {
