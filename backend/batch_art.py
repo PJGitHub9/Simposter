@@ -23,6 +23,7 @@ from . import database as db
 logger = logging.getLogger("simposter")
 
 THUMB_TYPES = ("jellyfin", "emby")
+THUMB_LOGO_SCALE = 1.5  # keep in step with ThumbArtModal logoScale default (150)
 
 
 def wanted(req) -> bool:
@@ -82,7 +83,8 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
         if getattr(req, "send_backdrops", False):
             out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
         if getattr(req, "send_thumb_art", False):
-            logo = _pick(images.get("logos") or [])
+            logos = [i for i in images.get("logos") or [] if isinstance(i, dict) and i.get("url")]
+            logo = logos[0]["url"] if logos else None  # the Thumb Art editor's default logo
             out["thumb_art"] = _send_thumb(copies, backdrop, logo, req, base_options or {}, is_tv, title)
     except Exception as e:
         logger.warning("[BATCH] Backdrop/thumb art for %s failed: %s", title or rating_key, e)
@@ -125,6 +127,12 @@ def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str]
         from .rendering import render_poster_image
         opts = dict(base_options or {})
         opts["canvas_mode"] = "thumb"
+        # The Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%,
+        # vertical shift 0), so a batch thumb matches one made there by default.
+        for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
+            if opts.get(k) is not None:
+                opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
+        opts["poster_shift_y"] = 0
         for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
             opts.pop(k, None)
         img = render_poster_image(req.template_id, backdrop, logo, opts)

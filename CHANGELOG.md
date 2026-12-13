@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.72 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.72).
+
+### Fixed
+- Batch Edit's thumb art now matches the Thumb Art editor: same logo, logo size (150%) and picture position. Before, the logo was smaller and the picture sat a little higher.
+
 ## v1.9.71 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.71).

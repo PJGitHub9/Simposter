@@ -134,7 +134,7 @@ watch(selectedTemplate, () => {
 // preset's logo box is tuned for a tall poster; on the short landscape canvas its
 // height-limited logo comes out small, so the size can be raised here.
 const posterShiftY = ref(0)
-const logoScale = ref(150)
+const logoScale = ref(150)  // backend/batch_art.py THUMB_LOGO_SCALE uses the same default
 watch(selectedPreset, () => {
   const preset = availablePresets.value.find((p) => p.id === selectedPreset.value)
   posterShiftY.value = Math.round((Number(preset?.options?.poster_shift_y) || 0) * 100)
