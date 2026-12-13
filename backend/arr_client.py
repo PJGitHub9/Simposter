@@ -3,7 +3,9 @@
 Two requests per instance: /api/v3/tag (id -> label) and /api/v3/movie
 (Radarr, keyed by TMDb id) or /api/v3/series (Sonarr, keyed by TVDB id and,
 when Sonarr has one, TMDb id). The v3 API is served by Radarr, Sonarr v4 and
-Sonarr v5. Nothing is ever written to Radarr or Sonarr.
+Sonarr v5. Writes: the Simposter webhook (when asked), and, for an instance
+with "Tag titles Simposter manages" ticked, Simposter's own tags
+(backend/arr_tags.py). Nothing else is ever written to Radarr or Sonarr.
 
 A successful fetch replaces the instance's rows in arr_tags; a failed one
 leaves them and records the error, and callers must then treat the tags as
@@ -71,14 +73,15 @@ def _get(url: str, api_key: str, path: str, timeout: int) -> Any:
 
 def _send(method: str, url: str, api_key: str, path: str, json_body: Any = None, timeout: int = 30):
     """Like _get(), but returns (status_code, parsed JSON or None) so a 400
-    validation answer can be read. Only used to create the Simposter webhook."""
+    validation answer can be read. Used to create the Simposter webhook, and
+    (v1.9.70) to create Simposter's tags and add/remove them (POST/PUT)."""
     base = str(url or "").strip().rstrip("/")
     if not base.lower().startswith(("http://", "https://")):
         raise ArrError("The address must start with http:// or https://")
     try:
-        r = requests.post(f"{base}{path}", json=json_body,
-                          headers={"X-Api-Key": str(api_key or ""), "User-Agent": api_user_agent()},
-                          timeout=timeout, allow_redirects=False) if method == "POST" else None
+        r = requests.request(method, f"{base}{path}", json=json_body,
+                             headers={"X-Api-Key": str(api_key or ""), "User-Agent": api_user_agent()},
+                             timeout=timeout, allow_redirects=False) if method in ("POST", "PUT") else None
     except requests.RequestException as e:
         raise ArrError(redact_secrets(f"Couldn't reach {base}: {e}"))
     if r is None:
@@ -339,7 +342,8 @@ def tags_of(instance_id: Optional[str], key: Key) -> Optional[List[str]]:
 
 
 def known_tags(instance_id: Optional[str]) -> List[str]:
-    seen = {t for tags in tags_for(instance_id).values() for t in tags if t}
+    from .arr_tags import is_ours  # Simposter's own tags make no sense as rules
+    seen = {t for tags in tags_for(instance_id).values() for t in tags if t and not is_ours(t)}
     return sorted(seen, key=str.lower)
 
 

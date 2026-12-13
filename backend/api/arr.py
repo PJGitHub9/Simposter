@@ -85,3 +85,22 @@ def api_arr_tags(instance_id: str):
     synced = arr_client.refresh(instance_id, 300)
     return {"tags": arr_client.known_tags(instance_id), "synced": synced,
             "error": "" if synced else arr_client.last_error(instance_id)}
+
+
+@router.post("/arr/{instance_id}/tags/sync")
+def api_arr_tags_sync(instance_id: str, remove: bool = False):
+    """Add Simposter's tags to the titles it manages (and take them off the
+    rest), or with remove=true take all of Simposter's tags off (v1.9.70)."""
+    from .. import arr_tags
+    if not arr_client.get_instance(instance_id):
+        raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
+    res = arr_tags.sync(instance_id, remove_all=remove)
+    if res["status"] != "ok":
+        raise HTTPException(status_code=502, detail=res["error"] or "Tag sync failed (see the log)")
+    return res
+
+
+@router.get("/arr/{instance_id}/tags/status")
+def api_arr_tags_status(instance_id: str):
+    from .. import arr_tags
+    return {"last": arr_tags.last_result(instance_id)}

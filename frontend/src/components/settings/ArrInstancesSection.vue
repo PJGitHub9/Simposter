@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Radarr or Sonarr connections (Settings → Media Servers). Simposter only
-// reads tags from them, for poster mode rules on a library group. Bound
+// Radarr or Sonarr connections (Settings → Media Servers). Simposter reads
+// tags from them, for poster mode rules on a library group, and (when ticked,
+// v1.9.70) adds its own tags to the titles it manages. Bound
 // straight to the settings store like the media server list; the page-wide
 // Save sends it.
 import { computed, reactive, ref } from 'vue'
@@ -28,6 +29,39 @@ const addOpen = ref(false)
 const draft = reactive({ name: '', url: '', apiKey: '' })
 const draftTesting = ref(false)
 const draftResult = ref<TestResult | null>(null)
+
+// Simposter's own tags (v1.9.70).
+const OUR_TAGS: Record<'radarr' | 'sonarr', string[]> = {
+  radarr: ['simposter', 'simposter-overlay'],
+  sonarr: ['simposter-series', 'simposter-season', 'simposter-titlecards', 'simposter-overlays'],
+}
+const tagBusy = reactive<Record<string, boolean>>({})
+const tagResults = reactive<Record<string, TestResult>>({})
+
+function tagSummary(res: { added?: Record<string, number>; removed?: Record<string, number>; titles?: number }): string {
+  const parts = [
+    ...Object.entries(res.added || {}).map(([t, n]) => `added ${t} to ${n}`),
+    ...Object.entries(res.removed || {}).map(([t, n]) => `took ${t} off ${n}`),
+  ]
+  return `${parts.length ? parts.join(', ') : 'Nothing to change'}. ${res.titles ?? 0} title${res.titles === 1 ? '' : 's'} carry Simposter's tags.`
+}
+
+async function syncTags(inst: ArrInstance, remove = false) {
+  if (remove && !confirm(`Take Simposter's tags (${OUR_TAGS[props.type].join(', ')}) off every title in ${inst.name || label.value}? Other tags stay.`)) return
+  tagBusy[inst.id] = true
+  delete tagResults[inst.id]
+  try {
+    const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/tags/sync${remove ? '?remove=true' : ''}`, { method: 'POST' })
+    const data = await res.json().catch(() => ({}))
+    tagResults[inst.id] = res.ok
+      ? { ok: true, message: remove ? `Removed. ${tagSummary(data)}` : tagSummary(data) }
+      : { ok: false, message: data.detail || `Failed (${res.status})` }
+  } catch (e) {
+    tagResults[inst.id] = { ok: false, message: e instanceof Error ? e.message : 'Failed' }
+  } finally {
+    tagBusy[inst.id] = false
+  }
+}
 
 function patch(id: string, change: Partial<ArrInstance>) {
   settings.arrInstances.value = settings.arrInstances.value.map(i => (i.id === id ? { ...i, ...change } : i))
@@ -151,6 +185,24 @@ function linkedGroups(id: string): string {
         </div>
         <p v-if="linkedGroups(inst.id)" class="scan-hint">Linked to: {{ linkedGroups(inst.id) }}</p>
         <p v-else class="scan-hint">Not linked to a library group yet.</p>
+        <label class="enabled-toggle tag-toggle">
+          <input type="checkbox" :checked="!!inst.tagTitles" @change="patch(inst.id, { tagTitles: ($event.target as HTMLInputElement).checked })" />
+          Tag the titles Simposter manages
+        </label>
+        <p class="scan-hint">
+          Adds {{ OUR_TAGS[type].join(', ') }} in {{ inst.name || label }} to the titles of the linked library groups
+          where Simposter manages that piece, and takes them off when it stops. Updated after each library scan.
+          Your other tags are never changed.
+        </p>
+        <div v-if="inst.tagTitles" class="server-card-row">
+          <button class="secondary" :disabled="tagBusy[inst.id] || changed" :title="changed ? 'Save Changes first' : ''" @click="syncTags(inst)">
+            {{ tagBusy[inst.id] ? 'Working…' : 'Sync tags now' }}
+          </button>
+          <button class="secondary" :disabled="tagBusy[inst.id] || changed" :title="changed ? 'Save Changes first' : ''" @click="syncTags(inst, true)">
+            Remove Simposter's tags
+          </button>
+          <span v-if="tagResults[inst.id]" class="test-result-inline" :class="{ ok: tagResults[inst.id]?.ok }">{{ tagResults[inst.id]?.message }}</span>
+        </div>
         <div class="server-card-footer">
           <button class="remove-btn-text" @click="removeInstance(inst.id)">Remove {{ label }}</button>
         </div>
@@ -187,6 +239,9 @@ function linkedGroups(id: string): string {
 </template>
 
 <style scoped>
+.tag-toggle {
+  margin-top: 8px;
+}
 .section {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border);

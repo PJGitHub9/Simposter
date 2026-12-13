@@ -2375,6 +2375,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         mediux_first.after_scan()  # new seasons/episodes of MediUX first titles
         from .. import mediux_boxset
         mediux_boxset.queue_apply_new()  # new titles of followed boxsets
+        from .. import arr_tags
+        arr_tags.sync_after_scan()  # Simposter's tags in Radarr/Sonarr (v1.9.70)
         scan_progress.finish_scan("done")
         return result
     except HTTPException as e:

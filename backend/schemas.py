@@ -392,6 +392,9 @@ class ArrInstance(BaseModel):
     url: str = ""
     apiKey: str = ""
     enabled: bool = True
+    # v1.9.70: add Simposter's own tags (simposter, simposter-overlay, ...) to
+    # the titles it manages. Off unless ticked; the only write besides the webhook.
+    tagTitles: bool = False
 
 
 class LibraryGroup(BaseModel):

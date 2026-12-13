@@ -67,6 +67,7 @@ export type ArrInstance = {
   url: string
   apiKey?: string
   enabled?: boolean
+  tagTitles?: boolean  // v1.9.70: add Simposter's tags to the titles it manages
 }
 
 export type PosterModeRule = {

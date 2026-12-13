@@ -388,6 +388,8 @@ The **MediUX** poster plan, for titles you'd rather take from MediUX than from y
 
 ### Let another app own the poster
 
+**Tags in Radarr and Sonarr**: in Settings → Media Servers, tick **Tag the titles Simposter manages** on a Radarr or Sonarr to have Simposter add its own tags to the titles of the library groups linked to it, so you can filter or exclude them in other tools. Radarr gets **simposter** (Simposter manages the poster: a MediUX plan, a MediUX set you picked, or a Simposter design it has sent) and **simposter-overlay** (Simposter draws overlays on it). Sonarr gets **simposter-series** (show poster), **simposter-season** (a season poster), **simposter-titlecards** (title cards follow a MediUX set) and **simposter-overlays** (overlays on the show or a season). The tags are updated after each library scan and come off when Simposter stops managing that piece. **Sync tags now** runs it straight away and **Remove Simposter's tags** takes them all off. Your other tags are never changed, and Simposter's tags aren't offered for poster plan rules.
+
 If Aura or another tool picks your posters, set those titles' **Poster from** to **Keep server poster**, with **Overlays** on (Simposter just adds your overlays) or off (Simposter doesn't touch them). Set it per title in the editor or Batch Edit, or with rules on the library group: a Plex label or a Radarr/Sonarr tag. See [Posters from another app](OVERLAYS.md#posters-from-another-app).
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.70 (2026-12-13)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.70).
+
+### New
+- **Simposter's tags in Radarr and Sonarr** (off unless ticked): Settings → Media Servers, **Tag the titles Simposter manages** on a Radarr or Sonarr. The titles of the library groups linked to it get **simposter** and **simposter-overlay** (Radarr), or **simposter-series**, **simposter-season**, **simposter-titlecards** and **simposter-overlays** (Sonarr), for each piece Simposter manages: a MediUX plan, a MediUX set you picked, or a Simposter design it has sent; overlays it draws; title cards that follow a set. Tags are updated after each library scan and taken off when Simposter stops managing that piece. **Sync tags now** and **Remove Simposter's tags** buttons. Only these tags are ever added or removed. Simposter's own tags aren't offered for poster plan rules.
+
 ## v1.9.69 (2026-12-12)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.69).

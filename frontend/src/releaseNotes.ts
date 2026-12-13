@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.70',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Optional tags in Radarr and Sonarr for the titles Simposter manages (simposter, simposter-overlay; simposter-series, -season, -titlecards, -overlays). Tick it on the instance in Settings, Media Servers.',
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.9.69',
     date: '2026-12-12',
     sections: [

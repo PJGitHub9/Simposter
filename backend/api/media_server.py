@@ -728,6 +728,8 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             mediux_first.after_scan()
             from .. import mediux_boxset
             mediux_boxset.queue_apply_new()
+            from .. import arr_tags
+            arr_tags.sync_after_scan(media_type)  # Simposter's tags in Radarr/Sonarr (v1.9.70)
             scan_progress.finish_scan("done")
         except Exception as e:
             scan_progress.finish_scan("error", str(e))
