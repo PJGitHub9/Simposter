@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.85',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings → Media Servers is tidier: only the servers you use are shown, each on one line with Edit, and one Add a server row.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.84',
     date: '2026-12-14',
     sections: [

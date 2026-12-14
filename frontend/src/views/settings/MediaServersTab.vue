@@ -19,9 +19,15 @@
          screenshot). A 2-column grid uses that width for a second section
          instead of leaving it empty, without making any individual
          section's own fields stretch uncomfortably wide either. -->
-    <div class="server-groups-grid">
+    <!-- v1.9.85: only the server types in use are shown, each server folds to one
+         line (Edit opens it), and one "Add a server" bar replaces the empty
+         per-type sections and their add buttons. -->
+    <div class="ms-block">
+    <h3 class="ms-block-title">Servers <span class="ms-block-what">Plex, Jellyfin, Emby and Silo</span></h3>
+    <p v-if="!visibleGroups.length" class="empty-state">No media server yet. Add one below.</p>
+    <div v-else class="server-groups-grid">
     <div
-      v-for="group in serverGroups"
+      v-for="group in visibleGroups"
       :key="group.type"
       :class="['section', { 'section-unsaved': group.changed }]"
     >
@@ -35,15 +41,22 @@
       </p>
       <p v-if="group.type === 'emby'" class="scan-hint">Not yet tested on a real Emby server: please report problems.</p>
 
-      <div class="server-list">
+      <div v-if="group.servers.length || (group.type === 'plex' && showPrimaryPlexForm)" class="server-list">
         <!-- The main Plex server ('plex-1'). Same card shape and controls as
              every other server, including Enabled. Labelled "Primary" only when
              a second Plex server exists, since only this one can be sent to. -->
         <div v-if="group.type === 'plex' && showPrimaryPlexForm" class="server-card">
-          <div class="server-card-row">
+          <div class="server-card-summary">
             <span class="server-type-badge plex">PLEX</span>
-            <input v-model="primaryPlexName" placeholder="Name (optional, e.g. Plex)" class="server-name-input" />
+            <span class="server-summary-name">{{ primaryPlexName || 'Plex' }}</span>
+            <span class="server-summary-host">{{ hostOf(localPlexUrl) }}</span>
             <span v-if="hasExtraPlex" class="primary-badge" title="Simposter sends to this Plex server; additional Plex servers can be browsed but not sent to yet">Primary</span>
+            <span v-if="!primaryPlexEnabled" class="server-off-chip">Off</span>
+            <button type="button" class="card-edit-toggle" @click="toggleCard('plex-1', primaryPlexSaved)">{{ cardIsOpen('plex-1', primaryPlexSaved) ? 'Done' : 'Edit' }}</button>
+          </div>
+          <template v-if="cardIsOpen('plex-1', primaryPlexSaved)">
+          <div class="server-card-row">
+            <input v-model="primaryPlexName" placeholder="Name (optional, e.g. Plex)" class="server-name-input" />
             <label class="enabled-toggle">
               <input type="checkbox" v-model="primaryPlexEnabled" /> Enabled
             </label>
@@ -75,16 +88,20 @@
               Remove Server
             </button>
           </div>
+          </template>
         </div>
-
-        <p v-if="group.type === 'plex' && !showPrimaryPlexForm" class="empty-state">
-          No Plex server configured yet — add one below.
-        </p>
 
         <!-- Every other configured server of this type -->
         <div v-for="server in group.servers" :key="server.id" class="server-card">
-          <div class="server-card-row">
+          <div class="server-card-summary">
             <span class="server-type-badge" :class="server.type">{{ typeLabel(server.type) }}</span>
+            <span class="server-summary-name">{{ server.name || typeLabel(server.type) }}</span>
+            <span class="server-summary-host">{{ hostOf(server.url) }}</span>
+            <span v-if="server.enabled === false" class="server-off-chip">Off</span>
+            <button type="button" class="card-edit-toggle" @click="toggleCard(server.id, serverSaved(server))">{{ cardIsOpen(server.id, serverSaved(server)) ? 'Done' : 'Edit' }}</button>
+          </div>
+          <template v-if="cardIsOpen(server.id, serverSaved(server))">
+          <div class="server-card-row">
             <input v-model="server.name" :placeholder="`Name (e.g. ${nameExample(server.type)})`" class="server-name-input" />
             <label class="enabled-toggle">
               <input type="checkbox" v-model="server.enabled" /> Enabled
@@ -137,43 +154,11 @@
               Remove Server
             </button>
           </div>
+          </template>
         </div>
-
-        <p v-if="group.type !== 'plex' && !group.servers.length" class="empty-state">
-          No {{ group.label }} servers configured yet — add one below.
-        </p>
       </div>
 
-      <!-- Collapsed to a single small button by default -- previously the
-           full name/url/credential form sat permanently open under every
-           section regardless of whether the user was actually adding
-           anything right then, which was a real, direct part of "so
-           cluttered" (the user's own words: "dont add all the textboxes,
-           just a plus button that makes those items appear"). -->
-      <!-- Plex's own "add" button branches: with no primary connection yet,
-           it opens THAT card (not a second, send-limited entry -- there's
-           no "another" if there isn't a first one yet). Once the primary
-           is configured/open, it reverts to its original job: adding a
-           genuinely second Plex entry. -->
-      <button
-        v-if="group.type === 'plex' && !showPrimaryPlexForm"
-        type="button"
-        class="secondary-small add-server-toggle"
-        @click="primaryPlexManuallyOpened = true"
-      >
-        + Add Plex Server
-      </button>
-      <p v-else-if="group.type === 'silo' && group.servers.length" class="scan-hint">Only one Silo server can be added.</p>
-      <button
-        v-else-if="!addFormOpen[group.type]"
-        type="button"
-        class="secondary-small add-server-toggle"
-        @click="addFormOpen[group.type] = true"
-      >
-        + {{ group.type === 'plex' ? 'Add Another Plex Server' : `Add ${article(group.label)} ${group.label} Server` }}
-      </button>
-
-      <div v-else class="add-server-form">
+      <div v-if="addFormOpen[group.type]" class="add-server-form">
         <div class="add-server-header">
           <strong class="add-server-title">{{ group.type === 'plex' ? 'Add another Plex server' : `Add ${article(group.label)} ${group.label} server` }}</strong>
           <button type="button" class="icon-btn" title="Cancel" @click="cancelAddServer(group.type)">
@@ -221,20 +206,27 @@
     </div>
 
     </div>
+    <div class="add-bar">
+      <span class="add-bar-label">Add a server</span>
+      <button v-for="t in addChoices" :key="t.type" type="button" class="secondary-small" :disabled="t.open" @click="openAdd(t.type)">+ {{ t.label }}</button>
+      <span v-if="siloTaken" class="scan-hint">Only one Silo server can be added.</span>
+    </div>
+    </div>
 
-    <!-- Radarr / Sonarr: optional. Open by default (v1.9.82): webhooks are added here. -->
-    <details class="fold arr-fold" open>
-      <summary>
-        <span class="fold-name">Radarr &amp; Sonarr</span>
-        <span class="fold-what">Optional: webhooks for new titles, and tags for poster mode rules</span>
-      </summary>
-      <div class="fold-body">
-        <div class="server-groups-grid">
-          <ArrInstancesSection type="radarr" :changed="radarrChanged" />
-          <ArrInstancesSection type="sonarr" :changed="sonarrChanged" />
-        </div>
+    <!-- Radarr / Sonarr: optional (v1.9.82 webhooks, v1.9.70 tags). Same layout as above (v1.9.85). -->
+    <div class="ms-block arr-block">
+      <h3 class="ms-block-title">Radarr &amp; Sonarr <span class="ms-block-what">Optional: webhooks for new titles, and tags for poster plan rules</span></h3>
+      <div v-if="arrVisible.radarr || arrVisible.sonarr" class="server-groups-grid">
+        <ArrInstancesSection v-if="arrVisible.radarr" type="radarr" :changed="radarrChanged" :adding="arrAdding.radarr" @add-closed="arrAdding.radarr = false" />
+        <ArrInstancesSection v-if="arrVisible.sonarr" type="sonarr" :changed="sonarrChanged" :adding="arrAdding.sonarr" @add-closed="arrAdding.sonarr = false" />
       </div>
-    </details>
+      <p v-else class="empty-state">None connected.</p>
+      <div class="add-bar">
+        <span class="add-bar-label">Add</span>
+        <button type="button" class="secondary-small" :disabled="arrAdding.radarr" @click="arrAdding.radarr = true">+ Radarr</button>
+        <button type="button" class="secondary-small" :disabled="arrAdding.sonarr" @click="arrAdding.sonarr = true">+ Sonarr</button>
+      </div>
+    </div>
 
     <div class="save-row">
       <button class="primary" @click="emit('save')">Save Media Servers</button>
@@ -422,6 +414,42 @@ const serverGroups = computed(() =>
       : !!props.embyServersChanged,
   }))
 )
+
+// v1.9.85 layout: only types in use, one add bar, folded cards.
+const visibleGroups = computed(() => serverGroups.value.filter(g =>
+  g.servers.length || addFormOpen[g.type] || (g.type === 'plex' && showPrimaryPlexForm.value)))
+const siloTaken = computed(() => servers.value.some(s => s.type === 'silo'))
+const addChoices = computed(() => groupDefs
+  .filter(g => !(g.type === 'silo' && siloTaken.value))
+  .map(g => ({
+    type: g.type,
+    label: g.type === 'emby' ? 'Emby (testing)' : g.label,
+    open: g.type === 'plex' ? (!primaryPlexConfigured.value && primaryPlexManuallyOpened.value) || addFormOpen.plex : addFormOpen[g.type],
+  })))
+function openAdd(type: 'plex' | 'jellyfin' | 'emby' | 'silo') {
+  if (type === 'plex' && !showPrimaryPlexForm.value) primaryPlexManuallyOpened.value = true
+  else addFormOpen[type] = true
+}
+const cardOpen = reactive<Record<string, boolean>>({})
+// A saved server starts folded; a new one (not saved yet) starts open.
+function cardIsOpen(id: string, saved: boolean): boolean {
+  return cardOpen[id] ?? !saved
+}
+function toggleCard(id: string, saved: boolean) {
+  cardOpen[id] = !cardIsOpen(id, saved)
+}
+const primaryPlexSaved = computed(() => !!settingsStore.savedServerUrls.value.plex)
+function serverSaved(server: MediaServerEntry): boolean {
+  return `ms:${server.id}` in settingsStore.savedServerUrls.value
+}
+function hostOf(url: string | undefined): string {
+  try { return url ? new URL(url).host : '' } catch { return url || '' }
+}
+const arrAdding = reactive({ radarr: false, sonarr: false })
+const arrVisible = computed(() => ({
+  radarr: arrAdding.radarr || settingsStore.arrInstances.value.some(i => i.type === 'radarr'),
+  sonarr: arrAdding.sonarr || settingsStore.arrInstances.value.some(i => i.type === 'sonarr'),
+}))
 
 function typeLabel(type: string): string {
   return ({ plex: 'Plex', jellyfin: 'Jellyfin', emby: 'Emby', silo: 'Silo' } as Record<string, string>)[type] || type
@@ -685,10 +713,11 @@ function removePrimaryPlex() {
 
 .server-groups-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
+.section .server-list:last-child { margin-bottom: 0; }
 
 .server-groups-grid .section {
   margin-bottom: 0;
@@ -1019,6 +1048,7 @@ button.secondary-small:hover:not(:disabled) {
 .add-server-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -1078,8 +1108,22 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.arr-fold { margin-top: 16px; }
-.arr-fold .fold-body { padding-left: 16px; }
+/* v1.9.85: a server folds to one line */
+.server-card-summary { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.server-card-summary + * { margin-top: 12px; }
+.server-summary-name { font-weight: 600; font-size: var(--fs-small); color: var(--text-primary); white-space: nowrap; }
+.server-summary-host { flex: 1; min-width: 0; font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-off-chip { font-size: var(--fs-caption); font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+.card-edit-toggle { margin-left: auto; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); cursor: pointer; }
+.card-edit-toggle:hover { border-color: var(--accent); }
+
+.ms-block { margin-top: 20px; }
+.ms-block + .ms-block { margin-top: 32px; }
+.arr-block { margin-bottom: 24px; }
+.ms-block-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; font-size: var(--fs-title); color: var(--text-primary); }
+.ms-block-what { font-size: var(--fs-meta); font-weight: 400; color: var(--text-secondary); }
+.add-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.add-bar-label { font-size: var(--fs-small); color: var(--text-secondary); margin-right: 4px; }
 </style>
 
 <style scoped>

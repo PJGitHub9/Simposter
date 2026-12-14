@@ -4,7 +4,7 @@
 // v1.9.70) adds its own tags to the titles it manages. Bound
 // straight to the settings store like the media server list; the page-wide
 // Save sends it.
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
@@ -14,7 +14,10 @@ import ArrWebhooks from './ArrWebhooks.vue'
 const props = defineProps<{
   type: 'radarr' | 'sonarr'
   changed?: boolean
+  // v1.9.85: the page's add bar opens the add form; closing it tells the page.
+  adding?: boolean
 }>()
+const emit = defineEmits<{ 'add-closed': [] }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -26,7 +29,17 @@ type TestResult = { ok: boolean; message: string }
 const testResults = reactive<Record<string, TestResult>>({})
 const testing = reactive<Record<string, boolean>>({})
 
-const addOpen = ref(false)
+const addOpen = ref(!!props.adding)
+watch(() => props.adding, v => { if (v) addOpen.value = true })
+
+// A saved connection starts folded to one line (v1.9.85); a new one starts open.
+const cardOpen = reactive<Record<string, boolean>>({})
+const isSaved = (id: string) => `arr:${id}` in settings.savedServerUrls.value
+const cardIsOpen = (id: string) => cardOpen[id] ?? !isSaved(id)
+const toggleCard = (id: string) => { cardOpen[id] = !cardIsOpen(id) }
+function hostOf(url: string | undefined): string {
+  try { return url ? new URL(url).host : '' } catch { return url || '' }
+}
 const draft = reactive({ name: '', url: '', apiKey: '' })
 const draftTesting = ref(false)
 const draftResult = ref<TestResult | null>(null)
@@ -105,6 +118,7 @@ async function testDraft() {
 
 function cancelAdd() {
   addOpen.value = false
+  emit('add-closed')
   draft.name = ''
   draft.url = ''
   draft.apiKey = ''
@@ -140,15 +154,18 @@ function linkedGroups(id: string): string {
 <template>
   <div :class="['section', { 'section-unsaved': changed }]">
     <h3>{{ label }}</h3>
-    <p class="scan-hint section-hint">
-      Link an instance to a {{ type === 'radarr' ? 'movie' : 'TV show' }} library group in Settings → Libraries
-      (Edit on the group).
-    </p>
 
-    <div class="server-list">
+    <div v-if="instances.length" class="server-list">
       <div v-for="inst in instances" :key="inst.id" class="server-card">
-        <div class="server-card-row">
+        <div class="server-card-summary">
           <span class="server-type-badge" :class="type">{{ label }}</span>
+          <span class="server-summary-name">{{ inst.name || label }}</span>
+          <span class="server-summary-host">{{ linkedGroups(inst.id) ? `for ${linkedGroups(inst.id)}` : hostOf(inst.url) }}</span>
+          <span v-if="inst.enabled === false" class="server-off-chip">Off</span>
+          <button type="button" class="card-edit-toggle" @click="toggleCard(inst.id)">{{ cardIsOpen(inst.id) ? 'Done' : 'Edit' }}</button>
+        </div>
+        <template v-if="cardIsOpen(inst.id)">
+        <div class="server-card-row">
           <input
             :value="inst.name"
             :placeholder="`Name (e.g. ${label} 4K)`"
@@ -185,7 +202,7 @@ function linkedGroups(id: string): string {
           <span v-if="testResults[inst.id]" class="test-result-inline" :class="{ ok: testResults[inst.id]?.ok }">{{ testResults[inst.id]?.message }}</span>
         </div>
         <p v-if="linkedGroups(inst.id)" class="scan-hint">Linked to: {{ linkedGroups(inst.id) }}</p>
-        <p v-else class="scan-hint">Not linked to a library group yet.</p>
+        <p v-else class="scan-hint">Not linked to a library yet. Link it in Settings → Libraries (Edit on the library).</p>
         <label class="enabled-toggle tag-toggle">
           <input type="checkbox" :checked="!!inst.tagTitles" @change="patch(inst.id, { tagTitles: ($event.target as HTMLInputElement).checked })" />
           Tag the titles Simposter manages
@@ -208,14 +225,11 @@ function linkedGroups(id: string): string {
         <div class="server-card-footer">
           <button class="remove-btn-text" @click="removeInstance(inst.id)">Remove {{ label }}</button>
         </div>
+        </template>
       </div>
-      <p v-if="!instances.length" class="empty-state">No {{ label }} connected yet.</p>
     </div>
 
-    <button v-if="!addOpen" type="button" class="secondary-small add-server-toggle" @click="addOpen = true">
-      + Add {{ label }}
-    </button>
-    <div v-else class="add-server-form">
+    <div v-if="addOpen" class="add-server-form">
       <div class="add-server-header">
         <strong class="add-server-title">Add {{ label }}</strong>
         <button type="button" class="icon-btn" title="Cancel" @click="cancelAdd">
@@ -244,6 +258,14 @@ function linkedGroups(id: string): string {
 .tag-toggle {
   margin-top: 8px;
 }
+/* v1.9.85: a server folds to one line */
+.server-card-summary { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.server-card-summary + * { margin-top: 12px; }
+.server-summary-name { font-weight: 600; font-size: var(--fs-small); color: var(--text-primary); white-space: nowrap; }
+.server-summary-host { flex: 1; min-width: 0; font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-off-chip { font-size: var(--fs-caption); font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+.card-edit-toggle { margin-left: auto; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); cursor: pointer; }
+.card-edit-toggle:hover { border-color: var(--accent); }
 .section {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border);
@@ -275,6 +297,7 @@ function linkedGroups(id: string): string {
   gap: 12px;
   margin-bottom: 20px;
 }
+.server-list:last-child { margin-bottom: 0; }
 
 .server-card {
   border: 1px solid rgba(255, 255, 255, 0.05);

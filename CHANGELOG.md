@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.85 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.85).
+
+### Changed
+- **Tidier Settings → Media Servers.** Only the server types you use are shown, not an empty box for each one. Each saved server, Radarr and Sonarr folds to one line (name, address or linked library, Off when disabled) with **Edit** to open it; a new one opens straight away. One **Add a server** row (+ Plex, + Jellyfin, + Emby, + Silo) and one **+ Radarr / + Sonarr** row replace the add button under every box. Nothing about what's saved changed.
+
 ## v1.9.84 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.84).
