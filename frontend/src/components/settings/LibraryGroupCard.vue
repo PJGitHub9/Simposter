@@ -157,6 +157,13 @@
             <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">Make it with {{ preset.name }}</option>
           </select>
         </label>
+        <label v-if="isTv && (plan === 'mediux' || plan === 'mediux_overlay')">
+          <span class="help-text">Title cards no creator has</span>
+          <select :value="group.cardFallbackPresetId || ''" aria-label="Title cards no creator has" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
+            <option value="">Keep the server image</option>
+            <option v-for="p in cardPresets" :key="p.id" :value="p.id">Make them with {{ p.name || p.id }}</option>
+          </select>
+        </label>
       </div>
       <span v-if="plan === ''" class="help-text">
         Webhooks and scans draw this library's posters with the design preset. A rule below can pick another preset.
@@ -166,7 +173,8 @@
       <span v-else-if="plan === 'overlay_only'" class="help-text">The server's own poster stays, with these overlays drawn on it. A title keeps the preset last drawn on it.</span>
       <span v-else class="help-text">
         Each poster, season poster and title card comes from your best-ranked MediUX creator (Settings, Sources).
-        {{ fallbackValue === 'none' ? "Anything none of them has keeps the server's image until one posts." : 'A poster or season poster none of them has is made with the preset above, and replaced when one posts.' }}
+        {{ fallbackValue === 'none' ? "A poster none of them has keeps the server's image until one posts." : 'A poster or season poster none of them has is made with the preset above, and replaced when one posts.' }}
+        <template v-if="isTv">{{ group.cardFallbackPresetId ? ' Title cards none of them has are made with the title card preset, and replaced the same way.' : " Title cards none of them has keep the server's image." }}</template>
       </span>
       <label v-if="plan !== ''" class="design-row">
         <span class="help-text">Titles set to Simposter design (by hand or a rule) use</span>
@@ -176,6 +184,26 @@
         </select>
       </label>
       <span class="help-text">Rules below and plans set by hand in the editor or Batch Edit win over the poster plan. Saving a new plan applies it to every title, so with MediUX their posters are sent.</span>
+      <!-- Followed sets (v1.9.91, backend/set_fallbacks.py) -->
+      <template v-if="isTv">
+        <label class="checkbox-label">
+          <input type="checkbox" :checked="!!group.followFallbacks" @change="setGroup({ followFallbacks: ($event.target as HTMLInputElement).checked })" />
+          <span>Fill gaps in followed sets</span>
+        </label>
+        <span class="help-text">
+          When a show follows a MediUX set (Import + follow) and a new season or episode arrives that the set doesn't have yet,
+          Simposter makes the season poster with the design preset{{ presetName ? ` (${presetName})` : '' }} and the title card with the preset below.
+          When the creator adds theirs, it replaces yours.
+        </span>
+        <label v-if="group.followFallbacks" class="design-row">
+          <span class="help-text">Title cards with</span>
+          <select :value="group.cardFallbackPresetId || ''" aria-label="Title card preset for gaps" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
+            <option value="">None (keep the server image)</option>
+            <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          </select>
+        </label>
+        <span v-if="group.followFallbacks && !presetValue" class="help-text warn-text">No design preset is set, so new seasons keep the server's poster.</span>
+      </template>
       <label class="checkbox-label">
         <input type="checkbox" :checked="autoGenEnabled" @change="onAutoGenToggle" />
         <span>Make posters for new titles a scan finds</span>
@@ -341,7 +369,7 @@ import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/si
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
-import { loadThumbPresets } from '@/services/thumbPresets'
+import { loadThumbPresets, loadCardPresets } from '@/services/thumbPresets'
 import { MODE_LABELS } from '@/services/posterModes'
 
 interface GroupStatus {
@@ -731,6 +759,8 @@ function setGroupField(key: 'autoSendPoster' | 'autoSendBackdrop' | 'autoSendThu
 // Thumb art presets for the Automatic sends picker, fetched once per page load for every card.
 const thumbPresets = ref<{ id: string; name?: string }[]>([])
 loadThumbPresets().then(list => { thumbPresets.value = list })
+const cardPresets = ref<{ id: string; name?: string }[]>([])
+loadCardPresets().then(list => { cardPresets.value = list })
 
 function onDefaultModeChange(mode: PosterModeRule['mode'] | null) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeDefault: mode } : g)
@@ -762,6 +792,8 @@ const presetValue = computed(() => {
   return pId || ''
 })
 const plan = computed(() => props.group.posterModeDefault || '')
+const isTv = computed(() => props.group.mediaType === 'tv')
+const presetName = computed(() => props.allPresets.find(p => p.id === presetValue.value)?.name || '')
 function splitPreset(value: string): [string | null, string | null] {
   if (!value) return [null, null]
   if (value.includes(':')) {

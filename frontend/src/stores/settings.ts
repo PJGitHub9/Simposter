@@ -101,6 +101,8 @@ export type LibraryGroup = {
   // v1.9.90: MediUX fallback. null: the design preset when auto-generate is on; 'none': keep the server poster.
   mediuxFallbackTemplateId?: string | null
   mediuxFallbackPresetId?: string | null
+  cardFallbackPresetId?: string | null  // v1.9.91: title card preset for missing cards (null: keep the server image)
+  followFallbacks?: boolean  // v1.9.91: followed sets get fallback season posters and title cards
   arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server

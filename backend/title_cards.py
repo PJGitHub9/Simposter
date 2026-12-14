@@ -1156,6 +1156,14 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         updated.extend(ns["updated"])
     except Exception as e:
         total["errors"].append(f"new seasons: {e}")
+    # Fallback season posters and title cards for followed sets (v1.9.91, opt-in).
+    try:
+        from . import set_fallbacks
+        fb = set_fallbacks.run_followed(tmdb_ids, ask_mediux)
+        total["errors"].extend(fb["errors"])
+        updated.extend(fb["updated"])
+    except Exception as e:
+        total["errors"].append(f"fallbacks: {e}")
     if total["errors"]:
         logger.info("[TITLE_CARDS] New-episode check: %d error(s), first: %s", len(total["errors"]),
                     total["errors"][0])

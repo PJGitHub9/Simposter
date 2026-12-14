@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.91',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'MediUX libraries can make the title cards no creator has with a title card preset (Settings, Libraries, Library default). A creator\'s card replaces it when one posts.',
+          'Fill gaps in followed sets: a new season or episode a followed set doesn\'t have yet gets your design preset poster or title card, until the creator adds theirs.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.90',
     date: '2026-12-14',
     sections: [

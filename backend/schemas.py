@@ -470,6 +470,12 @@ class LibraryGroup(BaseModel):
     # "none": keep the server's poster; else a preset id.
     mediuxFallbackTemplateId: Optional[str] = None
     mediuxFallbackPresetId: Optional[str] = None
+    # v1.9.91: the title card preset for episodes no ranked creator (MediUX
+    # first) or followed set has a card for; None: keep the server's image.
+    cardFallbackPresetId: Optional[str] = None
+    # v1.9.91: followed sets get fallback season posters (design preset) and
+    # title cards (cardFallbackPresetId) for new seasons and episodes.
+    followFallbacks: bool = False
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None

@@ -13,3 +13,15 @@ export function loadThumbPresets(): Promise<ThumbPresetRef[]> {
   }
   return load
 }
+
+// Title card presets (v1.9.91), from the same response.
+let cardLoad: Promise<ThumbPresetRef[]> | null = null
+export function loadCardPresets(): Promise<ThumbPresetRef[]> {
+  if (!cardLoad) {
+    cardLoad = fetch(`${getApiBase()}/api/presets?include_thumb=1`)
+      .then(r => r.json())
+      .then(d => (d?.titlecard?.presets || []) as ThumbPresetRef[])
+      .catch(() => { cardLoad = null; return [] })
+  }
+  return cardLoad
+}

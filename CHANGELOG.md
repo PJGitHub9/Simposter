@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.91 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.91).
+
+### Added
+- **Title cards no creator has (MediUX).** A TV library on MediUX gets a **Title cards no creator has** box under Library default: keep the server image (as before), or make them with a title card preset. Each card is made once and is replaced when a ranked creator posts one. Episodes that already got a card from Simposter are left alone.
+- **Fill gaps in followed sets** (TV libraries, off by default). When a show follows a MediUX set and a new season or episode arrives that the set doesn't have yet, Simposter makes the season poster with the design preset and the title card with the chosen title card preset. When the creator adds theirs, it replaces yours at the next scan after the nightly MediUX check. Only seasons after the set's last season and episodes after the last followed card count, so older pieces you left out stay as they are.
+
 ## v1.9.90 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.90).

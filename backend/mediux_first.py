@@ -621,7 +621,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 _mark(group_id, media_type, ikey, idx, TEMPLATE)
             out["template"] = [_label(i) for i in need_template]
 
-    if is_tv and ranked and still_on():
+    if is_tv and still_on():
         _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on)
 
     if out["sent"] or out["template"]:
@@ -654,8 +654,9 @@ def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, An
 
 def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on=None) -> None:
     """Title cards: each episode on the servers from the best-ranked creator that has one."""
-    from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc
-    if not any(s.get("title_cards") for s in ranked):
+    from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc, set_fallbacks
+    card_preset = set_fallbacks.card_preset(member[0], member[1])  # v1.9.91
+    if not card_preset and not any(s.get("title_cards") for s in ranked):
         return
     # Title cards picked by hand in the title window (v1.9.63) are the user's
     # choice: MediUX first leaves the show's title cards alone.
@@ -668,12 +669,15 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
         out["errors"].append(f"title cards: {e}")
         return
     have: Set[Tuple[int, int]] = set()
+    eps_by_copy: Dict[str, List[dict]] = {}
     for c in able:
         try:
-            have |= {(int(e["season"]), int(e["episode"])) for e in tc.episodes(c["server_id"], c["rating_key"])}
+            eps_by_copy[c["server_id"]] = tc.episodes(c["server_id"], c["rating_key"])
+            have |= {(int(e["season"]), int(e["episode"])) for e in eps_by_copy[c["server_id"]]}
         except Exception as e:
             out["errors"].append(f"episodes on {c['server_id']}: {e}")
     by_set: Dict[str, Tuple[Dict[str, Any], Set[Tuple[int, int]]]] = {}
+    no_card: Set[Tuple[int, int]] = set()
     for sn, en in sorted(have):
         row = follows.get((tc.TITLE_CARD, tc.follow_index(sn, en)))
         if _held_back(row):
@@ -684,6 +688,9 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
                 if cur is None or mr.rank_of(s.get("creator"), rk) < cur:
                     by_set.setdefault(str(s.get("set_id")), (s, set()))[1].add((sn, en))
                 break
+        else:
+            if row is None and sn > 0:
+                no_card.add((sn, en))
     for sid, (s, pairs) in by_set.items():
         if still_on and not still_on():
             return
@@ -692,6 +699,13 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
         if res["sent"]:
             out["sent"].append(f"{res['sent']} title card{'s' if res['sent'] != 1 else ''} from {s.get('creator') or '?'}")
         out["errors"].extend(f"title cards: {e}" for e in res["errors"][:3])
+    # No ranked creator has these cards: the library's title card fallback
+    # preset, made once; a creator's card replaces it when one posts.
+    if card_preset and no_card and (not still_on or still_on()):
+        from . import custom_posters
+        ikey = custom_posters._item_key("tv", tmdb_id, tvdb_id)
+        set_fallbacks.make_cards(group_id, member[0], member[1], tmdb_id, tvdb_id, ikey, card_preset, no_card,
+                                 able, eps_by_copy, out, "no ranked creator has them", SOURCE)
 
 
 # --- Editor preview (read only) ---------------------------------------------------
