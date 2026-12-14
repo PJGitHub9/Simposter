@@ -8,7 +8,7 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 ## Shared setup
 
-**Webhook secret** (optional, recommended if Simposter is reachable from outside your LAN): set one in **Settings → Automation → Webhook Secret**. Once set, every webhook call must include it, either as a query param (`?secret=yoursecret`, works with all three below) or an `X-Webhook-Secret` header (if the sending app supports custom headers). Leaving it unset preserves the old trusted-network behavior — no secret required.
+**Webhook secret** (optional, recommended if Simposter is reachable from outside your LAN): set one in **Settings → Automation → Webhook Secret**. Once set, every webhook call must include it, either as a query param (`?secret=yoursecret`, works with all three below) or an `X-Webhook-Secret` header (if the sending app supports custom headers). Leaving it unset preserves the old trusted-network behavior — no secret required. When you change or remove the secret and save, Simposter offers to update the Simposter webhooks already in your saved Radarr and Sonarr.
 
 ![Settings → Automation](images/settings-automation.png)
 

@@ -714,7 +714,31 @@ const checkForChanges = () => {
   sectionsWithChanges.value.scheduler = differs(['schedulerEnabled', 'schedulerCronExpression', 'schedulerLibraryIds'])
 }
 
+// After the webhook secret changes (v1.9.84): offer to put it into the Simposter
+// webhooks already in the saved Radarr/Sonarr, so they keep working.
+async function offerWebhookSecretUpdate(removed: boolean) {
+  const apiBase = getApiBase()
+  try {
+    const res = await fetch(`${apiBase}/api/arr-webhooks/secret-status`)
+    if (!res.ok) return
+    const data = await res.json()
+    if (!data.stale) return
+    const where = (data.instances || []).filter((i: any) => i.stale)
+      .map((i: any) => `${i.name}: ${i.stale}`).join(', ')
+    const n = data.stale
+    if (!window.confirm(`The webhook secret changed. ${n} Simposter webhook${n === 1 ? '' : 's'} in Radarr/Sonarr still use${n === 1 ? 's' : ''} the old one (${where})${removed ? '' : ' and will be refused until updated'}.\n\nUpdate ${n === 1 ? 'it' : 'them'} now?`)) return
+    const up = await fetch(`${apiBase}/api/arr-webhooks/update-secret`, { method: 'POST' })
+    const r = up.ok ? await up.json() : null
+    if (!r) window.alert('Updating the webhooks failed.')
+    else if (r.failed) window.alert(`Updated ${r.updated}, ${r.failed} failed: ${(r.instances || []).map((i: any) => i.error).filter(Boolean).join('; ')}`)
+    else window.alert(`Updated ${r.updated} webhook${r.updated === 1 ? '' : 's'} in Radarr/Sonarr.`)
+  } catch (e) {
+    console.error('[SETTINGS] Webhook secret update check failed', e)
+  }
+}
+
 const saveSettings = async () => {
+  const webhookSecretChanged = localWebhookSecret.value !== (settings.automation.value?.webhookSecret ?? '')
   settings.theme.value = localTheme.value
   settings.posterDensity.value = localPosterDensity.value
   settings.deduplicateMovies.value = localDeduplicateMovies.value
@@ -847,6 +871,10 @@ const saveSettings = async () => {
 
   if (!settings.error.value) {
     await updateScheduler()
+  }
+
+  if (!settings.error.value && webhookSecretChanged && (settings.arrInstances.value || []).length) {
+    await offerWebhookSecretUpdate(!localWebhookSecret.value)
   }
 
   if (!settings.error.value && groupsWithChangedRules.length > 0) {

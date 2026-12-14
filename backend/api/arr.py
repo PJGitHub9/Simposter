@@ -93,6 +93,42 @@ def _saved_instance(instance_id: str) -> dict:
     return instance
 
 
+def _current_secret() -> str:
+    from .. import database as db
+    return str(((db.get_ui_settings() or {}).get("automation") or {}).get("webhookSecret") or "")
+
+
+@router.get("/arr-webhooks/secret-status")
+def api_arr_webhook_secret_status():
+    """Saved Radarr/Sonarr whose Simposter webhooks don't carry the saved webhook
+    secret (v1.9.84): asked after the secret changes. The secret never leaves."""
+    secret = _current_secret()
+    out = []
+    for inst in arr_client._instances():
+        if inst.get("enabled") is False or not inst.get("url"):
+            continue
+        st = arr_client.secret_status(inst, secret)
+        if st["stale"] or st["error"]:
+            out.append({"id": inst.get("id"), "name": inst.get("name") or inst.get("type"),
+                        "type": inst.get("type"), **st})
+    return {"instances": out, "stale": sum(i["stale"] for i in out)}
+
+
+@router.post("/arr-webhooks/update-secret")
+def api_arr_webhook_update_secret():
+    """Put the saved webhook secret into every Simposter webhook in the saved,
+    enabled Radarr/Sonarr instances (v1.9.84)."""
+    secret = _current_secret()
+    out = []
+    for inst in arr_client._instances():
+        if inst.get("enabled") is False or not inst.get("url"):
+            continue
+        r = arr_client.update_webhook_secrets(inst, secret)
+        if r["updated"] or r["failed"] or r["error"]:
+            out.append({"id": inst.get("id"), "name": inst.get("name") or inst.get("type"), **r})
+    return {"instances": out, "updated": sum(i["updated"] for i in out), "failed": sum(i["failed"] for i in out)}
+
+
 @router.get("/arr/{instance_id}/webhooks")
 def api_arr_webhooks(instance_id: str):
     """Every Simposter webhook in this Radarr/Sonarr (v1.9.82). Read only."""

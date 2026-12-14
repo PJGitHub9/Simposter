@@ -244,6 +244,78 @@ def list_webhooks(instance: Dict[str, Any]) -> Dict[str, Any]:
     return {"webhooks": out, "error": ""}
 
 
+def _url_secret(value: str) -> str:
+    from urllib.parse import urlparse, parse_qs
+    return (parse_qs(urlparse(str(value or "")).query).get("secret") or [""])[0]
+
+
+def _with_secret(value: str, secret: str) -> str:
+    """The webhook URL with its secret replaced (or dropped when secret is empty);
+    the other query parameters keep their order."""
+    from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
+    p = urlparse(str(value or ""))
+    q = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True) if k != "secret"]
+    if secret:
+        q.append(("secret", secret))
+    return urlunparse(p._replace(query=urlencode(q)))
+
+
+def _stale_hooks(instance: Dict[str, Any], secret: str):
+    """(raw Simposter webhook entries whose URL secret isn't `secret`, error)."""
+    type_ = str(instance.get("type") or "")
+    try:
+        existing = _get(instance.get("url"), instance.get("apiKey"), "/api/v3/notification", 15)
+    except ArrError as e:
+        return [], str(e)
+    out = []
+    for n in existing if isinstance(existing, list) else []:
+        if not isinstance(n, dict) or n.get("implementation") != "Webhook":
+            continue
+        value = str((_field(n, "url") or {}).get("value") or "")
+        if f"/api/webhook/{type_}/" in value and _url_secret(value) != str(secret or ""):
+            out.append(n)
+    return out, ""
+
+
+def secret_status(instance: Dict[str, Any], secret: str) -> Dict[str, Any]:
+    """How many Simposter webhooks in this Radarr/Sonarr don't carry the current
+    secret (v1.9.84). Never returns the secret."""
+    hooks, err = _stale_hooks(instance, secret)
+    return {"stale": len(hooks), "names": [str(n.get("name") or "") for n in hooks], "error": err}
+
+
+def update_webhook_secrets(instance: Dict[str, Any], secret: str) -> Dict[str, Any]:
+    """Put the current secret into every Simposter webhook of this Radarr/Sonarr
+    that has another one (or none). Only the URL's secret changes."""
+    hooks, err = _stale_hooks(instance, secret)
+    if err:
+        return {"updated": 0, "failed": 0, "error": err}
+    updated = failed = 0
+    last = ""
+    for n in hooks:
+        body = dict(n)
+        fields = []
+        for f in n.get("fields") or []:
+            f = dict(f)
+            if f.get("name") == "url":
+                f["value"] = _with_secret(str(f.get("value") or ""), secret)
+            fields.append(f)
+        body["fields"] = fields
+        try:
+            status, data = _send("PUT", instance.get("url"), instance.get("apiKey"),
+                                 f"/api/v3/notification/{int(n.get('id'))}", body)
+        except (ArrError, TypeError, ValueError) as e:
+            failed += 1
+            last = str(e)
+            continue
+        if 200 <= status < 300:
+            updated += 1
+        else:
+            failed += 1
+            last = f"{instance.get('name') or 'Radarr/Sonarr'} answered {status}"
+    return {"updated": updated, "failed": failed, "error": last}
+
+
 def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, group_id: str) -> Dict[str, Any]:
     """A Simposter webhook for one library group (v1.9.82). Several can sit in one
     Radarr/Sonarr (one per library); one already pointing at this group is left

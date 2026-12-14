@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.84 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.84).
+
+### Added
+- **Update Radarr/Sonarr webhooks when the webhook secret changes.** After you save a new (or removed) webhook secret, Simposter checks your saved Radarr and Sonarr for Simposter webhooks that still use the old one, says how many, and asks whether to update them. Yes changes only the secret in each webhook's address; everything else in the webhook, and every other connection, is left alone.
+
 ## v1.9.83 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.83).

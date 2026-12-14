@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.84',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Changing the webhook secret now offers to update the Simposter webhooks already in Radarr and Sonarr, so they keep working.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.83',
     date: '2026-12-14',
     sections: [
