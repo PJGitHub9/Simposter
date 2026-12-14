@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.83',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Each library can choose what happens when a poster changes on the server (leave it, tell me, put ours back, or don\'t check) in Settings → Libraries. By default it follows the History setting.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.82',
     date: '2026-12-14',
     sections: [

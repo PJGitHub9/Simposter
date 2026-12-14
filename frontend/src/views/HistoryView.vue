@@ -1288,7 +1288,7 @@ onMounted(async () => {
             <option v-for="a in DRIFT_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option>
           </select>
         </label>
-        <small>{{ driftHint }} Saved right away.</small>
+        <small>{{ driftHint }} Saved right away. A library can have its own choice in Settings → Libraries.</small>
       </div>
 
       <div v-if="driftItems.length > 0" class="drift-toolbar">

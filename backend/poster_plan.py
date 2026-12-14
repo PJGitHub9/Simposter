@@ -53,6 +53,19 @@ def _drift_on_change() -> str:
         return "list"
 
 
+def _library_drift_action(server_id: str, rating_key: str, library_id: Optional[str],
+                          is_tv: bool) -> Optional[str]:
+    """The library group's own drift action (poster_drift.ACTIONS), or None."""
+    try:
+        from . import config, poster_drift
+        lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+        if not lib:
+            return None
+        return poster_drift.group_action(config.get_library_group_for(server_id, str(lib), "tv" if is_tv else "movie"))
+    except Exception:
+        return None
+
+
 def _follow_row(group_id: str, media_type: str, item_key: str) -> Optional[Dict[str, Any]]:
     """The show/movie poster's follow row, when it is following."""
     try:
@@ -194,7 +207,11 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
             if followed and group_id and ikey:
                 follow = _follow_row(group_id, media_type, ikey)
         override = _override(group_id, media_type, res[2]) if res else None
-        plan = from_mode(mode, reason, followed, follow, on_change_override=override)
+        # The library's own "If it changes on the server" (v1.9.83), else the History setting.
+        lib_action = _library_drift_action(server_id, str(rating_key), library_id, is_tv)
+        drift = _DRIFT_TO_ON_CHANGE.get(lib_action or "", None)
+        plan = from_mode(mode, reason, followed, follow, drift_on_change=drift, on_change_override=override)
+        plan["on_change_from"] = "library" if drift else "history"
         plan.update(group_id=group_id, media_type=media_type, item_key=ikey)
         plan["paused"] = _paused(plan, group_id, media_type, ikey) if group_id and ikey else None
         if with_presets:

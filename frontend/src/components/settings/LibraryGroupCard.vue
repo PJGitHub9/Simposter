@@ -166,6 +166,21 @@
       </span>
     </div>
 
+    <!-- If a poster, logo or backdrop changes on the server (v1.9.83, poster_drift.action_for). -->
+    <div v-if="hasAnyMember" class="auto-send-section">
+      <label class="auto-send-thumb on-change-field">
+        <span class="label-text">If a poster changes on the server</span>
+        <select :value="group.onServerChange || ''" @change="setGroupField('onServerChange', ($event.target as HTMLSelectElement).value || null)">
+          <option value="">Use the History setting</option>
+          <option value="list">Leave it, list it in History</option>
+          <option value="notify">Leave it and tell me</option>
+          <option value="resend">Put Simposter's poster back</option>
+          <option value="off">Don't check</option>
+        </select>
+      </label>
+      <span class="help-text">When a scan finds a poster, logo or backdrop changed by someone else (Kometa, a manual edit, another tool). A title's own choice in its Poster plan wins.</span>
+    </div>
+
     <!-- The Radarr (movies) / Sonarr (TV) whose tags this group's rules can read. -->
     <div v-if="hasAnyMember && (arrChoices.length || group.arrInstanceId)" class="arr-link">
       <label>
@@ -663,7 +678,7 @@ function onArrChange(value: string) {
 function onRulesChange(rules: PosterModeRule[]) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeRules: rules } : g)
 }
-function setGroupField(key: 'autoSendPoster' | 'autoSendBackdrop' | 'autoSendThumbArt' | 'autoThumbPresetId', value: boolean | string | null) {
+function setGroupField(key: 'autoSendPoster' | 'autoSendBackdrop' | 'autoSendThumbArt' | 'autoThumbPresetId' | 'onServerChange', value: boolean | string | null) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, [key]: value } : g)
 }
 // Thumb art presets for the Automatic sends picker, fetched once per page load for every card.
@@ -1054,6 +1069,7 @@ function removeGroup() {
 
 .auto-send-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 8px; }
 .auto-send-thumb { display: flex; flex-direction: column; gap: 4px; margin-left: 26px; max-width: 360px; }
+.auto-send-thumb.on-change-field { margin-left: 0; }
 
 .auto-gen-section {
   margin-top: 14px;

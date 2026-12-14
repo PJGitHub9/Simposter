@@ -94,6 +94,7 @@ type Plan = {
   on_change_options?: string[]
   on_change_default?: string
   on_change_custom?: boolean
+  on_change_from?: 'library' | 'history'
   paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
   // A fallback in use, or a wait for something better (v1.9.43).
   now?: { kind: string; text: string } | null
@@ -216,6 +217,7 @@ const onChangeChoice = computed(() => (onChangeValue.value ? choiceOf(onChangeVa
 const defaultChoiceText = computed(() => {
   const d = plan.value?.on_change_default || ''
   if (d === 'notify') return 'Leave it and tell me'
+  if (d === 'list') return 'Leave it (listed in History)'
   return CHOICE_TEXT[choiceOf(d)] || d
 })
 // The box shows whenever the title ends up on Leave it, its own choice or the
@@ -379,7 +381,7 @@ watch(() => props.movie.key, () => {
         <span class="pp-label">If it changes on the server</span>
         <select class="pp-select" :value="onChangeChoice" :disabled="!groupLoaded || saving"
           @change="pickOnChange(($event.target as HTMLSelectElement).value)">
-          <option value="">Library: {{ defaultChoiceText }}</option>
+          <option value="">{{ plan.on_change_from === 'library' ? 'Library' : 'Default' }}: {{ defaultChoiceText }}</option>
           <option v-for="o in onChangeChoices" :key="o" :value="o">{{ CHOICE_TEXT[o] || o }}</option>
         </select>
       </label>

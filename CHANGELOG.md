@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.83 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.83).
+
+### Added
+- **If a poster changes on the server, per library.** Each library in **Settings → Libraries** has **If a poster changes on the server**: *Use the History setting* (the default, so nothing changes until you pick), *Leave it, list it in History*, *Leave it and tell me*, *Put Simposter's poster back* or *Don't check*. It covers posters, logos and backdrops a scan finds changed. A title's own choice in its Poster plan still wins.
+
+### Changed
+- In the Poster plan box, the first choice reads **Library: ...** when the library has its own choice and **Default: ...** when it follows History's Changed outside Simposter setting. *List it* now reads *Leave it (listed in History)*.
+
 ## v1.9.82 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.82).

@@ -416,7 +416,10 @@ class LibraryGroup(BaseModel):
     autoSendPoster: bool = True
     autoSendBackdrop: bool = False
     autoSendThumbArt: bool = False
-    autoThumbPresetId: Optional[str] = None  # None: the poster preset fitted to 16:9
+    autoThumbPresetId: Optional[str] = None
+    # If a poster, logo or backdrop changes on the server (v1.9.83): off, list,
+    # notify or resend, as poster_drift.ACTIONS. None: the History setting.
+    onServerChange: Optional[str] = None  # None: the poster preset fitted to 16:9
     labelsToRemove: List[str] = Field(default_factory=list)
     preferredServerId: Optional[str] = None  # Which member's row wins when this group's
                                               # merged grid finds the same tmdb_id on more

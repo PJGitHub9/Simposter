@@ -76,6 +76,32 @@ def get_action() -> str:
         return DEFAULT_ACTION
 
 
+def group_action(group: Optional[dict]) -> Optional[str]:
+    """A library group's own "If it changes on the server" (v1.9.83), or None."""
+    v = (group or {}).get("onServerChange")
+    return v if v in ACTIONS else None
+
+
+def action_for(server_id: Optional[str], rating_key: str, library_id: Optional[str] = None,
+               is_tv: Optional[bool] = None) -> str:
+    """What a change on the server does for this item: its library group's
+    setting, else the History setting (get_action()). Never raises."""
+    try:
+        from . import config
+        lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+        if lib:
+            if is_tv is None:
+                from .poster_mode import infer_is_tv
+                is_tv = infer_is_tv(str(rating_key))
+            group = config.get_library_group_for(server_id or "plex-1", str(lib), "tv" if is_tv else "movie")
+            own = group_action(group)
+            if own:
+                return own
+    except Exception as e:
+        logger.debug("[DRIFT] Library action lookup failed for %s: %s", rating_key, e)
+    return get_action()
+
+
 def set_action(action: str) -> str:
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {', '.join(ACTIONS)}")
@@ -349,7 +375,7 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
             if poster_mode == "leave_alone":
                 _clear_mark(server_id, rating_key)
                 return None
-        action = {"put_back": "resend", "notify": "notify", "list": "list"}.get(override or "", "") or get_action()
+        action = {"put_back": "resend", "notify": "notify", "list": "list"}.get(override or "", "") or action_for(server_id, str(rating_key))
         # Overlay-only titles are checked even with the drift action off: it's
         # how the other app's new poster gets its overlays back.
         if action == "off" and poster_mode != "overlay_only":
