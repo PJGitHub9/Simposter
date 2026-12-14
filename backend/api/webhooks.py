@@ -758,6 +758,10 @@ def process_radarr_webhook_with_retry(
 
     rating_key, library_id = result
 
+    # v1.9.89: the rule's or the library's design preset; the URL's only as a fallback.
+    from .. import design_preset
+    template_id, preset_id = design_preset.resolve("plex-1", rating_key, library_id, False, template_id, preset_id,
+                                                   tmdb_id=tmdb_id, log_tag="[RADARR_WEBHOOK]")
     _mode = _webhook_poster_mode("plex-1", rating_key, library_id, False, tmdb_id=tmdb_id)
     if _handle_poster_mode(_mode, "plex-1", rating_key, library_id, False, template_id, preset_id, auto_send,
                            tmdb_id=tmdb_id, title=title, year=year):
@@ -772,7 +776,7 @@ def process_radarr_webhook_with_retry(
         auto_labels=auto_labels,
         library_id=library_id,
         is_tv=False,
-        mode_checked=True,
+        mode_checked=True, preset_resolved=True,
     )
 
 
@@ -854,6 +858,10 @@ def process_sonarr_webhook_with_retry(
 
     rating_key, library_id = result
 
+    # v1.9.89: the rule's or the library's design preset; the URL's only as a fallback.
+    from .. import design_preset
+    template_id, preset_id = design_preset.resolve("plex-1", rating_key, library_id, True, template_id, preset_id,
+                                                   tvdb_id=tvdb_id, log_tag="[SONARR_WEBHOOK]")
     _mode = _webhook_poster_mode("plex-1", rating_key, library_id, True, tvdb_id=tvdb_id)
     if _handle_poster_mode(_mode, "plex-1", rating_key, library_id, True, template_id, preset_id, auto_send,
                            include_seasons=include_seasons, affected_seasons=affected_seasons, tvdb_id=tvdb_id,
@@ -876,7 +884,7 @@ def process_sonarr_webhook_with_retry(
             is_tv=True,
             include_seasons=False,  # Series poster only
             affected_seasons=None,
-            mode_checked=True,
+            mode_checked=True, preset_resolved=True,
         )
 
     # Now process the poster generation (season posters if include_seasons=True)
@@ -890,7 +898,7 @@ def process_sonarr_webhook_with_retry(
         is_tv=True,
         include_seasons=include_seasons,
         affected_seasons=affected_seasons,
-        mode_checked=True,
+        mode_checked=True, preset_resolved=True,
     )
 
 
@@ -997,6 +1005,10 @@ def process_media_server_webhook_with_retry(
     except Exception as e:
         logger.warning("[MEDIA_SERVER_WEBHOOK:%s] Failed to pre-seed cache for %s [%s]: %s -- continuing anyway", server_id, item_id, title, e)
 
+    # v1.9.89: the rule's or the library's design preset; the URL's only as a fallback.
+    from .. import design_preset
+    template_id, preset_id = design_preset.resolve(server_id, item_id, library_id, media_type == "tv", template_id, preset_id,
+                                                   tmdb_id=tmdb_id, tvdb_id=tvdb_id, log_tag="[MEDIA_SERVER_WEBHOOK]")
     _mode = _webhook_poster_mode(server_id, item_id, library_id, media_type == "tv", tmdb_id=tmdb_id, tvdb_id=tvdb_id)
     if _handle_poster_mode(_mode, server_id, item_id, library_id, media_type == "tv", template_id, preset_id, auto_send,
                            include_seasons=include_seasons, affected_seasons=affected_seasons,
@@ -1017,7 +1029,7 @@ def process_media_server_webhook_with_retry(
                 include_seasons=False,  # Series poster only
                 affected_seasons=None,
                 server_id=server_id,
-                mode_checked=True,
+                mode_checked=True, preset_resolved=True,
             )
         process_webhook_poster_generation(
             rating_key=item_id,
@@ -1030,7 +1042,7 @@ def process_media_server_webhook_with_retry(
             include_seasons=include_seasons,
             affected_seasons=affected_seasons,
             server_id=server_id,
-            mode_checked=True,
+            mode_checked=True, preset_resolved=True,
         )
     else:
         process_webhook_poster_generation(
@@ -1042,7 +1054,7 @@ def process_media_server_webhook_with_retry(
             library_id=library_id,
             is_tv=False,
             server_id=server_id,
-            mode_checked=True,
+            mode_checked=True, preset_resolved=True,
         )
 
 
@@ -1407,6 +1419,7 @@ def process_webhook_poster_generation(
     source: str = "webhook",
     mode_checked: bool = False,
     reason: Optional[str] = None,
+    preset_resolved: bool = False,
 ):
     """The poster (unless the library's "Send the poster" is off), then the
     library's backdrop / thumb art (v1.9.80, backend/auto_extras.py). Extras
@@ -1417,14 +1430,23 @@ def process_webhook_poster_generation(
                                                  "New in your library (found by a scan)" if source == "auto_generate" else None))
     try:
         _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labels, library_id, is_tv,
-                            include_seasons, affected_seasons, server_id, source, mode_checked)
+                            include_seasons, affected_seasons, server_id, source, mode_checked, preset_resolved)
     finally:
         notify_reason.reset(_token)
 
 
 def _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labels, library_id, is_tv,
-                        include_seasons, affected_seasons, server_id, source, mode_checked):
-    from .. import auto_extras
+                        include_seasons, affected_seasons, server_id, source, mode_checked, preset_resolved=False):
+    from .. import auto_extras, design_preset
+    if not preset_resolved:
+        # v1.9.89: a "Simposter design" rule's preset, else the library's design
+        # preset, else the one the caller passed (design_preset.py).
+        template_id, preset_id = design_preset.resolve(server_id, rating_key, library_id, is_tv,
+                                                       template_id, preset_id, log_tag=f"[{str(source).upper()}]")
+    if not preset_id:
+        logger.info("[WEBHOOK] %s: no preset to draw it with; set a design preset for this library in "
+                    "Settings, Libraries", rating_key)
+        return
     new_title = not affected_seasons
     try:
         poster = auto_extras.poster_on(server_id, library_id, is_tv)
@@ -1955,11 +1977,15 @@ def _process_webhook_poster_generation(
 # RADARR WEBHOOKS - Movie poster generation
 # ============================================================================
 
+# v1.9.89: one webhook per Radarr for every library. The poster is drawn with
+# the library's design preset (or a matching rule's); a preset in an older URL
+# is only used for a library that has none.
+@router.post("/webhook/radarr", dependencies=[Depends(verify_webhook_secret)])
 @router.post("/webhook/radarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret)])
 def radarr_webhook(
-    template_id: str,
-    preset_id: str,
     background_tasks: BackgroundTasks,
+    template_id: str = "",
+    preset_id: str = "",
     payload: Dict[str, Any] = Body(...),
     test: bool = Query(default=False),
     library_id: Optional[str] = Query(
@@ -2178,11 +2204,15 @@ def radarr_webhook(
 # SONARR WEBHOOKS - TV show poster generation with season control
 # ============================================================================
 
+# v1.9.89: one webhook per Sonarr for every library. The poster is drawn with
+# the library's design preset (or a matching rule's); a preset in an older URL
+# is only used for a library that has none.
+@router.post("/webhook/sonarr", dependencies=[Depends(verify_webhook_secret)])
 @router.post("/webhook/sonarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret)])
 def sonarr_webhook(
-    template_id: str,
-    preset_id: str,
     background_tasks: BackgroundTasks,
+    template_id: str = "",
+    preset_id: str = "",
     include_seasons: bool = Query(True, description="Generate posters for all seasons"),
     test: bool = Query(default=False),
     library_id: Optional[str] = Query(
@@ -2450,8 +2480,8 @@ def sonarr_webhook(
 @router.post("/webhook/tautulli", dependencies=[Depends(verify_webhook_secret)])
 def tautulli_webhook(
     background_tasks: BackgroundTasks,
-    template_id: str = Query(..., description="Template ID to use for poster generation"),
-    preset_id: str = Query(..., description="Preset ID to use"),
+    template_id: str = Query("", description="Optional (v1.9.89): the preset for a library with no design preset"),
+    preset_id: str = Query("", description="Optional (v1.9.89): the library's design preset is used first"),
     event_types: str = Query("watched,added", description="Comma-separated list of events to process: watched, added, updated"),
     include_seasons: bool = Query(True, description="For TV shows: generate posters for all seasons"),
     test: bool = Query(default=False),

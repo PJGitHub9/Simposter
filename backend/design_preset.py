@@ -1,0 +1,113 @@
+"""Which preset draws a title's Simposter design (v1.9.89).
+
+One answer for webhooks, auto-generate and the overlay paths:
+
+1. A poster plan rule that matched the title (a Plex label or a Radarr/Sonarr
+   tag) and says "Simposter design" with its own preset.
+2. The library's design preset (Settings -> Libraries, the "Library default"
+   block; stored as the group's auto-generate template/preset, read whether or
+   not "make posters for new titles a scan finds" is on).
+3. The preset named in an old webhook URL (/webhook/radarr/{template}/{preset}),
+   only when the library has none.
+
+Never raises: on an error the caller's fallback is returned.
+"""
+from typing import Any, Dict, Optional, Tuple
+
+from . import database as db
+from .config import logger
+
+
+def _exists(template_id: Optional[str], preset_id: Optional[str]) -> bool:
+    if not (template_id and preset_id):
+        return False
+    try:
+        return bool(db.get_preset(template_id, preset_id))
+    except Exception:
+        return False
+
+
+def library_preset(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, str]]:
+    """The library group's design preset, enabled or not, if it still exists."""
+    if not library_id:
+        return None
+    try:
+        from .config import get_library_group_for
+        group = get_library_group_for(server_id or "plex-1", str(library_id), media_type)
+        if not group:
+            return None
+        plex_member = next((m for m in group.get("members") or [] if m.get("serverId") == "plex-1"), None)
+        if plex_member:
+            key = "libraryMappings" if media_type == "movie" else "tvShowLibraryMappings"
+            mappings = ((db.get_ui_settings() or {}).get("plex") or {}).get(key) or []
+            cfg = next((m for m in mappings if str(m.get("id", "")) == str(plex_member.get("libraryId"))), None) or {}
+        else:
+            cfg = group
+        t, p = cfg.get("autoGenerateTemplateId") or "uniformlogo", cfg.get("autoGeneratePresetId")
+        if p and _exists(t, p):
+            return {"template_id": t, "preset_id": p}
+    except Exception as e:
+        logger.debug("[DESIGN_PRESET] Library preset lookup failed: %s", e)
+    return None
+
+
+def _reason_matches(rule: Dict[str, Any], reason: str) -> bool:
+    value = str(rule.get("value") or "")
+    if rule.get("source") == "arr_tag":
+        return reason.endswith(f' tag "{value}"') and reason.split(" ", 1)[0] in ("radarr", "sonarr")
+    return reason == f'plex label "{value}"'
+
+
+def rule_preset(group_id: str, mode: str, reason: str) -> Optional[Dict[str, str]]:
+    """The preset of the "Simposter design" rule that gave the title its plan."""
+    if mode != "full" or not reason or not group_id:
+        return None
+    from . import poster_mode
+    for r in poster_mode.rules_for(group_id):
+        if r.get("mode") == "full" and r.get("preset_id") and _reason_matches(r, reason):
+            if _exists(r.get("template_id"), r.get("preset_id")):
+                return {"template_id": r["template_id"], "preset_id": r["preset_id"]}
+            logger.warning("[DESIGN_PRESET] The rule for %s names preset %s, which no longer exists",
+                           reason, r.get("preset_id"))
+    return None
+
+
+def for_title(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+              tmdb_id=None, tvdb_id=None) -> Optional[Dict[str, str]]:
+    """{template_id, preset_id, source: "rule" | "library"} for this title, or None."""
+    from . import poster_mode
+    server_id = server_id or "plex-1"
+    media_type = "tv" if is_tv else "movie"
+    try:
+        lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+    except Exception:
+        lib = library_id
+    try:
+        mode, reason = poster_mode.effective_for_item(server_id, str(rating_key), lib, is_tv,
+                                                      tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+        res = poster_mode._resolve(server_id, str(rating_key), lib, is_tv, tmdb_id, tvdb_id)
+        if res:
+            found = rule_preset(res[0], mode, reason)
+            if found:
+                return dict(found, source="rule")
+    except Exception as e:
+        logger.debug("[DESIGN_PRESET] Rule preset lookup failed for %s: %s", rating_key, e)
+    found = library_preset(server_id, lib, media_type)
+    return dict(found, source="library") if found else None
+
+
+def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+            url_template: Optional[str], url_preset: Optional[str], tmdb_id=None, tvdb_id=None,
+            log_tag: str = "[WEBHOOK]") -> Tuple[Optional[str], Optional[str]]:
+    """(template_id, preset_id) a webhook or scan draws this title with: the
+    rule's or the library's preset, else the one from the URL (may be None)."""
+    found = for_title(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+    if found:
+        if url_preset and (found["preset_id"], found["template_id"]) != (url_preset, url_template or "uniformlogo"):
+            logger.info("%s %s: using the %s preset %s (the URL's %s is only used when the library has none)",
+                        log_tag, rating_key, "rule's" if found["source"] == "rule" else "library's",
+                        found["preset_id"], url_preset)
+        return found["template_id"], found["preset_id"]
+    if url_preset:
+        return url_template or "uniformlogo", url_preset
+    return None, None

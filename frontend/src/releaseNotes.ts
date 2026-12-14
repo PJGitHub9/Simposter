@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.89',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: each library has a Library default with its Poster plan, Design preset and "Make posters for new titles a scan finds". Webhooks and scans draw with the design preset.',
+          'One webhook per Radarr or Sonarr is enough: each title uses its library\'s design preset. Add webhook in Settings, Media Servers makes one for every library. Older webhooks with a preset keep working.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'A poster plan rule can be "Simposter design" with its own preset, for titles with a tag or label (for example anime).',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.88',
     date: '2026-12-14',
     sections: [

@@ -252,7 +252,7 @@ watch([overlayOnly, () => props.movie.key, viewingServerId], ([on]) => { if (on)
 
 // ── MediUX first titles (v1.9.33) ──────────────────────────────────────────
 // The preview shows the poster MediUX first sends (the best-ranked creator's,
-// with the auto-generate preset's overlays in the overlays variant). "Preview
+// with the design preset's overlays in the overlays variant). "Preview
 // my own render" switches back to the normal editor render, which Send sends.
 const mediuxFirst = computed(() => (posterMode.value === 'mediux' || posterMode.value === 'mediux_overlay')
   && !isApiMode.value && props.movie.mediaType !== 'collection')

@@ -41,7 +41,7 @@ async function copyDetails() {
 interface Tip { title: string; how: string; where: string }
 const POSTER_TIPS: Tip[] = [
   { title: 'Same poster plan for a whole library',
-    how: 'Run the poster setup guide, or set Every title in the library\'s Poster plan. New titles get it too.',
+    how: 'Run the poster setup guide, or set the Poster plan in the library\'s Library default. New titles get it too.',
     where: 'Settings, Libraries, the library\'s Edit' },
   { title: 'One title done differently',
     how: 'Open the title and change Poster from in the Poster plan card. A plan set by hand always wins over the library\'s.',
@@ -69,7 +69,7 @@ const EXAMPLES: Example[] = [
     guide: ['Automatic posters: tick the library and pick your preset (this is the fallback)',
       'Use MediUX: Yes, and list your creators, best first',
       'Priority: MediUX first'],
-    settings: 'Settings, Libraries: Every title set to MediUX, automatic posters on with your preset. Creators in Settings, Sources, MediUX.',
+    settings: 'Settings, Libraries: Poster plan set to MediUX, Design preset set to your preset. Creators in Settings, Sources, MediUX.',
     note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
   { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
     want: 'Every title gets your design. When it can\'t be made (no textless poster or logo), the poster with text comes from your MediUX creators first.',
@@ -77,7 +77,7 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators',
       'Priority: your preset first, and tick "take the artwork from your MediUX creators first"',
       'When your preset can\'t be made: Use a poster with text'],
-    settings: 'Settings, Libraries: Every title set to Simposter design. Settings, Advanced, API Source Priority: MediUX at the top.',
+    settings: 'Settings, Libraries: Poster plan set to Simposter design. Settings, Advanced, API Source Priority: MediUX at the top.',
     note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. To switch to your design once it can be made, turn on Retry until the preset can be met in Settings, Automation.' },
   { name: 'A TV library with MediUX sets only',
     want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',
@@ -85,7 +85,7 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators',
       'Priority: MediUX first',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
-    settings: 'Settings, Libraries: the TV library\'s Every title set to MediUX, automatic posters off.',
+    settings: 'Settings, Libraries: the TV library\'s Poster plan set to MediUX, Make posters for new titles unticked.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
 ]
 

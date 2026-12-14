@@ -22,7 +22,7 @@ const message = ref('')
 const messageIsError = ref(false)
 const pieces = ref<Set<ApplyPiece>>(new Set(['poster']))
 const withOverlays = ref(false)
-// Where "with overlays" gets them: this library's auto-generate preset.
+// Where "with overlays" gets them: this library's design preset.
 const overlayPreset = ref<OverlayPreset | null>(null)
 // The poster preset whose overlays get drawn (v1.9.14); starts on the one above.
 const chosenOverlay = ref<PosterPreset | null>(null)

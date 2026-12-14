@@ -590,13 +590,14 @@ const allPresets = computed(() => {
   const presets: Preset[] = []
   Object.entries(availablePresets.value).forEach(([templateId, templateData]) => {
     // Kometa is a collections-only template; auto-generate renders movie/TV posters.
-    if (templateId === 'kometa') return
+    // Thumb art and title card presets aren't posters (v1.9.89).
+    if (templateId === 'kometa' || templateId === 'thumbart' || templateId === 'titlecard') return
     const templatePresets = (templateData as any).presets
     if (Array.isArray(templatePresets)) {
       templatePresets.forEach(preset => {
         presets.push({
           id: `${templateId}:${preset.id}`,
-          name: `${templateId} - ${preset.name}`
+          name: templateId === 'uniformlogo' ? preset.name : `${templateId} - ${preset.name}`
         })
       })
     }

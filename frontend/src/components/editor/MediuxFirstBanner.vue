@@ -46,7 +46,7 @@ const text = computed(() => {
     if (props.withOverlays) {
       t += ov.value
         ? `, with the overlays of the ${ov.value.preset_name} preset (${ov.value.source_text || ov.value.source}).`
-        : '. No overlays are drawn: none of this title\'s presets has any. Use the editor\'s preset below, or set an auto-generate preset with overlays in Settings, Libraries.'
+        : '. No overlays are drawn: none of this title\'s presets has any. Use the editor\'s preset below, or set a design preset with overlays in Settings, Libraries.'
     } else {
       t += '.'
     }
@@ -56,7 +56,7 @@ const text = computed(() => {
   }
   if (i.status === 'template') {
     if (!i.preset_name) {
-      return `None of your ranked creators has ${piece.value} yet, and this library has no auto-generate preset, so MediUX sends nothing for it. Below is your own render.`
+      return `None of your ranked creators has ${piece.value} yet, and this library has no design preset, so MediUX sends nothing for it. Below is your own render.`
     }
     return `${i.pending ? 'Not applied yet. ' : ''}None of your ranked creators has ${piece.value} yet, so MediUX makes it with the ${i.preset_name} preset until one does. Below is your own render with the editor's settings.`
   }

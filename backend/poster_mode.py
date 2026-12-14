@@ -74,7 +74,7 @@ def default_for(group_id: str) -> Optional[str]:
         return None
     g = _find_group(group_id)
     m = (g or {}).get("posterModeDefault")
-    return m if m in _RULE_RANK else None
+    return m if m in _RULE_RANK and m != "full" else None
 
 
 def _eff_d(row, group_id: str) -> Tuple[str, str]:
@@ -277,7 +277,9 @@ _ARR_REASONS = ("radarr tag", "sonarr tag")
 _MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full",
                "mediux": "MediUX first", "mediux_overlay": "MediUX first with overlays"}
 # Leave alone wins over the others; among equals the earlier rule wins.
-_RULE_RANK = {"overlay_only": 1, "mediux": 1, "mediux_overlay": 1, "leave_alone": 2}
+# "full" (v1.9.89): a rule can say Simposter design, usually with its own
+# preset. It ranks below the others, so Keep server poster or MediUX still win.
+_RULE_RANK = {"full": 0, "overlay_only": 1, "mediux": 1, "mediux_overlay": 1, "leave_alone": 2}
 
 
 def _find_group(group_id: str) -> Optional[Dict[str, Any]]:
@@ -328,7 +330,10 @@ def rules_for(group_id: str) -> List[Dict[str, Any]]:
         value = str(r.get("value") or "").strip()
         mode = r.get("mode")
         if source in RULE_SOURCES and value and mode in _RULE_RANK:
-            out.append({"source": source, "value": value, "mode": mode})
+            rule = {"source": source, "value": value, "mode": mode}
+            if mode == "full" and _s(r.get("presetId")):
+                rule.update(template_id=_s(r.get("templateId")) or "uniformlogo", preset_id=_s(r.get("presetId")))
+            out.append(rule)
     return out
 
 
@@ -528,7 +533,7 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
 
 def _rank(result: Tuple[str, str]) -> int:
     """A rule result's strength: the library default is below every rule."""
-    return 0 if result[1] == DEFAULT_REASON else _RULE_RANK.get(result[0], 0)
+    return -1 if result[1] == DEFAULT_REASON else _RULE_RANK.get(result[0], 0)
 
 
 def _cached_labels(group_id: str, media_type: str, key: Tuple[str, str]) -> List[str]:

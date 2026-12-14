@@ -380,7 +380,11 @@ class PosterModeRule(BaseModel):
     (LibraryGroup.arrInstanceId). Both case-insensitive."""
     source: str = "plex_label"
     value: str
-    mode: str  # overlay_only | leave_alone
+    mode: str  # overlay_only | leave_alone | mediux | mediux_overlay | full
+    # v1.9.89: mode "full" (Simposter design) with its own preset: titles with
+    # this label or tag are drawn with it instead of the library's design preset.
+    templateId: Optional[str] = None
+    presetId: Optional[str] = None
 
 
 class ArrInstance(BaseModel):

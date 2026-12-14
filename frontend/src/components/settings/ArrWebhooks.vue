@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Simposter webhooks inside one Radarr/Sonarr (v1.9.82): list them, add one
-// for a library group with a preset, remove one. Simposter creates and deletes
+// Simposter webhooks inside one Radarr/Sonarr (v1.9.82): list them, add one,
+// remove one. Since v1.9.89 the default is one webhook for every library, with
+// no preset: each title is drawn with its library's design preset. Simposter creates and deletes
 // the Webhook connection in Radarr/Sonarr itself, with the saved API key;
 // connections that aren't Simposter webhooks are never touched.
 import { computed, onMounted, ref, watch } from 'vue'
@@ -35,15 +36,9 @@ function groupName(h: Hook): string {
   return g?.name || h.group || (h.library_id ? `library ${h.library_id}` : 'All libraries')
 }
 function presetName(h: Hook): string {
-  return presets.value.find(p => p.id === h.preset_id)?.name || h.preset_id || '?'
+  if (!h.preset_id) return 'library design preset'
+  return presets.value.find(p => p.id === h.preset_id)?.name || h.preset_id
 }
-
-// The library's own auto-generate preset is the natural default.
-watch(groupId, id => {
-  const g = settings.libraryGroups.value.find(x => x.id === id)
-  const p = g?.autoGeneratePresetId
-  if (p && presets.value.some(x => x.id === p)) presetId.value = p
-})
 
 async function load() {
   if (props.unsaved) return
@@ -65,11 +60,10 @@ async function loadPresets() {
   try {
     const data = await (await fetch(`${apiBase}/api/presets`)).json()
     presets.value = data?.uniformlogo?.presets || []
-    if (!presetId.value) presetId.value = presets.value[0]?.id || ''
   } catch { /* the select stays empty */ }
 }
 
-const canAdd = computed(() => !props.unsaved && !busy.value && !!groupId.value && !!presetId.value && /^https?:\/\//i.test(address.value.trim()))
+const canAdd = computed(() => !props.unsaved && !busy.value && /^https?:\/\//i.test(address.value.trim()))
 
 async function add() {
   if (!canAdd.value) return
@@ -79,12 +73,12 @@ async function add() {
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhooks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ simposter_url: address.value.trim(), template_id: 'uniformlogo', preset_id: presetId.value, group_id: groupId.value }),
+      body: JSON.stringify({ simposter_url: address.value.trim(), template_id: presetId.value ? 'uniformlogo' : '', preset_id: presetId.value, group_id: groupId.value }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `Failed (${res.status})`)
     if (data.status === 'created') message.value = { ok: true, text: `Added "${data.name}" to ${app.value}` }
-    else if (data.status === 'exists') message.value = { ok: true, text: `${app.value} already has a webhook for this library ("${data.name}"), left as is` }
+    else if (data.status === 'exists') message.value = { ok: true, text: `${app.value} already has this webhook ("${data.name}"), left as is` }
     else message.value = { ok: false, text: data.error || 'Could not add the webhook' }
     await load()
   } catch (e) {
@@ -135,14 +129,16 @@ watch(() => props.unsaved, u => { if (!u) load() })
 
       <div class="arr-hook-add">
         <select v-model="groupId" aria-label="Library for the new webhook">
-          <option value="">Library…</option>
+          <option value="">All libraries (recommended)</option>
           <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
         <select v-model="presetId" aria-label="Poster preset for the new webhook">
-          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          <option value="">Each library's design preset</option>
+          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }} (only for libraries without one)</option>
         </select>
         <button type="button" class="secondary" :disabled="!canAdd" @click="add">{{ busy ? 'Working…' : 'Add webhook' }}</button>
       </div>
+      <p class="scan-hint">One webhook is enough. Each title gets its library's design preset (Settings, Libraries), or a rule's preset when its tag matches.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" />

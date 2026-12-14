@@ -97,13 +97,25 @@ def _send(method: str, url: str, api_key: str, path: str, json_body: Any = None,
     return r.status_code, data
 
 
-def build_webhook_url(type: str, simposter_url: str, template_id: str, preset_id: str, secret: str,
+def is_simposter_hook(value: str, type_: str) -> bool:
+    """A Simposter webhook URL for this app: /api/webhook/radarr (one for every
+    library, v1.9.89) or /api/webhook/radarr/{template}/{preset} (older)."""
+    from urllib.parse import urlparse
+    path = urlparse(str(value or "")).path.rstrip("/")
+    marker = f"/api/webhook/{type_}"
+    return path.endswith(marker) or f"{marker}/" in path
+
+
+def build_webhook_url(type: str, simposter_url: str, template_id: Optional[str], preset_id: Optional[str], secret: str,
                       group_id: Optional[str] = None) -> str:
-    """The Simposter webhook URL Radarr/Sonarr should call (same shape as
-    Settings -> Automation's generator)."""
+    """The Simposter webhook URL Radarr/Sonarr should call. Without a preset
+    (v1.9.89) it's the one webhook for every library: each title is drawn with
+    its library's design preset."""
     from urllib.parse import quote, urlencode
     base = str(simposter_url or "").strip().rstrip("/")
-    url = f"{base}/api/webhook/{type}/{quote(str(template_id), safe='')}/{quote(str(preset_id), safe='')}"
+    url = f"{base}/api/webhook/{type}"
+    if preset_id:
+        url += f"/{quote(str(template_id or 'uniformlogo'), safe='')}/{quote(str(preset_id), safe='')}"
     params = []
     if type == "sonarr":
         params.append(("include_seasons", "true"))
@@ -128,7 +140,7 @@ def _find_webhook(url, key, type_: str) -> Optional[Dict[str, Any]]:
         if not isinstance(n, dict) or n.get("implementation") != "Webhook":
             continue
         f = _field(n, "url")
-        if f and f"/api/webhook/{type_}/" in str(f.get("value") or ""):
+        if f and is_simposter_hook(str(f.get("value") or ""), type_):
             return n
     return None
 
@@ -237,7 +249,7 @@ def list_webhooks(instance: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(n, dict) or n.get("implementation") != "Webhook":
             continue
         value = str((_field(n, "url") or {}).get("value") or "")
-        if f"/api/webhook/{type_}/" not in value:
+        if not is_simposter_hook(value, type_):
             continue
         out.append({"id": n.get("id"), "name": str(n.get("name") or ""), "on_import": bool(n.get("onDownload")),
                     **_parse_hook(type_, value)})
@@ -272,7 +284,7 @@ def _stale_hooks(instance: Dict[str, Any], secret: str):
         if not isinstance(n, dict) or n.get("implementation") != "Webhook":
             continue
         value = str((_field(n, "url") or {}).get("value") or "")
-        if f"/api/webhook/{type_}/" in value and _url_secret(value) != str(secret or ""):
+        if is_simposter_hook(value, type_) and _url_secret(value) != str(secret or ""):
             out.append(n)
     return out, ""
 
@@ -324,7 +336,11 @@ def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, g
     listed = list_webhooks(instance)
     if listed["error"]:
         return {"status": "error", "name": "", "error": listed["error"]}
-    same = next((w for w in listed["webhooks"] if w["group_id"] == str(group_id)), None)
+    if group_id:
+        same = next((w for w in listed["webhooks"] if w["group_id"] == str(group_id)), None)
+    else:  # the one webhook for every library (v1.9.89)
+        same = next((w for w in listed["webhooks"] if not (w["group_id"] or w["group"] or w["library_id"])
+                     and not w["preset_id"]), None)
     if same:
         return {"status": "exists", "name": same["name"], "error": ""}
     return create_webhook(instance, webhook_url, name=name, allow_more=True)

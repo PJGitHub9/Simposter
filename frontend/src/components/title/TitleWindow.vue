@@ -432,7 +432,7 @@ function say(text: string, isError = false) {
   messageIsError.value = isError
 }
 
-// The library's auto-generate preset: the picker's starting choice.
+// The library's design preset: the picker's starting choice.
 const overlayPreset = computed(() => info.value?.overlay_preset ?? null)
 // The poster preset whose overlays "Import with overlays" draws (v1.9.14).
 const chosenOverlay = ref<PosterPreset | null>(null)

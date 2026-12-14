@@ -2,7 +2,7 @@
 // Which poster preset's overlays an import "with overlays" draws (v1.9.14).
 // Lists the poster template's presets (Kometa Creator presets make collection
 // art, so they're left out); ones without overlays are shown but can't be
-// picked. Starts on the library's auto-generate preset when that's usable.
+// picked. Starts on the library's design preset when that's usable.
 import { computed, onMounted, ref, watch } from 'vue'
 import { defaultPosterPreset, getPosterPresets, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 
@@ -16,7 +16,7 @@ const emit = defineEmits<{ (e: 'picked', p: PosterPreset | null): void }>()
 const list = ref<PosterPreset[]>([])
 const loaded = ref(false)
 const keyOf = (p: PosterPreset) => `${p.template_id}:${p.preset_id}`
-// The library's auto-generate preset, marked in the list.
+// The library's design preset, marked in the list.
 const autoKey = computed(() => {
   const a = props.autoPreset
   if (!a) return ''

@@ -124,7 +124,8 @@ const webhookType = ref<'radarr' | 'sonarr' | 'tautulli'>('radarr')
 // only, per this app's own Testing Checklist precedent for the Retry Queue
 // picker) is excluded from webhookTemplates below rather than offered.
 const webhookTemplate = ref('uniformlogo')
-const webhookPreset = ref('default')
+// '' (v1.9.89): each library's design preset (Settings, Libraries) draws the poster.
+const webhookPreset = ref('')
 const webhookIncludeSeasons = ref(true)
 const webhookEventTypes = ref('added,watched')
 const copiedWebhook = ref(false)
@@ -198,14 +199,16 @@ const generatedWebhookUrl = computed(() => {
       : `group_id=${encodeURIComponent(g.id)}`
   }
 
+  const path = webhookPreset.value ? `/${webhookTemplate.value}/${webhookPreset.value}` : ''
   if (webhookType.value === 'radarr') {
-    const base = `${baseUrl}/api/webhook/radarr/${webhookTemplate.value}/${webhookPreset.value}`
+    const base = `${baseUrl}/api/webhook/radarr${path}`
     return extraSuffix ? `${base}?${extraSuffix}` : base
   } else if (webhookType.value === 'sonarr') {
-    const base = `${baseUrl}/api/webhook/sonarr/${webhookTemplate.value}/${webhookPreset.value}?include_seasons=${webhookIncludeSeasons.value}`
+    const base = `${baseUrl}/api/webhook/sonarr${path}?include_seasons=${webhookIncludeSeasons.value}`
     return extraSuffix ? `${base}&${extraSuffix}` : base
   } else if (webhookType.value === 'tautulli') {
-    return `${baseUrl}/api/webhook/tautulli?template_id=${webhookTemplate.value}&preset_id=${webhookPreset.value}&event_types=${webhookEventTypes.value}`
+    const preset = webhookPreset.value ? `template_id=${webhookTemplate.value}&preset_id=${webhookPreset.value}&` : ''
+    return `${baseUrl}/api/webhook/tautulli?${preset}event_types=${webhookEventTypes.value}`
   }
   return ''
 })
@@ -300,7 +303,7 @@ const webhookInstructions = computed(() => {
             </select>
           </label>
 
-          <label>
+          <label v-if="webhookPreset">
             <span class="label-text">Template</span>
             <!-- Only ever offered as a real choice once a 2nd non-Kometa
                  template exists -- today there's exactly one (uniformlogo),
@@ -317,10 +320,12 @@ const webhookInstructions = computed(() => {
           <label>
             <span class="label-text">Preset</span>
             <select v-model="webhookPreset">
+              <option value="">Each library's design preset (recommended)</option>
               <option v-for="preset in webhookPresets" :key="preset.id" :value="preset.id">
-                {{ preset.name }}
+                {{ preset.name }} (only for libraries without one)
               </option>
             </select>
+            <span class="help-text">Each title is drawn with its library's design preset (Settings, Libraries), or a rule's preset for its label or tag. One webhook per Radarr or Sonarr is enough.</span>
           </label>
 
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one
@@ -328,7 +333,7 @@ const webhookInstructions = computed(() => {
           <label v-if="webhookType === 'radarr' || webhookType === 'sonarr'">
             <span class="label-text">Library group</span>
             <select v-model="webhookGroupId">
-              <option value="">Any (search all libraries)</option>
+              <option value="">All libraries (recommended)</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
             <span class="help-text" title="Groups are managed in Settings → Libraries. Renaming a group changes this URL, so update it in Radarr/Sonarr afterwards.">Posters go to every library in the group.</span>

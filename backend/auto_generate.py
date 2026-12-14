@@ -48,6 +48,20 @@ def _recently_handled_by_webhook(rating_key: str, tmdb_id: Optional[Any] = None,
     return False
 
 
+def _rule_preset(rating_key: str, library_id: str, is_tv: bool, template_id: str, preset_id: str):
+    """A "Simposter design" rule's preset for this title (v1.9.89), else the
+    library's own (template_id, preset_id)."""
+    try:
+        from . import design_preset
+        found = design_preset.for_title("plex-1", rating_key, library_id, is_tv)
+        if found and found.get("source") == "rule":
+            logger.info("[AUTO_GEN] %s: using the rule's preset %s", rating_key, found["preset_id"])
+            return found["template_id"], found["preset_id"]
+    except Exception as e:
+        logger.debug("[AUTO_GEN] Rule preset lookup failed for %s: %s", rating_key, e)
+    return template_id, preset_id
+
+
 def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id: str,
                       preset_id: Optional[str], auto_send: bool) -> Optional[str]:
     """Poster mode for a new Plex item. None: full, render as usual.
@@ -132,7 +146,9 @@ def process_new_content_for_library(
                     prefetch_ratings_for_render(template_id, preset_id,
                                                 [m.get("rating_key") or m.get("key") for m in new_movies], False)
 
+                    _lib_preset = (template_id, preset_id)
                     for movie in new_movies:
+                        template_id, preset_id = _lib_preset
                         results["movies_processed"] += 1
                         try:
                             rating_key = movie.get("rating_key") or movie.get("key")
@@ -146,6 +162,7 @@ def process_new_content_for_library(
                             if _mode is not None:  # overlay_only, handled
                                 results[{"ok": "movies_succeeded", "error": "movies_failed"}.get(_mode, "movies_skipped")] += 1
                                 continue
+                            template_id, preset_id = _rule_preset(rating_key, library_id, False, template_id, preset_id)
 
                             # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
                             if not auto_extras.poster_on("plex-1", library_id, False):
@@ -304,7 +321,9 @@ def process_new_content_for_library(
                     prefetch_ratings_for_render(template_id, preset_id,
                                                 [s.get("rating_key") or s.get("key") for s in new_tv_shows], True)
 
+                    _lib_preset = (template_id, preset_id)
                     for show in new_tv_shows:
+                        template_id, preset_id = _lib_preset
                         results["tv_shows_processed"] += 1
                         try:
                             rating_key = show.get("rating_key") or show.get("key")
@@ -318,6 +337,7 @@ def process_new_content_for_library(
                             if _mode is not None:  # overlay_only, handled
                                 results[{"ok": "tv_shows_succeeded", "error": "tv_shows_failed"}.get(_mode, "tv_shows_skipped")] += 1
                                 continue
+                            template_id, preset_id = _rule_preset(rating_key, library_id, True, template_id, preset_id)
 
                             # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
                             if not auto_extras.poster_on("plex-1", library_id, True):

@@ -73,7 +73,10 @@ export type ArrInstance = {
 export type PosterModeRule = {
   source: 'plex_label' | 'arr_tag'  // arr_tag: a tag in the group's linked Radarr/Sonarr
   value: string
-  mode: 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
+  mode: 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
+  // v1.9.89: mode full ("Simposter design") draws with this preset instead of the library's.
+  templateId?: string | null
+  presetId?: string | null
 }
 
 export type LibraryGroup = {

@@ -49,7 +49,7 @@ def api_arr_test(req: ArrTestRequest):
 class ArrWebhookRequest(BaseModel):
     simposter_url: str
     template_id: str = "uniformlogo"
-    preset_id: str
+    preset_id: str = ""  # v1.9.89: empty = the one webhook, drawn with each library's preset
 
 
 @router.get("/arr/{instance_id}/webhook")
@@ -81,9 +81,11 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
 
 class ArrLibraryWebhookRequest(BaseModel):
     simposter_url: str
+    # v1.9.89: both optional. No group: the one webhook for every library of
+    # this Radarr/Sonarr; no preset: each library's design preset draws it.
     template_id: str = "uniformlogo"
-    preset_id: str
-    group_id: str
+    preset_id: str = ""
+    group_id: str = ""
 
 
 def _saved_instance(instance_id: str) -> dict:
@@ -145,12 +147,15 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
         raise HTTPException(status_code=400, detail="The Simposter address must start with http:// or https://")
     ui = db.get_ui_settings() or {}
     want = "movie" if instance.get("type") == "radarr" else "tv"
+    secret = str((ui.get("automation") or {}).get("webhookSecret") or "")
+    if not req.group_id:
+        url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id, secret)
+        return arr_client.add_library_webhook(instance, url, "Simposter", "")
     group = next((g for g in ui.get("libraryGroups") or [] if str(g.get("id")) == str(req.group_id)), None)
     if not group:
         raise HTTPException(status_code=404, detail="Unknown library (save Settings first)")
     if group.get("mediaType") != want:
         raise HTTPException(status_code=400, detail=f"{instance.get('type', '').capitalize()} sends {'movies' if want == 'movie' else 'shows'}; pick a {'movie' if want == 'movie' else 'TV'} library")
-    secret = str((ui.get("automation") or {}).get("webhookSecret") or "")
     url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id,
                                        secret, group_id=str(req.group_id))
     name = f"Simposter ({group.get('name') or req.group_id})"[:100]

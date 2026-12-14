@@ -24,6 +24,24 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 ---
 
+## One webhook for every library (v1.9.89)
+
+The simplest setup is one webhook per Radarr or Sonarr, with no preset in the address:
+
+```
+http://your-server:8003/api/webhook/radarr
+http://your-server:8003/api/webhook/sonarr?include_seasons=true
+```
+
+Each title is drawn with, in order:
+1. the preset of a **Simposter design** rule that matches its Radarr/Sonarr tag or Plex label (Settings → Libraries, the group's **Poster plan rules**),
+2. its library's **Design preset** (the group's **Library default**),
+3. the preset in the webhook address, for addresses that have one (below).
+
+With none of these, the title gets no poster and the log says to set a design preset. Settings → Media Servers → **Add webhook** makes this kind of webhook by default.
+
+---
+
 ## Library groups
 
 Point Radarr/Sonarr at a **library group** — the recommended setup with any server, and the way to reach more than one server — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#library-groups). In **Settings → Automation**, pick the group in the generator's **Library group** dropdown; the URL gets a `group` parameter with the group's name:
@@ -47,7 +65,7 @@ Without a group, a webhook searches all your libraries: Plex's when Plex is conf
 ```
 http://your-server:8003/api/webhook/radarr/{template_id}/{preset_id}
 ```
-Template and preset are part of the URL path, not query params — e.g. `.../api/webhook/radarr/uniformlogo/default`.
+Template and preset are part of the URL path, not query params — e.g. `.../api/webhook/radarr/uniformlogo/default`. Both are optional: without them (`.../api/webhook/radarr`) each title uses its library's design preset. With them, the library's design preset (or a rule's) still wins; the URL's preset is only used for a library that has none.
 
 **Radarr setup:** Settings → Connect → add a Webhook connection.
 - **Trigger on:** On Import, On Upgrade

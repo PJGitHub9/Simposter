@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.89 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.89).
+
+### Changed
+- **Library default.** In Settings → Libraries, a group's Edit has one **Library default** block: the **Poster plan**, the **Design preset** and **Make posters for new titles a scan finds** (the old auto-generate switch). Webhooks use the design preset whether or not that box is ticked. MediUX titles that no ranked creator has yet still get it only with the box ticked, as before.
+- **One webhook per Radarr or Sonarr.** Webhooks now draw each title with its library's design preset. `/api/webhook/radarr` and `/api/webhook/sonarr` work without a template or preset; **Add webhook** in Settings → Media Servers makes one webhook for every library by default, and the URL generator in Settings → Automation offers "Each library's design preset". An older webhook with a preset in its address keeps working; its preset is only used for a library with no design preset.
+- The library preset list no longer offers thumb art and title card presets.
+
+### Added
+- **Simposter design rules with their own preset.** A poster plan rule can now say **Simposter design** and pick a preset, so titles with a Radarr/Sonarr tag or Plex label (for example anime) are drawn with another preset by webhooks and scans. Other rule plans win over it.
+
 ## v1.9.88 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.88).

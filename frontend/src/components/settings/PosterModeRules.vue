@@ -14,16 +14,23 @@ const props = defineProps<{
   arrLabel: string
   // The linked Radarr/Sonarr instance, if any (tag rules can match).
   arrInstanceId?: string | null
-  // v1.9.43: the plan of every title no rule matches; null = Simposter design.
-  defaultMode?: PosterModeRule['mode'] | null
   // Labels or tags can match here (a Plex library or a linked Radarr/Sonarr).
   canRule?: boolean
+  // v1.9.89: poster presets ("template:preset" ids) for a Simposter design rule.
+  presets?: { id: string; name: string }[]
 }>()
 
 const emit = defineEmits<{
   (e: 'update:rules', rules: PosterModeRule[]): void
-  (e: 'update:defaultMode', mode: PosterModeRule['mode'] | null): void
 }>()
+
+function rulePresetValue(rule: PosterModeRule): string {
+  return rule.presetId ? `${rule.templateId || 'uniformlogo'}:${rule.presetId}` : ''
+}
+function setRulePreset(i: number, value: string) {
+  const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
+  update(i, value ? { templateId: t || 'uniformlogo', presetId: p || null } : { templateId: null, presetId: null })
+}
 
 const labelListId = computed(() => `pm-labels-${props.groupId}`)
 const tagListId = computed(() => `pm-tags-${props.groupId}`)
@@ -74,34 +81,13 @@ function inactiveNote(rule: PosterModeRule): string {
 
 <template>
   <div class="mode-rules">
-    <span class="rules-title">Poster plan</span>
-    <label class="rule-row">
-      <span class="rules-help default-label">Every title</span>
-      <select
-        :value="defaultMode || ''"
-        class="rule-select"
-        aria-label="Poster plan for every title"
-        @change="emit('update:defaultMode', (($event.target as HTMLSelectElement).value || null) as PosterModeRule['mode'] | null)"
-      >
-        <option value="">Simposter design</option>
-        <option value="mediux">MediUX (auto pick)</option>
-        <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
-        <option value="leave_alone">Keep server poster</option>
-        <option value="overlay_only">Server poster + overlays</option>
-      </select>
-    </label>
-    <span class="rules-help">
-      <template v-if="defaultMode === 'mediux' || defaultMode === 'mediux_overlay'">
-        Each title gets the poster of your best-ranked MediUX creator (Settings, Sources) that has it. If none of them does, the auto-generate preset above is used (auto-generate must be on) until one posts.
-      </template>
-      Rules below and plans set by hand in the editor or Batch Edit win over this. Saving it applies it to every title in the library, so with MediUX their posters are sent.
-    </span>
     <template v-if="canRule !== false || rules.length">
-    <span class="rules-title">Rules</span>
+    <span class="rules-title">Poster plan rules</span>
     <span class="rules-help">
       A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
-      "Keep server poster" wins over the others; a plan set by hand in the editor or Batch Edit wins over every rule.
-      "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this group's auto-generate preset, else the preset last used on it.
+      "Keep server poster" wins over the others and "Simposter design" loses to them; a plan set by hand in the editor or Batch Edit wins over every rule.
+      "Simposter design" with a preset draws those titles with it, in webhooks and scans.
+      "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this library's design preset, else the preset last used on it.
     </span>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <select
@@ -125,10 +111,21 @@ function inactiveNote(rule: PosterModeRule): string {
         class="rule-select"
         @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
       >
+        <option value="full">Simposter design</option>
         <option value="mediux">MediUX (auto pick)</option>
         <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
         <option value="leave_alone">Keep server poster</option>
         <option value="overlay_only">Server poster + overlays</option>
+      </select>
+      <select
+        v-if="rule.mode === 'full'"
+        :value="rulePresetValue(rule)"
+        class="rule-select"
+        aria-label="Preset for this rule"
+        @change="setRulePreset(i, ($event.target as HTMLSelectElement).value)"
+      >
+        <option value="">Library design preset</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
@@ -165,10 +162,6 @@ function inactiveNote(rule: PosterModeRule): string {
   font-size: var(--fs-caption);
   color: var(--text-muted);
   line-height: 1.3;
-}
-
-.default-label {
-  min-width: 80px;
 }
 
 .rule-row {

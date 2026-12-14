@@ -158,10 +158,16 @@ def to_mode(poster: str, overlays: bool = False, pick: str = "ranked") -> Tuple[
 
 def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], media_type: str,
              group_id: str, item_key: Optional[str], rating_key: Optional[str], tmdb_id) -> None:
-    """Fill in design_preset (the library's auto-generate preset: what
-    automatic renders and MediUX fallbacks use) and overlay_preset."""
+    """Fill in design_preset (a rule's preset, else the library's design
+    preset: what automatic renders and MediUX fallbacks use) and overlay_preset."""
     from . import overlay_only
-    design = overlay_only._group_auto_generate(server_id, library_id, media_type)
+    design = None
+    if rating_key and plan.get("mode") == "full":
+        # v1.9.89: a "Simposter design" rule's preset wins over the library's.
+        from . import design_preset
+        design = design_preset.for_title(server_id, rating_key, library_id, media_type == "tv", tmdb_id)
+    if not design:
+        design = overlay_only._group_auto_generate(server_id, library_id, media_type)
     plan["design_preset"] = ({"template_id": design.get("template_id"), "preset_id": design.get("preset_id"),
                               "preset_name": overlay_only.preset_name(design.get("template_id") or "uniformlogo",
                                                                       design["preset_id"])}

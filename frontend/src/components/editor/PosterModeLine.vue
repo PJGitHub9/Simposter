@@ -275,7 +275,7 @@ watch(plan, p => {
     ? { template_id: o.template_id || 'uniformlogo', preset_id: o.preset_id, preset_name: o.preset_name || o.preset_id, has_overlays: true }
     : null
 })
-// The library's auto-generate preset: marked "(library default)" in the list.
+// The library's design preset: marked "(library default)" in the list.
 const ovAuto = computed(() => {
   const o = plan.value?.design_preset
   return o?.preset_id ? { template_id: o.template_id || 'uniformlogo', preset_id: o.preset_id, preset_name: o.preset_name || o.preset_id } : null
@@ -330,7 +330,7 @@ watch([mode, () => props.movie.key], loadOverlayOnlyPreset, { immediate: true })
 const ooText = computed(() => {
   if (!ooLoaded.value) return ''
   const p = ooPreset.value
-  if (!p) return "When another app changes the poster, no overlays are drawn yet: no preset is known. Send it once from here, or pick an auto-generate preset in Settings → Libraries."
+  if (!p) return "When another app changes the poster, no overlays are drawn yet: no preset is known. Send it once from here, or pick a design preset in Settings → Libraries."
   return `When another app changes the poster, Simposter draws the ${p.preset_name} overlays on it (${OVERLAY_ONLY_SOURCE[p.source]}).`
 })
 
@@ -358,7 +358,7 @@ watch(() => props.movie.key, () => {
       <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving"
         @change="choose(($event.target as HTMLSelectElement).value, overlaysOn, $event)">
         <option value="design" title="Simposter makes the poster with a template and preset.">Simposter design</option>
-        <option value="mediux" title="Your highest-ranked MediUX creator that has it; if none does, the library's auto-generate preset. Upgrades when a better-ranked creator posts.">MediUX</option>
+        <option value="mediux" title="Your highest-ranked MediUX creator that has it; if none does, the library's design preset. Upgrades when a better-ranked creator posts.">MediUX</option>
         <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
         <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded).">Keep server poster</option>
       </select>

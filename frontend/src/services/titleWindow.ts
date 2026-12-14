@@ -31,7 +31,7 @@ export interface WaitingPiece {
   created_at?: string
 }
 
-/** Imports "with overlays" draw this library's auto-generate preset's overlays
+/** Imports "with overlays" draw this library's design preset's overlays
  *  (Settings → Libraries). null: the library has none, so there's nothing to draw. */
 export interface OverlayPreset {
   template_id: string
@@ -64,7 +64,7 @@ export function getPosterPresets(force = false): Promise<PosterPreset[]> {
   return posterPresetsCache
 }
 
-/** The picker's starting choice: the library's auto-generate preset when it's a
+/** The picker's starting choice: the library's design preset when it's a
  *  poster preset with overlays, else the first poster preset with overlays. */
 export function defaultPosterPreset(list: PosterPreset[], auto: OverlayPreset | null): PosterPreset | null {
   const usable = list.filter(p => p.has_overlays)
@@ -77,7 +77,7 @@ export const NO_POSTER_PRESET =
   'No poster preset has overlays yet. Add overlays to a preset in Template Manager.'
 
 export const NO_OVERLAY_PRESET =
-  "This library has no auto-generate preset, so there are no overlays to add. Pick one in Settings → Libraries."
+  "This library has no design preset, so there are no overlays to add. Pick one in Settings → Libraries."
 
 /** The collection a movie belongs to (TMDb's, which MediUX shares), with its MediUX link. */
 export interface TitleCollection { tmdb_id: number; title: string; url: string }

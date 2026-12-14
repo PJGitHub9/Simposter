@@ -118,22 +118,43 @@
          auto_generate.py/webhooks.py/scheduler.py actually consume); when
          there's no Plex member, it reads/writes the LibraryGroup's own
          fields directly (the only storage a Plex-less group has). -->
-    <div v-if="hasAnyMember" class="auto-gen-section">
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="autoGenEnabled" @change="onAutoGenToggle" />
-        <span>Enable automatic poster generation for new content</span>
-      </label>
-
-      <div v-if="autoGenEnabled" class="preset-selection">
+    <!-- Library default (v1.9.89): the poster plan, the design preset (used by
+         scans, webhooks and MediUX fallbacks, backend/design_preset.py) and
+         whether a scan makes posters for new titles. -->
+    <div v-if="hasAnyMember" class="auto-gen-section library-default">
+      <span class="label-text">Library default</span>
+      <div class="default-grid">
         <label>
-          <span class="label-text">Template & Preset</span>
-          <select :value="presetValue" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
-            <option value="">Select a preset...</option>
+          <span class="help-text">Poster plan</span>
+          <select :value="group.posterModeDefault || ''" aria-label="Poster plan for every title"
+                  @change="onDefaultModeChange((($event.target as HTMLSelectElement).value || null) as PosterModeRule['mode'] | null)">
+            <option value="">Simposter design</option>
+            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
+            <option value="leave_alone">Keep server poster</option>
+            <option value="overlay_only">Server poster + overlays</option>
+          </select>
+        </label>
+        <label>
+          <span class="help-text">Design preset</span>
+          <select :value="presetValue" aria-label="Design preset" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
+            <option value="">None</option>
             <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
           </select>
-          <span class="help-text">Choose which template/preset to use for auto-generation</span>
         </label>
       </div>
+      <span class="help-text">
+        The design preset draws this library's Simposter posters from webhooks and scans.
+        A rule below can pick another preset. With the box below ticked, MediUX titles that
+        no ranked creator has yet get it too; unticked, they keep their server poster.
+        <template v-if="!presetValue"> With None, webhooks use the preset in their address, if any.</template>
+      </span>
+      <span class="help-text">Rules below and plans set by hand in the editor or Batch Edit win over the poster plan. Saving a new plan applies it to every title, so with MediUX their posters are sent.</span>
+      <label class="checkbox-label">
+        <input type="checkbox" :checked="autoGenEnabled" @change="onAutoGenToggle" />
+        <span>Make posters for new titles a scan finds</span>
+      </label>
+      <span v-if="autoGenEnabled && !presetValue" class="help-text warn-text">Pick a design preset, or scans can't make posters.</span>
     </div>
 
     <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
@@ -202,10 +223,9 @@
       :has-plex="!!plexMember"
       :arr-label="arrLabel"
       :arr-instance-id="arrLinkedId"
-      :default-mode="group.posterModeDefault || null"
       :can-rule="!!(plexMember || group.arrInstanceId)"
+      :presets="allPresets"
       @update:rules="onRulesChange"
-      @update:default-mode="onDefaultModeChange"
     />
 
     <!-- Plex labels removed when a poster is sent to this group's Plex library
@@ -400,13 +420,14 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
   if (props.group.members.some(m => !memberAvailable(m))) {
     parts.push({ text: 'A linked server is missing or disabled', warn: true })
   }
+  const preset = props.allPresets.find(p => p.id === presetValue.value)
+  if (preset) parts.push({ text: `Design: ${preset.name}` })
   if (autoGenEnabled.value) {
-    const preset = props.allPresets.find(p => p.id === presetValue.value)
     parts.push(preset
-      ? { text: `Auto-generate: ${preset.name}` }
-      : { text: 'Auto-generate on, no preset picked', warn: true })
+      ? { text: 'New titles: on' }
+      : { text: 'New titles on, no design preset', warn: true })
   } else {
-    parts.push({ text: 'Auto-generate off' })
+    parts.push({ text: 'New titles: off' })
   }
   const extras = [
     props.group.autoSendBackdrop ? 'backdrop' : '',
@@ -419,7 +440,7 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
     const n = new Set([...(props.removeLabels || []), ...(props.kometaCompatibility ? [KOMETA_LABEL] : [])]).size
     if (n) parts.push({ text: `Removes ${n} Plex label${n === 1 ? '' : 's'}` })
   }
-  if (props.group.posterModeDefault) parts.push({ text: `Every title: ${MODE_LABELS[props.group.posterModeDefault]}` })
+  if (props.group.posterModeDefault) parts.push({ text: `Poster plan: ${MODE_LABELS[props.group.posterModeDefault]}` })
   const rules = (props.group.posterModeRules || []).length
   if (rules) parts.push({ text: `${rules} poster mode rule${rules === 1 ? '' : 's'}` })
   return parts
@@ -1071,6 +1092,13 @@ function removeGroup() {
 .auto-send-thumb { display: flex; flex-direction: column; gap: 4px; margin-left: 26px; max-width: 360px; }
 .auto-send-thumb.on-change-field { margin-left: 0; }
 
+.library-default { display: flex; flex-direction: column; gap: 8px; }
+.library-default .label-text { margin-bottom: 0; }
+.default-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.default-grid label { display: flex; flex-direction: column; gap: 2px; }
+.default-grid .help-text { margin-top: 0; }
+.default-grid select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
+.warn-text { color: #fbbf24; }
 .auto-gen-section {
   margin-top: 14px;
   padding-top: 14px;
