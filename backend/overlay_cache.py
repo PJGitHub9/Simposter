@@ -53,7 +53,8 @@ def signature(options: Dict[str, Any]) -> str:
 
 
 def cache_path(template_id: str, preset_id: str, options: Dict[str, Any]) -> Path:
-    return overlay_dir(template_id) / f"{preset_id}--{signature(options)}.png"
+    from .templates.canvas import for_template
+    return overlay_dir(template_id) / f"{preset_id}--{signature(for_template(template_id, options))}.png"
 
 
 def parse_name(stem: str) -> Optional[Tuple[str, str]]:
@@ -72,6 +73,8 @@ def ensure(template_id: str, preset_id: str, options: Dict[str, Any]) -> Optiona
         return path
     try:
         from .rendering import generate_overlay
+        from .templates.canvas import for_template
+        options = for_template(template_id, options)
         w, h = _canvas(options)
         img = generate_overlay(options, w, h)
         path.parent.mkdir(parents=True, exist_ok=True)

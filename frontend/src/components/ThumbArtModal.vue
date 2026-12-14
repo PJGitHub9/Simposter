@@ -88,6 +88,19 @@ const selectedTemplate = ref('uniformlogo')
 const selectedPreset = ref('')
 const availablePresets = computed(() => templatesData.value[selectedTemplate.value]?.presets || [])
 const templateKeys = computed(() => Object.keys(templatesData.value).filter((t) => !EXCLUDED_TEMPLATES.has(t)))
+// One Preset list (v1.9.77): thumb art presets first, then poster presets fitted to 16:9.
+const thumbPresets = computed(() => templatesData.value.thumbart?.presets || [])
+const posterTemplateKeys = computed(() => templateKeys.value.filter((t) => t !== 'thumbart'))
+const presetChoice = computed({
+  get: () => (selectedPreset.value ? `${selectedTemplate.value}::${selectedPreset.value}` : ''),
+  set: (v: string) => {
+    const i = v.indexOf('::')
+    if (i < 0) return
+    selectedTemplate.value = v.slice(0, i)
+    selectedPreset.value = v.slice(i + 2)
+  },
+})
+const isThumbPreset = computed(() => selectedTemplate.value === 'thumbart')
 
 const loadingPresets = ref(false)
 const saving = ref(false)
@@ -104,9 +117,14 @@ function defaultPresetId(presets: PresetRecord[]): string {
 async function loadPresets() {
   loadingPresets.value = true
   try {
-    const res = await fetch(`${apiBase}/api/presets`)
+    const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
     if (res.ok) {
       templatesData.value = await res.json()
+      // Start on a thumb art preset when there is one, else the poster presets as before.
+      if (!selectedPreset.value && thumbPresets.value.length) {
+        selectedTemplate.value = 'thumbart'
+        selectedPreset.value = thumbPresets.value[0]!.id
+      }
       const tplKeys = templateKeys.value
       if (tplKeys.length && !tplKeys.includes(selectedTemplate.value)) {
         selectedTemplate.value = tplKeys[0] ?? selectedTemplate.value
@@ -134,11 +152,46 @@ watch(selectedTemplate, () => {
 // preset's logo box is tuned for a tall poster; on the short landscape canvas its
 // height-limited logo comes out small, so the size can be raised here.
 const posterShiftY = ref(0)
+// A poster preset starts at 150% (its logo box is tuned for a tall poster); a thumb
+// art preset is already made for 16:9, so it starts at 100%.
 const logoScale = ref(150)  // backend/batch_art.py THUMB_LOGO_SCALE uses the same default
-watch(selectedPreset, () => {
+watch([selectedTemplate, selectedPreset], () => {
   const preset = availablePresets.value.find((p) => p.id === selectedPreset.value)
   posterShiftY.value = Math.round((Number(preset?.options?.poster_shift_y) || 0) * 100)
+  logoScale.value = isThumbPreset.value ? 100 : 150
 })
+
+// Save the current look as a thumb art preset (v1.9.77).
+const savingPreset = ref(false)
+const presetMessage = ref<string | null>(null)
+async function saveAsThumbPreset() {
+  const name = window.prompt('Name for the new thumb art preset', '')?.trim()
+  if (!name) return
+  savingPreset.value = true
+  presetMessage.value = null
+  try {
+    const res = await fetch(`${apiBase}/api/presets/thumb-from-poster`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        from_template_id: selectedTemplate.value,
+        from_preset_id: selectedPreset.value,
+        logo_scale: logoScale.value / 100,
+        poster_shift_y: posterShiftY.value / 100,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `HTTP ${res.status}`)
+    await loadPresets()
+    presetChoice.value = `thumbart::${data.preset_id}`
+    presetMessage.value = `Saved as "${name}". Edit it in Template Manager, Thumb art presets.`
+  } catch (e) {
+    presetMessage.value = e instanceof Error ? e.message : 'Could not save the preset'
+  } finally {
+    savingPreset.value = false
+  }
+}
 
 // Backdrop/logo candidates from TMDb/Fanart -- never the item's current server
 // art, which for a managed library is already a composited render (Quirk #43).
@@ -435,18 +488,24 @@ onMounted(async () => {
         <template v-else>
           <div class="controls-row">
             <div class="control">
-              <label>Template</label>
-              <select aria-label="Template" v-model="selectedTemplate" :disabled="loadingPresets">
-                <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
+              <label>Preset</label>
+              <select aria-label="Preset" v-model="presetChoice" :disabled="loadingPresets">
+                <optgroup v-if="thumbPresets.length" label="Thumb art presets">
+                  <option v-for="p in thumbPresets" :key="`t-${p.id}`" :value="`thumbart::${p.id}`">{{ p.name || p.id }}</option>
+                </optgroup>
+                <optgroup v-for="t in posterTemplateKeys" :key="t" :label="thumbPresets.length ? 'Poster presets, fitted to 16:9' : 'Poster presets'">
+                  <option v-for="p in (templatesData[t]?.presets || [])" :key="`${t}-${p.id}`" :value="`${t}::${p.id}`">{{ p.name || p.id }}</option>
+                </optgroup>
               </select>
             </div>
-            <div class="control">
-              <label>Preset</label>
-              <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
-                <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-              </select>
+            <div class="control control-save">
+              <button class="secondary" :disabled="savingPreset || !selectedPreset" @click="saveAsThumbPreset"
+                title="Save this look (preset, logo size and backdrop position) as a thumb art preset">
+                {{ savingPreset ? 'Saving…' : 'Save as thumb art preset' }}
+              </button>
             </div>
           </div>
+          <div v-if="presetMessage" class="feedback">{{ presetMessage }}</div>
 
           <div class="main-row">
             <div class="preview-column">
@@ -658,6 +717,11 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.control.control-save {
+  flex: 0 0 auto;
+  justify-content: flex-end;
 }
 
 .control label {

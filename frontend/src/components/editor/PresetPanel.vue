@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref } from 'vue'
 import { usePresetService } from '../../services/presets'
 import type { PresetOptions } from '../../services/types'
@@ -31,7 +32,7 @@ load()
       <label class="field">
         <span>Template</span>
         <select v-model="selectedTemplate">
-          <option v-for="tpl in templates" :key="tpl" :value="tpl">{{ tpl }}</option>
+          <option v-for="tpl in templates" :key="tpl" :value="tpl">{{ templateLabel(tpl) }}</option>
         </select>
       </label>
       <label class="field">

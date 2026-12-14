@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref, onMounted, computed, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
@@ -999,7 +1000,7 @@ onMounted(async () => {
           <select v-model="selectedTemplate" @change="fetchHistory">
             <option value="all">All Templates</option>
             <option v-for="tmpl in templates" :key="tmpl" :value="tmpl">
-              {{ tmpl }}
+              {{ templateLabel(tmpl) }}
             </option>
           </select>
         </label>
@@ -1119,7 +1120,7 @@ onMounted(async () => {
               {{ getLibraryName(record.library_id) }}
             </td>
             <td class="template-cell">
-              {{ record.template_id || '—' }}
+              {{ templateLabel(record.template_id) || '—' }}
             </td>
             <td class="preset-cell">
               {{ resolvePresetName(record.template_id, record.preset_id) }}
@@ -1235,7 +1236,7 @@ onMounted(async () => {
               <td class="date-cell">
                 {{ item.last_attempted_at ? formatDate(item.last_attempted_at) : 'Not yet' }}
               </td>
-              <td class="year-cell">{{ item.template_id }} / {{ resolvePresetName(item.template_id, item.preset_id) }}</td>
+              <td class="year-cell">{{ templateLabel(item.template_id) }} / {{ resolvePresetName(item.template_id, item.preset_id) }}</td>
               <td>
                 <span :class="['action-badge', item.status === 'pending' ? 'action-plex' : 'action-local']">
                   {{ item.status }}

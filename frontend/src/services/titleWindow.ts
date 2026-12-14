@@ -39,9 +39,9 @@ export interface OverlayPreset {
   preset_name: string
 }
 
-const TEMPLATE_NAMES: Record<string, string> = { uniformlogo: 'Uniform Logo' }
+const TEMPLATE_NAMES: Record<string, string> = { uniformlogo: 'Poster', kometa: 'Collection art', thumbart: 'Thumb art' }
 
-/** "the Plex-Requests preset (Uniform Logo template)" */
+/** "the Plex-Requests preset (Collection art template)" */
 export function overlayPresetText(p: OverlayPreset): string {
   return `the ${p.preset_name} preset (${TEMPLATE_NAMES[p.template_id] || p.template_id} template)`
 }

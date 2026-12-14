@@ -194,8 +194,16 @@ export const KOMETA_FIELDS: PresetField[] = [
   ...BORDER,
 ]
 
+// Thumb art presets (v1.9.77): the poster fields on the 16:9 canvas. The backdrop is
+// picked on its own (textless first), so the poster filter and fallbacks don't apply.
+const THUMB_FIELDS: PresetField[] = UNIFORMLOGO_FIELDS
+  .filter(f => f.group !== 'fallback' && f.key !== 'poster_filter')
+  .map(f => f.key === 'poster_shift_y' ? { ...f, label: 'Backdrop position %', section: 'Backdrop' } : f)
+
 export function fieldsFor(templateId: string): PresetField[] {
-  return templateId === 'kometa' ? KOMETA_FIELDS : UNIFORMLOGO_FIELDS
+  if (templateId === 'kometa') return KOMETA_FIELDS
+  if (templateId === 'thumbart') return THUMB_FIELDS
+  return UNIFORMLOGO_FIELDS
 }
 
 /** Whether a field is shown, given the values the form currently shows. */

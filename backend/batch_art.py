@@ -23,6 +23,7 @@ from . import database as db
 logger = logging.getLogger("simposter")
 
 THUMB_TYPES = ("jellyfin", "emby")
+THUMB_TEMPLATE = "thumbart"  # thumb art presets (templates/canvas.py)
 THUMB_LOGO_SCALE = 1.5  # keep in step with ThumbArtModal logoScale default (150)
 
 
@@ -85,8 +86,9 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
             out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
         if getattr(req, "send_thumb_art", False):
             logo = _first_logo(images)
-            opts = dict(base_options or {}, movie_title=title, movie_year=str(year) if year else "")
-            out["thumb_art"] = _send_thumb(copies, backdrop, logo, req, opts, is_tv, title)
+            tpl, opts = thumb_render_setup(req.template_id, getattr(req, "thumb_preset_id", None), base_options)
+            opts = dict(opts, movie_title=title, movie_year=str(year) if year else "")
+            out["thumb_art"] = _send_thumb(copies, backdrop, logo, tpl, opts, is_tv, title)
     except Exception as e:
         logger.warning("[BATCH] Backdrop/thumb art for %s failed: %s", title or rating_key, e)
         out["error"] = str(e)
@@ -121,6 +123,16 @@ def _first_logo(images: Dict[str, Any]) -> Optional[str]:
     return logos[0]["url"] if logos else None  # the Thumb Art editor's default logo
 
 
+def thumb_render_setup(template_id: str, thumb_preset_id: Optional[str],
+                       base_options: Optional[Dict[str, Any]]) -> tuple:
+    """(template_id, options) for a title's thumb art: the thumb art preset when one is
+    picked, else the batch's poster preset (fitted to 16:9 in render_thumb)."""
+    if thumb_preset_id:
+        from .tmdb_render import load_preset_context
+        return THUMB_TEMPLATE, dict(load_preset_context(THUMB_TEMPLATE, thumb_preset_id, {}, log_label="[BATCH_THUMB]").options)
+    return template_id, dict(base_options or {})
+
+
 def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_options: Dict[str, Any]) -> bytes:
     """The batch's thumb art as JPEG bytes: the template on the 16:9 canvas, no overlays,
     with the Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%;
@@ -128,9 +140,10 @@ def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_opti
     from .rendering import render_poster_image
     opts = dict(base_options or {})
     opts["canvas_mode"] = "thumb"
-    for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
-        if opts.get(k) is not None:
-            opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
+    if template_id != THUMB_TEMPLATE:  # a poster preset fitted to 16:9; a thumb art preset is used as it is
+        for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
+            if opts.get(k) is not None:
+                opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
     for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
         opts.pop(k, None)
     img = render_poster_image(template_id, backdrop, logo, opts)
@@ -140,24 +153,33 @@ def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_opti
 
 
 def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], is_tv: bool,
-                  options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                  options: Optional[Dict[str, Any]] = None, thumb_preset_id: Optional[str] = None,
+                  tmdb_id: Optional[int] = None, title: Optional[str] = None, year: Optional[str] = None) -> Dict[str, Any]:
     """Batch Edit's thumb art preview: exactly what send_extras would render for this
     title (same backdrop, logo, options). {image_base64} or {error}."""
     from .tmdb_render import load_preset_context
-    title, year = db.get_title_for_rating_key(rating_key)
-    tmdb_id, _tvdb = db.get_ids_for_rating_key(rating_key)
+    if rating_key:
+        title, year = db.get_title_for_rating_key(rating_key)
+        tmdb_id, _tvdb = db.get_ids_for_rating_key(rating_key)
     if not tmdb_id:
         return {"error": "No TMDb id, so no backdrop to pick"}
     images = _images(tmdb_id, is_tv)
     backdrop = _pick(images.get("backdrops") or [])
     if not backdrop:
         return {"error": "No backdrop found for this title"}
-    base = dict(load_preset_context(template_id, preset_id, options or {}, log_label="[BATCH_THUMB]").options)
+    if template_id == THUMB_TEMPLATE:  # previewing a thumb art preset itself (Template Manager)
+        thumb_preset_id, preset_id = preset_id, None
+    if thumb_preset_id:
+        tpl = THUMB_TEMPLATE
+        base = dict(load_preset_context(THUMB_TEMPLATE, thumb_preset_id, options or {}, log_label="[BATCH_THUMB]").options)
+    else:
+        tpl = template_id
+        base = dict(load_preset_context(template_id, preset_id, options or {}, log_label="[BATCH_THUMB]").options)
     base.update(movie_title=title or "", movie_year=str(year) if year else "")
-    return {"image_base64": base64.b64encode(render_thumb(template_id, backdrop, _first_logo(images), base)).decode()}
+    return {"image_base64": base64.b64encode(render_thumb(tpl, backdrop, _first_logo(images), base)).decode()}
 
 
-def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str], req, base_options: Dict[str, Any],
+def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str], template_id: str, base_options: Dict[str, Any],
                 is_tv: bool, title: str) -> Dict[str, Any]:
     from .api.media_server_send import MediaServerSendRequest, api_send_thumb_art
     res: Dict[str, Any] = {"sent": [], "errors": []}
@@ -166,7 +188,7 @@ def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str]
         res["errors"].append("Thumb art goes to Jellyfin and Emby; none of the servers sent to has this title")
         return res
     try:
-        data_url = "data:image/jpeg;base64," + base64.b64encode(render_thumb(req.template_id, backdrop, logo, base_options)).decode()
+        data_url = "data:image/jpeg;base64," + base64.b64encode(render_thumb(template_id, backdrop, logo, base_options)).decode()
     except Exception as e:
         res["errors"].append(f"render failed: {e}")
         logger.warning("[BATCH] %s: thumb art render failed: %s", title, e)

@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.77',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Thumb art presets: design thumb art on the 16:9 shape in Template Manager, then use them in the Thumb Art editor and Batch Edit.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['No more "uniformlogo" and "kometa": presets are called Poster, Thumb art and Collection art.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.76',
     date: '2026-12-13',
     sections: [

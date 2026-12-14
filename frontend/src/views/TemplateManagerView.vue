@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { onMounted, ref, computed, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
@@ -86,8 +87,8 @@ const movieSearchResults = computed<PreviewItem[]>(() => {
   return movies.value.filter((m) => (m.title || '').toLowerCase().includes(query)).slice(0, 25)
 })
 
-// Movie/TV (uniformlogo) presets first; collection-only (kometa) presets last.
-const TEMPLATE_ORDER = ['uniformlogo', 'kometa']
+// Poster presets first, then thumb art, then collection art (kometa).
+const TEMPLATE_ORDER = ['uniformlogo', 'thumbart', 'kometa']
 const orderedTemplates = computed(() =>
   Object.entries(presets.value || {}).sort(([a], [b]) => {
     const ia = TEMPLATE_ORDER.indexOf(a)
@@ -96,7 +97,36 @@ const orderedTemplates = computed(() =>
   })
 )
 const templateHeading = (id: string) =>
-  id === 'uniformlogo' ? 'Movie & TV presets' : id === 'kometa' ? 'Collection presets (Kometa)' : id
+  id === 'uniformlogo' ? 'Poster presets' : id === 'thumbart' ? 'Thumb art presets'
+    : id === 'kometa' ? 'Collection art presets (Kometa)' : id
+
+// ---- New thumb art preset (v1.9.77): starts as a poster preset looks on 16:9 today ----
+const newThumbName = ref('')
+const newThumbFrom = ref('')
+const creatingThumb = ref(false)
+const posterPresetList = computed(() => presets.value?.uniformlogo?.presets || [])
+const createThumbPreset = async () => {
+  const name = newThumbName.value.trim()
+  if (!name || creatingThumb.value) return
+  creatingThumb.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/presets/thumb-from-poster`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: 'uniformlogo', from_preset_id: newThumbFrom.value || null }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newThumbName.value = ''
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `thumbart::${data.preset_id}`])
+    showSuccess(`Created thumb art preset "${name}"`)
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingThumb.value = false
+  }
+}
 
 const presetCount = computed(() =>
   Object.values(presets.value).reduce((acc, tpl) => acc + (tpl.presets?.length || 0), 0)
@@ -179,9 +209,11 @@ const hasSeasonOptions = (preset: Preset) => {
 const fetchPresets = async (quiet = false) => {
   if (!quiet && !Object.keys(presets.value || {}).length) loading.value = true
   try {
-    const res = await fetch(`${apiBase}/api/presets`)
+    const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
     if (!res.ok) throw new Error(`API error ${res.status}`)
-    presets.value = await res.json()
+    const data = await res.json()
+    // The Thumb art block shows even before the first thumb art preset exists.
+    presets.value = { ...data, thumbart: data?.thumbart || { presets: [] } }
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Failed to load presets')
   } finally {
@@ -670,7 +702,48 @@ const fetchCollectionTitles = async () => {
   } catch { /* ignore -- falls back to a generic title */ }
 }
 
+const previewThumbPreset = async (preset: Preset) => {
+  const movie = resolvePreviewMovie()
+  if (!movie) { previewError.value = 'No movies available to preview'; return }
+  const isShow = movie.kind === 'show' || movie.kind === 'season'
+  const showTitle = movie.kind === 'season' ? movie.title.replace(/ - Season \d+$/, '') : movie.title
+  previewMovie.value = movie
+  previewTemplate.value = { templateId: 'thumbart', presetName: preset.name || preset.id, presetId: preset.id }
+  previewUrl.value = ''
+  previewLoading.value = true
+  previewError.value = ''
+  try {
+    // A season preview item carries its show's key: thumb art uses the show's backdrop.
+    const ratingKey = movie.tmdbId ? null : movie.key
+    const res = await fetch(`${apiBase}/api/batch-thumb-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rating_key: ratingKey,
+        template_id: 'thumbart',
+        preset_id: preset.id,
+        is_tv: movie.tmdbId ? movie.tmdbType === 'tv' : isShow,
+        tmdb_id: movie.tmdbId || null,
+        title: showTitle,
+        year: movie.year ? String(movie.year) : null,
+      }),
+    })
+    if (!res.ok) {
+      let message = `Preview failed (${res.status})`
+      try { const err = await res.json(); if (err?.detail) message = err.detail } catch { /* ignore */ }
+      throw new Error(message)
+    }
+    const data = await res.json()
+    previewUrl.value = `data:image/jpeg;base64,${data.image_base64}`
+  } catch (e) {
+    previewError.value = e instanceof Error ? e.message : 'Preview failed'
+  } finally {
+    previewLoading.value = false
+  }
+}
+
 const previewPreset = async (templateId: string, preset: Preset) => {
+  if (templateId === 'thumbart') return previewThumbPreset(preset)
   const isKometa = templateId === 'kometa'
   let movie: PreviewItem | null
   if (isKometa) {
@@ -782,6 +855,22 @@ onMounted(async () => {
                 <h4>{{ templateHeading(templateId) }}</h4>
                 <span class="count">{{ tpl.presets?.length || 0 }} preset{{ tpl.presets?.length === 1 ? '' : 's' }}</span>
               </div>
+              <div v-if="templateId === 'thumbart'" class="thumb-new">
+                <p class="thumb-new-help">
+                  Thumb art is the 16:9 image Jellyfin and Emby show for a title. A thumb art preset is designed on that shape.
+                  Start one from a poster preset: it begins looking the way that poster preset looks as thumb art today.
+                </p>
+                <div class="thumb-new-row">
+                  <input v-model="newThumbName" class="thumb-new-name" placeholder="New preset name" aria-label="New thumb art preset name" @keydown.enter="createThumbPreset" />
+                  <select v-model="newThumbFrom" aria-label="Start from poster preset">
+                    <option value="">Start from the defaults</option>
+                    <option v-for="p in posterPresetList" :key="p.id" :value="p.id">Start from {{ p.name || p.id }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newThumbName.trim() || creatingThumb" @click="createThumbPreset">
+                    {{ creatingThumb ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+              </div>
 
               <div class="preset-cards">
                 <div
@@ -826,13 +915,13 @@ onMounted(async () => {
                         <span class="chip-key">Logo</span>
                         <span class="chip-val">{{ logoLabel(preset.options) }}</span>
                       </span>
-                      <span class="chip chip-default">
+                      <span v-if="templateId !== 'thumbart'" class="chip chip-default">
                         <span class="chip-key">Poster</span>
                         <span class="chip-val">{{ posterLabel(preset.options) }}</span>
                       </span>
                       <span v-if="preset.options.text_overlay_enabled" class="chip chip-accent">Text overlay</span>
                       <span v-if="hasSeasonOptions(preset)" class="chip chip-season">Season config</span>
-                      <span v-if="hasFallback(preset.options)" class="chip chip-warn" :title="fallbackSummary(preset.options)">Fallback</span>
+                      <span v-if="templateId !== 'thumbart' && hasFallback(preset.options)" class="chip chip-warn" :title="fallbackSummary(preset.options)">Fallback</span>
                     </div>
 
                     <div class="preset-actions">
@@ -1037,7 +1126,7 @@ onMounted(async () => {
             <div class="preview-info">
               <div class="preview-details">
                 <p class="preview-template" v-if="previewTemplate">
-                  <strong>{{ previewTemplate.templateId }}</strong> / {{ previewTemplate.presetName }}
+                  <strong>{{ templateLabel(previewTemplate.templateId) }}</strong> / {{ previewTemplate.presetName }}
                 </p>
                 <p class="preview-movie" v-if="previewMovie">{{ previewMovie.title }}</p>
               </div>
@@ -1080,6 +1169,11 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.thumb-new { margin: 0 0 0.75rem; }
+.thumb-new-help { margin: 0 0 0.5rem; font-size: 0.82rem; color: var(--text-secondary, #9aa4b2); }
+.thumb-new-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.thumb-new-row > input, .thumb-new-row > select { flex: 1 1 200px; width: auto; min-width: 160px; }
+.thumb-new-row > button { flex: 0 0 auto; }
 .template-manager {
   padding: 24px;
   display: flex;

@@ -9,8 +9,15 @@ export function useBatchThumbPreview(opts: {
   ratingKey: Ref<string | null | undefined>
   templateId: Ref<string>
   presetId: Ref<string>
+  thumbPresetId?: Ref<string>  // v1.9.77: a thumb art preset; '' = the poster preset fitted to 16:9
   isTv: boolean
 }) {
+  // The thumb art presets, for the picker next to "Send thumb art".
+  const thumbPresets = ref<{ id: string; name?: string }[]>([])
+  fetch(`${opts.apiBase}/api/presets?include_thumb=1`)
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => { thumbPresets.value = d?.thumbart?.presets || [] })
+    .catch(() => { /* none */ })
   const image = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -28,7 +35,8 @@ export function useBatchThumbPreview(opts: {
       loading.value = false
       return
     }
-    const cacheKey = `${key}|${opts.templateId.value}|${opts.presetId.value || ''}`
+    const thumbId = opts.thumbPresetId?.value || ''
+    const cacheKey = `${key}|${opts.templateId.value}|${opts.presetId.value || ''}|${thumbId}`
     if (cache[cacheKey]) {
       image.value = cache[cacheKey]
       return
@@ -47,6 +55,7 @@ export function useBatchThumbPreview(opts: {
           preset_id: opts.presetId.value || null,
           is_tv: opts.isTv,
           options: {},
+          thumb_preset_id: thumbId || null,
         }),
         signal,
       })
@@ -69,7 +78,7 @@ export function useBatchThumbPreview(opts: {
     }
   }
 
-  watch([opts.enabled, opts.ratingKey, opts.templateId, opts.presetId], () => {
+  watch([opts.enabled, opts.ratingKey, opts.templateId, opts.presetId, () => opts.thumbPresetId?.value], () => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(load, 200)
   })
@@ -78,5 +87,5 @@ export function useBatchThumbPreview(opts: {
     if (timer) clearTimeout(timer)
   })
 
-  return { image, loading, error }
+  return { image, loading, error, thumbPresets }
 }

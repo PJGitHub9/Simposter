@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref, computed, onMounted, watch } from 'vue'
 import { candidateThumb } from '@/services/mediuxImage'
 import { getApiBase } from '@/services/apiBase'
@@ -434,10 +435,10 @@ onMounted(async () => {
 
         <template v-else>
           <div class="controls-row">
-            <div class="control">
+            <div v-if="templateKeys.length > 1" class="control">
               <label>Template</label>
               <select aria-label="Template" v-model="selectedTemplate" :disabled="loadingPresets">
-                <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
+                <option v-for="t in templateKeys" :key="t" :value="t">{{ templateLabel(t) }}</option>
               </select>
             </div>
             <div class="control">

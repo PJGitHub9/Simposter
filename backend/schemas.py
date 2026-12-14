@@ -623,6 +623,7 @@ class MovieBatchRequest(BaseModel):
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
     send_backdrops: bool = False  # v1.9.71: also send a backdrop (backend/batch_art.py)
     send_thumb_art: bool = False  # v1.9.71: also send Thumb Art (Jellyfin/Emby)
+    thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # Non-Plex server_ids to ALSO sync the rendered poster/logo to, in
     # addition to whatever send_to_plex already does (or doesn't) -- purely additive, does not
@@ -670,6 +671,7 @@ class TVShowBatchRequest(BaseModel):
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
     send_backdrops: bool = False  # v1.9.71: see MovieBatchRequest
     send_thumb_art: bool = False
+    thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # See MovieBatchRequest.targets -- covers both series- and season-level
     # posters/logos (JellyfinClient gained real season-level item resolution in Quirk #100; the

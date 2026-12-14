@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { computed, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { copyToClipboard } from '@/services/clipboard'
@@ -307,10 +308,10 @@ const webhookInstructions = computed(() => {
                  to actually choose. -->
             <select v-if="webhookTemplates.length > 1" v-model="webhookTemplate">
               <option v-for="template in webhookTemplates" :key="template" :value="template">
-                {{ template }}
+                {{ templateLabel(template) }}
               </option>
             </select>
-            <div v-else class="webhook-static-field">{{ webhookTemplate }}</div>
+            <div v-else class="webhook-static-field">{{ templateLabel(webhookTemplate) }}</div>
           </label>
 
           <label>

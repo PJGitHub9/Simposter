@@ -1788,9 +1788,9 @@ onMounted(() => {
               <div class="ob-preset-card-name">Starter presets</div>
               <div class="ob-preset-card-desc">
                 <span v-if="importingPreset">Importing...</span>
-                <span v-else-if="presetImported">Imported — simposter-main, budget-daps, textless-border, stock-poster (Uniform Logo) + Plex-Requests, LEAVING-SOON (Kometa)</span>
+                <span v-else-if="presetImported">Imported — simposter-main, budget-daps, textless-border, stock-poster (posters) + Plex-Requests, LEAVING-SOON (collection art)</span>
                 <span v-else-if="presetError" class="ob-preset-card-err">{{ presetError }}</span>
-                <span v-else>4 Uniform Logo looks + 2 Kometa collection presets</span>
+                <span v-else>4 poster looks + 2 collection art presets</span>
               </div>
             </div>
             <div class="ob-preset-card-action">

@@ -134,7 +134,7 @@ Titles set to **Leave alone** or **MediUX first** are skipped unless you tick "I
 
 TV Batch Edit also has an **Include seasons** option.
 
-**Send backdrops** sends each title's first backdrop without text to the same servers as its poster. **Send thumb art** renders your template on a 16:9 thumb over that backdrop, with the logo and no overlays, the same as the Thumb Art editor makes it before you move its sliders, and sends it to the Jellyfin and Emby servers you ticked (Plex has no thumb art). While it's ticked, the Preview panel shows the thumb art under the poster. Both go after each title's poster.
+**Send backdrops** sends each title's first backdrop without text to the same servers as its poster. **Send thumb art** renders your template on a 16:9 thumb over that backdrop, with the logo and no overlays, the same as the Thumb Art editor makes it before you move its sliders, and sends it to the Jellyfin and Emby servers you ticked (Plex has no thumb art). The list next to it picks a thumb art preset instead (see [Template Manager](#template-manager)). While it's ticked, the Preview panel shows the thumb art under the poster. Both go after each title's poster.
 
 ---
 
@@ -162,7 +162,7 @@ The **Show** switch at the top of each library has a tab per artwork type, next 
 - **Square Art**: Plex only.
 - **Thumb Art**: Jellyfin/Emby only (the 16:9 "Thumb" image).
 
-Click a tile to choose a new one from TMDb/Fanart.tv (or make one from a preset, for square and thumb art) and send it. Square and thumb art start on the **stock-poster** preset (the plain poster with its logo); pick another from the list. If the title is on several servers you pick which ones get it.
+Click a tile to choose a new one from TMDb/Fanart.tv (or make one from a preset, for square and thumb art) and send it. Square and thumb art start on the **stock-poster** preset (the plain poster with its logo); pick another from the list. Thumb art lists your **thumb art presets** first (and starts on the first one), then your poster presets fitted to 16:9. **Save as thumb art preset** keeps the current look (preset, logo size and backdrop position) as a new thumb art preset. If the title is on several servers you pick which ones get it.
 
 ![Backdrops](images/backdrops.png)
 
@@ -198,7 +198,9 @@ Collections are always uploaded as-is. Each linked image is downloaded once and 
 
 ![Template Manager](images/templates-edit.png)
 
-All your presets in one list.
+All your presets in one list: **Poster presets**, **Thumb art presets** and **Collection art presets** (Kometa). The template names (uniformlogo, kometa) are no longer shown: they're just poster, thumb art and collection art.
+
+**Thumb art presets** are designed on the 16:9 thumb shape Jellyfin and Emby show, so the logo, text and fades are placed for that shape instead of a poster squeezed into it. Create one at the top of that list: give it a name and pick a poster preset to start from (it begins looking the way that poster preset looks as thumb art today), then open it to change its values and press ▶ to preview it on a title's backdrop. Use them in the Thumb Art editor and in Batch Edit (the list next to **Send thumb art**).
 
 - **▶** previews a preset on the right, on a random movie, show or season, or one you search for.
 - **⌄** opens the preset to edit its values by typing, without the poster editor: Series/Movie and Season settings, with tabs for Image, Logo, Text, Extras, Fallback and Overlays. The **Overlays** tab sets which overlays the preset draws and in what order.

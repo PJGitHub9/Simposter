@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Body
 from ..preset_compact import COMPACT_VERSION, compact_options, expand_payload
 from ..config import load_presets, save_presets, USER_PRESETS_PATH, logger, settings
 from ..schemas import PresetAddOverlaysRequest, PresetDeleteRequest, PresetSaveRequest
+from pydantic import BaseModel
 from .. import database as db
 from .template_manager import _get_fallback_settings
 from ..middleware.validation import validate_preset_id
@@ -43,8 +44,19 @@ def _apply_global_template_defaults(options: dict) -> dict:
 
 
 @router.get("/presets")
-def api_presets():
-    """Get all presets, reading from database with JSON fallback."""
+def api_presets(include_thumb: bool = False):
+    """Get all presets, reading from database with JSON fallback.
+
+    Thumb art presets (template "thumbart", v1.9.77) are left out unless
+    include_thumb=1: every poster picker lists this response's templates, and
+    a thumb art preset isn't a poster preset."""
+    data = _api_presets_all()
+    if not include_thumb and isinstance(data, dict):
+        data = {k: v for k, v in data.items() if k != "thumbart"}
+    return data
+
+
+def _api_presets_all():
     try:
         # Try database first
         data = db.get_all_presets()
@@ -935,6 +947,10 @@ def api_save_preset(req: PresetSaveRequest):
 
     template_id = req.template_id or "uniformlogo"
     preset_id = validate_preset_id(req.preset_id)
+    if template_id == "thumbart":
+        # Designed on the Thumb canvas: stored that way (canvas.for_template), no season settings.
+        req.options = {**(req.options or {}), "canvas_mode": "thumb", "canvas_native": True}
+        req.season_options = None
     # Keep season_options as None when not provided — db.save_preset will preserve the existing value
     season_options = req.season_options
 
@@ -962,6 +978,54 @@ def api_save_preset(req: PresetSaveRequest):
     except Exception as e:
         logger.error(f"[PRESETS] Error saving preset: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to save preset: {e}")
+
+
+class ThumbPresetCreateRequest(BaseModel):
+    name: str
+    from_template_id: str = "uniformlogo"
+    from_preset_id: Optional[str] = None
+    logo_scale: float = 1.5  # the Thumb Art editor's Logo Size, 150% by default
+    poster_shift_y: Optional[float] = None
+
+
+@router.post("/presets/thumb-from-poster")
+def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
+    """New thumb art preset (v1.9.77) that starts as a poster preset looks on the
+    Thumb canvas today: its options rescaled to the 16:9 canvas
+    (scale_options_for_canvas), the logo box times the Thumb Art editor's Logo Size,
+    and its backdrop position. Overlays and season settings are left out."""
+    from ..templates.canvas import scale_options_for_canvas
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    src = db.get_preset(req.from_template_id, req.from_preset_id) if req.from_preset_id else None
+    if req.from_preset_id and not src:
+        raise HTTPException(status_code=404, detail="Poster preset not found")
+    opts = dict((src or {}).get("options") or {})
+    for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id",
+              "fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
+              "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
+              "canvas_native"):
+        opts.pop(k, None)
+    if req.from_template_id != "thumbart":  # a thumb art preset's values are already on the 16:9 canvas
+        opts = scale_options_for_canvas({**opts, "canvas_mode": "thumb"})
+    scale = max(0.1, min(5.0, float(req.logo_scale or 1.0)))
+    for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
+        if opts.get(k) is not None:
+            opts[k] = round(float(opts[k]) * scale, 1)
+    if req.poster_shift_y is not None:
+        opts["poster_shift_y"] = req.poster_shift_y
+    opts.update(canvas_mode="thumb", canvas_native=True)
+    existing = {p.get("id") for p in (db.get_all_presets().get("thumbart") or {}).get("presets", [])}
+    base_id = _slugify_preset_name(name) or "thumb"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("thumbart", preset_id, name, opts, None)
+    from ..overlay_cache import refresh_preset
+    refresh_preset("thumbart", preset_id)
+    logger.info("[PRESETS] New thumb art preset %s from %s:%s", preset_id, req.from_template_id, req.from_preset_id)
+    return {"template_id": "thumbart", "preset_id": preset_id, "name": name, "options": opts}
 
 
 @router.post("/presets/add-overlays")

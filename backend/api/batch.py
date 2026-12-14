@@ -139,11 +139,15 @@ def _report_logo(report: List[Dict], server_id: str, res: tuple) -> None:
 
 
 class BatchThumbPreviewRequest(BaseModel):
-    rating_key: str
+    rating_key: Optional[str] = None
     template_id: str
     preset_id: Optional[str] = None
     is_tv: bool = False
     options: dict = {}
+    thumb_preset_id: Optional[str] = None
+    tmdb_id: Optional[int] = None  # Template Manager's TMDb-sourced preview item (no rating key)
+    title: Optional[str] = None
+    year: Optional[str] = None
 
 
 @router.post("/batch-thumb-preview")
@@ -151,7 +155,9 @@ def api_batch_thumb_preview(req: BatchThumbPreviewRequest):
     """Batch Edit's thumb art preview (v1.9.76): what Send thumb art would render for one title."""
     from .. import batch_art
     try:
-        out = batch_art.preview_thumb(req.rating_key, req.template_id, req.preset_id, req.is_tv, req.options)
+        out = batch_art.preview_thumb(req.rating_key, req.template_id, req.preset_id, req.is_tv, req.options,
+                                      thumb_preset_id=req.thumb_preset_id, tmdb_id=req.tmdb_id,
+                                      title=req.title, year=req.year)
     except Exception as e:
         logger.warning("[BATCH] Thumb art preview for %s failed: %s", req.rating_key, e)
         raise HTTPException(status_code=500, detail="Thumb art preview failed")

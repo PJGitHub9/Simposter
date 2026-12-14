@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.77 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.77).
+
+### New
+- **Thumb art presets.** Template Manager has a **Thumb art presets** list: presets designed on the 16:9 thumb shape Jellyfin and Emby show. Create one from a poster preset (it starts out looking exactly the way that preset looks as thumb art today), edit its values, and preview it on a title's backdrop. The Thumb Art editor lists them first and has **Save as thumb art preset**; Batch Edit has a list next to **Send thumb art** to pick one (the preview follows it).
+
+### Changed
+- The template names **uniformlogo** and **kometa** are no longer shown. Template Manager lists **Poster presets**, **Thumb art presets** and **Collection art presets**; History, the editors and Settings say Poster or Collection art. The Template box is hidden in the Square Art, Thumb Art and retry windows where there was only one choice. Nothing stored changes, so presets, History, webhooks and exports keep working as before.
+
 ## v1.9.76 (2026-12-13)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.76).

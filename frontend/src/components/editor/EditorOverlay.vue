@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { computed, onMounted, ref, watch } from 'vue'
 import type { MovieInput } from '../../services/types'
@@ -290,7 +291,7 @@ watch(
         <div class="section">
           <h3>Template</h3>
           <select aria-label="Template" v-model="selectedTemplate" class="select-input">
-            <option v-for="t in templates" :key="t" :value="t">{{ t }}</option>
+            <option v-for="t in templates" :key="t" :value="t">{{ templateLabel(t) }}</option>
           </select>
         </div>
 

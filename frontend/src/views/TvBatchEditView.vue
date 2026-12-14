@@ -197,6 +197,7 @@ const sendLogos = ref(false)
 // v1.9.71: also send a backdrop / Thumb Art for each title (backend/batch_art.py).
 const sendBackdrops = ref(false)
 const sendThumbArt = ref(false)
+const thumbPresetId = ref('')  // v1.9.77: '' = the poster preset fitted to 16:9
 // Multi-server send targets (Quirk #95's follow-up, Batch Edit punch-list item 1) --
 // covers both series and season posters (Quirk #100 added real season-level
 // Jellyfin/Emby resolution; sync_render_to_linked_servers() resolves each
@@ -691,7 +692,7 @@ const loadTemplatesAndPresets = async () => {
       console.error('Failed to load templates:', templatesRes.status)
       // Fallback to uniformlogo template if API fails
       templates.value = [
-        { id: 'uniformlogo', name: 'Uniform Logo' }
+        { id: 'uniformlogo', name: 'Poster' }
       ]
     }
 
@@ -724,7 +725,7 @@ const loadTemplatesAndPresets = async () => {
     console.error('Error loading templates/presets:', err)
     // Fallback to uniformlogo template
     templates.value = [
-      { id: 'uniformlogo', name: 'Uniform Logo' }
+      { id: 'uniformlogo', name: 'Poster' }
     ]
     selectedTemplate.value = 'uniformlogo'
   }
@@ -808,6 +809,7 @@ const processBatch = async () => {
       include_leave_alone: includeLeaveAlone.value,
       send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
       send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
+      thumb_preset_id: thumbPresetId.value || null,
       include_series: includeSeries.value,
       include_seasons: includeSeasons.value,
       // Include fallback settings so batch endpoint can handle template fallbacks
@@ -1060,11 +1062,13 @@ const thumbPreview = useBatchThumbPreview({
   ratingKey: computed(() => currentPreviewMovie.value?.key),
   templateId: selectedTemplate,
   presetId: selectedPreset,
+  thumbPresetId,
   isTv: true,
 })
 const thumbPreviewImage = thumbPreview.image
 const thumbPreviewLoading = thumbPreview.loading
 const thumbPreviewError = thumbPreview.error
+const thumbPresetList = thumbPreview.thumbPresets
 const previewLoading = ref(false)
 const previewCache = ref<Record<string, string>>({})
 let preloadTimeout: ReturnType<typeof setTimeout> | null = null
@@ -1609,6 +1613,11 @@ onMounted(async () => {
             <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
             Send thumb art
           </label>
+          <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="thumb-preset-select"
+            aria-label="Thumb art preset" title="Which look the thumb art uses">
+            <option value="">Thumb art: this poster preset, fitted to 16:9</option>
+            <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
+          </select>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />
             Save locally
@@ -2352,6 +2361,11 @@ onMounted(async () => {
   color: var(--text-secondary, #aaa);
   font-size: var(--fs-body);
   white-space: nowrap;
+}
+
+.thumb-preset-select {
+  max-width: 280px;
+  font-size: var(--text-sm, 0.85rem);
 }
 
 .preview-thumb-block {

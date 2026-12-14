@@ -292,6 +292,8 @@ def render_poster_image(
     """
     if options is None:
         options = {}
+    from .templates.canvas import for_template
+    options = for_template(template_id, options)
     # "No Logo" means no logo, whatever logo_url a caller passes. /api/preview
     # always did this; /api/plex/send and the other render paths didn't, so a
     # season whose preset says No Logo got the series logo when sent (Quirk #242).
@@ -383,6 +385,8 @@ def render_with_overlay_cache(
     from .templates.universal import _resize_cover, _hex_to_rgb, _solid_color_logo, _render_text_overlay, _add_grain
     from PIL import ImageOps
 
+    from .templates.canvas import for_template
+    render_options = for_template(template_id, render_options)
     if str((render_options or {}).get("logo_mode") or "").lower() == "none":
         logo_url = None
 
@@ -478,7 +482,7 @@ def render_with_overlay_cache(
                     color = _hex_to_rgb(logo_hex)
                     logo = _solid_color_logo(logo, color)
 
-                if template_id == "uniformlogo":
+                if template_id in ("uniformlogo", "thumbart"):
                     max_w = render_options.get("uniform_logo_max_w", 600)
                     # Height-anchored limits follow the canvas, as the full render does
                     # (uniformlogo.py -> scale_options_for_canvas): without this a thumb
