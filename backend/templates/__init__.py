@@ -9,12 +9,18 @@ TEMPLATES = {
     "kometa": render_kometa,
     # Thumb art presets: the uniformlogo renderer on the Thumb canvas (canvas.for_template).
     "thumbart": lambda bg, logo, options: render_uniform_logo(bg, logo, _thumb_opts(options)),
+    # Title card presets (v1.9.86): the same, for episode title cards.
+    "titlecard": lambda bg, logo, options: render_uniform_logo(bg, logo, _card_opts(options)),
 }
 
 
 def _thumb_opts(options):
     from .canvas import for_template
     return for_template("thumbart", options)
+
+def _card_opts(options):
+    from .canvas import for_template
+    return for_template("titlecard", options)
 
 def get_renderer(template_id: str):
     if template_id not in TEMPLATES:

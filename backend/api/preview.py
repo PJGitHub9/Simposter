@@ -121,7 +121,10 @@ def api_preview(req: PreviewRequest):
                     is_season = False
                     try:
                         st = (render_options.get("season_text") or "").strip()
-                        is_season = len(st) > 0
+                        # Thumb art and title cards are one 16:9 image per show or
+                        # episode: their season text is only a text variable, never a
+                        # reason to switch to the season options (v1.9.86).
+                        is_season = len(st) > 0 and template_id not in ("thumbart", "titlecard")
                     except (AttributeError, TypeError) as e:
                         logger.debug("Failed to parse season_text: %s", e)
                         is_season = False
@@ -515,7 +518,7 @@ def api_preview(req: PreviewRequest):
 
                     # Only fetch posters if background_url is not already a direct image URL
                     # (Frontend may have already selected a specific poster via /select-poster endpoint)
-                    should_fetch_poster = not background_url or background_url.startswith(config_settings.PLEX_URL) or "/api/" in background_url
+                    should_fetch_poster = not background_url or (bool(config_settings.PLEX_URL) and background_url.startswith(config_settings.PLEX_URL)) or "/api/" in background_url
 
                     if should_fetch_poster:
                         # Fetch series or season posters based on season_index

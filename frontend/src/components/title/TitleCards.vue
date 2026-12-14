@@ -7,8 +7,10 @@
 // follows them, so a creator's later changes arrive on their own.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { stopFollowing, type FollowTitle } from '@/services/mediuxFollow'
+import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
+import { getApiBase } from '@/services/apiBase'
 import {
-  getServerTitleCards, getSetTitleCards, startTitleCardImport, titleCardJob, titleCardThumbUrl,
+  getServerTitleCards, getSetTitleCards, startTitleCardDesign, startTitleCardImport, titleCardJob, titleCardThumbUrl,
   type MediuxSetSummary, type ServerEpisode, type ServerTitleCards, type SetTitleCards,
 } from '@/services/titleWindow'
 
@@ -155,7 +157,7 @@ async function poll() {
       ahead.value = 0
       const r = st.results?.[myKey.value] ?? (st.title_key === myKey.value ? st.result : null)
       if (r) {
-        const parts = [`Sent ${r.sent} title card${r.sent === 1 ? '' : 's'}.`]
+        const parts = [`${r.preset_id ? 'Made and sent' : 'Sent'} ${r.sent} title card${r.sent === 1 ? '' : 's'}.`]
         if (r.missing) parts.push(`${r.missing} ${r.missing === 1 ? 'is for an episode' : 'are for episodes'} not on your servers.`)
         if (r.errors.length) parts.push(`Problems: ${r.errors.slice(0, 3).join('; ')}${r.errors.length > 3 ? '…' : ''}`)
         say(parts.join(' '), !r.sent && r.errors.length > 0)
@@ -196,11 +198,56 @@ async function stopAll() {
   }
 }
 
+// ---- Make title cards with a title card preset (v1.9.86) ----
+const cardPresets = ref<{ id: string; name?: string }[]>([])
+const cardPreset = ref('')
+const cardScope = ref<'season' | 'all'>('season')
+const designerOpen = ref(false)
+async function loadCardPresets(select?: string) {
+  try {
+    const res = await fetch(`${getApiBase()}/api/presets?include_thumb=1`)
+    const d = res.ok ? await res.json() : {}
+    cardPresets.value = d?.titlecard?.presets || []
+    const want = select || cardPreset.value
+    cardPreset.value = cardPresets.value.some(p => p.id === want) ? want : (cardPresets.value[0]?.id || '')
+  } catch { cardPresets.value = [] }
+}
+const scopePairs = computed<[number, number][] | null>(() => {
+  if (cardScope.value === 'all') return null
+  return (current.value?.episodes || []).map(e => [current.value!.season, e.episode] as [number, number])
+})
+const scopeCount = computed(() => scopePairs.value
+  ? scopePairs.value.length
+  : seasons.value.reduce((n, s) => n + s.episodes.length, 0))
+async function doDesign() {
+  if (running.value || !cardPreset.value || !scopeCount.value) return
+  const name = cardPresets.value.find(p => p.id === cardPreset.value)?.name || cardPreset.value
+  const where = cardScope.value === 'all' ? 'every episode on your servers' : `${label(season.value ?? 1).toLowerCase()} (${scopeCount.value} episodes)`
+  const extra = followCount.value ? ' MediUX title cards followed for these episodes stop being followed.' : ''
+  if (!window.confirm(`Make title cards with "${name}" for ${where} and send them to every server that has ${props.showTitle}?${extra}`)) return
+  say('')
+  try {
+    const queued = await startTitleCardDesign(props.title, cardPreset.value, scopePairs.value)
+    running.value = true
+    ahead.value = queued
+    done.value = 0
+    total.value = scopeCount.value
+    timer = window.setInterval(poll, 1500)
+  } catch (e) {
+    say(`Couldn't start: ${(e as Error).message}`, true)
+  }
+}
+const designItem = computed(() => props.title.tmdb_id
+  ? { key: String(props.title.tmdb_id), title: props.showTitle, mediaType: 'tv-show' as const, tmdb_id: props.title.tmdb_id }
+  : null)
+function onDesignerSaved(id: string) { loadCardPresets(id) }
+
 // The title window's Import + follow starts the same import (v1.9.62).
 defineExpose({ doImport, tickedCount, running, setLoading })
 
 watch(() => props.chosen?.set_id, loadSetCards)
 onMounted(async () => {
+  loadCardPresets()
   await loadServer()
   await loadSetCards()
   // An import started before the window was reopened.
@@ -312,12 +359,36 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <p v-if="chosen && chosenHasCards && !running" class="tc-note tc-sub">
           All seasons: {{ tickedCount }} of {{ importable.length }} ticked. Imported cards follow the set and update when the creator changes them.
         </p>
+
+        <div class="tc-design">
+          <span class="tc-design-label">Or make your own with a title card preset</span>
+          <template v-if="cardPresets.length">
+            <select v-model="cardPreset" aria-label="Title card preset" :disabled="running">
+              <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+            </select>
+            <select v-model="cardScope" aria-label="Which episodes" :disabled="running">
+              <option value="season">{{ label(season ?? 1) }}</option>
+              <option value="all">All seasons</option>
+            </select>
+            <button type="button" class="tc-btn tc-primary" :disabled="running || !cardPreset || !scopeCount" @click="doDesign">
+              Make {{ scopeCount }} title card{{ scopeCount === 1 ? '' : 's' }}
+            </button>
+          </template>
+          <button type="button" class="tc-btn" :disabled="!designItem" @click="designerOpen = true">
+            {{ cardPresets.length ? 'Design' : 'Design a title card preset' }}
+          </button>
+        </div>
       </template>
     </template>
+    <ThumbArtDesigner v-if="designerOpen" kind="titlecard" :preset-id="cardPreset || null" :item="designItem"
+      @close="designerOpen = false" @saved="onDesignerSaved" />
   </section>
 </template>
 
 <style scoped>
+.tc-design { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.tc-design-label { font-size: var(--fs-small); color: var(--text-secondary); margin-right: 4px; }
+.tc-design select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
 .tc { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
 .tc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .tc-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }

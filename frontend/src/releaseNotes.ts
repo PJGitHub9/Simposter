@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.86',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Title card presets: design an episode title card in Template Manager (the episode still, the show logo, and text such as the episode name and number).',
+          'Make a season of title cards with a preset from a show\'s Title cards section. They go to every server that has the show.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Thumb art and title card previews for shows used the show poster instead of the picked image when no Plex server was set up.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.85',
     date: '2026-12-14',
     sections: [

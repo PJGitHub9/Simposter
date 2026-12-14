@@ -39,7 +39,7 @@ export interface OverlayPreset {
   preset_name: string
 }
 
-const TEMPLATE_NAMES: Record<string, string> = { uniformlogo: 'Poster', kometa: 'Collection art', thumbart: 'Thumb art' }
+const TEMPLATE_NAMES: Record<string, string> = { uniformlogo: 'Poster', kometa: 'Collection art', thumbart: 'Thumb art', titlecard: 'Title card' }
 
 /** "the Plex-Requests preset (Collection art template)" */
 export function overlayPresetText(p: OverlayPreset): string {
@@ -140,7 +140,7 @@ export interface TitleCardJob {
   results?: Record<string, TitleCardResult>
 }
 
-export interface TitleCardResult { sent: number; missing: number; total: number; errors: string[] }
+export interface TitleCardResult { sent: number; missing: number; total: number; errors: string[]; preset_id?: string }
 
 export function getSetTitleCards(tmdbId: number, setId: string): Promise<SetTitleCards> {
   return getJson(`${getApiBase()}/api/mediux-follow/title-cards?tmdb_id=${tmdbId}&set_id=${encodeURIComponent(setId)}`)
@@ -164,6 +164,22 @@ export async function startTitleCardImport(t: FollowTitle, setId: string, episod
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ server_id: t.server_id, library_id: t.library_id, tmdb_id: t.tmdb_id, tvdb_id: t.tvdb_id,
       set_id: setId, episodes }),
+  })
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`
+    try { msg = (await res.json()).detail || msg } catch { /* keep */ }
+    throw new Error(msg)
+  }
+  const body = await res.json().catch(() => ({}))
+  return Number(body?.queued) || 0
+}
+
+/** Title cards made with a title card preset (v1.9.86), in the same queue as imports. */
+export async function startTitleCardDesign(t: FollowTitle, presetId: string, episodes: [number, number][] | null): Promise<number> {
+  const res = await fetch(`${getApiBase()}/api/title-cards/design`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ server_id: t.server_id, library_id: t.library_id, tmdb_id: t.tmdb_id, tvdb_id: t.tvdb_id,
+      preset_id: presetId, episodes }),
   })
   if (!res.ok) {
     let msg = `HTTP ${res.status}`

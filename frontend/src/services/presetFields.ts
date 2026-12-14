@@ -200,9 +200,17 @@ const THUMB_FIELDS: PresetField[] = UNIFORMLOGO_FIELDS
   .filter(f => f.group !== 'fallback' && f.key !== 'poster_filter')
   .map(f => f.key === 'poster_shift_y' ? { ...f, label: 'Backdrop position %', section: 'Backdrop' } : f)
 
+// Title card presets (v1.9.86): the same fields, over the episode's still.
+const TITLECARD_FIELDS: PresetField[] = THUMB_FIELDS.map(f => {
+  if (f.key === 'poster_shift_y') return { ...f, label: 'Still position %', section: 'Episode still' }
+  if (f.key === 'custom_text') return { ...f, help: 'Values like {episode_title}, {episode_code} (S01E05), {episode}, {season number}, {title}. A new line starts a second line.' }
+  return f
+})
+
 export function fieldsFor(templateId: string): PresetField[] {
   if (templateId === 'kometa') return KOMETA_FIELDS
   if (templateId === 'thumbart') return THUMB_FIELDS
+  if (templateId === 'titlecard') return TITLECARD_FIELDS
   return UNIFORMLOGO_FIELDS
 }
 

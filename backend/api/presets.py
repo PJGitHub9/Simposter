@@ -52,7 +52,7 @@ def api_presets(include_thumb: bool = False):
     a thumb art preset isn't a poster preset."""
     data = _api_presets_all()
     if not include_thumb and isinstance(data, dict):
-        data = {k: v for k, v in data.items() if k != "thumbart"}
+        data = {k: v for k, v in data.items() if k not in ("thumbart", "titlecard")}
     return data
 
 
@@ -947,7 +947,7 @@ def api_save_preset(req: PresetSaveRequest):
 
     template_id = req.template_id or "uniformlogo"
     preset_id = validate_preset_id(req.preset_id)
-    if template_id == "thumbart":
+    if template_id in ("thumbart", "titlecard"):
         # Designed on the Thumb canvas: stored that way (canvas.for_template), no season settings.
         req.options = {**(req.options or {}), "canvas_mode": "thumb", "canvas_native": True}
         req.season_options = None
@@ -1142,3 +1142,89 @@ def api_delete_preset(req: PresetDeleteRequest):
     except Exception as e:
         logger.error(f"[PRESETS] Error deleting preset: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to delete preset: {e}")
+
+
+# ---------------------------------------------------------------------------
+# Title card presets (v1.9.86): episode title cards on the 16:9 canvas, drawn
+# like thumb art. The episode's still is the background; the text can use
+# {episode_title}, {episode}, {episode_code} (S01E05) and {season number}.
+# ---------------------------------------------------------------------------
+
+TITLECARD_DEFAULTS = {
+    "canvas_mode": "thumb",
+    "canvas_native": True,
+    "poster_zoom": 1.0,
+    "poster_shift_y": 0.0,
+    "matte_height_ratio": 0.0,
+    "fade_height_ratio": 0.45,
+    "top_matte_height_ratio": 0.0,
+    "top_fade_height_ratio": 0.0,
+    "vignette_strength": 0.15,
+    "grain_amount": 0.0,
+    "logo_mode": "stock",
+    "logo_preference": "white",
+    "uniform_logo_max_w": 460,
+    "uniform_logo_max_h": 170,
+    "uniform_logo_offset_x": 0.15,
+    "uniform_logo_offset_y": 0.12,
+    "uniform_logo_h_align": "left",
+    "uniform_logo_v_align": "top",
+    "text_overlay_enabled": True,
+    "custom_text": "{episode_code}\n{episode_title}",
+    "font_family": "Arimo",
+    "font_size": 84,
+    "font_weight": "700",
+    "text_color": "#ffffff",
+    "text_align": "center",
+    "text_transform": "uppercase",
+    "letter_spacing": 0,
+    "line_height": 1.15,
+    "text_bbox_enabled": True,
+    "text_box_max_w": 1500,
+    "text_box_max_h": 240,
+    "text_box_offset_x": 0.5,
+    "text_box_offset_y": 0.84,
+    "text_box_h_align": "center",
+    "text_box_v_align": "center",
+    "shadow_enabled": True,
+    "shadow_blur": 12,
+    "shadow_offset_x": 0,
+    "shadow_offset_y": 4,
+    "shadow_color": "#000000",
+    "shadow_opacity": 0.8,
+    "stroke_enabled": False,
+}
+
+
+class TitleCardPresetCreateRequest(BaseModel):
+    name: str
+    # Start from another title card or thumb art preset (both are 16:9), else the defaults.
+    from_template_id: Optional[str] = None
+    from_preset_id: Optional[str] = None
+
+
+@router.post("/presets/titlecard-new")
+def api_titlecard_preset_new(req: TitleCardPresetCreateRequest):
+    """New title card preset (v1.9.86), from the defaults or a copy of a title
+    card / thumb art preset (same canvas, so no rescale)."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    opts = dict(TITLECARD_DEFAULTS)
+    if req.from_preset_id:
+        tpl = req.from_template_id if req.from_template_id in ("titlecard", "thumbart") else "titlecard"
+        src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
+        if not src:
+            raise HTTPException(status_code=404, detail="Preset not found")
+        opts = dict(src.get("options") or {})
+        for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
+            opts.pop(k, None)
+        opts.update(canvas_mode="thumb", canvas_native=True)
+    existing = {p.get("id") for p in (db.get_all_presets().get("titlecard") or {}).get("presets", [])}
+    base_id = _slugify_preset_name(name) or "title-card"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("titlecard", preset_id, name, opts, None)
+    logger.info("[PRESETS] New title card preset %s", preset_id)
+    return {"template_id": "titlecard", "preset_id": preset_id, "name": name, "options": opts}

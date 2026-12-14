@@ -89,7 +89,7 @@ const movieSearchResults = computed<PreviewItem[]>(() => {
 })
 
 // Poster presets first, then thumb art, then collection art (kometa).
-const TEMPLATE_ORDER = ['uniformlogo', 'thumbart', 'kometa']
+const TEMPLATE_ORDER = ['uniformlogo', 'thumbart', 'titlecard', 'kometa']
 const orderedTemplates = computed(() =>
   Object.entries(presets.value || {}).sort(([a], [b]) => {
     const ia = TEMPLATE_ORDER.indexOf(a)
@@ -98,12 +98,50 @@ const orderedTemplates = computed(() =>
   })
 )
 const templateHeading = (id: string) =>
-  id === 'uniformlogo' ? 'Poster presets' : id === 'thumbart' ? 'Thumb art presets'
+  id === 'uniformlogo' ? 'Poster presets' : id === 'thumbart' ? 'Thumb art presets' : id === 'titlecard' ? 'Title card presets'
     : id === 'kometa' ? 'Collection art presets (Kometa)' : id
 
 // ---- Thumb art designer (v1.9.78): live-preview editor for a thumb art preset ----
 const designerPresetId = ref<string | null>(null)
+// Title card presets (v1.9.86) open the same designer in its title card mode.
+const designerKind = ref<'thumbart' | 'titlecard'>('thumbart')
+const openDesigner = (templateId: string, presetId: string) => {
+  designerKind.value = templateId === 'titlecard' ? 'titlecard' : 'thumbart'
+  designerPresetId.value = presetId
+}
 const onDesignerSaved = () => fetchPresets(true)
+
+// ---- New title card preset (v1.9.86): from the defaults or another 16:9 preset ----
+const newCardName = ref('')
+const newCardFrom = ref('')
+const creatingCard = ref(false)
+const cardSourceList = computed(() => [
+  ...(presets.value?.titlecard?.presets || []).map((p: Preset) => ({ value: `titlecard::${p.id}`, label: p.name || p.id })),
+  ...(presets.value?.thumbart?.presets || []).map((p: Preset) => ({ value: `thumbart::${p.id}`, label: `${p.name || p.id} (thumb art)` })),
+])
+const createCardPreset = async () => {
+  const name = newCardName.value.trim()
+  if (!name || creatingCard.value) return
+  creatingCard.value = true
+  try {
+    const [fromTpl, fromId] = newCardFrom.value ? newCardFrom.value.split('::') : [null, null]
+    const res = await fetch(`${apiBase}/api/presets/titlecard-new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: fromTpl, from_preset_id: fromId }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newCardName.value = ''
+    await fetchPresets(true)
+    showSuccess(`Created title card preset "${name}"`)
+    openDesigner('titlecard', data.preset_id)
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingCard.value = false
+  }
+}
 
 // ---- New thumb art preset (v1.9.77): starts as a poster preset looks on 16:9 today ----
 const newThumbName = ref('')
@@ -126,7 +164,7 @@ const createThumbPreset = async () => {
     await fetchPresets(true)
     expandedPresets.value = new Set([...expandedPresets.value, `thumbart::${data.preset_id}`])
     showSuccess(`Created thumb art preset "${name}"`)
-    designerPresetId.value = data.preset_id
+    openDesigner('thumbart', data.preset_id)
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Could not create the preset')
   } finally {
@@ -219,7 +257,7 @@ const fetchPresets = async (quiet = false) => {
     if (!res.ok) throw new Error(`API error ${res.status}`)
     const data = await res.json()
     // The Thumb art block shows even before the first thumb art preset exists.
-    presets.value = { ...data, thumbart: data?.thumbart || { presets: [] } }
+    presets.value = { ...data, thumbart: data?.thumbart || { presets: [] }, titlecard: data?.titlecard || { presets: [] } }
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Failed to load presets')
   } finally {
@@ -750,6 +788,7 @@ const previewThumbPreset = async (preset: Preset) => {
 
 const previewPreset = async (templateId: string, preset: Preset) => {
   if (templateId === 'thumbart') return previewThumbPreset(preset)
+  if (templateId === 'titlecard') return openDesigner('titlecard', preset.id)
   const isKometa = templateId === 'kometa'
   let movie: PreviewItem | null
   if (isKometa) {
@@ -878,6 +917,23 @@ onMounted(async () => {
                 </div>
               </div>
 
+              <div v-if="templateId === 'titlecard'" class="thumb-new">
+                <p class="thumb-new-help">
+                  A title card is an episode's own 16:9 image. A title card preset draws one from the episode's still, with the show's
+                  logo and text such as the episode's name and number. Make a season's cards from the show's Title cards section.
+                </p>
+                <div class="thumb-new-row">
+                  <input v-model="newCardName" class="thumb-new-name" placeholder="New preset name" aria-label="New title card preset name" @keydown.enter="createCardPreset" />
+                  <select v-model="newCardFrom" aria-label="Start from">
+                    <option value="">Start from the defaults</option>
+                    <option v-for="o in cardSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newCardName.trim() || creatingCard" @click="createCardPreset">
+                    {{ creatingCard ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+              </div>
+
               <div class="preset-cards">
                 <div
                   v-for="preset in tpl.presets"
@@ -921,20 +977,20 @@ onMounted(async () => {
                         <span class="chip-key">Logo</span>
                         <span class="chip-val">{{ logoLabel(preset.options) }}</span>
                       </span>
-                      <span v-if="templateId !== 'thumbart'" class="chip chip-default">
+                      <span v-if="templateId !== 'thumbart' && templateId !== 'titlecard'" class="chip chip-default">
                         <span class="chip-key">Poster</span>
                         <span class="chip-val">{{ posterLabel(preset.options) }}</span>
                       </span>
                       <span v-if="preset.options.text_overlay_enabled" class="chip chip-accent">Text overlay</span>
                       <span v-if="hasSeasonOptions(preset)" class="chip chip-season">Season config</span>
-                      <span v-if="templateId !== 'thumbart' && hasFallback(preset.options)" class="chip chip-warn" :title="fallbackSummary(preset.options)">Fallback</span>
+                      <span v-if="templateId !== 'thumbart' && templateId !== 'titlecard' && hasFallback(preset.options)" class="chip chip-warn" :title="fallbackSummary(preset.options)">Fallback</span>
                     </div>
 
                     <div class="preset-actions">
                       <button class="icon-btn" @click.stop="previewPreset(templateId, preset)" title="Preview">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
                       </button>
-                      <button v-if="templateId === 'thumbart'" class="icon-btn design-btn" @click.stop="designerPresetId = preset.id" title="Open in the thumb art designer">
+                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard'" class="icon-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : 'Open in the thumb art designer'">
                         Design
                       </button>
                       <button class="icon-btn" @click.stop="startRename(`${templateId}::${preset.id}`, preset.name || preset.id)" title="Rename">
@@ -1175,7 +1231,7 @@ onMounted(async () => {
   </div>
   <PresetShareModal v-if="shareTarget" :keys="shareTarget.keys" :title="shareTarget.title" @close="shareTarget = null" />
   <PresetRefreshPrompt v-if="refreshPrompt" :state="refreshPrompt" @close="closeRefreshPrompt" />
-  <ThumbArtDesigner v-if="designerPresetId" :preset-id="designerPresetId" @close="designerPresetId = null" @saved="onDesignerSaved" />
+  <ThumbArtDesigner v-if="designerPresetId" :key="designerKind + designerPresetId" :kind="designerKind" :preset-id="designerPresetId" @close="designerPresetId = null" @saved="onDesignerSaved" />
 </template>
 
 <style scoped>

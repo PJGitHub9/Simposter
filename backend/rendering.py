@@ -482,7 +482,7 @@ def render_with_overlay_cache(
                     color = _hex_to_rgb(logo_hex)
                     logo = _solid_color_logo(logo, color)
 
-                if template_id in ("uniformlogo", "thumbart"):
+                if template_id in ("uniformlogo", "thumbart", "titlecard"):
                     max_w = render_options.get("uniform_logo_max_w", 600)
                     # Height-anchored limits follow the canvas, as the full render does
                     # (uniformlogo.py -> scale_options_for_canvas): without this a thumb

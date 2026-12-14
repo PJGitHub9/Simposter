@@ -783,3 +783,53 @@ def api_mediux_first_apply(req: _Title):
     if not mx.apply_now(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id):
         raise HTTPException(409, "This title isn't set to MediUX first")
     return {"status": "queued"}
+
+
+# --- Title cards made with a preset (v1.9.86) ----------------------------------
+
+class TitleCardDesignRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    tmdb_id: int
+    tvdb_id: Optional[int] = None
+    preset_id: str = Field(..., min_length=1, max_length=256)
+    episodes: Optional[List[List[int]]] = None  # [[season, episode], ...]; None = every episode on the servers
+
+
+@router.post("/title-cards/design")
+def api_title_cards_design(req: TitleCardDesignRequest):
+    """Make the show's title cards with a title card preset and send them
+    (background, in the same queue as imports; status at GET /title-cards/import)."""
+    from .. import title_cards, database as db
+    if not db.get_preset("titlecard", req.preset_id):
+        raise HTTPException(404, "Title card preset not found")
+    only = None
+    if req.episodes is not None:
+        try:
+            only = {(int(p[0]), int(p[1])) for p in req.episodes}
+        except (TypeError, ValueError, IndexError):
+            raise HTTPException(400, "episodes must be [season, episode] pairs")
+        if not only:
+            raise HTTPException(400, "No episodes picked")
+    place = title_cards.start_design(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.preset_id, only)
+    return {"started": True, "queued": place}
+
+
+@router.get("/title-cards/episodes")
+def api_title_card_episodes(tmdb_id: int, season: int):
+    """A season's episodes from TMDb (name and still), for the title card designer."""
+    from ..tmdb_client import get_tv_season_episodes
+    try:
+        return {"episodes": get_tv_season_episodes(int(tmdb_id), int(season))}
+    except Exception as e:
+        raise HTTPException(502, f"TMDb: {e}")
+
+
+@router.get("/title-cards/seasons")
+def api_title_card_seasons(tmdb_id: int):
+    """A show's seasons from TMDb, for the title card designer."""
+    from ..tmdb_client import get_tv_seasons
+    try:
+        return {"seasons": [{"season": s["index"], "name": s["name"]} for s in get_tv_seasons(int(tmdb_id))]}
+    except Exception as e:
+        raise HTTPException(502, f"TMDb: {e}")

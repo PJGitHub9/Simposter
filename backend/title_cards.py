@@ -637,6 +637,172 @@ def history_text(creator: str, kinds: Dict[str, int], replaced_from: List[str],
     return text
 
 
+# --- Title cards made with a preset (v1.9.86) ------------------------------------
+
+TITLECARD_TEMPLATE = "titlecard"
+
+
+def episode_text(season: int, episode: int, title: str) -> Dict[str, str]:
+    """The {episode...} values a title card preset's text can use."""
+    return {"episode_title": title or "", "episode_number": str(episode),
+            "episode_code": f"S{int(season):02d}E{int(episode):02d}",
+            "season_number": str(season), "season_text": "Specials" if int(season) == 0 else f"Season {season}"}
+
+
+def _season_episodes(tmdb_id: int, season: int) -> Dict[int, Dict[str, Any]]:
+    from .tmdb_client import get_tv_season_episodes
+    try:
+        return {e["episode"]: e for e in get_tv_season_episodes(int(tmdb_id), int(season))}
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] TMDb season %s of %s: %s", season, tmdb_id, e)
+        return {}
+
+
+def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[str], show_title: str,
+                year, season: int, episode: int, episode_title: str) -> bytes:
+    """One title card as JPEG bytes: the title card preset over `background`
+    (the episode's still) with the show's logo. Overlays are left off."""
+    from .rendering import render_poster_image
+    opts = dict(preset_options or {})
+    for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
+        opts.pop(k, None)
+    opts.update(episode_text(season, episode, episode_title),
+                movie_title=show_title or "", movie_year=str(year) if year else "")
+    use_logo = None if str(opts.get("logo_mode") or "").lower() == "none" else logo
+    img = render_poster_image(TITLECARD_TEMPLATE, background, use_logo, opts)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=92)
+    return buf.getvalue()
+
+
+def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], preset_id: str,
+                 only: Optional[Set[Tuple[int, int]]] = None, progress=None,
+                 source: str = "manual") -> Dict[str, Any]:
+    """Make title cards with a title card preset and send them to every copy of
+    the show that takes title cards (only the (season, episode) pairs in `only`,
+    when given). Background: the episode's TMDb still, else the show's first
+    textless backdrop. A MediUX card followed for one of these episodes stops
+    being followed (it would be put back otherwise). Never raises.
+    Returns {sent, missing, total, errors, pairs, servers, preview}."""
+    from . import custom_posters, database as db, mediux_follow as mf, batch_art
+    from .tmdb_render import load_preset_context
+    out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": [], "pairs": [], "servers": [],
+                           "preview": None, "creator": "", "preset_id": preset_id}
+    try:
+        preset_opts = dict(load_preset_context(TITLECARD_TEMPLATE, preset_id, {}, log_label="[TITLE_CARDS]").options)
+    except Exception as e:
+        out["errors"].append(f"Preset: {e}")
+        return out
+    if not db.get_preset(TITLECARD_TEMPLATE, preset_id):
+        out["errors"].append("Title card preset not found")
+        return out
+    gid, copies, able = _able_copies(server_id, library_id, tmdb_id, tvdb_id)
+    if not copies:
+        out["errors"].append("Show not found in this library group")
+        return out
+    if not able:
+        out["errors"].append("Title cards go to Plex, Jellyfin, Emby and Silo (with episode stills); none of them has this show")
+        return out
+    keys: List[Tuple[Dict[str, Any], Dict[Tuple[int, int], Dict[str, Any]]]] = []
+    for c in able:
+        try:
+            keys.append((c, {(e["season"], e["episode"]): e for e in episodes(c["server_id"], c["rating_key"], refresh=True)}))
+        except Exception as e:
+            out["errors"].append(f"episodes on {c['server_id']}: {e}")
+    pairs = sorted({p for _c, k in keys for p in k})
+    if only is not None:
+        out["missing"] = len([p for p in only if p not in set(pairs)])
+        pairs = [p for p in pairs if p in only]
+    out["total"] = len(pairs)
+    if not pairs:
+        return out
+    title = copies[0].get("title") or ""
+    year = copies[0].get("year")
+    try:
+        images = batch_art._images(int(tmdb_id), True)
+    except Exception as e:
+        images = {}
+        out["errors"].append(f"TMDb images: {e}")
+    fallback_bg = batch_art._pick(images.get("backdrops") or [])
+    logo = batch_art._first_logo(images)
+    item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
+    tmdb_eps: Dict[int, Dict[int, Dict[str, Any]]] = {}
+    per_server: Dict[str, int] = {}
+    done = 0
+    for sn, en in pairs:
+        label = f"S{sn:02d}E{en:02d}"
+        if sn not in tmdb_eps:
+            tmdb_eps[sn] = _season_episodes(int(tmdb_id), sn)
+        info = tmdb_eps[sn].get(en) or {}
+        targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
+        ep_title = info.get("name") or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {en}"
+        bg = info.get("still") or fallback_bg
+        data = None
+        if not bg:
+            out["errors"].append(f"{label}: no episode still or backdrop on TMDb")
+        else:
+            try:
+                data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)
+            except Exception as e:
+                out["errors"].append(f"{label}: {e}")
+        ok = False
+        for c, ep in targets if data else []:
+            try:
+                _send(c["type"], c["server_id"], ep["key"], data)
+                ok = True
+                per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
+            except Exception as e:
+                out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
+        if ok:
+            out["sent"] += 1
+            out["pairs"].append((sn, en))
+            if out["preview"] is None:
+                out["preview"] = data
+            try:
+                mf.drop(gid, "tv", item_key, TITLE_CARD, follow_index(sn, en), reason="Replaced by a Simposter title card")
+            except Exception as e:
+                logger.debug("[TITLE_CARDS] Follow drop for %s: %s", label, e)
+        done += 1
+        if progress:
+            progress(done, len(pairs))
+    out["servers"] = list(per_server)
+    if out["sent"]:
+        _record_stamps([c for c, _k in keys])
+        name = preset_id
+        try:
+            name = (db.get_preset(TITLECARD_TEMPLATE, preset_id) or {}).get("name") or preset_id
+        except Exception:
+            pass
+        text = f"{out['sent']} title card{'s' if out['sent'] != 1 else ''} made with {name}"
+        for c in able:
+            if not per_server.get(c["server_id"]):
+                continue
+            try:
+                db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
+                                         TITLECARD_TEMPLATE, preset_id, "title_cards_sent", source=source,
+                                         server_id=c["server_id"], piece=TITLE_CARD, detail=text)
+            except Exception as e:
+                logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
+    logger.info("[TITLE_CARDS] %s: made %d of %d title cards with preset %s (%d error(s))",
+                title or item_key, out["sent"], out["total"], preset_id, len(out["errors"]))
+    return out
+
+
+def start_design(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], preset_id: str,
+                 only: Optional[Set[Tuple[int, int]]] = None) -> int:
+    """render_cards in the background, in the same queue as imports. Returns 0
+    when it starts now, else its place in the queue."""
+    entry = {"args": (server_id, library_id, tmdb_id, tvdb_id, preset_id, only), "kind": "design",
+             "title_key": f"tv:{tmdb_id}", "label": f"Title cards: {_show_title(tmdb_id)}"}
+    with _job_lock:
+        if _job["running"]:
+            _queue.append(entry)
+            return len(_queue)
+        _begin(entry)
+    threading.Thread(target=_worker, args=(entry,), daemon=True, name="title-cards-design").start()
+    return 0
+
+
 # --- Background job (the title window) ------------------------------------------
 
 _job: Dict[str, Any] = {"running": False, "done": 0, "total": 0, "result": None, "title_key": None}
@@ -683,9 +849,14 @@ def _worker(entry: Dict[str, Any]) -> None:
             with _job_lock:
                 _job.update(done=done, total=total)
         try:
-            res = import_cards(*entry["args"], progress=prog, by_hand=True)
+            if entry.get("kind") == "design":
+                res = render_cards(*entry["args"], progress=prog)
+            else:
+                res = import_cards(*entry["args"], progress=prog, by_hand=True)
         except Exception as e:  # import_cards doesn't raise; belt and braces
             res = {"sent": 0, "missing": 0, "total": 0, "errors": [str(e)]}
+        # The page reads this as JSON: leave out the card image and the pairs' tuples.
+        res = {k: v for k, v in res.items() if k != "preview"}
         with _job_lock:
             _results.pop(entry["title_key"], None)
             _results[entry["title_key"]] = res

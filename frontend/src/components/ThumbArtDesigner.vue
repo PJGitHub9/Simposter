@@ -21,14 +21,19 @@ type ImageSource = { url: string; thumb?: string; source?: string; has_text?: bo
 
 // presetId: a thumb art preset id, or `poster::<id>` to open a poster preset fitted to 16:9.
 // logoScale: logo box size for a poster preset (the Thumb Art editor's Logo Size, 1.5 by default).
-const props = defineProps<{ presetId?: string | null; item?: DesignItem | null; logoScale?: number }>()
+// kind (v1.9.86): 'titlecard' designs title card presets: shows only, with a season
+// and episode to preview, the episode's still as the background.
+const props = defineProps<{ presetId?: string | null; item?: DesignItem | null; logoScale?: number; kind?: 'thumbart' | 'titlecard' }>()
 const emit = defineEmits<{ close: []; saved: [presetId: string] }>()
+const TPL = props.kind === 'titlecard' ? 'titlecard' : 'thumbart'
+const isCard = TPL === 'titlecard'
+const KIND_NAME = isCard ? 'title card' : 'thumb art'
 
 const apiBase = getApiBase()
 const { success, error: notifyError } = useNotification()
 const render = useRenderService()
 
-const fields = fieldsFor('thumbart')
+const fields = fieldsFor(TPL)
 
 // ---- Presets ----
 const presets = ref<PresetRecord[]>([])
@@ -72,8 +77,8 @@ const dirty = computed(() => baseline.value !== '' && JSON.stringify(values.valu
 async function loadPresets(selectId?: string) {
   const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
   const data = await res.json()
-  presets.value = data?.thumbart?.presets || []
-  posterPresets.value = data?.uniformlogo?.presets || []
+  presets.value = data?.[TPL]?.presets || []
+  posterPresets.value = isCard ? [] : (data?.uniformlogo?.presets || [])
   const want = selectId || currentId.value || props.presetId || ''
   const exists = want.startsWith(POSTER)
     ? posterPresets.value.some(p => POSTER + p.id === want)
@@ -143,7 +148,7 @@ const sliderValue = (f: PresetField) => {
 // ---- Title, backdrop, logo ----
 const item = ref<DesignItem | null>(props.item || null)
 const titleQuery = ref('')
-const titleKind = ref<'movie' | 'tv-show'>(props.item?.mediaType === 'tv-show' ? 'tv-show' : 'movie')
+const titleKind = ref<'movie' | 'tv-show'>(isCard || props.item?.mediaType === 'tv-show' ? 'tv-show' : 'movie')
 const movieList = ref<DesignItem[]>([])
 const showList = ref<DesignItem[]>([])
 const pickerOpen = ref(false)
@@ -166,7 +171,7 @@ async function loadTitles() {
   movieList.value = m
   showList.value = s
   if (!item.value) {
-    const first = m[0] || s[0]
+    const first = isCard ? s[0] : (m[0] || s[0])
     if (first) pickTitle(first)
   }
 }
@@ -217,8 +222,9 @@ async function loadImages() {
     if (seq !== imagesSeq) return
     backdrops.value = data.backdrops || []
     logos.value = data.logos || []
+    if (isCard) await loadSeasons(tmdbId, seq)
     // Same default as Batch Edit: the first textless backdrop, then the first logo.
-    backdropUrl.value = (backdrops.value.find(b => b.has_text === false) || backdrops.value[0])?.url || null
+    backdropUrl.value = (episodeStill.value ? episodeStill.value : (backdrops.value.find(b => b.has_text === false) || backdrops.value[0])?.url) || null
     logoUrl.value = logos.value[0]?.url || null
     if (!backdropUrl.value) imagesError.value = 'This title has no backdrops. Pick another one.'
   } catch (e) {
@@ -227,6 +233,60 @@ async function loadImages() {
     if (seq === imagesSeq) imagesLoading.value = false
   }
 }
+
+// ---- Title cards: season and episode (v1.9.86) ----
+type CardEpisode = { episode: number; name: string; still: string | null }
+const cardTmdb = ref<number | null>(null)
+const seasons = ref<{ season: number; name: string }[]>([])
+const cardSeason = ref<number | null>(null)
+const cardEpisodes = ref<CardEpisode[]>([])
+const cardEpisode = ref<number | null>(null)
+const currentEpisode = computed(() => cardEpisodes.value.find(e => e.episode === cardEpisode.value) || null)
+const episodeStill = computed(() => currentEpisode.value?.still || null)
+async function loadSeasons(tmdbId: number, seq: number) {
+  cardTmdb.value = tmdbId
+  seasons.value = []
+  cardEpisodes.value = []
+  try {
+    const r = await fetch(`${apiBase}/api/title-cards/seasons?tmdb_id=${tmdbId}`)
+    const d = r.ok ? await r.json() : {}
+    if (seq !== imagesSeq) return
+    seasons.value = d.seasons || []
+    const first = seasons.value.find(s => s.season > 0) || seasons.value[0]
+    cardSeason.value = first ? first.season : null
+    if (first) await loadEpisodes(first.season)
+  } catch { /* the preview falls back to a backdrop */ }
+}
+async function loadEpisodes(season: number) {
+  if (!cardTmdb.value) return
+  cardSeason.value = season
+  try {
+    const r = await fetch(`${apiBase}/api/title-cards/episodes?tmdb_id=${cardTmdb.value}&season=${season}`)
+    const d = r.ok ? await r.json() : {}
+    cardEpisodes.value = d.episodes || []
+  } catch { cardEpisodes.value = [] }
+  pickEpisode(cardEpisodes.value[0]?.episode ?? null)
+}
+function pickEpisode(n: number | null) {
+  cardEpisode.value = n
+  const still = episodeStill.value
+  if (still) backdropUrl.value = still
+}
+// The episode's values for the preview's text; never saved into the preset.
+const episodeVars = computed<Record<string, string>>(() => {
+  const out: Record<string, string> = {}
+  if (!isCard) return out
+  const s = cardSeason.value ?? 1
+  const e = currentEpisode.value
+  const n = e?.episode ?? 1
+  return {
+    episode_title: e?.name || `Episode ${n}`,
+    episode_number: String(n),
+    episode_code: `S${String(s).padStart(2, '0')}E${String(n).padStart(2, '0')}`,
+    season_number: String(s),
+    season_text: s === 0 ? 'Specials' : `Season ${s}`,
+  }
+})
 
 // ---- Live preview ----
 const previewImage = ref<string | null>(null)
@@ -240,7 +300,8 @@ async function doPreview() {
   const seq = ++previewSeq
   previewLoading.value = true
   const movie: MovieInput = { key: item.value.key, title: item.value.title, year: item.value.year ?? undefined, mediaType: item.value.mediaType || 'movie' }
-  const data = await render.preview(movie, backdropUrl.value, logoUrl.value, editedOptions.value as PresetOptions, 'thumbart', isPoster.value ? undefined : currentId.value, false, true)
+  const opts = { ...editedOptions.value, ...episodeVars.value }
+  const data = await render.preview(movie, backdropUrl.value, logoUrl.value, opts as PresetOptions, TPL, isPoster.value ? undefined : currentId.value, false, true)
   if (seq !== previewSeq) return
   previewLoading.value = false
   if (data?.image_base64) {
@@ -254,14 +315,14 @@ function schedulePreview() {
   if (previewTimer) clearTimeout(previewTimer)
   previewTimer = setTimeout(doPreview, 350)
 }
-watch([editedOptions, backdropUrl, logoUrl, currentId], schedulePreview, { deep: true })
+watch([editedOptions, backdropUrl, logoUrl, currentId, episodeVars], schedulePreview, { deep: true })
 
 // ---- Save ----
 async function savePreset(id: string, name: string): Promise<boolean> {
   const res = await fetch(`${apiBase}/api/presets/save`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ template_id: 'thumbart', preset_id: id, name, options: editedOptions.value }),
+    body: JSON.stringify({ template_id: TPL, preset_id: id, name, options: editedOptions.value }),
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}))
@@ -286,12 +347,12 @@ async function save() {
   }
 }
 
-const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'thumb'
+const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || (isCard ? 'title-card' : 'thumb')
 
 async function saveAsNew() {
   if (saving.value) return
-  const base = current.value?.name || current.value?.id || 'Thumb art'
-  const name = window.prompt('Name for the new thumb art preset', isPoster.value ? `${base} thumb` : `${base} copy`)?.trim()
+  const base = current.value?.name || current.value?.id || (isCard ? 'Title card' : 'Thumb art')
+  const name = window.prompt(`Name for the new ${KIND_NAME} preset`, isPoster.value ? `${base} thumb` : `${base} copy`)?.trim()
   if (!name) return
   const taken = new Set(presets.value.map(p => p.id))
   const root = slugify(name)
@@ -301,7 +362,7 @@ async function saveAsNew() {
   try {
     await savePreset(id, name)
     await loadPresets(id)
-    success(`Created thumb art preset "${name}"`)
+    success(`Created ${KIND_NAME} preset "${name}"`)
     emit('saved', id)
   } catch (e) {
     notifyError(`Couldn't save: ${e instanceof Error ? e.message : e}`)
@@ -391,11 +452,11 @@ defineExpose({ dirty })
 
 <template>
   <div class="tad-overlay" @click.self="close">
-    <div class="tad" role="dialog" aria-label="Thumb art designer">
+    <div class="tad" role="dialog" :aria-label="isCard ? 'Title card designer' : 'Thumb art designer'">
       <header class="tad-head">
-        <h2>Thumb art designer</h2>
-        <select class="tad-preset" :value="currentId" aria-label="Thumb art preset" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <optgroup v-if="presets.length" label="Thumb art presets">
+        <h2>{{ isCard ? 'Title card designer' : 'Thumb art designer' }}</h2>
+        <select class="tad-preset" :value="currentId" :aria-label="isCard ? 'Title card preset' : 'Thumb art preset'" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+          <optgroup v-if="presets.length" :label="isCard ? 'Title card presets' : 'Thumb art presets'">
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </optgroup>
           <optgroup v-if="posterPresets.length" label="Poster presets, fitted to 16:9 (Save as new only)">
@@ -408,13 +469,14 @@ defineExpose({ dirty })
       </header>
 
       <div v-if="!presets.length && !posterPresets.length" class="tad-empty">
-        No thumb art presets yet. Create one in Template Manager or the Thumb Art editor first.
+        <template v-if="isCard">No title card presets yet. Create one in Template Manager first.</template>
+        <template v-else>No thumb art presets yet. Create one in Template Manager or the Thumb Art editor first.</template>
       </div>
 
       <div v-else class="tad-body">
         <section class="tad-left">
           <div class="tad-preview">
-            <img v-if="previewImage" ref="previewImgRef" :src="previewImage" alt="Thumb art preview" />
+            <img v-if="previewImage" ref="previewImgRef" :src="previewImage" :alt="isCard ? 'Title card preview' : 'Thumb art preview'" />
             <PreviewOverlay
               v-if="previewImage"
               v-model:show-boxes="showBoxes"
@@ -431,7 +493,7 @@ defineExpose({ dirty })
           <p v-if="previewError" class="tad-error">{{ previewError }}</p>
 
           <div class="tad-title-row">
-            <div class="tad-kind" role="tablist">
+            <div v-if="!isCard" class="tad-kind" role="tablist">
               <button type="button" :class="{ active: titleKind === 'movie' }" @click="titleKind = 'movie'">Movies</button>
               <button type="button" :class="{ active: titleKind === 'tv-show' }" @click="titleKind = 'tv-show'">Shows</button>
             </div>
@@ -453,9 +515,27 @@ defineExpose({ dirty })
             <button type="button" class="tad-btn" title="Preview with a random title" @click="randomTitle">Random</button>
           </div>
 
-          <div v-if="backdrops.length" class="tad-strip-block">
-            <span class="tad-strip-label">Backdrop</span>
+          <div v-if="isCard && seasons.length" class="tad-episode-row">
+            <label>
+              <span class="tad-strip-label">Season</span>
+              <select :value="cardSeason ?? ''" @change="loadEpisodes(Number(($event.target as HTMLSelectElement).value))">
+                <option v-for="s in seasons" :key="s.season" :value="s.season">{{ s.name }}</option>
+              </select>
+            </label>
+            <label>
+              <span class="tad-strip-label">Episode</span>
+              <select :value="cardEpisode ?? ''" @change="pickEpisode(Number(($event.target as HTMLSelectElement).value))">
+                <option v-for="e in cardEpisodes" :key="e.episode" :value="e.episode">{{ e.episode }}. {{ e.name }}</option>
+              </select>
+            </label>
+          </div>
+          <div v-if="backdrops.length || episodeStill" class="tad-strip-block">
+            <span class="tad-strip-label">{{ isCard ? 'Background (the episode still first)' : 'Backdrop' }}</span>
             <div class="tad-strip">
+              <button v-if="episodeStill" type="button" class="tad-thumb wide" :class="{ active: episodeStill === backdropUrl }" @click="backdropUrl = episodeStill">
+                <img :src="episodeStill.replace('/original/', '/w300/')" loading="lazy" alt="" />
+                <span class="tad-tag">still</span>
+              </button>
               <button v-for="b in backdrops.slice(0, 30)" :key="b.url" type="button" class="tad-thumb wide" :class="{ active: b.url === backdropUrl }" @click="backdropUrl = b.url">
                 <img :src="thumbSrc(b)" loading="lazy" alt="" />
                 <span v-if="b.has_text === false" class="tad-tag">textless</span>
@@ -471,13 +551,14 @@ defineExpose({ dirty })
               </button>
             </div>
           </div>
-          <p class="tad-note">The title, backdrop and logo are only for the preview. Batch Edit and the Thumb Art editor pick them per title.</p>
+          <p v-if="isCard" class="tad-note">The show, episode, background and logo are only for the preview. Each episode gets its own still and the show's logo when the cards are made.</p>
+          <p v-else class="tad-note">The title, backdrop and logo are only for the preview. Batch Edit and the Thumb Art editor pick them per title.</p>
         </section>
 
         <section class="tad-right">
           <div class="tad-tabs" role="tablist">
             <button v-for="g in tabs" :key="g.id" type="button" :class="{ active: tab === g.id }" @click="tab = g.id">
-              {{ g.id === 'image' ? 'Backdrop' : g.label }}
+              {{ g.id === 'image' ? (isCard ? 'Still' : 'Backdrop') : g.label }}
             </button>
           </div>
           <div class="tad-sections">
@@ -542,6 +623,9 @@ defineExpose({ dirty })
 </template>
 
 <style scoped>
+.tad-episode-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.tad-episode-row label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
+.tad-episode-row select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); }
 .tad-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .tad { width: min(1500px, 100%); height: min(940px, 100%); display: flex; flex-direction: column; background: var(--surface, #12151f); border: 1px solid var(--border, #2a2f3e); border-radius: 14px; overflow: hidden; color: var(--text-primary, #fff); }
 .tad-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border, #2a2f3e); }

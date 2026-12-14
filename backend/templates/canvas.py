@@ -68,11 +68,19 @@ def scale_options_for_canvas(options: Dict[str, Any] | None) -> Dict[str, Any]:
 # they are ("canvas_native"), never rescaled from the poster's height like a poster
 # preset fitted onto the Thumb canvas is.
 THUMB_TEMPLATE = "thumbart"
+# Title card presets (v1.9.86): episode title cards, the same 16:9 canvas and renderer.
+TITLECARD_TEMPLATE = "titlecard"
+NATIVE_16X9 = (THUMB_TEMPLATE, TITLECARD_TEMPLATE)
 
 
 def for_template(template_id: str, options: Dict[str, Any] | None) -> Dict[str, Any]:
     """Options as a template renders them: a thumb art preset always draws on the
     Thumb canvas with its own values. Anything else is returned unchanged."""
-    if template_id == THUMB_TEMPLATE:
+    if template_id == TITLECARD_TEMPLATE:
+        # Title cards are new in v1.9.86, so they can draw text with its shadow
+        # correctly from the start (see _render_text_overlay); other templates keep
+        # their existing pixels.
+        return {**(options or {}), "canvas_mode": "thumb", "canvas_native": True, "text_shadow_keeps_fill": True}
+    if template_id in NATIVE_16X9:
         return {**(options or {}), "canvas_mode": "thumb", "canvas_native": True}
     return options or {}

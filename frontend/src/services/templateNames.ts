@@ -4,6 +4,7 @@ const NAMES: Record<string, string> = {
   uniformlogo: 'Poster',
   kometa: 'Collection art',
   thumbart: 'Thumb art',
+  titlecard: 'Title card',
 }
 
 export function templateLabel(id: string | null | undefined): string {

@@ -921,6 +921,14 @@ def _render_text_overlay(
     text = text.replace("{year}", movie_year)
     text = text.replace("{season}", season_text)
     text = text.replace("{season number}", season_number)
+    # Title cards (v1.9.86): the episode's values. Only text that names them changes.
+    if "{episode" in text:
+        ep_title = str(options.get("episode_title", ""))
+        ep_number = str(options.get("episode_number", ""))
+        ep_code = str(options.get("episode_code", ""))
+        text = text.replace("{episode title}", ep_title).replace("{episode_title}", ep_title)
+        text = text.replace("{episode code}", ep_code).replace("{episode_code}", ep_code)
+        text = text.replace("{episode}", ep_number)
 
     # Apply text transform
     if text_transform == "uppercase":
@@ -1167,6 +1175,12 @@ def _render_text_overlay(
             # Blur shadow
             shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(shadow_blur))
             text_layer = Image.alpha_composite(text_layer, shadow_layer)
+            # alpha_composite returns a new image, so `draw` still points at the old
+            # layer and the text below never shows (only its shadow). Kept as is for
+            # existing templates (their pixels must not change); title cards opt in
+            # to the fix through for_template (v1.9.86).
+            if options.get("text_shadow_keeps_fill"):
+                draw = ImageDraw.Draw(text_layer)
 
         # Draw text with stroke/outline if enabled
         if stroke_enabled:

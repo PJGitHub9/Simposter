@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.86 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.86).
+
+### Added
+- **Title card presets and designer.** Template Manager has a new **Title card presets** list. Create one from the defaults or copy a thumb art or title card preset, then press **Design**: pick a show, a season and an episode, and the preview draws that episode's still with the show's logo and text. The text can use `{episode_title}`, `{episode_code}` (S01E05), `{episode}`, `{season number}` and `{title}`. Save, Save as new and Undo work as in the thumb art designer.
+- **Make title cards with a preset.** A show's **Title cards** section has a new row: pick a title card preset and the current season or all seasons, then **Make N title cards**. Each episode gets its own card (its TMDb still, or a textless backdrop if it has none) and it goes to every server that has the show, in the same queue as MediUX imports. History gets one line per server. MediUX title cards followed for those episodes stop being followed. **Design** next to it opens the designer.
+
+### Fixed
+- The preview used the show's poster instead of the chosen backdrop or still for shows when no Plex server was set up (thumb art and title cards).
+
 ## v1.9.85 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.85).
