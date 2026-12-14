@@ -1042,6 +1042,8 @@ def collection_targets(server_id: str, library_id: str, media_type: str,
         pass
     want_id = int(coll.get("tmdb_id") or 0)
     want_name = config.normalize_collection_title(coll.get("title") or "")
+    want_names = {want_name} | {config.normalize_collection_title(t) for t in coll.get("alt_titles") or []}
+    want_names.discard("")
     ids: Dict[str, Optional[int]] = {}
     with _conn() as conn:
         for r in conn.execute("SELECT rating_key, tmdb_collection_id FROM collection_cache").fetchall():
@@ -1057,12 +1059,55 @@ def collection_targets(server_id: str, library_id: str, media_type: str,
 
     def hit(r):
         cid = ids.get(str(r["rating_key"]))
-        if cid and want_id:
+        if cid and want_id > 0:  # the boxset's own poster (negative id) matches by name
             return int(cid) == want_id
-        return bool(want_name) and config.normalize_collection_title(r.get("title") or "") == want_name
+        return config.normalize_collection_title(r.get("title") or "") in want_names
 
     keys = {database.collection_match_key(r, overrides) for r in rows if hit(r)}
     return [r for r in rows if hit(r) or database.collection_match_key(r, overrides) in keys]
+
+
+def _boxset_entry(boxset: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The boxset's own poster as a collection entry (v1.9.87), so it can go
+    to a collection such as "Wizarding World" that no collection set covers.
+    Keyed by minus the boxset id in mediux_collection_links. None when the
+    boxset has no poster of its own (normalize() then borrows one)."""
+    poster = boxset.get("poster")
+    try:
+        bid = int(boxset.get("id") or 0)
+    except (TypeError, ValueError):
+        bid = 0
+    if not poster or not bid:
+        return None
+    borrowed = {(x.get("pieces") or {}).get("poster", {}).get("image_id")
+                for x in (boxset.get("collections") or []) + (boxset.get("items") or [])}
+    if poster.get("image_id") in borrowed:
+        return None
+    title = re.sub(r"\s*\bbox\s*set\s*$", "", boxset.get("title") or "", flags=re.I).strip()
+    short = re.sub(r"\s*\([^)]*\)", "", title).strip()  # "Wizarding World (of Harry Potter)"
+    return {"tmdb_id": -bid, "title": title or boxset.get("title") or "", "pieces": {"poster": poster},
+            "boxset": True, "alt_titles": [short] if short and short != title else []}
+
+
+def _with_boxset_entry(server_id: str, library_id: str, media_type: str, boxset: Dict[str, Any]):
+    """(entry, targets) for each collection poster: the boxset's own poster
+    first, then the collection sets'. The boxset's poster never goes to a
+    collection one of its collection sets already matches by name or id; a
+    hand link always wins."""
+    out = []
+    for c in boxset.get("collections") or []:
+        if (c.get("pieces") or {}).get("poster"):
+            out.append((c, collection_targets(server_id, library_id, media_type, c)))
+    own = _boxset_entry(boxset)
+    if own:
+        targets = collection_targets(server_id, library_id, media_type, own)
+        from . import custom_posters
+        gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
+        if not get_collection_link(gid, own["tmdb_id"]):
+            taken = {(t["server_id"], str(t["rating_key"])) for _c, ts in out for t in ts}
+            targets = [t for t in targets if (t["server_id"], str(t["rating_key"])) not in taken]
+        out.insert(0, (own, targets))
+    return out
 
 
 def collections_status(server_id: str, library_id: str, media_type: str,
@@ -1073,16 +1118,13 @@ def collections_status(server_id: str, library_id: str, media_type: str,
     from . import custom_posters
     gid, _m = custom_posters.group_members(server_id, str(library_id), media_type)
     out = []
-    for c in boxset.get("collections") or []:
-        poster = (c.get("pieces") or {}).get("poster")
-        if not poster:
-            continue
-        targets = collection_targets(server_id, library_id, media_type, c)
+    for c, targets in _with_boxset_entry(server_id, library_id, media_type, boxset):
+        poster = c["pieces"]["poster"]
         link = get_collection_link(gid, c.get("tmdb_id"))
         linked = bool(link) and any(t["server_id"] == link["server_id"] and str(t["rating_key"]) == link["rating_key"]
                                     for t in targets)
         out.append({"tmdb_id": c.get("tmdb_id"), "title": c.get("title") or "", "thumb": poster.get("thumb"),
-                    "linked": linked,
+                    "linked": linked, "boxset": bool(c.get("boxset")),
                     "servers": sorted({t["server_id"] for t in targets}),
                     "names": sorted({t.get("title") or "" for t in targets})})
     return out
@@ -1098,14 +1140,12 @@ def send_collection_posters(server_id: str, library_id: str, media_type: str,
     errors: List[str] = []
     if media_type != "movie":
         return {"sent": sent, "missing": missing, "errors": errors}
-    for c in boxset.get("collections") or []:
-        poster = (c.get("pieces") or {}).get("poster")
-        if not poster:
-            continue
+    for c, targets in _with_boxset_entry(server_id, library_id, media_type, boxset):
+        poster = c["pieces"]["poster"]
         name = c.get("title") or f"collection {c.get('tmdb_id')}"
-        targets = collection_targets(server_id, library_id, media_type, c)
         if not targets:
-            missing.append(name)
+            if not c.get("boxset"):  # the boxset's own poster is optional
+                missing.append(name)
             continue
         try:
             data = custom_posters.download(poster["url"])

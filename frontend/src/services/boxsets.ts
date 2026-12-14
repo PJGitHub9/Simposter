@@ -47,6 +47,7 @@ export interface BoxsetCollection {
   servers: string[]
   names: string[]
   linked?: boolean  // linked by hand to a collection on your servers (v1.9.59)
+  boxset?: boolean  // the boxset's own poster, not a collection set's (v1.9.87)
 }
 
 export interface CollectionChoice { server_id: string; rating_key: string; title: string; servers: string[] }

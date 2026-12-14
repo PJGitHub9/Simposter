@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.87',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A boxset\'s own poster can now go to a collection (for example Wizarding World): it is listed first under Collection posters, with Link to pick the collection.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.86',
     date: '2026-12-14',
     sections: [

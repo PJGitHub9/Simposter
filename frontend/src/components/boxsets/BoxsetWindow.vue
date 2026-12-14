@@ -34,10 +34,14 @@ const showMissing = ref(false)
 // sent to the matching collections on your servers.
 const collections = computed(() => detail.value?.collections || [])
 const collectionsOnServer = computed(() => collections.value.filter(c => c.servers.length))
+// The boxset's own poster (v1.9.87) is always listed so it can be linked.
+const setCollections = computed(() => collections.value.filter(c => !c.boxset))
 const withCollections = ref(true)
 const showAllCollections = ref(false)
 // None match: show them all, so each can be linked by hand.
-const shownCollections = computed(() => (showAllCollections.value || !collectionsOnServer.value.length ? collections.value : collectionsOnServer.value))
+const shownCollections = computed(() => (showAllCollections.value || !collectionsOnServer.value.length
+  ? collections.value : collections.value.filter(c => c.servers.length || c.boxset)))
+const hiddenCollections = computed(() => setCollections.value.filter(c => !c.servers.length).length)
 // Link a collection by hand (v1.9.59): when its name on your server is different.
 const linking = ref<number | null>(null)
 const choices = ref<CollectionChoice[] | null>(null)
@@ -272,9 +276,9 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
               <div class="bw-list-head">
                 <h3 class="bw-h">Collection posters <span class="bw-count">{{ collectionsOnServer.length }}</span></h3>
                 <div class="bw-chips">
-                <button v-if="collections.length > collectionsOnServer.length" type="button" class="bw-chip" :class="{ on: showAllCollections }"
+                <button v-if="hiddenCollections && collectionsOnServer.length" type="button" class="bw-chip" :class="{ on: showAllCollections }"
                   :aria-pressed="showAllCollections" @click="showAllCollections = !showAllCollections">
-                  {{ collections.length - collectionsOnServer.length }} not on your servers
+                  {{ hiddenCollections }} not on your servers
                 </button>
                 <button type="button" class="bw-btn bw-btn-sm" :disabled="running || sendingCollections || !collectionsOnServer.length" @click="sendCollections">
                   {{ sendingCollections ? 'Sending…' : 'Send collection posters now' }}
@@ -282,15 +286,19 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
                 </div>
               </div>
               <p v-if="!collectionsOnServer.length" class="bw-note">
-                None of this boxset's {{ collections.length }} collections match a collection on your servers by name.
+                <template v-if="setCollections.length">None of this boxset's {{ setCollections.length }} collections match a collection on your servers by name.</template>
+                <template v-else>No collection on your servers matches this boxset by name.</template>
                 If yours is called something else, use Link to pick it.
+              </p>
+              <p v-else-if="collections.some(c => c.boxset && !c.servers.length)" class="bw-note">
+                The boxset's own poster can go to a collection too: use Link under it to pick one (for example a collection with every film in the boxset).
               </p>
               <ul v-if="shownCollections.length" class="bw-grid">
                 <li v-for="c in shownCollections" :key="c.tmdb_id" class="bw-item" :class="{ 'bw-missing': !c.servers.length }">
                   <div class="bw-poster">
                     <img v-if="c.thumb" :src="c.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
                   </div>
-                  <span class="bw-title" :title="c.title">{{ c.title }}</span>
+                  <span class="bw-title" :title="c.title">{{ c.boxset ? 'Boxset poster' : c.title }}</span>
                   <span class="bw-meta">
                     <span v-if="c.servers.length" class="bw-status" :title="c.names.join(', ')">{{ c.linked ? `Linked to ${c.names.join(', ')}` : `On ${c.servers.map(serverName).join(', ')}` }}</span>
                     <span v-else class="bw-status">Not on your servers</span>

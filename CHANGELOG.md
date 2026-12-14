@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.87 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.87).
+
+### Added
+- **Boxset poster to a collection.** A movie boxset window's **Collection posters** now lists the boxset's own poster first, as **Boxset poster**. It goes to a collection named like the boxset (without "Boxset" and anything in brackets, so "Wizarding World (of Harry Potter) Collection Boxset" matches **Wizarding World**), or use **Link** to pick any collection. It's sent with the apply and with **Send collection posters now**, and never takes a collection one of the boxset's collection posters already goes to unless you link it.
+
 ## v1.9.86 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.86).
