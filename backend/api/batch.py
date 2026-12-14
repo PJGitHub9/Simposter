@@ -3215,6 +3215,10 @@ def process_single_tv_show_poster(
             white_logo_fallback=white_logo_fallback,
             language_pref=language_pref,
             presets_data=presets_data,
+            # The preset's season settings (season text etc.) -- without these the
+            # seasons rendered with the series options and lost their "Season #" label.
+            season_poster_filter=(preset.get("season_options") or {}).get("poster_filter"),
+            season_options=preset.get("season_options") or {},
             source=source  # Pass source for history tracking
         )
 
