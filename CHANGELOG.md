@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.80 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.80).
+
+### New
+- **Automatic sends per library.** Settings → Libraries → Edit on a group has **Automatic sends**: what a webhook or auto-generate sends when a new title arrives in that library. **Poster** (on by default, as before), **Backdrop** (the first textless backdrop) and **Thumb art** (Jellyfin and Emby only; a thumb art preset, or the poster preset fitted to 16:9). Backdrop and thumb art go out once per title, so later webhooks for the same title (new episodes, plays) don't send them again, and titles set to Keep server poster or MediUX get neither. Nothing changes until you tick something.
+
 ## v1.9.79 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.79).

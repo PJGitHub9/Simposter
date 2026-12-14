@@ -86,6 +86,11 @@ export type LibraryGroup = {
   autoGenerateTemplateId?: string | null
   labelsToRemove?: string[]
   posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles Overlay only / Leave alone
+  // v1.9.80: what webhooks and auto-generate send for a new title (backend/auto_extras.py)
+  autoSendPoster?: boolean  // default true
+  autoSendBackdrop?: boolean
+  autoSendThumbArt?: boolean
+  autoThumbPresetId?: string | null  // null: the poster preset fitted to 16:9
   posterModeDefault?: PosterModeRule['mode'] | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
   mediuxOverlayTemplateId?: string | null  // v1.9.47: preset whose overlays go on this library's MediUX posters
   mediuxOverlayPresetId?: string | null

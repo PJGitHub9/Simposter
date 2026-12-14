@@ -5,6 +5,7 @@ import logging
 from typing import List, Dict, Any, Optional
 from . import database as db
 from . import retry_queue
+from . import auto_extras
 from .api.batch import process_single_movie_poster, process_single_tv_show_poster
 from .api.webhooks import _get_item_labels, _get_default_remove_labels, _webhook_cooldowns, _webhook_cooldown_lock, WEBHOOK_COOLDOWN_SECONDS
 from .api.notifications import send_apprise_notification, send_discord_notification
@@ -146,6 +147,14 @@ def process_new_content_for_library(
                                 results[{"ok": "movies_succeeded", "error": "movies_failed"}.get(_mode, "movies_skipped")] += 1
                                 continue
 
+                            # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
+                            if not auto_extras.poster_on("plex-1", library_id, False):
+                                logger.info(f"[AUTO_GEN] {title}: this library's poster sending is off; poster skipped")
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, False, template_id, preset_id, "auto_generate")
+                                results["movies_skipped"] += 1
+                                continue
+
                             logger.info(f"[AUTO_GEN] Generating poster for movie: {title} ({year}) [key={rating_key}]")
 
                             # Resend cached poster if setting requests it and one exists
@@ -212,6 +221,7 @@ def process_new_content_for_library(
                                     except Exception as resend_err:
                                         logger.warning(f"[AUTO_GEN] Cache resend failed for {title}: {resend_err} — falling through to generation")
                                     else:
+                                        auto_extras.send_after("plex-1", rating_key, library_id, False, template_id, preset_id, "auto_generate")
                                         continue
 
                             # Merge global auto_labels with per-library default labels to remove
@@ -235,6 +245,8 @@ def process_new_content_for_library(
 
                             if result.get("status") == "ok":
                                 results["movies_succeeded"] += 1
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, False, template_id, preset_id, "auto_generate")
                                 logger.info(f"[AUTO_GEN] Successfully generated poster for {title}")
                                 # Enqueue for retry if ideal template conditions weren't met
                                 if retry_enabled:
@@ -306,6 +318,14 @@ def process_new_content_for_library(
                                 results[{"ok": "tv_shows_succeeded", "error": "tv_shows_failed"}.get(_mode, "tv_shows_skipped")] += 1
                                 continue
 
+                            # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
+                            if not auto_extras.poster_on("plex-1", library_id, True):
+                                logger.info(f"[AUTO_GEN] {title}: this library's poster sending is off; poster skipped")
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, True, template_id, preset_id, "auto_generate")
+                                results["tv_shows_skipped"] += 1
+                                continue
+
                             logger.info(f"[AUTO_GEN] Generating posters for TV show: {title} ({year}) [key={rating_key}]")
 
                             # Resend cached poster if setting requests it and one exists
@@ -372,6 +392,7 @@ def process_new_content_for_library(
                                     except Exception as resend_err:
                                         logger.warning(f"[AUTO_GEN] Cache resend failed for {title}: {resend_err} — falling through to generation")
                                     else:
+                                        auto_extras.send_after("plex-1", rating_key, library_id, True, template_id, preset_id, "auto_generate")
                                         continue
 
                             # Merge global auto_labels with per-library default labels to remove
@@ -397,6 +418,8 @@ def process_new_content_for_library(
 
                             if result.get("status") == "ok":
                                 results["tv_shows_succeeded"] += 1
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, True, template_id, preset_id, "auto_generate")
                                 logger.info(f"[AUTO_GEN] Successfully generated posters for {title}")
                                 # Enqueue for retry if ideal template conditions weren't met
                                 if retry_enabled:
@@ -759,10 +782,16 @@ def process_new_media_server_content(
             if _is_on_plex(item):
                 results["skipped"] += 1
                 title = item.get("title") or item.get("rating_key")
-                if _deliver_cached_plex_render(server_id, library_id, media_type, item, cfg):
+                if not auto_extras.poster_on(server_id, library_id, media_type == "tv"):
+                    logger.info("[AUTO_GEN] %s on %s: this library's poster sending is off; poster skipped", title, server_id)
+                elif _deliver_cached_plex_render(server_id, library_id, media_type, item, cfg):
                     results["delivered"] = results.get("delivered", 0) + 1
                 else:
                     logger.info("[AUTO_GEN] Skipping %s on %s -- also on Plex, and Plex has no Simposter poster for it yet", title, server_id)
+                # Plex's copy got its extras when Plex handled it; this copy may not have existed then.
+                if cfg:
+                    auto_extras.send_after(server_id, item["rating_key"], library_id, media_type == "tv",
+                                           cfg["template_id"], cfg["preset_id"], "auto_generate", servers=[server_id])
                 continue
             remaining.append(item)
 

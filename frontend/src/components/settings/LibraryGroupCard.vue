@@ -136,6 +136,36 @@
       </div>
     </div>
 
+    <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
+         Stored on the group itself whether or not it has a Plex member. -->
+    <div v-if="hasAnyMember" class="auto-send-section">
+      <span class="label-text">Automatic sends</span>
+      <span class="help-text">What a webhook or auto-generate sends when a new title arrives in this library.</span>
+      <label class="checkbox-label">
+        <input type="checkbox" :checked="group.autoSendPoster !== false" @change="setGroupField('autoSendPoster', ($event.target as HTMLInputElement).checked)" />
+        <span>Poster</span>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" :checked="!!group.autoSendBackdrop" @change="setGroupField('autoSendBackdrop', ($event.target as HTMLInputElement).checked)" />
+        <span>Backdrop (the first textless backdrop)</span>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" :checked="!!group.autoSendThumbArt" @change="setGroupField('autoSendThumbArt', ($event.target as HTMLInputElement).checked)" />
+        <span>Thumb art (Jellyfin and Emby only)</span>
+      </label>
+      <label v-if="group.autoSendThumbArt" class="auto-send-thumb">
+        <span class="label-text">Thumb art preset</span>
+        <select :value="group.autoThumbPresetId || ''" @change="setGroupField('autoThumbPresetId', ($event.target as HTMLSelectElement).value || null)">
+          <option value="">The poster preset, fitted to 16:9</option>
+          <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+        </select>
+      </label>
+      <span class="help-text">
+        Each title gets its backdrop and thumb art once. Titles set to Keep server poster or MediUX get neither.
+        <template v-if="group.autoSendPoster === false"> With Poster off, new titles keep the poster they come with.</template>
+      </span>
+    </div>
+
     <!-- The Radarr (movies) / Sonarr (TV) whose tags this group's rules can read. -->
     <div v-if="hasAnyMember && (arrChoices.length || group.arrInstanceId)" class="arr-link">
       <label>
@@ -250,6 +280,7 @@ import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/si
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
+import { loadThumbPresets } from '@/services/thumbPresets'
 import { MODE_LABELS } from '@/services/posterModes'
 
 interface GroupStatus {
@@ -362,6 +393,12 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
   } else {
     parts.push({ text: 'Auto-generate off' })
   }
+  const extras = [
+    props.group.autoSendBackdrop ? 'backdrop' : '',
+    props.group.autoSendThumbArt ? 'thumb art' : '',
+  ].filter(Boolean)
+  if (props.group.autoSendPoster === false) parts.push({ text: extras.length ? `Sends ${extras.join(' and ')}, no poster` : 'Sends no poster' })
+  else if (extras.length) parts.push({ text: `Also sends ${extras.join(' and ')}` })
   if (hasMultipleMembers.value && !mergeEnabled.value) parts.push({ text: 'Not merged' })
   if (plexMember.value) {
     const n = new Set([...(props.removeLabels || []), ...(props.kometaCompatibility ? [KOMETA_LABEL] : [])]).size
@@ -626,6 +663,13 @@ function onArrChange(value: string) {
 function onRulesChange(rules: PosterModeRule[]) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeRules: rules } : g)
 }
+function setGroupField(key: 'autoSendPoster' | 'autoSendBackdrop' | 'autoSendThumbArt' | 'autoThumbPresetId', value: boolean | string | null) {
+  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, [key]: value } : g)
+}
+// Thumb art presets for the Automatic sends picker, fetched once per page load for every card.
+const thumbPresets = ref<{ id: string; name?: string }[]>([])
+loadThumbPresets().then(list => { thumbPresets.value = list })
+
 function onDefaultModeChange(mode: PosterModeRule['mode'] | null) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeDefault: mode } : g)
 }
@@ -1007,6 +1051,9 @@ function removeGroup() {
   font-size: var(--fs-small);
   max-width: 360px;
 }
+
+.auto-send-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 8px; }
+.auto-send-thumb { display: flex; flex-direction: column; gap: 4px; margin-left: 26px; max-width: 360px; }
 
 .auto-gen-section {
   margin-top: 14px;

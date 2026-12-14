@@ -411,6 +411,12 @@ class LibraryGroup(BaseModel):
     autoGenerateEnabled: bool = False
     autoGeneratePresetId: Optional[str] = None
     autoGenerateTemplateId: Optional[str] = None
+    # What webhooks and auto-generate send for a new title in this group (v1.9.80,
+    # backend/auto_extras.py). Defaults are the behaviour before: the poster only.
+    autoSendPoster: bool = True
+    autoSendBackdrop: bool = False
+    autoSendThumbArt: bool = False
+    autoThumbPresetId: Optional[str] = None  # None: the poster preset fitted to 16:9
     labelsToRemove: List[str] = Field(default_factory=list)
     preferredServerId: Optional[str] = None  # Which member's row wins when this group's
                                               # merged grid finds the same tmdb_id on more

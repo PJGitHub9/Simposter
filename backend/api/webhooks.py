@@ -1387,6 +1387,42 @@ def process_webhook_poster_generation(
     source: str = "webhook",
     mode_checked: bool = False,
 ):
+    """The poster (unless the library's "Send the poster" is off), then the
+    library's backdrop / thumb art (v1.9.80, backend/auto_extras.py). Extras
+    are sent only for a new title: not when only some seasons changed, and not
+    when sending is off."""
+    from .. import auto_extras
+    new_title = not affected_seasons
+    try:
+        poster = auto_extras.poster_on(server_id, library_id, is_tv)
+    except Exception:
+        poster = True
+    if poster:
+        _process_webhook_poster_generation(
+            rating_key, template_id, preset_id, auto_send, auto_labels, library_id, is_tv=is_tv,
+            include_seasons=include_seasons, affected_seasons=affected_seasons, server_id=server_id,
+            source=source, mode_checked=mode_checked,
+        )
+    else:
+        logger.info("[WEBHOOK] %s: this library's poster sending is off; poster skipped", rating_key)
+    if auto_send and new_title:
+        auto_extras.send_after(server_id, rating_key, library_id, is_tv, template_id, preset_id, source=source)
+
+
+def _process_webhook_poster_generation(
+    rating_key: str,
+    template_id: str,
+    preset_id: str,
+    auto_send: bool,
+    auto_labels: List[str],
+    library_id: Optional[str],
+    is_tv: bool = False,
+    include_seasons: bool = False,
+    affected_seasons: Optional[List[int]] = None,
+    server_id: str = "plex-1",
+    source: str = "webhook",
+    mode_checked: bool = False,
+):
     """
     Background task to generate and send poster to Plex (or, since Phase 8b,
     to a specific Jellyfin/Emby server instead -- see `server_id`).
