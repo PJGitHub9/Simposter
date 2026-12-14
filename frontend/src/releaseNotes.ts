@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.82',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Add or remove Radarr/Sonarr webhooks from Settings → Media Servers: pick the library and preset, then Add webhook. Only Simposter webhooks are shown or removed.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['The Radarr & Sonarr section in Settings → Media Servers is open by default.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.81',
     date: '2026-12-14',
     sections: [

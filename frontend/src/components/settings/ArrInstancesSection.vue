@@ -9,6 +9,7 @@ import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
+import ArrWebhooks from './ArrWebhooks.vue'
 
 const props = defineProps<{
   type: 'radarr' | 'sonarr'
@@ -203,6 +204,7 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="tagResults[inst.id]" class="test-result-inline" :class="{ ok: tagResults[inst.id]?.ok }">{{ tagResults[inst.id]?.message }}</span>
         </div>
+        <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed || !(`arr:${inst.id}` in settings.savedServerUrls.value)" />
         <div class="server-card-footer">
           <button class="remove-btn-text" @click="removeInstance(inst.id)">Remove {{ label }}</button>
         </div>

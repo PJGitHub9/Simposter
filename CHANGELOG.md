@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.82 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.82).
+
+### Added
+- **Add and remove Radarr/Sonarr webhooks from Simposter.** Each saved Radarr or Sonarr in **Settings → Media Servers** has a **Webhooks** block: it lists the Simposter webhooks already in that app, and **Add webhook** creates one for the library and preset you pick (sends on import and upgrade, with your webhook secret). **Remove** deletes it. Only Simposter webhooks are listed or removed; other connections in Radarr/Sonarr are never touched. The Simposter address is the one Radarr/Sonarr uses to reach Simposter (in Docker usually the container name).
+
+### Changed
+- The **Radarr & Sonarr** section in Settings → Media Servers is open by default.
+
 ## v1.9.81 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.81).

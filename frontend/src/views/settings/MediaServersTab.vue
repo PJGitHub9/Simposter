@@ -222,11 +222,11 @@
 
     </div>
 
-    <!-- Radarr / Sonarr: optional, read only; their tags feed poster mode rules. Folded (v1.9.10). -->
-    <details class="fold arr-fold" :open="radarrChanged || sonarrChanged">
+    <!-- Radarr / Sonarr: optional. Open by default (v1.9.82): webhooks are added here. -->
+    <details class="fold arr-fold" open>
       <summary>
         <span class="fold-name">Radarr &amp; Sonarr</span>
-        <span class="fold-what">Optional: only for poster mode rules on their tags (read only)</span>
+        <span class="fold-what">Optional: webhooks for new titles, and tags for poster mode rules</span>
       </summary>
       <div class="fold-body">
         <div class="server-groups-grid">

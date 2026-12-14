@@ -256,7 +256,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 | **General** | Theme, posters per page, timezone, library display. |
 | **Sources** | TMDb/TVDB/Fanart.tv keys and the MediUX switch. **Use MediUX poster sets** adds MediUX as a source (no account or key needed); its place in the order is set in **Advanced → API Source Priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under it, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until the preset can be met* (Automation) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. Then where audience/critic ratings come from; MDBList, WeTrakr, SIMKL, Floppy and Maintainerr; and the **Poster API** switch. |
 | **Libraries** | Library groups: which libraries belong together, auto-generate preset, automatic sends (poster, backdrop, thumb art), merge items, poster mode rules, labels to remove |
-| **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr |
+| **Media Servers** | Add and test Plex, Jellyfin, Emby, Radarr and Sonarr. Radarr and Sonarr can add and remove Simposter webhooks per library |
 | **Output** | Where saved posters go and how they're named, image format and quality |
 | **Performance** | Concurrent renders, overlay cache, API rate limits |
 | **Automation** | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
@@ -317,7 +317,7 @@ Start with a few titles to check the result. Posters that couldn't get the artwo
 ### Get posters automatically for new movies and episodes
 
 1. In **Settings → Libraries**, click **Edit** on a group and turn on **automatic poster generation** with a preset. Scans now make posters for new titles.
-2. For posters the moment a file is imported, connect Radarr/Sonarr: the setup wizard can create the webhook for you, or copy the URL from **Settings → Automation → Make a webhook URL**. See [Webhooks](WEBHOOKS.md).
+2. For posters the moment a file is imported, connect Radarr/Sonarr: the setup wizard can create the webhook for you, or in **Settings → Media Servers** pick the library and preset under the Radarr or Sonarr's **Webhooks** and click **Add webhook** (**Remove** takes it off again; only Simposter's webhooks are shown). You can also copy the URL from **Settings → Automation → Make a webhook URL**. See [Webhooks](WEBHOOKS.md).
 3. Choose what goes out under **Automatic sends** in the same group: **Poster** (on by default), **Backdrop** (the first textless backdrop) and **Thumb art** (Jellyfin and Emby only, with a thumb art preset, or the poster preset fitted to 16:9). This applies to webhooks and auto-generate alike. Each title gets its backdrop and thumb art once, so later webhooks for it (new episodes, plays) don't send them again. Titles whose poster plan is **Keep server poster** or **MediUX** get neither. Turn **Poster** off to send only the backdrop or thumb art and leave the poster as it comes.
 
 ### Add a 4K or rating badge

@@ -81,7 +81,7 @@ def _send(method: str, url: str, api_key: str, path: str, json_body: Any = None,
     try:
         r = requests.request(method, f"{base}{path}", json=json_body,
                              headers={"X-Api-Key": str(api_key or ""), "User-Agent": api_user_agent()},
-                             timeout=timeout, allow_redirects=False) if method in ("POST", "PUT") else None
+                             timeout=timeout, allow_redirects=False) if method in ("POST", "PUT", "DELETE") else None
     except requests.RequestException as e:
         raise ArrError(redact_secrets(f"Couldn't reach {base}: {e}"))
     if r is None:
@@ -97,7 +97,8 @@ def _send(method: str, url: str, api_key: str, path: str, json_body: Any = None,
     return r.status_code, data
 
 
-def build_webhook_url(type: str, simposter_url: str, template_id: str, preset_id: str, secret: str) -> str:
+def build_webhook_url(type: str, simposter_url: str, template_id: str, preset_id: str, secret: str,
+                      group_id: Optional[str] = None) -> str:
     """The Simposter webhook URL Radarr/Sonarr should call (same shape as
     Settings -> Automation's generator)."""
     from urllib.parse import quote, urlencode
@@ -106,6 +107,8 @@ def build_webhook_url(type: str, simposter_url: str, template_id: str, preset_id
     params = []
     if type == "sonarr":
         params.append(("include_seasons", "true"))
+    if group_id:
+        params.append(("group_id", str(group_id)))
     if secret:
         params.append(("secret", secret))
     return f"{url}?{urlencode(params)}" if params else url
@@ -153,7 +156,8 @@ def webhook_status(instance: Dict[str, Any]) -> Dict[str, Any]:
             "on_import": bool(n.get("onDownload")), "error": ""}
 
 
-def create_webhook(instance: Dict[str, Any], webhook_url: str) -> Dict[str, Any]:
+def create_webhook(instance: Dict[str, Any], webhook_url: str, name: str = "Simposter",
+                   allow_more: bool = False) -> Dict[str, Any]:
     """Add a "Simposter" webhook (on import and upgrade) to one Radarr/Sonarr.
     Leaves things alone when a Simposter webhook is already there. Radarr/
     Sonarr test the URL before saving, so an address they can't reach comes
@@ -164,7 +168,7 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str) -> Dict[str, Any]
     url, key = instance.get("url"), instance.get("apiKey")
     out = {"status": "error", "name": "", "error": ""}
     try:
-        found = _find_webhook(url, key, type_)
+        found = None if allow_more else _find_webhook(url, key, type_)
         if found:
             return {"status": "exists", "name": str(found.get("name") or ""), "error": ""}
         schema = _get(url, key, "/api/v3/notification/schema", 15)
@@ -172,7 +176,7 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str) -> Dict[str, Any]
         if not entry:
             out["error"] = f"{app} didn't offer a Webhook connection type"
             return out
-        entry["name"] = "Simposter"
+        entry["name"] = name or "Simposter"
         for k in list(entry.keys()):
             if k.startswith("on") and isinstance(entry[k], bool):
                 entry[k] = False
@@ -200,7 +204,76 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str) -> Dict[str, Any]
         out["error"] = redact_secrets(f"{app} couldn't reach Simposter at {p.scheme}://{p.netloc}: {msg or f'answer {status}'}")
         return out
     logger.info("[ARR] Created the Simposter webhook in %s (%s)", instance.get("name") or app, url)
-    return {"status": "created", "name": "Simposter", "error": ""}
+    return {"status": "created", "name": name or "Simposter", "error": ""}
+
+
+def _parse_hook(type_: str, value: str) -> Dict[str, Any]:
+    """template, preset and group from a Simposter webhook URL (secret left out)."""
+    from urllib.parse import urlparse, parse_qs, unquote
+    p = urlparse(str(value or ""))
+    parts = p.path.split(f"/api/webhook/{type_}/", 1)
+    tail = parts[1].split("/") if len(parts) == 2 else []
+    q = parse_qs(p.query)
+    return {
+        "template_id": unquote(tail[0]) if len(tail) > 0 else "",
+        "preset_id": unquote(tail[1]) if len(tail) > 1 else "",
+        "group_id": (q.get("group_id") or [""])[0],
+        "group": (q.get("group") or [""])[0],
+        "library_id": (q.get("library_id") or [""])[0],
+        "address": f"{p.scheme}://{p.netloc}" if p.netloc else "",
+    }
+
+
+def list_webhooks(instance: Dict[str, Any]) -> Dict[str, Any]:
+    """Every Simposter webhook in this Radarr/Sonarr (v1.9.82), read only:
+    {webhooks: [{id, name, on_import, template_id, preset_id, group_id, group, library_id, address}], error}."""
+    type_ = str(instance.get("type") or "")
+    try:
+        existing = _get(instance.get("url"), instance.get("apiKey"), "/api/v3/notification", 15)
+    except ArrError as e:
+        return {"webhooks": [], "error": str(e)}
+    out = []
+    for n in existing if isinstance(existing, list) else []:
+        if not isinstance(n, dict) or n.get("implementation") != "Webhook":
+            continue
+        value = str((_field(n, "url") or {}).get("value") or "")
+        if f"/api/webhook/{type_}/" not in value:
+            continue
+        out.append({"id": n.get("id"), "name": str(n.get("name") or ""), "on_import": bool(n.get("onDownload")),
+                    **_parse_hook(type_, value)})
+    return {"webhooks": out, "error": ""}
+
+
+def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, group_id: str) -> Dict[str, Any]:
+    """A Simposter webhook for one library group (v1.9.82). Several can sit in one
+    Radarr/Sonarr (one per library); one already pointing at this group is left
+    as it is."""
+    type_ = str(instance.get("type") or "")
+    listed = list_webhooks(instance)
+    if listed["error"]:
+        return {"status": "error", "name": "", "error": listed["error"]}
+    same = next((w for w in listed["webhooks"] if w["group_id"] == str(group_id)), None)
+    if same:
+        return {"status": "exists", "name": same["name"], "error": ""}
+    return create_webhook(instance, webhook_url, name=name, allow_more=True)
+
+
+def delete_webhook(instance: Dict[str, Any], notification_id: int) -> Dict[str, Any]:
+    """Remove one connection, only when it is a Simposter webhook (v1.9.82)."""
+    listed = list_webhooks(instance)
+    if listed["error"]:
+        return {"status": "error", "error": listed["error"]}
+    if not any(str(w["id"]) == str(notification_id) for w in listed["webhooks"]):
+        return {"status": "error", "error": "That connection isn't a Simposter webhook"}
+    try:
+        status, data = _send("DELETE", instance.get("url"), instance.get("apiKey"),
+                             f"/api/v3/notification/{int(notification_id)}")
+    except ArrError as e:
+        return {"status": "error", "error": str(e)}
+    if status >= 400:
+        return {"status": "error", "error": f"{str(instance.get('type') or '').capitalize()} answered {status}"}
+    logger.info("[ARR] Removed Simposter webhook %s from %s", notification_id, instance.get("name") or instance.get("type"))
+    return {"status": "removed", "error": ""}
 
 
 def test_connection(type: str, url: str, api_key: str) -> Dict[str, Any]:

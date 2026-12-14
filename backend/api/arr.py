@@ -1,6 +1,7 @@
-"""Radarr/Sonarr connections: test one, and list an instance's tags.
+"""Radarr/Sonarr connections: test one, list an instance's tags, and add or
+remove Simposter's own webhooks in it (v1.9.82).
 
-Read only (see backend/arr_client.py). The connections themselves are saved
+Otherwise read only (see backend/arr_client.py). The connections themselves are saved
 with the rest of the settings (UISettings.arrInstances).
 """
 from typing import Optional
@@ -76,6 +77,55 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     # The page never sees the webhook secret (it's masked in Settings).
     from ..config import redact_secrets
     return {**result, "url": redact_secrets(url)}
+
+
+class ArrLibraryWebhookRequest(BaseModel):
+    simposter_url: str
+    template_id: str = "uniformlogo"
+    preset_id: str
+    group_id: str
+
+
+def _saved_instance(instance_id: str) -> dict:
+    instance = arr_client.get_instance(instance_id)
+    if not instance:
+        raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
+    return instance
+
+
+@router.get("/arr/{instance_id}/webhooks")
+def api_arr_webhooks(instance_id: str):
+    """Every Simposter webhook in this Radarr/Sonarr (v1.9.82). Read only."""
+    return arr_client.list_webhooks(_saved_instance(instance_id))
+
+
+@router.post("/arr/{instance_id}/webhooks")
+def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest):
+    """Add a Simposter webhook for one library group to this Radarr/Sonarr
+    (Settings -> Media Servers, v1.9.82). One per library; the stored key is used."""
+    from .. import database as db
+    instance = _saved_instance(instance_id)
+    if not str(req.simposter_url or "").strip().lower().startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="The Simposter address must start with http:// or https://")
+    ui = db.get_ui_settings() or {}
+    want = "movie" if instance.get("type") == "radarr" else "tv"
+    group = next((g for g in ui.get("libraryGroups") or [] if str(g.get("id")) == str(req.group_id)), None)
+    if not group:
+        raise HTTPException(status_code=404, detail="Unknown library (save Settings first)")
+    if group.get("mediaType") != want:
+        raise HTTPException(status_code=400, detail=f"{instance.get('type', '').capitalize()} sends {'movies' if want == 'movie' else 'shows'}; pick a {'movie' if want == 'movie' else 'TV'} library")
+    secret = str((ui.get("automation") or {}).get("webhookSecret") or "")
+    url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id,
+                                       secret, group_id=str(req.group_id))
+    name = f"Simposter ({group.get('name') or req.group_id})"[:100]
+    return arr_client.add_library_webhook(instance, url, name, str(req.group_id))
+
+
+@router.delete("/arr/{instance_id}/webhooks/{notification_id}")
+def api_arr_delete_webhook(instance_id: str, notification_id: int):
+    """Remove one Simposter webhook from this Radarr/Sonarr (v1.9.82). Other
+    connections are never touched."""
+    return arr_client.delete_webhook(_saved_instance(instance_id), notification_id)
 
 
 @router.get("/arr/{instance_id}/tags")
