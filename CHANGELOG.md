@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.88 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.88).
+
+### Added
+- **Edit and send one title card by hand.** Click an episode's card in a show's **Title cards** section to open the title card designer on that episode. Change the background, logo, text or anything else, then **Send to S01E05** sends that one card, as it looks now, to every server that has the episode. Saving the preset isn't needed and the preset isn't changed. A MediUX card followed for that episode stops being followed. History says "S01E05 title card made by hand".
+
 ## v1.9.87 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.87).

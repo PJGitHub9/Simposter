@@ -203,6 +203,19 @@ const cardPresets = ref<{ id: string; name?: string }[]>([])
 const cardPreset = ref('')
 const cardScope = ref<'season' | 'all'>('season')
 const designerOpen = ref(false)
+// Clicking an episode's card opens the designer on it, with Send (v1.9.88).
+const designerEpisode = ref<[number, number] | null>(null)
+function openEpisode(s: number, e: number) {
+  designerEpisode.value = [s, e]
+  designerOpen.value = true
+}
+function openDesigner() {
+  designerEpisode.value = null
+  designerOpen.value = true
+}
+const sendTarget = computed(() => props.title.tmdb_id
+  ? { server_id: props.title.server_id, library_id: props.title.library_id, tmdb_id: props.title.tmdb_id, tvdb_id: props.title.tvdb_id ?? null }
+  : null)
 async function loadCardPresets(select?: string) {
   try {
     const res = await fetch(`${getApiBase()}/api/presets?include_thumb=1`)
@@ -324,11 +337,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
               </span>
               <span v-if="setCardMap.has(k(current.season, ep.episode))" class="tc-tick" aria-hidden="true">{{ ticked.has(k(current.season, ep.episode)) ? '✓' : '' }}</span>
             </button>
-            <div v-else class="tc-card">
+            <button v-else type="button" class="tc-card tc-card-btn tc-edit" :disabled="!designItem || running"
+              :title="`Edit and send the S${current.season}E${ep.episode} title card by hand`"
+              @click="openEpisode(current.season, ep.episode)">
               <img v-if="nowThumb(ep) && !failed.has(k(current.season, ep.episode))" :src="nowThumb(ep) as string" alt="" loading="lazy"
                 @error="onThumbError(k(current.season, ep.episode))" />
               <span v-else class="tc-empty">No image</span>
-            </div>
+              <span class="tc-edit-tag" aria-hidden="true">Edit</span>
+            </button>
             <div class="tc-meta">
               <span class="tc-ep" :title="ep.title">E{{ ep.episode }}<template v-if="ep.title"> · {{ ep.title }}</template></span>
               <span v-if="showPreview" class="tc-tag" :class="{ 'tc-tag-on': ticked.has(k(current.season, ep.episode)) }">
@@ -374,14 +390,15 @@ onBeforeUnmount(() => window.clearInterval(timer))
               Make {{ scopeCount }} title card{{ scopeCount === 1 ? '' : 's' }}
             </button>
           </template>
-          <button type="button" class="tc-btn" :disabled="!designItem" @click="designerOpen = true">
+          <button type="button" class="tc-btn" :disabled="!designItem" @click="openDesigner">
             {{ cardPresets.length ? 'Design' : 'Design a title card preset' }}
           </button>
         </div>
       </template>
     </template>
     <ThumbArtDesigner v-if="designerOpen" kind="titlecard" :preset-id="cardPreset || null" :item="designItem"
-      @close="designerOpen = false" @saved="onDesignerSaved" />
+      :send-to="sendTarget" :start-episode="designerEpisode"
+      @close="designerOpen = false" @saved="onDesignerSaved" @sent="loadServer" />
   </section>
 </template>
 
@@ -414,6 +431,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tc-card > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tc-card-btn { cursor: pointer; font: inherit; color: inherit; }
 .tc-card-btn:disabled { cursor: default; }
+.tc-edit:not(:disabled):hover { border-color: var(--accent); }
+.tc-edit-tag { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px;
+  background: rgba(0, 0, 0, 0.65); color: #fff; opacity: 0; transition: opacity 0.15s; }
+.tc-edit:not(:disabled):hover .tc-edit-tag, .tc-edit:focus-visible .tc-edit-tag { opacity: 1; }
 .tc-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tc-off > img, .tc-none > img { opacity: 0.4; }
 .tc-empty { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); }

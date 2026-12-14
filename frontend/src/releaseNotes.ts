@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.88',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Edit one title card by hand: click an episode\'s card in a show\'s Title cards section, change it in the designer, and Send it to that episode. No need to save a preset.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.87',
     date: '2026-12-14',
     sections: [

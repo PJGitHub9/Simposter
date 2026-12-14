@@ -23,8 +23,14 @@ type ImageSource = { url: string; thumb?: string; source?: string; has_text?: bo
 // logoScale: logo box size for a poster preset (the Thumb Art editor's Logo Size, 1.5 by default).
 // kind (v1.9.86): 'titlecard' designs title card presets: shows only, with a season
 // and episode to preview, the episode's still as the background.
-const props = defineProps<{ presetId?: string | null; item?: DesignItem | null; logoScale?: number; kind?: 'thumbart' | 'titlecard' }>()
-const emit = defineEmits<{ close: []; saved: [presetId: string] }>()
+// sendTo + startEpisode (v1.9.88): opened from a show's Title cards section on
+// one episode, the designer can send that one card as it looks now (saved or not).
+export type CardSendTarget = { server_id: string; library_id: string; tmdb_id: number; tvdb_id?: number | null }
+const props = defineProps<{
+  presetId?: string | null; item?: DesignItem | null; logoScale?: number; kind?: 'thumbart' | 'titlecard'
+  sendTo?: CardSendTarget | null; startEpisode?: [number, number] | null
+}>()
+const emit = defineEmits<{ close: []; saved: [presetId: string]; sent: [season: number, episode: number] }>()
 const TPL = props.kind === 'titlecard' ? 'titlecard' : 'thumbart'
 const isCard = TPL === 'titlecard'
 const KIND_NAME = isCard ? 'title card' : 'thumb art'
@@ -252,7 +258,8 @@ async function loadSeasons(tmdbId: number, seq: number) {
     const d = r.ok ? await r.json() : {}
     if (seq !== imagesSeq) return
     seasons.value = d.seasons || []
-    const first = seasons.value.find(s => s.season > 0) || seasons.value[0]
+    const want = props.startEpisode && seasons.value.find(s => s.season === props.startEpisode![0])
+    const first = want || seasons.value.find(s => s.season > 0) || seasons.value[0]
     cardSeason.value = first ? first.season : null
     if (first) await loadEpisodes(first.season)
   } catch { /* the preview falls back to a backdrop */ }
@@ -265,7 +272,38 @@ async function loadEpisodes(season: number) {
     const d = r.ok ? await r.json() : {}
     cardEpisodes.value = d.episodes || []
   } catch { cardEpisodes.value = [] }
-  pickEpisode(cardEpisodes.value[0]?.episode ?? null)
+  const want = props.startEpisode && props.startEpisode[0] === season
+    && cardEpisodes.value.find(e => e.episode === props.startEpisode![1])
+  pickEpisode(want ? want.episode : (cardEpisodes.value[0]?.episode ?? null))
+}
+
+// ---- Send this one card (v1.9.88) ----
+const sending = ref(false)
+const canSend = computed(() => isCard && !!props.sendTo && cardSeason.value !== null && cardEpisode.value !== null && !!backdropUrl.value)
+async function sendOne() {
+  const t = props.sendTo
+  if (!t || cardSeason.value === null || cardEpisode.value === null || !backdropUrl.value) return
+  const code = episodeVars.value.episode_code
+  if (!window.confirm(`Send this title card to ${code} on every server that has the show? A MediUX title card followed for ${code} stops being followed.`)) return
+  sending.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/title-cards/send-one`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...t, season: cardSeason.value, episode: cardEpisode.value,
+        options: editedOptions.value, background_url: backdropUrl.value, logo_url: logoUrl.value,
+        preset_id: isPoster.value ? '' : currentId.value, episode_title: currentEpisode.value?.name || '',
+      }),
+    })
+    const d = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : `error ${res.status}`)
+    success(`Sent the ${code} title card${d.errors?.length ? ` (problems: ${d.errors.join('; ')})` : ''}.`)
+    emit('sent', cardSeason.value, cardEpisode.value)
+  } catch (e) {
+    notifyError(`Couldn't send: ${e instanceof Error ? e.message : e}`)
+  } finally {
+    sending.value = false
+  }
 }
 function pickEpisode(n: number | null) {
   cardEpisode.value = n
@@ -551,7 +589,8 @@ defineExpose({ dirty })
               </button>
             </div>
           </div>
-          <p v-if="isCard" class="tad-note">The show, episode, background and logo are only for the preview. Each episode gets its own still and the show's logo when the cards are made.</p>
+          <p v-if="isCard && sendTo" class="tad-note">Send to {{ episodeVars.episode_code }} sends this card as it looks now, with this background and logo. Making a season with the preset gives each episode its own still and the show's logo.</p>
+          <p v-else-if="isCard" class="tad-note">The show, episode, background and logo are only for the preview. Each episode gets its own still and the show's logo when the cards are made.</p>
           <p v-else class="tad-note">The title, backdrop and logo are only for the preview. Batch Edit and the Thumb Art editor pick them per title.</p>
         </section>
 
@@ -606,6 +645,10 @@ defineExpose({ dirty })
             </section>
           </div>
           <footer class="tad-foot">
+            <button v-if="isCard && sendTo" type="button" class="tad-btn tad-send" :disabled="!canSend || sending || saving" @click="sendOne"
+              title="Sends this card as it looks now. Saving the preset isn't needed.">
+              {{ sending ? 'Sending…' : `Send to ${episodeVars.episode_code}` }}
+            </button>
             <button type="button" class="tad-btn" :disabled="!dirty || saving" @click="resetEdits">Undo changes</button>
             <button type="button" class="tad-btn" :disabled="saving || !current" @click="saveAsNew">Save as new</button>
             <button
@@ -680,6 +723,7 @@ defineExpose({ dirty })
 .tad-color { display: flex; gap: 6px; align-items: center; }
 .tad-color input[type='color'] { width: 34px; height: 30px; padding: 0; border: none; background: none; flex: none; }
 .tad-color input[type='text'] { flex: 1; min-width: 0; }
+.tad-send { margin-right: auto; }
 .tad-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border, #2a2f3e); }
 .tad-btn { padding: 6px 14px; font-size: var(--fs-small); border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
 .tad-btn:disabled { opacity: 0.45; cursor: not-allowed; }

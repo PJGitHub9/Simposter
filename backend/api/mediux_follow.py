@@ -815,6 +815,41 @@ def api_title_cards_design(req: TitleCardDesignRequest):
     return {"started": True, "queued": place}
 
 
+class TitleCardSendOneRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    tmdb_id: int
+    tvdb_id: Optional[int] = None
+    season: int = Field(..., ge=0)
+    episode: int = Field(..., ge=0)
+    options: dict = Field(default_factory=dict)
+    background_url: str = Field(..., min_length=1)
+    logo_url: Optional[str] = None
+    preset_id: str = ""
+    episode_title: str = ""
+
+
+@router.post("/title-cards/send-one")
+def api_title_card_send_one(req: TitleCardSendOneRequest):
+    """Send one title card made in the designer, with its current (unsaved)
+    settings, to every server that has the episode (v1.9.88)."""
+    from .. import title_cards
+    from ..middleware.validation import validate_url, validate_options
+    try:
+        bg = validate_url(req.background_url, allow_data_uri=True)
+        logo = validate_url(req.logo_url, allow_data_uri=True) if req.logo_url else None
+        opts = validate_options(req.options or {})
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    res = title_cards.send_one(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.season, req.episode,
+                               opts, bg, logo, req.preset_id, req.episode_title)
+    if not res["sent"]:
+        raise HTTPException(400, "; ".join(res["errors"]) or "Nothing was sent")
+    return res
+
+
 @router.get("/title-cards/episodes")
 def api_title_card_episodes(tmdb_id: int, season: int):
     """A season's episodes from TMDb (name and still), for the title card designer."""

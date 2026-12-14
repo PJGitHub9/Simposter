@@ -675,6 +675,80 @@ def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[
     return buf.getvalue()
 
 
+def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], season: int, episode: int,
+             options: Dict[str, Any], background: str, logo: Optional[str], preset_id: str = "",
+             episode_title: str = "") -> Dict[str, Any]:
+    """One title card made by hand in the designer (v1.9.88): `options` as the
+    designer has them now (saved or not), over the picked background and logo,
+    sent to every copy of the show that has this episode. A followed MediUX
+    card for the episode stops being followed. Returns {sent, servers, errors}."""
+    from . import custom_posters, database as db, mediux_follow as mf
+    out: Dict[str, Any] = {"sent": 0, "servers": [], "errors": []}
+    label = f"S{int(season):02d}E{int(episode):02d}"
+    gid, copies, able = _able_copies(server_id, library_id, tmdb_id, tvdb_id)
+    if not copies:
+        out["errors"].append("Show not found in this library group")
+        return out
+    if not able:
+        out["errors"].append("Title cards go to Plex, Jellyfin, Emby and Silo (with episode stills); none of them has this show")
+        return out
+    targets = []
+    for c in able:
+        try:
+            ep = next((e for e in episodes(c["server_id"], c["rating_key"], refresh=True)
+                       if e["season"] == int(season) and e["episode"] == int(episode)), None)
+        except Exception as e:
+            out["errors"].append(f"episodes on {c['server_id']}: {e}")
+            continue
+        if ep:
+            targets.append((c, ep))
+    if not targets:
+        out["errors"].append(f"{label} isn't on your servers")
+        return out
+    title = copies[0].get("title") or ""
+    year = copies[0].get("year")
+    ep_title = episode_title or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {episode}"
+    try:
+        data = design_card(options, background, logo, title, year, int(season), int(episode), ep_title)
+    except Exception as e:
+        out["errors"].append(f"{label}: {e}")
+        return out
+    for c, ep in targets:
+        try:
+            _send(c["type"], c["server_id"], ep["key"], data)
+            out["servers"].append(c["server_id"])
+        except Exception as e:
+            out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
+    if not out["servers"]:
+        return out
+    out["sent"] = 1
+    item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
+    try:
+        mf.drop(gid, "tv", item_key, TITLE_CARD, follow_index(int(season), int(episode)),
+                reason="Replaced by a Simposter title card")
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Follow drop for %s: %s", label, e)
+    _record_stamps([c for c, _e in targets])
+    name = ""
+    if preset_id:
+        try:
+            name = (db.get_preset(TITLECARD_TEMPLATE, preset_id) or {}).get("name") or preset_id
+        except Exception:
+            name = preset_id
+    text = f"{label} title card made by hand" + (f" from {name}" if name else "")
+    for c, _e in targets:
+        if c["server_id"] not in out["servers"]:
+            continue
+        try:
+            db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
+                                     TITLECARD_TEMPLATE, preset_id or None, "title_cards_sent", source="manual",
+                                     server_id=c["server_id"], piece=TITLE_CARD, detail=text)
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
+    logger.info("[TITLE_CARDS] %s %s: sent a hand-made title card to %s", title, label, ", ".join(out["servers"]))
+    return out
+
+
 def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], preset_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, progress=None,
                  source: str = "manual") -> Dict[str, Any]:
