@@ -512,8 +512,8 @@ onMounted(async () => {
                 title="Save this look (preset, logo size and backdrop position) as a thumb art preset">
                 {{ savingPreset ? 'Saving…' : 'Save as thumb art preset' }}
               </button>
-              <button v-if="isThumbPreset" class="secondary" @click="designerOpen = true"
-                title="Edit this thumb art preset with a live preview">
+              <button class="secondary" :disabled="!selectedPreset" @click="designerOpen = true"
+                :title="isThumbPreset ? 'Edit this thumb art preset with a live preview' : 'Open this poster preset, fitted to 16:9, in the designer. Keep changes with Save as new.'">
                 Open designer
               </button>
             </div>
@@ -649,7 +649,8 @@ onMounted(async () => {
   />
   <ThumbArtDesigner
     v-if="designerOpen"
-    :preset-id="selectedPreset"
+    :preset-id="isThumbPreset ? selectedPreset : `poster::${selectedPreset}`"
+    :logo-scale="logoScale / 100"
     :item="{ key: item.key, title: item.title, year: item.year, mediaType: item.mediaType, tmdb_id: resolvedTmdbId }"
     @close="designerOpen = false"
     @saved="onDesignerSaved"

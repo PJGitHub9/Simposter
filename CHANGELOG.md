@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.79 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.79).
+
+### New
+- **Boxes in the Thumb art designer.** The preview shows the logo box and the text box, the same way the poster editor does. Drag a box to move it, or drag its corner to resize it; the sliders follow. **Boxes** and **Guides** toggle them.
+- **Poster presets in the Thumb art designer.** The preset list also has your poster presets, shown fitted to 16:9. A poster preset can't be changed from here: **Save** is off, and **Save as new** keeps your changes as a new thumb art preset. **Open designer** in the Thumb Art editor now works for poster presets too.
+
 ## v1.9.78 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.78).

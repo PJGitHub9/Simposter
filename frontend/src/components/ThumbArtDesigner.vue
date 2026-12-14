@@ -13,12 +13,15 @@ import { useNotification } from '@/composables/useNotification'
 import { candidateThumb } from '@/services/mediuxImage'
 import { FIELD_GROUPS, changedFieldPayload, fieldsFor, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
 import type { MovieInput, PresetOptions } from '@/services/types'
+import PreviewOverlay, { type PreviewBox } from '@/components/editor/PreviewOverlay.vue'
 
 type DesignItem = { key: string; title: string; year?: number | string | null; mediaType?: 'movie' | 'tv-show'; tmdb_id?: number | null }
 type PresetRecord = { id: string; name?: string; options?: Record<string, unknown> }
 type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean }
 
-const props = defineProps<{ presetId?: string | null; item?: DesignItem | null }>()
+// presetId: a thumb art preset id, or `poster::<id>` to open a poster preset fitted to 16:9.
+// logoScale: logo box size for a poster preset (the Thumb Art editor's Logo Size, 1.5 by default).
+const props = defineProps<{ presetId?: string | null; item?: DesignItem | null; logoScale?: number }>()
 const emit = defineEmits<{ close: []; saved: [presetId: string] }>()
 
 const apiBase = getApiBase()
@@ -29,8 +32,28 @@ const fields = fieldsFor('thumbart')
 
 // ---- Presets ----
 const presets = ref<PresetRecord[]>([])
+// Poster presets open read-only (v1.9.79): shown fitted to 16:9, never saved
+// back to the poster preset. Save as new keeps the changes as a thumb art preset.
+const posterPresets = ref<PresetRecord[]>([])
+const fitted = ref<Record<string, Record<string, unknown>>>({})
+const POSTER = 'poster::'
 const currentId = ref<string>('')
-const current = computed(() => presets.value.find(p => p.id === currentId.value) || null)
+const isPoster = computed(() => currentId.value.startsWith(POSTER))
+const current = computed<PresetRecord | null>(() => {
+  if (!isPoster.value) return presets.value.find(p => p.id === currentId.value) || null
+  const id = currentId.value.slice(POSTER.length)
+  const p = posterPresets.value.find(x => x.id === id)
+  return p ? { id: p.id, name: p.name, options: fitted.value[id] || {} } : null
+})
+async function ensureFitted(choice: string) {
+  if (!choice.startsWith(POSTER)) return
+  const id = choice.slice(POSTER.length)
+  if (fitted.value[id]) return
+  const scale = props.logoScale ?? 1.5
+  const res = await fetch(`${apiBase}/api/presets/thumb-fit?template_id=uniformlogo&preset_id=${encodeURIComponent(id)}&logo_scale=${scale}`)
+  if (!res.ok) throw new Error(`error ${res.status}`)
+  fitted.value = { ...fitted.value, [id]: (await res.json()).options || {} }
+}
 const values = ref<Record<string, unknown>>({})
 const loaded = ref<Record<string, unknown>>({}) // as loaded, so only changed fields are layered on
 const baseline = ref('')
@@ -50,14 +73,31 @@ async function loadPresets(selectId?: string) {
   const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
   const data = await res.json()
   presets.value = data?.thumbart?.presets || []
+  posterPresets.value = data?.uniformlogo?.presets || []
   const want = selectId || currentId.value || props.presetId || ''
-  currentId.value = presets.value.some(p => p.id === want) ? want : (presets.value[0]?.id || '')
+  const exists = want.startsWith(POSTER)
+    ? posterPresets.value.some(p => POSTER + p.id === want)
+    : presets.value.some(p => p.id === want)
+  const firstPoster = posterPresets.value[0] ? POSTER + posterPresets.value[0].id : ''
+  const choice = exists ? want : (presets.value[0]?.id || firstPoster)
+  await ensureFitted(choice)
+  currentId.value = choice
   loadValues()
 }
 
-function choosePreset(id: string) {
+async function choosePreset(id: string, select?: HTMLSelectElement) {
   if (id === currentId.value) return
-  if (dirty.value && !window.confirm('Discard the unsaved changes to this preset?')) return
+  if (dirty.value && !window.confirm('Discard the unsaved changes to this preset?')) {
+    if (select) select.value = currentId.value
+    return
+  }
+  try {
+    await ensureFitted(id)
+  } catch (e) {
+    notifyError(`Couldn't open the preset: ${e instanceof Error ? e.message : e}`)
+    if (select) select.value = currentId.value
+    return
+  }
   currentId.value = id
   loadValues()
 }
@@ -200,7 +240,7 @@ async function doPreview() {
   const seq = ++previewSeq
   previewLoading.value = true
   const movie: MovieInput = { key: item.value.key, title: item.value.title, year: item.value.year ?? undefined, mediaType: item.value.mediaType || 'movie' }
-  const data = await render.preview(movie, backdropUrl.value, logoUrl.value, editedOptions.value as PresetOptions, 'thumbart', currentId.value, false, true)
+  const data = await render.preview(movie, backdropUrl.value, logoUrl.value, editedOptions.value as PresetOptions, 'thumbart', isPoster.value ? undefined : currentId.value, false, true)
   if (seq !== previewSeq) return
   previewLoading.value = false
   if (data?.image_base64) {
@@ -231,7 +271,7 @@ async function savePreset(id: string, name: string): Promise<boolean> {
 }
 
 async function save() {
-  if (!current.value || saving.value) return
+  if (!current.value || saving.value || isPoster.value) return
   saving.value = true
   try {
     const name = current.value.name || current.value.id
@@ -250,8 +290,8 @@ const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-
 
 async function saveAsNew() {
   if (saving.value) return
-  const base = current.value?.name || 'Thumb art'
-  const name = window.prompt('Name for the new thumb art preset', `${base} copy`)?.trim()
+  const base = current.value?.name || current.value?.id || 'Thumb art'
+  const name = window.prompt('Name for the new thumb art preset', isPoster.value ? `${base} thumb` : `${base} copy`)?.trim()
   if (!name) return
   const taken = new Set(presets.value.map(p => p.id))
   const root = slugify(name)
@@ -298,6 +338,54 @@ onBeforeUnmount(() => {
 })
 
 const thumbSrc = (i: ImageSource) => candidateThumb(i as any)
+// ---- Boxes on the preview (v1.9.79): the poster editor's PreviewOverlay ----
+// Drag a box to move it, drag its corner to resize; the sliders follow, and the
+// sliders move the boxes. Values are canvas pixels (2000x1125) and percent of
+// the canvas, the same units the renderer uses.
+const previewImgRef = ref<HTMLImageElement | null>(null)
+const showBoxes = ref(true)
+const num = (k: string, d: number) => {
+  const v = Number(editedOptions.value[k])
+  return editedOptions.value[k] == null || editedOptions.value[k] === '' || Number.isNaN(v) ? d : v
+}
+// Defaults match rendering.py / templates/universal.py.
+const logoBox = computed<PreviewBox | null>(() => {
+  if (String(editedOptions.value.logo_mode || '') === 'none') return null
+  return {
+    maxW: num('uniform_logo_max_w', 600),
+    maxH: num('uniform_logo_max_h', 240),
+    offsetX: Math.round(num('uniform_logo_offset_x', 0.5) * 1000) / 10,
+    offsetY: Math.round(num('uniform_logo_offset_y', 0.78) * 1000) / 10,
+  }
+})
+const textBox = computed<PreviewBox | null>(() => {
+  const o = editedOptions.value
+  if (!o.text_overlay_enabled) return null
+  const hasBox = ['max_w', 'max_h', 'offset_x', 'offset_y', 'h_align', 'v_align'].some(n => o[`text_box_${n}`] != null)
+  if (!hasBox && !o.text_bbox_enabled) {
+    // Old layout without a text box: full-width text at position_y (as the renderer does).
+    return { maxW: 1800, maxH: 1125, offsetX: 50, offsetY: Math.round(num('position_y', 0.75) * 100) }
+  }
+  // A missing text_box_* value falls back to the logo box, as in the renderer.
+  const pick = (n: string, d: number) => o[`text_box_${n}`] != null ? num(`text_box_${n}`, d) : num(`uniform_logo_${n}`, d)
+  return {
+    maxW: pick('max_w', 600),
+    maxH: pick('max_h', 240),
+    offsetX: Math.round(pick('offset_x', 0.5) * 1000) / 10,
+    offsetY: Math.round(pick('offset_y', 0.78) * 1000) / 10,
+  }
+})
+// Percent fields are held as shown (0-100), so the box's percents go in as they are.
+function setBox(prefix: 'uniform_logo' | 'text_box', b: PreviewBox) {
+  values.value = {
+    ...values.value,
+    [`${prefix}_max_w`]: b.maxW,
+    [`${prefix}_max_h`]: b.maxH,
+    [`${prefix}_offset_x`]: b.offsetX,
+    [`${prefix}_offset_y`]: b.offsetY,
+  }
+}
+
 defineExpose({ dirty })
 </script>
 
@@ -306,21 +394,37 @@ defineExpose({ dirty })
     <div class="tad" role="dialog" aria-label="Thumb art designer">
       <header class="tad-head">
         <h2>Thumb art designer</h2>
-        <select class="tad-preset" :value="currentId" aria-label="Thumb art preset" @change="choosePreset(($event.target as HTMLSelectElement).value)">
-          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+        <select class="tad-preset" :value="currentId" aria-label="Thumb art preset" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+          <optgroup v-if="presets.length" label="Thumb art presets">
+            <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          </optgroup>
+          <optgroup v-if="posterPresets.length" label="Poster presets, fitted to 16:9 (Save as new only)">
+            <option v-for="p in posterPresets" :key="'poster-' + p.id" :value="POSTER + p.id">{{ p.name || p.id }}</option>
+          </optgroup>
         </select>
+        <span v-if="isPoster" class="tad-readonly">Poster preset: changes can only be kept with Save as new</span>
         <span v-if="dirty" class="tad-dirty">Unsaved changes</span>
         <button type="button" class="tad-x" title="Close" @click="close">×</button>
       </header>
 
-      <div v-if="!presets.length" class="tad-empty">
+      <div v-if="!presets.length && !posterPresets.length" class="tad-empty">
         No thumb art presets yet. Create one in Template Manager or the Thumb Art editor first.
       </div>
 
       <div v-else class="tad-body">
         <section class="tad-left">
           <div class="tad-preview">
-            <img v-if="previewImage" :src="previewImage" alt="Thumb art preview" />
+            <img v-if="previewImage" ref="previewImgRef" :src="previewImage" alt="Thumb art preview" />
+            <PreviewOverlay
+              v-if="previewImage"
+              v-model:show-boxes="showBoxes"
+              :img="previewImgRef"
+              :can-show-boxes="true"
+              :logo-box="logoBox"
+              :text-box="textBox"
+              @update:logo-box="(b: PreviewBox) => setBox('uniform_logo', b)"
+              @update:text-box="(b: PreviewBox) => setBox('text_box', b)"
+            />
             <div v-else class="tad-preview-empty">{{ imagesError || (imagesLoading ? 'Loading images…' : 'Pick a title to preview') }}</div>
             <div v-if="previewLoading" class="tad-spinner">Rendering…</div>
           </div>
@@ -423,7 +527,13 @@ defineExpose({ dirty })
           <footer class="tad-foot">
             <button type="button" class="tad-btn" :disabled="!dirty || saving" @click="resetEdits">Undo changes</button>
             <button type="button" class="tad-btn" :disabled="saving || !current" @click="saveAsNew">Save as new</button>
-            <button type="button" class="tad-btn primary" :disabled="!dirty || saving" @click="save">{{ saving ? 'Saving…' : 'Save' }}</button>
+            <button
+              type="button"
+              class="tad-btn primary"
+              :disabled="!dirty || saving || isPoster"
+              :title="isPoster ? 'Poster presets can’t be changed here. Use Save as new to keep your changes as a thumb art preset.' : ''"
+              @click="save"
+            >{{ saving ? 'Saving…' : 'Save' }}</button>
           </footer>
         </section>
       </div>
@@ -438,6 +548,7 @@ defineExpose({ dirty })
 .tad-head h2 { margin: 0; font-size: var(--fs-title, 1.1rem); }
 .tad-preset { min-width: 220px; }
 .tad-dirty { font-size: var(--fs-meta); color: #ffa502; }
+.tad-readonly { font-size: var(--fs-meta); color: var(--text-secondary, #9aa); }
 .tad-x { margin-left: auto; font-size: 22px; line-height: 1; background: none; border: none; color: var(--text-secondary, #9aa); cursor: pointer; }
 .tad-empty { padding: 40px; text-align: center; color: var(--text-secondary, #9aa); }
 .tad-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); }
@@ -445,7 +556,7 @@ defineExpose({ dirty })
 .tad-preview { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .tad-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tad-preview-empty { color: var(--text-secondary, #9aa); font-size: var(--fs-small); padding: 20px; text-align: center; }
-.tad-spinner { position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); font-size: var(--fs-caption); color: #fff; }
+.tad-spinner { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); font-size: var(--fs-caption); color: #fff; }
 .tad-error { margin: 0; color: #ff6b6b; font-size: var(--fs-meta); }
 .tad-title-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .tad-kind { display: flex; gap: 4px; }

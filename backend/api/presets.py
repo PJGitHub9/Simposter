@@ -988,18 +988,14 @@ class ThumbPresetCreateRequest(BaseModel):
     poster_shift_y: Optional[float] = None
 
 
-@router.post("/presets/thumb-from-poster")
-def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
-    """New thumb art preset (v1.9.77) that starts as a poster preset looks on the
-    Thumb canvas today: its options rescaled to the 16:9 canvas
-    (scale_options_for_canvas), the logo box times the Thumb Art editor's Logo Size,
-    and its backdrop position. Overlays and season settings are left out."""
+def _thumb_options_from(from_template_id: str, from_preset_id: Optional[str],
+                        logo_scale: float = 1.5, poster_shift_y: Optional[float] = None) -> dict:
+    """A preset's options as a thumb art preset starts out: rescaled to the 16:9
+    canvas (scale_options_for_canvas), the logo box times logo_scale, overlays,
+    fallbacks and season settings left out."""
     from ..templates.canvas import scale_options_for_canvas
-    name = (req.name or "").strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Give the preset a name")
-    src = db.get_preset(req.from_template_id, req.from_preset_id) if req.from_preset_id else None
-    if req.from_preset_id and not src:
+    src = db.get_preset(from_template_id, from_preset_id) if from_preset_id else None
+    if from_preset_id and not src:
         raise HTTPException(status_code=404, detail="Poster preset not found")
     opts = dict((src or {}).get("options") or {})
     for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id",
@@ -1007,15 +1003,36 @@ def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
               "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
               "canvas_native"):
         opts.pop(k, None)
-    if req.from_template_id != "thumbart":  # a thumb art preset's values are already on the 16:9 canvas
+    if from_template_id != "thumbart":  # a thumb art preset's values are already on the 16:9 canvas
         opts = scale_options_for_canvas({**opts, "canvas_mode": "thumb"})
-    scale = max(0.1, min(5.0, float(req.logo_scale or 1.0)))
+    scale = max(0.1, min(5.0, float(logo_scale or 1.0)))
     for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
         if opts.get(k) is not None:
             opts[k] = round(float(opts[k]) * scale, 1)
-    if req.poster_shift_y is not None:
-        opts["poster_shift_y"] = req.poster_shift_y
+    if poster_shift_y is not None:
+        opts["poster_shift_y"] = poster_shift_y
     opts.update(canvas_mode="thumb", canvas_native=True)
+    return opts
+
+
+@router.get("/presets/thumb-fit")
+def api_thumb_fit(template_id: str = "uniformlogo", preset_id: str = "", logo_scale: float = 1.5):
+    """A poster preset fitted to 16:9, unsaved (v1.9.79): what the Thumb art
+    designer shows when a poster preset is opened. The poster preset is never
+    changed from there; Save as new stores these values as a thumb art preset."""
+    return {"options": _thumb_options_from(template_id, validate_preset_id(preset_id), logo_scale)}
+
+
+@router.post("/presets/thumb-from-poster")
+def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
+    """New thumb art preset (v1.9.77) that starts as a poster preset looks on the
+    Thumb canvas today: its options rescaled to the 16:9 canvas
+    (scale_options_for_canvas), the logo box times the Thumb Art editor's Logo Size,
+    and its backdrop position. Overlays and season settings are left out."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    opts = _thumb_options_from(req.from_template_id, req.from_preset_id, req.logo_scale, req.poster_shift_y)
     existing = {p.get("id") for p in (db.get_all_presets().get("thumbart") or {}).get("presets", [])}
     base_id = _slugify_preset_name(name) or "thumb"
     preset_id, n = base_id, 2
