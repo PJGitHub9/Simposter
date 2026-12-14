@@ -267,6 +267,7 @@ def process_new_content_for_library(
                                     library_id=library_id,
                                     source="auto_generate",
                                     action="sent_to_plex" if auto_send else "saved",
+                                    reason="New in your library (found by a scan)",
                                 )
                                 try:
                                     send_discord_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
@@ -440,6 +441,7 @@ def process_new_content_for_library(
                                     library_id=library_id,
                                     source="auto_generate",
                                     action="sent_to_plex" if auto_send else "saved",
+                                    reason="New in your library (found by a scan)",
                                 )
                                 try:
                                     send_discord_notification(**_notif_kwargs, poster_data=result.get("poster_data"))

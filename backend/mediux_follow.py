@@ -540,6 +540,34 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
         sent.append("poster")
 
 
+def change_reason(sent: List[str], poster_idx, art_pieces: List[str], card_pairs, added_keys,
+                  creator: str) -> str:
+    """Why a followed title got new art (v1.9.81), for the notification:
+    "Season 2 poster added; poster updated in jdoe's set"."""
+    added: List[str] = []
+    updated: List[str] = []
+    if "poster" in sent:
+        for i in sorted(poster_idx):
+            label = "poster" if i < 0 else f"Season {i} poster"
+            (added if ("poster", i) in added_keys else updated).append(label)
+    for piece in art_pieces:
+        if piece in sent:
+            updated.append(piece.replace("_", " "))
+    if TITLE_CARD in sent and card_pairs:
+        new = sorted(p for p in card_pairs if (TITLE_CARD, p[0], p[1]) in added_keys)
+        old = sorted(p for p in card_pairs if (TITLE_CARD, p[0], p[1]) not in added_keys)
+        def cards(ps):
+            shown = ", ".join(f"S{a:02d}E{b:02d}" for a, b in ps[:4]) + (f" and {len(ps) - 4} more" if len(ps) > 4 else "")
+            return f"title card{'s' if len(ps) != 1 else ''} {shown}"
+        if new:
+            added.append(cards(new))
+        if old:
+            updated.append(cards(old))
+    parts = ([f"{', '.join(added)} added"] if added else []) + ([f"{', '.join(updated)} updated"] if updated else [])
+    where = f" in {creator}'s set" if creator else " in the set"
+    return ("; ".join(parts) or "new art") + where
+
+
 # --------------------------------------------------------------------------
 # Manual changes stop following
 # --------------------------------------------------------------------------
@@ -734,6 +762,7 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
         gone = False
         all_rows = {(r["piece"], r["season_index"]) for r in list_for_item(group_id, media_type, item_key)}
         changed_cards: Dict[str, set] = {}
+        added_keys: set = set()  # pieces new to the set (not changed ones), for the notification's reason
         for r in rows:
             s = by_id.get(str(r["set_id"]))
             if r["piece"] == TITLE_CARD:
@@ -771,6 +800,7 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                     for n, e in (s.get("season_posters") or {}).items():
                         if ("poster", int(n)) not in all_rows:
                             changed_posters.setdefault(str(r["set_id"]), {})[int(n)] = e
+                            added_keys.add(("poster", int(n)))
         # Title cards the creator added to a followed set (new episodes).
         if media_type == "tv" and not managed:
             for set_id in {str(r["set_id"]) for r in rows if r["piece"] == TITLE_CARD}:
@@ -778,6 +808,7 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                     for en in (eps or {}):
                         if (TITLE_CARD, int(sn) * 1000 + int(en)) not in all_rows:
                             changed_cards.setdefault(set_id, set()).add((int(sn), int(en)))
+                            added_keys.add((TITLE_CARD, int(sn), int(en)))
         if gone:
             result["gone"].append(title)
         if not changed_posters and not changed_art and not changed_cards:
@@ -818,7 +849,13 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                     sent.append(TITLE_CARD)
                 errors.extend(f"title cards: {e}" for e in tc["errors"][:5])
         if sent:
-            result["updated"].append(title)
+            creators = [(by_id.get(sid) or {}).get("creator") or "" for sid in
+                        list(changed_posters) + [str(r["set_id"]) for r, _e in changed_art] + list(changed_cards)]
+            result["updated"].append(f"{title}: " + change_reason(
+                sent, {i for e in changed_posters.values() for i in e},
+                [r["piece"] for r, _e in changed_art],
+                {p for ps in changed_cards.values() for p in ps}, added_keys,
+                next((c for c in creators if c), "")))
         result["errors"].extend(f"{title}: {e}" for e in errors)
     except Exception as e:
         logger.warning("[MEDIUX_FOLLOW] Check failed for %s: %s", title, e)
@@ -927,7 +964,7 @@ def send_new_seasons(tmdb_ids=None, ask_mediux: bool = False) -> Dict[str, Any]:
             total["errors"].extend(f"{p['title']}: {e}" for e in errors[:3])
             if done:
                 names = ", ".join("Specials" if i == 0 else f"Season {i}" for i in done)
-                total["updated"].append(f"{p['title']} ({names} poster)")
+                total["updated"].append(f"{p['title']}: {names} poster sent, season added on your server")
                 logger.info("[MEDIUX_FOLLOW] %s: sent the set's %s poster(s) for the new season(s)", p["title"], names)
         except Exception as e:
             total["errors"].append(f"tmdb {p['tmdb_id']}: {e}")

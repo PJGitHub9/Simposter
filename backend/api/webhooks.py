@@ -717,6 +717,7 @@ def process_radarr_webhook_with_retry(
     auto_labels: List[str],
     library_id: Optional[str] = None,
     fallback_candidates: Optional[List[tuple]] = None,
+    reason: Optional[str] = None,
 ):
     """
     Background task for Radarr webhooks that waits for Plex import, then generates poster.
@@ -726,6 +727,8 @@ def process_radarr_webhook_with_retry(
     searching every movie library and using whichever has a match first, which is
     ambiguous whenever the same title exists in more than one library.
     """
+    from .. import notify_reason
+    notify_reason.set_reason(reason)
     logger.info(f"[RADARR_WEBHOOK] Starting delayed processing for: {title} ({year}) - TMDb ID: {tmdb_id}")
 
     # Find movie with retry logic - returns (rating_key, library_id) tuple
@@ -811,6 +814,7 @@ def process_sonarr_webhook_with_retry(
     affected_seasons: Optional[List[int]] = None,
     library_id: Optional[str] = None,
     fallback_candidates: Optional[List[tuple]] = None,
+    reason: Optional[str] = None,
 ):
     """
     Background task for Sonarr webhooks that waits for Plex import, then generates poster.
@@ -820,6 +824,8 @@ def process_sonarr_webhook_with_retry(
     searching every TV library and using whichever has a match first, which is ambiguous
     whenever the same show exists in more than one library.
     """
+    from .. import notify_reason
+    notify_reason.set_reason(reason)
     logger.info(f"[SONARR_WEBHOOK] Starting delayed processing for: {title} ({year}) - TVDb ID: {tvdb_id}, affected_seasons: {affected_seasons}")
 
     # Find TV show with retry logic - returns (rating_key, library_id) tuple
@@ -903,6 +909,7 @@ def process_media_server_webhook_with_retry(
     affected_seasons: Optional[List[int]] = None,
     candidates: Optional[List[tuple]] = None,
     initial_delay: int = 30,
+    reason: Optional[str] = None,
 ):
     """Phase 8b -- non-Plex counterpart to process_radarr_webhook_with_retry()/
     process_sonarr_webhook_with_retry() above, for a webhook URL that
@@ -927,6 +934,8 @@ def process_media_server_webhook_with_retry(
 
     No label-based ignore check here: poster modes (leave alone / overlay only,
     from Plex label rules) replace the old ignore labels."""
+    from .. import notify_reason
+    notify_reason.set_reason(reason)
     logger.info("[MEDIA_SERVER_WEBHOOK:%s] Starting delayed processing for: %s (%s) -- tmdb=%s tvdb=%s library=%s",
                 server_id, title, year, tmdb_id, tvdb_id, library_id)
 
@@ -1373,6 +1382,17 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
     return synced_server_ids
 
 
+def _notify_reason(sub_results: Optional[List[Dict[str, Any]]] = None) -> Optional[str]:
+    """The notification's "Why" line (v1.9.81): what the webhook said, plus the
+    TV posters this run made."""
+    from .. import notify_reason
+    why = notify_reason.get_reason()
+    made = notify_reason.posters_made(sub_results) if sub_results else None
+    if made:
+        why = f"{why}. Made: {made}" if why else f"Made: {made}"
+    return why
+
+
 def process_webhook_poster_generation(
     rating_key: str,
     template_id: str,
@@ -1386,11 +1406,24 @@ def process_webhook_poster_generation(
     server_id: str = "plex-1",
     source: str = "webhook",
     mode_checked: bool = False,
+    reason: Optional[str] = None,
 ):
     """The poster (unless the library's "Send the poster" is off), then the
     library's backdrop / thumb art (v1.9.80, backend/auto_extras.py). Extras
     are sent only for a new title: not when only some seasons changed, and not
     when sending is off."""
+    from .. import auto_extras, notify_reason
+    _token = notify_reason.set_reason(reason or (None if notify_reason.get_reason() else
+                                                 "New in your library (found by a scan)" if source == "auto_generate" else None))
+    try:
+        _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labels, library_id, is_tv,
+                            include_seasons, affected_seasons, server_id, source, mode_checked)
+    finally:
+        notify_reason.reset(_token)
+
+
+def _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labels, library_id, is_tv,
+                        include_seasons, affected_seasons, server_id, source, mode_checked):
     from .. import auto_extras
     new_title = not affected_seasons
     try:
@@ -1782,6 +1815,7 @@ def _process_webhook_poster_generation(
                         action=("sent_to_plex" if is_plex_target else "sent_to_media_server") if auto_send else "saved",
                         server_id=server_id,
                         synced_server_ids=_tv_synced_server_ids,
+                        reason=_notify_reason(posters_created),
                     )
                     try:
                         tv_poster_data = next((r.get("poster_data") for r in posters_created if r.get("poster_data")), None)
@@ -1898,6 +1932,7 @@ def _process_webhook_poster_generation(
                         action=("sent_to_plex" if is_plex_target else "sent_to_media_server") if auto_send else "saved",
                         server_id=server_id,
                         synced_server_ids=_movie_synced_server_ids,
+                        reason=_notify_reason(),
                     )
                     send_discord_notification(**_movie_notif_kwargs, poster_data=result.get("poster_data"))
                 except Exception as notif_err:
@@ -2088,6 +2123,8 @@ def radarr_webhook(
         # Queue background task with delay/retry logic. This allows Plex (or,
         # per Phase 8b, the target Jellyfin/Emby server) time to import the
         # file before we try to find it.
+        from .. import notify_reason
+        _why = notify_reason.radarr(payload, event_type)
         if is_plex_webhook:
             background_tasks.add_task(
                 process_radarr_webhook_with_retry,
@@ -2100,6 +2137,7 @@ def radarr_webhook(
                 auto_labels=auto_labels,
                 library_id=library_id,
                 fallback_candidates=plex_fallback,
+                reason=_why,
             )
         else:
             background_tasks.add_task(
@@ -2115,6 +2153,7 @@ def radarr_webhook(
                 preset_id=preset_id,
                 auto_send=auto_send,
                 library_id=library_id,
+                reason=_why,
             )
 
         return {
@@ -2347,6 +2386,8 @@ def sonarr_webhook(
         # Queue background task with delay/retry logic. This allows Plex (or,
         # per Phase 8b, the target Jellyfin/Emby server) time to import the
         # file before we try to find it.
+        from .. import notify_reason
+        _why = notify_reason.sonarr(payload, event_type)
         if is_plex_webhook:
             background_tasks.add_task(
                 process_sonarr_webhook_with_retry,
@@ -2361,6 +2402,7 @@ def sonarr_webhook(
                 affected_seasons=list(affected_seasons) if affected_seasons else None,
                 library_id=library_id,
                 fallback_candidates=plex_fallback,
+                reason=_why,
             )
         else:
             background_tasks.add_task(
@@ -2378,6 +2420,7 @@ def sonarr_webhook(
                 library_id=library_id,
                 include_seasons=include_seasons,
                 affected_seasons=list(affected_seasons) if affected_seasons else None,
+                reason=_why,
             )
 
         return {
@@ -2469,6 +2512,8 @@ def tautulli_webhook(
         }
 
         event_category = event_map.get(event, "unknown")
+        from .. import notify_reason
+        _tautulli_why = notify_reason.tautulli(event_category, event)
         processing_events = [e.strip().lower() for e in event_types.split(",")]
 
         logger.info(f"[TAUTULLI_WEBHOOK] Event category: '{event_category}', Processing events: {processing_events}")
@@ -2631,6 +2676,7 @@ def tautulli_webhook(
                 library_id=library_id,
                 is_tv=False,
                 mode_checked=True,
+                reason=_tautulli_why,
             )
 
             return {
@@ -2733,6 +2779,7 @@ def tautulli_webhook(
                 is_tv=True,
                 include_seasons=include_seasons,
                 mode_checked=True,
+                reason=_tautulli_why,
             )
 
             return {

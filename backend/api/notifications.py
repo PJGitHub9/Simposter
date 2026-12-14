@@ -439,6 +439,7 @@ def _send_discord_single(
     asset_type: str = "poster",
     server_id: Optional[str] = None,
     synced_server_ids: Optional[List[str]] = None,
+    reason: Optional[str] = None,
 ) -> bool:
     """
     Send a Discord webhook notification for poster generation.
@@ -466,7 +467,7 @@ def _send_discord_single(
         embed = _build_notification_embed(
             title, year, template_id, library_id, source, action, count,
             success_count, failed_count, poster_data=poster_data, asset_type=asset_type,
-            server_id=server_id, synced_server_ids=synced_server_ids, preset_id=preset_id,
+            server_id=server_id, synced_server_ids=synced_server_ids, preset_id=preset_id, reason=reason,
         )
         if not poster_data and poster_url:
             embed["thumbnail"] = {"url": poster_url}
@@ -545,6 +546,7 @@ def _build_notification_embed(
     server_id: Optional[str] = None,
     synced_server_ids: Optional[List[str]] = None,
     preset_id: Optional[str] = None,
+    reason: Optional[str] = None,
 ) -> dict:
     """Build a Discord embed dict, shared by the native Discord and Apprise Discord paths."""
     emoji = _get_source_emoji(source)
@@ -579,10 +581,14 @@ def _build_notification_embed(
     asset_label = _get_asset_type_label(asset_type)
     if asset_label:
         fields.append(("Asset", asset_label))
+    # Why it was sent (v1.9.81): "Radarr: movie file upgraded", "Sonarr: new episode S02E03"...
+    description = _action_sentence(action, asset_type, server_id, synced_server_ids)
+    if reason:
+        description += f"\n**Why:** {reason}"
     embed = {
         "author": {"name": f"{emoji} {source_label}"},
         "title": f"{title}{year_str}",
-        "description": _action_sentence(action, asset_type, server_id, synced_server_ids),
+        "description": description,
         "color": color,
         "fields": [{"name": n, "value": v, "inline": True} for n, v in fields],
         "footer": _footer(),
@@ -609,6 +615,7 @@ def _send_apprise_single(
     asset_type: str = "poster",
     server_id: Optional[str] = None,
     synced_server_ids: Optional[List[str]] = None,
+    reason: Optional[str] = None,
 ) -> bool:
     """
     Send an Apprise notification for poster generation events.
@@ -650,7 +657,7 @@ def _send_apprise_single(
             library_id=library_id, source=source, action=action,
             count=count, success_count=success_count, failed_count=failed_count,
             poster_data=poster_data, asset_type=asset_type, server_id=server_id,
-            synced_server_ids=synced_server_ids, preset_id=preset_id,
+            synced_server_ids=synced_server_ids, preset_id=preset_id, reason=reason,
         )
         for webhook_url in discord_urls:
             try:
@@ -694,6 +701,8 @@ def _send_apprise_single(
                 else:
                     year_str = f" ({year})" if year else ""
                     body = f"{title}{year_str}"
+                    if reason:
+                        body += f"\nWhy: {reason}"
                 for name, value in _summary_fields(library_id, template_id, preset_id, action, server_id, synced_server_ids, asset_type):
                     body += f"\n{name}: {value}"
 

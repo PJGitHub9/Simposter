@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.81 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.81).
+
+### Changed
+- **Notifications say why.** Webhook and auto-generate notifications have a **Why** line: *Radarr: movie imported*, *Radarr: movie file upgraded (replaced by a newer file)*, *Sonarr: new episode S02E03*, *Sonarr: episode file replaced by a newer file (S02E03)*, *Tautulli: recently added*, *New in your library (found by a scan)*. For shows it adds the posters made, for example *Made: Season 2 poster*. **MediUX Following** lists what changed for each title: *Percy Jackson and the Olympians: Season 2 poster added; poster updated in jdoe's set*, or *Season 3 poster sent, season added on your server*. Title card messages already said new episode or file replaced.
+
 ## v1.9.80 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.80).
