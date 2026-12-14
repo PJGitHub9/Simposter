@@ -1,0 +1,503 @@
+<script setup lang="ts">
+// Thumb art designer (v1.9.78): edit a thumb art preset with a live 16:9
+// preview, laid out like the poster editor. Left: the preview and the title,
+// backdrop and logo it is drawn with. Right: the preset's settings (the same
+// THUMB_FIELDS list Template Manager's type-in form uses), in tabs.
+// Previews go through /api/preview with template "thumbart": the request's
+// options override the saved preset's, so unsaved changes show at once.
+// Save merges into the preset (/api/presets/save); "Save as new" makes another.
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { getApiBase } from '@/services/apiBase'
+import { useRenderService } from '@/services/render'
+import { useNotification } from '@/composables/useNotification'
+import { candidateThumb } from '@/services/mediuxImage'
+import { FIELD_GROUPS, changedFieldPayload, fieldsFor, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
+import type { MovieInput, PresetOptions } from '@/services/types'
+
+type DesignItem = { key: string; title: string; year?: number | string | null; mediaType?: 'movie' | 'tv-show'; tmdb_id?: number | null }
+type PresetRecord = { id: string; name?: string; options?: Record<string, unknown> }
+type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean }
+
+const props = defineProps<{ presetId?: string | null; item?: DesignItem | null }>()
+const emit = defineEmits<{ close: []; saved: [presetId: string] }>()
+
+const apiBase = getApiBase()
+const { success, error: notifyError } = useNotification()
+const render = useRenderService()
+
+const fields = fieldsFor('thumbart')
+
+// ---- Presets ----
+const presets = ref<PresetRecord[]>([])
+const currentId = ref<string>('')
+const current = computed(() => presets.value.find(p => p.id === currentId.value) || null)
+const values = ref<Record<string, unknown>>({})
+const loaded = ref<Record<string, unknown>>({}) // as loaded, so only changed fields are layered on
+const baseline = ref('')
+const saving = ref(false)
+
+function loadValues() {
+  const o = current.value?.options || {}
+  const v: Record<string, unknown> = {}
+  for (const f of fields) v[f.key] = toDisplay(f, o[f.key])
+  values.value = v
+  loaded.value = { ...v }
+  baseline.value = JSON.stringify(v)
+}
+const dirty = computed(() => baseline.value !== '' && JSON.stringify(values.value) !== baseline.value)
+
+async function loadPresets(selectId?: string) {
+  const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
+  const data = await res.json()
+  presets.value = data?.thumbart?.presets || []
+  const want = selectId || currentId.value || props.presetId || ''
+  currentId.value = presets.value.some(p => p.id === want) ? want : (presets.value[0]?.id || '')
+  loadValues()
+}
+
+function choosePreset(id: string) {
+  if (id === currentId.value) return
+  if (dirty.value && !window.confirm('Discard the unsaved changes to this preset?')) return
+  currentId.value = id
+  loadValues()
+}
+
+// The preset as saved, with only the fields changed here on top. Untouched
+// fields are never written, so keys the preset doesn't have stay unset and the
+// renderer keeps its own defaults for them.
+const editedOptions = computed<Record<string, unknown>>(() => ({
+  ...(current.value?.options || {}),
+  ...changedFieldPayload(fields, loaded.value, values.value),
+}))
+
+// ---- Tabs and fields ----
+const tabs = FIELD_GROUPS.filter(g => fields.some(f => f.group === g.id))
+const tab = ref(tabs[0]?.id || 'image')
+const shownValueOf = (key: string) => values.value[key]
+const sections = computed(() => {
+  const out: { title: string; fields: PresetField[] }[] = []
+  for (const f of fields) {
+    if (f.group !== tab.value || !isFieldVisible(f, shownValueOf)) continue
+    const title = f.section || ''
+    let sec = out.find(s => s.title === title)
+    if (!sec) out.push((sec = { title, fields: [] }))
+    sec.fields.push(f)
+  }
+  return out
+})
+const setValue = (f: PresetField, v: unknown) => { values.value = { ...values.value, [f.key]: v } }
+// Sliders: percent fields show -100..100 unless the field says otherwise;
+// pixel fields fall back to a range wide enough for the 2000x1125 canvas.
+const sliderMin = (f: PresetField) => f.min ?? (f.type === 'percent' ? 0 : 0)
+const sliderMax = (f: PresetField) => f.max ?? (f.type === 'percent' ? 100 : 2000)
+const sliderStep = (f: PresetField) => f.step ?? (f.type === 'percent' ? 0.5 : 1)
+const sliderValue = (f: PresetField) => {
+  const v = values.value[f.key]
+  if (v === '' || v == null) {
+    const d = f.default != null ? Number(f.default) : NaN
+    return Number.isNaN(d) ? sliderMin(f) : d
+  }
+  return Number(v)
+}
+
+// ---- Title, backdrop, logo ----
+const item = ref<DesignItem | null>(props.item || null)
+const titleQuery = ref('')
+const titleKind = ref<'movie' | 'tv-show'>(props.item?.mediaType === 'tv-show' ? 'tv-show' : 'movie')
+const movieList = ref<DesignItem[]>([])
+const showList = ref<DesignItem[]>([])
+const pickerOpen = ref(false)
+const titleSource = computed(() => (titleKind.value === 'tv-show' ? showList.value : movieList.value))
+const titleMatches = computed(() => {
+  const q = titleQuery.value.trim().toLowerCase()
+  const list = q ? titleSource.value.filter(t => t.title.toLowerCase().includes(q)) : titleSource.value
+  return list.slice(0, 40)
+})
+
+async function loadTitles() {
+  const get = async (url: string, kind: 'movie' | 'tv-show') => {
+    try {
+      const res = await fetch(`${apiBase}${url}`)
+      const data = await res.json()
+      return (Array.isArray(data) ? data : []).map((d: any) => ({ key: String(d.key), title: d.title, year: d.year, mediaType: kind }))
+    } catch { return [] }
+  }
+  const [m, s] = await Promise.all([get('/api/movies?deduplicate=true', 'movie'), get('/api/tv-shows', 'tv-show')])
+  movieList.value = m
+  showList.value = s
+  if (!item.value) {
+    const first = m[0] || s[0]
+    if (first) pickTitle(first)
+  }
+}
+
+function pickTitle(t: DesignItem) {
+  item.value = t
+  titleKind.value = t.mediaType === 'tv-show' ? 'tv-show' : 'movie'
+  pickerOpen.value = false
+  titleQuery.value = ''
+  loadImages()
+}
+function randomTitle() {
+  const list = titleSource.value
+  const t = list[Math.floor(Math.random() * list.length)]
+  if (t) pickTitle(t)
+}
+
+const backdrops = ref<ImageSource[]>([])
+const logos = ref<ImageSource[]>([])
+const backdropUrl = ref<string | null>(null)
+const logoUrl = ref<string | null>(null)
+const imagesLoading = ref(false)
+const imagesError = ref<string | null>(null)
+let imagesSeq = 0
+
+async function loadImages() {
+  const it = item.value
+  if (!it) return
+  const seq = ++imagesSeq
+  imagesLoading.value = true
+  imagesError.value = null
+  backdrops.value = []
+  logos.value = []
+  backdropUrl.value = null
+  logoUrl.value = null
+  const tv = it.mediaType === 'tv-show'
+  try {
+    let tmdbId = it.tmdb_id || null
+    if (!tmdbId) {
+      const r = await fetch(`${apiBase}/api/${tv ? 'tv-show' : 'movie'}/${encodeURIComponent(it.key)}/tmdb`)
+      if (r.ok) tmdbId = (await r.json())?.tmdb_id || null
+    }
+    if (seq !== imagesSeq) return
+    if (!tmdbId) { imagesError.value = 'No TMDb match for this title. Pick another one.'; return }
+    const r = await fetch(`${apiBase}/api/tmdb/${tv ? 'tv/' : ''}${tmdbId}/images`)
+    if (!r.ok) { imagesError.value = `Couldn't load images (error ${r.status}).`; return }
+    const data = await r.json()
+    if (seq !== imagesSeq) return
+    backdrops.value = data.backdrops || []
+    logos.value = data.logos || []
+    // Same default as Batch Edit: the first textless backdrop, then the first logo.
+    backdropUrl.value = (backdrops.value.find(b => b.has_text === false) || backdrops.value[0])?.url || null
+    logoUrl.value = logos.value[0]?.url || null
+    if (!backdropUrl.value) imagesError.value = 'This title has no backdrops. Pick another one.'
+  } catch (e) {
+    if (seq === imagesSeq) imagesError.value = e instanceof Error ? e.message : 'Couldn’t load images.'
+  } finally {
+    if (seq === imagesSeq) imagesLoading.value = false
+  }
+}
+
+// ---- Live preview ----
+const previewImage = ref<string | null>(null)
+const previewLoading = ref(false)
+const previewError = ref<string | null>(null)
+let previewSeq = 0
+let previewTimer: ReturnType<typeof setTimeout> | null = null
+
+async function doPreview() {
+  if (!item.value || !backdropUrl.value || !currentId.value) return
+  const seq = ++previewSeq
+  previewLoading.value = true
+  const movie: MovieInput = { key: item.value.key, title: item.value.title, year: item.value.year ?? undefined, mediaType: item.value.mediaType || 'movie' }
+  const data = await render.preview(movie, backdropUrl.value, logoUrl.value, editedOptions.value as PresetOptions, 'thumbart', currentId.value, false, true)
+  if (seq !== previewSeq) return
+  previewLoading.value = false
+  if (data?.image_base64) {
+    previewImage.value = `data:image/jpeg;base64,${data.image_base64}`
+    previewError.value = null
+  } else {
+    previewError.value = render.error.value || 'Preview failed.'
+  }
+}
+function schedulePreview() {
+  if (previewTimer) clearTimeout(previewTimer)
+  previewTimer = setTimeout(doPreview, 350)
+}
+watch([editedOptions, backdropUrl, logoUrl, currentId], schedulePreview, { deep: true })
+
+// ---- Save ----
+async function savePreset(id: string, name: string): Promise<boolean> {
+  const res = await fetch(`${apiBase}/api/presets/save`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template_id: 'thumbart', preset_id: id, name, options: editedOptions.value }),
+  })
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}))
+    throw new Error(typeof d?.detail === 'string' ? d.detail : `error ${res.status}`)
+  }
+  return true
+}
+
+async function save() {
+  if (!current.value || saving.value) return
+  saving.value = true
+  try {
+    const name = current.value.name || current.value.id
+    await savePreset(current.value.id, name)
+    await loadPresets(current.value.id)
+    success(`Saved "${name}"`)
+    emit('saved', currentId.value)
+  } catch (e) {
+    notifyError(`Couldn't save: ${e instanceof Error ? e.message : e}`)
+  } finally {
+    saving.value = false
+  }
+}
+
+const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'thumb'
+
+async function saveAsNew() {
+  if (saving.value) return
+  const base = current.value?.name || 'Thumb art'
+  const name = window.prompt('Name for the new thumb art preset', `${base} copy`)?.trim()
+  if (!name) return
+  const taken = new Set(presets.value.map(p => p.id))
+  const root = slugify(name)
+  let id = root
+  for (let n = 2; taken.has(id); n++) id = `${root}-${n}`
+  saving.value = true
+  try {
+    await savePreset(id, name)
+    await loadPresets(id)
+    success(`Created thumb art preset "${name}"`)
+    emit('saved', id)
+  } catch (e) {
+    notifyError(`Couldn't save: ${e instanceof Error ? e.message : e}`)
+  } finally {
+    saving.value = false
+  }
+}
+
+function resetEdits() { loadValues() }
+
+function close() {
+  if (dirty.value && !window.confirm('Close without saving your changes?')) return
+  emit('close')
+}
+const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+
+// ---- Fonts ----
+const fonts = ref<string[]>([])
+
+onMounted(async () => {
+  window.addEventListener('keydown', onKey)
+  try {
+    const [, fo] = await Promise.all([loadPresets(), fetch(`${apiBase}/api/fonts`).then(r => r.json()).catch(() => ({}))])
+    fonts.value = fo?.fonts || []
+  } catch (e) {
+    notifyError(`Couldn't load presets: ${e instanceof Error ? e.message : e}`)
+  }
+  if (item.value) loadImages()
+  loadTitles()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  if (previewTimer) clearTimeout(previewTimer)
+})
+
+const thumbSrc = (i: ImageSource) => candidateThumb(i as any)
+defineExpose({ dirty })
+</script>
+
+<template>
+  <div class="tad-overlay" @click.self="close">
+    <div class="tad" role="dialog" aria-label="Thumb art designer">
+      <header class="tad-head">
+        <h2>Thumb art designer</h2>
+        <select class="tad-preset" :value="currentId" aria-label="Thumb art preset" @change="choosePreset(($event.target as HTMLSelectElement).value)">
+          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+        </select>
+        <span v-if="dirty" class="tad-dirty">Unsaved changes</span>
+        <button type="button" class="tad-x" title="Close" @click="close">×</button>
+      </header>
+
+      <div v-if="!presets.length" class="tad-empty">
+        No thumb art presets yet. Create one in Template Manager or the Thumb Art editor first.
+      </div>
+
+      <div v-else class="tad-body">
+        <section class="tad-left">
+          <div class="tad-preview">
+            <img v-if="previewImage" :src="previewImage" alt="Thumb art preview" />
+            <div v-else class="tad-preview-empty">{{ imagesError || (imagesLoading ? 'Loading images…' : 'Pick a title to preview') }}</div>
+            <div v-if="previewLoading" class="tad-spinner">Rendering…</div>
+          </div>
+          <p v-if="previewError" class="tad-error">{{ previewError }}</p>
+
+          <div class="tad-title-row">
+            <div class="tad-kind" role="tablist">
+              <button type="button" :class="{ active: titleKind === 'movie' }" @click="titleKind = 'movie'">Movies</button>
+              <button type="button" :class="{ active: titleKind === 'tv-show' }" @click="titleKind = 'tv-show'">Shows</button>
+            </div>
+            <div class="tad-search">
+              <input
+                v-model="titleQuery"
+                type="text"
+                :placeholder="item ? `Preview title: ${item.title}${item.year ? ` (${item.year})` : ''}` : 'Search a title'"
+                aria-label="Preview title"
+                @focus="pickerOpen = true"
+                @input="pickerOpen = true"
+              />
+              <ul v-if="pickerOpen && titleMatches.length" class="tad-matches">
+                <li v-for="t in titleMatches" :key="t.mediaType + t.key">
+                  <button type="button" @mousedown.prevent="pickTitle(t)">{{ t.title }}<span v-if="t.year"> ({{ t.year }})</span></button>
+                </li>
+              </ul>
+            </div>
+            <button type="button" class="tad-btn" title="Preview with a random title" @click="randomTitle">Random</button>
+          </div>
+
+          <div v-if="backdrops.length" class="tad-strip-block">
+            <span class="tad-strip-label">Backdrop</span>
+            <div class="tad-strip">
+              <button v-for="b in backdrops.slice(0, 30)" :key="b.url" type="button" class="tad-thumb wide" :class="{ active: b.url === backdropUrl }" @click="backdropUrl = b.url">
+                <img :src="thumbSrc(b)" loading="lazy" alt="" />
+                <span v-if="b.has_text === false" class="tad-tag">textless</span>
+              </button>
+            </div>
+          </div>
+          <div class="tad-strip-block">
+            <span class="tad-strip-label">Logo</span>
+            <div class="tad-strip">
+              <button type="button" class="tad-thumb logo none" :class="{ active: !logoUrl }" @click="logoUrl = null">None</button>
+              <button v-for="l in logos.slice(0, 30)" :key="l.url" type="button" class="tad-thumb logo" :class="{ active: l.url === logoUrl }" @click="logoUrl = l.url">
+                <img :src="thumbSrc(l)" loading="lazy" alt="" />
+              </button>
+            </div>
+          </div>
+          <p class="tad-note">The title, backdrop and logo are only for the preview. Batch Edit and the Thumb Art editor pick them per title.</p>
+        </section>
+
+        <section class="tad-right">
+          <div class="tad-tabs" role="tablist">
+            <button v-for="g in tabs" :key="g.id" type="button" :class="{ active: tab === g.id }" @click="tab = g.id">
+              {{ g.id === 'image' ? 'Backdrop' : g.label }}
+            </button>
+          </div>
+          <div class="tad-sections">
+            <section v-for="sec in sections" :key="sec.title" class="tad-section">
+              <h5 v-if="sec.title">{{ sec.title }}</h5>
+              <label v-for="f in sec.fields" :key="f.key" class="tad-field" :class="{ bool: f.type === 'bool' }">
+                <span class="tad-label">{{ f.label }}</span>
+                <input v-if="f.type === 'bool'" type="checkbox" :checked="!!values[f.key]" @change="setValue(f, ($event.target as HTMLInputElement).checked)" />
+                <select v-else-if="f.type === 'select'" :value="values[f.key] ?? f.default ?? ''" @change="setValue(f, ($event.target as HTMLSelectElement).value)">
+                  <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
+                <span v-else-if="f.type === 'color'" class="tad-color">
+                  <input type="color" :value="String(values[f.key] || '#ffffff').slice(0, 7)" @input="setValue(f, ($event.target as HTMLInputElement).value)" />
+                  <input type="text" :value="values[f.key]" @change="setValue(f, ($event.target as HTMLInputElement).value)" />
+                </span>
+                <template v-else-if="f.type === 'font'">
+                  <select v-if="fonts.length" :value="values[f.key] ?? ''" @change="setValue(f, ($event.target as HTMLSelectElement).value)">
+                    <option v-if="values[f.key] && !fonts.includes(String(values[f.key]))" :value="values[f.key]">{{ values[f.key] }}</option>
+                    <option v-for="name in fonts" :key="name" :value="name">{{ name }}</option>
+                  </select>
+                  <input v-else type="text" :value="values[f.key]" @change="setValue(f, ($event.target as HTMLInputElement).value)" />
+                </template>
+                <span v-else-if="f.type === 'number' || f.type === 'percent'" class="tad-slider">
+                  <input
+                    type="range"
+                    :min="sliderMin(f)"
+                    :max="sliderMax(f)"
+                    :step="sliderStep(f)"
+                    :value="sliderValue(f)"
+                    @input="setValue(f, ($event.target as HTMLInputElement).value)"
+                  />
+                  <input
+                    type="number"
+                    :min="f.min"
+                    :max="f.max"
+                    :step="sliderStep(f)"
+                    :value="values[f.key]"
+                    @input="setValue(f, ($event.target as HTMLInputElement).value)"
+                  />
+                </span>
+                <textarea v-else-if="f.key === 'custom_text'" rows="2" :value="String(values[f.key] ?? '')" @input="setValue(f, ($event.target as HTMLTextAreaElement).value)" />
+                <input v-else type="text" :value="values[f.key]" @change="setValue(f, ($event.target as HTMLInputElement).value)" />
+                <span v-if="f.help" class="tad-help">{{ f.help }}</span>
+              </label>
+            </section>
+          </div>
+          <footer class="tad-foot">
+            <button type="button" class="tad-btn" :disabled="!dirty || saving" @click="resetEdits">Undo changes</button>
+            <button type="button" class="tad-btn" :disabled="saving || !current" @click="saveAsNew">Save as new</button>
+            <button type="button" class="tad-btn primary" :disabled="!dirty || saving" @click="save">{{ saving ? 'Saving…' : 'Save' }}</button>
+          </footer>
+        </section>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.tad-overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.tad { width: min(1500px, 100%); height: min(940px, 100%); display: flex; flex-direction: column; background: var(--surface, #12151f); border: 1px solid var(--border, #2a2f3e); border-radius: 14px; overflow: hidden; color: var(--text-primary, #fff); }
+.tad-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border, #2a2f3e); }
+.tad-head h2 { margin: 0; font-size: var(--fs-title, 1.1rem); }
+.tad-preset { min-width: 220px; }
+.tad-dirty { font-size: var(--fs-meta); color: #ffa502; }
+.tad-x { margin-left: auto; font-size: 22px; line-height: 1; background: none; border: none; color: var(--text-secondary, #9aa); cursor: pointer; }
+.tad-empty { padding: 40px; text-align: center; color: var(--text-secondary, #9aa); }
+.tad-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); }
+.tad-left { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--border, #2a2f3e); }
+.tad-preview { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.tad-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tad-preview-empty { color: var(--text-secondary, #9aa); font-size: var(--fs-small); padding: 20px; text-align: center; }
+.tad-spinner { position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); font-size: var(--fs-caption); color: #fff; }
+.tad-error { margin: 0; color: #ff6b6b; font-size: var(--fs-meta); }
+.tad-title-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tad-kind { display: flex; gap: 4px; }
+.tad-kind button, .tad-tabs button { padding: 5px 10px; font-size: var(--fs-small); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa); cursor: pointer; }
+.tad-kind button.active, .tad-tabs button.active { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.08); }
+.tad-search { position: relative; flex: 1; min-width: 200px; }
+.tad-search input { width: 100%; box-sizing: border-box; }
+.tad-matches { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 260px; overflow-y: auto; background: var(--surface, #12151f); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; }
+.tad-matches button { width: 100%; text-align: left; padding: 5px 8px; background: none; border: none; color: var(--text-primary, #fff); cursor: pointer; border-radius: 5px; font-size: var(--fs-small); }
+.tad-matches button:hover { background: rgba(255, 255, 255, 0.06); }
+.tad-strip-block { display: flex; flex-direction: column; gap: 4px; }
+.tad-strip-label { font-size: var(--fs-caption); text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary, #9aa); }
+.tad-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.tad-thumb { position: relative; flex: none; padding: 0; border: 2px solid transparent; border-radius: 6px; background: rgba(255, 255, 255, 0.04); cursor: pointer; overflow: hidden; color: var(--text-secondary, #9aa); font-size: var(--fs-caption); }
+.tad-thumb.wide { width: 128px; height: 72px; }
+.tad-thumb.logo { width: 110px; height: 50px; background: repeating-conic-gradient(#2a2f3e 0 25%, #1b2030 0 50%) 0 0 / 12px 12px; }
+.tad-thumb.logo.none { background: rgba(255, 255, 255, 0.04); }
+.tad-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tad-thumb.logo img { object-fit: contain; }
+.tad-thumb.active { border-color: var(--accent, #3dd6b7); }
+.tad-tag { position: absolute; left: 3px; bottom: 3px; padding: 0 5px; border-radius: 999px; background: rgba(0, 0, 0, 0.7); color: #fff; font-size: 10px; }
+.tad-note { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #9aa); }
+.tad-right { display: flex; flex-direction: column; min-height: 0; }
+.tad-tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 12px 14px 8px; }
+.tad-sections { flex: 1; overflow-y: auto; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.tad-section { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.015); }
+.tad-section h5 { margin: 0; font-size: var(--fs-caption); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary, #9aa); }
+.tad-field { display: flex; flex-direction: column; gap: 4px; }
+.tad-field.bool { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
+.tad-label { font-size: var(--fs-meta); color: var(--text-secondary, #9aa); }
+.tad-help { font-size: var(--fs-caption); color: var(--text-secondary, #9aa); }
+.tad input[type='text'], .tad input[type='number'], .tad select, .tad textarea { padding: 6px 8px; font-size: var(--fs-body); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: var(--input-bg, #1b2030); color: var(--text-primary, #fff); box-sizing: border-box; font-family: inherit; }
+.tad-field select, .tad-field textarea, .tad-field > input[type='text'] { width: 100%; }
+.tad-slider { display: flex; gap: 8px; align-items: center; }
+.tad-slider input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent, #3dd6b7); }
+.tad-slider input[type='number'] { width: 84px; flex: none; }
+.tad-color { display: flex; gap: 6px; align-items: center; }
+.tad-color input[type='color'] { width: 34px; height: 30px; padding: 0; border: none; background: none; flex: none; }
+.tad-color input[type='text'] { flex: 1; min-width: 0; }
+.tad-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border, #2a2f3e); }
+.tad-btn { padding: 6px 14px; font-size: var(--fs-small); border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
+.tad-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.tad-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
+@media (max-width: 900px) {
+  .tad-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .tad-left { border-right: none; overflow: visible; }
+  .tad-right { min-height: auto; }
+}
+</style>
+
+<style scoped>
+:root[data-theme='light'] .tad-kind button.active,
+:root[data-theme='light'] .tad-tabs button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .tad-dirty { color: color-mix(in srgb, #ffa502 55%, black); }
+</style>

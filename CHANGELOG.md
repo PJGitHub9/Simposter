@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.78 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.78).
+
+### New
+- **Thumb art designer.** Edit a thumb art preset with a big live 16:9 preview, like the poster editor. Pick a title to preview on (search or **Random**, movies or shows) and its backdrop and logo, then change the settings in the **Backdrop**, **Logo**, **Text** and **Extras** tabs: the preview follows every change. **Save** updates the preset; **Save as new** makes another. Open it with **Design** on a thumb art preset in Template Manager (it also opens when you create one), or **Open designer** in the Thumb Art editor when a thumb art preset is picked. The quick Thumb Art editor and the poster editors are unchanged.
+
 ## v1.9.77 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.77).

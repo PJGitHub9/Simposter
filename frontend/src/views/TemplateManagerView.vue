@@ -8,6 +8,7 @@ import { copyToClipboard } from '@/services/clipboard'
 import { fetchTmdbTrending, searchTmdb, fetchTmdbPreviewImages, type TmdbPreviewItem } from '@/services/tmdbPreview'
 import PresetShareModal from '@/components/PresetShareModal.vue'
 import PresetEditForm from '@/components/presets/PresetEditForm.vue'
+import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import type { PresetOverlayLists } from '@/services/presetOverlayLists'
@@ -100,6 +101,10 @@ const templateHeading = (id: string) =>
   id === 'uniformlogo' ? 'Poster presets' : id === 'thumbart' ? 'Thumb art presets'
     : id === 'kometa' ? 'Collection art presets (Kometa)' : id
 
+// ---- Thumb art designer (v1.9.78): live-preview editor for a thumb art preset ----
+const designerPresetId = ref<string | null>(null)
+const onDesignerSaved = () => fetchPresets(true)
+
 // ---- New thumb art preset (v1.9.77): starts as a poster preset looks on 16:9 today ----
 const newThumbName = ref('')
 const newThumbFrom = ref('')
@@ -121,6 +126,7 @@ const createThumbPreset = async () => {
     await fetchPresets(true)
     expandedPresets.value = new Set([...expandedPresets.value, `thumbart::${data.preset_id}`])
     showSuccess(`Created thumb art preset "${name}"`)
+    designerPresetId.value = data.preset_id
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Could not create the preset')
   } finally {
@@ -928,6 +934,9 @@ onMounted(async () => {
                       <button class="icon-btn" @click.stop="previewPreset(templateId, preset)" title="Preview">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
                       </button>
+                      <button v-if="templateId === 'thumbart'" class="icon-btn design-btn" @click.stop="designerPresetId = preset.id" title="Open in the thumb art designer">
+                        Design
+                      </button>
                       <button class="icon-btn" @click.stop="startRename(`${templateId}::${preset.id}`, preset.name || preset.id)" title="Rename">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                       </button>
@@ -1166,6 +1175,7 @@ onMounted(async () => {
   </div>
   <PresetShareModal v-if="shareTarget" :keys="shareTarget.keys" :title="shareTarget.title" @close="shareTarget = null" />
   <PresetRefreshPrompt v-if="refreshPrompt" :state="refreshPrompt" @close="closeRefreshPrompt" />
+  <ThumbArtDesigner v-if="designerPresetId" :preset-id="designerPresetId" @close="designerPresetId = null" @saved="onDesignerSaved" />
 </template>
 
 <style scoped>
@@ -1426,6 +1436,8 @@ select:focus, textarea:focus, input:focus {
 
 /* Action buttons */
 .preset-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.icon-btn.design-btn { font-size: var(--fs-small); color: var(--accent, #3dd6b7); border-color: rgba(61, 214, 183, 0.35); }
+
 .icon-btn {
   border: 1px solid var(--border, #2a2f3e);
   background: rgba(0,0,0,0.3);

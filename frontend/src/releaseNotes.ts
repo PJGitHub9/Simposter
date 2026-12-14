@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.78',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Thumb art designer: edit a thumb art preset with a live 16:9 preview. Open it with Design in Template Manager or Open designer in the Thumb Art editor.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.77',
     date: '2026-12-14',
     sections: [

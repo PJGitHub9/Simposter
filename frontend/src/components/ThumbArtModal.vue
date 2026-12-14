@@ -13,6 +13,7 @@ import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { notifySendSummary } from '@/services/sendNotify'
 import { useSettingsStore } from '@/stores/settings'
 import SendToServerModal from '@/components/editor/SendToServerModal.vue'
+import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import type { MovieInput, PresetOptions } from '@/services/types'
 
 type LinkedServer = { server_id: string; rating_key: string }
@@ -160,6 +161,14 @@ watch([selectedTemplate, selectedPreset], () => {
   posterShiftY.value = Math.round((Number(preset?.options?.poster_shift_y) || 0) * 100)
   logoScale.value = isThumbPreset.value ? 100 : 150
 })
+
+// Thumb art designer (v1.9.78): full editor for the chosen thumb art preset.
+const designerOpen = ref(false)
+async function onDesignerSaved(id: string) {
+  await loadPresets()
+  presetChoice.value = `thumbart::${id}`
+  doPreview()
+}
 
 // Save the current look as a thumb art preset (v1.9.77).
 const savingPreset = ref(false)
@@ -503,6 +512,10 @@ onMounted(async () => {
                 title="Save this look (preset, logo size and backdrop position) as a thumb art preset">
                 {{ savingPreset ? 'Saving…' : 'Save as thumb art preset' }}
               </button>
+              <button v-if="isThumbPreset" class="secondary" @click="designerOpen = true"
+                title="Edit this thumb art preset with a live preview">
+                Open designer
+              </button>
             </div>
           </div>
           <div v-if="presetMessage" class="feedback">{{ presetMessage }}</div>
@@ -634,6 +647,13 @@ onMounted(async () => {
     @close="showSendModal = false"
     @send="onSendModalConfirm"
   />
+  <ThumbArtDesigner
+    v-if="designerOpen"
+    :preset-id="selectedPreset"
+    :item="{ key: item.key, title: item.title, year: item.year, mediaType: item.mediaType, tmdb_id: resolvedTmdbId }"
+    @close="designerOpen = false"
+    @saved="onDesignerSaved"
+  />
   </Teleport>
 </template>
 
@@ -721,6 +741,9 @@ onMounted(async () => {
 
 .control.control-save {
   flex: 0 0 auto;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
   justify-content: flex-end;
 }
 
