@@ -111,3 +111,27 @@ def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str]
     if url_preset:
         return url_template or "uniformlogo", url_preset
     return None, None
+
+
+def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, str]]:
+    """The preset a MediUX title gets when no ranked creator has the piece
+    (v1.9.90, LibraryGroup.mediuxFallbackPresetId). Unset: the design preset
+    when "make posters for new titles" is on, as before; "none": no fallback."""
+    from . import overlay_only
+    if not library_id:
+        return None
+    try:
+        from .config import get_library_group_for
+        g = get_library_group_for(server_id or "plex-1", str(library_id), media_type) or {}
+        p = g.get("mediuxFallbackPresetId")
+        if p is None:
+            return overlay_only._group_auto_generate(server_id, library_id, media_type)
+        if p == "none":
+            return None
+        t = g.get("mediuxFallbackTemplateId") or "uniformlogo"
+        if _exists(t, p):
+            return {"template_id": t, "preset_id": p}
+        logger.warning("[DESIGN_PRESET] The MediUX fallback preset %s no longer exists", p)
+    except Exception as e:
+        logger.debug("[DESIGN_PRESET] MediUX fallback lookup failed: %s", e)
+    return None

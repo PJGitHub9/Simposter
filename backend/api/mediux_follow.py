@@ -114,7 +114,9 @@ def overlay_preset_for(server_id: str, library_id: str, media_type: str) -> Opti
     case there are no overlays to draw."""
     from .. import overlay_only
     from .. import database as db
-    cfg = overlay_only._group_auto_generate(server_id, library_id or None, media_type)
+    from ..mediux_first import library_overlay
+    cfg = (library_overlay(server_id, library_id or None, media_type)
+           or overlay_only._group_auto_generate(server_id, library_id or None, media_type))
     if not cfg:
         return None
     template_id = str(cfg.get("template_id") or "")

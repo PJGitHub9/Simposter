@@ -135,26 +135,52 @@
             <option value="overlay_only">Server poster + overlays</option>
           </select>
         </label>
-        <label>
+        <!-- The second box follows the plan (v1.9.90). -->
+        <label v-if="plan === ''">
           <span class="help-text">Design preset</span>
           <select :value="presetValue" aria-label="Design preset" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
             <option value="">None</option>
             <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
           </select>
         </label>
+        <label v-if="plan === 'mediux_overlay' || plan === 'overlay_only'">
+          <span class="help-text">{{ plan === 'overlay_only' ? 'Overlays for server posters' : 'Overlays for MediUX posters' }}</span>
+          <select :value="overlayValue" aria-label="Overlay preset" @change="onOverlayChange(($event.target as HTMLSelectElement).value)">
+            <option value="">{{ autoGenEnabled && presetValue ? 'Same as the design preset' : 'None' }}</option>
+            <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
+          </select>
+        </label>
+        <label v-if="plan === 'mediux' || plan === 'mediux_overlay'">
+          <span class="help-text">If no creator has it yet</span>
+          <select :value="fallbackValue" aria-label="If no MediUX creator has it yet" @change="onFallbackChange(($event.target as HTMLSelectElement).value)">
+            <option value="none">Keep the server poster</option>
+            <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">Make it with {{ preset.name }}</option>
+          </select>
+        </label>
       </div>
-      <span class="help-text">
-        The design preset draws this library's Simposter posters from webhooks and scans.
-        A rule below can pick another preset. With the box below ticked, MediUX titles that
-        no ranked creator has yet get it too; unticked, they keep their server poster.
+      <span v-if="plan === ''" class="help-text">
+        Webhooks and scans draw this library's posters with the design preset. A rule below can pick another preset.
         <template v-if="!presetValue"> With None, webhooks use the preset in their address, if any.</template>
       </span>
+      <span v-else-if="plan === 'leave_alone'" class="help-text">Simposter doesn't change posters in this library. Titles a rule or you set to something else still get it.</span>
+      <span v-else-if="plan === 'overlay_only'" class="help-text">The server's own poster stays, with these overlays drawn on it. A title keeps the preset last drawn on it.</span>
+      <span v-else class="help-text">
+        Each poster, season poster and title card comes from your best-ranked MediUX creator (Settings, Sources).
+        {{ fallbackValue === 'none' ? "Anything none of them has keeps the server's image until one posts." : 'A poster or season poster none of them has is made with the preset above, and replaced when one posts.' }}
+      </span>
+      <label v-if="plan !== ''" class="design-row">
+        <span class="help-text">Titles set to Simposter design (by hand or a rule) use</span>
+        <select :value="presetValue" aria-label="Design preset" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
+          <option value="">None</option>
+          <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
+        </select>
+      </label>
       <span class="help-text">Rules below and plans set by hand in the editor or Batch Edit win over the poster plan. Saving a new plan applies it to every title, so with MediUX their posters are sent.</span>
       <label class="checkbox-label">
         <input type="checkbox" :checked="autoGenEnabled" @change="onAutoGenToggle" />
         <span>Make posters for new titles a scan finds</span>
       </label>
-      <span v-if="autoGenEnabled && !presetValue" class="help-text warn-text">Pick a design preset, or scans can't make posters.</span>
+      <span v-if="autoGenEnabled && !presetValue && (plan === '' || plan === 'leave_alone')" class="help-text warn-text">Pick a design preset, or scans can't make posters.</span>
     </div>
 
     <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
@@ -735,6 +761,40 @@ const presetValue = computed(() => {
   if (tId && pId) return `${tId}:${pId}`
   return pId || ''
 })
+const plan = computed(() => props.group.posterModeDefault || '')
+function splitPreset(value: string): [string | null, string | null] {
+  if (!value) return [null, null]
+  if (value.includes(':')) {
+    const [t, p] = value.split(':')
+    return [t ?? null, p ?? null]
+  }
+  return ['uniformlogo', value]
+}
+function setGroup(patch: Partial<LibraryGroup>) {
+  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, ...patch } : g)
+}
+// Overlays for MediUX / server posters: LibraryGroup.mediuxOverlay* (v1.9.47).
+const overlayValue = computed(() => {
+  const p = props.group.mediuxOverlayPresetId
+  return p ? `${props.group.mediuxOverlayTemplateId || 'uniformlogo'}:${p}` : ''
+})
+function onOverlayChange(value: string) {
+  const [t, p] = splitPreset(value)
+  setGroup({ mediuxOverlayTemplateId: t, mediuxOverlayPresetId: p })
+}
+// MediUX fallback (v1.9.90). Unset keeps the older rule: the design preset
+// when "make posters for new titles" is on, else the server poster.
+const fallbackValue = computed(() => {
+  const p = props.group.mediuxFallbackPresetId
+  if (p === 'none') return 'none'
+  if (p) return `${props.group.mediuxFallbackTemplateId || 'uniformlogo'}:${p}`
+  return autoGenEnabled.value && presetValue.value ? presetValue.value : 'none'
+})
+function onFallbackChange(value: string) {
+  if (value === 'none') { setGroup({ mediuxFallbackTemplateId: null, mediuxFallbackPresetId: 'none' }); return }
+  const [t, p] = splitPreset(value)
+  setGroup({ mediuxFallbackTemplateId: t, mediuxFallbackPresetId: p })
+}
 function onPresetChange(value: string) {
   let templateId: string | null = null
   let presetId: string | null = value || null
@@ -1099,6 +1159,9 @@ function removeGroup() {
 .default-grid .help-text { margin-top: 0; }
 .default-grid select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
 .warn-text { color: #fbbf24; }
+.design-row { display: flex; flex-direction: column; gap: 2px; max-width: 360px; }
+.design-row .help-text { margin-top: 0; }
+.design-row select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); }
 .auto-gen-section {
   margin-top: 14px;
   padding-top: 14px;

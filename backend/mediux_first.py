@@ -574,7 +574,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             need_template.append(idx)
 
     with_overlays = mode == "mediux_overlay"
-    preset = overlay_only._group_auto_generate(member[0], member[1], media_type)
+    from . import design_preset
+    preset = design_preset.mediux_fallback(member[0], member[1], media_type)
     ov = None
     if with_overlays and send:
         ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
@@ -727,7 +728,8 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
     from PIL import Image
     from . import custom_posters, overlay_only
     idx = -1 if season_index is None else int(season_index)
-    preset = overlay_only._group_auto_generate(server_id, library_id, media_type) or {}
+    from . import design_preset
+    preset = design_preset.mediux_fallback(server_id, library_id, media_type) or {}
     preset_info = {"template_id": preset.get("template_id") or "", "preset_id": preset.get("preset_id") or "",
                    "preset_name": overlay_only.preset_name(preset.get("template_id") or "uniformlogo",
                                                            preset["preset_id"]) if preset.get("preset_id") else ""}

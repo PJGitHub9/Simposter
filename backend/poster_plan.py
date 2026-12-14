@@ -166,7 +166,10 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
         # v1.9.89: a "Simposter design" rule's preset wins over the library's.
         from . import design_preset
         design = design_preset.for_title(server_id, rating_key, library_id, media_type == "tv", tmdb_id)
-    if not design:
+    if not design and plan.get("mode") in ("mediux", "mediux_overlay"):
+        from . import design_preset
+        design = design_preset.mediux_fallback(server_id, library_id, media_type)
+    elif not design:
         design = overlay_only._group_auto_generate(server_id, library_id, media_type)
     plan["design_preset"] = ({"template_id": design.get("template_id"), "preset_id": design.get("preset_id"),
                               "preset_name": overlay_only.preset_name(design.get("template_id") or "uniformlogo",

@@ -494,7 +494,9 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
             state = db.get_overlay_state(c0["server_id"], c0["rating_key"], None) or {}
             cfg = overlay_only.resolve_preset(state, media_type, tmdb_id, c0["server_id"], c0.get("library_id")) or {}
         else:
-            cfg = overlay_only._group_auto_generate(c0["server_id"], c0.get("library_id"), media_type) or {}
+            from .mediux_first import library_overlay
+            cfg = (library_overlay(c0["server_id"], c0.get("library_id"), media_type)
+                   or overlay_only._group_auto_generate(c0["server_id"], c0.get("library_id"), media_type) or {})
         res = overlay_only.apply_for_title(
             c0["server_id"], c0["rating_key"], c0.get("library_id"), is_tv,
             cfg.get("template_id") or "uniformlogo", cfg.get("preset_id"), SOURCE,

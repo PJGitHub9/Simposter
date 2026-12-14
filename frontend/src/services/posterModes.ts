@@ -34,12 +34,13 @@ export interface OverlayOnlyPreset {
   template_id: string
   preset_id: string
   preset_name: string
-  source: 'last_drawn' | 'last_sent' | 'auto_generate'
+  source: 'last_drawn' | 'last_sent' | 'library' | 'auto_generate'
 }
 
 export const OVERLAY_ONLY_SOURCE: Record<OverlayOnlyPreset['source'], string> = {
   last_drawn: 'the preset last drawn on it',
   last_sent: 'the preset it was last sent with',
+  library: "this library's overlay preset",
   auto_generate: "this library's design preset",
 }
 

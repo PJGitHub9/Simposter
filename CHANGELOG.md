@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.90 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.90).
+
+### Changed
+- **The Library default's second box follows the poster plan.** Simposter design: **Design preset**. MediUX: **If no creator has it yet** (keep the server poster, or make it with a preset). MediUX + overlays: **Overlays for MediUX posters** and **If no creator has it yet**. Server poster + overlays: **Overlays for server posters**. Keep server poster: no preset. For any plan but Simposter design, a smaller **Titles set to Simposter design use** box picks the preset for titles a rule or you set to Simposter design.
+- **If no creator has it yet** is now its own setting. Libraries that never set it keep working as before: the design preset when **Make posters for new titles** is ticked, else the server poster.
+- **Server poster + overlays** titles with no overlay history use the library's overlay preset before the design preset. Imports "with overlays" start on it too.
+
 ## v1.9.89 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.89).

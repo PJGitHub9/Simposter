@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.90',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: the box next to the Poster plan now fits the plan. MediUX asks what to do when no creator has a poster yet (keep the server poster or make one with a preset). Plans with overlays ask which overlays. Keep server poster asks for nothing.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.89',
     date: '2026-12-14',
     sections: [

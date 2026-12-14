@@ -465,6 +465,11 @@ class LibraryGroup(BaseModel):
     # library's MediUX posters (before the auto-generate preset).
     mediuxOverlayTemplateId: Optional[str] = None
     mediuxOverlayPresetId: Optional[str] = None
+    # v1.9.90: what a MediUX title gets when no ranked creator has the piece.
+    # None: the design preset when auto-generate is on (the older behaviour);
+    # "none": keep the server's poster; else a preset id.
+    mediuxFallbackTemplateId: Optional[str] = None
+    mediuxFallbackPresetId: Optional[str] = None
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None

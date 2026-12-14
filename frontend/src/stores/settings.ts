@@ -98,6 +98,9 @@ export type LibraryGroup = {
   posterModeDefault?: PosterModeRule['mode'] | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
   mediuxOverlayTemplateId?: string | null  // v1.9.47: preset whose overlays go on this library's MediUX posters
   mediuxOverlayPresetId?: string | null
+  // v1.9.90: MediUX fallback. null: the design preset when auto-generate is on; 'none': keep the server poster.
+  mediuxFallbackTemplateId?: string | null
+  mediuxFallbackPresetId?: string | null
   arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server
