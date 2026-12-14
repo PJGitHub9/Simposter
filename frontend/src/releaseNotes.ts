@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.92',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Automatic sends can make title cards: a new show gets cards for every episode with your title card preset, and new episodes get one too.',
+          'MediUX libraries: If no creator has it yet sets what is made for posters and title cards none of your creators has, and can add a backdrop and thumb art.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.91',
     date: '2026-12-14',
     sections: [

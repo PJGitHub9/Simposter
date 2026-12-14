@@ -842,6 +842,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     out["servers"] = list(per_server)
     if out["sent"]:
         _record_stamps([c for c, _k in keys])
+        remember_show(gid, int(tmdb_id), preset_id, source)
         name = preset_id
         try:
             name = (db.get_preset(TITLECARD_TEMPLATE, preset_id) or {}).get("name") or preset_id
@@ -1162,6 +1163,9 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         fb = set_fallbacks.run_followed(tmdb_ids, ask_mediux)
         total["errors"].extend(fb["errors"])
         updated.extend(fb["updated"])
+        dc = set_fallbacks.run_design_cards(tmdb_ids)
+        total["errors"].extend(dc["errors"])
+        total["sent"] += dc["sent"]
     except Exception as e:
         total["errors"].append(f"fallbacks: {e}")
     if total["errors"]:
@@ -1269,9 +1273,44 @@ def tmdb_ids_for_show(tvdb_id=None, rating_key=None, server_id: Optional[str] = 
 
 
 def _has_followed() -> bool:
-    """Title cards or a show poster followed: new episodes may need something."""
+    """Title cards or a show poster followed, or shows with Simposter's own
+    cards (v1.9.92): new episodes may need something."""
     from . import mediux_follow as mf
-    return has_followed_cards() or mf.has_followed_shows()
+    return has_followed_cards() or mf.has_followed_shows() or has_card_shows()
+
+
+# v1.9.92: shows Simposter made title cards for with a preset, so their new
+# episodes can get one too (Automatic sends, Title cards).
+_SHOWS_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_shows (group_id TEXT NOT NULL, tmdb_id INTEGER NOT NULL, "
+                "preset_id TEXT, source TEXT, updated_at TEXT, PRIMARY KEY (group_id, tmdb_id))")
+
+
+def remember_show(group_id: str, tmdb_id: int, preset_id: str, source: str) -> None:
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            conn.execute(_SHOWS_TABLE)
+            conn.execute("INSERT OR REPLACE INTO title_card_shows (group_id, tmdb_id, preset_id, source, updated_at) "
+                         "VALUES (?, ?, ?, ?, datetime('now'))", (group_id, int(tmdb_id), preset_id, source))
+            conn.commit()
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Couldn't remember the show %s: %s", tmdb_id, e)
+
+
+def card_shows(tmdb_ids: Optional[Set[int]] = None) -> List[Dict[str, Any]]:
+    from . import database as db
+    with db.get_db() as conn:
+        conn.execute(_SHOWS_TABLE)
+        rows = [dict(zip(("group_id", "tmdb_id", "preset_id", "source"), r)) for r in conn.execute(
+            "SELECT group_id, tmdb_id, preset_id, source FROM title_card_shows").fetchall()]
+    return [r for r in rows if tmdb_ids is None or int(r["tmdb_id"]) in tmdb_ids]
+
+
+def has_card_shows() -> bool:
+    try:
+        return bool(card_shows())
+    except Exception:
+        return False
 
 
 def has_followed_cards() -> bool:

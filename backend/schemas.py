@@ -476,6 +476,12 @@ class LibraryGroup(BaseModel):
     # v1.9.91: followed sets get fallback season posters (design preset) and
     # title cards (cardFallbackPresetId) for new seasons and episodes.
     followFallbacks: bool = False
+    # v1.9.92: Automatic sends. Title cards for a new Simposter design show
+    # (and new episodes of shows Simposter carded), with cardFallbackPresetId;
+    # backdrop / thumb art for MediUX titles (MediUX first sends neither).
+    autoSendTitleCards: bool = False
+    mediuxSendBackdrop: bool = False
+    mediuxSendThumbArt: bool = False
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None

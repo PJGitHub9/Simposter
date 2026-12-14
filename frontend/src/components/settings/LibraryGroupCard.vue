@@ -150,20 +150,6 @@
             <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
           </select>
         </label>
-        <label v-if="plan === 'mediux' || plan === 'mediux_overlay'">
-          <span class="help-text">If no creator has it yet</span>
-          <select :value="fallbackValue" aria-label="If no MediUX creator has it yet" @change="onFallbackChange(($event.target as HTMLSelectElement).value)">
-            <option value="none">Keep the server poster</option>
-            <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">Make it with {{ preset.name }}</option>
-          </select>
-        </label>
-        <label v-if="isTv && (plan === 'mediux' || plan === 'mediux_overlay')">
-          <span class="help-text">Title cards no creator has</span>
-          <select :value="group.cardFallbackPresetId || ''" aria-label="Title cards no creator has" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
-            <option value="">Keep the server image</option>
-            <option v-for="p in cardPresets" :key="p.id" :value="p.id">Make them with {{ p.name || p.id }}</option>
-          </select>
-        </label>
       </div>
       <span v-if="plan === ''" class="help-text">
         Webhooks and scans draw this library's posters with the design preset. A rule below can pick another preset.
@@ -173,8 +159,7 @@
       <span v-else-if="plan === 'overlay_only'" class="help-text">The server's own poster stays, with these overlays drawn on it. A title keeps the preset last drawn on it.</span>
       <span v-else class="help-text">
         Each poster, season poster and title card comes from your best-ranked MediUX creator (Settings, Sources).
-        {{ fallbackValue === 'none' ? "A poster none of them has keeps the server's image until one posts." : 'A poster or season poster none of them has is made with the preset above, and replaced when one posts.' }}
-        <template v-if="isTv">{{ group.cardFallbackPresetId ? ' Title cards none of them has are made with the title card preset, and replaced the same way.' : " Title cards none of them has keep the server's image." }}</template>
+        What happens when none of them has a piece is set under If no creator has it yet, below.
       </span>
       <label v-if="plan !== ''" class="design-row">
         <span class="help-text">Titles set to Simposter design (by hand or a rule) use</span>
@@ -213,9 +198,48 @@
 
     <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
          Stored on the group itself whether or not it has a Plex member. -->
-    <div v-if="hasAnyMember" class="auto-send-section">
+    <!-- MediUX plans: what's made when no ranked creator has a piece (v1.9.92). -->
+    <div v-if="hasAnyMember && isMediux" class="auto-send-section">
+      <span class="label-text">If no creator has it yet</span>
+      <span class="help-text">MediUX picks each piece from your ranked creators. When none of them has it:</span>
+      <label class="auto-send-thumb on-change-field">
+        <span class="help-text">Poster and season posters</span>
+        <select :value="fallbackValue" aria-label="If no MediUX creator has the poster" @change="onFallbackChange(($event.target as HTMLSelectElement).value)">
+          <option value="none">Keep the server poster</option>
+          <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">Make it with {{ preset.name }}</option>
+        </select>
+      </label>
+      <label v-if="isTv" class="auto-send-thumb on-change-field">
+        <span class="help-text">Title cards</span>
+        <select :value="group.cardFallbackPresetId || ''" aria-label="Title cards no creator has" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
+          <option value="">Keep the server image</option>
+          <option v-for="p in cardPresets" :key="p.id" :value="p.id">Make them with {{ p.name || p.id }}</option>
+        </select>
+      </label>
+      <span class="help-text">What Simposter makes is replaced when a ranked creator posts theirs.</span>
+      <span class="help-text">MediUX doesn't send these, so Simposter can, once per new title:</span>
+      <label class="checkbox-label">
+        <input type="checkbox" :checked="!!group.mediuxSendBackdrop" @change="setGroup({ mediuxSendBackdrop: ($event.target as HTMLInputElement).checked })" />
+        <span>Backdrop (the first textless backdrop)</span>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" :checked="!!group.mediuxSendThumbArt" @change="setGroup({ mediuxSendThumbArt: ($event.target as HTMLInputElement).checked })" />
+        <span>Thumb art (Jellyfin and Emby only)</span>
+      </label>
+      <label v-if="group.mediuxSendThumbArt" class="auto-send-thumb">
+        <span class="label-text">Thumb art preset</span>
+        <select :value="group.autoThumbPresetId || ''" @change="setGroupField('autoThumbPresetId', ($event.target as HTMLSelectElement).value || null)">
+          <option value="">The poster preset, fitted to 16:9</option>
+          <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
+         Stored on the group itself whether or not it has a Plex member. -->
+    <div v-if="hasAnyMember && !isMediux" class="auto-send-section">
       <span class="label-text">Automatic sends</span>
-      <span class="help-text">What a webhook or auto-generate sends when a new title arrives in this library.</span>
+      <span class="help-text">What a webhook or a scan sends when a new title arrives in this library{{ plan ? ' (for titles set to Simposter design or Server poster + overlays)' : '' }}.</span>
       <label class="checkbox-label">
         <input type="checkbox" :checked="group.autoSendPoster !== false" @change="setGroupField('autoSendPoster', ($event.target as HTMLInputElement).checked)" />
         <span>Poster</span>
@@ -235,8 +259,22 @@
           <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
       </label>
+      <template v-if="isTv">
+        <label class="checkbox-label">
+          <input type="checkbox" :checked="!!group.autoSendTitleCards" @change="setGroup({ autoSendTitleCards: ($event.target as HTMLInputElement).checked })" />
+          <span>Title cards</span>
+        </label>
+        <label v-if="group.autoSendTitleCards" class="auto-send-thumb">
+          <span class="label-text">Title card preset</span>
+          <select :value="group.cardFallbackPresetId || ''" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
+            <option value="">Pick a title card preset</option>
+            <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          </select>
+        </label>
+        <span v-if="group.autoSendTitleCards && !group.cardFallbackPresetId" class="help-text warn-text">Pick a title card preset, or no cards are made.</span>
+      </template>
       <span class="help-text">
-        Each title gets its backdrop and thumb art once. Titles set to Keep server poster or MediUX get neither.
+        Each title gets its backdrop and thumb art once. A new show gets title cards for all its episodes, and later episodes of a show Simposter made cards for get one too. Titles set to Keep server poster get none of these.
         <template v-if="group.autoSendPoster === false"> With Poster off, new titles keep the poster they come with.</template>
       </span>
     </div>
@@ -793,6 +831,7 @@ const presetValue = computed(() => {
 })
 const plan = computed(() => props.group.posterModeDefault || '')
 const isTv = computed(() => props.group.mediaType === 'tv')
+const isMediux = computed(() => plan.value === 'mediux' || plan.value === 'mediux_overlay')
 const presetName = computed(() => props.allPresets.find(p => p.id === presetValue.value)?.name || '')
 function splitPreset(value: string): [string | null, string | null] {
   if (!value) return [null, null]

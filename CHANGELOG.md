@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.92 (2026-12-14)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.92).
+
+### Added
+- **Title cards in Automatic sends** (TV libraries, off by default). Tick **Title cards** and pick a title card preset: a new show gets cards for all its episodes, and later episodes of a show Simposter made cards for get one too (episodes after the last one Simposter carded). Only for Simposter design titles.
+- **MediUX titles can get a backdrop and thumb art.** MediUX doesn't send these, so a MediUX library can now have Simposter send them once per new title (off by default).
+
+### Changed
+- For a library on MediUX, **Automatic sends** becomes **If no creator has it yet**: what's made for the poster and season posters, and for title cards, when none of your ranked creators has them, plus the backdrop and thumb art switches above. These moved out of Library default.
+
 ## v1.9.91 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.91).

@@ -624,6 +624,16 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     if is_tv and still_on():
         _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on)
 
+    # Backdrop / thumb art for MediUX titles, once (v1.9.92, Automatic sends).
+    if still_on():
+        try:
+            from . import auto_extras
+            c0 = copies[0]
+            auto_extras.send_after(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
+                                   (preset or {}).get("template_id"), (preset or {}).get("preset_id"), source=SOURCE)
+        except Exception as e:
+            logger.debug("[MEDIUX_FIRST] %s: extras failed: %s", title, e)
+
     if out["sent"] or out["template"]:
         _note(title, out)
     if out["sent"] or out["template"] or out["errors"]:

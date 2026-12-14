@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 SEASON = "season_poster"
 CARD = "title_card"
+DESIGN_CARD = "design_card"
 
 _TABLE = ("CREATE TABLE IF NOT EXISTS mediux_fallbacks (group_id TEXT NOT NULL, item_key TEXT NOT NULL, "
           "piece TEXT NOT NULL, idx INTEGER NOT NULL, preset_id TEXT, made_at TEXT, "
@@ -97,17 +98,18 @@ def _carded_before(able: List[Dict[str, Any]], eps_by_copy: Dict[str, List[dict]
 
 def make_cards(group_id: str, server_id: str, library_id: str, tmdb_id: int, tvdb_id, item_key: str,
                preset_id: str, pairs: Set[Tuple[int, int]], able: List[Dict[str, Any]],
-               eps_by_copy: Dict[str, List[dict]], out: Dict[str, Any], why: str, source: str) -> int:
+               eps_by_copy: Dict[str, List[dict]], out: Dict[str, Any], why: str, source: str,
+               piece: str = CARD) -> int:
     """Make fallback cards for `pairs` not made before and never carded by
     Simposter. Returns how many were sent."""
     from . import title_cards as tc
-    done = {tc.split_index(i) for i in _made(group_id, item_key, CARD)}
+    done = {tc.split_index(i) for i in _made(group_id, item_key, piece)}
     todo = set(pairs) - done - _carded_before(able, eps_by_copy)
     if not todo:
         return 0
     res = tc.render_cards(server_id, library_id, tmdb_id, tvdb_id, preset_id, only=todo, source=source)
     made = res.get("pairs") or []
-    _mark(group_id, item_key, CARD, [tc.follow_index(s, e) for s, e in made], preset_id)
+    _mark(group_id, item_key, piece, [tc.follow_index(s, e) for s, e in made], preset_id)
     if made:
         out.setdefault("sent", []).append(f"{len(made)} fallback title card{'s' if len(made) != 1 else ''} ({why})")
         logger.info("[FALLBACK] tmdb %s: made %d title card(s) with %s (%s)", tmdb_id, len(made), preset_id, why)
@@ -224,6 +226,56 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
                                                 f"fallback preset until {s.get('creator') or 'the creator'} adds them")
             total["sent"].extend(f"{title}: {x}" for x in out["sent"])
             total["errors"].extend(f"{title}: {e}" for e in out["errors"][:3])
+        except Exception as e:
+            total["errors"].append(f"tmdb {tmdb_id}: {e}")
+    return total
+
+
+# --- Simposter design shows: new episodes (v1.9.92) ------------------------------
+
+def run_design_cards(tmdb_ids: Optional[Set[int]] = None) -> Dict[str, Any]:
+    """New episodes of shows Simposter made title cards for get one with the
+    library's title card preset, when its Automatic sends has Title cards on.
+    Only episodes after the last one Simposter carded; only Simposter design
+    titles (not MediUX, not followed). Returns {sent, errors}. Never raises."""
+    from . import auto_extras, poster_mode, mediux_follow as mf
+    from . import title_cards as tc
+    total: Dict[str, Any] = {"sent": 0, "errors": []}
+    try:
+        rows = tc.card_shows(tmdb_ids)
+    except Exception as e:
+        total["errors"].append(str(e))
+        return total
+    for r in rows:
+        tmdb_id = int(r["tmdb_id"])
+        try:
+            member = mf._member_for_group(r["group_id"], "tv", tmdb_id)
+            if not member:
+                continue
+            cfg = auto_extras.config_for(member[0], member[1], True)
+            if not (cfg["cards"] and cfg["card_preset_id"]) or not card_preset(member[0], member[1]):
+                continue
+            _g, copies, able = tc._able_copies(member[0], member[1], tmdb_id, None)
+            if not able:
+                continue
+            c0 = able[0]
+            if poster_mode.gate(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), True) != "full":
+                continue
+            out: Dict[str, Any] = {"sent": [], "errors": []}
+            eps = _episodes(able, out)
+            carded = _carded_before(able, eps)
+            if not carded:
+                continue
+            last = max(carded)
+            pairs = {(int(e["season"]), int(e["episode"])) for lst in eps.values() for e in lst}
+            new = {p for p in pairs if p > last and p[0] > 0}
+            if new:
+                from . import custom_posters
+                ikey = custom_posters._item_key("tv", tmdb_id, None)
+                total["sent"] += make_cards(r["group_id"], member[0], member[1], tmdb_id, None, ikey,
+                                            cfg["card_preset_id"], new, able, eps, out, "new episode",
+                                            "auto_generate", piece=DESIGN_CARD)
+            total["errors"].extend(f"tmdb {tmdb_id}: {e}" for e in out["errors"][:3])
         except Exception as e:
             total["errors"].append(f"tmdb {tmdb_id}: {e}")
     return total

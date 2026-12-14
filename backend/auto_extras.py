@@ -34,6 +34,12 @@ def config_for(server_id: Optional[str], library_id: Optional[str], is_tv: bool)
         "backdrop": bool(g.get("autoSendBackdrop")),
         "thumb": bool(g.get("autoSendThumbArt")),
         "thumb_preset_id": g.get("autoThumbPresetId") or None,
+        # v1.9.92: title cards for a new Simposter design show, and backdrop /
+        # thumb art for MediUX titles (MediUX first doesn't send those).
+        "cards": bool(g.get("autoSendTitleCards")),
+        "card_preset_id": g.get("cardFallbackPresetId") or None,
+        "mediux_backdrop": bool(g.get("mediuxSendBackdrop")),
+        "mediux_thumb": bool(g.get("mediuxSendThumbArt")),
         "servers": sorted({str(m.get("serverId")) for m in g.get("members") or [] if m.get("serverId")}),
     }
 
@@ -68,20 +74,32 @@ def poster_on(server_id: Optional[str], library_id: Optional[str], is_tv: bool) 
 def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
                template_id: Optional[str], preset_id: Optional[str], source: str = "auto",
                servers: Optional[List[str]] = None) -> Dict[str, Any]:
-    """Send the group's backdrop / thumb art for one new title. Never raises."""
+    """Send the group's backdrop / thumb art (and a new show's title cards)
+    for one new title. Never raises."""
     try:
         cfg = config_for(server_id, library_id, is_tv)
-        if not (cfg["backdrop"] or cfg["thumb"]):
+        want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"])
+        if not (cfg["backdrop"] or cfg["thumb"] or cfg["mediux_backdrop"] or cfg["mediux_thumb"] or want_cards):
             return {}
         sid = server_id or "plex-1"
-        if already_sent(sid, rating_key):
-            logger.debug("[AUTO_EXTRAS] %s: backdrop/thumb art already sent once; not again", rating_key)
-            return {"skipped": "already_sent"}
         from . import poster_mode
         mode, _ = poster_mode.effective_for_item(server_id or "plex-1", str(rating_key), library_id, is_tv)
-        if mode in SKIP_MODES:
-            logger.info("[AUTO_EXTRAS] %s: poster plan is %s, no backdrop or thumb art sent", rating_key, mode)
-            return {"skipped": mode}
+        result: Dict[str, Any] = {}
+        if want_cards and mode == "full":
+            result["title_cards"] = _send_cards(sid, str(rating_key), library_id, cfg["card_preset_id"], source)
+        if mode in ("mediux", "mediux_overlay"):
+            backdrop, thumb = cfg["mediux_backdrop"], cfg["mediux_thumb"]
+        elif mode in SKIP_MODES:
+            backdrop = thumb = False
+        else:
+            backdrop, thumb = cfg["backdrop"], cfg["thumb"]
+        if not (backdrop or thumb):
+            if cfg["backdrop"] or cfg["thumb"]:
+                logger.debug("[AUTO_EXTRAS] %s: poster plan is %s, no backdrop or thumb art sent", rating_key, mode)
+            return dict(result, skipped=mode)
+        if already_sent(sid, rating_key):
+            logger.debug("[AUTO_EXTRAS] %s: backdrop/thumb art already sent once; not again", rating_key)
+            return dict(result, skipped="already_sent")
         base_options: Dict[str, Any] = {}
         if template_id and preset_id:
             from . import database as db
@@ -89,7 +107,7 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
             base_options = dict((p or {}).get("options") or {})
         targets = list(servers or cfg["servers"] or [server_id or "plex-1"])
         req = SimpleNamespace(
-            send_backdrops=cfg["backdrop"], send_thumb_art=cfg["thumb"], thumb_preset_id=cfg["thumb_preset_id"],
+            send_backdrops=backdrop, send_thumb_art=thumb, thumb_preset_id=cfg["thumb_preset_id"],
             template_id=template_id or "uniformlogo", send_to_plex="plex-1" in targets,
             targets=[t for t in targets if t != "plex-1"], library_id=library_id,
         )
@@ -98,7 +116,31 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         if any((out.get(k) or {}).get("sent") for k in ("backdrop", "thumb_art")):
             mark_sent(sid, rating_key)
         logger.info("[AUTO_EXTRAS] %s (%s): %s", rating_key, source, out)
-        return out
+        return dict(out, **result)
     except Exception as e:
         logger.warning("[AUTO_EXTRAS] %s: backdrop/thumb art failed: %s", rating_key, e)
         return {"error": str(e)}
+
+
+def _send_cards(server_id: str, rating_key: str, library_id: Optional[str], preset_id: str,
+                source: str) -> Dict[str, Any]:
+    """Title cards for every episode of a new Simposter design show (v1.9.92),
+    once per show (title_cards.title_card_shows). Followed shows are left to
+    their set."""
+    from . import poster_mode, title_cards as tc, set_fallbacks
+    if poster_mode.gate(server_id, rating_key, library_id, True) != "full":
+        return {"skipped": "not Simposter design"}
+    if not set_fallbacks.card_preset(server_id, library_id):
+        return {"skipped": "no title card preset"}
+    ids = tc.tmdb_ids_for_show(rating_key=rating_key, server_id=server_id)
+    if not ids:
+        return {"skipped": "show not in the cache"}
+    tmdb_id = sorted(ids)[0]
+    from . import mediux_follow as mf
+    gid, _copies = mf._copies(server_id, str(library_id or ""), "tv", tmdb_id, None)
+    if any(int(r["tmdb_id"]) == tmdb_id and r["group_id"] == gid for r in tc.card_shows({tmdb_id})):
+        return {"skipped": "cards made before"}
+    res = tc.render_cards(server_id, str(library_id or ""), tmdb_id, None, preset_id, source=source)
+    logger.info("[AUTO_EXTRAS] %s: %d of %d title cards made with %s", rating_key, res.get("sent", 0),
+                res.get("total", 0), preset_id)
+    return {"sent": res.get("sent", 0), "errors": (res.get("errors") or [])[:3]}
