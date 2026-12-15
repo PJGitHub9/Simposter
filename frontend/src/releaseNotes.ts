@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.109',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['The library editor is split into numbered sections with a side menu.', 'Every Settings page has a short header with links to its sections.'] },
+    ],
+  },
+  {
     version: 'v1.9.108',
     date: '2026-12-15',
     sections: [

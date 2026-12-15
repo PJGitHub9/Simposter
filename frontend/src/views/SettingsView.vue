@@ -1562,6 +1562,59 @@ watch([
   flush: 'post'
 })
 
+// v1.9.109: the page header (title, one line, links to each section).
+const PAGE_INFO: Record<string, { title: string; what: string }> = {
+  general: { title: 'General', what: 'How Simposter looks, and the keys it uses for artwork and metadata.' },
+  ratings: { title: 'Sources', what: 'Where artwork, metadata, ratings and lists come from.' },
+  'media-servers': { title: 'Media Servers', what: 'Where Simposter reads libraries and sends posters. Any mix can be on at once.' },
+  libraries: { title: 'Libraries', what: 'Group your server libraries and choose how their artwork is made. Edit opens a library\'s settings.' },
+  output: { title: 'Output', what: 'Image quality, and how saved files are named.' },
+  automation: { title: 'Automation', what: 'What Simposter does on its own when Radarr, Sonarr or a scan finds a title.' },
+  notifications: { title: 'Notifications', what: 'Where Simposter tells you about its work.' },
+  performance: { title: 'Performance', what: 'Rendering speed, rate limits and caches.' },
+  advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
+  cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
+}
+const pageInfo = computed(() => PAGE_INFO[activeTab.value] || { title: 'Settings', what: '' })
+const tabWrapRef = ref<HTMLElement | null>(null)
+const JUMP_SEL = '.section > h3, .section-header-inline > h3, .ms-block-title'
+const jumpLinks = ref<string[]>([])
+// Top-level section headings only (not a server's own box on Media Servers).
+function jumpEls(): HTMLElement[] {
+  const box = tabWrapRef.value
+  if (!box) return []
+  return [...box.querySelectorAll<HTMLElement>(JUMP_SEL)].filter(el => el.classList.contains('ms-block-title') || !el.closest('.ms-block'))
+}
+function headingText(el: Element): string {
+  const first = el.firstChild
+  return ((first && first.nodeType === Node.TEXT_NODE ? first.textContent : el.textContent) || '').trim()
+}
+function collectJumps() {
+  const box = tabWrapRef.value
+  if (!box) { jumpLinks.value = []; return }
+  const next = jumpEls().map(headingText).filter(Boolean)
+  if (next.join('\n') !== jumpLinks.value.join('\n')) jumpLinks.value = next
+}
+function jumpTo(i: number) {
+  const el = jumpEls()[i]
+  const target = (el?.closest('.section, .ms-block') as HTMLElement | null) || el
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+let jumpObserver: MutationObserver | null = null
+let jumpTimer: ReturnType<typeof setTimeout> | null = null
+onMounted(() => {
+  collectJumps()
+  if (tabWrapRef.value) {
+    jumpObserver = new MutationObserver(() => {
+      if (jumpTimer) clearTimeout(jumpTimer)
+      jumpTimer = setTimeout(collectJumps, 150)
+    })
+    jumpObserver.observe(tabWrapRef.value, { childList: true, subtree: true })
+  }
+})
+onBeforeUnmount(() => { jumpObserver?.disconnect(); if (jumpTimer) clearTimeout(jumpTimer) })
+watch(activeTab, () => nextTick(collectJumps))
+
 // Watch for tab changes and update URL
 watch(activeTab, (newTab) => {
   router.replace({ query: { ...route.query, tab: newTab } })
@@ -1714,7 +1767,16 @@ onMounted(() => {
     </nav>
 
     <!-- Tab Content -->
-    <div class="tab-content-wrapper">
+    <div ref="tabWrapRef" class="tab-content-wrapper">
+      <!-- v1.9.109: one page header for every Settings page: its name, what it
+           is for, and links to its sections. -->
+      <header class="page-head">
+        <h2 class="page-head-title">{{ pageInfo.title }}</h2>
+        <p class="page-head-what">{{ pageInfo.what }}</p>
+        <nav v-if="jumpLinks.length > 1" class="page-jump" aria-label="On this page">
+          <button v-for="(l, i) in jumpLinks" :key="i" type="button" class="page-jump-link" @click="jumpTo(i)">{{ l }}</button>
+        </nav>
+      </header>
       <GeneralTab
         :changed="sectionsWithChanges"
         :apiOrder="apiOrder"
@@ -2343,6 +2405,32 @@ onMounted(() => {
 }
 .tab-content-wrapper :deep(.tab-content),
 .tab-content-wrapper :deep(.media-servers-tab) { padding-top: 16px; }
+
+/* v1.9.109: the page header, and section cards with a clear head. */
+.page-head { padding: 20px 20px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.page-head-title { margin: 0; font-size: var(--fs-page, 24px); font-weight: 700; color: var(--text-primary); }
+.page-head-what { margin: 0; font-size: var(--fs-body); color: var(--text-secondary); max-width: 80ch; }
+.page-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.page-jump-link { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
+.page-jump-link:hover { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
+.tab-content-wrapper :deep(.tab-content > h2),
+.tab-content-wrapper :deep(.media-servers-tab > h2),
+.tab-content-wrapper :deep(.tab-content > h2 + .section-description),
+.tab-content-wrapper :deep(.media-servers-tab > h2 + .hint) { display: none; }
+.tab-content-wrapper :deep(.section) { margin-bottom: 20px; scroll-margin-top: 16px; }
+.tab-content-wrapper :deep(.ms-block) { scroll-margin-top: 16px; }
+.tab-content-wrapper :deep(.section > h3) { font-size: var(--fs-lead); font-weight: 700; }
+.tab-content-wrapper :deep(.section > h3 + .section-description),
+.tab-content-wrapper :deep(.section > h3:not(:has(+ .section-description))) {
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tab-content-wrapper :deep(.section > h3 + .section-description) { margin-top: 0; max-width: none; }
+.tab-content-wrapper :deep(.section > h3:not(:has(+ .section-description))) { margin-bottom: 14px; }
+@media (max-width: 600px) {
+  .page-head { padding: 14px 12px 12px; }
+}
 </style>
 
 <style scoped>

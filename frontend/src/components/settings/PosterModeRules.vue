@@ -156,14 +156,15 @@ function inactiveNote(rule: PosterModeRule): string {
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
     <span class="rules-title">Poster plan rules</span>
-    <span class="rules-help">
+<details class="rules-help">
+      <summary>How rules work</summary>
       A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
       "Keep server poster" wins over the others and "Simposter design" loses to them; a plan set by hand in the editor or Batch Edit wins over every rule.
       "Simposter design" with a preset draws those titles with it, in webhooks and scans.
       The library design preset is the Preset in the Library default's Poster box (or its Design preset box when the poster isn't Simposter design).
       A MediUX rule's "Until then" says what those titles get while none of your ranked creators has the piece ("the library's choice" is the library's own Until then when its poster is MediUX; otherwise the library design preset only while "Also auto-send when a library scan finds a new title" is on, else the server's poster).
       "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this library's design preset, else the preset last used on it.
-    </span>
+    </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <select
         :value="sourceOf(rule)"
@@ -306,14 +307,20 @@ function inactiveNote(rule: PosterModeRule): string {
 .rules-help {
   font-size: var(--fs-caption);
   color: var(--text-muted);
-  line-height: 1.3;
+  line-height: 1.45;
 }
+.rules-help > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-small); width: fit-content; }
+.rules-help[open] > summary { margin-bottom: 6px; }
 
 .rule-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .rule-input,
@@ -446,4 +453,5 @@ function inactiveNote(rule: PosterModeRule): string {
 :root[data-theme='light'] .rule-pieces-n { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .rule-pieces { border-color: rgba(0, 0, 0, 0.08); background: rgba(0, 0, 0, 0.02); }
 :root[data-theme='light'] .rule-add { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-row { border-color: rgba(0, 0, 0, 0.1); background: rgba(0, 0, 0, 0.015); }
 </style>

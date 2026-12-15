@@ -10,7 +10,7 @@
   </div>
   <Teleport to="body" :disabled="!expanded">
   <div :class="expanded ? 'lib-pop-overlay' : 'lib-pop-off'" @mousedown.self="expanded = false">
-  <div class="group-card" :class="{ 'lib-pop': expanded }" :role="expanded ? 'dialog' : undefined"
+  <div ref="popRef" class="group-card" :class="{ 'lib-pop': expanded }" @scroll.passive="onPopScroll" :role="expanded ? 'dialog' : undefined"
        :aria-modal="expanded ? 'true' : undefined" :aria-label="expanded ? `Edit ${group.name || 'library group'}` : undefined">
     <!-- The group's own name -- a plain heading with a pencil button to edit it,
          not an always-editable textbox (matches this app's already-established
@@ -63,196 +63,240 @@
     </div>
 
     <template v-if="expanded">
+    <p class="lp-sub">
+      <span>{{ isTv ? 'TV library' : 'Movie library' }}</span>
+      <span v-for="m in summaryMembers" :key="`${m.serverId}:${m.libraryId}`">{{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}</span>
+      <span v-if="ruleCount" class="lp-sub-rules">{{ ruleCount }} rule{{ ruleCount === 1 ? '' : 's' }}</span>
+    </p>
+    <div class="lp-body">
+      <nav class="lp-nav" aria-label="Sections">
+        <button v-for="(s, i) in navSections" :key="s.id" type="button" class="lp-nav-item" :class="{ on: activeSec === s.id }" :aria-current="activeSec === s.id ? 'true' : undefined" @click="goSec(s.id)">
+          <span class="lp-nav-n">{{ i + 1 }}</span>{{ s.label }}<span v-if="s.id === 'lp-rules' && ruleCount" class="lp-nav-count">{{ ruleCount }}</span>
+        </button>
+        <p class="lp-nav-note">Everything here saves with Save Changes below.</p>
+      </nav>
+      <div class="lp-content">
+        <section id="lp-linked" :ref="el => setSec('lp-linked', el)" class="lp-sec">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Linked libraries</h3>
+              <p>The same library on each of your servers. Picking one adds it; Save Changes keeps it.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="linked-card">
+            <div v-for="row in serverRows" :key="row.type" class="server-row">
+              <span class="server-type-badge" :class="row.type">{{ row.label }}</span>
+              <div class="server-row-body">
+                <div v-if="row.members.length" class="linked-member-list">
+                  <span
+                    v-for="m in row.members"
+                    :key="`${m.serverId}:${m.libraryId}`"
+                    class="linked-member-chip"
+                    :class="{ 'chip-broken': !memberAvailable(m) }"
+                    :title="!memberAvailable(m) ? `This server (${m.serverId}) isn't configured or is disabled -- unlink it, or re-enable the server in Media Servers.` : undefined"
+                  >
+                    {{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}
+                    <span v-if="!memberAvailable(m)" class="chip-warning">⚠ not configured</span>
+                    <button type="button" class="chip-remove" title="Unlink" @click="unlinkMember(m)">✕</button>
+                  </span>
+                </div>
+                <span v-else class="server-row-empty">Not linked</span>
+              </div>
+            </div>
 
-    <!-- One row per server type (Plex, Jellyfin, Emby), all identical: a chip
-         per linked library ("Server name: Library") with an ✕ to unlink, or
-         "Not linked". One shared picker below adds a library from any server. -->
-    <div class="linked-card">
-      <div v-for="row in serverRows" :key="row.type" class="server-row">
-        <span class="server-type-badge" :class="row.type">{{ row.label }}</span>
-        <div class="server-row-body">
-          <div v-if="row.members.length" class="linked-member-list">
-            <span
-              v-for="m in row.members"
-              :key="`${m.serverId}:${m.libraryId}`"
-              class="linked-member-chip"
-              :class="{ 'chip-broken': !memberAvailable(m) }"
-              :title="!memberAvailable(m) ? `This server (${m.serverId}) isn't configured or is disabled -- unlink it, or re-enable the server in Media Servers.` : undefined"
-            >
-              {{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}
-              <span v-if="!memberAvailable(m)" class="chip-warning">⚠ not configured</span>
-              <button type="button" class="chip-remove" title="Unlink" @click="unlinkMember(m)">✕</button>
-            </span>
+            <div class="add-linked-row">
+              <select v-model="pickedKey" class="linked-add-select" @change="addPicked">
+                <option value="">+ Link a library...</option>
+                <optgroup v-for="srv in pickerGroups" :key="srv.serverId" :label="srv.label">
+                  <option v-for="o in srv.options" :key="`${o.serverId}:${o.libraryId}`" :value="`${o.serverId}:${o.libraryId}`">
+                    {{ o.libraryName }}
+                  </option>
+                </optgroup>
+              </select>
+            </div>
+            <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
+            <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
+              No media servers set up yet, or none reachable. Add one in Settings, Media Servers.
+            </p>
           </div>
-          <span v-else class="server-row-empty">Not linked</span>
-        </div>
-      </div>
-
-      <div class="add-linked-row">
-        <select v-model="pickedKey" class="linked-add-select" @change="addPicked">
-          <option value="">+ Link a library...</option>
-          <optgroup v-for="srv in pickerGroups" :key="srv.serverId" :label="srv.label">
-            <option v-for="o in srv.options" :key="`${o.serverId}:${o.libraryId}`" :value="`${o.serverId}:${o.libraryId}`">
-              {{ o.libraryName }}
-            </option>
-          </optgroup>
-        </select>
-      </div>
-      <p class="link-hint">Picking a library adds it to this group. Click Save Changes to keep it.</p>
-      <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
-      <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
-        No media servers configured yet, or none reachable — add one in Settings → Media Servers.
-      </p>
-    </div>
-
-    <!-- Merge-items toggle -- only meaningful once this group actually links
-         more than one server, since with a single member there's nothing to
-         ever collapse. True (default) is the original, always-existing
-         behavior (_dedupe_by_tmdb_id() -- one card per matched tmdb_id,
-         governed by the preferred-server picker on the Movies/TV grid
-         toolbar itself, Quirk #85). False shows every linked server's own
-         copy of a title as its own separate card. -->
-    <div v-if="hasMultipleMembers" class="merge-toggle-section">
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="mergeEnabled" @change="onMergeToggle" />
-        <span>Merge items found on more than one linked server into a single poster</span>
-        <span v-if="mergeUnsaved" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
-      </label>
-      <span class="help-text">
-        On (default): the same movie/show on Plex and Jellyfin shows as one card, using whichever server the grid's "Show posters from" preference picks.
-        Off: each linked server's own copy shows as its own separate card.
-        Takes effect on the Movies/TV grid after you click Save Changes.
-      </span>
-    </div>
-
-    <!-- Auto-generate settings -- when a Plex member exists, this reads/writes
-         that Plex library's own mapping entry (still the source of truth
-         auto_generate.py/webhooks.py/scheduler.py actually consume); when
-         there's no Plex member, it reads/writes the LibraryGroup's own
-         fields directly (the only storage a Plex-less group has). -->
-    <!-- Library default: the artwork plan (v1.9.93, ArtPlanEditor / backend/art_plan.py). -->
-    <div v-if="hasAnyMember && group.artPlan" class="auto-gen-section library-default">
-      <div class="ld-head">
-        <span class="label-text">Library default</span>
-        <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
-          {{ showMap ? 'Hide the map' : 'Show the map' }}
-        </button>
-      </div>
-      <span class="help-text">What each title in this library gets. Rules below and choices made by hand win over it. A new poster choice applies to every title when you save. The map shows what every kind of title ends up with, rules included.</span>
-      <LibraryMap
-        v-if="showMap"
-        :group="group"
-        :plan="group.artPlan"
-        :rules="group.posterModeRules || []"
-        :is-tv="isTv"
-        :poster-presets="allPresets"
-        :thumb-presets="thumbPresets"
-        :card-presets="cardPresets"
-        :counts="ruleMatchCounts[group.id] || []"
-      />
-      <ArtPlanEditor
-        :model-value="group.artPlan"
-        :is-tv="isTv"
-        :poster-presets="allPresets"
-        :thumb-presets="thumbPresets"
-        :card-presets="cardPresets"
-        @update:model-value="onArtPlan"
-      />
-    </div>
-
-    <!-- If a poster, logo or backdrop changes on the server (v1.9.83, poster_drift.action_for). -->
-    <div v-if="hasAnyMember" class="auto-send-section">
-      <label class="auto-send-thumb on-change-field">
-        <span class="label-text">If a poster changes on the server</span>
-        <select :value="group.onServerChange || ''" @change="setGroupField('onServerChange', ($event.target as HTMLSelectElement).value || null)">
-          <option value="">Use the History setting</option>
-          <option value="list">Leave it, list it in History</option>
-          <option value="notify">Leave it and tell me</option>
-          <option value="resend">Put Simposter's poster back</option>
-          <option value="off">Don't check</option>
-        </select>
-      </label>
-      <span class="help-text">When a scan finds a poster, logo or backdrop changed by someone else (Kometa, a manual edit, another tool). A title's own choice in its Poster plan wins.</span>
-    </div>
-
-    <!-- The Radarr (movies) / Sonarr (TV) whose tags this group's rules can read. -->
-    <div v-if="hasAnyMember && (arrChoices.length || group.arrInstanceId)" class="arr-link">
-      <label>
-        <span class="label-text">{{ arrLabel }} for this group</span>
-        <select :value="group.arrInstanceId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
-          <option value="">None</option>
-          <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ inst.name || inst.url }}{{ inst.enabled === false ? ' (disabled)' : '' }}</option>
-        </select>
-        <span class="help-text">Lets a poster mode rule use a {{ arrLabel }} tag (for example one Aura adds). Simposter only reads tags.</span>
-      </label>
-    </div>
-
-    <!-- Poster mode rules: a Plex label or a Radarr/Sonarr tag gives a title
-         Overlay only / Leave alone. Shown when the group has a source for one. -->
-    <PosterModeRules
-      :group-id="group.id"
-      :rules="group.posterModeRules || []"
-      :available-labels="availableLabels"
-      :has-plex="!!plexMember"
-      :arr-label="arrLabel"
-      :arr-instance-id="arrLinkedId"
-      :can-rule="!!(plexMember || group.arrInstanceId)"
-      :presets="allPresets"
-      :is-tv="isTv"
-      :thumb-presets="thumbPresets"
-      :card-presets="cardPresets"
-      :design-preset-name="designPresetName"
-      @update:rules="onRulesChange"
-    />
-
-    <!-- Plex labels removed when a poster is sent to this group's Plex library
-         (moved here from the Libraries page). "Overlay" is always removed while
-         Kometa compatibility is on. -->
-    <div v-if="plexMember" class="labels-section">
-      <div class="labels-head">
-        <span class="label-text">Labels to remove when sending to Plex</span>
-        <button type="button" class="link-btn" :disabled="labelsLoading" @click="emit('refresh-labels')">
-          {{ labelsLoading ? 'Loading…' : 'Refresh labels' }}
-        </button>
-      </div>
-      <div v-if="labelChoices.length" class="labels-grid">
-        <label
-          v-for="label in labelChoices"
-          :key="label"
-          class="label-checkbox"
-          :class="{ locked: isKometaLocked(label) }"
-          :title="isKometaLocked(label) ? 'Always removed while Kometa compatibility is on (Settings → Libraries)' : undefined"
-        >
-          <input
-            type="checkbox"
-            :checked="isKometaLocked(label) || removeLabels.includes(label)"
-            :disabled="isKometaLocked(label)"
-            @change="emit('toggle-label', label)"
+          <div v-if="hasMultipleMembers" class="lp-divider"></div>
+          <div v-if="hasMultipleMembers" class="merge-toggle-section lp-merge">
+            <label class="checkbox-label">
+              <input type="checkbox" :checked="mergeEnabled" @change="onMergeToggle" />
+              <span>Show a title found on more than one server as one card</span>
+              <span v-if="mergeUnsaved" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+            </label>
+            <span class="help-text">On by default. Off shows each server's copy as its own card in the Movies and TV grids.</span>
+          </div>
+          </div>
+        </section>
+<template v-if="hasAnyMember">
+        <section id="lp-art" :ref="el => setSec('lp-art', el)" class="lp-sec">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Artwork</h3>
+              <p>What each title gets. Rules and choices made by hand win over this.</p>
+            </div>
+            <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
+              {{ showMap ? 'Hide the map' : 'Show the map' }}
+            </button>
+          </header>
+          <div class="lp-panel">
+          <div v-if="group.artPlan" class="auto-gen-section library-default">
+            <LibraryMap
+              v-if="showMap"
+              :group="group"
+              :plan="group.artPlan"
+              :rules="group.posterModeRules || []"
+              :is-tv="isTv"
+              :poster-presets="allPresets"
+              :thumb-presets="thumbPresets"
+              :card-presets="cardPresets"
+              :counts="ruleMatchCounts[group.id] || []"
+            />
+            <ArtPlanEditor
+              :model-value="group.artPlan"
+              :is-tv="isTv"
+              :poster-presets="allPresets"
+              :thumb-presets="thumbPresets"
+              :card-presets="cardPresets"
+              @update:model-value="onArtPlan"
+            />
+          </div>
+          </div>
+        </section>
+        <section id="lp-rules" :ref="el => setSec('lp-rules', el)" class="lp-sec">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Rules</h3>
+              <p>A Plex label or a {{ arrLabel }} tag gives a title a different plan.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div v-if="arrChoices.length || group.arrInstanceId" class="arr-link">
+            <label>
+              <span class="label-text">{{ arrLabel }} for this group</span>
+              <select :value="group.arrInstanceId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
+                <option value="">None</option>
+                <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ inst.name || inst.url }}{{ inst.enabled === false ? ' (disabled)' : '' }}</option>
+              </select>
+              <span class="help-text">Lets a rule use a {{ arrLabel }} tag. Simposter only reads tags.</span>
+            </label>
+          </div>
+          <PosterModeRules
+            :group-id="group.id"
+            :rules="group.posterModeRules || []"
+            :available-labels="availableLabels"
+            :has-plex="!!plexMember"
+            :arr-label="arrLabel"
+            :arr-instance-id="arrLinkedId"
+            :can-rule="!!(plexMember || group.arrInstanceId)"
+            :presets="allPresets"
+            :is-tv="isTv"
+            :thumb-presets="thumbPresets"
+            :card-presets="cardPresets"
+            :design-preset-name="designPresetName"
+            @update:rules="onRulesChange"
           />
-          <span>{{ label }}</span>
-        </label>
+          <p v-if="!(plexMember || group.arrInstanceId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or pick a {{ arrLabel }} above, to add rules.</p>
+          </div>
+        </section>
+        <section id="lp-server" :ref="el => setSec('lp-server', el)" class="lp-sec">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Server changes</h3>
+              <p>What happens when a poster changes on the server, and labels removed on send.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="auto-send-section">
+            <label class="auto-send-thumb on-change-field">
+              <span class="label-text">If a poster changes on the server</span>
+              <select :value="group.onServerChange || ''" @change="setGroupField('onServerChange', ($event.target as HTMLSelectElement).value || null)">
+                <option value="">Use the History setting</option>
+                <option value="list">Leave it, list it in History</option>
+                <option value="notify">Leave it and tell me</option>
+                <option value="resend">Put Simposter's poster back</option>
+                <option value="off">Don't check</option>
+              </select>
+            </label>
+            <span class="help-text">When a scan finds art changed by someone else, like Kometa or a manual edit. A title's own Poster plan wins.</span>
+          </div>
+          <div v-if="plexMember" class="labels-section">
+            <div class="labels-head">
+              <span class="label-text">Labels to remove when sending to Plex</span>
+              <button type="button" class="link-btn" :disabled="labelsLoading" @click="emit('refresh-labels')">
+                {{ labelsLoading ? 'Loading…' : 'Refresh labels' }}
+              </button>
+            </div>
+            <div v-if="labelChoices.length" class="labels-grid">
+              <label
+                v-for="label in labelChoices"
+                :key="label"
+                class="label-checkbox"
+                :class="{ locked: isKometaLocked(label) }"
+                :title="isKometaLocked(label) ? 'Always removed while Kometa compatibility is on (Settings → Libraries)' : undefined"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isKometaLocked(label) || removeLabels.includes(label)"
+                  :disabled="isKometaLocked(label)"
+                  @change="emit('toggle-label', label)"
+                />
+                <span>{{ label }}</span>
+              </label>
+            </div>
+            <p v-else class="help-text">No labels found in this Plex library yet. Scan it, then click Refresh labels.</p>
+          </div>
+          <div v-if="status && hasAnyMember && groupSaved" class="group-status">
+            <div class="group-status-row">
+              <span class="group-status-name">Media Mirror</span>
+              <span class="group-status-text">{{ mirrorSummary }}</span>
+              <router-link :to="pageLink('media-mirror')" class="group-status-link">Open</router-link>
+            </div>
+            <div class="group-status-row">
+              <span class="group-status-name">Overlay Refresh</span>
+              <span class="group-status-text">{{ refreshSummary }}</span>
+              <router-link :to="pageLink('overlay-refresh')" class="group-status-link">Open</router-link>
+            </div>
+          </div>
+          </div>
+        </section>
+</template>
+        <section id="lp-manage" :ref="el => setSec('lp-manage', el)" class="lp-sec lp-danger">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Scan and remove</h3>
+              <p>Scan this library now, or remove the group from Simposter.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="library-actions">
+            <!-- One Scan button for every group, disabled while ANY scan is running
+                 (one scan at a time, server-wide). A group with a main-Plex library
+                 scans through the parent (Plex scan + its linked libraries); any
+                 other group scans each of its libraries directly. -->
+            <button
+              v-if="hasAnyMember"
+              @click="plexMember ? emit('scan-plex') : scanNonPlex()"
+              :disabled="scanCooldown || anyScanRunning"
+              class="scan-btn"
+              :title="anyScanRunning && !thisGroupScanning ? 'Another scan is running' : `Scan ${group.name || 'this group'}`"
+            >
+              {{ thisGroupScanning ? 'Scanning...' : 'Scan' }}
+            </button>
+            <button @click="removeGroup" class="remove-btn">Remove group</button>
+          </div>
+          <p v-if="scanError" class="scan-error">{{ scanError }}</p>
+          </div>
+        </section>
       </div>
-      <p v-else class="help-text">No labels found in this Plex library yet. Scan it, then click Refresh labels.</p>
     </div>
-
-    <!-- Settings for this group that live on its own pages (Media Mirror,
-         Overlay Refresh), shown here so they aren't missed. Read-only. -->
-    <div v-if="status && hasAnyMember && groupSaved" class="group-status">
-      <div class="group-status-row">
-        <span class="group-status-name">Media Mirror</span>
-        <span class="group-status-text">{{ mirrorSummary }}</span>
-        <router-link :to="pageLink('media-mirror')" class="group-status-link">Open</router-link>
-      </div>
-      <div class="group-status-row">
-        <span class="group-status-name">Overlay Refresh</span>
-        <span class="group-status-text">{{ refreshSummary }}</span>
-        <router-link :to="pageLink('overlay-refresh')" class="group-status-link">Open</router-link>
-      </div>
-    </div>
-
     </template>
 
+    <template v-else>
     <div class="library-actions">
       <!-- One Scan button for every group, disabled while ANY scan is running
            (one scan at a time, server-wide). A group with a main-Plex library
@@ -270,6 +314,7 @@
       <button v-if="expanded" @click="removeGroup" class="remove-btn">Remove Group</button>
     </div>
     <p v-if="scanError" class="scan-error">{{ scanError }}</p>
+    </template>
     <div v-if="expanded" class="lib-pop-footer">
       <span class="lib-pop-note">{{ canSave ? 'You have unsaved changes on this page.' : 'Everything is saved.' }}</span>
       <button type="button" class="edit-toggle" @click="expanded = false">Done</button>
@@ -739,6 +784,41 @@ function onArtPlan(next: ArtPlan) {
 }
 const isTv = computed(() => props.group.mediaType === 'tv')
 const showMap = ref(false)  // v1.9.106: the library map
+
+// v1.9.109: the pop-out is split into numbered sections with a side menu.
+const popRef = ref<HTMLElement | null>(null)
+const secEls: Record<string, HTMLElement> = {}
+function setSec(id: string, el: unknown) { if (el instanceof HTMLElement) secEls[id] = el; else delete secEls[id] }
+const ruleCount = computed(() => (props.group.posterModeRules || []).length)
+const navSections = computed(() => [
+  { id: 'lp-linked', label: 'Linked libraries' },
+  ...(hasAnyMember.value ? [
+    { id: 'lp-art', label: 'Artwork' },
+    { id: 'lp-rules', label: 'Rules' },
+    { id: 'lp-server', label: 'Server changes' },
+  ] : []),
+  { id: 'lp-manage', label: 'Scan and remove' },
+])
+const activeSec = ref('lp-linked')
+let navLockUntil = 0
+function goSec(id: string) {
+  activeSec.value = id
+  navLockUntil = Date.now() + 1000
+  secEls[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+function onPopScroll() {
+  const box = popRef.value
+  if (!box || !expanded.value || Date.now() < navLockUntil) return
+  const top = box.getBoundingClientRect().top + 120
+  let cur = navSections.value[0]?.id || 'lp-linked'
+  for (const s of navSections.value) {
+    const el = secEls[s.id]
+    if (el && el.getBoundingClientRect().top <= top) cur = s.id
+  }
+  if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) cur = navSections.value[navSections.value.length - 1]?.id || cur
+  activeSec.value = cur
+}
+watch(expanded, open => { if (open) activeSec.value = 'lp-linked' })
 // v1.9.107: the Library default's design preset (the Poster box's Preset), by name.
 const designPresetName = computed(() => {
   const po = props.group.artPlan?.poster
@@ -1271,4 +1351,43 @@ function removeGroup() {
 .ld-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .map-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
 .map-toggle:hover, .map-toggle.on { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
+
+/* v1.9.109: the pop-out's numbered sections (same pieces as the Settings pages). */
+.lp-sub { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -6px 0 14px; font-size: var(--fs-small); color: var(--text-secondary); }
+.lp-sub-rules { color: var(--accent); }
+.lp-body { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; align-items: start; }
+.lp-nav { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 2px; }
+.lp-nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.lp-nav-item:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.04); }
+.lp-nav-item.on { color: var(--text-primary); font-weight: 600; background: rgba(61, 214, 183, 0.12); box-shadow: inset 0 0 0 1px rgba(61, 214, 183, 0.35); }
+.lp-nav-n { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 6px; background: rgba(148, 163, 184, 0.15); font-size: var(--fs-caption); font-weight: 700; }
+.lp-nav-item.on .lp-nav-n { background: var(--accent); color: #0b0f17; }
+.lp-nav-count { margin-left: auto; padding: 0 7px; border-radius: 9px; background: rgba(61, 214, 183, 0.15); color: var(--accent); font-size: var(--fs-caption); }
+.lp-nav-note { margin: 12px 0 0; padding: 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); font-size: var(--fs-caption); line-height: 1.45; color: var(--text-muted); }
+.lp-content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.lp-sec { scroll-margin-top: 76px; display: flex; flex-direction: column; gap: 10px; }
+.lp-sec-head { display: flex; align-items: flex-end; gap: 12px; }
+.lp-sec-titles { flex: 1; min-width: 0; }
+.lp-sec-head h3 { margin: 0; font-size: var(--fs-lead); font-weight: 700; color: var(--text-primary); }
+.lp-sec-head p { margin: 2px 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.lp-panel { padding: 14px 16px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; background: rgba(255, 255, 255, 0.025); display: flex; flex-direction: column; gap: 14px; }
+.lp-panel > * { margin-top: 0 !important; }
+.lp-panel > .auto-send-section, .lp-panel > .arr-link, .lp-panel > .merge-toggle-section, .lp-panel > .auto-gen-section, .lp-panel > .library-actions, .lp-panel > .labels-section { padding-top: 0; border-top: 0; }
+.lp-panel > * + .labels-section, .lp-panel > * + .group-status { padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.lp-panel > .group-status { margin: 0; }
+.lp-panel > .linked-card { border: 0; background: none; }
+.lp-divider { height: 1px; background: rgba(255, 255, 255, 0.06); }
+.lp-panel :deep(.mode-rules) { margin-top: 0; padding-top: 0; border-top: 0; }
+.lp-panel :deep(.rules-title) { display: none; }
+.lp-danger .lp-panel { border-color: rgba(255, 107, 107, 0.3); background: rgba(255, 107, 107, 0.05); }
+.lp-danger .library-actions { flex-wrap: wrap; }
+.lp-danger .remove-btn { margin-left: auto; }
+@media (max-width: 800px) {
+  .lp-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lp-nav { position: static; flex-direction: row; overflow-x: auto; gap: 4px; }
+  .lp-nav-item { white-space: nowrap; }
+  .lp-nav-note { display: none; }
+}
+:root[data-theme='light'] .lp-panel { background: rgba(0, 0, 0, 0.02); border-color: rgba(0, 0, 0, 0.1); }
+:root[data-theme='light'] .lp-nav-item.on .lp-nav-n { color: #fff; }
 </style>

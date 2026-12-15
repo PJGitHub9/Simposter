@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.109 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.109).
+
+### Changed
+- **Library editor in sections.** The library pop-out now has a side menu with five numbered sections: **Linked libraries**, **Artwork**, **Rules**, **Server changes** and **Scan and remove**. Each section has a title, one short line, and its settings in their own box. **Show the map** sits in the Artwork header, each rule is its own box, the long rules help folds under **How rules work**, and **Remove group** sits in a red-tinted box at the end. On phones the menu becomes a row across the top.
+- **Settings pages share one layout.** Every Settings page starts with its name, one line on what it is for, and links that jump to each of its sections. Each section box has a clear heading with a line under it.
+
 ## v1.9.108 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.108).
