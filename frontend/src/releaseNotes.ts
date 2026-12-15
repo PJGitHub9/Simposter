@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.101',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['Batch Edit progress now shows in the Activity tray at the bottom right, with a Stop button, instead of a box at the top.'] },
+    ],
+  },
+  {
     version: 'v1.9.100',
     date: '2026-12-15',
     sections: [

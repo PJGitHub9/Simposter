@@ -1289,7 +1289,9 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     </TopNav>
     <!-- Library scans show in the Activity tray (bottom right), from /api/activity. -->
     <!-- New unified operation status overlay -->
-    <div v-if="operationStatus.visible.value" class="global-operation-overlay glass">
+    <!-- Batch Edit and library scans show in the Activity tray (bottom right, with Stop
+         for a batch, v1.9.101); this box is left for backup / restore. -->
+    <div v-if="operationStatus.visible.value && operationStatus.type.value !== 'batch' && operationStatus.type.value !== 'scan'" class="global-operation-overlay glass">
       <div v-if="operationStatus.state.value === 'running'" class="spinner"></div>
       <div v-else-if="operationStatus.state.value === 'done'" class="checkmark">✓</div>
       <div v-else-if="operationStatus.state.value === 'error'" class="error-icon">✕</div>
@@ -1297,45 +1299,17 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
       <div class="operation-body">
         <p class="title">
-          <span v-if="operationStatus.type.value === 'scan'">
-            {{ operationStatus.state.value === 'running' ? 'Rescanning library...' : 'Completed library scan!' }}
-          </span>
-          <span v-else-if="operationStatus.type.value === 'batch'">
-            {{ operationStatus.state.value === 'running' ? 'Processing batch...' :
-               operationStatus.state.value === 'error' ? 'Batch failed!' :
-               operationStatus.state.value === 'cancelled' ? 'Batch stopped.' : 'Batch complete!' }}
-          </span>
-          <span v-else-if="operationStatus.type.value === 'backup'">
-            {{ operationStatus.state.value === 'running' ? 'Backup / Restore in progress...' :
-               operationStatus.state.value === 'error' ? 'Backup / Restore failed!' : 'Backup / Restore complete!' }}
-          </span>
+          {{ operationStatus.state.value === 'running' ? 'Backup / Restore in progress...' :
+             operationStatus.state.value === 'error' ? 'Backup / Restore failed!' : 'Backup / Restore complete!' }}
         </p>
 
-        <!-- Combined status line for batch/backup operations -->
-        <p v-if="(operationStatus.type.value === 'batch' || operationStatus.type.value === 'backup') && operationStatus.state.value === 'running'" class="batch-status">
+        <p v-if="operationStatus.state.value === 'running'" class="batch-status">
           <span class="batch-count">{{ operationStatus.progress.value.processed + 1 }}/{{ operationStatus.progress.value.total }}</span>
           <span v-if="operationStatus.currentStep.value" class="batch-step">{{ operationStatus.currentStep.value }}</span>
           <span v-if="operationStatus.currentMovie.value" class="batch-movie">{{ operationStatus.currentMovie.value }}</span>
         </p>
-
-        <button
-          v-if="operationStatus.type.value === 'batch' && operationStatus.state.value === 'running'"
-          class="stop-batch-btn"
-          :disabled="batchStopping"
-          @click="stopBatch"
-        >
-          {{ batchStopping ? 'Stopping...' : 'Stop' }}
-        </button>
-
-        <!-- For scan, show simpler format -->
-        <template v-else>
-          <p v-if="operationStatus.currentMovie.value" class="current">
-            {{ operationStatus.currentMovie.value }}
-          </p>
-          <p v-if="operationStatus.currentStep.value" class="step">
-            {{ operationStatus.currentStep.value }}
-          </p>
-        </template>
+        <p v-if="operationStatus.currentMovie.value" class="current">{{ operationStatus.currentMovie.value }}</p>
+        <p v-if="operationStatus.currentStep.value" class="step">{{ operationStatus.currentStep.value }}</p>
 
         <div v-if="operationStatus.progress.value.total" class="progress-row">
           <div class="progress-bar">

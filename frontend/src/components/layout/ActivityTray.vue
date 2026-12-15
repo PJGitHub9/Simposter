@@ -3,14 +3,22 @@
 // works in the background, with each job's progress. See stores/activity.ts.
 import { computed, ref, watch } from 'vue'
 import { useActivity, type ActivityJob } from '@/stores/activity'
-import { useOperationStatus } from '@/stores/operationStatus'
+import { getApiBase } from '@/services/apiBase'
 
 const { jobs, dismiss } = useActivity()
-const op = useOperationStatus()
 const open = ref(false)
 
-// Batch Edit, scans and backups already have the progress box at the top.
-const shown = computed(() => jobs.value.filter(j => !(j.id === 'batch' && op.visible.value)))
+// Batch Edit shows here too (v1.9.101; it had its own box at the top before).
+const shown = computed(() => jobs.value)
+
+// Stop a running Batch Edit (the batch finishes the titles already started).
+const stopping = ref(false)
+async function stopBatch() {
+  if (stopping.value) return
+  stopping.value = true
+  try { await fetch(`${getApiBase()}/api/batch-cancel`, { method: 'POST' }) } catch { /* try again */ }
+  setTimeout(() => { stopping.value = false }, 3000)
+}
 const runningJobs = computed(() => shown.value.filter(j => j.state === 'running'))
 const lead = computed<ActivityJob | null>(() => runningJobs.value[0] || shown.value[0] || null)
 const failed = computed(() => shown.value.some(j => j.state === 'error'))
@@ -66,6 +74,9 @@ watch(() => shown.value.length, n => { if (!n) open.value = false })
                 <span :style="pct(j) != null ? { width: pct(j) + '%' } : undefined"></span>
               </div>
             </div>
+            <button v-if="j.id === 'batch' && j.state === 'running'" type="button" class="act-stop" :disabled="stopping" @click="stopBatch">
+              {{ stopping ? 'Stopping…' : 'Stop' }}
+            </button>
             <button v-if="j.state !== 'running'" type="button" class="act-x" title="Dismiss" @click="dismiss(j.id)">✕</button>
           </li>
         </ul>
@@ -90,6 +101,14 @@ watch(() => shown.value.length, n => { if (!n) open.value = false })
 </template>
 
 <style scoped>
+.act-stop {
+  align-self: center; flex-shrink: 0; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  font-size: var(--fs-meta); font-weight: 600; color: #ff8a8a;
+  background: rgba(255, 90, 90, 0.1); border: 1px solid rgba(255, 90, 90, 0.35);
+}
+.act-stop:hover:not(:disabled) { background: rgba(255, 90, 90, 0.18); }
+.act-stop:disabled { opacity: 0.6; cursor: default; }
+:root[data-theme='light'] .act-stop { color: #b42323; }
 .activity {
   position: fixed;
   right: 18px;

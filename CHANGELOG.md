@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.101 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.101).
+
+### Changed
+- **Batch Edit progress is in the Activity tray.** The box at the top right is gone for Batch Edit (and library scans): the tray at the bottom right shows the batch with its count, the current title and a **Stop** button. Backup / restore keeps the top box.
+
 ## v1.9.100 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.100).
