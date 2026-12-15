@@ -250,6 +250,26 @@ async function testMaintainerr() {
   mtrTesting.value = false
 }
 
+// ---- Seerr (who requested a title, for "Requested by" overlays)
+const srrTesting = ref(false)
+const srrTest = ref<{ ok: boolean; message: string } | null>(null)
+async function testSeerr() {
+  srrTesting.value = true
+  srrTest.value = null
+  try {
+    const res = await fetch(`${getApiBase()}/api/seerr/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: settingsStore.seerr.value.url, apiKey: settingsStore.seerr.value.apiKey }),
+    })
+    const data = await res.json()
+    srrTest.value = { ok: !!data.ok, message: (data.ok ? '✓ ' : 'Error: ') + (data.message || 'No answer') }
+  } catch {
+    srrTest.value = { ok: false, message: 'Error: could not reach the server' }
+  }
+  srrTesting.value = false
+}
+
 function stopPolling(provider: string) {
   if (pollTimers[provider]) window.clearTimeout(pollTimers[provider])
   delete pollTimers[provider]
@@ -798,6 +818,33 @@ const timezones = computed(() => {
           </div>
           <span v-if="mtrTest" :class="['api-test-result', mtrTest.ok ? 'success' : 'error']">{{ mtrTest.message }}</span>
           <span class="help-text">Maintainerr's API doesn't need a key; it's sent as <code>X-Api-Key</code> if you enter one. Remember to turn off Maintainerr's own overlays for these items.</span>
+        </label>
+      </div>
+    </div>
+
+    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
+      <h3>Seerr (requested by)</h3>
+      <p class="section-description">
+        Show who requested a movie or show in Seerr (also Overseerr and Jellyseerr), e.g. a "Requested by Jan" layer.
+        Once saved, overlays can use <code>{requested_by}</code>, <code>{requested_by_all}</code> and
+        <code>{requested_date}</code>, and a "Requested by" Show when rule. Declined requests are ignored.
+      </p>
+      <div class="api-keys-grid">
+        <label>
+          <span class="label-text">Seerr address</span>
+          <input v-model="settingsStore.seerr.value.url" type="text" placeholder="http://192.168.1.10:5055" />
+          <span class="help-text">The address you open Seerr at, including the port. If you change it, enter the API key again.</span>
+        </label>
+        <label>
+          <span class="label-text">API key</span>
+          <div class="input-with-button">
+            <input v-model="settingsStore.seerr.value.apiKey" type="password" placeholder="Seerr API key" />
+            <button class="secondary" type="button" :disabled="!settingsStore.seerr.value.url || !settingsStore.seerr.value.apiKey || srrTesting" @click="testSeerr">
+              {{ srrTesting ? 'Testing...' : 'Test' }}
+            </button>
+          </div>
+          <span v-if="srrTest" :class="['api-test-result', srrTest.ok ? 'success' : 'error']">{{ srrTest.message }}</span>
+          <span class="help-text">In Seerr: Settings → General → API Key.</span>
         </label>
       </div>
     </div>

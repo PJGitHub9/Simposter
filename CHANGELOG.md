@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.104 (2026-12-15)
+
+### New Features
+- **Seerr requesters in overlays** — new `backend/seerr_client.py` reads every request from Seerr (also Overseerr / Jellyseerr) via `GET /api/v1/request?filter=all&sort=added`, paged 100 at a time, with the API key in `X-Api-Key`. `backend/seerr_data.py` keeps a snapshot in the new `seerr_requests` / `seerr_sync` tables, built the same way as the Maintainerr one: used for an hour, refreshed in the background when stale, forced before an Overlay Refresh run, the old rows kept when a fetch fails. Declined requests (status 3) are skipped. Titles match on TMDb ID, then TVDB ID for shows; a season uses its show's requesters.
+- Text values `{requested_by}` (the earliest requester's display name), `{requested_by_all}` (everyone, comma-separated) and `{requested_date}` (date of the first request), and a **Requested by** Show when field (group "Seerr") that matches anyone who requested the title. A missing value hides the layer, as with other values.
+- Settings → Ratings & Lists: a Seerr card (address, API key, Test via `POST /api/seerr/test`). `GET /api/seerr/requesters` lists the names. The API key is in `SECRET_FIELD_PATHS`, bound to the address like the Maintainerr key, and dropped when the address changes without re-entering it; changing the address or key clears the snapshot.
+- Overlay editor: the Seerr values and field are offered once Seerr is set up, a warning shows on layers that use them when it isn't, and the preview has a "Requested by (Seerr)" test value (comma-separated) and loads the real requesters for a picked item.
+
 ## v1.8.103 (2026-12-01)
 
 ### Improvements

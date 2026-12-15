@@ -15,7 +15,7 @@ import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
 import OverlayWorkflowGuide from '@/components/overlay/OverlayWorkflowGuide.vue'
 import OverlayRefreshPrompt from '@/components/overlay/OverlayRefreshPrompt.vue'
 import { elementNoun, elementPlace, elementWhen } from '@/services/overlayLabels'
-import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS } from '@/services/overlayFields'
+import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS } from '@/services/overlayFields'
 import { useSettingsStore } from '@/stores/settings'
 import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
@@ -250,6 +250,8 @@ const previewRemovalDate = ref((() => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 })())
 const previewMaintainerrCollection = ref('Leaving Soon')
+// Seerr: who requested it (comma-separated; the first is {requested_by}).
+const previewRequestedBy = ref('Jan')
 // Test mode: lists (by URL) the pretend item is on.
 const previewOnLists = ref<Set<string>>(new Set())
 
@@ -887,6 +889,10 @@ const layerWarnings = (el: OverlayElement): string[] => {
     || textKeys(el).some(k => MAINTAINERR_KEYS.has(k)))) {
     out.push("Uses Maintainerr removal dates, but Maintainerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
   }
+  if (!hasSeerr.value && ((el.conditions || []).some(c => SEERR_KEYS.has(String(c.field || '')))
+    || textKeys(el).some(k => SEERR_KEYS.has(k)))) {
+    out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
+  }
   for (const c of el.conditions || []) {
     const field = String(c.field || '')
     if (!field) out.push('A "Show when" condition has no field picked.')
@@ -1191,6 +1197,10 @@ const itemNeeds = computed(() => {
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].filter(k => MAINTAINERR_KEYS.has(k))
   if (mtrUsed.length) used.add('removal_date')
   if (mtrUsed.includes('maintainerr_collection')) used.add('maintainerr_collection')
+  // Seerr: the requesters and the request date.
+  const srrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
+    ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
+  if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
   return { ratings, lists: configLists.value, types, fields: [...used].sort() }
 })
 const itemNeedsKey = computed(() => JSON.stringify(itemNeeds.value))
@@ -1362,6 +1372,12 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (previewReleaseDate.value) meta.release_date = previewReleaseDate.value
   if (previewRemovalDate.value) meta.removal_date = previewRemovalDate.value
   if (previewMaintainerrCollection.value.trim()) meta.maintainerr_collection = [previewMaintainerrCollection.value.trim()]
+  const requesters = previewRequestedBy.value.split(',').map(s => s.trim()).filter(Boolean)
+  if (requesters.length) {
+    meta.requested_by = requesters
+    meta.requested_by_all = requesters.join(', ')
+    meta.requested_date = previewAddedDate.value || '2026-11-02'
+  }
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
@@ -2227,7 +2243,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
@@ -2262,6 +2278,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   content_rating: 'content_rating', network: 'network', streaming: 'streaming',
   removal_date: 'removal_date', days_until_removal: 'removal_date', leaving: 'removal_date', leaving_date: 'removal_date',
   leaving_day: 'removal_date', leaving_days: 'removal_date', maintainerr_collection: 'maintainerr_collection',
+  requested_by: 'requested_by', requested_by_all: 'requested_by', requested_date: 'requested_by',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -2369,9 +2386,12 @@ const commitRename = (el: OverlayElement) => {
 const settingsStore = useSettingsStore()
 const hasMdblistKey = computed(() => !!settingsStore.mdblist.value.apiKey)
 const hasMaintainerr = computed(() => !!settingsStore.maintainerr.value.url)
+const hasSeerr = computed(() => !!(settingsStore.seerr.value.url && settingsStore.seerr.value.apiKey))
 const textVariableGroups = computed(() => TEXT_VARIABLE_GROUPS
   .map(g => ({ group: g, vars: TEXT_VARIABLES.filter(v => v.group === g
-    && (needsMaintainerr(v) ? hasMaintainerr.value : (hasMdblistKey.value || !needsMdblist(v)))) }))
+    && (needsMaintainerr(v) ? hasMaintainerr.value
+      : needsSeerr(v) ? hasSeerr.value
+      : (hasMdblistKey.value || !needsMdblist(v)))) }))
   .filter(g => g.vars.length))
 
 /** Put {key} into a text layer at the cursor (or at the end), from the "Insert value" list. */
@@ -3409,7 +3429,7 @@ onMounted(() => {
                             <option value="" disabled>+ Insert value…</option>
                             <optgroup v-for="g in textVariableGroups" :key="g.group" :label="g.group">
                               <option v-for="v in g.vars" :key="v.key" :value="v.key">
-                                {{ v.label }} (e.g. {{ v.example }}){{ v.note && !needsMdblist(v) && !needsMaintainerr(v) ? ` · ${v.note}` : '' }}
+                                {{ v.label }} (e.g. {{ v.example }}){{ v.note && !needsMdblist(v) && !needsMaintainerr(v) && !needsSeerr(v) ? ` · ${v.note}` : '' }}
                               </option>
                             </optgroup>
                           </select>
@@ -3714,6 +3734,10 @@ onMounted(() => {
                     <label v-if="showTest('maintainerr_collection')" class="preview-value-field">
                       <span>Maintainerr collection</span>
                       <input type="text" v-model="previewMaintainerrCollection" placeholder="Leaving Soon" />
+                    </label>
+                    <label v-if="showTest('requested_by')" class="preview-value-field">
+                      <span>Requested by (Seerr)</span>
+                      <input type="text" v-model="previewRequestedBy" placeholder="Jan, Piet" />
                     </label>
                     <label v-if="showTest('media_server')" class="preview-value-field">
                       <span>Sending to</span>

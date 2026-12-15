@@ -106,6 +106,50 @@ def _fill_maintainerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
     ctx["maintainerr_collection"] = list(match["collections"])
 
 
+# Seerr requests (backend/seerr_data.py): who asked for the title.
+# {requested_by} is the first requester; the "requested_by" rule field matches
+# anyone who requested it.
+SEERR_FIELDS = {"requested_by"}
+SEERR_TEXT_KEYS = {"requested_by", "requested_by_all", "requested_date"}
+
+
+def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
+    """Requester values for the item, from the Seerr snapshot. Values already
+    in ctx (the preview's example values) win."""
+    if ctx.get("requested_by") not in (None, "", []):
+        given = ctx["requested_by"]
+        names = [str(n) for n in given] if isinstance(given, (list, tuple)) else [str(given)]
+        ctx["requested_by"] = names
+        ctx.setdefault("requested_by_all", ", ".join(names))
+        return
+    from . import seerr_client as sc
+    if not sc.is_configured():
+        notes["requested_by"] = "Seerr not set up (Settings → Ratings & Lists)"
+        return
+    from . import seerr_data as sd
+    try:
+        sd.ensure_fresh()
+        tmdb_id, tvdb_id, media_type = _item_ids(ctx)
+        if tvdb_id in (None, "") and ctx.get("tvdb_id"):
+            tvdb_id = ctx.get("tvdb_id")
+        match = sd.lookup(tmdb_id, tvdb_id, media_type)
+    except Exception as e:
+        notes["requested_by"] = f"Seerr lookup failed: {e}"
+        return
+    if not match:
+        why = "no Seerr request for this title"
+        err = sd.status().get("last_error")
+        if err:
+            why += f" (Seerr not reachable: {err})"
+        notes["requested_by"] = why
+        return
+    # A list, so the rule matches any requester; {requested_by} shows the first.
+    ctx["requested_by"] = list(match["all"])
+    ctx["requested_by_all"] = ", ".join(match["all"])
+    if match.get("date"):
+        ctx["requested_date"] = match["date"]
+
+
 def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Which lazily-loaded data the elements use: stored file paths, MDBList
     ratings (conditions or text variables), and list membership (conditions;
@@ -113,7 +157,7 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "media_server": False}
+             "maintainerr": False, "seerr": False, "media_server": False}
     for element in elements:
         for cond in element.get("conditions") or []:
             if not isinstance(cond, dict):
@@ -137,6 +181,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["status"] = True
             elif field in MAINTAINERR_FIELDS:
                 needs["maintainerr"] = True
+            elif field in SEERR_TEXT_KEYS:
+                needs["seerr"] = True
             elif field == "network":
                 needs["network"] = True
             elif field in _REGIONAL_FIELDS:
@@ -164,6 +210,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["status"] = True
             if names & MAINTAINERR_TEXT_KEYS:
                 needs["maintainerr"] = True
+            if names & SEERR_TEXT_KEYS:
+                needs["seerr"] = True
     return needs
 
 
@@ -384,6 +432,7 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("content_ratings", [])
     needs.setdefault("streaming", [])
     needs.setdefault("maintainerr", False)
+    needs.setdefault("seerr", False)
     needs.setdefault("media_server", False)
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
@@ -457,6 +506,8 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             notes["added_date"] = "no date added stored yet, scan the library"
     if needs["maintainerr"]:
         _fill_maintainerr(ctx, notes)
+    if needs["seerr"]:
+        _fill_seerr(ctx, notes)
     if needs["release"] and ctx.get("release_date") in (None, ""):
         tmdb_id, _tvdb, media_type = _item_ids(ctx)
         if not tmdb_id:
@@ -946,6 +997,11 @@ def fill_text(template: str, ctx: Dict[str, Any], element: Optional[Dict[str, An
             value = None
             if element is not None:
                 value = countdown_days(element.get("countdown_to"), _parse_date(ctx.get("today")) or _date.today())
+        elif key == "requested_by":
+            # A list (every requester, for rules); the text shows the first.
+            value = ctx.get(key)
+            if isinstance(value, (list, tuple)):
+                value = value[0] if value else None
         else:
             value = ctx.get(key)
         if value is None or str(value).strip() == "":
@@ -1271,6 +1327,7 @@ FIELD_LABELS = {
     "days_since_release": "Days since release",
     "removal_date": "Removal date", "days_until_removal": "Days until removal",
     "maintainerr_collection": "Maintainerr collection",
+    "requested_by": "Requested by",
     "content_rating": "Content rating", "network": "Network", "streaming": "Streaming service",
 }
 _OP_WORDS = {

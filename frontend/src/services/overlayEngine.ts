@@ -497,6 +497,7 @@ export const fillText = (template: string, ctx: OverlayContext, el?: { countdown
     if (key === 'title' || key === 'movie_title') v = ctx.movie_title ?? ctx.title
     else if (key === 'year' || key === 'movie_year') v = ctx.movie_year ?? ctx.year
     else if (key === 'countdown') v = el ? countdownDays(el.countdown_to, parseDate(ctx.today) ?? (parseDate(localToday()) as Date)) : null
+    else if (key === 'requested_by') v = Array.isArray(ctx[key]) ? (ctx[key] as unknown[])[0] : ctx[key]
     else v = ctx[key]
     if (v === null || v === undefined || String(v).trim() === '') { missing = true; return '' }
     return formatValue(v, fmt)

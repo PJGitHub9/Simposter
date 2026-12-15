@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.104',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Seerr: show who requested a movie or show. Connect Seerr (or Overseerr/Jellyseerr) in Settings → Ratings & Lists, then use {requested_by} in a text layer or a \"Requested by\" Show when rule.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.103',
     date: '2026-12-01',
     sections: [

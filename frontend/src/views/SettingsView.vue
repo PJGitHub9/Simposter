@@ -476,6 +476,7 @@ const captureSettingsSnapshot = () => {
     simkl: JSON.parse(JSON.stringify(settings.simkl.value)),
     floppy: JSON.parse(JSON.stringify(settings.floppy.value)),
     maintainerr: JSON.parse(JSON.stringify(settings.maintainerr.value)),
+    seerr: JSON.parse(JSON.stringify(settings.seerr.value)),
     mediux: JSON.parse(JSON.stringify(settings.mediux.value)),
     // Poster API on/off (MediaServersTab), bound to the store.
     posterApiEnabled: !!settings.posterApi.value.enabled
@@ -590,6 +591,7 @@ const checkForChanges = () => {
     simkl: settings.simkl.value,
     floppy: settings.floppy.value,
     maintainerr: settings.maintainerr.value,
+    seerr: settings.seerr.value,
     mediux: settings.mediux.value,
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
@@ -673,7 +675,7 @@ const checkForChanges = () => {
   sectionsWithChanges.value.appearance = differs(['theme', 'posterDensity', 'timezone'])
   sectionsWithChanges.value.libraryDisplay = differs(['deduplicateMovies', 'defaultSort'])
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
-  sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr'])
+  sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
   sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
@@ -1497,6 +1499,7 @@ watch([
   () => settings.simkl.value,
   () => settings.floppy.value,
   () => settings.maintainerr.value,
+  () => settings.seerr.value,
   () => settings.mediux.value,
   () => settings.posterApi.value.enabled
 ], () => {

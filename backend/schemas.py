@@ -186,6 +186,11 @@ class MaintainerrSettings(BaseModel):
     apiKey: str = ""  # optional; Maintainerr's API doesn't check it, a proxy might
 
 
+class SeerrSettings(BaseModel):
+    url: str = ""     # e.g. http://192.168.1.10:5055 (Seerr, Overseerr or Jellyseerr)
+    apiKey: str = ""  # Seerr: Settings -> General -> API Key
+
+
 class MediuxSettings(BaseModel):
     apiKey: str = ""  # MediUX API key (Settings -> Ratings & Lists); only sent to images.mediux.io
     # Stage 2 (Quirk #250): up to 5 creator usernames, best first; titles retry until
@@ -512,6 +517,7 @@ class UISettings(BaseModel):
     simkl: SimklSettings = Field(default_factory=SimklSettings)
     floppy: FloppySettings = Field(default_factory=FloppySettings)
     maintainerr: MaintainerrSettings = Field(default_factory=MaintainerrSettings)
+    seerr: SeerrSettings = Field(default_factory=SeerrSettings)
     mediux: MediuxSettings = Field(default_factory=MediuxSettings)
     imageQuality: ImageQualitySettings = Field(default_factory=ImageQualitySettings)
     performance: PerformanceSettings = Field(default_factory=PerformanceSettings)
