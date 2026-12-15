@@ -1,0 +1,165 @@
+// The library map (v1.9.106): what each kind of title in a library gets, piece
+// by piece, once the rules and the Library default are worked out. Mirrors the
+// backend (art_plan.py, piece_plan.py, auto_extras.py, design_preset.py,
+// mediux_first.py): the Library default (artPlan) for the library's own kind of
+// title, the group's stored switches for the other kind (MediUX vs not), and a
+// rule's Other pieces on top.
+import type { ArtPlan, LibraryGroup, PosterModeRule } from '@/stores/settings'
+import { MODE_LABELS } from '@/services/posterModes'
+
+export type Ref = { id: string; name?: string }
+export type Cell = { text: string; from: 'library' | 'rule' | 'off' | 'warn'; note?: string }
+export type MapRow = {
+  key: string
+  title: string
+  sub: string
+  count?: number | null
+  poster: Cell
+  until: Cell | null
+  season: Cell
+  backdrop: Cell
+  thumb: Cell
+  cards: Cell
+}
+
+type Mode = PosterModeRule['mode']
+const MEDIUX: Mode[] = ['mediux', 'mediux_overlay']
+
+function nameOf(list: Ref[], id?: string | null, template?: string | null): string {
+  if (!id) return ''
+  const full = id.includes(':') ? id : `${template || 'uniformlogo'}:${id}`
+  const hit = list.find(p => p.id === full) || list.find(p => p.id === id || p.id.endsWith(`:${id}`))
+  return hit?.name || id
+}
+
+function libraryMode(plan: ArtPlan): Mode {
+  const po = plan.poster
+  if (po.source === 'mediux') return po.overlays ? 'mediux_overlay' : 'mediux'
+  if (po.source === 'server') return po.overlays ? 'overlay_only' : 'leave_alone'
+  return 'full'
+}
+
+export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRule[], isTv: boolean,
+  posterPresets: Ref[], thumbPresets: Ref[], cardPresets: Ref[], counts: (number | null)[] = []): MapRow[] {
+  const libMode = libraryMode(plan)
+  const libMediux = MEDIUX.includes(libMode)
+  const designName = nameOf(posterPresets, plan.poster.presetId, plan.poster.templateId)
+  const posterAuto = plan.poster.auto !== false
+  // MediUX "Until then" of the library (design_preset.mediux_fallback).
+  const libWaiting = plan.poster.waiting === 'design'
+    ? `Make it with ${nameOf(posterPresets, plan.poster.waitingPresetId || plan.poster.presetId,
+      plan.poster.waitingTemplateId || plan.poster.templateId) || 'the design preset'}`
+    : "Keep the server's"
+  // Title card preset: the library's design preset for cards, or MediUX's "Until then".
+  const cardPreset = libMediux
+    ? (plan.titlecard.waiting === 'design' ? plan.titlecard.presetId : null)
+    : plan.titlecard.presetId
+  const backSrc = plan.backdrop.source === 'mediux' ? 'MediUX' : 'TMDb'
+
+  function row(key: string, title: string, sub: string, mode: Mode, rule: PosterModeRule | null,
+    count?: number | null): MapRow {
+    const pieces = rule?.pieces || {}
+    const mediux = MEDIUX.includes(mode)
+    const sameSide = mediux === libMediux
+    const off = (text = 'Not sent'): Cell => ({ text, from: 'off' })
+
+    // Poster
+    let poster: Cell
+    if (mode === 'full') {
+      const rp = rule?.presetId ? nameOf(posterPresets, rule.presetId, rule.templateId) : ''
+      poster = rp ? { text: `Simposter design: ${rp}`, from: 'rule' }
+        : designName ? { text: `Simposter design: ${designName}`, from: 'library' }
+        : { text: 'Simposter design, but no design preset is set', from: 'warn' }
+    } else if (mediux) {
+      poster = { text: mode === 'mediux_overlay' ? 'Top MediUX creator + overlays' : 'Top MediUX creator', from: rule ? 'rule' : 'library' }
+    } else {
+      poster = { text: mode === 'overlay_only' ? "Server's + overlays" : "Server's (untouched)", from: rule ? 'rule' : 'library' }
+    }
+    if (!posterAuto && mode !== 'leave_alone') poster = { ...poster, note: 'Auto-send is off for posters' }
+
+    // Until then (MediUX only)
+    let until: Cell | null = null
+    if (mediux) {
+      const w = pieces.poster
+      if (w?.waiting === 'server') until = { text: "Keep the server's", from: 'rule' }
+      else if (w?.waiting === 'design') {
+        until = { text: `Make it with ${nameOf(posterPresets, w.presetId, w.templateId) || designName || 'the design preset'}`, from: 'rule' }
+      } else until = { text: libWaiting, from: 'library' }
+    }
+
+    // Season posters
+    let season: Cell = off('')
+    if (isTv) {
+      const s = pieces.season?.source ? pieces.season : (plan.season?.source && plan.season.source !== 'series' ? plan.season : null)
+      const from = pieces.season?.source ? 'rule' : 'library'
+      if (!s || s.source === 'series') {
+        const like = mode === 'full' ? poster.text.replace('Simposter design: ', '') : mediux ? 'top MediUX creator'
+          : "server's (untouched)"
+        season = { text: mode === 'overlay_only' ? "Like the poster: server's + overlays" : `Like the poster: ${like}`, from }
+      }
+      else if (s.source === 'server') season = { text: "Server's (untouched)", from }
+      else {
+        const n = nameOf(posterPresets, s.presetId, s.templateId) || (mode === 'full' && rule?.presetId
+          ? nameOf(posterPresets, rule.presetId, rule.templateId) : designName)
+        season = n ? { text: `Simposter design: ${n}`, from } : { text: 'Like the poster (no preset to draw with)', from: 'warn' }
+      }
+      if (season.from !== 'off' && !posterAuto) season = { ...season, note: 'Sent with the poster, whose Auto-send is off' }
+    }
+
+    // Backdrop (auto_extras.send_after)
+    let backdrop: Cell
+    if (typeof pieces.backdrop?.send === 'boolean') {
+      backdrop = pieces.backdrop.send ? { text: `Sent (${backSrc})`, from: 'rule' } : { text: 'Not sent', from: 'rule' }
+    } else {
+      const on = mode === 'leave_alone' ? false
+        : sameSide ? !!plan.backdrop.auto && plan.backdrop.source !== 'server'
+        : (mediux ? !!group.mediuxSendBackdrop : !!group.autoSendBackdrop) && plan.backdrop.source !== 'server'
+      backdrop = on ? { text: `Sent (${backSrc})`, from: 'library' } : off()
+      if (!sameSide && mode !== 'leave_alone' && rule) backdrop.note = "Change it in this rule's Other pieces"
+    }
+
+    // Thumb art
+    let thumb: Cell
+    const thumbName = (id?: string | null) => (id ? nameOf(thumbPresets, id) : 'poster preset at 16:9')
+    if (typeof pieces.thumb?.send === 'boolean') {
+      thumb = pieces.thumb.send ? { text: `Sent: ${thumbName(pieces.thumb.presetId || plan.thumb.presetId)}`, from: 'rule' }
+        : { text: 'Not sent', from: 'rule' }
+    } else {
+      const on = mode === 'leave_alone' ? false
+        : sameSide ? !!plan.thumb.auto && plan.thumb.source === 'design'
+        : (mediux ? !!group.mediuxSendThumbArt : !!group.autoSendThumbArt)
+      thumb = on ? { text: `Sent: ${thumbName(plan.thumb.presetId)}`, from: 'library' } : off()
+      if (!sameSide && mode !== 'leave_alone' && rule) thumb.note = "Change it in this rule's Other pieces"
+    }
+
+    // Title cards (TV)
+    let cards: Cell = off('')
+    if (isTv) {
+      const rc = pieces.titlecard
+      const preset = (typeof rc?.send === 'boolean' && rc.send && rc.presetId) ? rc.presetId : cardPreset
+      const pName = preset ? nameOf(cardPresets, preset) : ''
+      const from = typeof rc?.send === 'boolean' ? 'rule' : 'library'
+      if (rc?.send === false) cards = { text: 'Not sent', from: 'rule' }
+      else if (mediux) {
+        cards = { text: `MediUX creators; until then ${pName ? `make it with ${pName}` : "keep the server's"}`, from }
+      } else if (mode === 'full' || rc?.send) {
+        const on = rc?.send === true || (sameSide ? !!plan.titlecard.auto && plan.titlecard.source === 'design' : !!group.autoSendTitleCards)
+        cards = !on ? off()
+          : pName ? { text: `Simposter design: ${pName}`, from }
+          : { text: 'On, but no title card preset is set', from: 'warn' }
+        if (!sameSide && rc?.send === undefined && rule) cards.note = "Change it in this rule's Other pieces"
+      } else cards = off()
+    }
+
+    return { key, title, sub, count, poster, until, season, backdrop, thumb, cards }
+  }
+
+  const rows: MapRow[] = []
+  rules.forEach((r, i) => {
+    if (!r.value?.trim()) return
+    const src = r.source === 'arr_tag' ? `${isTv ? 'Sonarr' : 'Radarr'} tag` : 'Plex label'
+    rows.push(row(`rule-${i}`, `${src} "${r.value}"`, MODE_LABELS[r.mode] || r.mode, r.mode, r, counts[i]))
+  })
+  rows.push(row('library', 'Every other title', `Library default: ${MODE_LABELS[libMode]}`, libMode, null))
+  return rows
+}

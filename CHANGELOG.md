@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.106 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.106).
+
+### Added
+- **Library map.** Settings, Libraries, a library's **Library default** has **Show the map**: one box per rule plus **Every other title**, each listing what those titles end up with (poster, Until then, season posters, backdrop, thumb art, title cards), with the rules and the Library default worked out. What a rule sets itself is tagged **rule**. It also shows what wins (set by hand, then rules, then the Library default) and updates as you edit, before saving.
+
 ## v1.9.105 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.105).

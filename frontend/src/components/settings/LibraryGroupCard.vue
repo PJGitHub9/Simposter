@@ -120,8 +120,25 @@
          fields directly (the only storage a Plex-less group has). -->
     <!-- Library default: the artwork plan (v1.9.93, ArtPlanEditor / backend/art_plan.py). -->
     <div v-if="hasAnyMember && group.artPlan" class="auto-gen-section library-default">
-      <span class="label-text">Library default</span>
-      <span class="help-text">What each title in this library gets. Rules below and choices made by hand win over it. A new poster choice applies to every title when you save.</span>
+      <div class="ld-head">
+        <span class="label-text">Library default</span>
+        <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
+          {{ showMap ? 'Hide the map' : 'Show the map' }}
+        </button>
+      </div>
+      <span class="help-text">What each title in this library gets. Rules below and choices made by hand win over it. A new poster choice applies to every title when you save. The map shows what every kind of title ends up with, rules included.</span>
+      <LibraryMap
+        v-if="showMap"
+        :group="group"
+        :plan="group.artPlan"
+        :rules="group.posterModeRules || []"
+        :is-tv="isTv"
+        :poster-presets="allPresets"
+        :thumb-presets="thumbPresets"
+        :card-presets="cardPresets"
+        :counts="ruleMatchCounts[group.id] || []"
+      />
       <ArtPlanEditor
         :model-value="group.artPlan"
         :is-tv="isTv"
@@ -264,8 +281,9 @@ import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type Post
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
+import LibraryMap from './LibraryMap.vue'
 import { loadThumbPresets, loadCardPresets } from '@/services/thumbPresets'
-import { MODE_LABELS } from '@/services/posterModes'
+import { MODE_LABELS, ruleMatchCounts } from '@/services/posterModes'
 
 interface GroupStatus {
   mirror: {
@@ -681,6 +699,7 @@ function onArtPlan(next: ArtPlan) {
   setGroup({ artPlan: next, posterModeDefault: mode as PosterModeRule['mode'] | null })
 }
 const isTv = computed(() => props.group.mediaType === 'tv')
+const showMap = ref(false)  // v1.9.106: the library map
 function setGroupField(key: 'onServerChange', value: string | null) {
   setGroup({ [key]: value } as Partial<LibraryGroup>)
 }
@@ -1184,4 +1203,7 @@ function removeGroup() {
 :root[data-theme='light'] .scan-error { color: color-mix(in srgb, #f05d7b 55%, black); }
 :root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
 :root[data-theme='light'] .group-status-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+.ld-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.map-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
+.map-toggle:hover, .map-toggle.on { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
 </style>
