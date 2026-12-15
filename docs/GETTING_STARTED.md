@@ -184,7 +184,7 @@ Pick the **default preset** new posters use (each is shown on a sample poster), 
 
 <img src="images/wizard-arr.png" alt="Radarr and Sonarr" width="420">
 
-Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster mode rules. More in [Webhooks](WEBHOOKS.md).
+Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. It's one webhook for every library: each title is drawn with its library's design preset. Tick **Tag the titles Simposter manages** to have Simposter add its own tags (like `simposter`) to the titles it manages; your other tags are never changed. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster mode rules. More in [Webhooks](WEBHOOKS.md).
 
 ### 8. Group settings
 
@@ -221,6 +221,10 @@ Optionally turn on notifications to be told when posters are made. The wizard us
 <img src="images/wizard-finish.png" alt="Finished" width="420">
 
 For posters on titles you already have, run [Batch Edit](USER_GUIDE.md#batch-edit) once the scan is done. If you skipped the wizard or deleted a starter preset, Template Manager → Import / Export → **Import Simposter defaults** brings them back.
+
+### Upgrading from v1 (main or webui-overhaul-dev)
+
+An install set up before v2 skips the wizard and gets a short **Welcome to Simposter 2** tour once instead: add the new starter presets (ones you have are left alone), turn on Radarr/Sonarr tags and webhooks, and check each library's artwork plan. Nothing changes unless you change it there. **Skip tour** or **Not now** close it; **Settings → Advanced → Run the v2 tour** opens it again.
 
 ---
 

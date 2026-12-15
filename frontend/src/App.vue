@@ -29,7 +29,8 @@ import { LIBRARY_ROUTE_NAMES } from './router'
 import { useOperationStatus } from './stores/operationStatus'
 import { getApiBase } from '@/services/apiBase'
 import { libraryInfo } from '@/services/libraryLabel'
-import { onboardingLaunchRequested, notifyOnboardingSaved } from '@/composables/useOnboardingLauncher'
+import { onboardingLaunchRequested, notifyOnboardingSaved, v2TourLaunchRequested } from '@/composables/useOnboardingLauncher'
+import V2TourModal from './components/V2TourModal.vue'
 import { apiEditorRequest } from '@/composables/useApiEditorLauncher'
 import { APP_VERSION } from '@/version'
 
@@ -189,8 +190,23 @@ const settingsLoadFailed = ref(false)
 // What's New only for installs that are set up; a brand-new install gets the
 // setup wizard instead (it used to open What's New behind the wizard).
 const showUpdateAnnouncement = computed(
-  () => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value
+  () => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value && !showV2Tour.value
+    && settings.v2TourCompleted.value
 )
+
+// v1.9.99: the "Welcome to Simposter 2" walkthrough, once, for installs set up
+// before v2 (the v2 setup wizard sets v2TourCompleted itself). It stands in for
+// What's New until it is done or skipped. "Not now" hides it for this tab session.
+const v2TourLater = (() => { try { return sessionStorage.getItem('simposter-v2-tour-later') === '1' } catch { return false } })()
+const v2TourHidden = ref(v2TourLater)
+const v2TourForced = ref(false)
+const showV2Tour = computed(() => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value
+  && (v2TourForced.value || (!settings.v2TourCompleted.value && !v2TourHidden.value)))
+watch(v2TourLaunchRequested, (val) => { if (val > 0) v2TourForced.value = true })
+function onV2TourClose() {
+  v2TourForced.value = false
+  v2TourHidden.value = true
+}
 
 const POSTER_GUIDE_PENDING = 'simposter-poster-guide-pending'
 function onOnboardingDone() {
@@ -1218,6 +1234,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     <OnboardingModal v-if="showOnboarding" @done="onOnboardingDone" />
     <QuickStartGuide v-if="showQuickGuide" :serverless="!anyServerConfigured" @done="handleQuickGuideDone" />
     <PosterSetupGuide v-if="showPosterGuide" @close="closePosterGuide" />
+    <V2TourModal v-if="showV2Tour" @close="onV2TourClose" />
     <UpdateAnnouncementModal v-if="showUpdateAnnouncement" @view-full-changelog="showChangelog = true" />
 
     <!-- Mobile sidebar overlay -->

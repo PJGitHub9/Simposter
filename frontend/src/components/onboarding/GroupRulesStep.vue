@@ -11,7 +11,9 @@ import PosterModeRules from '@/components/settings/PosterModeRules.vue'
 import ArtPlanEditor from '@/components/settings/ArtPlanEditor.vue'
 import { loadThumbPresets, loadCardPresets, loadPosterPresets, type ThumbPresetRef } from '@/services/thumbPresets'
 
-const props = defineProps<{ defaults: { radarr: string | null; sonarr: string | null }; presetId?: string }>()
+// keepLinks (v2 tour): start from each group's saved Radarr/Sonarr link, even
+// when it has none, so stepping through changes nothing.
+const props = defineProps<{ defaults: { radarr: string | null; sonarr: string | null }; presetId?: string; keepLinks?: boolean }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -44,7 +46,7 @@ const instancesFor = (type: 'movie' | 'tv') =>
 const plexMember = (id: string) => groups.value.find(g => g.id === id)?.members.find(m => m.serverId === 'plex-1')
 
 const startLink = (g: { mediaType: 'movie' | 'tv'; arrInstanceId?: string | null }) => {
-  if (g.arrInstanceId) return g.arrInstanceId
+  if (g.arrInstanceId || props.keepLinks) return g.arrInstanceId || ''
   const list = instancesFor(g.mediaType)
   const d = g.mediaType === 'tv' ? props.defaults.sonarr : props.defaults.radarr
   if (d && list.some(i => i.id === d)) return d

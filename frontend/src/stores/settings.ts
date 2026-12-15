@@ -315,12 +315,15 @@ export type UISettings = {
   automation?: AutomationSettings
   notifications?: NotificationSettings
   onboarding_completed?: boolean
+  v2_tour_completed?: boolean
   mediaServers?: MediaServerEntry[]
   libraryGroups?: LibraryGroup[]
   arrInstances?: ArrInstance[]
 }
 
 const onboardingCompleted = ref(false)
+// v1.9.99: the v2 walkthrough for upgraded installs was finished or skipped.
+const v2TourCompleted = ref(false)
 const theme = ref<Theme>('neon')
 const posterDensity = ref(20)
 const deduplicateMovies = ref(false)
@@ -494,6 +497,7 @@ async function doLoadSettings() {
     }
     loaded.value = true
     onboardingCompleted.value = data.onboarding_completed ?? false
+    v2TourCompleted.value = data.v2_tour_completed ?? false
     saveLocation.value = data.saveLocation ?? "/output"
     // New separate save locations with backwards compatibility
     movieSaveLocation.value = data.movieSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title}.jpg"
@@ -671,6 +675,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       automation: { ...automation.value },
       notifications: { ...notifications.value },
       onboarding_completed: onboardingCompleted.value,
+      v2_tour_completed: v2TourCompleted.value,
     }
     const query = opts.allowEmptyMediaServers ? '?allow_empty_media_servers=true' : ''
     const res = await fetch(`${apiBase}/api/ui-settings${query}`, {
@@ -729,6 +734,7 @@ export function useSettingsStore() {
     automation,
     notifications,
     onboardingCompleted,
+    v2TourCompleted,
     loading,
     error,
     loaded,

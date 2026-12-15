@@ -12,7 +12,9 @@ import { checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/ser
 type ArrType = 'radarr' | 'sonarr'
 type Result = { ok: boolean; message: string }
 
-const props = defineProps<{ presetId: string }>()
+// presetFree (v1.9.99): no preset needed; the webhook is always the one for
+// every library (each title drawn with its library's design preset).
+const props = defineProps<{ presetId: string; presetFree?: boolean }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -109,7 +111,9 @@ const setUpWebhook = async (inst: ArrInstance) => {
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ simposter_url: simposterUrl.value.trim(), template_id: 'uniformlogo', preset_id: props.presetId }),
+      // One webhook for every library (v1.9.89): each title is drawn with its
+      // library's design preset, which the wizard sets to the preset picked here.
+      body: JSON.stringify({ simposter_url: simposterUrl.value.trim(), template_id: 'uniformlogo', preset_id: '' }),
     })
     const data = await res.json()
     if (!res.ok) hookResults[inst.id] = { ok: false, message: data.detail || `Failed (${res.status})` }
@@ -126,7 +130,17 @@ const setUpWebhook = async (inst: ArrInstance) => {
   }
 }
 
-const canHook = computed(() => !!props.presetId && /^https?:\/\//i.test(simposterUrl.value.trim()))
+const canHook = computed(() => (!!props.presetId || !!props.presetFree) && /^https?:\/\//i.test(simposterUrl.value.trim()))
+
+// Simposter's own tags in Radarr/Sonarr (v1.9.70), saved right away like the connection.
+const OUR_TAGS: Record<ArrType, string> = {
+  radarr: 'simposter, simposter-overlay',
+  sonarr: 'simposter-series, simposter-season, simposter-titlecards, simposter-overlays',
+}
+const setTagTitles = async (inst: ArrInstance, on: boolean) => {
+  settings.arrInstances.value = settings.arrInstances.value.map(i => (i.id === inst.id ? { ...i, tagTitles: on } : i))
+  try { await settings.save() } catch { /* the save at Finish sends it too */ }
+}
 
 /** The instance every movie (radarr) / TV (sonarr) library group should be
  *  linked to at Finish, or null when there is none. */
@@ -175,6 +189,13 @@ defineExpose({ defaultLinks, touched: () => touched.value })
         <div v-if="hookResults[inst.id]" class="ob-key-status" :class="hookResults[inst.id]!.ok ? 'ok' : 'error'">
           {{ hookResults[inst.id]!.ok ? '✓' : '✗' }} {{ hookResults[inst.id]!.message }}
         </div>
+        <label class="ob-lib-row" :class="{ selected: !!inst.tagTitles }" @click.prevent="setTagTitles(inst, !inst.tagTitles)">
+          <span class="ob-checkbox" :class="{ checked: !!inst.tagTitles }"><svg v-if="!!inst.tagTitles" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="ob-row-body">
+            <span class="ob-row-title">Tag the titles Simposter manages</span>
+            <span class="ob-row-desc" style="display: block;">Adds {{ OUR_TAGS[t] }} in {{ inst.name || label(t) }}, and takes them off when Simposter stops. Your other tags are never changed.</span>
+          </span>
+        </label>
       </div>
 
       <div v-if="forType(t).length > 1" class="ob-key-row">
@@ -203,7 +224,7 @@ defineExpose({ defaultLinks, touched: () => touched.value })
       Simposter reads tags from Radarr and Sonarr (for poster mode rules), and the webhook tells
       Simposter when a movie or episode is imported so its poster is made right away.
     </p>
-    <p v-if="!presetId" class="ob-hint-text">Pick a default preset on the previous step to set up webhooks.</p>
+    <p v-if="!presetId && !presetFree" class="ob-hint-text">Pick a default preset on the previous step to set up webhooks.</p>
   </div>
 </template>
 

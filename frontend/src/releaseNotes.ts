@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.99',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Welcome to Simposter 2: a short tour, once, for installs set up before v2. Add the new starter presets, set up Radarr and Sonarr webhooks and tags, and check each library\'s artwork plan. Open it again from Settings, Advanced.'] },
+      { title: 'Changed', items: ['Setup wizard: the Radarr and Sonarr step adds one webhook for every library and can tag the titles Simposter manages.'] },
+    ],
+  },
+  {
     version: 'v1.9.98',
     date: '2026-12-15',
     sections: [

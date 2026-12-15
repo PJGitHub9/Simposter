@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.99 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.99).
+
+### Added
+- **Welcome to Simposter 2 tour.** An install set up before v2 sees a short walkthrough once, after updating: what's new, **New starter presets** (tick the ones to add; presets you already have are never changed), **Radarr and Sonarr** (Tag the titles Simposter manages, and the webhooks, with one webhook for every library), **Your libraries' artwork plan** (each library group's plan, as it is today) and **A few more things** (with the Silo thumb art switch when you have Silo). Every step only saves what you change; **Skip tour** and **Not now** change nothing. It stands in for What's New until it's done or skipped. Open it again from **Settings → Advanced → Run the v2 tour**.
+
+### Changed
+- **Setup wizard, Radarr and Sonarr:** **Set up webhook** now adds the one webhook for every library (each title drawn with its library's design preset, which the wizard sets), and each Radarr or Sonarr has **Tag the titles Simposter manages** (off unless ticked). New installs finishing the wizard don't get the v2 tour.
+
 ## v1.9.98 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.98).

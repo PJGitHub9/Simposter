@@ -507,6 +507,9 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         # older client, or a page loaded before one was added) keeps the stored one.
         if "arrInstances" not in payload.model_fields_set:
             merged["arrInstances"] = current.get("arrInstances") or []
+        # v1.9.99: a page from before v2 doesn't send the tour flag; keep the stored one.
+        if "v2_tour_completed" not in payload.model_fields_set:
+            merged["v2_tour_completed"] = bool(current.get("v2_tour_completed"))
         for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {
                 **defaults.get(nested_key, {}),

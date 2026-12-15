@@ -1,0 +1,448 @@
+<script setup lang="ts">
+// "What's new in Simposter 2" (v1.9.99): a short walkthrough for installs that
+// were set up before v2 (onboarding done, v2TourCompleted not yet set). New
+// installs get the same pieces inside the setup wizard, which sets the flag.
+// Every step only writes what the user changes on it: skipping through leaves
+// every setting as it was.
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useSettingsStore } from '@/stores/settings'
+import { getApiBase } from '@/services/apiBase'
+import { APP_VERSION } from '@/version'
+import { reevaluatePosterModes } from '@/services/posterModes'
+import { notifyOnboardingSaved } from '@/composables/useOnboardingLauncher'
+import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
+import ArrStep from '@/components/onboarding/ArrStep.vue'
+import ArrWebhooks from '@/components/settings/ArrWebhooks.vue'
+
+const emit = defineEmits<{ (e: 'close', finished: boolean): void }>()
+
+const settings = useSettingsStore()
+const apiBase = getApiBase()
+
+const STEPS = ['welcome', 'presets', 'arr', 'libraries', 'more', 'finish'] as const
+type Step = typeof STEPS[number]
+const step = ref<Step>('welcome')
+const hasGroups = computed(() => settings.libraryGroups.value.some(g => g.members.length > 0))
+const visibleSteps = computed<Step[]>(() => STEPS.filter(s => s !== 'libraries' || hasGroups.value))
+const stepIndex = computed(() => visibleSteps.value.indexOf(step.value))
+const busy = ref(false)
+const done = reactive({ presets: 0, tags: false, libraries: false, silo: false })
+const arrAtStart = settings.arrInstances.value.length
+
+const HIGHLIGHTS = [
+  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings, Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
+  { icon: '⭐', title: 'MediUX first', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
+  { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card presets, sent to Plex, Jellyfin, Emby and Silo.' },
+  { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter.' },
+  { icon: '🔔', title: 'One webhook per Radarr and Sonarr', text: 'Each title is drawn with its library\'s design preset. Simposter can also tag the titles it manages.' },
+  { icon: '🪟', title: 'Title window and Boxsets', text: 'Click a title to see what is on your server next to the MediUX sets for it.' },
+]
+
+// ── Starter presets ────────────────────────────────────────────────────────
+type Starter = { id: string; name: string; preview_url?: string | null; [k: string]: unknown }
+type StarterGroup = { templateId: string; label: string; items: Starter[] }
+const KIND_LABEL: Record<string, string> = { uniformlogo: 'Posters', titlecard: 'Title cards', thumbart: 'Thumb art', kometa: 'Collection art' }
+const ORDER = ['uniformlogo', 'titlecard', 'thumbart', 'kometa']
+let bundle: Record<string, any> = {}
+const starterGroups = ref<StarterGroup[]>([])
+const owned = ref<Set<string>>(new Set())        // "template:preset" already on this install
+const picked = ref<Set<string>>(new Set())
+const presetsLoading = ref(false)
+const presetsError = ref('')
+const presetsMessage = ref('')
+const key = (t: string, id: string) => `${t}:${id}`
+
+const loadStarters = async () => {
+  presetsLoading.value = true
+  presetsError.value = ''
+  try {
+    const [d, mine] = await Promise.all([
+      fetch(`${apiBase}/api/presets/default-template?refresh=true`).then(r => { if (!r.ok) throw new Error(); return r.json() }),
+      fetch(`${apiBase}/api/presets?include_thumb=1`).then(r => r.json()).catch(() => ({})),
+    ])
+    bundle = d || {}
+    const have = new Set<string>()
+    for (const [t, v] of Object.entries(mine || {})) for (const p of ((v as any)?.presets || [])) have.add(key(t, String(p.id)))
+    owned.value = have
+    const groups: StarterGroup[] = []
+    const ids = Object.keys(bundle).filter(k => !k.startsWith('_'))
+    ids.sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99))
+    for (const t of ids) {
+      const items = ((bundle[t]?.presets || []) as Starter[]).filter(p => p?.id)
+      if (items.length) groups.push({ templateId: t, label: KIND_LABEL[t] || t, items })
+    }
+    starterGroups.value = groups
+    // The ones this install doesn't have yet start ticked; presets only add
+    // choices, nothing uses them until picked.
+    picked.value = new Set(groups.flatMap(g => g.items.map(p => key(g.templateId, p.id)).filter(k => !have.has(k))))
+  } catch {
+    presetsError.value = "Couldn't load the starter presets. Template Manager has the same import later."
+  } finally {
+    presetsLoading.value = false
+  }
+}
+const missingCount = computed(() => starterGroups.value.reduce((n, g) => n + g.items.filter(p => !owned.value.has(key(g.templateId, p.id))).length, 0))
+const togglePick = (k: string) => {
+  const s = new Set(picked.value)
+  if (s.has(k)) s.delete(k); else s.add(k)
+  picked.value = s
+}
+
+/** Import only the ticked presets this install doesn't have: a preset the user
+ *  already has (maybe changed) is never overwritten. */
+const importPicked = async (): Promise<boolean> => {
+  const payload: Record<string, any> = {}
+  for (const k of Object.keys(bundle)) if (k.startsWith('_')) payload[k] = bundle[k]
+  let n = 0
+  for (const g of starterGroups.value) {
+    const list = g.items.filter(p => picked.value.has(key(g.templateId, p.id)) && !owned.value.has(key(g.templateId, p.id)))
+      .map(({ preview_url: _p, ...rest }) => rest)
+    if (list.length) { payload[g.templateId] = { presets: list }; n += list.length }
+  }
+  if (!n) return true
+  try {
+    const res = await fetch(`${apiBase}/api/presets/import`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    })
+    if (!res.ok) throw new Error()
+    done.presets += n
+    for (const g of starterGroups.value) for (const p of g.items) if (picked.value.has(key(g.templateId, p.id))) owned.value.add(key(g.templateId, p.id))
+    owned.value = new Set(owned.value)
+    return true
+  } catch {
+    presetsError.value = 'The import failed. Try again, or skip this step.'
+    return false
+  }
+}
+
+// ── Radarr / Sonarr ────────────────────────────────────────────────────────
+const arrInstances = computed(() => settings.arrInstances.value)
+const tagStart = Object.fromEntries(settings.arrInstances.value.map(i => [i.id, !!i.tagTitles]))
+const tagDraft = reactive<Record<string, boolean>>({ ...tagStart })
+const OUR_TAGS: Record<string, string> = {
+  radarr: 'simposter, simposter-overlay',
+  sonarr: 'simposter-series, simposter-season, simposter-titlecards, simposter-overlays',
+}
+const arrLabel = (t: string) => (t === 'sonarr' ? 'Sonarr' : 'Radarr')
+const saveTags = async () => {
+  const changed = settings.arrInstances.value.filter(i => (tagDraft[i.id] ?? false) !== !!i.tagTitles)
+  if (!changed.length) return
+  settings.arrInstances.value = settings.arrInstances.value.map(i =>
+    i.id in tagDraft ? { ...i, tagTitles: tagDraft[i.id] } : i)
+  await settings.save()
+  done.tags = true
+}
+const arrRef = ref<InstanceType<typeof ArrStep> | null>(null)
+const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
+
+// ── Libraries ──────────────────────────────────────────────────────────────
+const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
+const saveLibraries = async () => {
+  const r = groupRulesRef.value
+  if (!r || !r.changed()) return
+  const ruleIds = r.apply()
+  await settings.save()
+  if (settings.error.value) return
+  done.libraries = true
+  for (const id of ruleIds) await reevaluatePosterModes(id)
+}
+
+// ── A few more things ──────────────────────────────────────────────────────
+const siloServers = computed(() => settings.mediaServers.value.filter(s => s.type === 'silo'))
+const siloStart = Object.fromEntries(settings.mediaServers.value.filter(s => s.type === 'silo').map(s => [s.id, !!s.thumbArtAsBackdrop]))
+const siloDraft = reactive<Record<string, boolean>>({ ...siloStart })
+const saveSilo = async () => {
+  const changed = siloServers.value.some(s => (siloDraft[s.id] ?? false) !== !!s.thumbArtAsBackdrop)
+  if (!changed) return
+  settings.mediaServers.value = settings.mediaServers.value.map(s =>
+    s.type === 'silo' && s.id in siloDraft ? { ...s, thumbArtAsBackdrop: siloDraft[s.id] } : s)
+  await settings.save()
+  done.silo = true
+}
+const MORE = [
+  { title: 'Title window', text: 'Click any movie or show: your server\'s artwork on the left, MediUX sets on the right, with Import + follow.' },
+  { title: 'Boxsets page', text: 'Under each movie library in the sidebar: every MediUX boxset your titles are in.' },
+  { title: 'Thumb Art page', text: 'Under each library: every title\'s thumb, with a Missing filter.' },
+  { title: 'Activity tray', text: 'A pill at the bottom right while scans, batches and imports run.' },
+  { title: 'Help page', text: 'In the sidebar: the poster setup guide, the page tour and What\'s new, any time.' },
+  { title: 'Full database backup', text: 'Settings, Advanced: download or restore everything in one file.' },
+]
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+const leaveStep = async (): Promise<boolean> => {
+  if (step.value === 'presets') return importPicked()
+  if (step.value === 'arr') {
+    if (arrRef.value) arrLinks.value = arrRef.value.defaultLinks()
+    await saveTags()
+  }
+  if (step.value === 'libraries') await saveLibraries()
+  if (step.value === 'more') await saveSilo()
+  return true
+}
+const goNext = async () => {
+  busy.value = true
+  try {
+    if (!(await leaveStep())) return
+    const next = visibleSteps.value[stepIndex.value + 1]
+    if (next) step.value = next
+    if (next === 'presets' && !starterGroups.value.length) void loadStarters()
+  } finally {
+    busy.value = false
+  }
+}
+const goBack = () => {
+  const prev = visibleSteps.value[stepIndex.value - 1]
+  if (prev) step.value = prev
+}
+
+/** Finished or skipped: never shown again on this install (Settings, Advanced
+ *  can open it again). What's New for this version is covered by the tour. */
+const finish = async (finished: boolean) => {
+  busy.value = true
+  try {
+    settings.v2TourCompleted.value = true
+    await settings.save()
+    try { localStorage.setItem('simposter-last-seen-version', APP_VERSION) } catch { /* ignore */ }
+    notifyOnboardingSaved()
+  } catch { /* shown again next time */ }
+  busy.value = false
+  emit('close', finished)
+}
+/** Not now: hidden until the next visit (this browser tab session). */
+const later = () => {
+  try { sessionStorage.setItem('simposter-v2-tour-later', '1') } catch { /* ignore */ }
+  emit('close', false)
+}
+
+onMounted(() => { if (!settings.loaded.value) void settings.load() })
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="ob-backdrop">
+      <div class="ob-modal" :class="{ wide: step === 'libraries' || step === 'arr' }">
+        <div class="ob-dots">
+          <span v-for="(s, i) in visibleSteps" :key="s" class="ob-dot" :class="{ active: i === stepIndex, done: i < stepIndex }" />
+        </div>
+
+        <!-- ── Welcome ── -->
+        <template v-if="step === 'welcome'">
+          <div class="ob-icon">✨</div>
+          <h2 class="ob-title">Welcome to Simposter 2</h2>
+          <p class="ob-sub">A lot is new since your last update. This short tour shows the big parts and lets you turn on what you want. Your settings stay as they are unless you change them here.</p>
+          <div class="tour-cards">
+            <div v-for="h in HIGHLIGHTS" :key="h.title" class="tour-card">
+              <span class="tour-card-icon">{{ h.icon }}</span>
+              <div>
+                <div class="tour-card-title">{{ h.title }}</div>
+                <div class="tour-card-text">{{ h.text }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" :disabled="busy" @click="finish(false)">Skip tour</button>
+            <button class="ob-btn-ghost" @click="later">Not now</button>
+            <button class="ob-btn-primary" @click="goNext">Start the tour</button>
+          </div>
+        </template>
+
+        <!-- ── Starter presets ── -->
+        <template v-else-if="step === 'presets'">
+          <div class="ob-icon">🎨</div>
+          <h2 class="ob-title">New starter presets</h2>
+          <p class="ob-sub">
+            Simposter 2 comes with presets for posters, title cards and thumb art. Tick the ones to add.
+            Presets you already have are never changed.
+          </p>
+          <div v-if="presetsLoading" class="ob-sub"><span class="ob-spinner" /> Loading…</div>
+          <p v-else-if="!missingCount && !presetsError" class="ob-sub">You already have every starter preset.</p>
+          <div v-for="g in starterGroups" :key="g.templateId" class="tour-preset-group">
+            <div class="tour-sub-head">{{ g.label }}</div>
+            <label
+              v-for="p in g.items" :key="p.id"
+              class="ob-lib-row" :class="{ selected: picked.has(key(g.templateId, p.id)) || owned.has(key(g.templateId, p.id)), disabled: owned.has(key(g.templateId, p.id)) }"
+              @click.prevent="!owned.has(key(g.templateId, p.id)) && togglePick(key(g.templateId, p.id))"
+            >
+              <span class="ob-checkbox" :class="{ checked: picked.has(key(g.templateId, p.id)) || owned.has(key(g.templateId, p.id)) }"><svg v-if="picked.has(key(g.templateId, p.id)) || owned.has(key(g.templateId, p.id))" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <img v-if="p.preview_url" :src="p.preview_url" class="tour-preview" :class="{ wide: g.templateId === 'titlecard' || g.templateId === 'thumbart' }" alt="" loading="lazy" />
+              <span class="ob-row-body"><span class="ob-row-title">{{ p.name }}</span></span>
+              <span v-if="owned.has(key(g.templateId, p.id))" class="ob-row-status ok">Added</span>
+            </label>
+          </div>
+          <p v-if="presetsError" class="ob-key-status error">{{ presetsError }}</p>
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="busy || presetsLoading" @click="goNext">
+              <span v-if="busy" class="ob-spinner" />
+              {{ [...picked].some(k => !owned.has(k)) ? 'Add and continue' : 'Next' }}
+            </button>
+          </div>
+        </template>
+
+        <!-- ── Radarr / Sonarr ── -->
+        <template v-else-if="step === 'arr'">
+          <div class="ob-icon">🔔</div>
+          <h2 class="ob-title">Radarr and Sonarr</h2>
+          <p class="ob-sub">
+            One webhook per Radarr or Sonarr now covers every library: each new title is drawn with its
+            library's design preset. Simposter can also tag the titles it manages.
+          </p>
+          <template v-if="arrInstances.length">
+            <div v-for="inst in arrInstances" :key="inst.id" class="ob-server-form">
+              <div class="ob-server-heading" style="cursor: default;">
+                {{ inst.name || arrLabel(inst.type) }} <span class="ob-optional">{{ arrLabel(inst.type) }}</span>
+              </div>
+              <label class="ob-lib-row" :class="{ selected: tagDraft[inst.id] }" @click.prevent="tagDraft[inst.id] = !tagDraft[inst.id]">
+                <span class="ob-checkbox" :class="{ checked: tagDraft[inst.id] }"><svg v-if="tagDraft[inst.id]" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="ob-row-body">
+                  <span class="ob-row-title">Tag the titles Simposter manages</span>
+                  <span class="ob-row-desc" style="display: block;">Adds {{ OUR_TAGS[inst.type] }}, and takes them off when Simposter stops. Your other tags are never changed.</span>
+                </span>
+              </label>
+              <div class="tour-hooks">
+                <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="!(`arr:${inst.id}` in settings.savedServerUrls.value)" />
+              </div>
+            </div>
+            <p class="ob-hint-text">An older webhook made for one preset still works. Replace it with an "All libraries" one to use each library's design preset.</p>
+          </template>
+          <ArrStep v-else ref="arrRef" preset-id="" preset-free />
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="busy" @click="goNext"><span v-if="busy" class="ob-spinner" /> Next</button>
+          </div>
+        </template>
+
+        <!-- ── Libraries ── -->
+        <template v-else-if="step === 'libraries'">
+          <div class="ob-icon">🗂️</div>
+          <h2 class="ob-title">Your libraries' artwork plan</h2>
+          <p class="ob-sub">
+            Each library now has one plan for every piece. This shows what each library does today;
+            change any of it, or press Next to keep it.
+          </p>
+          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" keep-links />
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="busy" @click="goNext"><span v-if="busy" class="ob-spinner" /> Next</button>
+          </div>
+        </template>
+
+        <!-- ── More ── -->
+        <template v-else-if="step === 'more'">
+          <div class="ob-icon">🧭</div>
+          <h2 class="ob-title">A few more things</h2>
+          <div v-if="siloServers.length" class="ob-server-form">
+            <div class="ob-server-heading" style="cursor: default;">Silo</div>
+            <label v-for="s in siloServers" :key="s.id" class="ob-lib-row" :class="{ selected: siloDraft[s.id] }" @click.prevent="siloDraft[s.id] = !siloDraft[s.id]">
+              <span class="ob-checkbox" :class="{ checked: siloDraft[s.id] }"><svg v-if="siloDraft[s.id]" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="ob-row-body">
+                <span class="ob-row-title">Send thumb art as the backdrop{{ siloServers.length > 1 ? ` (${s.name || s.url})` : '' }}</span>
+                <span class="ob-row-desc" style="display: block;">Silo shows the backdrop as the thumb, so thumb art goes there.</span>
+              </span>
+            </label>
+          </div>
+          <div class="tour-cards">
+            <div v-for="m in MORE" :key="m.title" class="tour-card">
+              <div>
+                <div class="tour-card-title">{{ m.title }}</div>
+                <div class="tour-card-text">{{ m.text }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="busy" @click="goNext"><span v-if="busy" class="ob-spinner" /> Next</button>
+          </div>
+        </template>
+
+        <!-- ── Finish ── -->
+        <template v-else>
+          <div class="ob-icon">✅</div>
+          <h2 class="ob-title">You're all set</h2>
+          <ul class="tour-summary">
+            <li v-if="done.presets">Added {{ done.presets }} starter preset{{ done.presets === 1 ? '' : 's' }}.</li>
+            <li v-if="arrInstances.length > arrAtStart">Added {{ arrInstances.length - arrAtStart === 1 ? 'a Radarr or Sonarr' : 'Radarr and Sonarr' }} connection.</li>
+            <li v-if="done.tags">Saved the Radarr and Sonarr tag choices.</li>
+            <li v-if="done.libraries">Saved the libraries' artwork plans.</li>
+            <li v-if="done.silo">Saved the Silo thumb art choice.</li>
+            <li v-if="!done.presets && !done.tags && !done.libraries && !done.silo && arrInstances.length <= arrAtStart">Nothing was changed.</li>
+          </ul>
+          <p class="ob-sub">You can open this tour again from Settings, Advanced, and the full list of changes from What's new on the Help page.</p>
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="busy" @click="finish(true)">Done</button>
+          </div>
+        </template>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped src="./onboarding/onboardingForm.css"></style>
+<style scoped>
+.ob-backdrop {
+  position: fixed; inset: 0; z-index: 9000;
+  background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.ob-modal {
+  background: #12141f; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px;
+  padding: 32px 28px 24px; width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 16px;
+}
+.ob-modal.wide { max-width: 860px; }
+.ob-dots { display: flex; gap: 6px; justify-content: center; }
+.ob-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); transition: background-color 0.2s; }
+.ob-dot.active { background: var(--accent, #3dd6b7); width: 20px; border-radius: 4px; }
+.ob-dot.done { background: rgba(61, 214, 183, 0.4); }
+.ob-icon { font-size: 34px; text-align: center; line-height: 1; }
+.ob-title { margin: 0; font-size: var(--fs-heading); font-weight: 700; color: #eef2ff; text-align: center; }
+.ob-sub { margin: 0; font-size: var(--fs-small); color: #8892aa; text-align: center; line-height: 1.5; }
+.ob-actions {
+  display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+  margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ob-btn-primary {
+  padding: 9px 22px; background: var(--accent, #3dd6b7); color: #0b0d14; border: none; border-radius: 8px;
+  font-size: var(--fs-body); font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px;
+}
+.ob-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.ob-btn-ghost {
+  padding: 9px 14px; background: transparent; color: #8892aa; border: none; border-radius: 8px;
+  font-size: var(--fs-body); cursor: pointer;
+}
+.ob-btn-ghost:hover { color: #dbe4ff; }
+.ob-spinner {
+  display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: currentColor; border-radius: 50%; animation: ob-spin 0.8s linear infinite;
+}
+@keyframes ob-spin { to { transform: rotate(360deg); } }
+
+.tour-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
+.tour-card {
+  display: flex; gap: 10px; padding: 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.tour-card-icon { font-size: 20px; line-height: 1.2; }
+.tour-card-title { font-size: var(--fs-body); font-weight: 600; color: #eef2ff; }
+.tour-card-text { font-size: var(--fs-meta); color: #8892aa; line-height: 1.45; margin-top: 2px; }
+.tour-sub-head { margin: 6px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; }
+.tour-preset-group { display: flex; flex-direction: column; gap: 6px; }
+.tour-preview { width: 34px; height: 51px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+.tour-preview.wide { width: 72px; height: 40.5px; }
+.tour-hooks :deep(select) { max-width: 100%; }
+.tour-summary { margin: 0; padding-left: 20px; color: #dbe4ff; font-size: var(--fs-body); line-height: 1.6; }
+
+@media (max-width: 520px) {
+  .ob-modal { padding: 22px 16px 18px; }
+  .ob-title { font-size: var(--fs-title); }
+}
+
+:root[data-theme='light'] .ob-modal { background: var(--surface-soft); }
+:root[data-theme='light'] .ob-title,
+:root[data-theme='light'] .tour-card-title,
+:root[data-theme='light'] .tour-summary { color: var(--text-primary); }
+:root[data-theme='light'] .ob-sub,
+:root[data-theme='light'] .tour-card-text,
+:root[data-theme='light'] .ob-btn-ghost { color: var(--text-secondary); }
+</style>

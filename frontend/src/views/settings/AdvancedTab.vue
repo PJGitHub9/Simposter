@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { launchOnboarding } from '@/composables/useOnboardingLauncher'
+import { launchOnboarding, launchV2Tour } from '@/composables/useOnboardingLauncher'
 import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
 import FullDbBackup from '@/components/settings/FullDbBackup.vue'
 import { useSettingsStore } from '@/stores/settings'
@@ -274,6 +274,13 @@ const moveApiDown = (api: string) => {
           <p>Step through servers, libraries, keys and starter presets again. Nothing is cleared.</p>
         </div>
         <button @click="launchOnboarding" class="secondary">Run setup wizard</button>
+      </div>
+      <div class="preset-action-item">
+        <div class="preset-info">
+          <strong>Simposter 2 tour</strong>
+          <p>What's new in v2: starter presets, Radarr and Sonarr webhooks and tags, and each library's artwork plan.</p>
+        </div>
+        <button @click="launchV2Tour" class="secondary">Run the v2 tour</button>
       </div>
     </div>
 

@@ -577,6 +577,9 @@ class UISettings(BaseModel):
     notifications: NotificationSettings = Field(default_factory=NotificationSettings)
     apiOrder: List[str] = Field(default_factory=lambda: ["tmdb", "tvdb", "fanart", "mediux"])
     onboarding_completed: bool = False
+    # v1.9.99: the "What's new in v2" walkthrough was finished or skipped.
+    # Installs set up with the v2 wizard set it when the wizard ends.
+    v2_tour_completed: bool = False
     mediaServers: List[MediaServerEntry] = Field(default_factory=list)
     libraryGroups: List[LibraryGroup] = Field(default_factory=list)
     arrInstances: List[ArrInstance] = Field(default_factory=list)

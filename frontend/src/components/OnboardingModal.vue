@@ -1030,6 +1030,7 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     // the real settings (timezone, performance, automation, scan schedule...).
     if (saveWizardSettings) await saveSettings()
     settings.onboardingCompleted.value = true
+    settings.v2TourCompleted.value = true  // the v2 wizard already covered it
     await settings.save()
     try { localStorage.removeItem(WIZARD_GROUPS_KEY) } catch { /* ignore */ }
     if (saveWizardSettings) await startFirstRun()
@@ -1059,6 +1060,7 @@ const close = async () => {
     // install's settings on a re-run) and only mark onboarding complete.
     try {
       settings.onboardingCompleted.value = true
+      settings.v2TourCompleted.value = true  // the v2 wizard already covered it
       await settings.save()
     } catch { /* non-fatal */ }
     await addOverlaysToDefaultPreset()
