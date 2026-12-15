@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.9.113 (2026-12-15)
+## v1.9.114 (2026-12-15)
 
 `simposter-v2` branch. Merges PR 114 (Seerr integration, by Xornop) into v2. The Seerr settings card is a fold under Ratings & Lists, next to Maintainerr.
 
@@ -11,6 +11,13 @@
 - Overlay editor: the Seerr values and field are offered once Seerr is set up, a warning shows on layers that use them when it isn't, and the preview has a "Requested by (Seerr)" test value (comma-separated) and loads the real requesters for a picked item.
 - More Seerr data per title (new `seerr_requests` columns `request_status`, `is_4k`, `media_status`, `approved_by`, `avatar`): text values `{request_count}`, `{days_since_request}`, `{approved_by}` (`modifiedBy` of an approved/failed/completed request) and `{seerr_status}` ("Partially available", ...), and Show when fields Number of requesters, Days since requested, Approved by, Seerr status (`media.status`, or `status4k` for a 4K-only request; a pending request without a media status counts as pending) and Requested in 4K (yes/no).
 - **Requester avatar**: new layer field `image_source: "seerr_avatar"` (with `avatar_round`, default true) on an image layer, or as the image next to a Kometa-placed text layer. `seerr_client.load_avatar()` resolves Seerr's relative avatar paths against the Seerr address (fetched like its API, key included, no redirects) and fetches other links (plex.tv, Gravatar) through `safe_get(strict=True)`; the image is cached a week in `seerr_avatar_cache/` and made a 150 px square (circle-masked when round). A title nobody requested gets no avatar (an image layer is skipped, a text layer is drawn without it). Free-placed image layers get it through `_apply_custom_image`'s new preloaded `_image`. `GET /api/seerr/avatar?name=&round=` serves it for the editor preview, which draws a placeholder initial with example values. Overlay Refresh counts a different avatar as a change (`_element_value`).
+
+## v1.9.113 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.113).
+
+### Fixed
+- **Settings > Libraries:** a library group you just added showed an empty Artwork box until you saved. It now shows the starting plan (posters sent automatically with a Simposter design, everything else off), and you can change it before the first save.
 
 ## v1.9.112 (2026-12-15)
 

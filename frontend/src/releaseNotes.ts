@@ -10,7 +10,7 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: 'v1.9.113',
+    version: 'v1.9.114',
     date: '2026-12-15',
     sections: [
       {
@@ -20,6 +20,13 @@ export const releaseNotes: ReleaseNote[] = [
           "Also from Seerr: the requester's avatar as an image (or next to a text), how many people asked for it, days since the request, who approved it, Seerr's status (e.g. \"Partially available\") and whether it was requested in 4K.",
         ],
       },
+    ],
+  },
+  {
+    version: 'v1.9.113',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['A newly added library group shows its Artwork settings straight away instead of an empty box.'] },
     ],
   },
   {
