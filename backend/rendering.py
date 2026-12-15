@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from io import BytesIO
+import re
 import shutil
 import subprocess
 import tempfile
@@ -52,6 +53,30 @@ def _mediux_auth_headers(url: str) -> dict:
     return mediux_client.auth_headers_for(url)
 
 
+_OWN_POSTER_PATH = re.compile(r"^/api/(movie|tv-show)/([A-Za-z0-9_-]+)/poster(?:\?[^#]*)?$")
+
+
+def _read_own_cached_poster(url: str) -> Optional[bytes]:
+    """Bytes of a title's poster from Simposter's own poster cache, for a
+    relative /api/movie/<key>/poster or /api/tv-show/<key>/poster path (what
+    /api/preview falls back to for a Jellyfin/Emby title with no TMDb poster).
+    Read from disk, never fetched over HTTP. None for any other URL, or when the
+    poster isn't cached."""
+    m = _OWN_POSTER_PATH.match(url or "")
+    if not m:
+        return None
+    from .config import POSTER_CACHE_DIR
+    name = m.group(2) if m.group(1) == "movie" else f"tv_{m.group(2)}"
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        candidate = Path(POSTER_CACHE_DIR) / f"{name}.{ext}"
+        if candidate.is_file():
+            try:
+                return candidate.read_bytes()
+            except OSError:
+                return None
+    return None
+
+
 def _download_image(url: str) -> Image.Image:
     """
     Fetch an image from a URL and return a PIL Image (RGBA).
@@ -60,6 +85,12 @@ def _download_image(url: str) -> Image.Image:
     """
     if not url:
         raise ValueError("Empty image URL")
+
+    own = _read_own_cached_poster(url)
+    if own is not None:
+        img = Image.open(BytesIO(own))
+        img.load()
+        return img.convert("RGBA")
 
     from .middleware.validation import assert_fetch_url_safe, safe_get
     assert_fetch_url_safe(url)
