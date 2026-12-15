@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.113 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.113).
+
+### Fixed
+- **Settings > Libraries:** a library group you just added showed an empty Artwork box until you saved. It now shows the starting plan (posters sent automatically with a Simposter design, everything else off), and you can change it before the first save.
+
 ## v1.9.112 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.112).

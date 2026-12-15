@@ -144,11 +144,11 @@
             </button>
           </header>
           <div class="lp-panel">
-          <div v-if="group.artPlan" class="auto-gen-section library-default">
+          <div class="auto-gen-section library-default">
             <LibraryMap
               v-if="showMap"
               :group="group"
-              :plan="group.artPlan"
+              :plan="plan"
               :rules="group.posterModeRules || []"
               :is-tv="isTv"
               :poster-presets="allPresets"
@@ -157,7 +157,7 @@
               :counts="ruleMatchCounts[group.id] || []"
             />
             <ArtPlanEditor
-              :model-value="group.artPlan"
+              :model-value="plan"
               :is-tv="isTv"
               :poster-presets="allPresets"
               :thumb-presets="thumbPresets"
@@ -776,6 +776,19 @@ const presetValue = computed(() => {
 })
 // The plan's poster choice is also the library's poster plan, so Save
 // re-applies it to the titles when it changed (SettingsView's rule check).
+// v1.9.113: a group added in this session has no plan until the server sends
+// one back after Save, so the Artwork box was empty. Show the plan the server
+// gives a group with no settings (art_plan.from_legacy); editing it sets
+// artPlan, and leaving it alone saves exactly that.
+const defaultArtPlan = (): ArtPlan => ({
+  scan: false, fillFollowedGaps: false, oneCreator: false,
+  poster: { auto: true, source: 'design', templateId: null, presetId: null, overlays: false, waiting: 'server' },
+  season: { source: 'series', templateId: null, presetId: null, waiting: 'server', overlays: false },
+  thumb: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
+  backdrop: { auto: false, source: 'tmdb', waiting: 'tmdb', overlays: false },
+  titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
+})
+const plan = computed<ArtPlan>(() => props.group.artPlan || defaultArtPlan())
 function onArtPlan(next: ArtPlan) {
   const po = next.poster
   const mode = po.source === 'mediux' ? (po.overlays ? 'mediux_overlay' : 'mediux')
