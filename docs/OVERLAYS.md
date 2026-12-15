@@ -173,6 +173,7 @@ A **Text** layer can include values that are filled in per item. Use **+ Insert 
 | Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}` |
 | Dates | `{countdown}` ([Countdowns](#countdowns)) |
 | Maintainerr | `{leaving}`, `{leaving_date}`, `{leaving_day}`, `{leaving_days}` ([Maintainerr leaving dates](#maintainerr-leaving-dates)) |
+| Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}`, `{request_count}`, `{days_since_request}`, `{approved_by}`, `{seerr_status}` ([Seerr requesters](#seerr-requesters)) |
 | Ratings | `{audience_rating}`, `{critic_rating}` (media server or MDBList); with MDBList also `{mdb_rating}`, `{mdb_imdb_rating}`, `{mdb_tomatoes_rating}`, `{mdb_tomatoesaudience_rating}`, `{mdb_metacritic_rating}`, `{mdb_metacriticuser_rating}`, `{mdb_tmdb_rating}`, `{mdb_trakt_rating}`, `{mdb_letterboxd_rating}`, `{mdb_myanimelist_rating}`, `{mdb_average_rating}` |
 
 If a value is missing for an item (no rating yet, no MDBList key), the layer isn't drawn at all rather than showing an empty or literal `{…}` text.
@@ -312,6 +313,37 @@ Text values (Insert value → Maintainerr):
 Write the sentence yourself: `Leaving {leaving}`. Show when fields: **Removal date** (date rules), **Days until removal** (`is at most 7`, or `is set` = in any Maintainerr collection) and **Maintainerr collection** (its name).
 
 Example: a red box layer with "Show when: Days until removal is set", and a text layer `Leaving {leaving}`. Items not in a Maintainerr collection get neither.
+
+### Seerr requesters
+
+[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General → API Key**) in **Settings → Ratings & Lists → Seerr** and click **Test**.
+
+Text values (Insert value → Seerr):
+
+| Value | Example |
+|-------|---------|
+| `{requested_by}` | `Jan`: the display name of whoever requested it first |
+| `{requested_by_all}` | `Jan, Piet`: everyone who requested it |
+| `{requested_date}` | `2026-11-02`: the date of the first request |
+| `{request_count}` | `2`: how many people requested it |
+| `{days_since_request}` | `3`: days since the first request |
+| `{approved_by}` | `Admin`: who approved the request (missing while it's pending) |
+| `{seerr_status}` | `Available`, `Partially available`, `Processing`, `Pending` or `Deleted` |
+
+Show when fields (group Seerr):
+
+- **Requested by** matches anyone who requested the title, e.g. `Requested by is Jan` to give one person's requests their own colour.
+- **Number of requesters**, **Days since requested** (e.g. `is at most 7` for a "New request" badge) and **Approved by**.
+- **Seerr status**, e.g. `is Partially available` for a "Missing seasons" badge on shows.
+- **Requested in 4K** (yes / no).
+
+**Requester avatar**: an **Image** layer can show the requester's profile picture: set its **Source** to *Seerr: avatar of whoever requested it*. A Kometa-placed **Text** layer can put it next to the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`. **Round** cuts it to a circle; at scale 1 it's 150 px square. Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar) and are kept for a week. In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
+
+- Declined requests are ignored; pending, approved and available ones count.
+- Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season shows its show's requester.
+- Requests are fetched at most once an hour (Overlay Refresh fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an [Overlay Refresh](#overlay-refresh).
+
+Example: a text layer `Requested by {requested_by}`. Titles nobody requested (added by hand) get no layer.
 
 Every active Maintainerr collection counts, whatever its action, including ones that only unmonitor, change the quality profile or do nothing (a "do nothing" collection with no day count makes its items due today). To show only real removals, add a **Maintainerr collection** rule naming the collections that delete. An item in several collections uses the earliest date, as Maintainerr does. The Plex and Jellyfin copies of a title get the same date. A season in a season collection gets its own date; any other season gets its show's. Simposter fetches Maintainerr's collections at most once an hour while rendering, and always just before an Overlay Refresh run. Because `{leaving}` changes from day to day, give the library group a daily [Overlay Refresh](#overlay-refresh) (e.g. `5 0 * * *`); the page shows a hint when it doesn't run daily. Postponing an item in Maintainerr moves its date, and the next refresh updates the poster.
 

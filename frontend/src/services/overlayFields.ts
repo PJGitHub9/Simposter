@@ -32,7 +32,7 @@ export const setMediaServerOptions = (servers: Array<{ id: string; label: string
   if (def) def.options = [...servers.map(s => ({ value: s.id, label: s.label })), ...opts(MEDIA_SERVER_TYPES)]
 }
 
-export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Lists', 'Dates', 'Maintainerr', 'Item'] as const
+export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Lists', 'Dates', 'Maintainerr', 'Seerr', 'Item'] as const
 
 export const FIELDS: FieldDef[] = [
   {
@@ -148,6 +148,32 @@ export const FIELDS: FieldDef[] = [
   {
     value: 'maintainerr_collection', label: 'Maintainerr collection', group: 'Maintainerr', kind: 'text', placeholder: 'Leaving Soon',
     hint: "A Maintainerr collection it's in.", note: 'Needs Maintainerr',
+  },
+  {
+    value: 'requested_by', label: 'Requested by', group: 'Seerr', kind: 'text', placeholder: 'jan',
+    hint: 'Someone who requested it in Seerr (their display name).', note: 'Needs Seerr',
+  },
+  {
+    value: 'request_count', label: 'Number of requesters', group: 'Seerr', kind: 'number', placeholder: '2',
+    hint: 'How many people requested it.', note: 'Needs Seerr',
+  },
+  {
+    value: 'days_since_request', label: 'Days since requested', group: 'Seerr', kind: 'number', placeholder: '7',
+    hint: 'Days since the first request, e.g. "is at most 7" for new requests.', note: 'Needs Seerr',
+  },
+  {
+    value: 'approved_by', label: 'Approved by', group: 'Seerr', kind: 'text', placeholder: 'admin',
+    hint: 'Who approved the request in Seerr.', note: 'Needs Seerr',
+  },
+  {
+    value: 'seerr_status', label: 'Seerr status', group: 'Seerr', kind: 'choice',
+    options: opts([['available', 'Available'], ['partially_available', 'Partially available'],
+      ['processing', 'Processing'], ['pending', 'Pending'], ['deleted', 'Deleted']]),
+    hint: 'The status Seerr shows for the title, e.g. "Partially available" when seasons are missing.', note: 'Needs Seerr',
+  },
+  {
+    value: 'requested_4k', label: 'Requested in 4K', group: 'Seerr', kind: 'choice',
+    options: opts([['yes', 'Yes'], ['no', 'No']]), hint: 'Someone requested the 4K version.', note: 'Needs Seerr',
   },
 ]
 
@@ -333,15 +359,29 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'leaving_date', label: 'Leaving date', group: 'Maintainerr', example: 'Nov 12', note: 'Needs Maintainerr' },
   { key: 'leaving_day', label: 'Leaving weekday', group: 'Maintainerr', example: 'Wednesday', note: 'Needs Maintainerr' },
   { key: 'leaving_days', label: 'Days until leaving', group: 'Maintainerr', example: '6', note: 'Needs Maintainerr' },
+  { key: 'requested_by', label: 'Requested by (first requester)', group: 'Seerr', example: 'Jan', note: 'Needs Seerr' },
+  { key: 'requested_by_all', label: 'Requested by (everyone)', group: 'Seerr', example: 'Jan, Piet', note: 'Needs Seerr' },
+  { key: 'requested_date', label: 'Request date', group: 'Seerr', example: '2026-11-02', note: 'Needs Seerr' },
+  { key: 'request_count', label: 'Number of requesters', group: 'Seerr', example: '2', note: 'Needs Seerr' },
+  { key: 'days_since_request', label: 'Days since requested', group: 'Seerr', example: '3', note: 'Needs Seerr' },
+  { key: 'approved_by', label: 'Approved by', group: 'Seerr', example: 'Admin', note: 'Needs Seerr' },
+  { key: 'seerr_status', label: 'Seerr status', group: 'Seerr', example: 'Partially available', note: 'Needs Seerr' },
 ]
 
-export const TEXT_VARIABLE_GROUPS = ['Item', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr'] as const
+export const TEXT_VARIABLE_GROUPS = ['Item', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr', 'Seerr'] as const
 
 /** Fields and {text} values that only have data with an MDBList API key. */
 export const needsMdblist = (item: { note?: string }): boolean => /MDBList/i.test(item.note || '')
 
 /** Fields and {text} values that only have data once Maintainerr is set up. */
 export const needsMaintainerr = (item: { note?: string }): boolean => /Maintainerr/i.test(item.note || '')
+
+/** Fields and {text} values that only have data once Seerr is set up. */
+export const needsSeerr = (item: { note?: string }): boolean => /Seerr/.test(item.note || '')
+
+/** Context keys that come from Seerr (rule fields and {text} values). */
+export const SEERR_KEYS = new Set(['requested_by', 'requested_by_all', 'requested_date', 'request_count',
+  'days_since_request', 'approved_by', 'seerr_status', 'requested_4k'])
 
 /** Context keys that come from Maintainerr (rule fields and {text} values). */
 export const MAINTAINERR_KEYS = new Set(['removal_date', 'days_until_removal', 'maintainerr_collection',

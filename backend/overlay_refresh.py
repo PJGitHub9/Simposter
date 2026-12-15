@@ -306,7 +306,7 @@ _DESIGN_WORDS = [
     ("position", ("position_x", "position_y", "anchor", "horizontal_align", "vertical_align",
                   "horizontal_offset", "vertical_offset", "queue", "queue_positions")),
     ("size", ("scale", "max_width", "max_height", "font_size", "addon_scale", "width", "height")),
-    ("image", ("asset_id", "url", "image", "badge_assets", "full_cover")),
+    ("image", ("asset_id", "url", "image", "badge_assets", "full_cover", "avatar_round")),
     ("text", ("text",)),
     ("font", ("font_family", "font_path", "font_weight", "font_style")),
     ("outline", ("stroke_width", "stroke_color")),
@@ -1040,6 +1040,10 @@ def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
             from . import maintainerr_client, maintainerr_data
             if maintainerr_client.is_configured() and maintainerr_data.sync(force=True):
                 out["maintainerr"] = 1
+        if needs.get("seerr"):
+            from . import seerr_client, seerr_data
+            if seerr_client.is_configured() and seerr_data.sync(force=True):
+                out["seerr"] = 1
         if needs["lists"]:
             out["lists"] = list_sources.refresh_due(needs["lists"])
         if needs["ratings"]:
@@ -1051,9 +1055,10 @@ def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
                         out["ratings"] += mdb.prefetch_ratings(kind, ids)
     except Exception as e:
         logger.info("[OVERLAY_REFRESH] Updating lists/ratings before the run failed: %s", e)
-    if out["lists"] or out["ratings"] or out.get("maintainerr"):
-        logger.info("[OVERLAY_REFRESH] Updated %d list(s), %d rating(s)%s before checking", out["lists"], out["ratings"],
-                    " and the Maintainerr removal dates" if out.get("maintainerr") else "")
+    if out["lists"] or out["ratings"] or out.get("maintainerr") or out.get("seerr"):
+        logger.info("[OVERLAY_REFRESH] Updated %d list(s), %d rating(s)%s%s before checking", out["lists"], out["ratings"],
+                    " and the Maintainerr removal dates" if out.get("maintainerr") else "",
+                    " and the Seerr requests" if out.get("seerr") else "")
     return out
 
 
@@ -1098,6 +1103,10 @@ def refresh_all_data() -> Dict[str, Any]:
             from . import maintainerr_client, maintainerr_data
             if maintainerr_client.is_configured():
                 out["maintainerr"] = 1 if maintainerr_data.sync(force=True) else 0
+        if needs.get("seerr"):
+            from . import seerr_client, seerr_data
+            if seerr_client.is_configured():
+                out["seerr"] = 1 if seerr_data.sync(force=True) else 0
         if needs["lists"]:
             out["lists"] = list_sources.refresh_due(needs["lists"], force=True)
             data_refresh_status["lists"] = out["lists"]

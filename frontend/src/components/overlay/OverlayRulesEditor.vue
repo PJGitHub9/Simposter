@@ -4,7 +4,7 @@
 // when several overlap lives in the config-level Badge sets panel.
 import { normalizeListUrl, type OverlayCondition, type OverlayRuleFields } from '@/services/overlayEngine'
 import { computed, onMounted, ref, watchEffect } from 'vue'
-import { FIELDS, FIELD_GROUPS, fieldDef, opsFor, opDef, needsMdblist, needsMaintainerr, rangeParts, setMediaServerOptions } from '@/services/overlayFields'
+import { FIELDS, FIELD_GROUPS, fieldDef, opsFor, opDef, needsMdblist, needsMaintainerr, needsSeerr, rangeParts, setMediaServerOptions } from '@/services/overlayFields'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import DateRangeInput from '@/components/overlay/DateRangeInput.vue'
 import { useSettingsStore } from '@/stores/settings'
@@ -28,11 +28,14 @@ const hasListSource = computed(() => hasMdblistKey.value || !!settings.wetrakr.v
   || !!settings.simkl.value.clientId || !!(settings.floppy.value.url && settings.floppy.value.token))
 // Maintainerr removal dates once a Maintainerr address is saved.
 const hasMaintainerr = computed(() => !!settings.maintainerr.value.url)
+// Seerr requesters once a Seerr address and API key are saved.
+const hasSeerr = computed(() => !!(settings.seerr.value.url && settings.seerr.value.apiKey))
 const fieldsFor = (c: OverlayCondition) => {
   const current = fieldDef(String(c.field || ''))?.value
   const offered = (f: (typeof FIELDS)[number]) => f.value === current
     || (f.kind === 'list' ? hasListSource.value
       : needsMaintainerr(f) ? hasMaintainerr.value
+      : needsSeerr(f) ? hasSeerr.value
       : (hasMdblistKey.value || !needsMdblist(f)))
   return FIELD_GROUPS
     .map(g => ({ group: g, fields: FIELDS.filter(f => f.group === g && offered(f)) }))

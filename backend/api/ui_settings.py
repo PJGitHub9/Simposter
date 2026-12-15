@@ -405,7 +405,7 @@ def _read_settings(include_env: bool = True) -> UISettings:
         # Merge with defaults so newly added fields are included
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False)
         merged = {**defaults, **data}
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {**defaults.get(nested_key, {}), **data.get(nested_key, {})}
 
         # ENV variables are now copied to DB on container startup instead of runtime overrides
@@ -499,6 +499,13 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         if "maintainerr" in payload.model_fields_set and isinstance(_new_mtr, dict)                 and _new_mtr.get("apiKey") in (SECRET_MASK, "", None):
             if not same_origin(_new_mtr.get("url"), _old_mtr.get("url")):
                 incoming["maintainerr"] = {**_new_mtr, "apiKey": ""}
+        # Same rule for the Seerr API key.
+        _old_srr = (current.get("seerr") or {})
+        _new_srr = (incoming.get("seerr") or {})
+        if "seerr" in payload.model_fields_set and isinstance(_new_srr, dict) \
+                and _new_srr.get("apiKey") in (SECRET_MASK, "", None):
+            if not same_origin(_new_srr.get("url"), _old_srr.get("url")):
+                incoming["seerr"] = {**_new_srr, "apiKey": ""}
         incoming = _restore_unchanged_secrets(incoming, current)
         incoming = _restore_unchanged_media_server_secrets(incoming, current)
         incoming = _restore_unchanged_arr_secrets(incoming, current)
@@ -510,7 +517,7 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         # v1.9.99: a page from before v2 doesn't send the tour flag; keep the stored one.
         if "v2_tour_completed" not in payload.model_fields_set:
             merged["v2_tour_completed"] = bool(current.get("v2_tour_completed"))
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {
                 **defaults.get(nested_key, {}),
                 **current.get(nested_key, {}),
@@ -523,6 +530,8 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             merged["posterApi"] = current.get("posterApi") or defaults.get("posterApi")
         if "maintainerr" not in payload.model_fields_set:
             merged["maintainerr"] = current.get("maintainerr") or defaults.get("maintainerr")
+        if "seerr" not in payload.model_fields_set:
+            merged["seerr"] = current.get("seerr") or defaults.get("seerr")
         if "mediux" not in payload.model_fields_set:
             merged["mediux"] = current.get("mediux") or defaults.get("mediux")
         else:
@@ -714,6 +723,15 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
                 maintainerr_data.clear()
             except Exception as mtr_err:
                 logger.debug("[UI_SETTINGS] Clearing the Maintainerr snapshot failed: %s", mtr_err)
+
+        # Same for Seerr: another server (or key) means other requests.
+        _srr_key = lambda d: (str(d.get("url") or ""), str(d.get("apiKey") or ""))
+        if _srr_key(current.get("seerr") or {}) != _srr_key(merged.get("seerr") or {}):
+            try:
+                from .. import seerr_data
+                seerr_data.clear()
+            except Exception as srr_err:
+                logger.debug("[UI_SETTINGS] Clearing the Seerr snapshot failed: %s", srr_err)
 
         # Apply retry scheduler setting
         try:

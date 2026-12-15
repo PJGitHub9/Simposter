@@ -215,6 +215,7 @@ export type WeTrakrSettings = { clientId: string }
 export type SimklSettings = { clientId: string }
 export type FloppySettings = { url: string; token: string }
 export type MaintainerrSettings = { url: string; apiKey: string }
+export type SeerrSettings = { url: string; apiKey: string }
 export type MediuxSettings = {
   // MediUX's public API needs no key (v1.8.110); this switches the source on.
   enabled: boolean
@@ -322,6 +323,7 @@ export type UISettings = {
   simkl?: Partial<SimklSettings>
   floppy?: Partial<FloppySettings>
   maintainerr?: Partial<MaintainerrSettings>
+  seerr?: Partial<SeerrSettings>
   mediux?: Partial<MediuxSettings>
   imageQuality?: ImageQualitySettings
   performance?: PerformanceSettings
@@ -418,6 +420,7 @@ const wetrakr = ref<WeTrakrSettings>({ clientId: '' })
 const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
+const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
 const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
@@ -562,6 +565,7 @@ async function doLoadSettings() {
     simkl.value = { clientId: data.simkl?.clientId ?? '' }
     floppy.value = { url: data.floppy?.url ?? '', token: data.floppy?.token ?? '' }
     maintainerr.value = { url: data.maintainerr?.url ?? '', apiKey: data.maintainerr?.apiKey ?? '' }
+    seerr.value = { url: data.seerr?.url ?? '', apiKey: data.seerr?.apiKey ?? '' }
     mediux.value = {
       enabled: !!data.mediux?.enabled,
       apiKey: data.mediux?.apiKey ?? '',
@@ -685,6 +689,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       simkl: { ...simkl.value },
       floppy: { ...floppy.value },
       maintainerr: { ...maintainerr.value },
+      seerr: { ...seerr.value },
       mediux: { ...mediux.value },
       imageQuality: { ...imageQuality.value },
       performance: { ...performance.value },
@@ -745,6 +750,7 @@ export function useSettingsStore() {
     simkl,
     floppy,
     maintainerr,
+    seerr,
     mediux,
     imageQuality,
     performance,
