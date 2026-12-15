@@ -113,13 +113,26 @@ def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str]
     return None, None
 
 
-def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, str]]:
+def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
+                    rule: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, str]]:
     """The preset a MediUX title gets when no ranked creator has the piece
     (v1.9.90, LibraryGroup.mediuxFallbackPresetId). Unset: the design preset
-    when "make posters for new titles" is on, as before; "none": no fallback."""
+    when "make posters for new titles" is on, as before; "none": no fallback.
+    `rule` (v1.9.105): the title's MediUX rule; its pieces.poster.waiting
+    ("server" or "design" with presetId, else the design preset) wins."""
     from . import overlay_only
     if not library_id:
         return None
+    w = ((rule or {}).get("pieces") or {}).get("poster") or {}
+    if w.get("waiting") == "server":
+        return None
+    if w.get("waiting") == "design":
+        t, p = w.get("templateId") or "uniformlogo", w.get("presetId")
+        if p and _exists(t, p):
+            return {"template_id": t, "preset_id": p}
+        if p:
+            logger.warning("[DESIGN_PRESET] The rule's MediUX fallback preset %s no longer exists", p)
+        return library_preset(server_id, library_id, media_type)
     try:
         from .config import get_library_group_for
         g = get_library_group_for(server_id or "plex-1", str(library_id), media_type) or {}

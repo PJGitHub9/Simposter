@@ -168,7 +168,9 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
         design = design_preset.for_title(server_id, rating_key, library_id, media_type == "tv", tmdb_id)
     if not design and plan.get("mode") in ("mediux", "mediux_overlay"):
         from . import design_preset
-        design = design_preset.mediux_fallback(server_id, library_id, media_type)
+        from . import piece_plan
+        rule = piece_plan.title_rule(server_id, rating_key, library_id, media_type == "tv", tmdb_id) if rating_key else None
+        design = design_preset.mediux_fallback(server_id, library_id, media_type, rule)
     elif not design:
         design = overlay_only._group_auto_generate(server_id, library_id, media_type)
     plan["design_preset"] = ({"template_id": design.get("template_id"), "preset_id": design.get("preset_id"),

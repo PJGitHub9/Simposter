@@ -561,8 +561,9 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
 
     # v1.9.104: season posters apart from the show poster (piece_plan.py).
     from . import piece_plan, poster_mode as _pm, design_preset as _dp
+    _title_rule = piece_plan._rule_for_key(group_id, media_type, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
     season_pick = (piece_plan.season_for_key(group_id, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)),
-                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type))
+                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type, _title_rule))
                    if is_tv else {"source": "series"})
     design_seasons: List[int] = []
     wanted = [-1]
@@ -601,7 +602,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
 
     with_overlays = mode == "mediux_overlay"
     from . import design_preset
-    preset = design_preset.mediux_fallback(member[0], member[1], media_type)
+    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule)
     ov = None
     if with_overlays and send:
         ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
@@ -972,8 +973,10 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
     from PIL import Image
     from . import custom_posters, overlay_only
     idx = -1 if season_index is None else int(season_index)
-    from . import design_preset
-    preset = design_preset.mediux_fallback(server_id, library_id, media_type) or {}
+    from . import design_preset, piece_plan
+    preset = design_preset.mediux_fallback(server_id, library_id, media_type,
+                                           piece_plan.title_rule(server_id, rating_key, library_id, media_type == "tv",
+                                                                 tmdb_id, tvdb_id)) or {}
     preset_info = {"template_id": preset.get("template_id") or "", "preset_id": preset.get("preset_id") or "",
                    "preset_name": overlay_only.preset_name(preset.get("template_id") or "uniformlogo",
                                                            preset["preset_id"]) if preset.get("preset_id") else ""}

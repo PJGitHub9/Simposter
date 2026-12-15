@@ -82,6 +82,8 @@ export type PosterModeRule = {
   pieces?: RulePieces | null
 }
 export type RulePieces = {
+  // v1.9.105: a MediUX rule's "Until then" (no ranked creator has it yet)
+  poster?: { waiting: 'server' | 'design'; templateId?: string | null; presetId?: string | null }
   season?: { source: 'series' | 'design' | 'server'; templateId?: string | null; presetId?: string | null }
   backdrop?: { send: boolean }
   thumb?: { send: boolean; presetId?: string | null }

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.105 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.105).
+
+### Added
+- **MediUX rules have "Until then".** A rule set to **MediUX (auto pick)** (with or without overlays) can say what its titles get while none of your ranked creators has the piece: **the library's choice** (as before), **keep the server's**, **the design preset**, or **make it with** a preset. So in a Simposter design library, a tag like `mediux` can send those shows the best-ranked creator's art and draw the rest with your preset.
+
 ## v1.9.104 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.104).

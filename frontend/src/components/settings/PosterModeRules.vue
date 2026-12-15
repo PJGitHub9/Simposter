@@ -74,6 +74,21 @@ function onSeasonPreset(i: number, v: string) {
   const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
   setPiece(i, 'season', { source: 'design', templateId: v ? t || 'uniformlogo' : null, presetId: v ? p : null })
 }
+// v1.9.105: a MediUX rule's "Until then". '' = the library's choice.
+function waitingValue(rule: PosterModeRule): string {
+  const w = rule.pieces?.poster
+  if (!w) return ''
+  if (w.waiting === 'server') return 'server'
+  return w.presetId ? `${w.templateId || 'uniformlogo'}:${w.presetId}` : 'design'
+}
+function onWaiting(i: number, v: string) {
+  if (!v) { setPiece(i, 'poster', null); return }
+  if (v === 'server' || v === 'design') { setPiece(i, 'poster', { waiting: v }); return }
+  const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
+  setPiece(i, 'poster', { waiting: 'design', templateId: t || 'uniformlogo', presetId: p || null })
+}
+const isMediux = (rule: PosterModeRule) => rule.mode === 'mediux' || rule.mode === 'mediux_overlay'
+
 function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'): string {
   const p = rule.pieces?.[key]
   return p ? (p.send ? 'send' : 'off') : ''
@@ -142,6 +157,7 @@ function inactiveNote(rule: PosterModeRule): string {
       A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
       "Keep server poster" wins over the others and "Simposter design" loses to them; a plan set by hand in the editor or Batch Edit wins over every rule.
       "Simposter design" with a preset draws those titles with it, in webhooks and scans.
+      A MediUX rule's "Until then" says what those titles get while none of your ranked creators has the piece ("the library's choice" is the library's own Until then when its poster is MediUX; otherwise the design preset only while "Also auto-send when a library scan finds a new title" is on, else the server's poster).
       "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this library's design preset, else the preset last used on it.
     </span>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
@@ -181,6 +197,19 @@ function inactiveNote(rule: PosterModeRule): string {
       >
         <option value="">Library design preset</option>
         <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
+      <select
+        v-if="isMediux(rule)"
+        :value="waitingValue(rule)"
+        class="rule-select"
+        aria-label="Until a ranked creator has it"
+        title="What these titles get while none of your ranked creators has the piece"
+        @change="onWaiting(i, sel($event))"
+      >
+        <option value="">Until then: the library's choice</option>
+        <option value="server">Until then: keep the server's</option>
+        <option value="design">Until then: the design preset</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">Until then: make it with {{ p.name }}</option>
       </select>
       <button type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
               :aria-expanded="openPieces.has(i)" title="Season posters, backdrop, thumb art and title cards for these titles"

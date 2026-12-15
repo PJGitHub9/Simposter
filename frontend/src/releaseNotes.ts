@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.105',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['MediUX poster plan rules have "Until then": what those titles get while no ranked creator has the piece (keep the server\'s, or make it with a preset).'] },
+    ],
+  },
+  {
     version: 'v1.9.104',
     date: '2026-12-15',
     sections: [
