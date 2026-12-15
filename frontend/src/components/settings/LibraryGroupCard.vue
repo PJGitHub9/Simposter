@@ -121,7 +121,7 @@
     <!-- Library default: the artwork plan (v1.9.93, ArtPlanEditor / backend/art_plan.py). -->
     <div v-if="hasAnyMember && group.artPlan" class="auto-gen-section library-default">
       <span class="label-text">Library default</span>
-      <span class="help-text">What every title in this library gets. Rules below and plans set by hand in the editor or Batch Edit win over it. Saving a new poster choice applies it to every title, so with MediUX their posters are sent.</span>
+      <span class="help-text">What each title in this library gets. Rules below and choices made by hand win over it. A new poster choice applies to every title when you save.</span>
       <ArtPlanEditor
         :model-value="group.artPlan"
         :is-tv="isTv"

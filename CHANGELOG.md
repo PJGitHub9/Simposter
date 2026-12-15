@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.95 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.95).
+
+### Changed
+- **Tidier artwork plan.** Each piece is one box with its **Auto-send** switch in the corner and its choices as label and dropdown rows (From, Preset, Overlays, Until then). The separate "Send automatically" block is gone, the long help lines moved into hover text, and the options (scan, one creator, fill gaps) sit together under the boxes. Boxes sit side by side on wide screens. Nothing about how it works changed.
+
 ## v1.9.94 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.94).
