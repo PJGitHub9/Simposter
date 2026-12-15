@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.97',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Thumb Art: a Missing filter (and Has thumb art), with a count of the titles that have none.'] },
+      { title: 'Fixed', items: ['Phones: the menu no longer shows only icons when the sidebar is collapsed on a computer.'] },
+    ],
+  },
+  {
     version: 'v1.9.96',
     date: '2026-12-15',
     sections: [

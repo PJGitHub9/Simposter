@@ -38,6 +38,11 @@ const { items, loading, fetchItems } = useArtLibraryCache<ThumbArtItem>('thumb-a
 const search = ref('')
 const sortBy = ref<'title_asc' | 'title_desc' | 'year_desc' | 'year_asc' | 'added_desc' | 'added_asc'>('title_asc')
 const filterLabel = ref('')
+// All / has thumb art / missing (v1.9.97). Whether a title has one comes from
+// POST /api/thumb-art/status (one bulk request per server), and a tile whose
+// image fails to load counts as missing too.
+const filter = ref<'all' | 'has' | 'missing'>('all')
+const thumbStatus = ref<Record<string, boolean>>({})
 const failedImages = ref<Set<string>>(new Set())
 // Bumped after a send so the tile re-requests its image.
 const tileVersion = ref<Record<string, number>>({})
@@ -92,8 +97,35 @@ const allLabels = computed(() => {
   return Array.from(labels).sort()
 })
 
+function firstCopyKey(item: ThumbArtItem): string | null {
+  return nonPlexCopies(item)[0]?.rating_key || null
+}
+// true / false, or undefined while it isn't known yet.
+function hasThumb(item: ThumbArtItem): boolean | undefined {
+  if (failedImages.value.has(item.key)) return false
+  const k = firstCopyKey(item)
+  return k ? thumbStatus.value[k] : undefined
+}
+const missingCount = computed(() => eligibleItems.value.filter(m => hasThumb(m) === false).length)
+const statusLoaded = ref(false)
+async function loadStatus() {
+  statusLoaded.value = false
+  const ids = eligibleItems.value.map(firstCopyKey).filter((k): k is string => !!k)
+  if (!ids.length) { statusLoaded.value = true; return }
+  try {
+    const res = await fetch(`${apiBase}/api/thumb-art/status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
+    })
+    if (res.ok) thumbStatus.value = { ...thumbStatus.value, ...((await res.json())?.has || {}) }
+  } catch { /* the filter falls back to tiles that failed to load */ }
+  statusLoaded.value = true
+}
+watch(eligibleItems, () => { void loadStatus() })
+
 const displayItems = computed(() => {
   let list = eligibleItems.value
+  if (filter.value === 'missing') list = list.filter(m => hasThumb(m) === false)
+  else if (filter.value === 'has') list = list.filter(m => hasThumb(m) === true)
   if (filterLabel.value) list = list.filter((m) => (m.labels || []).includes(filterLabel.value))
   const q = search.value.trim().toLowerCase()
   if (q) list = list.filter((m) => m.title.toLowerCase().includes(q))
@@ -109,7 +141,7 @@ const displayItems = computed(() => {
 })
 
 const { page, totalPages, pagedItems, nextPage, prevPage, resetPage } = usePagedItems(displayItems)
-watch([search, sortBy, filterLabel], resetPage)
+watch([search, sortBy, filterLabel, filter], resetPage)
 
 function tileSrc(item: ThumbArtItem): string | null {
   const copy = nonPlexCopies(item)[0]
@@ -124,6 +156,7 @@ function tileServerLabel(item: ThumbArtItem): string {
 
 function refresh() {
   failedImages.value = new Set()
+  thumbStatus.value = {}
   fetchItems(isTV.value, libraryId.value, (m: any) => ({
     key: m.key,
     title: m.title,
@@ -149,6 +182,8 @@ function onThumbArtUpdated() {
   if (!selectedItem.value) return
   const key = selectedItem.value.key
   failedImages.value = new Set([...failedImages.value].filter(k => k !== key))
+  const k = firstCopyKey(selectedItem.value)
+  if (k) thumbStatus.value = { ...thumbStatus.value, [k]: true }
   tileVersion.value = { ...tileVersion.value, [key]: Date.now() }
 }
 
@@ -163,8 +198,14 @@ onMounted(() => refresh())
       <div class="header-actions">
         <div class="stats">
           <span class="stat-total">{{ eligibleItems.length }} on Jellyfin/Emby</span>
+          <span v-if="missingCount > 0" class="stat-missing">({{ missingCount }} missing)</span>
         </div>
         <input aria-label="Search" v-model="search" class="search-input" type="text" placeholder="Search..." />
+        <select aria-label="Show" v-model="filter" class="toolbar-select">
+          <option value="all">All</option>
+          <option value="has">Has thumb art</option>
+          <option value="missing">Missing</option>
+        </select>
         <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
           <option value="">All Labels</option>
           <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
@@ -195,6 +236,8 @@ onMounted(() => refresh())
 
     <div v-else-if="displayItems.length === 0" class="state-msg">
       <template v-if="search">No results for "{{ search }}".</template>
+      <template v-else-if="filter === 'missing'">{{ statusLoaded ? 'Every title here already has thumb art.' : 'Checking which titles have thumb art...' }}</template>
+      <template v-else-if="filter === 'has'">{{ statusLoaded ? 'No title here has thumb art yet.' : 'Checking which titles have thumb art...' }}</template>
       <template v-else>No titles from a Jellyfin or Emby server here yet. Run a library scan.</template>
     </div>
 

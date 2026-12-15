@@ -1650,6 +1650,39 @@ def api_thumb_art(rating_key: str, thumb: bool = False, force_refresh: bool = Fa
     return resp
 
 
+@router.post("/thumb-art/status")
+def api_thumb_art_status(ids: List[str] = Body(..., embed=True)):
+    """Which of these Jellyfin/Emby item ids have Thumb Art (v1.9.97, the
+    Thumb Art page's Missing filter). One bulk /Items request per server per
+    100 ids; ImageTags.Thumb is there when the item has one.
+    {"has": {id: true|false}}; ids that can't be checked are left out."""
+    from ..media_server import get_client
+    by_server: Dict[str, List[str]] = {}
+    for rk in dict.fromkeys(str(i) for i in (ids or [])[:5000]):
+        sid = db.get_server_id_for_rating_key(rk)
+        if sid and sid != "plex-1":
+            by_server.setdefault(sid, []).append(rk)
+    has: Dict[str, bool] = {}
+    for sid, keys in by_server.items():
+        try:
+            client = get_client(sid)
+        except Exception:
+            client = None
+        fetch = getattr(client, "_fetch_items_by_ids", None)
+        if not fetch:
+            continue
+        for i in range(0, len(keys), 100):
+            chunk = keys[i:i + 100]
+            items = fetch(chunk, fields="")
+            if not items:
+                continue  # the request failed: unknown, not missing
+            seen = {str(it.get("Id")): bool((it.get("ImageTags") or {}).get("Thumb")) for it in items}
+            for k in chunk:
+                if k in seen:
+                    has[k] = seen[k]
+    return {"has": has}
+
+
 @router.post("/movies/labels/bulk")
 def api_movie_labels_bulk(movie_keys: List[str] = Body(...)):
     """Get labels for multiple movies at once."""

@@ -164,7 +164,7 @@ The **Show** switch at the top of each library has a tab per artwork type, next 
 - **Logos**: clear logos (the transparent title graphic).
 - **Backdrops**: the background art behind the poster in Plex/Jellyfin.
 - **Square Art**: Plex only.
-- **Thumb Art**: Jellyfin/Emby only (the 16:9 "Thumb" image).
+- **Thumb Art**: Jellyfin/Emby only (the 16:9 "Thumb" image). Silo shows a thumb image too, but its API doesn't let other apps set one yet. The **Missing** filter lists the titles with no thumb art (**Has thumb art** the others); the count of missing ones is next to the title count.
 
 Click a tile to choose a new one from TMDb/Fanart.tv (or make one from a preset, for square and thumb art) and send it. Square and thumb art start on the **stock-poster** preset (the plain poster with its logo); pick another from the list. Thumb art lists your **thumb art presets** first (and starts on the first one), then your poster presets fitted to 16:9. **Save as thumb art preset** keeps the current look (preset, logo size and backdrop position) as a new thumb art preset. If the title is on several servers you pick which ones get it.
 

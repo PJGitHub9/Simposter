@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import type { TabKey } from '../../stores/ui'
 
 export type SubMenuItem = {
@@ -85,12 +85,21 @@ const iconPath = (label: string): string | null => {
   const e = getIcon(label).replace('\uFE0F', '')
   return ICONS[e] || null
 }
+
+// Phones and narrow windows (the slide-in menu): always the full menu with
+// labels, even when the desktop sidebar is collapsed to icons (v1.9.97).
+const narrowQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 900px)') : null
+const narrow = ref(!!narrowQuery?.matches)
+const onNarrow = (e: MediaQueryListEvent) => { narrow.value = e.matches }
+narrowQuery?.addEventListener?.('change', onNarrow)
+onBeforeUnmount(() => narrowQuery?.removeEventListener?.('change', onNarrow))
+const iconOnly = computed(() => props.collapsed && !narrow.value)
 </script>
 
 <template>
-  <aside :class="['sidebar', 'glass', { 'mobile-open': mobileOpen, 'collapsed': collapsed }]">
+  <aside :class="['sidebar', 'glass', { 'mobile-open': mobileOpen, 'collapsed': iconOnly }]">
     <div class="sidebar__header">
-      <div v-if="!collapsed" class="sidebar__brand">
+      <div v-if="!iconOnly" class="sidebar__brand">
         <svg class="sidebar__logo-icon" width="28" height="28" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <g transform="translate(128,140)">
             <g transform="rotate(-16)">
@@ -132,10 +141,10 @@ const iconPath = (label: string): string | null => {
 
     <nav>
       <div v-for="(tab, idx) in mainTabs" :key="tab.key" class="nav-item">
-        <span v-if="!collapsed && headingBefore(idx)" class="nav-heading">{{ headingBefore(idx) }}</span>
+        <span v-if="!iconOnly && headingBefore(idx)" class="nav-heading">{{ headingBefore(idx) }}</span>
         <!-- Collapsed: icon button with tooltip -->
         <button
-          v-if="collapsed"
+          v-if="iconOnly"
           :class="['nav-btn', 'icon-btn', { active: tab.key === activeKey }]"
           :title="getTextLabel(tab.label)"
           @click="handleTabClick(tab)"
@@ -155,7 +164,7 @@ const iconPath = (label: string): string | null => {
         </button>
 
         <!-- Submenu — only shown when expanded -->
-        <div v-if="!collapsed && tab.submenu && tab.submenu.length > 0" class="submenu">
+        <div v-if="!iconOnly && tab.submenu && tab.submenu.length > 0" class="submenu">
           <button
             v-for="item in tab.submenu"
             :key="item.key"
@@ -172,17 +181,17 @@ const iconPath = (label: string): string | null => {
     <nav class="nav-bottom" aria-label="System">
       <div v-for="tab in bottomTabs" :key="tab.key" class="nav-item">
         <button
-          :class="['nav-btn', { 'icon-btn': collapsed, active: tab.key === activeKey }]"
-          :title="collapsed ? getTextLabel(tab.label) : undefined"
+          :class="['nav-btn', { 'icon-btn': iconOnly, active: tab.key === activeKey }]"
+          :title="iconOnly ? getTextLabel(tab.label) : undefined"
           @click="handleTabClick(tab)"
         >
-          <svg v-if="iconPath(tab.label)" class="nav-svg" :width="collapsed ? 18 : 16" :height="collapsed ? 18 : 16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="iconPath(tab.label)!" /></svg>
-          <span v-if="!collapsed">{{ getTextLabel(tab.label) }}</span>
+          <svg v-if="iconPath(tab.label)" class="nav-svg" :width="iconOnly ? 18 : 16" :height="iconOnly ? 18 : 16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="iconPath(tab.label)!" /></svg>
+          <span v-if="!iconOnly">{{ getTextLabel(tab.label) }}</span>
         </button>
       </div>
-      <button class="collapse-btn" :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" @click="emit('toggleCollapse')">
+      <button class="collapse-btn" :aria-label="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'" :title="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'" @click="emit('toggleCollapse')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline v-if="collapsed" points="9 18 15 12 9 6" />
+          <polyline v-if="iconOnly" points="9 18 15 12 9 6" />
           <polyline v-else points="15 18 9 12 15 6" />
         </svg>
       </button>

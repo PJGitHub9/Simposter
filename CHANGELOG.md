@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.97 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.97).
+
+### Added
+- **Thumb Art: Missing filter.** A new **All / Has thumb art / Missing** list on the Thumb Art page, and a count of the titles with none. Simposter asks each Jellyfin or Emby server once for the whole page (one request per 100 titles).
+
+### Fixed
+- **Phones: the menu showed only icons** when the sidebar was collapsed on a computer. The slide-in menu now always shows the full menu with names.
+
 ## v1.9.96 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.96).
