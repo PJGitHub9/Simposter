@@ -4,7 +4,6 @@ import { launchOnboarding, launchV2Tour } from '@/composables/useOnboardingLaunc
 import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
 import FullDbBackup from '@/components/settings/FullDbBackup.vue'
 import { useSettingsStore } from '@/stores/settings'
-import { uiAnimations } from '@/services/uiMotion'
 
 interface APISource {
   id: string
@@ -21,6 +20,7 @@ const props = defineProps<{
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
   dbExportIncludeSecrets: boolean
+  uiAnimations?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +28,7 @@ const emit = defineEmits<{
   'update:dbImportText': [value: string]
   'update:apiOrder': [value: string[]]
   'update:dbExportIncludeSecrets': [value: boolean]
+  'update:uiAnimations': [value: boolean]
   'export-db': []
   'import-db': []
   'save': []
@@ -36,6 +37,11 @@ const emit = defineEmits<{
 const localDbExportIncludeSecrets = computed({
   get: () => props.dbExportIncludeSecrets,
   set: (val) => emit('update:dbExportIncludeSecrets', val)
+})
+
+const localUiAnimations = computed({
+  get: () => !!props.uiAnimations,
+  set: (val) => emit('update:uiAnimations', val)
 })
 
 const localShowDbImportModal = computed({
@@ -268,15 +274,15 @@ const moveApiDown = (api: string) => {
 
     <FullDbBackup />
 
-    <div class="section">
+    <div :class="['section', { 'section-unsaved': changed?.animations }]">
       <h3>Animations</h3>
       <div class="preset-action-item">
         <div class="preset-info">
           <label class="checkbox-label">
-            <input type="checkbox" v-model="uiAnimations" />
+            <input type="checkbox" v-model="localUiAnimations" />
             <span>UI animations</span>
           </label>
-          <p class="help-text">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Saved in this browser and works straight away. Stays off if your computer is set to reduce motion.</p>
+          <p class="help-text">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Applies to every browser once you save. Stays off if your computer is set to reduce motion.</p>
         </div>
       </div>
     </div>

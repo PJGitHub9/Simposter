@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.112 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.112).
+
+### Fixed
+- **UI animations** now work like every other setting: ticking the box marks the section as changed (yellow) and nothing happens until you press **Save**. It is saved with your settings, so it applies in every browser.
+
 ## v1.9.111 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.111).

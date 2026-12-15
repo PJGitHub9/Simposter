@@ -298,6 +298,7 @@ export type NotificationSettings = {
 
 export type UISettings = {
   theme: Theme
+  uiAnimations?: boolean
   posterDensity: number
   deduplicateMovies?: boolean
   defaultSort?: string
@@ -339,6 +340,7 @@ const onboardingCompleted = ref(false)
 // v1.9.99: the v2 walkthrough for upgraded installs was finished or skipped.
 const v2TourCompleted = ref(false)
 const theme = ref<Theme>('neon')
+const uiAnimations = ref(false)
 const posterDensity = ref(20)
 const deduplicateMovies = ref(false)
 const defaultSort = ref('added-desc')
@@ -492,6 +494,7 @@ async function doLoadSettings() {
     if (!res.ok) throw new Error(`API error ${res.status}`)
     const data = (await res.json()) as UISettings
     theme.value = data.theme || 'neon'
+    uiAnimations.value = data.uiAnimations === true
     posterDensity.value = Number(data.posterDensity) || 20
     deduplicateMovies.value = data.deduplicateMovies ?? false
     defaultSort.value = data.defaultSort || 'added-desc'
@@ -655,6 +658,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
   try {
     const payload: UISettings = {
       theme: theme.value,
+      uiAnimations: uiAnimations.value,
       posterDensity: posterDensity.value,
       deduplicateMovies: deduplicateMovies.value,
       defaultSort: defaultSort.value,
@@ -716,6 +720,7 @@ export function useSettingsStore() {
 
   return {
     theme,
+    uiAnimations,
     posterDensity,
     deduplicateMovies,
     defaultSort,

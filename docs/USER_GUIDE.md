@@ -268,7 +268,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 | **Performance** | Concurrent renders, overlay cache, API rate limits |
 | **Automation** | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
 | **Notifications** | Discord and Apprise. Discord messages for one title show the poster large, the title and year as the heading, where it was sent, and a colour per source (manual purple, webhook blue, batch gold, auto-generate teal; orange or red when something failed). Webhook and auto-generate messages have a **Why** line: what Radarr, Sonarr or Tautulli reported (movie imported, file upgraded, new episode S02E03, episode file replaced, recently added...), plus for a show the posters it made (for example Season 2 poster). **MediUX Following** messages say what changed for each title (Season 2 poster added, poster updated, title cards added, a new season on your server). |
-| **Advanced** | **UI animations** (off by default; pages slide in, posters fade in and lift when you point at them, windows grow into place; saved in this browser), run the setup wizard again, run the Simposter 2 tour again, API source order, database backup and restore |
+| **Advanced** | **UI animations** (off by default; pages slide in, posters fade in and lift when you point at them, windows grow into place; takes effect when you press Save), run the setup wizard again, run the Simposter 2 tour again, API source order, database backup and restore |
 | **Cleanup** | Clear Simposter's old cache files, compact its database, and run each media server's own maintenance |
 
 Settings only take effect when you click **Save Changes**. A section with unsaved changes is highlighted.

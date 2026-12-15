@@ -1,25 +1,17 @@
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
+import { useSettingsStore } from '@/stores/settings'
 
-// UI animations (v1.9.111): off by default, turned on in Settings > Advanced.
-// Saved in this browser only; main.css styles everything under
+// UI animations (v1.9.111, saved with the other settings since v1.9.112):
+// off by default, Settings > Advanced. main.css styles everything under
 // :root[data-motion='on'], and reduced-motion systems still get none.
-const KEY = 'simposter-ui-animations'
-
-function read(): boolean {
-  try { return localStorage.getItem(KEY) === '1' } catch { return false }
-}
-
-export const uiAnimations = ref(read())
-
 function apply(on: boolean) {
   if (on) document.documentElement.dataset.motion = 'on'
   else delete document.documentElement.dataset.motion
 }
 
 export function initUiMotion() {
-  apply(uiAnimations.value)
-  watch(uiAnimations, (on) => {
-    try { localStorage.setItem(KEY, on ? '1' : '0') } catch { /* ignore */ }
-    apply(on)
-  })
+  // v1.9.111 kept it in this browser; that copy is no longer used.
+  try { localStorage.removeItem('simposter-ui-animations') } catch { /* ignore */ }
+  const settings = useSettingsStore()
+  watch(() => settings.uiAnimations.value, apply, { immediate: true })
 }

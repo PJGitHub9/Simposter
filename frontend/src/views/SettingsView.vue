@@ -72,6 +72,7 @@ const initialLibraryGroups = ref<any[]>([])
 // Track which sections have unsaved changes
 const sectionsWithChanges = ref({
   appearance: false,
+  animations: false,
   output: false,
   plexConnection: false,
   movieLibraries: false,
@@ -114,6 +115,7 @@ const isScanInProgress = computed(() => scan.running.value || scan.checking.valu
 
 // Local state that will only be applied when save is clicked
 const localTheme = ref<Theme>('neon')
+const localUiAnimations = ref(false)
 const localPosterDensity = ref(20)
 const localDeduplicateMovies = ref(false)
 const localDefaultSort = ref('added-desc')
@@ -266,6 +268,7 @@ const loadLocalSettings = async () => {
   watchersEnabled.value = false
 
   localTheme.value = settings.theme.value
+  localUiAnimations.value = settings.uiAnimations.value
   // The saved source order (it was never loaded here, so the page always showed
   // the default and the next save wrote the default back).
   apiOrder.value = Array.isArray(settings.apiOrder.value) && settings.apiOrder.value.length
@@ -399,6 +402,7 @@ const loadLocalSettings = async () => {
 const captureSettingsSnapshot = () => {
   initialSettingsSnapshot.value = JSON.stringify({
     theme: localTheme.value,
+    uiAnimations: localUiAnimations.value,
     posterDensity: localPosterDensity.value,
     deduplicateMovies: localDeduplicateMovies.value,
     defaultSort: localDefaultSort.value,
@@ -521,6 +525,7 @@ const captureSettingsSnapshot = () => {
 const checkForChanges = () => {
   const currentSnapshot = JSON.stringify({
     theme: localTheme.value,
+    uiAnimations: localUiAnimations.value,
     posterDensity: localPosterDensity.value,
     deduplicateMovies: localDeduplicateMovies.value,
     defaultSort: localDefaultSort.value,
@@ -683,6 +688,7 @@ const checkForChanges = () => {
     return keys.some(k => JSON.stringify(now[k]) !== JSON.stringify(initial[k]))
   }
   sectionsWithChanges.value.appearance = differs(['theme', 'posterDensity', 'timezone'])
+  sectionsWithChanges.value.animations = differs(['uiAnimations'])
   sectionsWithChanges.value.libraryDisplay = differs(['deduplicateMovies', 'defaultSort'])
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
   sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr'])
@@ -740,6 +746,7 @@ async function offerWebhookSecretUpdate(removed: boolean) {
 const saveSettings = async () => {
   const webhookSecretChanged = localWebhookSecret.value !== (settings.automation.value?.webhookSecret ?? '')
   settings.theme.value = localTheme.value
+  settings.uiAnimations.value = localUiAnimations.value
   settings.posterDensity.value = localPosterDensity.value
   settings.deduplicateMovies.value = localDeduplicateMovies.value
   settings.defaultSort.value = localDefaultSort.value
@@ -1460,6 +1467,7 @@ watch(onboardingJustSaved, async (val, oldVal) => {
 
 watch([
   localTheme,
+  localUiAnimations,
   localPosterDensity,
   localDeduplicateMovies,
   localDefaultSort,
@@ -2037,6 +2045,8 @@ onMounted(() => {
         :apiOrder="apiOrder"
         :unsavedChanges="hasUnsavedChanges"
         :dbExportIncludeSecrets="dbExportIncludeSecrets"
+        :uiAnimations="localUiAnimations"
+        @update:uiAnimations="localUiAnimations = $event"
         @update:showDbImportModal="showDbImportModal = $event"
         @update:dbImportText="dbImportText = $event"
         @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"

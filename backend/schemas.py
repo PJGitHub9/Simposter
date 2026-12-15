@@ -556,6 +556,7 @@ class PosterApiPinRequest(BaseModel):
 
 class UISettings(BaseModel):
     theme: str = "neon"
+    uiAnimations: bool = False
     posterDensity: int = 20
     deduplicateMovies: bool = False
     defaultSort: str = "added-desc"

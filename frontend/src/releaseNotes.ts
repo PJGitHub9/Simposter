@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.112',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['The UI animations setting now waits for Save, shows as changed, and applies in every browser.'] },
+    ],
+  },
+  {
     version: 'v1.9.111',
     date: '2026-12-15',
     sections: [
