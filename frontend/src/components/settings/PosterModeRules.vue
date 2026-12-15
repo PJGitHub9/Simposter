@@ -22,7 +22,10 @@ const props = defineProps<{
   isTv?: boolean
   thumbPresets?: { id: string; name?: string }[]
   cardPresets?: { id: string; name?: string }[]
+  // v1.9.107: the library's design preset name, shown in the options that use it.
+  designPresetName?: string
 }>()
+const designLabel = computed(() => props.designPresetName ? ` (${props.designPresetName})` : ' (none set)')
 
 const emit = defineEmits<{
   (e: 'update:rules', rules: PosterModeRule[]): void
@@ -157,7 +160,8 @@ function inactiveNote(rule: PosterModeRule): string {
       A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
       "Keep server poster" wins over the others and "Simposter design" loses to them; a plan set by hand in the editor or Batch Edit wins over every rule.
       "Simposter design" with a preset draws those titles with it, in webhooks and scans.
-      A MediUX rule's "Until then" says what those titles get while none of your ranked creators has the piece ("the library's choice" is the library's own Until then when its poster is MediUX; otherwise the design preset only while "Also auto-send when a library scan finds a new title" is on, else the server's poster).
+      The library design preset is the Preset in the Library default's Poster box (or its Design preset box when the poster isn't Simposter design).
+      A MediUX rule's "Until then" says what those titles get while none of your ranked creators has the piece ("the library's choice" is the library's own Until then when its poster is MediUX; otherwise the library design preset only while "Also auto-send when a library scan finds a new title" is on, else the server's poster).
       "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this library's design preset, else the preset last used on it.
     </span>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
@@ -195,7 +199,7 @@ function inactiveNote(rule: PosterModeRule): string {
         aria-label="Preset for this rule"
         @change="setRulePreset(i, ($event.target as HTMLSelectElement).value)"
       >
-        <option value="">Library design preset</option>
+        <option value="">Library design preset{{ designLabel }}</option>
         <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
       <select
@@ -208,7 +212,7 @@ function inactiveNote(rule: PosterModeRule): string {
       >
         <option value="">Until then: the library's choice</option>
         <option value="server">Until then: keep the server's</option>
-        <option value="design">Until then: the design preset</option>
+        <option value="design">Until then: the library design preset{{ designLabel }}</option>
         <option v-for="p in presets || []" :key="p.id" :value="p.id">Until then: make it with {{ p.name }}</option>
       </select>
       <button type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
@@ -230,7 +234,7 @@ function inactiveNote(rule: PosterModeRule): string {
               <option value="server">Keep the server's</option>
             </select>
             <select v-if="seasonValue(rule) === 'design'" :value="seasonPresetValue(rule)" class="rule-select" aria-label="Season poster preset for this rule" @change="onSeasonPreset(i, sel($event))">
-              <option value="">The design preset</option>
+              <option value="">The library design preset{{ designLabel }}</option>
               <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
           </div>

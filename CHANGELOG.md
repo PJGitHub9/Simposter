@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.107 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.107).
+
+### Changed
+- Rule and season options that use the library's design preset now name it, for example **Until then: the library design preset (pj)**, and the rules help says where it's set (the Preset in the Library default's Poster box).
+
 ## v1.9.106 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.106).

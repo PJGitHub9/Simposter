@@ -190,6 +190,7 @@
       :is-tv="isTv"
       :thumb-presets="thumbPresets"
       :card-presets="cardPresets"
+      :design-preset-name="designPresetName"
       @update:rules="onRulesChange"
     />
 
@@ -700,6 +701,13 @@ function onArtPlan(next: ArtPlan) {
 }
 const isTv = computed(() => props.group.mediaType === 'tv')
 const showMap = ref(false)  // v1.9.106: the library map
+// v1.9.107: the Library default's design preset (the Poster box's Preset), by name.
+const designPresetName = computed(() => {
+  const po = props.group.artPlan?.poster
+  if (!po?.presetId) return ''
+  const id = `${po.templateId || 'uniformlogo'}:${po.presetId}`
+  return props.allPresets.find(p => p.id === id)?.name || po.presetId
+})
 function setGroupField(key: 'onServerChange', value: string | null) {
   setGroup({ [key]: value } as Partial<LibraryGroup>)
 }

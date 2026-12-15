@@ -45,6 +45,7 @@ function val(e: Event): string {
 const poster = computed(() => plan.value.poster)
 const mediuxPoster = computed(() => poster.value.source === 'mediux')
 const posterValue = computed(() => joined(poster.value.templateId, poster.value.presetId))
+const posterName = computed(() => props.posterPresets.find(p => p.id === posterValue.value)?.name || poster.value.presetId || '')
 const overlayValue = computed(() => joined(poster.value.overlayTemplateId, poster.value.overlayPresetId))
 const waitingValue = computed(() => poster.value.waiting === 'design'
   ? joined(poster.value.waitingTemplateId || poster.value.templateId, poster.value.waitingPresetId || poster.value.presetId)
@@ -163,7 +164,7 @@ function onCardWaiting(v: string) {
           <template v-if="season.source === 'design'">
             <span class="ap-label">Preset</span>
             <select :value="seasonValue" aria-label="Season poster preset" @change="onSeasonPreset(val($event))">
-              <option value="">The design preset</option>
+              <option value="">The design preset{{ posterName ? ` (${posterName})` : '' }}</option>
               <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </template>
