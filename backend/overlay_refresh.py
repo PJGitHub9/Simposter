@@ -306,7 +306,7 @@ _DESIGN_WORDS = [
     ("position", ("position_x", "position_y", "anchor", "horizontal_align", "vertical_align",
                   "horizontal_offset", "vertical_offset", "queue", "queue_positions")),
     ("size", ("scale", "max_width", "max_height", "font_size", "addon_scale", "width", "height")),
-    ("image", ("asset_id", "url", "image", "badge_assets", "full_cover")),
+    ("image", ("asset_id", "url", "image", "badge_assets", "full_cover", "avatar_round")),
     ("text", ("text",)),
     ("font", ("font_family", "font_path", "font_weight", "font_style")),
     ("outline", ("stroke_width", "stroke_color")),

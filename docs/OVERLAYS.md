@@ -173,7 +173,7 @@ A **Text** layer can include values that are filled in per item. Use **+ Insert 
 | Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}` |
 | Dates | `{countdown}` ([Countdowns](#countdowns)) |
 | Maintainerr | `{leaving}`, `{leaving_date}`, `{leaving_day}`, `{leaving_days}` ([Maintainerr leaving dates](#maintainerr-leaving-dates)) |
-| Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}` ([Seerr requesters](#seerr-requesters)) |
+| Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}`, `{request_count}`, `{days_since_request}`, `{approved_by}`, `{seerr_status}` ([Seerr requesters](#seerr-requesters)) |
 | Ratings | `{audience_rating}`, `{critic_rating}` (media server or MDBList); with MDBList also `{mdb_rating}`, `{mdb_imdb_rating}`, `{mdb_tomatoes_rating}`, `{mdb_tomatoesaudience_rating}`, `{mdb_metacritic_rating}`, `{mdb_metacriticuser_rating}`, `{mdb_tmdb_rating}`, `{mdb_trakt_rating}`, `{mdb_letterboxd_rating}`, `{mdb_myanimelist_rating}`, `{mdb_average_rating}` |
 
 If a value is missing for an item (no rating yet, no MDBList key), the layer isn't drawn at all rather than showing an empty or literal `{…}` text.
@@ -325,8 +325,19 @@ Text values (Insert value → Seerr):
 | `{requested_by}` | `Jan`: the display name of whoever requested it first |
 | `{requested_by_all}` | `Jan, Piet`: everyone who requested it |
 | `{requested_date}` | `2026-11-02`: the date of the first request |
+| `{request_count}` | `2`: how many people requested it |
+| `{days_since_request}` | `3`: days since the first request |
+| `{approved_by}` | `Admin`: who approved the request (missing while it's pending) |
+| `{seerr_status}` | `Available`, `Partially available`, `Processing`, `Pending` or `Deleted` |
 
-Show when field: **Requested by** (group Seerr) matches anyone who requested the title, e.g. `Requested by is Jan` to give one person's requests their own colour.
+Show when fields (group Seerr):
+
+- **Requested by** matches anyone who requested the title, e.g. `Requested by is Jan` to give one person's requests their own colour.
+- **Number of requesters**, **Days since requested** (e.g. `is at most 7` for a "New request" badge) and **Approved by**.
+- **Seerr status**, e.g. `is Partially available` for a "Missing seasons" badge on shows.
+- **Requested in 4K** (yes / no).
+
+**Requester avatar**: an **Image** layer can show the requester's profile picture: set its **Source** to *Seerr: avatar of whoever requested it*. A Kometa-placed **Text** layer can put it next to the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`. **Round** cuts it to a circle; at scale 1 it's 150 px square. Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar) and are kept for a week. In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
 
 - Declined requests are ignored; pending, approved and available ones count.
 - Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season shows its show's requester.

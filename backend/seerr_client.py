@@ -142,3 +142,102 @@ def test(payload: Dict[str, Any]) -> Dict[str, Any]:
     except SeerrError as e:
         return {"ok": False, "message": str(e), "requests": 0}
     return {"ok": True, "message": f"Connected: {len(found)} requests", "requests": len(found)}
+
+
+# --------------------------------------------------------------------------
+# Requester avatars
+# --------------------------------------------------------------------------
+
+AVATAR_PX = 150                 # avatars are made square at this size before a layer's scale
+AVATAR_CACHE_SECONDS = 7 * 86400
+_MAX_AVATAR_BYTES = 5 * 1024 * 1024
+
+
+def _avatar_url(avatar: str) -> str:
+    """Seerr gives local users' avatars as a path on Seerr ("/avatarproxy/...");
+    Plex / Gravatar ones are full links."""
+    avatar = str(avatar or "").strip()
+    if avatar.startswith("//"):
+        return "https:" + avatar
+    if avatar.startswith("/"):
+        base = _base()
+        return f"{base}{avatar}" if base else ""
+    return avatar if avatar.lower().startswith(("http://", "https://")) else ""
+
+
+def _download_avatar(url: str) -> Optional[bytes]:
+    from .config import logger
+    headers = {"User-Agent": _user_agent(), "Accept": "image/*"}
+    try:
+        if _origin(url) == _origin(_base()):
+            # Seerr itself (on your LAN): the same rules as its API, key included.
+            if _blocked_host(url):
+                return None
+            key = str(_settings().get("apiKey") or "")
+            if key.isascii() and key:
+                headers["X-Api-Key"] = key
+            r = requests.get(url, headers=headers, timeout=10, allow_redirects=False)
+        else:
+            # Anywhere else (plex.tv, gravatar.com): public hosts only, redirects checked.
+            from .middleware.validation import safe_get
+            r = safe_get(url, strict=True, timeout=10, headers=headers)
+    except Exception as e:
+        logger.debug("[SEERR] Avatar download failed: %s", redact_secrets(e))
+        return None
+    if not 200 <= r.status_code < 300 or len(r.content) > _MAX_AVATAR_BYTES:
+        return None
+    return r.content
+
+
+def shape_avatar(img, round_: bool = True):
+    """Center-crop to a square of AVATAR_PX, optionally cut to a circle."""
+    from PIL import Image, ImageDraw
+    img = img.convert("RGBA")
+    side = min(img.size)
+    left, top = (img.width - side) // 2, (img.height - side) // 2
+    img = img.crop((left, top, left + side, top + side)).resize((AVATAR_PX, AVATAR_PX), Image.LANCZOS)
+    if round_:
+        big = AVATAR_PX * 4  # draw the mask large, then shrink it, for a smooth edge
+        mask = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
+        mask = mask.resize((AVATAR_PX, AVATAR_PX), Image.LANCZOS)
+        alpha = img.getchannel("A")
+        from PIL import ImageChops
+        img.putalpha(ImageChops.multiply(alpha, mask))
+    return img
+
+
+def load_avatar(avatar: str, round_: bool = True):
+    """The requester's avatar as a square RGBA image (cached on disk for a
+    week), or None when there's none or it can't be read (SVGs can't)."""
+    import hashlib
+    import io
+    import time as _time
+    from pathlib import Path
+    from PIL import Image
+    from .config import settings
+    url = _avatar_url(avatar)
+    if not url:
+        return None
+    cache_dir = Path(settings.CONFIG_DIR) / "seerr_avatar_cache"
+    cache_path = cache_dir / f"{hashlib.md5(url.encode()).hexdigest()}.png"
+    img = None
+    if cache_path.exists() and _time.time() - cache_path.stat().st_mtime < AVATAR_CACHE_SECONDS:
+        try:
+            img = Image.open(cache_path).convert("RGBA")
+        except Exception:
+            cache_path.unlink(missing_ok=True)
+    if img is None:
+        data = _download_avatar(url)
+        if not data:
+            return None
+        try:
+            img = Image.open(io.BytesIO(data)).convert("RGBA")
+        except Exception:
+            return None
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            img.save(cache_path, "PNG")
+        except Exception:
+            pass
+    return shape_avatar(img, round_)

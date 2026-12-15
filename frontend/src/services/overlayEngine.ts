@@ -49,6 +49,10 @@ export interface OverlayRuleFields {
   addon_offset?: number
   addon_align?: string
   addon_scale?: number
+  /** 'seerr_avatar': the image is the first Seerr requester's avatar. */
+  image_source?: string
+  /** Seerr avatar cut to a circle (default true). */
+  avatar_round?: boolean
   blur_amount?: number
   queue?: string
   queue_positions?: Array<Record<string, unknown>>
@@ -490,6 +494,12 @@ export const countdownWarning = (text: unknown, countdownTo: unknown, today: str
   return null
 }
 
+// {seerr_status} text (same as backend/seerr_data.py STATUS_LABELS).
+const SEERR_STATUS_TEXT: Record<string, string> = {
+  pending: 'Pending', processing: 'Processing', partially_available: 'Partially available',
+  available: 'Available', deleted: 'Deleted',
+}
+
 export const fillText = (template: string, ctx: OverlayContext, el?: { countdown_to?: string | null } | null): string | null => {
   let missing = false
   const out = (template || '').replace(/\{([A-Za-z0-9_.]+)([%#/]?)\}/g, (_m, key: string, fmt: string) => {
@@ -498,6 +508,7 @@ export const fillText = (template: string, ctx: OverlayContext, el?: { countdown
     else if (key === 'year' || key === 'movie_year') v = ctx.movie_year ?? ctx.year
     else if (key === 'countdown') v = el ? countdownDays(el.countdown_to, parseDate(ctx.today) ?? (parseDate(localToday()) as Date)) : null
     else if (key === 'requested_by') v = Array.isArray(ctx[key]) ? (ctx[key] as unknown[])[0] : ctx[key]
+    else if (key === 'seerr_status') v = ctx[key] ? (SEERR_STATUS_TEXT[String(ctx[key])] ?? ctx[key]) : ctx[key]
     else v = ctx[key]
     if (v === null || v === undefined || String(v).trim() === '') { missing = true; return '' }
     return formatValue(v, fmt)

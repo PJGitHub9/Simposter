@@ -1517,7 +1517,12 @@ def init_database():
                 tmdb_id INTEGER,
                 tvdb_id INTEGER,
                 requested_by TEXT NOT NULL,
-                requested_at TEXT
+                requested_at TEXT,
+                request_status INTEGER,
+                is_4k INTEGER,
+                media_status INTEGER,
+                approved_by TEXT,
+                avatar TEXT
             )
         """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tmdb ON seerr_requests(tmdb_id)")

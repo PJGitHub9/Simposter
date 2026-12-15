@@ -743,6 +743,10 @@ class OverlayElement(BaseModel):
     addon_offset: Optional[float] = None  # gap between text and image, Kometa px
     addon_align: Optional[str] = None  # start | center | end: cross-axis alignment, default center (Kometa)
     addon_scale: Optional[float] = None
+    # "seerr_avatar": the image (of an image layer, or next to a text layer) is
+    # the first Seerr requester's avatar instead of asset_id/url
+    image_source: Optional[str] = None
+    avatar_round: Optional[bool] = None  # Seerr avatar cut to a circle (default true)
     blur_amount: Optional[float] = None  # type "blur": Kometa blur(N), 1-100
     # Kometa queue: selected layers take these positions, highest weight first
     queue: Optional[str] = None

@@ -252,6 +252,10 @@ const previewRemovalDate = ref((() => {
 const previewMaintainerrCollection = ref('Leaving Soon')
 // Seerr: who requested it (comma-separated; the first is {requested_by}).
 const previewRequestedBy = ref('Jan')
+const previewSeerrStatus = ref('available')
+const previewRequested4k = ref('no')
+const previewDaysSinceRequest = ref('3')
+const previewApprovedBy = ref('Admin')
 // Test mode: lists (by URL) the pretend item is on.
 const previewOnLists = ref<Set<string>>(new Set())
 
@@ -882,7 +886,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
     const noUrl = keys.filter(v => mode(v) === 'url' && !(el.badge_urls?.[v] || (v !== '__other__' && el.badge_urls?.['__other__'])))
     if (noUrl.length) out.push(`No link entered for ${noUrl.map(label).join(', ')}.`)
   }
-  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url) out.push('No image picked yet.')
+  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url && el.image_source !== 'seerr_avatar') out.push('No image picked yet.')
   if (el.type === 'text_label' && !String(el.text || '').trim() && !el.box_only) out.push('No text entered yet.')
   if (el.box_only && !el.back_color && !(Number(el.back_line_width) > 0)) out.push('This box has no color or border, so it draws nothing.')
   if (!hasMaintainerr.value && ((el.conditions || []).some(c => MAINTAINERR_KEYS.has(String(c.field || '')))
@@ -890,7 +894,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
     out.push("Uses Maintainerr removal dates, but Maintainerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
   }
   if (!hasSeerr.value && ((el.conditions || []).some(c => SEERR_KEYS.has(String(c.field || '')))
-    || textKeys(el).some(k => SEERR_KEYS.has(k)))) {
+    || textKeys(el).some(k => SEERR_KEYS.has(k)) || el.image_source === 'seerr_avatar')) {
     out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
   }
   for (const c of el.conditions || []) {
@@ -1200,6 +1204,7 @@ const itemNeeds = computed(() => {
   // Seerr: the requesters and the request date.
   const srrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
+    || els.some(el => el.image_source === 'seerr_avatar')
   if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
   return { ratings, lists: configLists.value, types, fields: [...used].sort() }
 })
@@ -1377,6 +1382,11 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
     meta.requested_by = requesters
     meta.requested_by_all = requesters.join(', ')
     meta.requested_date = previewAddedDate.value || '2026-11-02'
+    meta.request_count = requesters.length
+    if (String(previewDaysSinceRequest.value).trim() !== '') meta.days_since_request = Number(previewDaysSinceRequest.value)
+    if (previewApprovedBy.value.trim()) meta.approved_by = previewApprovedBy.value.trim()
+    if (previewSeerrStatus.value) meta.seerr_status = previewSeerrStatus.value
+    meta.requested_4k = previewRequested4k.value
   }
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
@@ -1601,6 +1611,49 @@ const loadAssetImage = (assetId: string): Promise<HTMLImageElement> => {
   })
 }
 
+/** The first Seerr requester's avatar. A real item loads it from Seerr (via the
+ *  server); example values, or a requester without one, get a placeholder
+ *  circle with their initial so the layer can still be placed. */
+const avatarImageCache: Record<string, HTMLImageElement> = {}
+const placeholderAvatar = (name: string, round: boolean): Promise<HTMLImageElement> => {
+  const c = document.createElement('canvas')
+  c.width = c.height = 150
+  const g = c.getContext('2d') as CanvasRenderingContext2D
+  g.fillStyle = '#6366f1'
+  if (round) { g.beginPath(); g.arc(75, 75, 75, 0, Math.PI * 2); g.fill() } else g.fillRect(0, 0, 150, 150)
+  g.fillStyle = '#ffffff'
+  g.font = '700 72px Arial'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText((name.trim()[0] || '?').toUpperCase(), 75, 80)
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = reject
+    img.src = c.toDataURL('image/png')
+  })
+}
+const loadAvatarImage = async (el: OverlayElement, sceneCtx: Record<string, unknown>): Promise<HTMLImageElement | null> => {
+  const who = sceneCtx.requested_by
+  const name = String((Array.isArray(who) ? who[0] : who) ?? '').trim()
+  if (!name) return null
+  const round = el.avatar_round !== false
+  const key = `${isItemMode.value ? 'item' : 'example'}|${name}|${round}`
+  if (avatarImageCache[key]) return avatarImageCache[key]
+  let img: HTMLImageElement | null = null
+  if (isItemMode.value) {
+    img = await new Promise<HTMLImageElement | null>(resolve => {
+      const i = new Image()
+      i.onload = () => resolve(i)
+      i.onerror = () => resolve(null)
+      i.src = `${apiBase}/api/seerr/avatar?name=${encodeURIComponent(name)}&round=${round}`
+    })
+  }
+  img = img || await placeholderAvatar(name, round)
+  avatarImageCache[key] = img
+  return img
+}
+
 const loadUrlImage = (url: string): Promise<HTMLImageElement> => {
   const proxyUrl = `${apiBase}/api/proxy-image?url=${encodeURIComponent(url)}`
   return new Promise((resolve, reject) => {
@@ -1813,7 +1866,10 @@ const renderKometaPreview = async (
     const missing = filled === null
     // Image next to the text (Kometa text addon), laid out like the backend.
     let addon: HTMLImageElement | null = null
-    if (el.asset_id || el.url) {
+    if (el.image_source === 'seerr_avatar') {
+      addon = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      if (isStale(scene, ver)) return
+    } else if (el.asset_id || el.url) {
       try {
         addon = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
       } catch { addon = null }
@@ -1865,7 +1921,8 @@ const renderKometaPreview = async (
   } else {
     let img: HTMLImageElement | null = null
     try {
-      if (el.asset_id) img = await loadAssetImage(el.asset_id)
+      if (el.image_source === 'seerr_avatar') img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      else if (el.asset_id) img = await loadAssetImage(el.asset_id)
       else if (el.url) img = await loadUrlImage(el.url)
     } catch { img = null }
     if (isStale(scene, ver)) return
@@ -2035,7 +2092,13 @@ const renderPreviewElement = async (
     const displayText = el.badge_texts?.[value] || value.toUpperCase()
     drawBadge(ctx, x, y, displayText, fontSize, color, cfg.accentRgba, idx, isHovered, el.text_align || 'center')
   } else if (el.type === 'custom_image') {
-    if (el.asset_id) {
+    if (el.image_source === 'seerr_avatar') {
+      const img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      if (isStale(scene, ver)) return  // stale render
+      if (img) { drawAssetOnCanvas(ctx, img, el, x, y, scale, idx, isHovered, '#34d399'); return }
+      if (!scene.interactive) return
+      drawBadge(ctx, x, y, 'AVATAR', 9, '#34d399', 'rgba(52, 211, 153, 0.15)', idx, isHovered)
+    } else if (el.asset_id) {
       try {
         const img = await loadAssetImage(el.asset_id)
         if (isStale(scene, ver)) return  // stale render
@@ -2243,7 +2306,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
@@ -2279,6 +2342,8 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   removal_date: 'removal_date', days_until_removal: 'removal_date', leaving: 'removal_date', leaving_date: 'removal_date',
   leaving_day: 'removal_date', leaving_days: 'removal_date', maintainerr_collection: 'maintainerr_collection',
   requested_by: 'requested_by', requested_by_all: 'requested_by', requested_date: 'requested_by',
+  request_count: 'requested_by', days_since_request: 'days_since_request', approved_by: 'approved_by',
+  seerr_status: 'seerr_status', requested_4k: 'requested_4k',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -2288,6 +2353,7 @@ const usedTestFields = computed(() => {
     if (el.type === 'edition_badge') out.add('edition')
     if (el.type === 'streaming_platform_badge') out.add('platform')
     if (el.type === 'studio_badge') out.add('studio')
+    if (el.image_source === 'seerr_avatar') out.add('requested_by')
     for (const c of el.conditions || []) {
       const f = CONDITION_TEST_FIELD[String(c.field || '').toLowerCase()]
       if (f) out.add(f)
@@ -2324,6 +2390,11 @@ const useRealItem = () => {
 const showAssets = ref(false)
 
 /** Image layers can use a link instead of (or as a fallback for) an uploaded image. */
+/** Image layer / text addon source: '' (an image or link) or 'seerr_avatar'. */
+const setImageSource = (el: OverlayElement, value: string) => {
+  if (value) el.image_source = value
+  else { delete el.image_source; delete el.avatar_round }
+}
 const setOptionalText = (el: OverlayElement, key: 'font_style' | 'asset_id', value: string) => {
   const v = value.trim()
   if (v) el[key] = v
@@ -3375,7 +3446,18 @@ onMounted(() => {
                     <!-- Custom Image -->
                     <template v-if="element.type === 'custom_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
-                      <label class="field-full">
+                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                        <span>Source</span>
+                        <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">One of your images, or a link</option>
+                          <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                        </select>
+                      </label>
+                      <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
+                        <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
+                        <span>Round (cut to a circle). The avatar is 150 px square at scale 1; titles nobody requested get no image.</span>
+                      </label>
+                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
                         <select v-model="element.asset_id">
                           <option :value="undefined">Select asset...</option>
@@ -3394,7 +3476,7 @@ onMounted(() => {
                         <span>Scale{{ element.placement === 'kometa' ? ' (Kometa size)' : '' }}</span>
                         <input type="number" v-model.number="element.scale" min="0.05" max="4" step="0.05" placeholder="1.0" />
                       </label>
-                      <label v-if="element.placement !== 'kometa'" class="field-full">
+                      <label v-if="element.placement !== 'kometa' && element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
@@ -3480,18 +3562,29 @@ onMounted(() => {
                       </label>
                       </div></div>
                       <div v-if="element.placement === 'kometa'" class="look-sec"><div class="look-sec-title">Image next to the text</div><div class="look-sec-grid">
-                      <label class="field-full">
+                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                        <span>Source</span>
+                        <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">One of your images, or a link</option>
+                          <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                        </select>
+                      </label>
+                      <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
+                        <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
+                        <span>Round (cut to a circle)</span>
+                      </label>
+                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
                         <select :value="element.asset_id" @change="setOptionalText(element, 'asset_id', ($event.target as HTMLSelectElement).value)">
                           <option value="">None</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
-                      <label class="field-full">
+                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
-                      <template v-if="element.asset_id || element.url">
+                      <template v-if="element.asset_id || element.url || element.image_source === 'seerr_avatar'">
                         <label>
                           <span>Side</span>
                           <select :value="element.addon_position || 'left'" @change="element.addon_position = ($event.target as HTMLSelectElement).value">
@@ -3738,6 +3831,28 @@ onMounted(() => {
                     <label v-if="showTest('requested_by')" class="preview-value-field">
                       <span>Requested by (Seerr)</span>
                       <input type="text" v-model="previewRequestedBy" placeholder="Jan, Piet" />
+                    </label>
+                    <label v-if="showTest('seerr_status')" class="preview-value-field">
+                      <span>Seerr status</span>
+                      <select v-model="previewSeerrStatus">
+                        <option value="available">Available</option>
+                        <option value="partially_available">Partially available</option>
+                        <option value="processing">Processing</option>
+                        <option value="pending">Pending</option>
+                        <option value="deleted">Deleted</option>
+                      </select>
+                    </label>
+                    <label v-if="showTest('requested_4k')" class="preview-value-field">
+                      <span>Requested in 4K</span>
+                      <select v-model="previewRequested4k"><option value="yes">Yes</option><option value="no">No</option></select>
+                    </label>
+                    <label v-if="showTest('days_since_request')" class="preview-value-field">
+                      <span>Days since requested</span>
+                      <input type="number" min="0" step="1" v-model.lazy="previewDaysSinceRequest" />
+                    </label>
+                    <label v-if="showTest('approved_by')" class="preview-value-field">
+                      <span>Approved by</span>
+                      <input type="text" v-model="previewApprovedBy" placeholder="Admin" />
                     </label>
                     <label v-if="showTest('media_server')" class="preview-value-field">
                       <span>Sending to</span>
@@ -4125,6 +4240,8 @@ onMounted(() => {
 .look-sec { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.7rem 0.7rem; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }
 .look-sec-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #3dd6b7); }
 .look-sec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.element-fields label.checkbox-inline { flex-direction: row; align-items: center; gap: 0.5rem; }
+.element-fields label.checkbox-inline input { width: auto; flex: none; }
 .look-sec-help { margin: -0.2rem 0 0; font-size: 0.7rem; color: var(--text-secondary, #888); }
 
 /* Compact badge rows for streaming/studio (override-based layout) */

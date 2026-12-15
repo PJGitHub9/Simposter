@@ -17,6 +17,7 @@ export const releaseNotes: ReleaseNote[] = [
         title: 'New Features',
         items: [
           "Seerr: show who requested a movie or show. Connect Seerr (or Overseerr/Jellyseerr) in Settings → Ratings & Lists, then use {requested_by} in a text layer or a \"Requested by\" Show when rule.",
+          "Also from Seerr: the requester's avatar as an image (or next to a text), how many people asked for it, days since the request, who approved it, Seerr's status (e.g. \"Partially available\") and whether it was requested in 4K.",
         ]
       }
     ]
