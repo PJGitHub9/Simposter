@@ -167,7 +167,7 @@ function onCardWaiting(v: string) {
       <!-- Thumb art -->
       <section class="ap-piece">
         <header class="ap-head">
-          <span class="ap-title" title="Jellyfin and Emby only (Silo has no thumb art)">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
+          <span class="ap-title" title="Jellyfin and Emby; Silo too when it takes thumb art as its backdrop (Settings, Media Servers)">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically for new titles" :class="{ off: plan.thumb.source === 'server' }">
             <input type="checkbox" :checked="!!plan.thumb.auto" :disabled="plan.thumb.source === 'server'" @change="setPiece('thumb', { auto: chk($event) })" /> Auto-send
           </label>

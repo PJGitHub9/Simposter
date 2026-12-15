@@ -261,6 +261,14 @@ def _resolve_non_plex_client(rating_key: str, server_id_hint: Optional[str] = No
     return server_id, client
 
 
+def _server_type_of(server_id: str) -> str:
+    try:
+        from .. import mediux_follow as mf
+        return mf._server_type(server_id)
+    except Exception:
+        return ""
+
+
 _STALE_ID_MESSAGE = ("This title isn't on the server under the id Simposter has, and it couldn't be found "
                      "again by its TMDb/TVDB id. Scan the library in Simposter, then try again.")
 
@@ -909,6 +917,13 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     Plex has no such slot, and _resolve_non_plex_client() already rejects a Plex
     item. Same shape as api_send_backdrop()."""
     server_id, client = _resolve_non_plex_client(req.rating_key, req.server_id)
+    from ..media_server.silo_client import thumb_as_backdrop
+    if thumb_as_backdrop(server_id):
+        # Silo: thumb art goes to the backdrop (Silo shows it as the thumb).
+        return api_send_backdrop(req)
+    if _server_type_of(server_id) == "silo":
+        raise HTTPException(400, "Silo has no thumb art. To send it as Silo's backdrop, turn on "
+                                 "\"Send thumb art as the backdrop\" for Silo in Settings, Media Servers.")
     image_bytes, content_type = _resolve_image_bytes(req)
 
     from .save import normalize_backdrop_for_plex

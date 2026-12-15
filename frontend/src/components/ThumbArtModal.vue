@@ -10,6 +10,7 @@ import { candidateThumb } from '@/services/mediuxImage'
 import { getApiBase } from '@/services/apiBase'
 import { useRenderService } from '@/services/render'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { thumbSlot } from '@/services/thumbTargets'
 import { notifySendSummary } from '@/services/sendNotify'
 import { useSettingsStore } from '@/stores/settings'
 import SendToServerModal from '@/components/editor/SendToServerModal.vue'
@@ -42,19 +43,22 @@ const { loading: previewLoading, error: previewError, lastPreview } = render
 
 const isTv = computed(() => props.item.mediaType === 'tv-show')
 
-// The item's Jellyfin/Emby copies -- the only places Thumb Art can go.
+// The item's Jellyfin/Emby copies, and a Silo copy when Silo takes thumb art
+// as its backdrop (v1.9.98) -- the only places Thumb Art can go.
+const slotOf = (serverId: string) => thumbSlot(serverId, settings.mediaServers.value)
 const targets = computed<LinkedServer[]>(() => {
   const list: LinkedServer[] = []
   const own = props.item.server_id || 'plex-1'
-  if (own !== 'plex-1') list.push({ server_id: own, rating_key: props.item.key })
+  if (slotOf(own)) list.push({ server_id: own, rating_key: props.item.key })
   for (const o of props.item.other_servers || []) {
-    if (o?.server_id && o.server_id !== 'plex-1' && o.rating_key && !list.some(l => l.server_id === o.server_id)) {
+    if (o?.server_id && slotOf(o.server_id) && o.rating_key && !list.some(l => l.server_id === o.server_id)) {
       list.push({ server_id: o.server_id, rating_key: o.rating_key })
     }
   }
-  return list
+  return list.sort((a, b) => (slotOf(a.server_id) === 'thumb' ? 0 : 1) - (slotOf(b.server_id) === 'thumb' ? 0 : 1))
 })
 const labelFor = (serverId: string) => mediaServerLabel(serverId, settings.mediaServers.value)
+  + (slotOf(serverId) === 'backdrop' ? ' (as backdrop)' : '')
 const serverOptions = computed(() => targets.value.map(t => ({ server_id: t.server_id, label: labelFor(t.server_id) })))
 
 // "Current Thumb Art" -- what the first Jellyfin/Emby copy has right now, with a
@@ -74,7 +78,8 @@ const currentSrc = computed(() => {
   if (!viewing.value) return ''
   const params = new URLSearchParams({ t: String(currentRefreshToken.value) })
   if (currentForceRefresh.value) params.set('force_refresh', '1')
-  return `${apiBase}/api/thumb-art/${encodeURIComponent(viewing.value.rating_key)}?${params.toString()}`
+  const route = slotOf(viewing.value.server_id) === 'backdrop' ? 'backdrop' : 'thumb-art'
+  return `${apiBase}/api/${route}/${encodeURIComponent(viewing.value.rating_key)}?${params.toString()}`
 })
 function refreshCurrent() {
   currentFailed.value = false

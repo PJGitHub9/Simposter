@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.98 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.98).
+
+### Added
+- **Thumb art to Silo's backdrop.** Silo has no thumb image it lets apps set, and shows the backdrop as the thumb. A new switch on the Silo server, **Send thumb art as the backdrop** (Settings → Media Servers, off by default), sends thumb art there as Silo's backdrop: from the Thumb Art page (Silo shows as **Silo (as backdrop)**), Batch Edit and automatic sends. The Thumb Art page also appears for a library group with only Silo when it's on.
+
 ## v1.9.97 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.97).

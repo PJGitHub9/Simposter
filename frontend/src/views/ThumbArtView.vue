@@ -16,6 +16,7 @@ import { getApiBase } from '@/services/apiBase'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { useSettingsStore } from '@/stores/settings'
 import { compareTitles } from '@/services/sortTitle'
+import { thumbSlot } from '@/services/thumbTargets'
 
 type LinkedServer = { server_id: string; rating_key: string }
 
@@ -63,18 +64,17 @@ const headerServerTypes = computed(() => {
   for (const m of group?.members || []) {
     if (m.serverId === 'plex-1') continue
     const t = settings.mediaServers.value.find(s => s.id === m.serverId)?.type || m.serverId.split('-')[0]
-    if (t === 'jellyfin' || t === 'emby') types.add(t)
+    if (t && (t === 'jellyfin' || t === 'emby' || thumbSlot(m.serverId, settings.mediaServers.value))) types.add(t)
   }
   return Array.from(types)
 })
 
 // Every Jellyfin/Emby copy of an item: the item itself if it's a Jellyfin/Emby
 // row, plus any linked copies (other_servers) of a merged card.
-// (Silo has no thumb image, so a Silo copy doesn't count.)
+// A Silo copy counts when "Send thumb art as the backdrop" is on (v1.9.98);
+// Jellyfin/Emby copies come first, so the tile shows a real thumb when there is one.
 function hasThumbSlot(serverId: string): boolean {
-  if (serverId === 'plex-1') return false
-  const t = settings.mediaServers.value.find(s => s.id === serverId)?.type || serverId.split('-')[0]
-  return t === 'jellyfin' || t === 'emby'
+  return thumbSlot(serverId, settings.mediaServers.value) !== null
 }
 function nonPlexCopies(item: ThumbArtItem): LinkedServer[] {
   const list: LinkedServer[] = []
@@ -85,7 +85,8 @@ function nonPlexCopies(item: ThumbArtItem): LinkedServer[] {
       list.push({ server_id: o.server_id, rating_key: o.rating_key })
     }
   }
-  return list
+  const rank = (c: LinkedServer) => (thumbSlot(c.server_id, settings.mediaServers.value) === 'thumb' ? 0 : 1)
+  return list.sort((a, b) => rank(a) - rank(b))
 }
 
 // Only items that exist on a Jellyfin/Emby server can have Thumb Art.
@@ -147,7 +148,9 @@ function tileSrc(item: ThumbArtItem): string | null {
   const copy = nonPlexCopies(item)[0]
   if (!copy) return null
   const bump = tileVersion.value[item.key]
-  return `${apiBase}/api/thumb-art/${encodeURIComponent(copy.rating_key)}?thumb=1${bump ? `&t=${bump}` : ''}`
+  // Silo (as backdrop): its backdrop is what it shows as the thumb.
+  const route = thumbSlot(copy.server_id, settings.mediaServers.value) === 'backdrop' ? 'backdrop' : 'thumb-art'
+  return `${apiBase}/api/${route}/${encodeURIComponent(copy.rating_key)}?thumb=1${bump ? `&t=${bump}` : ''}`
 }
 
 function tileServerLabel(item: ThumbArtItem): string {
@@ -194,10 +197,10 @@ onMounted(() => refresh())
 <template>
   <div class="square-art-view">
     <div class="page-header">
-      <h2 class="page-title">Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="`Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></h2>
+      <h2 class="page-title">Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="t === 'silo' ? 'Silo gets thumb art as its backdrop' : `Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></h2>
       <div class="header-actions">
         <div class="stats">
-          <span class="stat-total">{{ eligibleItems.length }} on Jellyfin/Emby</span>
+          <span class="stat-total">{{ eligibleItems.length }} on {{ headerServerTypes.includes('silo') ? 'Jellyfin/Emby/Silo' : 'Jellyfin/Emby' }}</span>
           <span v-if="missingCount > 0" class="stat-missing">({{ missingCount }} missing)</span>
         </div>
         <input aria-label="Search" v-model="search" class="search-input" type="text" placeholder="Search..." />

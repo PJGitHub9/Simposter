@@ -107,6 +107,22 @@ _UPLOAD_TYPE = {ImageType.POSTER: "poster", ImageType.BACKDROP: "backdrop", Imag
 _DETAIL_URL_FIELD = {ImageType.POSTER: "poster_url", ImageType.BACKDROP: "backdrop_url", ImageType.LOGO: "logo_url"}
 
 
+def thumb_as_backdrop(server_id: Optional[str]) -> bool:
+    """True when this server is a Silo with "Send thumb art as the backdrop"
+    on (v1.9.98). Silo's API sets no thumb image, and Silo shows the backdrop
+    wherever a thumb is asked for. Never raises."""
+    if not server_id or server_id == "plex-1":
+        return False
+    try:
+        from .. import database as db
+        for s in (db.get_ui_settings() or {}).get("mediaServers") or []:
+            if s.get("id") == server_id:
+                return s.get("type") == "silo" and bool(s.get("thumbArtAsBackdrop"))
+    except Exception:
+        pass
+    return False
+
+
 def _with_prefix(library_id: Optional[str]) -> Optional[str]:
     if not library_id:
         return None

@@ -128,6 +128,13 @@
             <input v-model="server.pin" type="password" autocomplete="off" placeholder="Profile PIN" class="server-credential-input" />
             <span class="scan-hint pin-hint">Only if Silo's main profile has a PIN. Simposter reads your libraries as that profile.</span>
           </div>
+          <div v-if="server.type === 'silo'" class="server-card-row">
+            <label class="silo-thumb-toggle">
+              <input v-model="server.thumbArtAsBackdrop" type="checkbox" />
+              Send thumb art as the backdrop
+            </label>
+            <span class="scan-hint pin-hint">Silo has no thumb art of its own and shows the backdrop in its place. On: thumb art you send (by hand, Batch Edit or automatically) replaces Silo's backdrop.</span>
+          </div>
           <p
             v-if="keyNeedsReentry(server.url, server.type === 'plex' ? server.token : server.apiKey, settingsStore.savedServerUrls.value[`ms:${server.id}`])"
             class="reentry-hint"
@@ -1124,6 +1131,8 @@ button:disabled {
 .ms-block-what { font-size: var(--fs-meta); font-weight: 400; color: var(--text-secondary); }
 .add-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .add-bar-label { font-size: var(--fs-small); color: var(--text-secondary); margin-right: 4px; }
+.silo-thumb-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.silo-thumb-toggle input { width: auto; margin: 0; }
 </style>
 
 <style scoped>

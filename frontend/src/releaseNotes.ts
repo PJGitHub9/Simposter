@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.98',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Silo: a new switch in Settings, Media Servers, "Send thumb art as the backdrop". Silo shows its backdrop as the thumb, so with it on, thumb art goes to Silo as the backdrop.'] },
+    ],
+  },
+  {
     version: 'v1.9.97',
     date: '2026-12-15',
     sections: [

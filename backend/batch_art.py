@@ -183,9 +183,12 @@ def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str]
                 is_tv: bool, title: str) -> Dict[str, Any]:
     from .api.media_server_send import MediaServerSendRequest, api_send_thumb_art
     res: Dict[str, Any] = {"sent": [], "errors": []}
-    thumb_copies = [c for c in copies if c["server_id"] != "plex-1" and _type(c["server_id"]) in THUMB_TYPES]
+    from .media_server.silo_client import thumb_as_backdrop
+    thumb_copies = [c for c in copies if c["server_id"] != "plex-1"
+                    and (_type(c["server_id"]) in THUMB_TYPES or thumb_as_backdrop(c["server_id"]))]
     if not thumb_copies:
-        res["errors"].append("Thumb art goes to Jellyfin and Emby; none of the servers sent to has this title")
+        res["errors"].append("Thumb art goes to Jellyfin and Emby (and Silo's backdrop, when that's on); "
+                             "none of the servers sent to has this title")
         return res
     try:
         data_url = "data:image/jpeg;base64," + base64.b64encode(render_thumb(template_id, backdrop, logo, base_options)).decode()

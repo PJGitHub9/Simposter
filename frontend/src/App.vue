@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
+import { thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
@@ -622,12 +623,8 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
   )
   const members = group?.members || [{ serverId: server, libraryId: library }]
   const hasPlex = members.some(m => m.serverId === 'plex-1')
-  // Thumb Art needs a Jellyfin/Emby member (Silo has no thumb image).
-  const hasNonPlex = members.some(m => {
-    if (m.serverId === 'plex-1') return false
-    const t = (settings.mediaServers.value || []).find(s => s.id === m.serverId)?.type || m.serverId.split('-')[0]
-    return t === 'jellyfin' || t === 'emby'
-  })
+  // Thumb Art needs a Jellyfin/Emby member, or a Silo sending it as the backdrop (v1.9.98).
+  const hasNonPlex = members.some(m => thumbSlot(m.serverId, settings.mediaServers.value) !== null)
   const p = isTv ? 'tv-' : ''
   const tab = (routeName: string, label: string): SectionTab => ({
     key: routeName, label, to: { name: routeName, query }, active: name === routeName,

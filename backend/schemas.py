@@ -118,6 +118,9 @@ class MediaServerEntry(BaseModel):
     token: Optional[str] = None    # Plex
     apiKey: Optional[str] = None   # Jellyfin/Emby
     pin: Optional[str] = None      # Silo: PIN of the main profile, if it has one
+    # Silo has no thumb image slot it lets apps set, and shows the backdrop as
+    # the thumb: send thumb art to Silo's backdrop instead (v1.9.98, opt-in).
+    thumbArtAsBackdrop: bool = False
     enabled: bool = True
 
 
