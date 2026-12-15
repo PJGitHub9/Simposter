@@ -486,6 +486,12 @@ class LibraryGroup(BaseModel):
     artPlan: Optional[Dict[str, Any]] = None
     mediuxSendBackdrop: bool = False
     mediuxSendThumbArt: bool = False
+    # v1.9.94: the backdrop's source ("mediux" / "server"; None = TMDb), what goes
+    # out while no ranked creator has a MediUX backdrop ("server"; None = TMDb), and
+    # "Keep pieces from one creator when possible" for MediUX titles.
+    backdropSource: Optional[str] = None
+    backdropWaiting: Optional[str] = None
+    mediuxOneCreator: bool = False
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None

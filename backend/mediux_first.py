@@ -376,6 +376,16 @@ def check_all() -> Dict[str, int]:
             break
         out["titles"] += 1
         out["sent"] += len(res["sent"])
+    for group_id, media_type, ikey, tmdb, tvdb in backdrop_titles():
+        if is_on(group_id, media_type, tmdb, tvdb):
+            continue  # MediUX first does its backdrop itself
+        time.sleep(1.0)
+        with _run_lock:
+            res = refresh_backdrop(group_id, media_type, tmdb, tvdb, ask_mediux=True)
+        if res["state"] == "skipped" and not res["errors"]:
+            continue
+        out["titles"] += 1
+        out["sent"] += len(res["sent"])
     if out["titles"]:
         logger.info("[MEDIUX_FIRST] Daily check: %d title(s), %d upgrade(s) sent", out["titles"], out["sent"])
     flush_notifications()
@@ -558,15 +568,20 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     send: Dict[str, Dict[int, Dict[str, Any]]] = {}
     set_by_id: Dict[str, Dict[str, Any]] = {}
     need_template: List[int] = []
+    plan = title_plan(member[0], member[1], media_type)
+    want_backdrop = plan["backdrop"]
+    # Keep pieces from one creator when possible (v1.9.94): the set with the
+    # most pieces this title needs leads; the rest are filled by rank.
+    preferred = _preferred(ranked, wanted, want_backdrop, is_tv) if plan["one_creator"] else None
     for idx in wanted:
         row = follows.get(("poster", idx))
         if _held_back(row) or sources.get(idx) == MANUAL:
             continue
         cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
-        best = next(((s, e) for s in ranked for e in [_poster_entry(s, idx)] if e), None)
+        best = _pick(ranked, preferred, lambda s: _poster_entry(s, idx))
         if best:
             # resend: the overlays changed, so the current MediUX pieces go out again.
-            if cur is None or mr.rank_of(best[0].get("creator"), rk) < cur or (resend and sources.get(idx) == MEDIUX):
+            if _better(row, best[0], rk, preferred) or (resend and sources.get(idx) == MEDIUX):
                 sid = str(best[0].get("set_id"))
                 send.setdefault(sid, {})[idx] = best[1]
                 set_by_id[sid] = best[0]
@@ -622,7 +637,12 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             out["template"] = [_label(i) for i in need_template]
 
     if is_tv and still_on():
-        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on)
+        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on, preferred)
+
+    # The backdrop from MediUX (v1.9.94), when the library's plan says so.
+    backdrop_state = None
+    if want_backdrop and still_on():
+        backdrop_state = _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out)
 
     # Backdrop / thumb art for MediUX titles, once (v1.9.92, Automatic sends).
     if still_on():
@@ -630,7 +650,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             from . import auto_extras
             c0 = copies[0]
             auto_extras.send_after(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
-                                   (preset or {}).get("template_id"), (preset or {}).get("preset_id"), source=SOURCE)
+                                   (preset or {}).get("template_id"), (preset or {}).get("preset_id"), source=SOURCE,
+                                   mediux_backdrop=backdrop_state)
         except Exception as e:
             logger.debug("[MEDIUX_FIRST] %s: extras failed: %s", title, e)
 
@@ -662,7 +683,8 @@ def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, An
         process_webhook_poster_generation(include_seasons=True, affected_seasons=seasons, **common)
 
 
-def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on=None) -> None:
+def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on=None,
+                preferred: Optional[str] = None) -> None:
     """Title cards: each episode on the servers from the best-ranked creator that has one."""
     from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc, set_fallbacks
     card_preset = set_fallbacks.card_preset(member[0], member[1])  # v1.9.91
@@ -692,15 +714,12 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
         row = follows.get((tc.TITLE_CARD, tc.follow_index(sn, en)))
         if _held_back(row):
             continue
-        cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
-        for s in ranked:
-            if _card_entry(s, sn, en):
-                if cur is None or mr.rank_of(s.get("creator"), rk) < cur:
-                    by_set.setdefault(str(s.get("set_id")), (s, set()))[1].add((sn, en))
-                break
-        else:
-            if row is None and sn > 0:
-                no_card.add((sn, en))
+        best = _pick(ranked, preferred, lambda s: _card_entry(s, sn, en))
+        if best:
+            if _better(row, best[0], rk, preferred):
+                by_set.setdefault(str(best[0].get("set_id")), (best[0], set()))[1].add((sn, en))
+        elif row is None and sn > 0:
+            no_card.add((sn, en))
     for sid, (s, pairs) in by_set.items():
         if still_on and not still_on():
             return
@@ -716,6 +735,184 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
         ikey = custom_posters._item_key("tv", tmdb_id, tvdb_id)
         set_fallbacks.make_cards(group_id, member[0], member[1], tmdb_id, tvdb_id, ikey, card_preset, no_card,
                                  able, eps_by_copy, out, "no ranked creator has them", SOURCE)
+
+
+# --- Choosing pieces (v1.9.94) -----------------------------------------------------
+
+def title_plan(server_id: str, library_id: Optional[str], media_type: str) -> Dict[str, Any]:
+    """What the library's artwork plan asks of MediUX beyond posters and title
+    cards: backdrop (MediUX backdrops for MediUX titles, with the automatic
+    backdrop switch on), backdrop_any (MediUX backdrops for every title),
+    waiting ("tmdb" | "server") and one_creator."""
+    g: Dict[str, Any] = {}
+    try:
+        from .config import get_library_group_for
+        g = get_library_group_for(server_id or "plex-1", str(library_id or ""), media_type) or {}
+    except Exception:
+        pass
+    on = g.get("backdropSource") == "mediux"
+    return {"backdrop": on and bool(g.get("mediuxSendBackdrop")),
+            "backdrop_any": on and bool(g.get("autoSendBackdrop")),
+            "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb",
+            "one_creator": bool(g.get("mediuxOneCreator"))}
+
+
+def _preferred(ranked: List[Dict[str, Any]], wanted: List[int], backdrop: bool, cards: bool) -> Optional[str]:
+    """The set with the most of the pieces this title needs (the show or movie
+    poster, each season poster, the backdrop, title cards); ties go to the
+    better-ranked creator. None when no ranked set has any."""
+    best, best_n = None, 0
+    for s in ranked:  # best rank first, so a tie keeps the earlier one
+        n = sum(1 for i in wanted if _poster_entry(s, i))
+        n += 1 if backdrop and s.get("backdrop") else 0
+        n += 1 if cards and s.get("title_cards") else 0
+        if n > best_n:
+            best, best_n = str(s.get("set_id")), n
+    return best
+
+
+def _pick(ranked: List[Dict[str, Any]], preferred: Optional[str], entry_of) -> Optional[Tuple[Dict[str, Any], Any]]:
+    """(set, entry) for one piece: the preferred set when it has it, else the
+    best-ranked set that does."""
+    if preferred:
+        for s in ranked:
+            if str(s.get("set_id")) == preferred:
+                e = entry_of(s)
+                if e:
+                    return s, e
+                break
+    for s in ranked:
+        e = entry_of(s)
+        if e:
+            return s, e
+    return None
+
+
+def _better(row: Optional[Dict[str, Any]], s: Dict[str, Any], rk, preferred: Optional[str]) -> bool:
+    """Send set `s`'s piece over what the title follows now? Always when it
+    follows nothing; by rank normally; with one creator preferred, whenever
+    the chosen set is a different one."""
+    from . import mediux_ranking as mr
+    if not row or row["status"] != "following":
+        return True
+    if preferred:
+        return str(row["set_id"]) != str(s.get("set_id"))
+    return mr.rank_of(s.get("creator"), rk) < mr.rank_of(row["creator"], rk)
+
+
+def _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out) -> str:
+    """The backdrop from the best-ranked creator that has one, followed.
+    Returns "sent", "kept" (it follows the right one already), "held" (you
+    changed it by hand), "none" (no ranked creator has one) or "failed"."""
+    from . import mediux_follow as mf
+    row = follows.get(("backdrop", -1))
+    if _held_back(row):
+        return "held"
+    best = _pick(ranked, preferred, lambda s: s.get("backdrop"))
+    if not best:
+        return "kept" if row and row["status"] == "following" else "none"
+    s, entry = best
+    if not _better(row, s, rk, preferred):
+        return "kept"
+    sid, creator = str(s.get("set_id")), s.get("creator") or ""
+    sent: List[str] = []
+    skipped: List[Dict[str, str]] = []
+    errors: List[str] = []
+    ok = mf._import_art(group_id, media_type, ikey, copies, "backdrop", entry, sid, creator, title,
+                        sent, skipped, errors)
+    out["errors"].extend(errors)
+    if ok:
+        out["sent"].append(f"backdrop from {creator}")
+        return "sent"
+    return "failed"
+
+
+# --- MediUX backdrops for titles that aren't MediUX first (v1.9.94) -------------
+
+_BD_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_backdrop_titles (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+             "item_key TEXT NOT NULL, tmdb_id INTEGER NOT NULL, tvdb_id INTEGER, "
+             "PRIMARY KEY (group_id, media_type, item_key))")
+
+
+def _bd_remember(group_id: str, media_type: str, ikey: str, tmdb_id: int, tvdb_id, on: bool) -> None:
+    with db.get_db() as conn:
+        conn.execute(_BD_TABLE)
+        if on:
+            conn.execute("INSERT OR REPLACE INTO mediux_backdrop_titles VALUES (?,?,?,?,?)",
+                         (group_id, media_type, ikey, int(tmdb_id), int(tvdb_id) if tvdb_id else None))
+        else:
+            conn.execute("DELETE FROM mediux_backdrop_titles WHERE group_id=? AND media_type=? AND item_key=?",
+                         (group_id, media_type, ikey))
+        conn.commit()
+    if on:
+        try:
+            from . import mediux_follow as mf
+            mf.schedule_check()
+        except Exception:
+            pass
+
+
+def backdrop_titles() -> List[Tuple[str, str, str, int, Optional[int]]]:
+    try:
+        with db.get_db() as conn:
+            conn.execute(_BD_TABLE)
+            return [(r[0], r[1], r[2], int(r[3]), r[4]) for r in conn.execute(
+                "SELECT group_id, media_type, item_key, tmdb_id, tvdb_id FROM mediux_backdrop_titles")]
+    except Exception:
+        return []
+
+
+def refresh_backdrop(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
+                     ask_mediux: bool = False) -> Dict[str, Any]:
+    """The MediUX backdrop for a title whose poster isn't MediUX first: picked
+    by rank, followed, and upgraded by the daily check. Never raises.
+    {"state": sent | kept | held | none | failed | off | skipped, "sent", "errors"}."""
+    from . import custom_posters, mediux_ranking as mr, mediux_follow as mf
+    out: Dict[str, Any] = {"state": "skipped", "sent": [], "errors": []}
+    try:
+        is_tv = media_type == "tv"
+        if is_tv and not tvdb_id:
+            tvdb_id = _tvdb_for(tmdb_id)
+        ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        member = mf._member_for_group(group_id, media_type, tmdb_id)
+        if not ikey or not member:
+            return out
+        if not title_plan(member[0], member[1], media_type)["backdrop_any"]:
+            _bd_remember(group_id, media_type, ikey, tmdb_id, tvdb_id, False)
+            out["state"] = "off"
+            return out
+        _gid, copies = mf._copies(member[0], member[1], media_type, tmdb_id, tvdb_id)
+        sets = _sets(media_type, tmdb_id, ask_mediux) if copies else None
+        if sets is None:
+            return out
+        rk = mr.ranking()
+        ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+        follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
+        title = copies[0].get("title") or ikey
+        out["state"] = _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, None, title, out)
+        _bd_remember(group_id, media_type, ikey, tmdb_id, tvdb_id, out["state"] != "held")
+        if out["sent"]:
+            _note(title, {"sent": out["sent"], "template": [], "errors": []})
+            logger.info("[MEDIUX_FIRST] %s: sent %s", title, ", ".join(out["sent"]))
+    except Exception as e:
+        logger.warning("[MEDIUX_FIRST] Backdrop for %s tmdb %s failed: %s", media_type, tmdb_id, e)
+        out["errors"].append(str(e))
+    return out
+
+
+def backdrop_for_new(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool) -> str:
+    """auto_extras: a new title's MediUX backdrop. Returns the state."""
+    from . import custom_posters
+    media_type = "tv" if is_tv else "movie"
+    try:
+        tmdb_id, tvdb_id = db.get_ids_for_rating_key(str(rating_key))
+        if not tmdb_id:
+            return "none"
+        gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
+        return refresh_backdrop(gid, media_type, int(tmdb_id), tvdb_id)["state"]
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Backdrop for %s failed: %s", rating_key, e)
+        return "none"
 
 
 # --- Editor preview (read only) ---------------------------------------------------

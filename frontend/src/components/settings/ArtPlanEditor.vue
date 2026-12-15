@@ -163,9 +163,19 @@ function onCardWaiting(v: string) {
       <div class="ap-row">
         <select :value="plan.backdrop.source" aria-label="Backdrop from" @change="setPiece('backdrop', { source: val($event) })">
           <option value="tmdb">The first textless backdrop (TMDb)</option>
+          <option value="mediux">MediUX (your ranked creators)</option>
           <option value="server">Keep the server's</option>
         </select>
       </div>
+      <div v-if="plan.backdrop.source === 'mediux'" class="ap-row">
+        <span class="ap-label">While no ranked creator has one</span>
+        <select :value="plan.backdrop.waiting === 'server' ? 'server' : 'tmdb'" aria-label="While no ranked creator has a backdrop" @change="setPiece('backdrop', { waiting: val($event) as ArtPiece['waiting'] })">
+          <option value="tmdb">Send the TMDb backdrop</option>
+          <option value="server">Keep the server's</option>
+        </select>
+      </div>
+      <span v-if="plan.backdrop.source === 'mediux'" class="ap-help">The best-ranked creator's backdrop is followed, and swapped when a higher-ranked creator posts one.</span>
+      <span v-if="plan.backdrop.source === 'mediux' && !plan.backdrop.auto" class="ap-help ap-warn">Tick Backdrop under Send automatically to use it.</span>
     </div>
 
     <!-- Title cards -->
@@ -194,6 +204,15 @@ function onCardWaiting(v: string) {
         <template v-else-if="card.source === 'design'">A new show gets cards for every episode; later episodes of shows Simposter carded get one too.</template>
       </span>
       <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a title card preset, or no cards are made.</span>
+    </div>
+
+    <!-- MediUX: one creator or best per piece -->
+    <div v-if="mediuxPoster || plan.backdrop.source === 'mediux'" class="ap-piece">
+      <label class="ap-check">
+        <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: ($event.target as HTMLInputElement).checked })" />
+        Keep pieces from one creator when possible
+      </label>
+      <span class="ap-help">Off: each piece comes from the best-ranked creator that has it, so a title can mix creators. On: the creator with the most pieces for the title is used first, and the rest are filled by rank.</span>
     </div>
 
     <!-- Followed sets -->

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.94 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.94).
+
+### Added
+- **MediUX backdrops.** In a library's artwork plan, Backdrop can now come from **MediUX (your ranked creators)**. The best-ranked creator that has a backdrop is sent and followed, and it is swapped when a higher-ranked creator posts one (the daily MediUX check looks). **While no ranked creator has one** sends the TMDb backdrop or keeps the server's. It works whatever the poster comes from. A backdrop you change by hand is left alone.
+- **Keep pieces from one creator when possible** (shown when the poster or backdrop is MediUX). Off, as before: each piece comes from the best-ranked creator that has it. On: the set with the most pieces for the title (poster, season posters, backdrop, title cards) is used first, ties going to the better rank, and the rest are filled by rank.
+
 ## v1.9.93 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.93).

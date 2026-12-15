@@ -89,13 +89,14 @@ export type ArtPiece = {
   overlays?: boolean
   overlayTemplateId?: string | null
   overlayPresetId?: string | null
-  waiting?: 'design' | 'server'
+  waiting?: 'design' | 'server' | 'tmdb'
   waitingTemplateId?: string | null
   waitingPresetId?: string | null
 }
 export type ArtPlan = {
   scan: boolean
   fillFollowedGaps: boolean
+  oneCreator?: boolean  // v1.9.94: Keep pieces from one creator when possible
   poster: ArtPiece
   season: ArtPiece
   thumb: ArtPiece
@@ -131,6 +132,9 @@ export type LibraryGroup = {
   artPlan?: ArtPlan | null
   mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
   mediuxSendThumbArt?: boolean
+  backdropSource?: 'mediux' | 'server' | null  // v1.9.94: null = TMDb
+  backdropWaiting?: 'server' | null              // null = the TMDb backdrop while no ranked creator has one
+  mediuxOneCreator?: boolean
   arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server

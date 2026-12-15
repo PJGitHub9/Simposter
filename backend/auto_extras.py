@@ -40,6 +40,10 @@ def config_for(server_id: Optional[str], library_id: Optional[str], is_tv: bool)
         "card_preset_id": g.get("cardFallbackPresetId") or None,
         "mediux_backdrop": bool(g.get("mediuxSendBackdrop")),
         "mediux_thumb": bool(g.get("mediuxSendThumbArt")),
+        # v1.9.94: the backdrop's source ("tmdb" or "mediux") and, for
+        # MediUX, what goes out while no ranked creator has one.
+        "backdrop_source": "mediux" if g.get("backdropSource") == "mediux" else "tmdb",
+        "backdrop_waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb",
         "servers": sorted({str(m.get("serverId")) for m in g.get("members") or [] if m.get("serverId")}),
     }
 
@@ -73,9 +77,10 @@ def poster_on(server_id: Optional[str], library_id: Optional[str], is_tv: bool) 
 
 def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
                template_id: Optional[str], preset_id: Optional[str], source: str = "auto",
-               servers: Optional[List[str]] = None) -> Dict[str, Any]:
+               servers: Optional[List[str]] = None, mediux_backdrop: Optional[str] = None) -> Dict[str, Any]:
     """Send the group's backdrop / thumb art (and a new show's title cards)
-    for one new title. Never raises."""
+    for one new title. Never raises. `mediux_backdrop`: MediUX first's
+    backdrop result for this title, when it just looked (v1.9.94)."""
     try:
         cfg = config_for(server_id, library_id, is_tv)
         want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"])
@@ -100,6 +105,20 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         if already_sent(sid, rating_key):
             logger.debug("[AUTO_EXTRAS] %s: backdrop/thumb art already sent once; not again", rating_key)
             return dict(result, skipped="already_sent")
+        if backdrop and cfg["backdrop_source"] == "mediux":
+            # A MediUX backdrop, followed; the TMDb one only while no ranked
+            # creator has one (and only if the plan says so).
+            if mode in ("mediux", "mediux_overlay"):
+                state = mediux_backdrop or "kept"  # MediUX first looks itself
+            else:
+                from . import mediux_first
+                state = mediux_first.backdrop_for_new(sid, str(rating_key), library_id, is_tv)
+            result["mediux_backdrop"] = state
+            backdrop = state == "none" and cfg["backdrop_waiting"] == "tmdb"
+            if not (backdrop or thumb):
+                if state == "sent":
+                    mark_sent(sid, rating_key)
+                return result
         base_options: Dict[str, Any] = {}
         if template_id and preset_id:
             from . import database as db

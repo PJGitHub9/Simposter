@@ -6,13 +6,14 @@ Pieces and their sources:
   poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)
   season    series (same as the poster) for now
   thumb     design | server
-  backdrop  tmdb | server              (mediux comes later)
+  backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94)
   titlecard design | mediux | server   (waiting for mediux)
 
 The plan is a view of the settings that already exist (posterModeDefault,
 autoGenerate*, mediuxOverlay*, mediuxFallback*, autoSend*, mediuxSend*,
-cardFallbackPresetId, followFallbacks): from_legacy() builds it and
-to_legacy() writes it back. Nothing new is stored, so every part of Simposter
+cardFallbackPresetId, followFallbacks; v1.9.94 adds backdropSource,
+backdropWaiting and mediuxOneCreator): from_legacy() builds it and
+to_legacy() writes it back. The plan itself is never stored, so every part of Simposter
 that reads those settings keeps working, and other pages that edit them (the
 poster setup guide) stay in step with it.
 """
@@ -24,7 +25,7 @@ SOURCES = {
     "poster": ("design", "mediux", "server"),
     "season": ("series",),
     "thumb": ("design", "server"),
-    "backdrop": ("tmdb", "server"),
+    "backdrop": ("tmdb", "mediux", "server"),
     "titlecard": ("design", "mediux", "server"),
 }
 _MODE_OF = {("design", False): None, ("design", True): None,
@@ -83,6 +84,7 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "scan": scan,
         "fillFollowedGaps": bool(g.get("followFallbacks")),
+        "oneCreator": bool(g.get("mediuxOneCreator")),
         "poster": {"auto": g.get("autoSendPoster", True) is not False, "source": source,
                    "templateId": dt, "presetId": dp,
                    "overlays": overlays,
@@ -91,7 +93,9 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
                    "waiting": waiting, "waitingTemplateId": wt, "waitingPresetId": wp},
         "season": {"source": "series"},
         "thumb": {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None},
-        "backdrop": {"auto": bool(back_on), "source": "tmdb"},
+        "backdrop": {"auto": bool(back_on) and g.get("backdropSource") != "server",
+                     "source": g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb",
+                     "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb"},
         "titlecard": titlecard,
     }
 
@@ -99,15 +103,17 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
 def normalize(plan: Dict[str, Any]) -> Dict[str, Any]:
     """Fill gaps and drop values a piece can't take."""
     p = copy.deepcopy(plan or {})
-    out: Dict[str, Any] = {"scan": bool(p.get("scan")), "fillFollowedGaps": bool(p.get("fillFollowedGaps"))}
+    out: Dict[str, Any] = {"scan": bool(p.get("scan")), "fillFollowedGaps": bool(p.get("fillFollowedGaps")),
+                           "oneCreator": bool(p.get("oneCreator"))}
     for piece in PIECES:
         d = dict(p.get(piece) or {})
         if d.get("source") not in SOURCES[piece]:
             d["source"] = SOURCES[piece][0]
         if piece != "season":
             d["auto"] = bool(d.get("auto", piece == "poster"))
-        if d.get("waiting") not in ("design", "server"):
-            d["waiting"] = "server"
+        waits = ("tmdb", "server") if piece == "backdrop" else ("server", "design")
+        if d.get("waiting") not in waits:
+            d["waiting"] = waits[0]
         d["overlays"] = bool(d.get("overlays"))
         out[piece] = d
     return out
@@ -129,9 +135,12 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "autoThumbPresetId": th.get("presetId") or None,
         "cardFallbackPresetId": tc.get("presetId") or None,
         "followFallbacks": p["fillFollowedGaps"],
+        "mediuxOneCreator": p["oneCreator"],
+        "backdropSource": bd["source"] if bd["source"] != "tmdb" else None,
+        "backdropWaiting": "server" if bd["waiting"] == "server" else None,
     }
     thumb_on = th["auto"] and th["source"] == "design"
-    back_on = bd["auto"] and bd["source"] == "tmdb"
+    back_on = bd["auto"] and bd["source"] != "server"
     if mediux:
         grp["mediuxSendThumbArt"] = thumb_on
         grp["mediuxSendBackdrop"] = back_on

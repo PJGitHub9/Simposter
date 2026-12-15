@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.94',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Backdrops from MediUX: in a library\'s artwork plan, pick MediUX for the backdrop. Your best-ranked creator\'s backdrop is sent and followed, and swapped when a higher-ranked creator posts one. Until then it sends the TMDb backdrop or keeps the server\'s, your choice.',
+          'Keep pieces from one creator when possible: an option for MediUX titles, so the poster, backdrop and title cards come from the same creator when their set has them.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.93',
     date: '2026-12-15',
     sections: [
