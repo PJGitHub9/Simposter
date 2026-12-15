@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.100',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['Posters you sent with Batch Edit were reported as "changed outside Simposter" when an overlay shows differently per server. Each server now remembers the poster it actually got. Dismiss the ones already listed, or send the batch again.'] },
+    ],
+  },
+  {
     version: 'v1.9.99',
     date: '2026-12-15',
     sections: [

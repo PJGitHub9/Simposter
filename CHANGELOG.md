@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.100 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.100).
+
+### Fixed
+- **Your own Batch Edit posters listed as "changed outside Simposter".** When an overlay shows differently per server (a **Media server** rule), Batch Edit draws a separate poster for each linked server, but Simposter remembered the first server's version for all of them. The next scan then saw a different poster on Plex or Jellyfin and reported it in History and Discord (and with **Put it back** chosen, sent the wrong one back). Each server now remembers the poster it actually got. Titles already listed: **Dismiss** them in History → Changed Outside Simposter, or send the batch again.
+
 ## v1.9.99 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.99).

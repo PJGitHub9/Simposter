@@ -879,6 +879,7 @@ def sync_render_to_linked_servers(
             continue
         did_something = False
         poster_res = logo_res = None
+        sent_poster = None  # the poster this server actually got (its own render, maybe)
         try:
             if poster_bytes:
                 # A poster whose overlays use the "Media server" rule may need
@@ -892,6 +893,7 @@ def sync_render_to_linked_servers(
                 _cache_poster_after_upload(item_id, p_bytes, p_ct, is_tv=(media_type == "tv"))
                 did_something = True
                 poster_res = ("sent", None)
+                sent_poster = p_bytes
         except Exception as e:
             logger.warning("[MEDIA_SERVER_SEND:%s] Poster sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
             poster_res = ("failed", str(e))
@@ -906,7 +908,10 @@ def sync_render_to_linked_servers(
             logo_res = ("failed", str(e))
         _add_report(report, server_id, poster_res, logo_res)
         if did_something:
-            synced.append({"server_id": server_id, "item_id": item_id})
+            # poster_bytes: what this server got, for its History row and drift
+            # fingerprint (v1.9.100: a per-server render was fingerprinted as
+            # the shared one, so the next scan reported it changed outside Simposter).
+            synced.append({"server_id": server_id, "item_id": item_id, "poster_bytes": sent_poster})
             logger.info("[MEDIA_SERVER_SEND:%s] Synced poster/logo for tmdb_id=%s [%s] -> item_id=%s", server_id, tmdb_id, title_hint, item_id)
     return synced
 

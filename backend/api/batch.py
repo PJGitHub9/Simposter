@@ -849,7 +849,7 @@ def _process_single_movie(
                                 preset_id=preset_id,
                                 action="sent_to_media_server",
                                 source=source,
-                                poster_data=payload,
+                                poster_data=_s.get("poster_bytes") or payload,
                                 server_id=_s["server_id"],
                             )
                         except Exception as sync_history_err:
@@ -2226,7 +2226,7 @@ def _render_and_save_poster(
                             preset_id=preset_id,
                             action="sent_to_media_server",
                             source=source,
-                            poster_data=payload,
+                            poster_data=_s.get("poster_bytes") or payload,
                             server_id=_s["server_id"],
                         )
                     except Exception as sync_history_err:
