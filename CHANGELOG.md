@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.104 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.104).
+
+### Added
+- **Season posters apart from the show poster.** A TV library's **Library default** (Settings, Libraries) has a **Season posters** box: **Same as the poster** (the default, as before), **Simposter design** with a preset, even when the show poster comes from MediUX or the server, or **Keep the server's**, so webhooks, scans and MediUX first never send season posters. Batch Edit still sends them when you ask.
+- **Rules set the other pieces too.** Each poster plan rule has **Other pieces**: season posters, backdrop, thumb art and title cards for the titles it matches, each **Same as library** unless you change it. For example, titles tagged kids can keep the server's poster but get title cards. Existing rules are unchanged.
+
 ## v1.9.103 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.103).

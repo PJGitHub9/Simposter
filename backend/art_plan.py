@@ -4,7 +4,7 @@ with. Settings, Libraries shows it as the Library default.
 
 Pieces and their sources:
   poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)
-  season    series (same as the poster) for now
+  season    series (same as the poster) | design | server   (v1.9.104)
   thumb     design | server
   backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94)
   titlecard design | mediux | server   (waiting for mediux)
@@ -23,7 +23,7 @@ from typing import Any, Dict, Optional, Tuple
 PIECES = ("poster", "season", "thumb", "backdrop", "titlecard")
 SOURCES = {
     "poster": ("design", "mediux", "server"),
-    "season": ("series",),
+    "season": ("series", "design", "server"),
     "thumb": ("design", "server"),
     "backdrop": ("tmdb", "mediux", "server"),
     "titlecard": ("design", "mediux", "server"),
@@ -91,7 +91,8 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
                    "overlayTemplateId": (g.get("mediuxOverlayTemplateId") or "uniformlogo") if g.get("mediuxOverlayPresetId") else None,
                    "overlayPresetId": g.get("mediuxOverlayPresetId") or None,
                    "waiting": waiting, "waitingTemplateId": wt, "waitingPresetId": wp},
-        "season": {"source": "series"},
+        "season": {"source": g.get("seasonSource") if g.get("seasonSource") in ("design", "server") else "series",
+                   "templateId": g.get("seasonTemplateId") or None, "presetId": g.get("seasonPresetId") or None},
         "thumb": {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None},
         "backdrop": {"auto": bool(back_on) and g.get("backdropSource") != "server",
                      "source": g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb",
@@ -138,6 +139,10 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "mediuxOneCreator": p["oneCreator"],
         "backdropSource": bd["source"] if bd["source"] != "tmdb" else None,
         "backdropWaiting": "server" if bd["waiting"] == "server" else None,
+        "seasonSource": p["season"]["source"] if p["season"]["source"] != "series" else None,
+        "seasonTemplateId": (p["season"].get("templateId") or "uniformlogo")
+        if p["season"]["source"] == "design" and p["season"].get("presetId") else None,
+        "seasonPresetId": p["season"].get("presetId") or None if p["season"]["source"] == "design" else None,
     }
     thumb_on = th["auto"] and th["source"] == "design"
     back_on = bd["auto"] and bd["source"] != "server"

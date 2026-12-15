@@ -83,6 +83,17 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
     backdrop result for this title, when it just looked (v1.9.94)."""
     try:
         cfg = config_for(server_id, library_id, is_tv)
+        # v1.9.104: the title's rule can turn each of these on or off (piece_plan.py).
+        from . import piece_plan
+        ov = piece_plan.extras(server_id, str(rating_key), library_id, is_tv)
+        if ov["backdrop"] is not None:
+            cfg["backdrop"] = cfg["mediux_backdrop"] = ov["backdrop"]
+        if ov["thumb"] is not None:
+            cfg["thumb"] = cfg["mediux_thumb"] = ov["thumb"]
+            cfg["thumb_preset_id"] = ov["thumb_preset_id"] or cfg["thumb_preset_id"]
+        if ov["cards"] is not None:
+            cfg["cards"] = ov["cards"]
+            cfg["card_preset_id"] = ov["card_preset_id"] or cfg["card_preset_id"]
         want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"])
         if not (cfg["backdrop"] or cfg["thumb"] or cfg["mediux_backdrop"] or cfg["mediux_thumb"] or want_cards):
             return {}
@@ -90,12 +101,15 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         from . import poster_mode
         mode, _ = poster_mode.effective_for_item(server_id or "plex-1", str(rating_key), library_id, is_tv)
         result: Dict[str, Any] = {}
-        if want_cards and mode == "full":
-            result["title_cards"] = _send_cards(sid, str(rating_key), library_id, cfg["card_preset_id"], source)
+        server_poster = mode in ("leave_alone", "overlay_only")
+        if want_cards and (mode == "full" or (server_poster and ov["cards"])):
+            result["title_cards"] = _send_cards(sid, str(rating_key), library_id, cfg["card_preset_id"], source,
+                                                any_poster=mode != "full")
         if mode in ("mediux", "mediux_overlay"):
             backdrop, thumb = cfg["mediux_backdrop"], cfg["mediux_thumb"]
         elif mode in SKIP_MODES:
-            backdrop = thumb = False
+            # Keep server poster titles get nothing extra, unless their rule says so.
+            backdrop, thumb = ov["backdrop"] is True, ov["thumb"] is True
         else:
             backdrop, thumb = cfg["backdrop"], cfg["thumb"]
         if not (backdrop or thumb):
@@ -142,14 +156,18 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
 
 
 def _send_cards(server_id: str, rating_key: str, library_id: Optional[str], preset_id: str,
-                source: str) -> Dict[str, Any]:
+                source: str, any_poster: bool = False) -> Dict[str, Any]:
     """Title cards for every episode of a new Simposter design show (v1.9.92),
     once per show (title_cards.title_card_shows). Followed shows are left to
-    their set."""
-    from . import poster_mode, title_cards as tc, set_fallbacks
-    if poster_mode.gate(server_id, rating_key, library_id, True) != "full":
+    their set. any_poster (v1.9.104): a rule turned title cards on for a show
+    that keeps its server poster."""
+    from . import poster_mode, title_cards as tc, set_fallbacks, piece_plan
+    if any_poster:
+        if not piece_plan.seasons_drawn_for_server_poster(server_id, rating_key, library_id):
+            return {"skipped": "follows a MediUX set"}
+    elif poster_mode.gate(server_id, rating_key, library_id, True) != "full":
         return {"skipped": "not Simposter design"}
-    if not set_fallbacks.card_preset(server_id, library_id):
+    if not set_fallbacks.card_preset(server_id, library_id, preset_id):
         return {"skipped": "no title card preset"}
     ids = tc.tmdb_ids_for_show(rating_key=rating_key, server_id=server_id)
     if not ids:

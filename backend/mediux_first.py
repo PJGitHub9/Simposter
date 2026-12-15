@@ -559,8 +559,14 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
     sources = _pieces(group_id, media_type, ikey)
 
+    # v1.9.104: season posters apart from the show poster (piece_plan.py).
+    from . import piece_plan, poster_mode as _pm, design_preset as _dp
+    season_pick = (piece_plan.season_for_key(group_id, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)),
+                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type))
+                   if is_tv else {"source": "series"})
+    design_seasons: List[int] = []
     wanted = [-1]
-    if is_tv:
+    if is_tv and season_pick["source"] != "server":
         try:
             wanted += sorted(custom_posters._season_keys(copies[0]))
         except Exception as e:
@@ -572,10 +578,15 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     want_backdrop = plan["backdrop"]
     # Keep pieces from one creator when possible (v1.9.94): the set with the
     # most pieces this title needs leads; the rest are filled by rank.
-    preferred = _preferred(ranked, wanted, want_backdrop, is_tv) if plan["one_creator"] else None
+    preferred = (_preferred(ranked, [i for i in wanted if i < 0 or season_pick["source"] != "design"], want_backdrop, is_tv)
+                 if plan["one_creator"] else None)
     for idx in wanted:
         row = follows.get(("poster", idx))
         if _held_back(row) or sources.get(idx) == MANUAL:
+            continue
+        if idx >= 0 and season_pick["source"] == "design":
+            if sources.get(idx) != TEMPLATE:
+                design_seasons.append(idx)
             continue
         cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
         best = _pick(ranked, preferred, lambda s: _poster_entry(s, idx))
@@ -636,6 +647,13 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 _mark(group_id, media_type, ikey, idx, TEMPLATE)
             out["template"] = [_label(i) for i in need_template]
 
+    if design_seasons and still_on():
+        _render_template(copies[0], media_type, season_pick, design_seasons)
+        for idx in design_seasons:
+            mf.drop(group_id, media_type, ikey, "poster", idx, reason="Season posters are Simposter design")
+            _mark(group_id, media_type, ikey, idx, TEMPLATE)
+        out["template"] = (out.get("template") or []) + [_label(i) for i in design_seasons]
+
     if is_tv and still_on():
         _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on, preferred)
 
@@ -687,7 +705,12 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
                 preferred: Optional[str] = None) -> None:
     """Title cards: each episode on the servers from the best-ranked creator that has one."""
     from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc, set_fallbacks
-    card_preset = set_fallbacks.card_preset(member[0], member[1])  # v1.9.91
+    # v1.9.104: the title's rule can turn title cards off or name its own preset.
+    from . import piece_plan, poster_mode as _pm
+    ov = piece_plan.extras_for_key(group_id, "tv", _pm.item_key("tv", tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
+    if ov["cards"] is False:
+        return
+    card_preset = set_fallbacks.card_preset(member[0], member[1], ov["card_preset_id"])  # v1.9.91
     if not card_preset and not any(s.get("title_cards") for s in ranked):
         return
     # Title cards picked by hand in the title window (v1.9.63) are the user's

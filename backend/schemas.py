@@ -388,6 +388,11 @@ class PosterModeRule(BaseModel):
     # this label or tag are drawn with it instead of the library's design preset.
     templateId: Optional[str] = None
     presetId: Optional[str] = None
+    # v1.9.104: the rule's other pieces (backend/piece_plan.py). A piece left
+    # out is the same as the library. season: {source: series|design|server,
+    # templateId, presetId}; backdrop: {send: bool}; thumb / titlecard:
+    # {send: bool, presetId}.
+    pieces: Optional[Dict[str, Any]] = None
 
 
 class ArrInstance(BaseModel):
@@ -495,6 +500,13 @@ class LibraryGroup(BaseModel):
     backdropSource: Optional[str] = None
     backdropWaiting: Optional[str] = None
     mediuxOneCreator: bool = False
+    # v1.9.104: season posters of a TV library (backend/piece_plan.py): None =
+    # the same as the show poster (as before), "design" = Simposter design with
+    # seasonPresetId (None = the library's design preset), "server" = keep the
+    # server's season posters.
+    seasonSource: Optional[str] = None
+    seasonTemplateId: Optional[str] = None
+    seasonPresetId: Optional[str] = None
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None

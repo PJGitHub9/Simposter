@@ -1477,6 +1477,8 @@ def _process_webhook_poster_generation(
     server_id: str = "plex-1",
     source: str = "webhook",
     mode_checked: bool = False,
+    include_series: bool = True,
+    seasons_done: bool = False,
 ):
     """
     Background task to generate and send poster to Plex (or, since Phase 8b,
@@ -1517,19 +1519,53 @@ def _process_webhook_poster_generation(
             title_hint = _cached_title
     except Exception:
         pass
+    # Season posters apart from the show poster (v1.9.104, piece_plan.py):
+    # "server" keeps the server's, "design" draws them with their own preset.
+    season_pick = None
+    if is_tv and include_seasons and not seasons_done:
+        try:
+            from .. import piece_plan
+            season_pick = piece_plan.season(server_id, rating_key, library_id, True)
+        except Exception as e:
+            logger.debug("[WEBHOOK] Season choice failed for %s: %s", rating_key, e)
+        if season_pick and season_pick["source"] == "server":
+            if affected_seasons:
+                logger.info("[WEBHOOK] %s: this library keeps the server's season posters; nothing sent for "
+                            "season(s) %s", title_hint, affected_seasons)
+                return
+            include_seasons = False
+    design_seasons = bool(season_pick and season_pick["source"] == "design")
+
+    def _seasons_only() -> None:
+        logger.info("[WEBHOOK] %s: season posters drawn with %s:%s (the library's season choice)",
+                    title_hint, season_pick["template_id"], season_pick["preset_id"])
+        _process_webhook_poster_generation(
+            rating_key, season_pick["template_id"], season_pick["preset_id"], auto_send, auto_labels,
+            library_id, is_tv=True, include_seasons=True, affected_seasons=affected_seasons,
+            server_id=server_id, source=source, mode_checked=True, include_series=False, seasons_done=True)
+
     # Poster mode (leave alone / overlay only) before anything else, the resend
     # fast path included. Callers that already checked pass mode_checked=True.
     if not mode_checked:
         try:
             _mode = _webhook_poster_mode(server_id, rating_key, library_id, is_tv)
             if _handle_poster_mode(_mode, server_id, rating_key, library_id, is_tv, template_id, preset_id,
-                                   auto_send, source=source, include_seasons=include_seasons,
+                                   auto_send, source=source, include_seasons=include_seasons and not design_seasons,
                                    affected_seasons=affected_seasons,
                                    other_copies=source != "auto_generate",
                                    title=title_hint if title_hint != rating_key else None):
+                if design_seasons and auto_send and _mode in ("leave_alone", "overlay_only"):
+                    from .. import piece_plan
+                    if piece_plan.seasons_drawn_for_server_poster(server_id, rating_key, library_id):
+                        _seasons_only()
                 return
         except Exception as mode_err:
             logger.warning("[WEBHOOK] Poster mode check failed for %s [%s]: %s", rating_key, title_hint, mode_err)
+    if design_seasons and (season_pick["template_id"], season_pick["preset_id"]) != (template_id or "uniformlogo", preset_id):
+        _seasons_only()
+        if affected_seasons:
+            return
+        include_seasons = False
     try:
         # ------------------------------------------------------------------
         # Resend cached poster if the setting is "resend" and a cached
@@ -1539,7 +1575,7 @@ def _process_webhook_poster_generation(
         # equivalent built yet. A non-Plex server_id falls straight through
         # to full generation below, same as if this setting were off.
         # ------------------------------------------------------------------
-        if auto_send and server_id == "plex-1":
+        if auto_send and server_id == "plex-1" and include_series:
             try:
                 _ui = db.get_ui_settings()
                 if _ui.get("automation", {}).get("existingContentMode") == "resend":
@@ -1699,6 +1735,7 @@ def _process_webhook_poster_generation(
                 source_server_id=server_id,
                 targets=nonplex_targets,
                 include_seasons=include_seasons,
+                include_series=include_series,
                 fallbackPosterAction=options.get("fallbackPosterAction"),
                 fallbackPosterTemplate=options.get("fallbackPosterTemplate"),
                 fallbackPosterPreset=options.get("fallbackPosterPreset"),

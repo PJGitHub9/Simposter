@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { PosterModeRule } from '@/stores/settings'
+import type { PosterModeRule, RulePieces } from '@/stores/settings'
 import { fetchRuleCounts, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
 
@@ -18,6 +18,10 @@ const props = defineProps<{
   canRule?: boolean
   // v1.9.89: poster presets ("template:preset" ids) for a Simposter design rule.
   presets?: { id: string; name: string }[]
+  // v1.9.104: a rule's other pieces.
+  isTv?: boolean
+  thumbPresets?: { id: string; name?: string }[]
+  cardPresets?: { id: string; name?: string }[]
 }>()
 
 const emit = defineEmits<{
@@ -30,6 +34,57 @@ function rulePresetValue(rule: PosterModeRule): string {
 function setRulePreset(i: number, value: string) {
   const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
   update(i, value ? { templateId: t || 'uniformlogo', presetId: p || null } : { templateId: null, presetId: null })
+}
+
+// v1.9.104: a rule's other pieces (season posters, backdrop, thumb art,
+// title cards). A piece left out is the same as the library.
+const openPieces = ref<Set<number>>(new Set())
+function togglePieces(i: number) {
+  const next = new Set(openPieces.value)
+  if (next.has(i)) next.delete(i)
+  else next.add(i)
+  openPieces.value = next
+}
+type PieceName = keyof RulePieces
+function pieceCount(rule: PosterModeRule): number {
+  const p = rule.pieces || {}
+  return (['season', 'backdrop', 'thumb', 'titlecard'] as PieceName[])
+    .filter(k => p[k] && (props.isTv || (k !== 'season' && k !== 'titlecard'))).length
+}
+function setPiece(i: number, key: PieceName, value: RulePieces[PieceName] | null) {
+  const pieces: RulePieces = { ...(props.rules[i]?.pieces || {}) }
+  if (value) (pieces as Record<string, unknown>)[key] = value
+  else delete pieces[key]
+  update(i, { pieces: Object.keys(pieces).length ? pieces : null })
+}
+function sel(e: Event): string {
+  return (e.target as HTMLSelectElement).value
+}
+function seasonValue(rule: PosterModeRule): string {
+  return rule.pieces?.season?.source || ''
+}
+function seasonPresetValue(rule: PosterModeRule): string {
+  const s = rule.pieces?.season
+  return s?.presetId ? `${s.templateId || 'uniformlogo'}:${s.presetId}` : ''
+}
+function onSeason(i: number, v: string) {
+  setPiece(i, 'season', v ? { source: v as 'series' | 'design' | 'server' } : null)
+}
+function onSeasonPreset(i: number, v: string) {
+  const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
+  setPiece(i, 'season', { source: 'design', templateId: v ? t || 'uniformlogo' : null, presetId: v ? p : null })
+}
+function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'): string {
+  const p = rule.pieces?.[key]
+  return p ? (p.send ? 'send' : 'off') : ''
+}
+function onSend(i: number, key: 'backdrop' | 'thumb' | 'titlecard', v: string) {
+  if (!v) { setPiece(i, key, null); return }
+  const cur = (props.rules[i]?.pieces?.[key] || {}) as { presetId?: string | null }
+  setPiece(i, key, key === 'backdrop' ? { send: v === 'send' } : { send: v === 'send', presetId: v === 'send' ? cur.presetId || null : null })
+}
+function onPiecePreset(i: number, key: 'thumb' | 'titlecard', v: string) {
+  setPiece(i, key, { send: true, presetId: v || null })
 }
 
 const labelListId = computed(() => `pm-labels-${props.groupId}`)
@@ -127,9 +182,66 @@ function inactiveNote(rule: PosterModeRule): string {
         <option value="">Library design preset</option>
         <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
+      <button type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
+              :aria-expanded="openPieces.has(i)" title="Season posters, backdrop, thumb art and title cards for these titles"
+              @click="togglePieces(i)">
+        Other pieces<span v-if="pieceCount(rule)" class="rule-pieces-n">{{ pieceCount(rule) }}</span>
+      </button>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
       <button type="button" class="rule-remove" title="Remove rule" @click="remove(i)">✕</button>
+      <div v-if="openPieces.has(i)" class="rule-pieces">
+        <template v-if="isTv">
+          <span class="rp-label">Season posters</span>
+          <div class="rp-fields">
+            <select :value="seasonValue(rule)" class="rule-select" aria-label="Season posters for this rule" @change="onSeason(i, sel($event))">
+              <option value="">Same as library</option>
+              <option value="series">Same as the poster</option>
+              <option value="design">Simposter design</option>
+              <option value="server">Keep the server's</option>
+            </select>
+            <select v-if="seasonValue(rule) === 'design'" :value="seasonPresetValue(rule)" class="rule-select" aria-label="Season poster preset for this rule" @change="onSeasonPreset(i, sel($event))">
+              <option value="">The design preset</option>
+              <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+        </template>
+        <span class="rp-label">Backdrop</span>
+        <div class="rp-fields">
+          <select :value="sendValue(rule, 'backdrop')" class="rule-select" aria-label="Backdrop for this rule" @change="onSend(i, 'backdrop', sel($event))">
+            <option value="">Same as library</option>
+            <option value="send">Send it</option>
+            <option value="off">Don't send</option>
+          </select>
+        </div>
+        <span class="rp-label">Thumb art</span>
+        <div class="rp-fields">
+          <select :value="sendValue(rule, 'thumb')" class="rule-select" aria-label="Thumb art for this rule" @change="onSend(i, 'thumb', sel($event))">
+            <option value="">Same as library</option>
+            <option value="send">Send it</option>
+            <option value="off">Don't send</option>
+          </select>
+          <select v-if="sendValue(rule, 'thumb') === 'send'" :value="rule.pieces?.thumb?.presetId || ''" class="rule-select" aria-label="Thumb art preset for this rule" @change="onPiecePreset(i, 'thumb', sel($event))">
+            <option value="">The library's thumb art preset</option>
+            <option v-for="p in thumbPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          </select>
+        </div>
+        <template v-if="isTv">
+          <span class="rp-label">Title cards</span>
+          <div class="rp-fields">
+            <select :value="sendValue(rule, 'titlecard')" class="rule-select" aria-label="Title cards for this rule" @change="onSend(i, 'titlecard', sel($event))">
+              <option value="">Same as library</option>
+              <option value="send">Send them</option>
+              <option value="off">Don't send</option>
+            </select>
+            <select v-if="sendValue(rule, 'titlecard') === 'send'" :value="rule.pieces?.titlecard?.presetId || ''" class="rule-select" aria-label="Title card preset for this rule" @change="onPiecePreset(i, 'titlecard', sel($event))">
+              <option value="">The library's title card preset</option>
+              <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+            </select>
+          </div>
+        </template>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" uses the library's source (a MediUX title's title cards still come from MediUX first; the preset is used while no creator has one).</span>
+      </div>
     </div>
     <datalist :id="labelListId">
       <option v-for="l in availableLabels" :key="l" :value="l" />
@@ -196,6 +308,77 @@ function inactiveNote(rule: PosterModeRule): string {
   color: #fbbf24;
 }
 
+.rule-pieces-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.rule-pieces-btn.on,
+.rule-pieces-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(61, 214, 183, 0.5);
+}
+
+.rule-pieces-n {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(61, 214, 183, 0.18);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  text-align: center;
+}
+
+.rule-pieces {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  margin: 2px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.rp-label {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.rp-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rp-fields .rule-select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.rp-help {
+  grid-column: 1 / -1;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 600px) {
+  .rule-pieces { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .rule-pieces .rp-label:not(:first-child) { margin-top: 6px; }
+}
+
 .rule-remove {
   padding: 4px 8px;
   border: 1px solid var(--border);
@@ -227,5 +410,7 @@ function inactiveNote(rule: PosterModeRule): string {
 :root[data-theme='light'] .rule-count { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .rule-inactive { color: color-mix(in srgb, #fbbf24 55%, black); }
 :root[data-theme='light'] .rule-remove:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .rule-pieces-n { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-pieces { border-color: rgba(0, 0, 0, 0.08); background: rgba(0, 0, 0, 0.02); }
 :root[data-theme='light'] .rule-add { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

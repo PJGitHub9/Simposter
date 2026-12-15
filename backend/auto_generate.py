@@ -72,14 +72,27 @@ def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id
     mode = poster_mode.gate("plex-1", rating_key, library_id, is_tv, fresh_tags=True)
     if mode == "full":
         return None
+    from . import piece_plan
+    if auto_send and mode in ("leave_alone", "overlay_only"):
+        # v1.9.104: a rule that turns on backdrop / thumb art / title cards for
+        # a title that keeps its server poster.
+        ov = piece_plan.extras("plex-1", rating_key, library_id, is_tv)
+        if any(ov[k] is True for k in ("backdrop", "thumb", "cards")):
+            from . import auto_extras
+            auto_extras.send_after("plex-1", rating_key, library_id, is_tv, template_id, preset_id, "auto_generate")
     if mode == "leave_alone":
+        if is_tv:  # v1.9.104: season posters drawn apart from the show poster
+            piece_plan.draw_seasons_for_server_poster(mode, "plex-1", rating_key, library_id, auto_send, "auto_generate")
         return "leave_alone"
     if not auto_send:
         logger.info("[AUTO_GEN] %s is overlay-only and sending is off; nothing sent", rating_key)
         return "skipped"
     from . import overlay_only
+    seasons = bool(is_tv and piece_plan.overlay_seasons("plex-1", rating_key, library_id))
     res = overlay_only.apply_for_title("plex-1", rating_key, library_id, is_tv, template_id, preset_id,
-                                       "auto_generate", include_series=True, include_seasons=is_tv)
+                                       "auto_generate", include_series=True, include_seasons=seasons)
+    if is_tv:
+        piece_plan.draw_seasons_for_server_poster(mode, "plex-1", rating_key, library_id, auto_send, "auto_generate")
     return res["status"]
 
 
@@ -675,6 +688,20 @@ def _deliver_cached_plex_render(server_id: str, library_id: str, media_type: str
     return sent
 
 
+def _overlay_seasons(server_id: str, item: Dict[str, Any], library_id: str) -> bool:
+    from . import piece_plan
+    return piece_plan.overlay_seasons(server_id, item["rating_key"], library_id,
+                                      item.get("tmdb_id"), item.get("tvdb_id"))
+
+
+def _draw_seasons(mode: str, server_id: str, library_id: str, item: Dict[str, Any]) -> None:
+    """v1.9.104: a show left alone or given overlays still gets Simposter design
+    season posters when its season choice says so (this server's copy only)."""
+    from . import piece_plan
+    piece_plan.draw_seasons_for_server_poster(mode, server_id, item["rating_key"], library_id, True,
+                                              "auto_generate", item.get("tmdb_id"), item.get("tvdb_id"))
+
+
 def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, item: Dict[str, Any],
                            cfg: Optional[Dict[str, Any]], results: Dict[str, Any]) -> None:
     """A new Jellyfin/Emby item whose title is overlay-only: overlays on this
@@ -707,8 +734,11 @@ def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, ite
         return
     res = overlay_only.apply_for_title(server_id, rating_key, library_id, media_type == "tv",
                                        preset_info.get("template_id") or "uniformlogo", preset_info["preset_id"],
-                                       source, include_series=True, include_seasons=media_type == "tv",
+                                       source, include_series=True,
+                                       include_seasons=media_type == "tv" and _overlay_seasons(server_id, item, library_id),
                                        other_copies=False)
+    if media_type == "tv" and cfg:
+        _draw_seasons("overlay_only", server_id, library_id, item)
     if res["status"] == "ok":
         results["processed"] += 1
     elif res["status"] == "error":
@@ -790,6 +820,8 @@ def process_new_media_server_content(
                                      tmdb_id=item.get("tmdb_id"), tvdb_id=item.get("tvdb_id"), fresh_tags=True)
             if _mode == "leave_alone":
                 results["skipped"] += 1
+                if media_type == "tv" and cfg and not _is_on_plex(item):
+                    _draw_seasons(_mode, server_id, library_id, item)
                 continue
             if _mode == "overlay_only":
                 _overlay_only_new_item(server_id, library_id, media_type, item, cfg, results)

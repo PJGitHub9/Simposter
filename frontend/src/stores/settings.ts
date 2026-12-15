@@ -78,6 +78,14 @@ export type PosterModeRule = {
   // v1.9.89: mode full ("Simposter design") draws with this preset instead of the library's.
   templateId?: string | null
   presetId?: string | null
+  // v1.9.104: the rule's other pieces (backend/piece_plan.py); a piece left out is the same as the library.
+  pieces?: RulePieces | null
+}
+export type RulePieces = {
+  season?: { source: 'series' | 'design' | 'server'; templateId?: string | null; presetId?: string | null }
+  backdrop?: { send: boolean }
+  thumb?: { send: boolean; presetId?: string | null }
+  titlecard?: { send: boolean; presetId?: string | null }
 }
 
 // v1.9.93: a library's artwork plan (backend/art_plan.py). A view of the
@@ -136,6 +144,10 @@ export type LibraryGroup = {
   backdropSource?: 'mediux' | 'server' | null  // v1.9.94: null = TMDb
   backdropWaiting?: 'server' | null              // null = the TMDb backdrop while no ranked creator has one
   mediuxOneCreator?: boolean
+  // v1.9.104: season posters (null = the same as the show poster)
+  seasonSource?: 'design' | 'server' | null
+  seasonTemplateId?: string | null
+  seasonPresetId?: string | null
   arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server

@@ -62,9 +62,10 @@ def _group(server_id: str, library_id: Optional[str]) -> Dict[str, Any]:
         return {}
 
 
-def card_preset(server_id: str, library_id: Optional[str]) -> Optional[str]:
-    """The library's title card fallback preset id, if set and it still exists."""
-    p = _group(server_id, library_id).get("cardFallbackPresetId")
+def card_preset(server_id: str, library_id: Optional[str], override: Optional[str] = None) -> Optional[str]:
+    """The library's title card fallback preset id, if set and it still exists.
+    `override`: a rule's title card preset (v1.9.104), used instead when set."""
+    p = override or _group(server_id, library_id).get("cardFallbackPresetId")
     if not p:
         return None
     try:
@@ -184,6 +185,11 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
 
             # Season posters
             season_rows = {int(r["season_index"]) for r in rows if r["piece"] == "poster" and int(r["season_index"]) >= 0}
+            from . import piece_plan
+            c0 = copies[0]
+            if season_rows and piece_plan.season(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"),
+                                                 True)["source"] == "server":
+                season_rows = set()  # v1.9.104: this show keeps the server's season posters
             if season_rows:  # imported with season posters
                 in_set = {int(n) for n, e in (s.get("season_posters") or {}).items() if e}
                 on_server: Set[int] = set()
@@ -253,12 +259,17 @@ def run_design_cards(tmdb_ids: Optional[Set[int]] = None) -> Dict[str, Any]:
             if not member:
                 continue
             cfg = auto_extras.config_for(member[0], member[1], True)
-            if not (cfg["cards"] and cfg["card_preset_id"]) or not card_preset(member[0], member[1]):
-                continue
             _g, copies, able = tc._able_copies(member[0], member[1], tmdb_id, None)
             if not able:
                 continue
             c0 = able[0]
+            # v1.9.104: the show's rule can turn title cards on or off, with its own preset.
+            from . import piece_plan
+            ov = piece_plan.extras(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), True)
+            if ov["cards"] is not None:
+                cfg = dict(cfg, cards=ov["cards"], card_preset_id=ov["card_preset_id"] or cfg["card_preset_id"])
+            if not (cfg["cards"] and cfg["card_preset_id"]) or not card_preset(member[0], member[1], cfg["card_preset_id"]):
+                continue
             if poster_mode.gate(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), True) != "full":
                 continue
             out: Dict[str, Any] = {"sent": [], "errors": []}

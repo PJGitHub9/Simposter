@@ -170,6 +170,9 @@
       :arr-instance-id="arrLinkedId"
       :can-rule="!!(plexMember || group.arrInstanceId)"
       :presets="allPresets"
+      :is-tv="isTv"
+      :thumb-presets="thumbPresets"
+      :card-presets="cardPresets"
       @update:rules="onRulesChange"
     />
 

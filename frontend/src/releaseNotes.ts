@@ -10,6 +10,16 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.104',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: [
+        'Season posters can come from somewhere else than the show poster: Simposter design with a preset, or keep the server\'s (Settings, Libraries, Library default).',
+        'Poster plan rules have "Other pieces": season posters, backdrop, thumb art and title cards for the titles they match.',
+      ] },
+    ],
+  },
+  {
     version: 'v1.9.103',
     date: '2026-12-15',
     sections: [

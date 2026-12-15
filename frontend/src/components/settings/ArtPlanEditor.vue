@@ -79,6 +79,17 @@ function onWaiting(v: string) {
   setPiece('poster', { waiting: 'design', waitingTemplateId: t, waitingPresetId: p })
 }
 
+// Season posters (v1.9.104): like the poster, Simposter design, or the server's.
+const season = computed(() => plan.value.season || { source: 'series' })
+const seasonValue = computed(() => joined(season.value.templateId, season.value.presetId))
+function onSeasonSource(v: string) {
+  setPiece('season', v === 'design' ? { source: v } : { source: v, templateId: null, presetId: null })
+}
+function onSeasonPreset(v: string) {
+  const [t, p] = split(v)
+  setPiece('season', { templateId: t, presetId: p })
+}
+
 const card = computed(() => plan.value.titlecard)
 function onCardSource(v: string) {
   setPiece('titlecard', { source: v })
@@ -135,7 +146,30 @@ function onCardWaiting(v: string) {
             </select>
           </template>
         </div>
-        <span v-if="isTv" class="ap-help">Season posters follow the poster.</span>
+      </section>
+
+      <!-- Season posters (TV) -->
+      <section v-if="isTv" class="ap-piece">
+        <header class="ap-head">
+          <span class="ap-title">Season posters</span>
+        </header>
+        <div class="ap-fields">
+          <span class="ap-label">From</span>
+          <select :value="season.source || 'series'" aria-label="Season posters from" @change="onSeasonSource(val($event))">
+            <option value="series">Same as the poster</option>
+            <option value="design">Simposter design</option>
+            <option value="server">Keep the server's</option>
+          </select>
+          <template v-if="season.source === 'design'">
+            <span class="ap-label">Preset</span>
+            <select :value="seasonValue" aria-label="Season poster preset" @change="onSeasonPreset(val($event))">
+              <option value="">The design preset</option>
+              <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+            </select>
+          </template>
+        </div>
+        <span v-if="season.source === 'design'" class="ap-help">Uses the preset's season settings. Sent with the poster's Auto-send, whatever the poster comes from.</span>
+        <span v-else-if="season.source === 'server'" class="ap-help">Automatic sends leave season posters alone. Batch Edit still sends them when you ask.</span>
       </section>
 
       <!-- Backdrop -->
