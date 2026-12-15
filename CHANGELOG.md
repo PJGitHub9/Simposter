@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.9.110 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.110).
+
+### Fixed
+- **Sidebar:** only the open library lists its Batch Edit, Collections and Tools links, so History is no longer cut off at the bottom of the menu.
+- **History** showed a library's ID for a library that isn't in a group; it now shows the name the server reports.
+- **History's table** no longer runs off the right edge.
+- **Logs:** the toolbar wraps, so the Level filter isn't cut off.
+
+### Changed
+- **Batch Edit:** once titles are ticked, a bar stays at the bottom with the count, Select all and Clear, the preset, Change settings and Process. The search comes first and the filters sit on one row; the preset box is a normal width.
+- **History:** seven columns: a small poster (hover or click for the big one), Title and year, What happened (with fallback, error or file under it), Library, Preset, Source and When ("Yesterday 4:09 PM"). The filters fit on one row.
+- **Template Manager:** each preset has **Preview** and **Edit** buttons; Rename, Duplicate, Share and Delete are in a "More" menu. The first poster preset is previewed when the page opens.
+- **Logs:** the log file settings fold away under the logs.
+
 ## v1.9.109 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.109).

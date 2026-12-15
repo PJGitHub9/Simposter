@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.110',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['History is no longer cut off in the sidebar, and History shows library names instead of IDs.', 'The History table and the Logs filters fit the page.'] },
+      { title: 'Changed', items: ['Batch Edit keeps a Process bar at the bottom once titles are ticked.', 'Template Manager has labelled Preview and Edit buttons, with the rest in a More menu.'] },
+    ],
+  },
+  {
     version: 'v1.9.109',
     date: '2026-12-15',
     sections: [

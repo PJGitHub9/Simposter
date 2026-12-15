@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { templateLabel } from '@/services/templateNames'
-import { onMounted, ref, computed, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
 import { useSettingsStore } from '@/stores/settings'
@@ -870,7 +870,26 @@ onMounted(async () => {
   await fetchFallback()
   await fetchMovies()
   await fetchShows()
+  autoPreview()
 })
+
+// v1.9.110: the preset row's "More" menu.
+const openMenu = ref<string | null>(null)
+const toggleMenu = (key: string) => { openMenu.value = openMenu.value === key ? null : key }
+const closeMenu = () => { openMenu.value = null }
+const onMenuKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu() }
+onMounted(() => { document.addEventListener('click', closeMenu); document.addEventListener('keydown', onMenuKey) })
+onBeforeUnmount(() => { document.removeEventListener('click', closeMenu); document.removeEventListener('keydown', onMenuKey) })
+
+// v1.9.110: show the first poster preset straight away instead of an empty box.
+function autoPreview() {
+  if (previewTemplate.value) return
+  for (const [templateId, tpl] of Object.entries(presets.value)) {
+    if (['thumbart', 'titlecard', 'kometa'].includes(templateId)) continue
+    const first = tpl?.presets?.[0]
+    if (first) { previewPreset(templateId, first); return }
+  }
+}
 </script>
 
 <template>
@@ -998,36 +1017,24 @@ onMounted(async () => {
                       <span v-if="templateId === 'thumbart' && preset.options.fallbackBackdropAction && preset.options.fallbackBackdropAction !== 'continue'" class="chip chip-warn" :title="`Backdrop: ${preset.options.fallbackBackdropAction}`">Fallback</span>
                     </div>
 
+                    <!-- v1.9.110: Preview and Edit say what they do; the rest
+                         (Delete last) sit in the "More" menu. -->
                     <div class="preset-actions">
-                      <button class="icon-btn" @click.stop="previewPreset(templateId, preset)" title="Preview">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
-                      </button>
-                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard'" class="icon-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : 'Open in the thumb art designer'">
-                        Design
-                      </button>
-                      <button class="icon-btn" @click.stop="startRename(`${templateId}::${preset.id}`, preset.name || preset.id)" title="Rename">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                      </button>
-                      <button class="icon-btn" @click.stop="openShare(String(templateId), preset)" title="Share as a file">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-                      </button>
-                      <button
-                        class="icon-btn"
-                        @click.stop="duplicatePreset(templateId, preset)"
-                        :disabled="duplicating === `${templateId}::${preset.id}`"
-                        title="Duplicate"
-                      >⎘</button>
-                      <button
-                        class="icon-btn danger"
-                        @click.stop="deletePreset(templateId, preset.id)"
-                        :disabled="deleting === `${templateId}::${preset.id}`"
-                        title="Delete"
-                      >×</button>
-                      <button class="icon-btn expand-btn" @click.stop="toggleExpand(`${templateId}::${preset.id}`)" title="Expand">
-                        <svg class="chevron" :class="{ open: expandedPresets.has(`${templateId}::${preset.id}`) }" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                          <polyline points="6 9 12 15 18 9"/>
-                        </svg>
-                      </button>
+                      <button class="act-btn" @click.stop="previewPreset(templateId, preset)">Preview</button>
+                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard'" class="act-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : 'Open in the thumb art designer'">Design</button>
+                      <button class="act-btn" :aria-expanded="expandedPresets.has(`${templateId}::${preset.id}`)" @click.stop="toggleExpand(`${templateId}::${preset.id}`)">{{ expandedPresets.has(`${templateId}::${preset.id}`) ? 'Close' : 'Edit' }}</button>
+                      <div class="more-wrap">
+                        <button class="act-btn more-btn" :aria-label="`More for ${preset.name || preset.id}`" aria-haspopup="menu" :aria-expanded="openMenu === `${templateId}::${preset.id}`" @click.stop="toggleMenu(`${templateId}::${preset.id}`)">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                        </button>
+                        <div v-if="openMenu === `${templateId}::${preset.id}`" class="more-menu" role="menu" @click.stop>
+                          <button role="menuitem" @click="openMenu = null; startRename(`${templateId}::${preset.id}`, preset.name || preset.id)">Rename</button>
+                          <button role="menuitem" :disabled="duplicating === `${templateId}::${preset.id}`" @click="openMenu = null; duplicatePreset(templateId, preset)">Duplicate</button>
+                          <button role="menuitem" @click="openMenu = null; openShare(String(templateId), preset)">Share as a file</button>
+                          <div class="more-sep" aria-hidden="true"></div>
+                          <button role="menuitem" class="danger" :disabled="deleting === `${templateId}::${preset.id}`" @click="openMenu = null; deletePreset(templateId, preset.id)">Delete…</button>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -1174,7 +1181,7 @@ onMounted(async () => {
       <div class="section preview-panel">
         <div class="section-header">
           <h3>Preview</h3>
-          <span class="help">Click ▶ on any preset</span>
+          <span class="help">Click Preview on any preset</span>
         </div>
         <div class="preview-controls">
           <div class="actions">
@@ -1214,7 +1221,7 @@ onMounted(async () => {
             <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
             </svg>
-            <p>Click ▶ on a preset to preview</p>
+            <p>Click Preview on a preset to see it here</p>
           </div>
         </div>
       </div>
@@ -1648,6 +1655,21 @@ select:focus, textarea:focus, input:focus {
 }
 .preset-id-line { font-size: var(--fs-meta); color: var(--text-secondary); margin-bottom: 8px; }
 .preset-id-line code { font-size: var(--fs-meta); }
+
+/* v1.9.110: labelled row actions and the More menu. */
+.act-btn { border: 1px solid var(--border, #2a2f3e); background: rgba(0,0,0,0.25); color: var(--text-primary, #fff); border-radius: 6px; padding: 6px 10px; font-size: var(--fs-small); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.act-btn:hover:not(:disabled) { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
+.act-btn.design-btn { color: var(--accent, #3dd6b7); border-color: rgba(61, 214, 183, 0.35); }
+.act-btn.more-btn { padding: 5px 7px; }
+.more-wrap { position: relative; }
+.preset-card:has(.more-menu) { overflow: visible; z-index: 5; position: relative; }
+.more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 170px; padding: 5px; border-radius: 10px; background: var(--surface, #1e293b); border: 1px solid var(--border, #2a2f3e); box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; }
+.more-menu button { padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--text-primary, #fff); font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.more-menu button:hover:not(:disabled) { background: rgba(255,255,255,0.06); }
+.more-menu button.danger { color: #f87171; }
+.more-menu button:disabled { opacity: 0.5; cursor: default; }
+.more-sep { height: 1px; margin: 4px 0; background: var(--border, #2a2f3e); }
+:root[data-theme='light'] .more-menu { background: #fff; }
 </style>
 
 <style scoped>

@@ -9,6 +9,7 @@ import { useMovies } from '../composables/useMovies'
 import { useSettingsStore } from '@/stores/settings'
 import MediuxBatchApply from '../components/batch/MediuxBatchApply.vue'
 import BatchRunSummary from '@/components/batch/BatchRunSummary.vue'
+import BatchActionBar from '@/components/batch/BatchActionBar.vue'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
 import PosterModeMenu from '@/components/PosterModeMenu.vue'
 import { MODE_FILTER_OPTIONS, groupIdFor, type PosterMode } from '@/services/posterModes'
@@ -740,6 +741,11 @@ const toggleMovie = (key: string) => {
   }
 }
 
+// v1.9.110: the bottom bar's "Change settings" scrolls back to the top panel.
+const controlsPanelRef = ref<HTMLElement | null>(null)
+const scrollToControls = () => controlsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const barPresetName = computed(() => filteredPresets.value.find((p: { id: string; name?: string }) => p.id === selectedPreset.value)?.name || '')
+
 const selectAll = () => {
   const merged = new Set(selectedMovies.value)
   moviesWithPosters.value.forEach(m => merged.add(m.key))
@@ -1098,7 +1104,7 @@ onMounted(async () => {
 <template>
   <div class="batch-edit-view">
     <!-- Top Controls -->
-    <div class="controls-panel">
+    <div ref="controlsPanelRef" class="controls-panel">
       <h2 class="page-title">Batch Edit</h2>
       <div class="batch-mode" role="tablist" aria-label="What to do">
         <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
@@ -1475,6 +1481,21 @@ onMounted(async () => {
         </div>
       </div>
     </div>
+    <BatchActionBar
+      :count="selectedMovies.size"
+      :total="moviesWithPosters.length"
+      noun="movies"
+      :mode="batchMode"
+      :preset-name="barPresetName"
+      :can-process="!(selectedMovies.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing)"
+      :processing="processing"
+      :progress="`Processing ${currentIndex} / ${selectedMovies.size}…`"
+      @process="processBatch"
+      @select-all="selectAll"
+      @clear="deselectAll"
+      @settings="scrollToControls"
+    />
+
   </div>
 
 </template>
@@ -2585,6 +2606,24 @@ onMounted(async () => {
   .filter-groups:not(.mobile-open) {
     display: none;
   }
+}
+
+/* v1.9.110: compact top. Search first, filters on one row, a normal-width preset box. */
+@media (min-width: 769px) {
+  .filter-row { align-items: center; justify-content: flex-start; }
+  .filter-row > .filter-input { order: -1; flex: 1 1 220px; min-width: 200px; padding: 0.5rem 0.8rem; }
+  .filter-groups { gap: 0.5rem; }
+  .limit-control > label, .sort-control > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .template-row .form-control { max-width: 420px; }
+}
+
+@media (max-width: 1200px) {
+  .batch-edit-view:has(.batch-bar) { padding-bottom: 90px; }
+  .batch-edit-view:has(.batch-bar) .preview-sidebar { bottom: 76px; max-height: calc(50vh - 76px); }
+}
+@media (max-width: 600px) {
+  .batch-edit-view:has(.batch-bar) { padding-bottom: 130px; }
+  .batch-edit-view:has(.batch-bar) .preview-sidebar { bottom: 112px; max-height: calc(50vh - 112px); }
 }
 </style>
 

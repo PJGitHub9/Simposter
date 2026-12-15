@@ -25,7 +25,7 @@ A page-by-page tour of Simposter, followed by step-by-step guides for the things
 ![Movies grid](images/movies.png)
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
-- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Template Manager, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll.
+- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), the open library shows its sub-pages under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Template Manager, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll.
 - **Activity** pill, bottom right: shows whenever something runs in the background (a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check). It stays on whatever page you go to, with a ring that fills as the job progresses. Click it for the list of jobs, each with its progress and how it ended; finished jobs drop off after about 30 seconds, or close them with the x. A running Batch Edit has a **Stop** button there.
 - **Show** switch at the top of a library: **Posters** (the grid) or one artwork type: **Logos**, **Backdrops**, **Square Art**, **Thumb Art**. These replace the old Artwork menu entry.
 
@@ -122,7 +122,7 @@ TV shows have one more column: **Seasons**. The series poster and each season po
 
 ![Batch Edit](images/batch-edit.png)
 
-Batch Edit works on many titles at once. Pick what to do at the top: **Create posters** (render with a preset, below) or **Import from MediUX** (send creators' sets as they are and follow them, see [Following MediUX sets](#following-mediux-sets)). Your choice is remembered.
+Batch Edit works on many titles at once. Pick what to do at the top: **Create posters** (render with a preset, below) or **Import from MediUX** (send creators' sets as they are and follow them, see [Following MediUX sets](#following-mediux-sets)). Your choice is remembered. Once you tick titles, a bar stays at the bottom of the window with how many are picked, **Select all** and **Clear**, the preset, **Change settings** (back to the top) and **Process**.
 
 **Create posters:**
 
@@ -204,14 +204,15 @@ Collections are always uploaded as-is. Each linked image is downloaded once and 
 
 All your presets in one list: **Poster presets**, **Thumb art presets**, **Title card presets** and **Collection art presets** (Kometa). The template names (uniformlogo, kometa) are no longer shown: they're just poster, thumb art and collection art.
 
-**Thumb art presets** are designed on the 16:9 thumb shape Jellyfin and Emby show, so the logo, text and fades are placed for that shape instead of a poster squeezed into it. Create one at the top of that list: give it a name and pick a poster preset to start from (it begins looking the way that poster preset looks as thumb art today), then open it to change its values and press ▶ to preview it on a title's backdrop. Use them in the Thumb Art editor and in Batch Edit (the list next to **Send thumb art**). Each one picks its backdrop: **Backdrop** in its Image tab is **Textless** (the default), **With text** or **Any**, and its **Fallback** tab says what to do when a title has none of that kind: use the first available backdrop, skip the title, or use a different thumb art preset (for example a textless design for titles with no text backdrop). With **With text**, set the logo to None so the title isn't drawn twice.
+**Thumb art presets** are designed on the 16:9 thumb shape Jellyfin and Emby show, so the logo, text and fades are placed for that shape instead of a poster squeezed into it. Create one at the top of that list: give it a name and pick a poster preset to start from (it begins looking the way that poster preset looks as thumb art today), then open it to change its values and press **Preview** to see it on a title's backdrop. Use them in the Thumb Art editor and in Batch Edit (the list next to **Send thumb art**). Each one picks its backdrop: **Backdrop** in its Image tab is **Textless** (the default), **With text** or **Any**, and its **Fallback** tab says what to do when a title has none of that kind: use the first available backdrop, skip the title, or use a different thumb art preset (for example a textless design for titles with no text backdrop). With **With text**, set the logo to None so the title isn't drawn twice.
 
 **Thumb art designer.** Press **Design** on a thumb art preset (it also opens when you create one) to edit it with a big live preview. Pick a title to preview on (search, or **Random**; movies or shows), and the backdrop and logo under the preview. The tabs on the right (**Backdrop**, **Logo**, **Text**, **Extras**) hold the preset's settings, and the preview follows each change. **Save** updates the preset, **Save as new** keeps the original and makes a copy with your changes, and **Undo changes** goes back to what's saved. The title, backdrop and logo you pick are only for the preview: Batch Edit and the Thumb Art editor pick them per title. The preview shows the logo box and the text box (turn them off with **Boxes**): drag a box to move it, or drag its corner to resize it, and the sliders follow. The preset list also has your poster presets, shown fitted to 16:9. A poster preset can't be changed from the designer: **Save** is off, and **Save as new** keeps your changes as a new thumb art preset. The Thumb Art editor also has **Open designer**, for a thumb art preset or a poster preset.
 
 **Title card presets** draw an episode's title card on the same 16:9 shape. Create one at the top of that list: give it a name and start from the defaults (the episode still, the logo top left, and the episode code and name at the bottom) or from one of your thumb art or title card presets, and the designer opens. It works like the thumb art designer, with a **Season** and **Episode** picker under the preview: the background strip starts with that episode's **still**, then the show's backdrops. The text can use **{episode_title}**, **{episode_code}** (S01E05), **{episode}** (the number), **{season number}** and **{title}** (the show). Use the preset from a show's Title cards section (see [The title window](#the-title-window-movies-and-tv-shows)).
 
-- **▶** previews a preset on the right, on a random movie, show or season, or one you search for.
-- **⌄** opens the preset to edit its values by typing, without the poster editor: Series/Movie and Season settings, with tabs for Image, Logo, Text, Extras, Fallback and Overlays. The **Overlays** tab sets which overlays the preset draws and in what order.
+- **Preview** shows a preset on the right, on a random movie, show or season, or one you search for. The first poster preset is shown when the page opens.
+- **Edit** opens the preset to edit its values by typing (**Close** folds it again), without the poster editor: Series/Movie and Season settings, with tabs for Image, Logo, Text, Extras, Fallback and Overlays. The **Overlays** tab sets which overlays the preset draws and in what order.
+- **⋯** (More) holds **Rename**, **Duplicate**, **Share as a file** and **Delete**.
 - **Fallback** decides what happens when a title has no logo or no matching poster: keep going, or switch to another preset.
 - The other buttons rename, share as a file (presets with their overlays, images and fonts), duplicate and delete.
 - **Import / Export** at the bottom: **Import Simposter defaults** brings back the starter presets, and you can import a shared preset file or export your own.
@@ -245,7 +246,7 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 
 ![History](images/history.png)
 
-Every poster Simposter made or sent: when, which library, template and preset, the source (Manual, Batch, Webhook, Auto) and what happened. Hover or click **View** to see the poster. Filter by title, library, template, action, source or server.
+Every poster Simposter made or sent, one row each: a small picture of the poster (hover or click it to see it bigger), the title and year, **What happened** (with the fallback, error or saved file under it), the library, the preset (with its kind under it), the source (Manual, Batch, Webhook, Auto) and **When**. Filter by title, library, template, action, source or server.
 
 The **Retry Queue** tab lists titles waiting for better artwork, for example a textless poster or a logo that doesn't exist yet. They're tried again on a schedule and sent once the result matches your preset.
 

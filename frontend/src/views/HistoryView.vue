@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
-import { libraryInfo, libraryLabel } from '@/services/libraryLabel'
+import { libraryInfo, libraryLabel, loadServerLibraryNames } from '@/services/libraryLabel'
 import { buildDriftRows, runLimited, type DriftRow } from '@/services/driftRows'
 import DriftCopyCard from '@/components/history/DriftCopyCard.vue'
 
@@ -800,6 +800,29 @@ const getPreviewUrl = (record: HistoryRecord): string | null => {
   return `${apiBase}/api/poster-history/${record.id}/preview`
 }
 
+// v1.9.110: thumbnails whose file is gone fall back to an empty slot.
+const brokenThumbs = ref(new Set<number>())
+const markBrokenThumb = (id: number) => { const next = new Set(brokenThumbs.value); next.add(id); brokenThumbs.value = next }
+// "Today 4:09 PM", "Yesterday 4:09 PM", "Dec 13, 10:11 PM", "Dec 13, 2025"
+const shortDate = (timestamp: string): string => {
+  try {
+    const iso = !timestamp.includes('T') && !timestamp.endsWith('Z') ? timestamp.replace(' ', 'T') + 'Z' : timestamp
+    const d = new Date(iso)
+    const tz = settings.timezone.value || 'UTC'
+    const day = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: tz })
+    const now = new Date()
+    const time = d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })
+    if (day(d) === day(now)) return `Today ${time}`
+    if (day(d) === day(new Date(now.getTime() - 86400000))) return `Yesterday ${time}`
+    const sameYear = d.toLocaleDateString('en-US', { timeZone: tz, year: 'numeric' }) === now.toLocaleDateString('en-US', { timeZone: tz, year: 'numeric' })
+    return sameYear
+      ? `${d.toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric' })}, ${time}`
+      : d.toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric', year: 'numeric' })
+  } catch {
+    return timestamp
+  }
+}
+
 // Detect mobile/touch device
 const isMobile = ref(false)
 // Phones: the filters collapse behind one button; the count shows what's set.
@@ -926,6 +949,7 @@ onUnmounted(() => {
 })
 
 onMounted(async () => {
+  loadServerLibraryNames()
   // Check if mobile on mount
   checkMobile()
   window.addEventListener('resize', checkMobile)
@@ -1071,38 +1095,34 @@ onMounted(async () => {
         Showing {{ displayRows.length }} record{{ displayRows.length !== 1 ? 's' : '' }}
       </div>
 
+      <!-- v1.9.110: seven columns that fit the page; server, season, fallback
+           and file details sit under "What happened". -->
       <table class="history-table history-main-table">
         <thead>
           <tr>
-            <th class="preview-th">Preview</th>
-            <th>Date & Time</th>
+            <th class="preview-th"><span class="sr-only">Preview</span></th>
             <th>Title</th>
-            <th>Year</th>
+            <th>What happened</th>
             <th>Library</th>
-            <th>Template</th>
             <th>Preset</th>
             <th>Source</th>
-            <th>Action</th>
-            <th>Fallback</th>
-            <th>Path</th>
+            <th>When</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="record in displayRows" :key="record.id" :class="{ 'row-failed': record.action === 'failed' }">
             <td class="preview-cell">
               <button
-                v-if="canPreview(record)"
-                class="btn-preview"
+                v-if="canPreview(record) && !brokenThumbs.has(record.id)"
+                class="thumb-btn"
+                :aria-label="`Preview ${record.title || 'poster'}`"
                 @click="togglePreview(record, $event)"
                 @mouseenter="!isMobile && showPreview(record, $event)"
                 @mouseleave="!isMobile && hidePreview()"
               >
-                View
+                <img :src="getPreviewUrl(record) || ''" alt="" loading="lazy" decoding="async" @error="markBrokenThumb(record.id)" />
               </button>
-              <span v-else class="no-preview">—</span>
-            </td>
-            <td class="date-cell">
-              {{ formatDate(record.created_at) }}
+              <span v-else class="no-thumb" aria-hidden="true"></span>
             </td>
             <td class="title-cell">
               <button
@@ -1112,43 +1132,30 @@ onMounted(async () => {
                 @click="openItem(record.rating_key, record.library_id)"
               >{{ record.title || 'Unknown' }}</button>
               <span v-else>{{ record.title || 'Unknown' }}</span>
+              <span v-if="record.year" class="cell-sub">{{ record.year }}</span>
             </td>
-            <td class="year-cell">
-              {{ record.year || '—' }}
+            <td class="action-cell">
+              <span :class="['action-badge', getActionClass(record.action)]">
+                {{ rowActionLabel(record) }}
+              </span>
+              <span v-if="record.error_message" class="cell-sub error-message-text" :title="record.error_message">{{ record.error_message }}</span>
+              <span v-else-if="hasFallback(record)" class="cell-sub fallback-text" :title="getFallbackInfo(record) || ''">Fallback: {{ getFallbackInfo(record) }}</span>
+              <span v-else-if="record.save_path" class="cell-sub path-text" :title="record.save_path">{{ record.save_path }}</span>
             </td>
             <td class="library-cell">
               {{ getLibraryName(record.library_id) }}
             </td>
-            <td class="template-cell">
-              {{ templateLabel(record.template_id) || '—' }}
-            </td>
             <td class="preset-cell">
               {{ resolvePresetName(record.template_id, record.preset_id) }}
+              <span v-if="templateLabel(record.template_id)" class="cell-sub">{{ templateLabel(record.template_id) }}</span>
             </td>
             <td class="source-cell">
               <span :class="['source-badge', getSourceClass(record.source)]">
                 {{ getSourceLabel(record.source) }}
               </span>
             </td>
-            <td class="action-cell">
-              <span :class="['action-badge', getActionClass(record.action)]">
-                {{ rowActionLabel(record) }}
-              </span>
-            </td>
-            <td class="fallback-cell">
-              <span v-if="hasFallback(record)" class="fallback-badge" :title="getFallbackInfo(record) || ''">
-                {{ getFallbackInfo(record) }}
-              </span>
-              <span v-else class="no-fallback">—</span>
-            </td>
-            <td class="path-cell">
-              <span v-if="record.error_message" class="error-message-text" :title="record.error_message">
-                {{ record.error_message }}
-              </span>
-              <span v-else-if="record.save_path" :title="record.save_path" class="path-text">
-                {{ record.save_path }}
-              </span>
-              <span v-else>—</span>
+            <td class="date-cell" :title="formatDate(record.created_at)">
+              {{ shortDate(record.created_at) }}
             </td>
           </tr>
         </tbody>
@@ -2392,6 +2399,42 @@ onMounted(async () => {
   margin-top: 4px;
   font-size: var(--fs-meta);
   color: var(--text-muted, #888);
+}
+
+/* v1.9.110: the History table fits the page. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.history-main-table td { vertical-align: middle; }
+.history-main-table .preview-cell { width: 44px; padding-right: 4px; }
+.thumb-btn { display: block; width: 32px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.04); cursor: zoom-in; }
+.thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-btn:hover { border-color: var(--accent); }
+.no-thumb { display: block; width: 32px; height: 48px; border: 1px dashed var(--border); border-radius: 4px; }
+.cell-sub { display: block; margin-top: 3px; font-size: var(--fs-meta); color: var(--text-secondary); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-main-table .action-cell .cell-sub.error-message-text { color: #f87171; }
+.history-main-table .fallback-text { color: #fbbf24; }
+.history-main-table .date-cell { white-space: nowrap; }
+.history-main-table .action-badge { white-space: normal; display: inline-block; max-width: 300px; line-height: 1.35; }
+.history-main-table .library-cell, .history-main-table .source-cell { white-space: nowrap; }
+.history-main-table .preset-cell { white-space: nowrap; }
+.history-table-container { overflow-x: auto; }
+/* Filters: one row, labels kept for screen readers. */
+@media (min-width: 769px) {
+  .filters { padding: 10px 12px; margin-bottom: 14px; }
+  .filter-group { gap: 8px; align-items: center; }
+  .filter-group label { min-width: 0; }
+  .filter-group label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .filter-group .search-label { flex: 1 1 220px; min-width: 180px !important; }
+  .filter-group select, .search-input { padding: 7px 10px; font-size: var(--fs-small); }
+  .btn-clear, .btn-refresh { padding: 7px 12px; font-size: var(--fs-small); }
+}
+@media (max-width: 600px) {
+  .history-main-table .preview-cell { order: 2; width: auto; padding: 0; }
+  .history-main-table .title-cell .cell-sub { display: inline; margin-left: 6px; }
+  .history-main-table .action-cell { flex-basis: 100%; }
+  .history-main-table .action-cell .cell-sub { max-width: 100%; }
+  .history-main-table .preset-cell .cell-sub { display: none; }
+  .tab-bar { overflow-x: auto; flex-wrap: nowrap; }
+  .tab-bar > * { flex: none; }
 }
 </style>
 

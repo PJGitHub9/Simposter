@@ -163,8 +163,9 @@ const iconOnly = computed(() => props.collapsed && !narrow.value)
           <span>{{ getTextLabel(tab.label) }}</span>
         </button>
 
-        <!-- Submenu — only shown when expanded -->
-        <div v-if="!iconOnly && tab.submenu && tab.submenu.length > 0" class="submenu">
+        <!-- Submenu: only the open library's (v1.9.110), so several libraries
+             don't push the Workspace links off the bottom. -->
+        <div v-if="!iconOnly && tab.key === activeKey && tab.submenu && tab.submenu.length > 0" class="submenu">
           <button
             v-for="item in tab.submenu"
             :key="item.key"

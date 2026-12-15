@@ -270,9 +270,9 @@ const clearLogs = async () => {
 
 <template>
   <div class="view">
-    <div class="config-panel glass">
-      <h3>Log Configuration</h3>
-      <p class="config-subtitle">Settings for log file management (does not affect logs displayed below)</p>
+    <!-- v1.9.110: the log file settings fold away below the logs. -->
+    <details class="config-panel glass">
+      <summary><h3>Log file settings</h3><span class="config-subtitle">Level, size and how many old files to keep. Doesn't change what's shown above.</span></summary>
       <div class="settings-grid">
         <div class="setting-item">
           <label for="log-level">Log Level</label>
@@ -295,7 +295,7 @@ const clearLogs = async () => {
       <div class="settings-actions">
         <button class="btn-save" @click="saveLogSettings">Save Settings</button>
       </div>
-    </div>
+    </details>
 
     <div class="logs-panel glass">
       <div class="header">
@@ -472,9 +472,21 @@ const clearLogs = async () => {
 
 .header-controls {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
+.config-panel { order: 2; }
+.config-panel > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.config-panel > summary::-webkit-details-marker { display: none; }
+.config-panel > summary::before { content: '▸'; color: var(--muted); transition: transform 0.15s; }
+.config-panel[open] > summary::before { transform: rotate(90deg); }
+.config-panel > summary h3 { margin: 0 !important; }
+.config-panel > summary .config-subtitle { margin: 0; }
+.header-controls { flex: 1 1 400px; }
+.config-panel[open] > summary { margin-bottom: 12px; }
 
 .filter-group {
   display: flex;
