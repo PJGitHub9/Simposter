@@ -228,6 +228,10 @@ const posterLabel = (opts: Record<string, unknown>) => {
   return map[f] || f
 }
 
+// Thumb art presets' backdrop choice (v1.9.102); unset is textless first.
+const backdropLabel = (opts: Record<string, unknown>) =>
+  ({ textless: 'Textless', text: 'With text', all: 'Any' } as Record<string, string>)[String(opts.backdrop_filter || 'textless')] || 'Textless'
+
 const hasFallback = (opts: Record<string, unknown>) =>
   (opts.fallbackPosterAction && opts.fallbackPosterAction !== 'continue') ||
   (opts.fallbackLogoAction && opts.fallbackLogoAction !== 'continue')
@@ -241,6 +245,9 @@ const fallbackSummary = (opts: Record<string, unknown>) => {
   return parts.join(' · ')
 }
 
+// Thumb art, title cards and collection art have no season posters: a preset
+// started from a poster preset may still carry its season settings, unused.
+const NO_SEASON_TEMPLATES = new Set(['thumbart', 'titlecard', 'kometa'])
 const hasSeasonOptions = (preset: Preset) => {
   const s = preset.season_options
   return s && typeof s === 'object' && Object.keys(s).length > 0
@@ -981,9 +988,14 @@ onMounted(async () => {
                         <span class="chip-key">Poster</span>
                         <span class="chip-val">{{ posterLabel(preset.options) }}</span>
                       </span>
+                      <span v-if="templateId === 'thumbart'" class="chip chip-default">
+                        <span class="chip-key">Backdrop</span>
+                        <span class="chip-val">{{ backdropLabel(preset.options) }}</span>
+                      </span>
                       <span v-if="preset.options.text_overlay_enabled" class="chip chip-accent">Text overlay</span>
-                      <span v-if="hasSeasonOptions(preset)" class="chip chip-season">Season config</span>
+                      <span v-if="hasSeasonOptions(preset) && !NO_SEASON_TEMPLATES.has(templateId)" class="chip chip-season">Season config</span>
                       <span v-if="templateId !== 'thumbart' && templateId !== 'titlecard' && hasFallback(preset.options)" class="chip chip-warn" :title="fallbackSummary(preset.options)">Fallback</span>
+                      <span v-if="templateId === 'thumbart' && preset.options.fallbackBackdropAction && preset.options.fallbackBackdropAction !== 'continue'" class="chip chip-warn" :title="`Backdrop: ${preset.options.fallbackBackdropAction}`">Fallback</span>
                     </div>
 
                     <div class="preset-actions">

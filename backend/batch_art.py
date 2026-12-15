@@ -50,6 +50,63 @@ def _pick(items: List[Dict[str, Any]]) -> Optional[str]:
     return best["url"] if best else None
 
 
+# Thumb art presets' picture choice (v1.9.102), like a poster preset's
+# poster_filter + fallbackPosterAction: "textless" (the default, and what every
+# thumb art used before), "text" or "all"; when none matches, "continue" uses
+# the first backdrop, "skip" sends no thumb art and "template" switches to
+# another thumb art preset (fallbackBackdropPreset), which picks with its own choice.
+BACKDROP_FILTERS = ("textless", "text", "all")
+
+
+def _matching(items: List[Dict[str, Any]], flt: str) -> Optional[str]:
+    if flt == "all":
+        return items[0]["url"] if items else None
+    want_text = flt == "text"
+    hit = next((i for i in items if bool(i.get("has_text")) == want_text), None)
+    return hit["url"] if hit else None
+
+
+def pick_thumb_backdrop(backdrops: List[Dict[str, Any]], template_id: str,
+                        options: Optional[Dict[str, Any]], _depth: int = 0) -> Dict[str, Any]:
+    """The backdrop a title's thumb art is drawn on, for a thumb art preset's
+    choice and fallback. {url, options, preset_id, fallback, skip}: options is the
+    fallback preset's when it switched; url None with skip=True means send none.
+    A poster preset fitted to 16:9 keeps the old pick (textless first)."""
+    items = [i for i in backdrops or [] if isinstance(i, dict) and i.get("url")]
+    opts = dict(options or {})
+    out: Dict[str, Any] = {"url": None, "options": opts, "preset_id": None, "fallback": None, "skip": False}
+    if template_id != THUMB_TEMPLATE:
+        out["url"] = _pick(items)
+        return out
+    flt = str(opts.get("backdrop_filter") or "textless")
+    if flt not in BACKDROP_FILTERS:
+        flt = "textless"
+    out["url"] = _matching(items, flt)
+    if out["url"] or not items:
+        return out
+    action = str(opts.get("fallbackBackdropAction") or "continue")
+    if action == "skip":
+        out.update(skip=True, fallback="skip")
+        return out
+    if action == "template" and opts.get("fallbackBackdropPreset") and _depth == 0:
+        pid = str(opts["fallbackBackdropPreset"])
+        try:
+            from .tmdb_render import load_preset_context
+            fopts = dict(load_preset_context(THUMB_TEMPLATE, pid, {}, log_label="[BATCH_THUMB]").options)
+        except Exception as e:
+            logger.warning("[BATCH_THUMB] Fallback thumb art preset %s couldn't be loaded: %s", pid, e)
+            fopts = None
+        if fopts is not None:
+            for k in ("movie_title", "movie_year"):
+                if k in opts:
+                    fopts[k] = opts[k]
+            sub = pick_thumb_backdrop(items, THUMB_TEMPLATE, {**fopts, "fallbackBackdropAction": "continue"}, _depth + 1)
+            sub.update(preset_id=pid, fallback="template")
+            return sub
+    out.update(url=items[0]["url"], fallback="continue")
+    return out
+
+
 def _label(server_id: str) -> str:
     try:
         from .media_server import get_server_label
@@ -88,7 +145,15 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
             logo = _first_logo(images)
             tpl, opts = thumb_render_setup(req.template_id, getattr(req, "thumb_preset_id", None), base_options)
             opts = dict(opts, movie_title=title, movie_year=str(year) if year else "")
-            out["thumb_art"] = _send_thumb(copies, backdrop, logo, tpl, opts, is_tv, title)
+            pick = pick_thumb_backdrop(images.get("backdrops") or [], tpl, opts)
+            if pick["skip"]:
+                want = "with text" if pick["options"].get("backdrop_filter") == "text" else "textless"
+                logger.info("[BATCH] %s: no %s backdrop, so no thumb art (the preset's fallback is Skip)", title, want)
+                out["thumb_art"] = {"sent": [], "errors": [f"no {want} backdrop, skipped (thumb art preset's fallback)"]}
+            else:
+                if pick["fallback"] == "template":
+                    logger.info("[BATCH] %s: thumb art uses fallback preset %s", title, pick["preset_id"])
+                out["thumb_art"] = _send_thumb(copies, pick["url"], logo, tpl, pick["options"], is_tv, title)
     except Exception as e:
         logger.warning("[BATCH] Backdrop/thumb art for %s failed: %s", title or rating_key, e)
         out["error"] = str(e)
@@ -164,8 +229,7 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
     if not tmdb_id:
         return {"error": "No TMDb id, so no backdrop to pick"}
     images = _images(tmdb_id, is_tv)
-    backdrop = _pick(images.get("backdrops") or [])
-    if not backdrop:
+    if not _pick(images.get("backdrops") or []):
         return {"error": "No backdrop found for this title"}
     if template_id == THUMB_TEMPLATE:  # previewing a thumb art preset itself (Template Manager)
         thumb_preset_id, preset_id = preset_id, None
@@ -176,7 +240,11 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
         tpl = template_id
         base = dict(load_preset_context(template_id, preset_id, options or {}, log_label="[BATCH_THUMB]").options)
     base.update(movie_title=title or "", movie_year=str(year) if year else "")
-    return {"image_base64": base64.b64encode(render_thumb(tpl, backdrop, _first_logo(images), base)).decode()}
+    pick = pick_thumb_backdrop(images.get("backdrops") or [], tpl, base)
+    if pick["skip"]:
+        want = "with text" if base.get("backdrop_filter") == "text" else "textless"
+        return {"error": f"No {want} backdrop for this title, and the preset's fallback is Skip"}
+    return {"image_base64": base64.b64encode(render_thumb(tpl, pick["url"], _first_logo(images), pick["options"])).decode()}
 
 
 def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str], template_id: str, base_options: Dict[str, Any],

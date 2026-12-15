@@ -133,6 +133,21 @@ const fallbackSummary = computed(() => {
       : cont
   const lines: string[] = []
   const warnings: string[] = []
+  if (props.templateId === 'thumbart') {
+    // Thumb art (v1.9.102): the backdrop's choice and fallback, backend/batch_art.py.
+    const bf = val('backdrop_filter') || 'textless'
+    const bAct = val('fallbackBackdropAction') || 'continue'
+    if (bf === 'all') lines.push('Backdrop: the first backdrop in your source order is used, so the fallback never applies.')
+    else {
+      const how = bAct === 'skip' ? 'no thumb art is made for that title'
+        : bAct === 'template' ? `switch to ${val('fallbackBackdropPreset') ? (name(val('fallbackBackdropPreset')) ?? `"${val('fallbackBackdropPreset')}"`) : 'another preset (pick one)'}, which picks its own kind of backdrop`
+        : 'use the first available backdrop'
+      lines.push(`No ${bf === 'textless' ? 'textless' : 'with-text'} backdrop → ${how}.`)
+    }
+    const id = val('fallbackBackdropPreset')
+    if (bAct === 'template' && id && !name(id)) warnings.push(`The fallback preset "${id}" no longer exists, so the first available backdrop is used.`)
+    return { lines, warnings }
+  }
   const filter = val('poster_filter') || 'all'
   const pAct = val('fallbackPosterAction') || 'continue'
   const lAct = val('fallbackLogoAction') || 'continue'
@@ -311,7 +326,8 @@ defineExpose({ dirty })
 
     <template v-else-if="group === 'fallback'">
       <p class="pef-note">
-        What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.
+        <template v-if="templateId === 'thumbart'">What Batch Edit and automatic sends do when this preset's preferred kind of backdrop can't be found.</template>
+        <template v-else>What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.</template>
       </p>
       <div class="pef-fallback-summary">
         <strong>What happens with these settings</strong>
@@ -339,7 +355,7 @@ defineExpose({ dirty })
               :value="valueOf(f)"
               @change="setValue(f, ($event.target as HTMLSelectElement).value)"
             >
-              <option value="">Use the first preset</option>
+              <option value="">{{ templateId === 'thumbart' ? 'Pick a preset' : 'Use the first preset' }}</option>
               <option v-for="p in fallbackPresetChoices" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
             <span v-else-if="f.type === 'color'" class="pef-color">

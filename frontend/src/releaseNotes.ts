@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.102',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Thumb art presets: choose a textless, with-text or any backdrop, with a fallback (use the first, skip, or another thumb art preset) like poster presets.'] },
+      { title: 'Fixed', items: ['Thumb art, title card and collection art presets no longer show a "Season config" tag.'] },
+    ],
+  },
+  {
     version: 'v1.9.101',
     date: '2026-12-15',
     sections: [

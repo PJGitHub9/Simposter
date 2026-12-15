@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.102 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.102).
+
+### Added
+- **Thumb art presets pick textless or text backdrops.** A thumb art preset's **Image** tab has **Backdrop**: **Textless** (the default, as before), **With text** or **Any**. Its **Fallback** tab says what happens when there's none of that kind, like a poster preset: **Use the first available backdrop** (the default), **Skip** (no thumb art for that title) or **Use a different thumb art preset**, which then draws with that preset and picks its own kind of backdrop. Used by Batch Edit, its preview and automatic sends. The preset list shows a **Backdrop** tag. Tip: with **With text**, set the preset's logo to None so the title isn't drawn twice.
+
+### Fixed
+- Thumb art, title card and collection art presets no longer show a **Season config** tag. They kept season settings from the poster preset they started from, but never use them.
+
 ## v1.9.101 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.101).
