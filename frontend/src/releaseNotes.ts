@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.103',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['Batch Edit no longer shows titles from other libraries when opened straight from the sidebar.'] },
+    ],
+  },
+  {
     version: 'v1.9.102',
     date: '2026-12-15',
     sections: [

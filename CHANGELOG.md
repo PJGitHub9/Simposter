@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.103 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.103).
+
+### Fixed
+- **Batch Edit showed titles from other libraries.** Opening a library's Batch Edit straight from the sidebar (for example Movies (4k)) could list titles from another library too, until you opened the library first. Batch Edit now always loads its own library when it opens.
+
 ## v1.9.102 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.102).

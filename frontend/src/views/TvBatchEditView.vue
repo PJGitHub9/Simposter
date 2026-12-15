@@ -1514,8 +1514,10 @@ onMounted(async () => {
     await libraryGroupPref.load(currentLibrary.value)
     applySendDefaultsFromPreference()
 
-    // Then fetch fresh data
-    await fetchMovies()
+    // Then fetch fresh data. Always this library's own list (v1.9.103): the
+    // shared cache may hold another page's list (another library, or several
+    // merged), which showed other libraries' titles here.
+    await fetchMovies(true)
 
     // Try to load labels from backend cache first (much faster for bulk)
     await fetchLabelsFromCache()
