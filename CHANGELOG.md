@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.9.93 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.93).
+
+### Changed
+- **Library default is one artwork plan.** In Settings → Libraries, a group's Edit shows the plan piece by piece:
+  - **Send automatically for new titles**: Poster, Thumb art, Backdrop, Title cards, and whether a library scan also sends them (not only webhooks).
+  - **Poster**: Simposter design with a preset; MediUX with overlays (or none) and what to do while no ranked creator has it; or keep the server's poster, with or without overlays. Season posters follow the poster.
+  - **Thumb art**: Simposter design (thumb art preset, or the poster preset fitted to 16:9) or keep the server's. Jellyfin and Emby only; Silo has no thumb art.
+  - **Backdrop**: the first textless backdrop from TMDb, or keep the server's.
+  - **Title cards** (TV): Simposter design with a preset, or keep the server's; with MediUX posters they come from MediUX, with a choice for episodes no creator has.
+  - **Fill gaps in followed MediUX sets** (TV).
+- The plan is built from your existing settings, so nothing changes until you edit it. Overlays now always name their preset.
+
 ## v1.9.92 (2026-12-14)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.92).

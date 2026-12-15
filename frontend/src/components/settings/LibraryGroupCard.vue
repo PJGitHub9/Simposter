@@ -118,165 +118,18 @@
          auto_generate.py/webhooks.py/scheduler.py actually consume); when
          there's no Plex member, it reads/writes the LibraryGroup's own
          fields directly (the only storage a Plex-less group has). -->
-    <!-- Library default (v1.9.89): the poster plan, the design preset (used by
-         scans, webhooks and MediUX fallbacks, backend/design_preset.py) and
-         whether a scan makes posters for new titles. -->
-    <div v-if="hasAnyMember" class="auto-gen-section library-default">
+    <!-- Library default: the artwork plan (v1.9.93, ArtPlanEditor / backend/art_plan.py). -->
+    <div v-if="hasAnyMember && group.artPlan" class="auto-gen-section library-default">
       <span class="label-text">Library default</span>
-      <div class="default-grid">
-        <label>
-          <span class="help-text">Poster plan</span>
-          <select :value="group.posterModeDefault || ''" aria-label="Poster plan for every title"
-                  @change="onDefaultModeChange((($event.target as HTMLSelectElement).value || null) as PosterModeRule['mode'] | null)">
-            <option value="">Simposter design</option>
-            <option value="mediux">MediUX (auto pick)</option>
-            <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
-            <option value="leave_alone">Keep server poster</option>
-            <option value="overlay_only">Server poster + overlays</option>
-          </select>
-        </label>
-        <!-- The second box follows the plan (v1.9.90). -->
-        <label v-if="plan === ''">
-          <span class="help-text">Design preset</span>
-          <select :value="presetValue" aria-label="Design preset" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
-            <option value="">None</option>
-            <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
-          </select>
-        </label>
-        <label v-if="plan === 'mediux_overlay' || plan === 'overlay_only'">
-          <span class="help-text">{{ plan === 'overlay_only' ? 'Overlays for server posters' : 'Overlays for MediUX posters' }}</span>
-          <select :value="overlayValue" aria-label="Overlay preset" @change="onOverlayChange(($event.target as HTMLSelectElement).value)">
-            <option value="">{{ autoGenEnabled && presetValue ? 'Same as the design preset' : 'None' }}</option>
-            <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
-          </select>
-        </label>
-      </div>
-      <span v-if="plan === ''" class="help-text">
-        Webhooks and scans draw this library's posters with the design preset. A rule below can pick another preset.
-        <template v-if="!presetValue"> With None, webhooks use the preset in their address, if any.</template>
-      </span>
-      <span v-else-if="plan === 'leave_alone'" class="help-text">Simposter doesn't change posters in this library. Titles a rule or you set to something else still get it.</span>
-      <span v-else-if="plan === 'overlay_only'" class="help-text">The server's own poster stays, with these overlays drawn on it. A title keeps the preset last drawn on it.</span>
-      <span v-else class="help-text">
-        Each poster, season poster and title card comes from your best-ranked MediUX creator (Settings, Sources).
-        What happens when none of them has a piece is set under If no creator has it yet, below.
-      </span>
-      <label v-if="plan !== ''" class="design-row">
-        <span class="help-text">Titles set to Simposter design (by hand or a rule) use</span>
-        <select :value="presetValue" aria-label="Design preset" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
-          <option value="">None</option>
-          <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
-        </select>
-      </label>
-      <span class="help-text">Rules below and plans set by hand in the editor or Batch Edit win over the poster plan. Saving a new plan applies it to every title, so with MediUX their posters are sent.</span>
-      <!-- Followed sets (v1.9.91, backend/set_fallbacks.py) -->
-      <template v-if="isTv">
-        <label class="checkbox-label">
-          <input type="checkbox" :checked="!!group.followFallbacks" @change="setGroup({ followFallbacks: ($event.target as HTMLInputElement).checked })" />
-          <span>Fill gaps in followed sets</span>
-        </label>
-        <span class="help-text">
-          When a show follows a MediUX set (Import + follow) and a new season or episode arrives that the set doesn't have yet,
-          Simposter makes the season poster with the design preset{{ presetName ? ` (${presetName})` : '' }} and the title card with the preset below.
-          When the creator adds theirs, it replaces yours.
-        </span>
-        <label v-if="group.followFallbacks" class="design-row">
-          <span class="help-text">Title cards with</span>
-          <select :value="group.cardFallbackPresetId || ''" aria-label="Title card preset for gaps" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
-            <option value="">None (keep the server image)</option>
-            <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-          </select>
-        </label>
-        <span v-if="group.followFallbacks && !presetValue" class="help-text warn-text">No design preset is set, so new seasons keep the server's poster.</span>
-      </template>
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="autoGenEnabled" @change="onAutoGenToggle" />
-        <span>Make posters for new titles a scan finds</span>
-      </label>
-      <span v-if="autoGenEnabled && !presetValue && (plan === '' || plan === 'leave_alone')" class="help-text warn-text">Pick a design preset, or scans can't make posters.</span>
-    </div>
-
-    <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
-         Stored on the group itself whether or not it has a Plex member. -->
-    <!-- MediUX plans: what's made when no ranked creator has a piece (v1.9.92). -->
-    <div v-if="hasAnyMember && isMediux" class="auto-send-section">
-      <span class="label-text">If no creator has it yet</span>
-      <span class="help-text">MediUX picks each piece from your ranked creators. When none of them has it:</span>
-      <label class="auto-send-thumb on-change-field">
-        <span class="help-text">Poster and season posters</span>
-        <select :value="fallbackValue" aria-label="If no MediUX creator has the poster" @change="onFallbackChange(($event.target as HTMLSelectElement).value)">
-          <option value="none">Keep the server poster</option>
-          <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">Make it with {{ preset.name }}</option>
-        </select>
-      </label>
-      <label v-if="isTv" class="auto-send-thumb on-change-field">
-        <span class="help-text">Title cards</span>
-        <select :value="group.cardFallbackPresetId || ''" aria-label="Title cards no creator has" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
-          <option value="">Keep the server image</option>
-          <option v-for="p in cardPresets" :key="p.id" :value="p.id">Make them with {{ p.name || p.id }}</option>
-        </select>
-      </label>
-      <span class="help-text">What Simposter makes is replaced when a ranked creator posts theirs.</span>
-      <span class="help-text">MediUX doesn't send these, so Simposter can, once per new title:</span>
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="!!group.mediuxSendBackdrop" @change="setGroup({ mediuxSendBackdrop: ($event.target as HTMLInputElement).checked })" />
-        <span>Backdrop (the first textless backdrop)</span>
-      </label>
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="!!group.mediuxSendThumbArt" @change="setGroup({ mediuxSendThumbArt: ($event.target as HTMLInputElement).checked })" />
-        <span>Thumb art (Jellyfin and Emby only)</span>
-      </label>
-      <label v-if="group.mediuxSendThumbArt" class="auto-send-thumb">
-        <span class="label-text">Thumb art preset</span>
-        <select :value="group.autoThumbPresetId || ''" @change="setGroupField('autoThumbPresetId', ($event.target as HTMLSelectElement).value || null)">
-          <option value="">The poster preset, fitted to 16:9</option>
-          <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-        </select>
-      </label>
-    </div>
-
-    <!-- What webhooks and auto-generate send for a new title (v1.9.80, backend/auto_extras.py).
-         Stored on the group itself whether or not it has a Plex member. -->
-    <div v-if="hasAnyMember && !isMediux" class="auto-send-section">
-      <span class="label-text">Automatic sends</span>
-      <span class="help-text">What a webhook or a scan sends when a new title arrives in this library{{ plan ? ' (for titles set to Simposter design or Server poster + overlays)' : '' }}.</span>
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="group.autoSendPoster !== false" @change="setGroupField('autoSendPoster', ($event.target as HTMLInputElement).checked)" />
-        <span>Poster</span>
-      </label>
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="!!group.autoSendBackdrop" @change="setGroupField('autoSendBackdrop', ($event.target as HTMLInputElement).checked)" />
-        <span>Backdrop (the first textless backdrop)</span>
-      </label>
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="!!group.autoSendThumbArt" @change="setGroupField('autoSendThumbArt', ($event.target as HTMLInputElement).checked)" />
-        <span>Thumb art (Jellyfin and Emby only)</span>
-      </label>
-      <label v-if="group.autoSendThumbArt" class="auto-send-thumb">
-        <span class="label-text">Thumb art preset</span>
-        <select :value="group.autoThumbPresetId || ''" @change="setGroupField('autoThumbPresetId', ($event.target as HTMLSelectElement).value || null)">
-          <option value="">The poster preset, fitted to 16:9</option>
-          <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-        </select>
-      </label>
-      <template v-if="isTv">
-        <label class="checkbox-label">
-          <input type="checkbox" :checked="!!group.autoSendTitleCards" @change="setGroup({ autoSendTitleCards: ($event.target as HTMLInputElement).checked })" />
-          <span>Title cards</span>
-        </label>
-        <label v-if="group.autoSendTitleCards" class="auto-send-thumb">
-          <span class="label-text">Title card preset</span>
-          <select :value="group.cardFallbackPresetId || ''" @change="setGroup({ cardFallbackPresetId: ($event.target as HTMLSelectElement).value || null })">
-            <option value="">Pick a title card preset</option>
-            <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-          </select>
-        </label>
-        <span v-if="group.autoSendTitleCards && !group.cardFallbackPresetId" class="help-text warn-text">Pick a title card preset, or no cards are made.</span>
-      </template>
-      <span class="help-text">
-        Each title gets its backdrop and thumb art once. A new show gets title cards for all its episodes, and later episodes of a show Simposter made cards for get one too. Titles set to Keep server poster get none of these.
-        <template v-if="group.autoSendPoster === false"> With Poster off, new titles keep the poster they come with.</template>
-      </span>
+      <span class="help-text">What every title in this library gets. Rules below and plans set by hand in the editor or Batch Edit win over it. Saving a new poster choice applies it to every title, so with MediUX their posters are sent.</span>
+      <ArtPlanEditor
+        :model-value="group.artPlan"
+        :is-tv="isTv"
+        :poster-presets="allPresets"
+        :thumb-presets="thumbPresets"
+        :card-presets="cardPresets"
+        @update:model-value="onArtPlan"
+      />
     </div>
 
     <!-- If a poster, logo or backdrop changes on the server (v1.9.83, poster_drift.action_for). -->
@@ -404,9 +257,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
-import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule } from '@/stores/settings'
+import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type ArtPlan } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
+import ArtPlanEditor from './ArtPlanEditor.vue'
 import { loadThumbPresets, loadCardPresets } from '@/services/thumbPresets'
 import { MODE_LABELS } from '@/services/posterModes'
 
@@ -791,18 +645,12 @@ function onArrChange(value: string) {
 function onRulesChange(rules: PosterModeRule[]) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeRules: rules } : g)
 }
-function setGroupField(key: 'autoSendPoster' | 'autoSendBackdrop' | 'autoSendThumbArt' | 'autoThumbPresetId' | 'onServerChange', value: boolean | string | null) {
-  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, [key]: value } : g)
-}
 // Thumb art presets for the Automatic sends picker, fetched once per page load for every card.
 const thumbPresets = ref<{ id: string; name?: string }[]>([])
 loadThumbPresets().then(list => { thumbPresets.value = list })
 const cardPresets = ref<{ id: string; name?: string }[]>([])
 loadCardPresets().then(list => { cardPresets.value = list })
 
-function onDefaultModeChange(mode: PosterModeRule['mode'] | null) {
-  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeDefault: mode } : g)
-}
 const mergeUnsaved = computed(() => {
   if (!props.initialGroup) return false
   return mergeEnabled.value !== (props.initialGroup.mergeItems !== false)
@@ -810,14 +658,6 @@ const mergeUnsaved = computed(() => {
 const autoGenEnabled = computed(() =>
   plexMember.value ? !!props.mapping?.autoGenerateEnabled : !!props.group.autoGenerateEnabled
 )
-function onAutoGenToggle(e: Event) {
-  const checked = (e.target as HTMLInputElement).checked
-  if (plexMember.value) {
-    emit('update:mapping', { autoGenerateEnabled: checked })
-  } else {
-    groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, autoGenerateEnabled: checked } : g)
-  }
-}
 const presetValue = computed(() => {
   const tId = plexMember.value ? props.mapping?.autoGenerateTemplateId : props.group.autoGenerateTemplateId
   const pId = plexMember.value ? props.mapping?.autoGeneratePresetId : props.group.autoGeneratePresetId
@@ -829,58 +669,20 @@ const presetValue = computed(() => {
   if (tId && pId) return `${tId}:${pId}`
   return pId || ''
 })
-const plan = computed(() => props.group.posterModeDefault || '')
+// The plan's poster choice is also the library's poster plan, so Save
+// re-applies it to the titles when it changed (SettingsView's rule check).
+function onArtPlan(next: ArtPlan) {
+  const po = next.poster
+  const mode = po.source === 'mediux' ? (po.overlays ? 'mediux_overlay' : 'mediux')
+    : po.source === 'server' ? (po.overlays ? 'overlay_only' : 'leave_alone') : null
+  setGroup({ artPlan: next, posterModeDefault: mode as PosterModeRule['mode'] | null })
+}
 const isTv = computed(() => props.group.mediaType === 'tv')
-const isMediux = computed(() => plan.value === 'mediux' || plan.value === 'mediux_overlay')
-const presetName = computed(() => props.allPresets.find(p => p.id === presetValue.value)?.name || '')
-function splitPreset(value: string): [string | null, string | null] {
-  if (!value) return [null, null]
-  if (value.includes(':')) {
-    const [t, p] = value.split(':')
-    return [t ?? null, p ?? null]
-  }
-  return ['uniformlogo', value]
+function setGroupField(key: 'onServerChange', value: string | null) {
+  setGroup({ [key]: value } as Partial<LibraryGroup>)
 }
 function setGroup(patch: Partial<LibraryGroup>) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, ...patch } : g)
-}
-// Overlays for MediUX / server posters: LibraryGroup.mediuxOverlay* (v1.9.47).
-const overlayValue = computed(() => {
-  const p = props.group.mediuxOverlayPresetId
-  return p ? `${props.group.mediuxOverlayTemplateId || 'uniformlogo'}:${p}` : ''
-})
-function onOverlayChange(value: string) {
-  const [t, p] = splitPreset(value)
-  setGroup({ mediuxOverlayTemplateId: t, mediuxOverlayPresetId: p })
-}
-// MediUX fallback (v1.9.90). Unset keeps the older rule: the design preset
-// when "make posters for new titles" is on, else the server poster.
-const fallbackValue = computed(() => {
-  const p = props.group.mediuxFallbackPresetId
-  if (p === 'none') return 'none'
-  if (p) return `${props.group.mediuxFallbackTemplateId || 'uniformlogo'}:${p}`
-  return autoGenEnabled.value && presetValue.value ? presetValue.value : 'none'
-})
-function onFallbackChange(value: string) {
-  if (value === 'none') { setGroup({ mediuxFallbackTemplateId: null, mediuxFallbackPresetId: 'none' }); return }
-  const [t, p] = splitPreset(value)
-  setGroup({ mediuxFallbackTemplateId: t, mediuxFallbackPresetId: p })
-}
-function onPresetChange(value: string) {
-  let templateId: string | null = null
-  let presetId: string | null = value || null
-  if (value.includes(':')) {
-    const [t, p] = value.split(':')
-    templateId = t ?? null
-    presetId = p ?? null
-  }
-  if (plexMember.value) {
-    emit('update:mapping', { autoGenerateTemplateId: templateId, autoGeneratePresetId: presetId })
-  } else {
-    groups.value = groups.value.map(g =>
-      g.id === props.group.id ? { ...g, autoGenerateTemplateId: templateId, autoGeneratePresetId: presetId } : g
-    )
-  }
 }
 
 // Plex-anchored groups delegate scanning to the parent (fires the existing

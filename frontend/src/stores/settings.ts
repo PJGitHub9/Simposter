@@ -79,6 +79,30 @@ export type PosterModeRule = {
   presetId?: string | null
 }
 
+// v1.9.93: a library's artwork plan (backend/art_plan.py). A view of the
+// group's other fields: the server fills it in and writes an edited one back.
+export type ArtPiece = {
+  auto?: boolean
+  source: string
+  templateId?: string | null
+  presetId?: string | null
+  overlays?: boolean
+  overlayTemplateId?: string | null
+  overlayPresetId?: string | null
+  waiting?: 'design' | 'server'
+  waitingTemplateId?: string | null
+  waitingPresetId?: string | null
+}
+export type ArtPlan = {
+  scan: boolean
+  fillFollowedGaps: boolean
+  poster: ArtPiece
+  season: ArtPiece
+  thumb: ArtPiece
+  backdrop: ArtPiece
+  titlecard: ArtPiece
+}
+
 export type LibraryGroup = {
   id: string
   name: string
@@ -104,6 +128,7 @@ export type LibraryGroup = {
   cardFallbackPresetId?: string | null  // v1.9.91: title card preset for missing cards (null: keep the server image)
   followFallbacks?: boolean  // v1.9.91: followed sets get fallback season posters and title cards
   autoSendTitleCards?: boolean  // v1.9.92: title cards for new Simposter design shows
+  artPlan?: ArtPlan | null
   mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
   mediuxSendThumbArt?: boolean
   arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read

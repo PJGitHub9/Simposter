@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.93',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: the Library default is laid out piece by piece. Pick what is sent automatically (poster, thumb art, backdrop, title cards), then where each comes from: Simposter design with a preset, MediUX, or keep the server\'s. Your current settings carry over as they are.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.92',
     date: '2026-12-14',
     sections: [
