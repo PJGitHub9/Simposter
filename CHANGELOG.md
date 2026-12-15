@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.96 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.96).
+
+### Added
+- **Setup wizard: artwork plan per library.** The Group settings step now shows each group's artwork plan (Poster, Backdrop, Thumb art, Title cards, with Auto-send and where each comes from), the same as Settings → Libraries. It starts on Simposter design with the preset picked on the look step. The step now shows whenever there's a library group.
+
+### Fixed
+- **Phones: Settings → Libraries.** Movie and TV libraries are one above the other instead of side by side (the TV column was cut off). In the artwork plan each label sits above its dropdown, so the choices aren't cut off.
+
 ## v1.9.95 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.95).

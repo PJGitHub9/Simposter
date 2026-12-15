@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.96',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Added',
+        items: ['Setup wizard: the Group settings step now sets each library\'s artwork plan (poster, backdrop, thumb art, title cards), the same as Settings, Libraries.'],
+      },
+      {
+        title: 'Fixed',
+        items: ['Phones: Settings, Libraries shows movie and TV libraries one above the other, and the artwork plan\'s choices are no longer cut off.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.95',
     date: '2026-12-15',
     sections: [

@@ -244,7 +244,7 @@ function onCardWaiting(v: string) {
 
 <style scoped>
 .art-plan { display: flex; flex-direction: column; gap: 12px; }
-.ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
 .ap-piece { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }
 .ap-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ap-title { font-weight: 600; font-size: var(--fs-small); color: var(--text-primary); }
@@ -260,4 +260,10 @@ function onCardWaiting(v: string) {
 .ap-warn { color: #fbbf24; }
 .ap-options { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 0; }
 .ap-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); }
+/* Phones: a little less padding, and the label column narrower. */
+@media (max-width: 600px) {
+  .ap-piece { padding: 8px 10px; }
+  .ap-fields { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .ap-fields .ap-label:not(:first-child) { margin-top: 6px; }
+}
 </style>

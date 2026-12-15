@@ -522,12 +522,15 @@ const firstRunChoices = ref<Record<string, FirstRunMode>>({})
 // Sonarr instance, or a Plex library (label rules).
 const showGroupRules = computed(() => {
   const groups = settings.libraryGroups.value.filter(g => g.members.length > 0)
-  return groups.length > 0 && (
-    settings.arrInstances.value.length > 0 || groups.some(g => g.members.some(m => m.serverId === 'plex-1')))
+  return groups.length > 0  // the artwork plan is for every group (v1.9.96)
 })
+// Groups whose artwork plan was set on the group settings step: the wizard's
+// auto-generate default (applyAutoGenerate) leaves them as picked.
+const plannedGroups = ref<Set<string>>(new Set())
 const saveGroupRules = async () => {
   const r = groupRulesRef.value
   if (!r || !r.changed()) return
+  for (const id of r.planGroupIds()) plannedGroups.value.add(id)
   const ruleIds = r.apply()
   await settings.save()
   if (settings.error.value) return
@@ -553,13 +556,18 @@ const applyAutoGenerate = () => {
   // A re-run leaves auto-generate alone unless a different preset was picked.
   if (!preset || (isRerun && !lookPresetChanged.value)) return
   const on = (o: any) => ({ ...o, autoGenerateEnabled: true, autoGeneratePresetId: preset, autoGenerateTemplateId: 'uniformlogo' })
+  // A plex library whose group got its artwork plan on the group settings step keeps it.
+  const planned = new Set(settings.libraryGroups.value
+    .filter(g => plannedGroups.value.has(g.id))
+    .flatMap(g => (g.members || []).filter(m => m.serverId === 'plex-1').map(m => String(m.libraryId))))
+  const onMap = (m: any) => planned.has(String(m.id)) ? m : on(m)
   settings.plex.value = {
     ...settings.plex.value,
-    libraryMappings: (settings.plex.value.libraryMappings || []).map(on),
-    tvShowLibraryMappings: (settings.plex.value.tvShowLibraryMappings || []).map(on),
+    libraryMappings: (settings.plex.value.libraryMappings || []).map(onMap),
+    tvShowLibraryMappings: (settings.plex.value.tvShowLibraryMappings || []).map(onMap),
   }
   settings.libraryGroups.value = settings.libraryGroups.value.map(g =>
-    (g.members || []).some(m => m.serverId === 'plex-1') ? g : on(g))
+    (g.members || []).some(m => m.serverId === 'plex-1') || plannedGroups.value.has(g.id) ? g : on(g))
 }
 
 // Add the installed starter overlays to the default preset (movies and series
@@ -1492,8 +1500,8 @@ onMounted(() => {
         <template v-else-if="step === 'grouprules'">
           <div class="ob-icon">🧩</div>
           <h2 class="ob-title">Group settings</h2>
-          <p class="ob-sub">Optional. Pick each group's Radarr or Sonarr, and set rules for posters another app manages.</p>
-          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" />
+          <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
+          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" :preset-id="defaultPresetId" />
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance || advancing" @click="goNext">

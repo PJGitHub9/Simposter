@@ -996,6 +996,11 @@ h4 {
   margin-bottom: 0;
 }
 
+/* Phones and narrow windows: Movie and TV libraries one above the other. */
+@media (max-width: 900px) {
+  .libraries-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
 .section-header-inline {
   display: flex;
   align-items: center;

@@ -186,11 +186,11 @@ Pick the **default preset** new posters use (each is shown on a sample poster), 
 
 Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster mode rules. More in [Webhooks](WEBHOOKS.md).
 
-### 8. Group settings (optional)
+### 8. Group settings
 
 <img src="images/wizard-group-rules.png" alt="Group settings" width="420">
 
-For each library group, pick its Radarr or Sonarr and add **poster mode rules**: titles with a certain Plex label or Radarr/Sonarr tag get "Overlay only" (keep another app's poster, add your overlays) or "Leave alone". Skip this if no other app manages your posters. See [Posters from another app](OVERLAYS.md#posters-from-another-app).
+For each library group, set its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, posters only. Then, optionally, pick its Radarr or Sonarr and add **poster mode rules**: titles with a certain Plex label or Radarr/Sonarr tag get "Overlay only" (keep another app's poster, add your overlays) or "Leave alone". Skip this if no other app manages your posters. See [Posters from another app](OVERLAYS.md#posters-from-another-app).
 
 ### 9. Extras (optional)
 

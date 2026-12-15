@@ -25,3 +25,20 @@ export function loadCardPresets(): Promise<ThumbPresetRef[]> {
   }
   return cardLoad
 }
+
+// Poster presets as "template:preset" ids (not cached: the setup wizard
+// imports presets while it runs). Collection art, thumb art and title card
+// templates aren't posters.
+export async function loadPosterPresets(): Promise<ThumbPresetRef[]> {
+  try {
+    const d = await (await fetch(`${getApiBase()}/api/presets`)).json()
+    const out: ThumbPresetRef[] = []
+    for (const [tid, t] of Object.entries(d || {})) {
+      if (tid === 'kometa' || tid === 'thumbart' || tid === 'titlecard') continue
+      for (const p of ((t as any)?.presets || []) as { id: string; name?: string }[]) {
+        out.push({ id: `${tid}:${p.id}`, name: tid === 'uniformlogo' ? (p.name || p.id) : `${tid} - ${p.name || p.id}` })
+      }
+    }
+    return out
+  } catch { return [] }
+}
