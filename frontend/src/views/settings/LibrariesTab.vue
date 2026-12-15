@@ -740,6 +740,8 @@ function onPosterGuideClose(saved: boolean) {
           @unlink-plex="onUnlinkPlex('movie', card.group)"
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('movie', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('movie', card.mappingIdx)"
+          :can-save="unsavedChanges"
+          @save="emit('save')"
           @remove-group="onRemoveGroup('movie', card.group)"
         />
         <p v-if="!movieUnifiedCards.length" class="no-labels-hint">
@@ -781,6 +783,8 @@ function onPosterGuideClose(saved: boolean) {
           @unlink-plex="onUnlinkPlex('tv', card.group)"
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('tv', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('tv', card.mappingIdx)"
+          :can-save="unsavedChanges"
+          @save="emit('save')"
           @remove-group="onRemoveGroup('tv', card.group)"
         />
         <p v-if="!tvUnifiedCards.length" class="no-labels-hint">

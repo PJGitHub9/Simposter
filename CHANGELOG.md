@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.108 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.108).
+
+### Changed
+- **Edit on a library opens a window.** In Settings, Libraries, **Edit** opens the group in a wide pop-out window instead of making the page longer: its name and **Done** stay at the top, and **Save Changes** sits at the bottom. The list keeps an "Editing" placeholder. Close it with **Done**, Escape, or a click outside; unsaved edits are kept until you save. Full screen on phones.
+
 ## v1.9.107 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.107).

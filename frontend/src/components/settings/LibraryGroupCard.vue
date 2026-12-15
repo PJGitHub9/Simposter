@@ -1,5 +1,17 @@
 <template>
-  <div class="group-card">
+  <!-- v1.9.108: Edit opens the group in a pop-out window instead of growing
+       the page; this placeholder keeps its place in the list meanwhile. -->
+  <div v-if="expanded" class="group-card group-card-placeholder">
+    <div class="group-heading-row">
+      <h4 class="group-heading">{{ group.name || 'New Group' }}</h4>
+      <span class="editing-chip">Editing</span>
+      <button type="button" class="edit-toggle" @click="expanded = false">Close</button>
+    </div>
+  </div>
+  <Teleport to="body" :disabled="!expanded">
+  <div :class="expanded ? 'lib-pop-overlay' : 'lib-pop-off'" @mousedown.self="expanded = false">
+  <div class="group-card" :class="{ 'lib-pop': expanded }" :role="expanded ? 'dialog' : undefined"
+       :aria-modal="expanded ? 'true' : undefined" :aria-label="expanded ? `Edit ${group.name || 'library group'}` : undefined">
     <!-- The group's own name -- a plain heading with a pencil button to edit it,
          not an always-editable textbox (matches this app's already-established
          group-heading pattern). Always lives on the LibraryGroup itself now,
@@ -258,7 +270,16 @@
       <button v-if="expanded" @click="removeGroup" class="remove-btn">Remove Group</button>
     </div>
     <p v-if="scanError" class="scan-error">{{ scanError }}</p>
+    <div v-if="expanded" class="lib-pop-footer">
+      <span class="lib-pop-note">{{ canSave ? 'You have unsaved changes on this page.' : 'Everything is saved.' }}</span>
+      <button type="button" class="edit-toggle" @click="expanded = false">Done</button>
+      <button type="button" class="primary lib-pop-save" :disabled="!canSave" @click="emit('save')">
+        {{ canSave ? 'Save Changes' : 'No Changes' }}
+      </button>
+    </div>
   </div>
+  </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -275,7 +296,7 @@
 // webhooks.py, scheduler.py) reads that array directly, not LibraryGroup
 // (CLAUDE.md's own documented, deliberate scope limit -- rewiring those
 // consumers to LibraryGroup directly is real, separate, larger work).
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type ArtPlan } from '@/stores/settings'
@@ -337,6 +358,8 @@ const props = defineProps<{
   plexLibraries: PlexLibraryOption[]
   usedPlexLibraryIds: Set<string>
   allPresets: Preset[]
+  // v1.9.108: the page has unsaved changes (the pop-out's Save button).
+  canSave?: boolean
   // The corresponding plex.libraryMappings[i]/tvShowLibraryMappings[i] entry
   // IF this group currently has a plex-1 member, else undefined.
   mapping?: LibraryMapping
@@ -364,6 +387,19 @@ const groupSaved = computed(() => !!props.initialGroup)
 // Collapsed to a summary by default; a new group with nothing linked opens
 // straight away, since there's nothing to summarize yet.
 const expanded = ref(!props.group.members.length)
+// v1.9.108: the pop-out locks the page behind it and closes with Escape.
+function onPopKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && expanded.value && !(e.target as HTMLElement)?.closest?.('select')) expanded.value = false
+}
+watch(expanded, open => {
+  document.body.style.overflow = open ? 'hidden' : ''
+  if (open) window.addEventListener('keydown', onPopKey)
+  else window.removeEventListener('keydown', onPopKey)
+}, { immediate: true })
+onBeforeUnmount(() => {
+  if (expanded.value) document.body.style.overflow = ''
+  window.removeEventListener('keydown', onPopKey)
+})
 
 // Label checklist: the library's own labels, plus "Overlay" (shown ticked and
 // locked) while Kometa compatibility is on, even if no item has it yet.
@@ -470,6 +506,8 @@ const emit = defineEmits<{
   'remove-group': []
   'toggle-label': [label: string]
   'refresh-labels': []
+  // v1.9.108: the pop-out's Save button (the page-wide Save).
+  'save': []
 }>()
 
 const settingsStore = useSettingsStore()
@@ -781,6 +819,25 @@ function removeGroup() {
 </script>
 
 <style scoped>
+/* v1.9.108: the pop-out editor */
+.lib-pop-off { display: contents; }
+.lib-pop-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 3vh 16px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(2px); }
+.group-card.lib-pop { width: min(1100px, 100%); max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; margin: 0 auto; padding: 0 20px; background: var(--surface, #16181d); border-color: rgba(61, 214, 183, 0.3); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.group-card.lib-pop:hover { background: var(--surface, #16181d); }
+.lib-pop > .group-heading-row { position: sticky; top: 0; z-index: 2; margin: 0 -20px 14px; padding: 14px 20px; background: inherit; border-bottom: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px 8px 0 0; }
+.lib-pop-footer { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 14px -20px 0; padding: 12px 20px; background: inherit; border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0 0 8px 8px; }
+.lib-pop-note { margin-right: auto; font-size: var(--fs-caption); color: var(--text-muted); }
+.lib-pop-footer .edit-toggle { margin-left: 0; }
+.lib-pop-save { padding: 6px 16px; }
+.group-card-placeholder { border-style: dashed; }
+.editing-chip { padding: 1px 8px; border-radius: 10px; background: rgba(61, 214, 183, 0.14); color: var(--accent); font-size: var(--fs-caption); }
+@media (max-width: 600px) {
+  .lib-pop-overlay { padding: 0; }
+  .group-card.lib-pop { height: 100%; max-height: 100%; border-radius: 0; padding: 0 12px; }
+  .lib-pop > .group-heading-row, .lib-pop-footer { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; border-radius: 0; }
+}
+:root[data-theme='light'] .group-card.lib-pop, :root[data-theme='light'] .group-card.lib-pop:hover { background: var(--surface, #fff); }
+
 .group-card {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.05);
