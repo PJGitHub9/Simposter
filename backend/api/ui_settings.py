@@ -447,6 +447,15 @@ def _read_settings(include_env: bool = True) -> UISettings:
 def get_ui_settings():
     settings_obj = _read_settings()
     data = settings_obj.model_dump(exclude_none=False, exclude_defaults=False, exclude_unset=False)
+    # Each library's artwork plan, built from its settings (v1.9.93, art_plan.py).
+    from .. import art_plan
+    for g in data.get("libraryGroups") or []:
+        if isinstance(g, dict):
+            try:
+                g["artPlan"] = art_plan.normalize(art_plan.from_legacy(g, data))
+            except Exception as e:
+                logger.warning("[UI_SETTINGS] Artwork plan for %s: %s", g.get("id"), e)
+                g["artPlan"] = None
     return JSONResponse(content=_mask_arr_secrets(_mask_media_server_secrets(_mask_secrets(data))))
 
 @router.get("/ping")
@@ -641,6 +650,27 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         else:
             merged_plex["ignoreEnvCredentials"] = bool(current_plex.get("ignoreEnvCredentials"))
         merged["plex"] = merged_plex
+
+        # Artwork plans (v1.9.93): a plan that differs from the one the stored
+        # settings give was edited on the page, so it's written into those
+        # settings; an unchanged one is ignored (other fields sent with it, for
+        # example from the poster setup guide, win). The plan itself isn't stored.
+        from .. import art_plan
+        stored_groups = {g.get("id"): g for g in (current.get("libraryGroups") or []) if isinstance(g, dict)}
+        for g in merged.get("libraryGroups") or []:
+            if not isinstance(g, dict):
+                continue
+            plan = g.pop("artPlan", None)
+            if not isinstance(plan, dict):
+                continue
+            before = stored_groups.get(g.get("id"))
+            try:
+                if before is not None and art_plan.same(plan, art_plan.from_legacy(before, current)):
+                    continue
+                art_plan.apply(g, merged, plan)
+                logger.info("[UI_SETTINGS] Artwork plan saved for library group %s", g.get("name") or g.get("id"))
+            except Exception as e:
+                logger.warning("[UI_SETTINGS] Couldn't save the artwork plan for %s: %s", g.get("id"), e)
 
         merged = _normalize_plex_payload(merged)
         _apply_runtime_settings(merged)

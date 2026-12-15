@@ -1,0 +1,185 @@
+"""A library's artwork plan (v1.9.93): one place that says, per piece, whether
+Simposter sends it automatically, where it comes from, and what it's drawn
+with. Settings, Libraries shows it as the Library default.
+
+Pieces and their sources:
+  poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)
+  season    series (same as the poster) for now
+  thumb     design | server
+  backdrop  tmdb | server              (mediux comes later)
+  titlecard design | mediux | server   (waiting for mediux)
+
+The plan is a view of the settings that already exist (posterModeDefault,
+autoGenerate*, mediuxOverlay*, mediuxFallback*, autoSend*, mediuxSend*,
+cardFallbackPresetId, followFallbacks): from_legacy() builds it and
+to_legacy() writes it back. Nothing new is stored, so every part of Simposter
+that reads those settings keeps working, and other pages that edit them (the
+poster setup guide) stay in step with it.
+"""
+import copy
+from typing import Any, Dict, Optional, Tuple
+
+PIECES = ("poster", "season", "thumb", "backdrop", "titlecard")
+SOURCES = {
+    "poster": ("design", "mediux", "server"),
+    "season": ("series",),
+    "thumb": ("design", "server"),
+    "backdrop": ("tmdb", "server"),
+    "titlecard": ("design", "mediux", "server"),
+}
+_MODE_OF = {("design", False): None, ("design", True): None,
+            ("mediux", False): "mediux", ("mediux", True): "mediux_overlay",
+            ("server", False): "leave_alone", ("server", True): "overlay_only"}
+
+
+def _auto_cfg(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
+    """Where the group's autoGenerate* fields live: its Plex library's mapping
+    when it has a Plex member, else the group itself."""
+    plex = next((m for m in group.get("members") or [] if m.get("serverId") == "plex-1"), None)
+    if not plex:
+        return group
+    key = "libraryMappings" if group.get("mediaType") == "movie" else "tvShowLibraryMappings"
+    maps = (ui.get("plex") or {}).get(key) or []
+    return next((m for m in maps if str(m.get("id", "")) == str(plex.get("libraryId"))), None) or {}
+
+
+def _split(template_id: Optional[str], preset_id: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """A main-Plex mapping can hold "template:preset" in its preset field."""
+    if preset_id and ":" in str(preset_id):
+        t, p = str(preset_id).split(":", 1)
+        return t or template_id, p
+    return template_id, preset_id
+
+
+def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
+    g = group or {}
+    cfg = _auto_cfg(g, ui or {})
+    scan = bool(cfg.get("autoGenerateEnabled"))
+    dt, dp = _split(cfg.get("autoGenerateTemplateId"), cfg.get("autoGeneratePresetId"))
+    dt = dt or ("uniformlogo" if dp else None)
+    mode = g.get("posterModeDefault")
+    source = {"mediux": "mediux", "mediux_overlay": "mediux",
+              "leave_alone": "server", "overlay_only": "server"}.get(mode, "design")
+    overlays = mode in ("mediux_overlay", "overlay_only")
+    mediux = source == "mediux"
+
+    fb = g.get("mediuxFallbackPresetId")
+    if fb is None:  # the older rule: the design preset when scans make posters
+        waiting, wt, wp = ("design", dt, dp) if scan and dp else ("server", None, None)
+    elif fb == "none":
+        waiting, wt, wp = "server", None, None
+    else:
+        waiting, wt, wp = "design", g.get("mediuxFallbackTemplateId") or "uniformlogo", fb
+
+    card = g.get("cardFallbackPresetId") or None
+    if mediux:
+        titlecard = {"auto": True, "source": "mediux", "presetId": card,
+                     "waiting": "design" if card else "server"}
+    else:
+        titlecard = {"auto": bool(g.get("autoSendTitleCards")), "source": "design", "presetId": card,
+                     "waiting": "server"}
+    thumb_on = g.get("mediuxSendThumbArt") if mediux else g.get("autoSendThumbArt")
+    back_on = g.get("mediuxSendBackdrop") if mediux else g.get("autoSendBackdrop")
+    return {
+        "scan": scan,
+        "fillFollowedGaps": bool(g.get("followFallbacks")),
+        "poster": {"auto": g.get("autoSendPoster", True) is not False, "source": source,
+                   "templateId": dt, "presetId": dp,
+                   "overlays": overlays,
+                   "overlayTemplateId": (g.get("mediuxOverlayTemplateId") or "uniformlogo") if g.get("mediuxOverlayPresetId") else None,
+                   "overlayPresetId": g.get("mediuxOverlayPresetId") or None,
+                   "waiting": waiting, "waitingTemplateId": wt, "waitingPresetId": wp},
+        "season": {"source": "series"},
+        "thumb": {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None},
+        "backdrop": {"auto": bool(back_on), "source": "tmdb"},
+        "titlecard": titlecard,
+    }
+
+
+def normalize(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """Fill gaps and drop values a piece can't take."""
+    p = copy.deepcopy(plan or {})
+    out: Dict[str, Any] = {"scan": bool(p.get("scan")), "fillFollowedGaps": bool(p.get("fillFollowedGaps"))}
+    for piece in PIECES:
+        d = dict(p.get(piece) or {})
+        if d.get("source") not in SOURCES[piece]:
+            d["source"] = SOURCES[piece][0]
+        if piece != "season":
+            d["auto"] = bool(d.get("auto", piece == "poster"))
+        if d.get("waiting") not in ("design", "server"):
+            d["waiting"] = "server"
+        d["overlays"] = bool(d.get("overlays"))
+        out[piece] = d
+    return out
+
+
+def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """(group fields, auto-generate fields) for a plan. The auto-generate
+    fields go to the Plex mapping of a Plex-anchored group, else the group.
+    A switch that only applies to the other kind of title (MediUX or not) is
+    left out, so it keeps its stored value."""
+    p = normalize(plan)
+    po, th, bd, tc = p["poster"], p["thumb"], p["backdrop"], p["titlecard"]
+    mediux = po["source"] == "mediux"
+    grp: Dict[str, Any] = {
+        "posterModeDefault": _MODE_OF[(po["source"], po["overlays"])],
+        "autoSendPoster": po["auto"],
+        "mediuxOverlayTemplateId": (po.get("overlayTemplateId") or "uniformlogo") if po.get("overlayPresetId") else None,
+        "mediuxOverlayPresetId": po.get("overlayPresetId") or None,
+        "autoThumbPresetId": th.get("presetId") or None,
+        "cardFallbackPresetId": tc.get("presetId") or None,
+        "followFallbacks": p["fillFollowedGaps"],
+    }
+    thumb_on = th["auto"] and th["source"] == "design"
+    back_on = bd["auto"] and bd["source"] == "tmdb"
+    if mediux:
+        grp["mediuxSendThumbArt"] = thumb_on
+        grp["mediuxSendBackdrop"] = back_on
+        if po["waiting"] == "design" and (po.get("waitingPresetId") or po.get("presetId")):
+            grp["mediuxFallbackTemplateId"] = po.get("waitingTemplateId") or po.get("templateId") or "uniformlogo"
+            grp["mediuxFallbackPresetId"] = po.get("waitingPresetId") or po.get("presetId")
+        else:
+            grp["mediuxFallbackTemplateId"] = None
+            grp["mediuxFallbackPresetId"] = "none"
+        if tc["source"] == "mediux":
+            grp["cardFallbackPresetId"] = tc.get("presetId") if tc["waiting"] == "design" else None
+    else:
+        grp["autoSendThumbArt"] = thumb_on
+        grp["autoSendBackdrop"] = back_on
+        grp["autoSendTitleCards"] = tc["auto"] and tc["source"] == "design"
+    auto = {"autoGenerateEnabled": p["scan"],
+            "autoGenerateTemplateId": (po.get("templateId") or "uniformlogo") if po.get("presetId") else None,
+            "autoGeneratePresetId": po.get("presetId") or None}
+    return grp, auto
+
+
+def apply(group: Dict[str, Any], ui: Dict[str, Any], plan: Dict[str, Any]) -> None:
+    """Write a plan into the group (and its Plex mapping) in place."""
+    grp, auto = to_legacy(plan)
+    group.update(grp)
+    cfg = _auto_cfg(group, ui)
+    if cfg is group:
+        group.update(auto)
+        return
+    if not cfg:  # the Plex library has no mapping entry yet
+        plex = next(m for m in group.get("members") or [] if m.get("serverId") == "plex-1")
+        key = "libraryMappings" if group.get("mediaType") == "movie" else "tvShowLibraryMappings"
+        cfg = {"id": str(plex.get("libraryId"))}
+        ui.setdefault("plex", {}).setdefault(key, []).append(cfg)
+    cfg.update(auto)
+
+
+def same(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    return normalize(a) == normalize(b)
+
+
+def library_plan(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, Any]]:
+    """The artwork plan of the library group this library belongs to."""
+    if not library_id:
+        return None
+    from . import database as db
+    from .config import get_library_group_for
+    group = get_library_group_for(server_id or "plex-1", str(library_id), media_type)
+    if not group:
+        return None
+    return normalize(from_legacy(group, db.get_ui_settings() or {}))

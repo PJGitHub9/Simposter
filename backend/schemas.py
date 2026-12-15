@@ -480,6 +480,10 @@ class LibraryGroup(BaseModel):
     # (and new episodes of shows Simposter carded), with cardFallbackPresetId;
     # backdrop / thumb art for MediUX titles (MediUX first sends neither).
     autoSendTitleCards: bool = False
+    # v1.9.93: the artwork plan (backend/art_plan.py), a view of the fields
+    # above: filled in when settings are read, written back into them when a
+    # changed plan is saved. Never stored itself.
+    artPlan: Optional[Dict[str, Any]] = None
     mediuxSendBackdrop: bool = False
     mediuxSendThumbArt: bool = False
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
