@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.111',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['The sidebar lists every library\'s Batch Edit, Boxsets, Collections and Tools links again.'] },
+      { title: 'Added', items: ['UI animations: turn them on in Settings > Advanced. Pages slide in and posters lift when you point at them.'] },
+    ],
+  },
+  {
     version: 'v1.9.110',
     date: '2026-12-15',
     sections: [

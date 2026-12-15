@@ -455,3 +455,61 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   margin: 0 0 4px !important;
   color: var(--text-primary) !important;
 }
+
+/* UI animations (v1.9.111): only with Settings > Advanced > UI animations on,
+   and never for reduced-motion systems. Short, and no fill after the end, so
+   nothing stays transformed (a transform breaks position:fixed children). */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .main-pane > :not(.section-tabs):last-child {
+    animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :root[data-motion='on'] .grid-block .grid > .card,
+  :root[data-motion='on'] .movie-card {
+    animation: sp-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(2), :root[data-motion='on'] .movie-card:nth-child(2) { animation-delay: 0.03s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(3), :root[data-motion='on'] .movie-card:nth-child(3) { animation-delay: 0.06s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(4), :root[data-motion='on'] .movie-card:nth-child(4) { animation-delay: 0.09s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(5), :root[data-motion='on'] .movie-card:nth-child(5) { animation-delay: 0.12s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(6), :root[data-motion='on'] .movie-card:nth-child(6) { animation-delay: 0.15s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(7), :root[data-motion='on'] .movie-card:nth-child(7) { animation-delay: 0.18s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(n+8), :root[data-motion='on'] .movie-card:nth-child(n+8) { animation-delay: 0.21s; }
+
+  /* Poster cards react to the pointer: lift, glow and a slight zoom. */
+  :root[data-motion='on'] .grid-block .grid > .card:hover { transform: translateY(-5px); }
+  :root[data-motion='on'] .grid-block .grid > .card .thumb {
+    transition: box-shadow 0.22s ease, transform 0.22s ease;
+  }
+  :root[data-motion='on'] .grid-block .grid > .card:hover .thumb {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+    transform: scale(1.02);
+  }
+  :root[data-motion='on'] .movie-card:hover {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  :root[data-motion='on'] .preset-card { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+  :root[data-motion='on'] .preset-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  }
+
+  /* Windows and pop-outs grow into place; their backdrop fades. */
+  :root[data-motion='on'] .modal-overlay,
+  :root[data-motion='on'] .modal-backdrop { animation: sp-fade 0.2s ease; }
+  :root[data-motion='on'] .modal-overlay > *,
+  :root[data-motion='on'] .modal-backdrop > * { animation: sp-grow 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Toasts slide in from the right. */
+  :root[data-motion='on'] .notification-container > .notification { animation: sp-slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Side menu: links ease their colour and background. */
+  :root[data-motion='on'] .nav-btn,
+  :root[data-motion='on'] .submenu-btn { transition: background-color 0.18s ease, color 0.18s ease, padding-left 0.18s ease; }
+  :root[data-motion='on'] .submenu-btn:hover:not(.active) { padding-left: 14px; }
+}
+@keyframes sp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sp-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sp-grow { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }

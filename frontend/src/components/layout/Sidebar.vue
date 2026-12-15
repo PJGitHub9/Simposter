@@ -163,9 +163,9 @@ const iconOnly = computed(() => props.collapsed && !narrow.value)
           <span>{{ getTextLabel(tab.label) }}</span>
         </button>
 
-        <!-- Submenu: only the open library's (v1.9.110), so several libraries
-             don't push the Workspace links off the bottom. -->
-        <div v-if="!iconOnly && tab.key === activeKey && tab.submenu && tab.submenu.length > 0" class="submenu">
+        <!-- Submenu: every library's, always open (v1.9.111). The list above
+             the bottom group scrolls, so nothing is hidden behind it. -->
+        <div v-if="!iconOnly && tab.submenu && tab.submenu.length > 0" class="submenu">
           <button
             v-for="item in tab.submenu"
             :key="item.key"
@@ -350,8 +350,9 @@ nav {
 .submenu {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
+  gap: 0;
+  margin-top: 2px;
+  margin-bottom: 2px;
   margin-left: 18px;
   padding-left: 10px;
   border-left: 1px solid var(--border);
@@ -361,7 +362,7 @@ nav {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 6px;
   border: 0;
   background: transparent;
@@ -385,8 +386,8 @@ nav {
   content: '';
   position: absolute;
   left: -10px;
-  top: 6px;
-  bottom: 6px;
+  top: 5px;
+  bottom: 5px;
   width: 1px;
   background: var(--text-primary);
 }

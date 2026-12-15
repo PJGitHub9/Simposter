@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.111 (2026-12-15)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.111).
+
+### Changed
+- **Sidebar:** every library lists its Batch Edit, Boxsets, Collections and Tools links again. The links are a little tighter, and the list scrolls if it is longer than the window, so History stays reachable.
+
+### Added
+- **UI animations** (Settings > Advanced, off by default): pages slide in, posters fade in one after another and lift with a glow when you point at them, preset cards light up on hover, windows grow into place and messages slide in. Saved in this browser. Nothing moves if your computer is set to reduce motion.
+
 ## v1.9.110 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.110).

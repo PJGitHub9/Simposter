@@ -25,7 +25,7 @@ A page-by-page tour of Simposter, followed by step-by-step guides for the things
 ![Movies grid](images/movies.png)
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
-- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), the open library shows its sub-pages under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Template Manager, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll.
+- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Template Manager, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll; if the list is longer than the window, it scrolls by itself.
 - **Activity** pill, bottom right: shows whenever something runs in the background (a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check). It stays on whatever page you go to, with a ring that fills as the job progresses. Click it for the list of jobs, each with its progress and how it ended; finished jobs drop off after about 30 seconds, or close them with the x. A running Batch Edit has a **Stop** button there.
 - **Show** switch at the top of a library: **Posters** (the grid) or one artwork type: **Logos**, **Backdrops**, **Square Art**, **Thumb Art**. These replace the old Artwork menu entry.
 
@@ -268,7 +268,7 @@ The **Retry Queue** tab lists titles waiting for better artwork, for example a t
 | **Performance** | Concurrent renders, overlay cache, API rate limits |
 | **Automation** | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
 | **Notifications** | Discord and Apprise. Discord messages for one title show the poster large, the title and year as the heading, where it was sent, and a colour per source (manual purple, webhook blue, batch gold, auto-generate teal; orange or red when something failed). Webhook and auto-generate messages have a **Why** line: what Radarr, Sonarr or Tautulli reported (movie imported, file upgraded, new episode S02E03, episode file replaced, recently added...), plus for a show the posters it made (for example Season 2 poster). **MediUX Following** messages say what changed for each title (Season 2 poster added, poster updated, title cards added, a new season on your server). |
-| **Advanced** | Run the setup wizard again, run the Simposter 2 tour again, API source order, database backup and restore |
+| **Advanced** | **UI animations** (off by default; pages slide in, posters fade in and lift when you point at them, windows grow into place; saved in this browser), run the setup wizard again, run the Simposter 2 tour again, API source order, database backup and restore |
 | **Cleanup** | Clear Simposter's old cache files, compact its database, and run each media server's own maintenance |
 
 Settings only take effect when you click **Save Changes**. A section with unsaved changes is highlighted.
