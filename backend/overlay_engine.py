@@ -109,8 +109,9 @@ def _fill_maintainerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
 # Seerr requests (backend/seerr_data.py): who asked for the title.
 # {requested_by} is the first requester; the "requested_by" rule field matches
 # anyone who requested it.
-SEERR_FIELDS = {"requested_by", "request_count", "days_since_request", "approved_by", "seerr_status", "requested_4k"}
-SEERR_TEXT_KEYS = SEERR_FIELDS | {"requested_by_all", "requested_date"}
+SEERR_FIELDS = {"requested_by", "request_count", "days_since_request", "approved_by", "seerr_status", "requested_4k",
+                "requested_season_count", "season_requested"}
+SEERR_TEXT_KEYS = SEERR_FIELDS | {"requested_by_all", "requested_date", "requested_seasons"}
 # Image source for an image layer, or the image next to a text layer.
 SEERR_AVATAR_SOURCE = "seerr_avatar"
 
@@ -122,6 +123,23 @@ def _uses_seerr_avatar(element: Dict[str, Any]) -> bool:
 def _days_since(iso: Any, today: Any) -> Optional[int]:
     start, end = _parse_date(iso), _parse_date(today) or _date.today()
     return max(0, (end - start).days) if start else None
+
+
+def overlay_metadata(options: Dict[str, Any]) -> Dict[str, Any]:
+    """The render options' overlay metadata, plus the season number when the
+    poster is a season's (render options carry it as season_number)."""
+    meta = dict(options.get("metadata") or {})
+    season = options.get("season_number")
+    if meta.get("season_number") in (None, "") and season not in (None, ""):
+        meta["season_number"] = season
+    return meta
+
+
+def _season_of(ctx: Dict[str, Any]) -> Optional[int]:
+    try:
+        return int(ctx.get("season_number")) if ctx.get("season_number") not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
@@ -146,16 +164,18 @@ def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
         tmdb_id, tvdb_id, media_type = _item_ids(ctx)
         if tvdb_id in (None, "") and ctx.get("tvdb_id"):
             tvdb_id = ctx.get("tvdb_id")
-        match = sd.lookup(tmdb_id, tvdb_id, media_type)
+        match = sd.lookup(tmdb_id, tvdb_id, media_type, season=_season_of(ctx))
     except Exception as e:
         notes["requested_by"] = f"Seerr lookup failed: {e}"
         return
     if not match:
-        why = "no Seerr request for this title"
+        why = "no Seerr request for this title" if _season_of(ctx) is None else "no Seerr request for this season"
         err = sd.status().get("last_error")
         if err:
             why += f" (Seerr not reachable: {err})"
         notes["requested_by"] = why
+        if _season_of(ctx) is not None and "Seerr not reachable" not in why:
+            ctx["season_requested"] = "no"
         return
     # A list, so the rule matches any requester; {requested_by} shows the first.
     ctx["requested_by"] = list(match["all"])
@@ -169,6 +189,11 @@ def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
     if match.get("status"):
         ctx["seerr_status"] = match["status"]
     ctx["requested_4k"] = "yes" if match.get("is_4k") else "no"
+    if match.get("seasons"):
+        ctx["requested_seasons"] = sd.format_seasons(match["seasons"])
+        ctx["requested_season_count"] = len(match["seasons"])
+    if _season_of(ctx) is not None:
+        ctx["season_requested"] = "yes" if match.get("season_requested") else "no"
     if match.get("avatar"):
         ctx["_requester_avatar"] = match["avatar"]
 
@@ -465,6 +490,10 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     notes: Dict[str, str] = {}
     ctx["_notes"] = notes
     ctx["resolution"] = normalize_resolution(ctx.get("video_resolution"))
+    # "Poster" rule: a show's series poster or one of its season posters.
+    if ctx.get("poster_level") in (None, ""):
+        is_show = str(ctx.get("media_type") or "").lower() in ("tv", "show", "tv-show", "season")
+        ctx["poster_level"] = "season" if _season_of(ctx) is not None else ("series" if is_show else "movie")
     # Today's date (the server's local time zone), for seasonal rules.
     # The preview may pass its own to test a season.
     if not _parse_date(ctx.get("today")):
@@ -1373,6 +1402,8 @@ FIELD_LABELS = {
     "requested_by": "Requested by", "request_count": "Number of requesters",
     "days_since_request": "Days since requested", "approved_by": "Approved by",
     "seerr_status": "Seerr status", "requested_4k": "Requested in 4K",
+    "requested_season_count": "Number of requested seasons", "season_requested": "This season requested",
+    "poster_level": "Poster",
     "content_rating": "Content rating", "network": "Network", "streaming": "Streaming service",
 }
 _OP_WORDS = {

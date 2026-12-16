@@ -92,6 +92,11 @@ export const FIELDS: FieldDef[] = [
     value: 'media_type', label: 'Movie or show', group: 'Item', kind: 'choice',
     options: opts([['movie', 'Movie'], ['tv', 'TV show']]),
   },
+  {
+    value: 'poster_level', label: 'Poster', group: 'Item', kind: 'choice',
+    options: opts([['series', 'Series poster'], ['season', 'Season poster'], ['movie', 'Movie poster']]),
+    hint: "Which poster it's drawn on, e.g. \"is Season poster\" to keep a layer off the series poster.",
+  },
   { value: 'year', label: 'Year', group: 'Item', kind: 'number', placeholder: '2024' },
   {
     value: 'media_server', label: 'Media server', group: 'Item', kind: 'choice',
@@ -174,6 +179,15 @@ export const FIELDS: FieldDef[] = [
   {
     value: 'requested_4k', label: 'Requested in 4K', group: 'Seerr', kind: 'choice',
     options: opts([['yes', 'Yes'], ['no', 'No']]), hint: 'Someone requested the 4K version.', note: 'Needs Seerr',
+  },
+  {
+    value: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', kind: 'number', placeholder: '3',
+    hint: 'Shows: how many seasons were requested, by anyone.', note: 'Needs Seerr',
+  },
+  {
+    value: 'season_requested', label: 'This season requested', group: 'Seerr', kind: 'choice',
+    options: opts([['yes', 'Yes'], ['no', 'No']]),
+    hint: 'Season posters only: someone requested this season. Not set on series and movie posters.', note: 'Needs Seerr',
   },
 ]
 
@@ -366,6 +380,8 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'days_since_request', label: 'Days since requested', group: 'Seerr', example: '3', note: 'Needs Seerr' },
   { key: 'approved_by', label: 'Approved by', group: 'Seerr', example: 'Admin', note: 'Needs Seerr' },
   { key: 'seerr_status', label: 'Seerr status', group: 'Seerr', example: 'Partially available', note: 'Needs Seerr' },
+  { key: 'requested_seasons', label: 'Requested seasons', group: 'Seerr', example: 'S1–S3', note: 'Needs Seerr' },
+  { key: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', example: '3', note: 'Needs Seerr' },
 ]
 
 export const TEXT_VARIABLE_GROUPS = ['Item', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr', 'Seerr'] as const
@@ -381,7 +397,8 @@ export const needsSeerr = (item: { note?: string }): boolean => /Seerr/.test(ite
 
 /** Context keys that come from Seerr (rule fields and {text} values). */
 export const SEERR_KEYS = new Set(['requested_by', 'requested_by_all', 'requested_date', 'request_count',
-  'days_since_request', 'approved_by', 'seerr_status', 'requested_4k'])
+  'days_since_request', 'approved_by', 'seerr_status', 'requested_4k', 'requested_seasons', 'requested_season_count',
+  'season_requested'])
 
 /** Context keys that come from Maintainerr (rule fields and {text} values). */
 export const MAINTAINERR_KEYS = new Set(['removal_date', 'days_until_removal', 'maintainerr_collection',

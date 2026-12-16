@@ -22,7 +22,8 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
 
     # ---- Overlay configs, "below logo+text" bucket ----
     from .universal import apply_overlay_config
-    metadata = options.get("metadata", {})
+    from ..overlay_engine import overlay_metadata
+    metadata = overlay_metadata(options)
     preset_id = options.get("preset_id")
     overlay_config_ids = options.get("overlay_config_ids") or []
     overlay_config_ids_below = [

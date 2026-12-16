@@ -367,7 +367,8 @@ _PREVIEW_ITEM_FIELDS = {"days_since_added", "added_date", "release_date", "days_
                         "network", "removal_date", "days_until_removal", "maintainerr_collection",
                         "leaving", "leaving_date", "leaving_day", "leaving_days",
                         "requested_by", "requested_by_all", "requested_date", "request_count",
-                        "days_since_request", "approved_by", "seerr_status", "requested_4k"}
+                        "days_since_request", "approved_by", "seerr_status", "requested_4k",
+                        "requested_seasons", "requested_season_count"}
 # Per-country fields, requested as "content_rating@GB" / "streaming@US".
 _PREVIEW_REGIONAL_FIELDS = {"content_rating", "streaming"}
 

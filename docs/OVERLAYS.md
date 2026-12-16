@@ -173,7 +173,7 @@ A **Text** layer can include values that are filled in per item. Use **+ Insert 
 | Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}` |
 | Dates | `{countdown}` ([Countdowns](#countdowns)) |
 | Maintainerr | `{leaving}`, `{leaving_date}`, `{leaving_day}`, `{leaving_days}` ([Maintainerr leaving dates](#maintainerr-leaving-dates)) |
-| Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}`, `{request_count}`, `{days_since_request}`, `{approved_by}`, `{seerr_status}` ([Seerr requesters](#seerr-requesters)) |
+| Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}`, `{request_count}`, `{days_since_request}`, `{approved_by}`, `{seerr_status}`, `{requested_seasons}`, `{requested_season_count}` ([Seerr requesters](#seerr-requesters)) |
 | Ratings | `{audience_rating}`, `{critic_rating}` (media server or MDBList); with MDBList also `{mdb_rating}`, `{mdb_imdb_rating}`, `{mdb_tomatoes_rating}`, `{mdb_tomatoesaudience_rating}`, `{mdb_metacritic_rating}`, `{mdb_metacriticuser_rating}`, `{mdb_tmdb_rating}`, `{mdb_trakt_rating}`, `{mdb_letterboxd_rating}`, `{mdb_myanimelist_rating}`, `{mdb_average_rating}` |
 
 If a value is missing for an item (no rating yet, no MDBList key), the layer isn't drawn at all rather than showing an empty or literal `{…}` text.
@@ -329,6 +329,8 @@ Text values (Insert value → Seerr):
 | `{days_since_request}` | `3`: days since the first request |
 | `{approved_by}` | `Admin`: who approved the request (missing while it's pending) |
 | `{seerr_status}` | `Available`, `Partially available`, `Processing`, `Pending` or `Deleted` |
+| `{requested_seasons}` | `S1–S3, S5`: shows, every season anyone requested |
+| `{requested_season_count}` | `4`: how many seasons were requested |
 
 Show when fields (group Seerr):
 
@@ -336,11 +338,16 @@ Show when fields (group Seerr):
 - **Number of requesters**, **Days since requested** (e.g. `is at most 7` for a "New request" badge) and **Approved by**.
 - **Seerr status**, e.g. `is Partially available` for a "Missing seasons" badge on shows.
 - **Requested in 4K** (yes / no).
+- **Number of requested seasons**, and **This season requested** (yes / no, season posters only).
+
+**Series or season poster**: the **Poster** field (group Item) is *Series poster*, *Season poster* or *Movie poster*. Add `Poster is Season poster` to a layer to keep it off the series poster, or `Poster is Series poster` for the other way round. (A preset can also give its season posters different overlays altogether.)
+
+On a **season poster**, the Seerr values use only the requests that asked for that season: `{requested_by}` is whoever requested that season, and `{seerr_status}` is that season's own status (e.g. *Processing* while it downloads, even when the show is *Partially available*). A season nobody requested has no Seerr values, so `Requested by` layers aren't drawn on it; use **This season requested is No** to mark those seasons. `{requested_seasons}` lists the whole show's requested seasons on every poster.
 
 **Requester avatar**: an **Image** layer can show the requester's profile picture: set its **Source** to *Seerr: avatar of whoever requested it*. A Kometa-placed **Text** layer can put it next to the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`. **Round** cuts it to a circle; at scale 1 it's 150 px square. Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar) and are kept for a week. In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
 
 - Declined requests are ignored; pending, approved and available ones count.
-- Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season shows its show's requester.
+- Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season poster uses the requests for that season (see above).
 - Requests are fetched at most once an hour (Overlay Refresh fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an [Overlay Refresh](#overlay-refresh).
 
 Example: a text layer `Requested by {requested_by}`. Titles nobody requested (added by hand) get no layer.

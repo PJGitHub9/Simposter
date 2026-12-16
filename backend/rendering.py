@@ -459,7 +459,8 @@ def render_with_overlay_cache(
 
             # ---- Overlay configs, "below logo+text" bucket (must mirror uniformlogo.py) ----
             from .templates.universal import apply_overlay_config
-            metadata = render_options.get("metadata", {})
+            from .overlay_engine import overlay_metadata
+            metadata = overlay_metadata(render_options)
             overlay_config_ids = render_options.get("overlay_config_ids") or []
             overlay_config_ids_below = [
                 cid for cid in (render_options.get("overlay_config_ids_below") or []) if cid in overlay_config_ids

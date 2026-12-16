@@ -10,6 +10,7 @@ by TVDB ID for shows.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -69,8 +70,23 @@ def _rows_from(requests_: List[Dict[str, Any]]) -> List[tuple]:
         media_status = _to_int(media.get("status4k" if is_4k else "status"))
         approved_by = _requester_name(r.get("modifiedBy")) if status in APPROVED_STATES else ""
         avatar = str((r.get("requestedBy") or {}).get("avatar") or "").strip()
+        # Shows: the seasons this request asked for (a declined season is left
+        # out), and every season's own status on the title.
+        seasons: List[int] = []
+        season_status: Dict[str, int] = {}
+        if media_type == "show":
+            for s in r.get("seasons") or []:
+                n = _to_int((s or {}).get("seasonNumber"))
+                if n is not None and _to_int(s.get("status")) != DECLINED and n not in seasons:
+                    seasons.append(n)
+            for s in media.get("seasons") or []:
+                n = _to_int((s or {}).get("seasonNumber"))
+                st = _to_int(s.get("status4k" if is_4k else "status"))
+                if n is not None and st is not None:
+                    season_status[str(n)] = st
         rows.append((media_type, tmdb, tvdb, name, str(r.get("createdAt") or ""),
-                     status, is_4k, media_status, approved_by, avatar))
+                     status, is_4k, media_status, approved_by, avatar,
+                     ",".join(str(n) for n in sorted(seasons)), json.dumps(season_status) if season_status else ""))
     return rows
 
 
@@ -117,8 +133,8 @@ def sync(force: bool = False) -> bool:
         with db.get_db() as conn:
             conn.execute("DELETE FROM seerr_requests")
             conn.executemany("INSERT INTO seerr_requests (media_type, tmdb_id, tvdb_id, requested_by, requested_at, "
-                             "request_status, is_4k, media_status, approved_by, avatar) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                             "request_status, is_4k, media_status, approved_by, avatar, seasons, season_status) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
             now = time.time()
             conn.execute("INSERT INTO seerr_sync (id, fetched_at, last_error, last_attempt_at) "
                          "VALUES (1, ?, NULL, ?) ON CONFLICT(id) DO UPDATE SET fetched_at = excluded.fetched_at, "
@@ -165,10 +181,40 @@ def _parse(value: Any) -> Optional[datetime]:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-_COLUMNS = "requested_by, requested_at, request_status, is_4k, media_status, approved_by, avatar"
+_COLUMNS = ("requested_by, requested_at, request_status, is_4k, media_status, approved_by, avatar, "
+            "seasons, season_status")
 
 
-def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, Any]]:
+def _seasons_of(row: tuple) -> List[int]:
+    return [n for n in (_to_int(x) for x in str(row[7] or "").split(",")) if n is not None]
+
+
+def _season_status_of(row: tuple) -> Dict[int, int]:
+    try:
+        raw = json.loads(row[8]) if row[8] else {}
+    except (TypeError, ValueError):
+        return {}
+    return {int(k): int(v) for k, v in raw.items() if _to_int(k) is not None and _to_int(v) is not None}
+
+
+def format_seasons(numbers: List[int]) -> str:
+    """[1, 2, 3, 5] -> "S1-S3, S5"; [0] -> "Specials"."""
+    nums = sorted(set(numbers))
+    parts: List[str] = []
+    if 0 in nums:
+        parts.append("Specials")
+        nums.remove(0)
+    i = 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        parts.append(f"S{nums[i]}" if i == j else f"S{nums[i]}\u2013S{nums[j]}")
+        i = j + 1
+    return ", ".join(parts)
+
+
+def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str, season: Any = None) -> Optional[Dict[str, Any]]:
     """What Seerr knows about the item, or None:
       first / all     the earliest requester, every requester (earliest first)
       date            the first request's date (YYYY-MM-DD)
@@ -177,7 +223,11 @@ def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, An
       status          Seerr's status of the title (a MEDIA_STATUS value, or None)
       is_4k           any request was for 4K
       avatar          the first requester's avatar link (may be relative to Seerr)
-    A season uses its show's ids, so it gets the show's requests."""
+      seasons         shows: every season anyone requested (sorted numbers)
+      season_requested  season posters: this season was requested (bool)
+    With `season` (a season poster), only the requests that asked for that
+    season count, and the status is that season's own; a season nobody
+    requested gives None, like an unrequested title."""
     kind = "show" if str(media_type).lower() in ("show", "tv", "tv-show", "season") else "movie"
     tmdb, tvdb = _to_int(tmdb_id), _to_int(tvdb_id)
     rows: List[tuple] = []
@@ -190,6 +240,12 @@ def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, An
                                 "WHERE media_type = 'show' AND tvdb_id = ?", (tvdb,)).fetchall()
     if not rows:
         return None
+    all_seasons = sorted({n for r in rows for n in _seasons_of(r)})
+    season_n = _to_int(season) if kind == "show" else None
+    if season_n is not None:
+        rows = [r for r in rows if season_n in _seasons_of(r)]
+        if not rows:
+            return None
     far = datetime.max.replace(tzinfo=timezone.utc)
     rows = sorted(rows, key=lambda r: _parse(r[1]) or far)
     names: List[str] = []
@@ -202,8 +258,9 @@ def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, An
     status = None
     for want_4k in (0, 1):
         for r in rows:
-            if (r[3] or 0) == want_4k and _to_int(r[4]) in MEDIA_STATUS:
-                status = MEDIA_STATUS[_to_int(r[4])]
+            st = _season_status_of(r).get(season_n) if season_n is not None else _to_int(r[4])
+            if (r[3] or 0) == want_4k and st in MEDIA_STATUS:
+                status = MEDIA_STATUS[st]
                 break
         if status:
             break
@@ -216,6 +273,8 @@ def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, An
         "status": status,
         "is_4k": any(r[3] for r in rows),
         "avatar": next((r[6] for r in rows if r[0] == names[0] and r[6]), ""),
+        "seasons": all_seasons,
+        "season_requested": season_n is not None,
     }
 
 

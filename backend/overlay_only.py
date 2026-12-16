@@ -192,7 +192,8 @@ def render_overlay_only(base: bytes, options: Dict[str, Any], template_id: str =
     from .templates.universal import _resize_cover, apply_overlay_config
 
     canvas = _resize_cover(Image.open(io.BytesIO(base)).convert("RGB"), *CANVAS)
-    metadata = options.get("metadata") or {}
+    from .overlay_engine import overlay_metadata
+    metadata = overlay_metadata(options)
     preset_id = options.get("preset_id")
     ids = list(options.get("overlay_config_ids") or [])
     below = [cid for cid in (options.get("overlay_config_ids_below") or []) if cid in ids]

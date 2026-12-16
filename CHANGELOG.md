@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.115 (2026-12-16)
+
+`simposter-v2` branch, on top of the PR 114 Seerr merge.
+
+### New Features
+- **Seerr requested seasons**: the snapshot keeps each request's seasons (`seerr_requests.seasons`, declined seasons left out) and each season's status from `media.seasons` (`season_status`, `status4k` for a 4K request); added to existing databases with `ALTER TABLE`. New text values `{requested_seasons}` ("S1–S3, S5", specials as "Specials") and `{requested_season_count}`, and Show when fields **Number of requested seasons** and **This season requested** (yes/no, season posters only).
+- **Per-season Seerr values**: on a season poster, `seerr_data.lookup(..., season=N)` uses only the requests that asked for that season, and `{seerr_status}` is that season's own status. A season nobody requested has no Seerr values (before, every season showed its show's requesters).
+- **Poster** Show when field (group Item): *Series poster*, *Season poster* or *Movie poster*, so one overlay can keep a layer on the series poster or on season posters only. The season number now reaches the overlay engine: `overlay_engine.overlay_metadata()` adds the render options' `season_number` to the overlay metadata (render, overlay-only render, Uniform Logo, and the Overlay Refresh check), and Overlay Refresh falls back to the tracked `season_index`.
+- Overlay editor preview: test values for Poster, This season requested and Requested seasons.
+
 ## v1.9.114 (2026-12-15)
 
 `simposter-v2` branch. Merges PR 114 (Seerr integration, by Xornop) into v2. The Seerr settings card is a fold under Ratings & Lists, next to Maintainerr.

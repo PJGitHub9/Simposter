@@ -238,6 +238,8 @@ def _fresh_options(state: Dict[str, Any]) -> Dict[str, Any]:
         log_prefix="[OVERLAY_REFRESH] ",
     )
     opts["metadata"] = dict(opts.get("metadata") or {}, media_server=state.get("server_id"))
+    if state.get("season_index") is not None and opts.get("season_number") in (None, ""):
+        opts["season_number"] = str(state["season_index"])
     return opts
 
 

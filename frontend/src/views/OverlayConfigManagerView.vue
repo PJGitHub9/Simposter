@@ -254,6 +254,9 @@ const previewMaintainerrCollection = ref('Leaving Soon')
 const previewRequestedBy = ref('Mom')
 const previewSeerrStatus = ref('available')
 const previewRequested4k = ref('no')
+const previewPosterLevel = ref('series')
+const previewRequestedSeasons = ref('S1–S3')
+const previewSeasonRequested = ref('yes')
 const previewDaysSinceRequest = ref('3')
 const previewApprovedBy = ref('Admin')
 // Test mode: lists (by URL) the pretend item is on.
@@ -1387,7 +1390,17 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
     if (previewApprovedBy.value.trim()) meta.approved_by = previewApprovedBy.value.trim()
     if (previewSeerrStatus.value) meta.seerr_status = previewSeerrStatus.value
     meta.requested_4k = previewRequested4k.value
+    const seasons = previewRequestedSeasons.value.trim()
+    if (seasons) {
+      meta.requested_seasons = seasons
+      meta.requested_season_count = seasons.split(',').reduce((n, part) => {
+        const m = part.trim().match(/^S(\d+)(?:\s*[–-]\s*S?(\d+))?$/i)
+        return n + (m ? (m[2] ? Math.max(1, Number(m[2]) - Number(m[1]) + 1) : 1) : part.trim() ? 1 : 0)
+      }, 0)
+    }
+    if (previewPosterLevel.value === 'season') meta.season_requested = previewSeasonRequested.value
   }
+  meta.poster_level = previewPosterLevel.value
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
@@ -2306,7 +2319,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
@@ -2344,6 +2357,8 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   requested_by: 'requested_by', requested_by_all: 'requested_by', requested_date: 'requested_by',
   request_count: 'requested_by', days_since_request: 'days_since_request', approved_by: 'approved_by',
   seerr_status: 'seerr_status', requested_4k: 'requested_4k',
+  requested_seasons: 'requested_seasons', requested_season_count: 'requested_seasons',
+  season_requested: 'poster_level', poster_level: 'poster_level',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -3845,6 +3860,22 @@ onMounted(() => {
                     <label v-if="showTest('requested_4k')" class="preview-value-field">
                       <span>Requested in 4K</span>
                       <select v-model="previewRequested4k"><option value="yes">Yes</option><option value="no">No</option></select>
+                    </label>
+                    <label v-if="showTest('poster_level')" class="preview-value-field">
+                      <span>Poster</span>
+                      <select v-model="previewPosterLevel">
+                        <option value="series">Series poster</option>
+                        <option value="season">Season poster</option>
+                        <option value="movie">Movie poster</option>
+                      </select>
+                    </label>
+                    <label v-if="showTest('poster_level') && previewPosterLevel === 'season'" class="preview-value-field">
+                      <span>This season requested</span>
+                      <select v-model="previewSeasonRequested"><option value="yes">Yes</option><option value="no">No</option></select>
+                    </label>
+                    <label v-if="showTest('requested_seasons')" class="preview-value-field">
+                      <span>Requested seasons</span>
+                      <input type="text" v-model="previewRequestedSeasons" placeholder="S1–S3, S5" />
                     </label>
                     <label v-if="showTest('days_since_request')" class="preview-value-field">
                       <span>Days since requested</span>

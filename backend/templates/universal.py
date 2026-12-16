@@ -1821,7 +1821,8 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
     later check can say what was restyled."""
     import hashlib
     import json
-    metadata = dict(options.get("metadata") or {})
+    from .. import overlay_engine as _oe
+    metadata = _oe.overlay_metadata(options)
     preset_id = options.get("preset_id")
     ids = options.get("overlay_config_ids") or []
     below = [c for c in (options.get("overlay_config_ids_below") or []) if c in ids]

@@ -254,6 +254,11 @@ export const dateInRange = (value: unknown, target: unknown): boolean | null => 
 export const buildContext = (meta: Record<string, unknown>): OverlayContext => {
   const ctx: OverlayContext = { ...meta }
   ctx.resolution = normalizeResolution(ctx.video_resolution)
+  // "Poster" rule (same as backend build_context): series, season or movie poster.
+  if (ctx.poster_level == null || ctx.poster_level === '') {
+    const isShow = ['tv', 'show', 'tv-show', 'season'].includes(String(ctx.media_type || '').toLowerCase())
+    ctx.poster_level = ctx.season_number != null && ctx.season_number !== '' ? 'season' : isShow ? 'series' : 'movie'
+  }
   // Today's date for seasonal rules; the preview can set its own to test a season.
   if (!parseDate(ctx.today)) ctx.today = localToday()
   // Maintainerr: the leaving values follow the removal date and "today", so

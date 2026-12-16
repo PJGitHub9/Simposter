@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.115',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Seerr: {requested_seasons} (e.g. \"S1–S3\") and Show when rules for the number of requested seasons and whether this season was requested.",
+          "Season posters now use that season's own Seerr requester and status.",
+          "A \"Poster\" Show when rule (series, season or movie poster), to keep a layer on the series poster or on season posters only.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.114',
     date: '2026-12-15',
     sections: [
