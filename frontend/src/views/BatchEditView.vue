@@ -771,7 +771,7 @@ const processBatch = async () => {
   }
 
   if (!sendToPlex.value && !saveLocally.value && selectedTargets.value.size === 0) {
-    showError('Please select at least one action (Send to Plex, save locally, or a linked server)')
+    showError('Choose a server or Save to disk.')
     return
   }
 
@@ -1185,7 +1185,7 @@ onMounted(async () => {
           </select>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />
-            Save locally
+            Save to disk
           </label>
         </div>
 

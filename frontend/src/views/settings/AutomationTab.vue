@@ -124,7 +124,7 @@ const webhookType = ref<'radarr' | 'sonarr' | 'tautulli'>('radarr')
 // only, per this app's own Testing Checklist precedent for the Retry Queue
 // picker) is excluded from webhookTemplates below rather than offered.
 const webhookTemplate = ref('uniformlogo')
-// '' (v1.9.89): each library's design preset (Settings, Libraries) draws the poster.
+// '' (v1.9.89): each library's design preset (Settings → Libraries) draws the poster.
 const webhookPreset = ref('')
 const webhookIncludeSeasons = ref(true)
 const webhookEventTypes = ref('added,watched')
@@ -325,7 +325,7 @@ const webhookInstructions = computed(() => {
                 {{ preset.name }} (only for libraries without one)
               </option>
             </select>
-            <span class="help-text">Each title is drawn with its library's design preset (Settings, Libraries), or a rule's preset for its label or tag. One webhook per Radarr or Sonarr is enough.</span>
+            <span class="help-text">Each title is drawn with its library's design preset (Settings → Libraries), or a rule's preset for its label or tag. One webhook per Radarr or Sonarr is enough.</span>
           </label>
 
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one

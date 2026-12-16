@@ -114,12 +114,7 @@ onMounted(loadPresets)
 
       <div class="modal-body">
         <div class="section-note">
-          Once a poster without title text becomes available for <strong>{{ title }}</strong> on
-          TMDb/Fanart, Simposter will automatically render and send it using the template/preset
-          you pick below — it does <em>not</em> have to be what's currently selected in the editor.
-          Pick the template you actually want used once a textless poster shows up (e.g. a
-          textless-and-logo template), not necessarily a fallback template you're using right now
-          just to get something live.
+          When a poster without title text shows up for <strong>{{ title }}</strong>, Simposter makes and sends it with the template and preset below.
         </div>
 
         <div class="controls-row">

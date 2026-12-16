@@ -399,10 +399,7 @@ onUnmounted(() => {
     </div>
 
     <div class="section-note">
-      Every poster Simposter sends with overlays is remembered here, with the art it was made from. A check rebuilds
-      each poster's overlay from the item's current data (resolution, codecs, file name, ratings, lists, and your
-      current overlays) and lists the ones that would now look different. Refreshing re-renders those from the
-      same art and sends them again. New data comes from library scans and MDBList.
+      Finds posters whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
     </div>
 
     <div v-if="loading && !group" class="state-msg">Loading...</div>

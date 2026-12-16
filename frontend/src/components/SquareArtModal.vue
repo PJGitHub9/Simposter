@@ -531,10 +531,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Renders this title's existing template/preset against a square (1:1) canvas, using
-            the poster/logo you pick above. Sends to Plex's dedicated square art slot (separate
-            from the regular poster and background/art — sending it won't overwrite either),
-            and/or saves a copy to disk for use with an external tool or client.
+            Makes a square version with this title's preset. Sending it fills Plex's square art slot; the poster and background stay as they are.
           </div>
         </template>
 

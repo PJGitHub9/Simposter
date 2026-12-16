@@ -138,7 +138,7 @@ watch(() => props.unsaved, u => { if (!u) load() })
         </select>
         <button type="button" class="secondary" :disabled="!canAdd" @click="add">{{ busy ? 'Working…' : 'Add webhook' }}</button>
       </div>
-      <p class="scan-hint">One webhook is enough. Each title gets its library's design preset (Settings, Libraries), or a rule's preset when its tag matches.</p>
+      <p class="scan-hint">One webhook is enough. Each title gets its library's design preset (Settings → Libraries), or a rule's preset when its tag matches.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" />

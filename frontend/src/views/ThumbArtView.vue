@@ -230,9 +230,7 @@ onMounted(() => refresh())
     </div>
 
     <div class="section-note">
-      Thumb Art is the 16:9 landscape image Jellyfin and Emby use for thumbnail views. Plex has no
-      equivalent, so only titles on a Jellyfin or Emby server are listed. Click a title to make one
-      from a backdrop with your template/preset and send it, or save a copy to disk.
+      Thumb art is the 16:9 image Jellyfin and Emby show in thumbnail views (Plex has none). Click a title to make one, then send it or save it to disk.
     </div>
 
     <div v-if="loading" class="state-msg">Loading...</div>

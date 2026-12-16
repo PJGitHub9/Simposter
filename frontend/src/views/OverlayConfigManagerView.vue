@@ -3537,7 +3537,7 @@ onMounted(() => {
                         <span>Countdown to</span>
                         <DateRangeInput :model-value="element.countdown_to || ''" :range="false" :allow-yearly="true" :yearly-default="true"
                           @update:model-value="(v: unknown) => { element.countdown_to = (typeof v === 'string' && v) ? v : null }" />
-                        <small class="text-var-hint">{countdown} shows the days left until this date (0 on the day). An every-year date starts again after it passes; a fixed date stops showing once it has passed. The number on a poster only changes when the poster is made again, so set a daily Overlay Refresh for the groups using it.</small>
+                        <small class="text-var-hint">{countdown} shows the days left until this date. Posters only update when they're made again, so set a daily Overlay Refresh for libraries that use it.</small>
                       </div>
                       </div></div>
                       <div class="look-sec"><div class="look-sec-title">Font</div><div class="look-sec-grid">

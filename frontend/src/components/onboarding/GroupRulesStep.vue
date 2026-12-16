@@ -125,7 +125,7 @@ defineExpose({ apply, changed, planGroupIds })
   <div class="ob-form">
     <p class="ob-hint-text" style="margin-top: 0;">
       Rules (optional) let another app keep some posters, matched by a Plex label or a Radarr or
-      Sonarr tag. You can change all of this later in Settings, Libraries.
+      Sonarr tag. You can change all of this later in Settings → Libraries.
     </p>
     <div v-for="g in groups" :key="g.id" class="ob-server-form">
       <div class="ob-server-heading" style="cursor: default;">

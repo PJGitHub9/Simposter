@@ -19,11 +19,11 @@ export const MODE_LABELS: Record<PosterMode, string> = {
 
 /** What each mode does, for tooltips on the mode pickers. */
 export const MODE_HELP: Record<PosterMode, string> = {
-  full: 'Simposter makes the poster with a template and preset.',
-  overlay_only: "Keeps the title's own poster (from another app or an import) and draws a preset's overlays on it. Which preset: the one picked in the editor or Batch Edit; when Simposter redraws on its own, the preset last drawn on the title, else the one it was last sent with, else the library's design preset.",
-  leave_alone: "Keeps the poster on the server as it is (another app's, or one you uploaded). Simposter never changes it automatically.",
-  mediux: "MediUX (best creator): each poster (and season poster, and episode title card) comes from the highest creator in your MediUX ranking that has it. If none of them has it, Simposter makes it with the library's design preset (when Make posters for new titles is ticked). When a higher-ranked creator posts it later, it replaces what was sent.",
-  mediux_overlay: "Like MediUX, with a preset's overlays drawn on the MediUX posters (the one picked in the editor, else the library's design preset).",
+  full: 'Simposter makes the poster with your preset.',
+  overlay_only: "Keeps the server's poster and adds your preset's overlays.",
+  leave_alone: "Keeps the server's poster. Simposter never changes it.",
+  mediux: 'Uses the poster from your highest-ranked MediUX creator. If none has one, Simposter makes it.',
+  mediux_overlay: 'Like MediUX (auto pick), with your preset\'s overlays on top.',
 }
 
 export const MEDIUX_MODES: PosterMode[] = ['mediux', 'mediux_overlay']

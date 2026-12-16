@@ -30,7 +30,7 @@ const done = reactive({ presets: 0, tags: false, libraries: false, silo: false }
 const arrAtStart = settings.arrInstances.value.length
 
 const HIGHLIGHTS = [
-  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings, Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
+  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings → Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
   { icon: '⭐', title: 'MediUX first', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
   { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card presets, sent to Plex, Jellyfin, Emby and Silo.' },
   { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter.' },
@@ -165,7 +165,7 @@ const MORE = [
   { title: 'Thumb Art page', text: 'Under each library: every title\'s thumb, with a Missing filter.' },
   { title: 'Activity tray', text: 'A pill at the bottom right while scans, batches and imports run.' },
   { title: 'Help page', text: 'In the sidebar: the poster setup guide, the page tour and What\'s new, any time.' },
-  { title: 'Full database backup', text: 'Settings, Advanced: download or restore everything in one file.' },
+  { title: 'Full database backup', text: 'Settings → Advanced: download or restore everything in one file.' },
 ]
 
 // ── Navigation ─────────────────────────────────────────────────────────────
@@ -195,7 +195,7 @@ const goBack = () => {
   if (prev) step.value = prev
 }
 
-/** Finished or skipped: never shown again on this install (Settings, Advanced
+/** Finished or skipped: never shown again on this install (Settings → Advanced
  *  can open it again). What's New for this version is covered by the tour. */
 const finish = async (finished: boolean) => {
   busy.value = true
@@ -242,8 +242,8 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             </div>
           </div>
           <div class="ob-actions">
-            <button class="ob-btn-ghost" :disabled="busy" @click="finish(false)">Skip tour</button>
-            <button class="ob-btn-ghost" @click="later">Not now</button>
+            <button class="ob-btn-ghost" :disabled="busy" @click="finish(false)">Don't show again</button>
+            <button class="ob-btn-ghost" @click="later">Remind me later</button>
             <button class="ob-btn-primary" @click="goNext">Start the tour</button>
           </div>
         </template>
@@ -369,7 +369,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             <li v-if="done.silo">Saved the Silo thumb art choice.</li>
             <li v-if="!done.presets && !done.tags && !done.libraries && !done.silo && arrInstances.length <= arrAtStart">Nothing was changed.</li>
           </ul>
-          <p class="ob-sub">You can open this tour again from Settings, Advanced, and the full list of changes from What's new on the Help page.</p>
+          <p class="ob-sub">You can open this tour again from Settings → Advanced, and the full list of changes from What's new on the Help page.</p>
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="busy" @click="finish(true)">Done</button>

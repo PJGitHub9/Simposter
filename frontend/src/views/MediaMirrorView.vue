@@ -596,9 +596,7 @@ onUnmounted(() => {
     </div>
 
     <div class="section-note">
-      Designate one linked server's library as "the truth" and copy its posters/logos/backdrops/square art
-      to one or more other linked servers in this group. Run manually below, or on a schedule. Only art that changed
-      since the last run is copied again.
+      Copies posters, logos, backdrops and square art from one server's library to the others in this group. Only art that changed since the last run is copied.
     </div>
 
     <div v-if="loading" class="state-msg">Loading...</div>
@@ -788,8 +786,7 @@ onUnmounted(() => {
             "Marvel Cinematic Universe Collection" automatically.
           </template>
           <template v-else>
-            Which items on the source server were matched to an item on each target server (by TMDb ID). An item
-            with no match on a target is skipped during a run. Use Send on a row to copy just that one item now.
+            Which items on the source server have a match on each target (by TMDb ID). Items with no match are skipped. Send on a row copies just that one now.
           </template>
         </div>
 

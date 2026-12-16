@@ -208,9 +208,7 @@ function linkedGroups(id: string): string {
           Tag the titles Simposter manages
         </label>
         <p class="scan-hint">
-          Adds {{ OUR_TAGS[type].join(', ') }} in {{ inst.name || label }} to the titles of the linked library groups
-          where Simposter manages that piece, and takes them off when it stops. Updated after each library scan.
-          Your other tags are never changed.
+          Tags titles in {{ inst.name || label }} with {{ OUR_TAGS[type].join(', ') }} when Simposter manages that piece, after each library scan. Your other tags stay as they are.
         </p>
         <div v-if="inst.tagTitles" class="server-card-row">
           <button class="secondary" :disabled="tagBusy[inst.id] || changed" :title="changed ? 'Save Changes first' : ''" @click="syncTags(inst)">

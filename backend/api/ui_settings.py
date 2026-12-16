@@ -440,7 +440,9 @@ def _read_settings(include_env: bool = True) -> UISettings:
         return UISettings(**merged)
     except Exception as e:
         logger.error(f"[UI_SETTINGS] Failed to read settings: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to read settings: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't read the settings. The log has the details.")
 
 
 @router.get("/ui-settings")
@@ -798,4 +800,6 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         return _mask_arr_secrets(_mask_media_server_secrets(_mask_secrets(merged_with_env)))
     except Exception as e:
         logger.error(f"[UI_SETTINGS] Failed to save settings: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to save settings: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't save the settings. The log has the details.")

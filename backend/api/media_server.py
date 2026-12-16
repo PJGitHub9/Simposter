@@ -47,7 +47,9 @@ def api_purge_media_server_cache(server_id: str):
         result = db.purge_server_cache(server_id)
     except Exception as e:
         logger.error("[MEDIA_SERVER] Failed to purge DB cache for %s: %s", server_id, e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to purge cache: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't clear the server's cache. The log has the details.")
 
     cache_dirs = [Path(d) for d in (POSTER_CACHE_DIR, LOGO_CACHE_DIR, ART_CACHE_DIR, SQUARE_ART_CACHE_DIR, THUMB_ART_CACHE_DIR)]
     render_dir = Path(settings.CONFIG_DIR) / "cache" / "poster_renders"

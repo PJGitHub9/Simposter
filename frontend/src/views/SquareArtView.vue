@@ -219,9 +219,7 @@ onMounted(() => {
 
     <template v-else>
       <div class="section-note">
-        Titles with square art already in Plex show it below (populated by library scans, same as
-        Logos/Backdrops). Click a title to generate/replace it from your existing template/preset —
-        send to Plex's dedicated square art slot, or save a copy to disk.
+        Square art for Plex. Click a title to make or replace it with its preset, then send it or save it to disk.
       </div>
 
       <div v-if="loading" class="state-msg">Loading...</div>

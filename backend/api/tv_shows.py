@@ -266,7 +266,9 @@ def api_tv_shows(force_refresh: bool = False, max_age: int = 900, library_id: st
         return poster_mode.annotate(shows, server_id, library_id, "tv")
     except Exception as e:
         logger.error(f"Failed to fetch TV shows: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to fetch TV shows: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't load the TV shows. The log has the details.")
 
 
 @router.get("/tv-shows/labels/all")
@@ -357,7 +359,10 @@ def api_tv_show_select_poster(
             r = plex_session.get(url, headers=plex_headers(), timeout=6)
             r.raise_for_status()
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to fetch TV show metadata: {e}")
+            if isinstance(e, HTTPException):
+                raise
+            logger.exception("Failed to fetch TV show metadata")
+            raise HTTPException(status_code=500, detail="Couldn't load the show's details. The log has the details.")
         tmdb_id = extract_tmdb_id_from_metadata(r.text)
         tvdb_id = extract_tvdb_id_from_metadata(r.text)
 
@@ -579,7 +584,9 @@ def api_tv_show_seasons(rating_key: str, force_refresh: bool = False):
         return {"seasons": seasons}
     except Exception as e:
         logger.error(f"Failed to fetch seasons for TV show {rating_key}: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to fetch seasons: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't load the seasons. The log has the details.")
 
 
 @router.get("/tmdb/tv/{tmdb_id}/images")

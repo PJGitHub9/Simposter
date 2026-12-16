@@ -864,8 +864,7 @@ function autoPreview() {
 
               <div v-if="templateId === 'titlecard'" class="thumb-new">
                 <p class="thumb-new-help">
-                  A title card is an episode's own 16:9 image. A title card preset draws one from the episode's still, with the show's
-                  logo and text such as the episode's name and number. Make a season's cards from the show's Title cards section.
+                  A title card is an episode's 16:9 image: its still, the show's logo and the episode's name. Make a season's cards from the show's Title cards section.
                 </p>
                 <div class="thumb-new-row">
                   <input v-model="newCardName" class="thumb-new-name" placeholder="New preset name" aria-label="New title card preset name" @keydown.enter="createCardPreset" />

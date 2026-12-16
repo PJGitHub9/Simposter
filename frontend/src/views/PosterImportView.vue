@@ -357,9 +357,7 @@ onUnmounted(stopPoll)
     </div>
 
     <div class="section-note">
-      Paste or load a Kometa-style file with <code>url_poster</code> links: a Kometa metadata file (titles keyed by
-      TMDb id) or TPDbCollectionMaker's output (keyed by title, with seasons and collections). Simposter downloads
-      each linked image once and keeps it as that title's poster in this library group.
+      Paste or load a Kometa metadata file or TPDbCollectionMaker output with <code>url_poster</code> links. Each image is downloaded once and kept as that title's poster.
     </div>
 
     <div class="tabs">
@@ -483,9 +481,7 @@ onUnmounted(stopPoll)
     <!-- Live files -->
     <div v-if="tab === 'live'" class="section">
       <p class="hint">
-        A file on the Simposter server (for example one of your Kometa metadata files), or a link to a file someone shares
-        (a GitHub file, or Kometa's <code>git: …</code> shorthand), read again on a schedule.
-        Titles that are new or whose link changed are imported; a title removed from the file keeps its poster.
+        A file on the Simposter server, or a link to a shared file (GitHub, or Kometa's <code>git: …</code>), read again on a schedule. New or changed titles are imported.
       </p>
       <div v-if="files.length" class="files">
         <div v-for="f in files" :key="f.id" class="file-card">

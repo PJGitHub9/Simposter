@@ -1700,16 +1700,16 @@ onMounted(() => {
           <p class="ob-sub">Set rendering defaults. These can be changed any time in Settings → Performance.</p>
           <div class="ob-form">
             <div class="ob-field-group">
-              <div class="ob-field-label">When a poster already exists</div>
-              <div class="ob-field-desc">What should Simposter do when an item already has a custom poster?</div>
+              <div class="ob-field-label">When Simposter already made this poster</div>
+              <div class="ob-field-desc">For automatic sends only.</div>
               <div class="ob-toggle-group">
                 <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'regenerate' }" @click="existingContentMode = 'regenerate'">
                   <span class="ob-toggle-icon">🔄</span>
-                  <div><div class="ob-toggle-name">Regenerate</div><div class="ob-toggle-desc">Always recreate from scratch</div></div>
+                  <div><div class="ob-toggle-name">Make it again</div></div>
                 </button>
                 <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'resend' }" @click="existingContentMode = 'resend'">
                   <span class="ob-toggle-icon">📤</span>
-                  <div><div class="ob-toggle-name">Resend</div><div class="ob-toggle-desc">Reuse the cached poster if one exists</div></div>
+                  <div><div class="ob-toggle-name">Send the saved copy (faster)</div></div>
                 </button>
               </div>
             </div>

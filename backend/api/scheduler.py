@@ -70,7 +70,9 @@ def api_schedule_library_scan(req: ScheduleRequest):
         }
     except Exception as e:
         logger.error(f"[SCHEDULER API] Failed to schedule library scan: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to schedule library scan: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't schedule the library scan. The log has the details.")
 
 
 @router.delete("/scheduler/library-scan")
@@ -98,7 +100,9 @@ def api_cancel_library_scan():
             return {"status": "not_scheduled", "message": "No library scan was scheduled"}
     except Exception as e:
         logger.error(f"[SCHEDULER API] Failed to cancel library scan: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to cancel library scan: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't cancel the library scan. The log has the details.")
 
 
 @router.get("/scheduler/library-scan")
@@ -139,7 +143,9 @@ def api_get_library_scan_schedule():
         }
     except Exception as e:
         logger.error(f"[SCHEDULER API] Failed to get library scan schedule: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to get schedule: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't read the schedule. The log has the details.")
 
 
 # Integration polling endpoints removed (Radarr/Sonarr/Tautulli integrations deprecated)

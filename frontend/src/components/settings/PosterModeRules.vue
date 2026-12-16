@@ -156,14 +156,13 @@ function inactiveNote(rule: PosterModeRule): string {
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
     <span class="rules-title">Poster plan rules</span>
-<details class="rules-help">
-      <summary>How rules work</summary>
-      A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that poster plan instead.
-      "Keep server poster" wins over the others and "Simposter design" loses to them; a plan set by hand in the editor or Batch Edit wins over every rule.
-      "Simposter design" with a preset draws those titles with it, in webhooks and scans.
-      The library design preset is the Preset in the Library default's Poster box (or its Design preset box when the poster isn't Simposter design).
-      A MediUX rule's "Until then" says what those titles get while none of your ranked creators has the piece ("the library's choice" is the library's own Until then when its poster is MediUX; otherwise the library design preset only while "Also auto-send when a library scan finds a new title" is on, else the server's poster).
-      "+ overlays" draws a preset's overlays on that poster: the one picked for the title, else the overlay preset from the poster setup guide, else this library's design preset, else the preset last used on it.
+<p class="rules-help">A label or tag picks a poster plan for that title. Plans set by hand win over rules.</p>
+    <details class="rules-help">
+      <summary>Learn more</summary>
+      The label is a Plex label, or a tag in the linked {{ arrLabel }}.
+      When rules disagree, "Keep server poster" wins and "Simposter design" loses.
+      A MediUX rule's "Until then" is what the title gets while none of your ranked creators has the poster.
+      "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.
     </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <select

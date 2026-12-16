@@ -616,9 +616,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Renders this title's template/preset on a 16:9 canvas with the backdrop and logo you
-            pick, then sends it to Jellyfin/Emby's Thumb image (separate from the poster and
-            backdrop, so neither is overwritten). Plex has no Thumb slot.
+            Makes a 16:9 image from the backdrop and logo you pick and sends it to Jellyfin or Emby's Thumb slot. The poster and backdrop stay as they are.
           </div>
         </template>
 

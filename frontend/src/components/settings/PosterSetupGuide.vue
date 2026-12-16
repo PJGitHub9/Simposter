@@ -290,7 +290,7 @@ async function save() {
 
       <div v-if="loading" class="psg-body">Loading…</div>
       <div v-else-if="!groups.length" class="psg-body">
-        <p>Add a library in Settings, Libraries first. Each library is set up on its own here.</p>
+        <p>Add a library in Settings → Libraries first. Each library is set up on its own here.</p>
       </div>
       <div v-else class="psg-body">
         <template v-if="step === 'intro'">
@@ -326,7 +326,7 @@ async function save() {
             </div>
             <p class="psg-note">Skip this if you don't want it; library scans still find new titles.</p>
           </template>
-          <p v-else class="psg-note">No Radarr or Sonarr is connected. Add them in Settings, Media Servers, then run this guide again. Library scans still find new titles.</p>
+          <p v-else class="psg-note">No Radarr or Sonarr is connected. Add them in Settings → Media Servers, then run this guide again. Library scans still find new titles.</p>
         </template>
 
         <template v-else-if="step === 'mediux'">

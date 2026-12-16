@@ -1279,8 +1279,7 @@ onMounted(async () => {
             {{ driftItems.length ? `${driftItems.length} item${driftItems.length !== 1 ? 's' : ''} changed outside Simposter` : 'Nothing changed outside Simposter' }}
           </span>
           <span class="retry-info-hint">
-            After Simposter sends a poster, logo or backdrop it remembers what it looked like. When a library scan sees the
-            server's copy changed (Kometa overlays, a manual edit, another tool), it compares the two. {{ driftTracked }} tracked.
+            Simposter notices when art it sent was changed on the server since, for example by Kometa or by hand. {{ driftTracked }} tracked.
           </span>
         </div>
         <button @click="fetchDrift" class="btn-refresh" :disabled="driftLoading">

@@ -95,8 +95,7 @@ async function restoreFile(e: Event) {
   <div class="section">
     <h3>Full database</h3>
     <p class="section-description">
-      The whole database file ({{ size(currentSize) }}): settings, presets, History, follows, poster plans and caches.
-      Image files (cached art, saved posters, overlay images, fonts) live in folders, not in the database, so a restore never deletes them.
+      The whole database ({{ size(currentSize) }}): settings, presets, History, follows and poster plans. Image files aren't in it, and a restore never deletes them.
     </p>
 
     <div class="preset-actions">
@@ -143,7 +142,7 @@ async function restoreFile(e: Event) {
 </template>
 
 <style scoped>
-/* Same look as the rest of Settings, Advanced (AdvancedTab.vue's scoped styles don't reach here). */
+/* Same look as the rest of Settings → Advanced (AdvancedTab.vue's scoped styles don't reach here). */
 h3 { margin-top: 0; margin-bottom: 16px; color: var(--text-secondary); font-size: var(--fs-title); }
 .section { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
 .section-description { color: var(--text-muted); font-size: var(--fs-body); margin-bottom: 20px; line-height: 1.5; }

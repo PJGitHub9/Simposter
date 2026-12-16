@@ -125,7 +125,7 @@
           </label>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />
-            Save locally
+            Save to disk
           </label>
           <label v-if="sendToPlex" class="checkbox-label sub-option">
             <input type="checkbox" v-model="autoRemoveLabels" />

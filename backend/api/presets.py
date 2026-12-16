@@ -793,7 +793,9 @@ def api_presets_export():
         return _full_export(db.get_all_presets())
     except Exception as e:
         logger.error(f"[PRESETS] Error exporting presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export presets: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export the presets. The log has the details.")
 
 
 def _compact_options(opts: dict) -> dict:
@@ -833,7 +835,9 @@ def api_presets_export_compact():
         return _compact_export(db.get_all_presets())
     except Exception as e:
         logger.error(f"[PRESETS] Error exporting compact presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export. The log has the details.")
 
 
 @router.post("/presets/export-selected")
@@ -845,7 +849,9 @@ def api_presets_export_selected(req: dict = Body(...)):
         return _compact_export(data) if req.get("compact") else _full_export(data)
     except Exception as e:
         logger.error(f"[PRESETS] Error exporting selected presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export. The log has the details.")
 
 
 def _generate_overlay_caches_async(payload: dict) -> None:
@@ -945,7 +951,9 @@ def api_presets_import(payload: dict = Body(...)):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error importing presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to import presets: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't import the presets. The log has the details.")
 
 
 @router.post("/presets/save")
@@ -998,7 +1006,9 @@ def api_save_preset(req: PresetSaveRequest):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error saving preset: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to save preset: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't save the preset. The log has the details.")
 
 
 class ThumbPresetCreateRequest(BaseModel):
@@ -1142,7 +1152,9 @@ def api_save_season_options(req: dict = Body(...)):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error saving season options: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to save season options: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't save the season options. The log has the details.")
 
 
 @router.post("/presets/delete")
@@ -1164,7 +1176,9 @@ def api_delete_preset(req: PresetDeleteRequest):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error deleting preset: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete preset: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't delete the preset. The log has the details.")
 
 
 # ---------------------------------------------------------------------------

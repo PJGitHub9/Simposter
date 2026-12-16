@@ -135,7 +135,9 @@ def api_export_database(
         }
     except Exception as e:
         logger.error(f"[DB EXPORT] Failed to export database: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export database: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export the database. The log has the details.")
 
 
 def _export_pinned_posters() -> list:
@@ -319,4 +321,6 @@ def api_import_database(data: Dict[str, Any]):
         raise
     except Exception as e:
         logger.error(f"[DB IMPORT] Failed to import database: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to import database: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't import the database. The log has the details.")

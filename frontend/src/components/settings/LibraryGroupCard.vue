@@ -117,7 +117,7 @@
             </div>
             <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
             <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
-              No media servers set up yet, or none reachable. Add one in Settings, Media Servers.
+              No media servers set up yet, or none reachable. Add one in Settings → Media Servers.
             </p>
           </div>
           <div v-if="hasMultipleMembers" class="lp-divider"></div>

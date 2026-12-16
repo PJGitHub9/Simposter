@@ -1012,7 +1012,9 @@ def api_clear_cache():
         return {"status": "ok", "removed_posters": removed_files}
     except Exception as e:
         logger.error(f"[CACHE] Failed to clear cache: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to clear cache: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't clear the cache. The log has the details.")
 
 
 @router.delete("/library/{library_id}")
@@ -1071,7 +1073,9 @@ def api_remove_library(library_id: str):
         }
     except Exception as e:
         logger.error("[LIBRARY] Failed to remove library %s: %s", library_id, e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to remove library cache: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't remove the library's cache. The log has the details.")
 
 
 @router.get("/scan-progress")
@@ -1254,7 +1258,9 @@ def api_collection_movies(rating_key: str):
         root = ET.fromstring(r.text)
     except Exception as e:
         logger.warning("[PLEX] Failed to fetch movies for collection %s: %s", rating_key, e)
-        raise HTTPException(status_code=502, detail=f"Failed to fetch collection movies: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=502, detail="Couldn't load the collection's movies. The log has the details.")
 
     movies = []
     # Movies are <Video>; a collection in a TV library holds shows (<Directory>).
@@ -1713,7 +1719,9 @@ def api_movie_labels_bulk(movie_keys: List[str] = Body(...)):
         return {"labels": results}
     except Exception as e:
         logger.error(f"[BULK LABELS] Failed to fetch bulk labels: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to fetch bulk labels: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't load the labels. The log has the details.")
 
 
 def _log_changed_in_plex(changed: Dict[str, List[str]]) -> None:
@@ -2418,7 +2426,9 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
     except Exception as e:
         logger.error(f"[SCAN] Failed to scan library: {e}")
         scan_progress.finish_scan("error", str(e))
-        raise HTTPException(status_code=500, detail=f"Failed to scan library: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't scan the library. The log has the details.")
 
 
 def _get_unique_asset_roots() -> List[Path]:
@@ -2515,7 +2525,9 @@ def api_local_assets():
         }
     except Exception as e:
         logger.error(f"[LOCAL_ASSETS] Failed to list assets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to list local assets: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't list the local assets. The log has the details.")
 
 
 @router.get("/local-assets/{path:path}")
@@ -2528,7 +2540,9 @@ def api_local_asset_file(path: str):
         raise
     except Exception as e:
         logger.error(f"[LOCAL_ASSETS] Failed to serve file {path}: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to serve file: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't open the file. The log has the details.")
 
 
 def _delete_local_asset_file(path: str) -> dict:
@@ -2573,7 +2587,9 @@ def api_delete_local_asset(path: str):
         raise
     except Exception as e:
         logger.error(f"[LOCAL_ASSETS] Failed to delete file {path}: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete file: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't delete the file. The log has the details.")
 
 
 class LocalAssetBulkDeleteRequest(BaseModel):

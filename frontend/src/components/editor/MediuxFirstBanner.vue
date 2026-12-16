@@ -36,7 +36,7 @@ const piece = computed(() => props.season || 'this poster')
 const text = computed(() => {
   const i = props.info
   if (props.own) {
-    return 'Showing your own render. Sending it replaces the poster, and MediUX then keeps it until you set the mode again.'
+    return 'Your own design. Sending it pauses MediUX for this title.'
   }
   if (!i) return props.busy ? 'Looking up your ranked MediUX creators...' : ''
   if (i.status === 'mediux') {
@@ -46,22 +46,22 @@ const text = computed(() => {
     if (props.withOverlays) {
       t += ov.value
         ? `, with the overlays of the ${ov.value.preset_name} preset (${ov.value.source_text || ov.value.source}).`
-        : '. No overlays are drawn: none of this title\'s presets has any. Use the editor\'s preset below, or set a design preset with overlays in Settings, Libraries.'
+        : '. No overlays: none of this title\'s presets has any.'
     } else {
       t += '.'
     }
-    if (i.kept_by_hand) t += ' You sent this one by hand, so it is left as it is until you set the mode again.'
+    if (i.kept_by_hand) t += ' You sent this one by hand, so MediUX leaves it alone.'
     if (i.pending) t += ' Click Apply MediUX now to send it.'
     return t
   }
   if (i.status === 'template') {
     if (!i.preset_name) {
-      return `None of your ranked creators has ${piece.value} yet, and this library has no design preset, so MediUX sends nothing for it. Below is your own render.`
+      return 'No MediUX poster yet, and no preset to fall back on.'
     }
-    return `${i.pending ? 'Not applied yet. ' : ''}None of your ranked creators has ${piece.value} yet, so MediUX makes it with the ${i.preset_name} preset until one does. Below is your own render with the editor's settings.`
+    return `${i.pending ? 'Not applied yet. ' : ''}No MediUX poster yet. Using ${i.preset_name} until one appears.`
   }
-  if (i.status === 'unavailable') return "MediUX can't be read right now, so MediUX is waiting. Below is your own render."
-  return `${i.reason || 'Could not look up MediUX.'} Below is your own render.`
+  if (i.status === 'unavailable') return "Can't reach MediUX right now."
+  return i.reason || "Can't reach MediUX right now."
 })
 const canSwitch = computed(() => props.own || props.info?.status === 'mediux')
 </script>
