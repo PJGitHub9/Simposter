@@ -1,0 +1,195 @@
+"""v1.9.30: MediUX first poster mode. Each piece from the best-ranked creator
+that has it, else the template; upgraded when a better-ranked creator posts."""
+import _harness
+from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only
+from backend import mediux_follow as mf, mediux_ranking as mr, mediux_first as mx, title_cards as tc
+
+GID = "group-tv-2"
+SENT = []      # (creator, sorted season indexes, with_overlays)
+RENDERED = []  # season indexes rendered with the template
+CARDS = []     # (creator, sorted (s, e))
+QUEUED = []
+SEASONS = {}
+EPISODES = []
+
+
+def entry(name):
+    return {"url": f"https://img.mediux.io/{name}.jpg", "image_id": name}
+
+
+def show_set(sid, creator, poster=True, seasons=(), cards=None):
+    return {"set_id": sid, "creator": creator, "poster": entry(f"{creator}-p") if poster else None,
+            "backdrop": None, "logo": None, "square_art": None, "thumb": None,
+            "season_posters": {n: entry(f"{creator}-s{n}") for n in seasons}, "title_cards": cards or {}}
+
+
+def fake_import(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator, with_overlays,
+                title, year, sent, errors, set_mode=True, overlay_preset=None):
+    SENT.append((creator, sorted(entries), with_overlays))
+    for idx in entries:
+        mf.follow(gid, media_type, item_key, "poster", idx, set_id, creator, entries[idx]["image_id"],
+                  with_overlays, title)
+    sent.append("poster")
+
+
+def fake_cards(server_id, library_id, tmdb_id, tvdb_id, set_id, only=None, set_entry=None, log_empty=True, **kw):
+    CARDS.append((set_entry["creator"], sorted(only)))
+    for sn, en in only:
+        mf.follow(GID, "tv", "tmdb:1399", tc.TITLE_CARD, tc.follow_index(sn, en), set_id, set_entry["creator"],
+                  "", False, "Ted Lasso")
+    return {"sent": len(only), "missing": 0, "total": len(only), "errors": []}
+
+
+def setup(sets, seasons=(1, 2, 3, 4, 5), ranking=("willtong93", "pejamas"), mode="mediux"):
+    for lst in (SENT, RENDERED, CARDS, QUEUED, EPISODES):
+        lst.clear()
+    SEASONS.clear()
+    SEASONS.update({n: f"s{n}" for n in seasons})
+    with db.get_db() as c:
+        c.execute("INSERT INTO tv_cache (rating_key, server_id, library_id, title, year, tmdb_id, tvdb_id) "
+                  "VALUES ('tv-p','plex-1','2','Ted Lasso',2020,1399,383203)")
+        c.commit()
+    poster_mode.group_id_for = lambda s, l, m: GID
+    mf._member_for_group = lambda g, m, t: ("plex-1", "2")
+    mf._copies = lambda s, l, m, t, v: (GID, [{"server_id": "plex-1", "rating_key": "tv-p", "library_id": "2",
+                                              "title": "Ted Lasso", "year": 2020}])
+    mf._import_posters = fake_import
+    mf.schedule_check = lambda: True
+    custom_posters._season_keys = lambda c: dict(SEASONS)
+    mr.ranking = lambda: list(ranking)
+    overlay_only._group_auto_generate = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
+    mx._render_template = lambda copy, mt, preset, idxs: RENDERED.extend(sorted(idxs))
+    mx.queue = lambda *a, **k: QUEUED.append(a)
+    tc._able_copies = lambda *a: (GID, [], [{"server_id": "plex-1", "rating_key": "tv-p", "type": "plex"}])
+    tc.episodes = lambda sid, key, refresh=False: list(EPISODES)
+    tc.import_cards = fake_cards
+    mediux_client._write_cache("show", 1399, sets)
+    mediux_client._get_sets = lambda kind, tmdb, force=False, strict=False: mediux_client._read_cache(kind, tmdb, any_age=True)
+    poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], mode)
+
+
+def refresh():
+    return mx.refresh(GID, "tv", 1399, 383203, ask_mediux=True)
+
+
+def test_fill_from_ranked_creators_then_template():
+    setup([show_set("w", "willtong93", seasons=(1, 2, 3)), show_set("p", "pejamas", seasons=(1, 2, 3, 4)),
+           show_set("o", "someone", seasons=(5,))])
+    assert QUEUED, "setting the mode starts it"
+    out = refresh()
+    assert sorted(SENT) == [("pejamas", [4], False), ("willtong93", [-1, 1, 2, 3], False)], SENT
+    assert RENDERED == [5], RENDERED          # unranked "someone" is never used
+    assert out["template"] == ["season 5"]
+    # Nothing new: nothing sent or rendered again
+    SENT.clear(); RENDERED.clear()
+    refresh()
+    assert not SENT and not RENDERED
+
+
+def test_upgrade_when_better_creator_posts():
+    sets = [show_set("w", "willtong93", seasons=(1,)), show_set("p", "pejamas", seasons=(1, 2))]
+    setup(sets, seasons=(1, 2, 3))
+    refresh()
+    assert sorted(SENT) == [("pejamas", [2], False), ("willtong93", [-1, 1], False)] and RENDERED == [3]
+    SENT.clear(); RENDERED.clear()
+    sets[0]["season_posters"].update({2: entry("w-s2"), 3: entry("w-s3")})   # willtong posts S2 and S3
+    mediux_client._write_cache("show", 1399, sets)
+    refresh()
+    assert SENT == [("willtong93", [2, 3], False)] and not RENDERED, (SENT, RENDERED)
+    assert mx._pieces(GID, "tv", "tmdb:1399")[3] == mx.MEDIUX
+    # Pejamas posting S3 later changes nothing: willtong is ranked higher
+    SENT.clear()
+    sets[1]["season_posters"][3] = entry("p-s3")
+    mediux_client._write_cache("show", 1399, sets)
+    refresh()
+    assert not SENT
+
+
+def test_outage_never_falls_back_to_template():
+    setup([show_set("w", "willtong93")])
+    real = mediux_client._read_cache
+    mediux_client._get_sets = lambda *a, **k: None
+    mediux_client._read_cache = lambda *a, **k: None
+    try:
+        out = refresh()
+    finally:
+        mediux_client._read_cache = real
+    assert out["skipped"] == "MediUX can't be read" and not SENT and not RENDERED
+
+
+def test_hand_change_is_kept():
+    sets = [show_set("w", "willtong93", seasons=(1,))]
+    setup(sets, seasons=(1, 2))
+    refresh()
+    assert RENDERED == [2]
+    mx.on_manual(GID, "tv", "tmdb:1399", 2)                     # user sent S2 by hand
+    mf.drop(GID, "tv", "tmdb:1399", "poster", 1)                 # and S1 (follow dropped: "Changed by hand")
+    SENT.clear(); RENDERED.clear()
+    sets[0]["season_posters"][2] = entry("w-s2")
+    mediux_client._write_cache("show", 1399, sets)
+    refresh()
+    assert not SENT and not RENDERED, (SENT, RENDERED)
+    # Setting the mode again takes the title back
+    poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], "full")
+    poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], "mediux")
+    refresh()
+    assert sorted(SENT) == [("willtong93", [-1, 1, 2], False)], SENT
+
+
+def test_leaving_the_mode_stops_following_what_it_sent():
+    setup([show_set("w", "willtong93", seasons=(1,))], seasons=(1,))
+    refresh()
+    assert mf.is_followed(GID, "tv", "tmdb:1399", "poster")
+    poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], "full")
+    assert not mf.is_followed(GID, "tv", "tmdb:1399", "poster")
+    assert mx._pieces(GID, "tv", "tmdb:1399") == {}
+    assert mx.refresh(GID, "tv", 1399, 383203)["skipped"] == "not MediUX first"
+
+
+def test_overlays_mode_and_gate():
+    setup([show_set("w", "willtong93")], seasons=(), mode="mediux_overlay")
+    real = overlay_only._overlay_lists
+    # The preset has no overlays (v1.9.33): nothing is sent, and the run says why
+    overlay_only._overlay_lists = lambda t, p, si, o: ([], [])
+    overlay_only._legacy_overlay = lambda t, p: None
+    out = refresh()
+    assert SENT == [] and any("no overlays to draw" in e for e in out["errors"]), out
+    overlay_only._overlay_lists = lambda t, p, si, o: (["ov1"], [])
+    try:
+        refresh()
+    finally:
+        overlay_only._overlay_lists = real
+    assert SENT == [("willtong93", [-1], True)]
+    nudged = []
+    mx.nudge = lambda *a, **k: nudged.append(a)
+    # Followed with overlays: automatic renders treat it as Overlay only
+    assert poster_mode.gate("plex-1", "tv-p", "2", True) == "overlay_only" and nudged
+    mf.mark_gone(GID, "tv", "tmdb:1399", "poster", -1)   # nothing followed any more
+    assert poster_mode.gate("plex-1", "tv-p", "2", True) == "leave_alone"
+
+
+def test_title_cards_by_rank_per_episode():
+    w = show_set("w", "willtong93", cards={1: {1: entry("w11")}})
+    p = show_set("p", "pejamas", cards={1: {1: entry("p11"), 2: entry("p12")}})
+    setup([w, p], seasons=())
+    EPISODES.extend([{"key": "e1", "season": 1, "episode": 1}, {"key": "e2", "season": 1, "episode": 2},
+                     {"key": "e3", "season": 1, "episode": 3}])
+    refresh()
+    assert sorted(CARDS) == [("pejamas", [(1, 2)]), ("willtong93", [(1, 1)])], CARDS
+    CARDS.clear()
+    w["title_cards"][1][2] = entry("w12")
+    mediux_client._write_cache("show", 1399, [w, p])
+    refresh()
+    assert CARDS == [("willtong93", [(1, 2)])], CARDS
+
+
+def test_rules_accept_the_new_modes():
+    assert poster_mode._RULE_RANK["mediux"] < poster_mode._RULE_RANK["leave_alone"]
+    assert "mediux_overlay" in poster_mode.MODES
+
+
+if __name__ == "__main__":
+    _harness.run([test_fill_from_ranked_creators_then_template, test_upgrade_when_better_creator_posts,
+                  test_outage_never_falls_back_to_template, test_hand_change_is_kept,
+                  test_leaving_the_mode_stops_following_what_it_sent, test_overlays_mode_and_gate,
+                  test_title_cards_by_rank_per_episode, test_rules_accept_the_new_modes])
