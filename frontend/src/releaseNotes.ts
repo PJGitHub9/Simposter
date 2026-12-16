@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.122',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'More effects with Settings → Advanced → UI animations on, so you can see what changed: a poster that was just replaced glows on its card, the poster plan badge pops when it changes, a resend\'s tick draws itself, and a new editor preview fades in.',
+          'The activity tray slides jobs in and out, lights up a job when it finishes and pulses once (red if it failed). Messages slide away when they go and show a bar for how long they\'ll stay.',
+          'Movies and TV Shows show placeholder posters while the library loads, and the "Try a title" table lights up the rows your ticks changed.',
+          'All of it stays off with the setting off and on computers set to reduce motion.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The "Try a title" table says what the Library default gives a piece no rule sets, for example "Library default (Server\'s + overlays)".',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.121',
     date: '2026-12-16',
     sections: [

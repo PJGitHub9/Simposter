@@ -348,7 +348,7 @@ function inactiveNote(rule: PosterModeRule): string {
       <table class="try-table">
         <thead><tr><th>Piece</th><th>Gets</th><th>Decided by</th></tr></thead>
         <tbody>
-          <tr v-for="row in tryRows" :key="row.piece" :class="{ lib: row.rule == null }">
+          <tr v-for="row in tryRows" :key="row.piece" v-flash:row="`${row.text}|${row.rule}`" :class="{ lib: row.rule == null }">
             <td>{{ row.label }}</td>
             <td>{{ row.rule == null && libraryDefaults?.[row.piece] ? `${row.text} (${libraryDefaults[row.piece]})` : row.text }}</td>
             <td>{{ deciderText(row.rule) }}<span v-if="row.tie" class="try-tie"> (rules disagreed; hands-off choice won)</span></td>

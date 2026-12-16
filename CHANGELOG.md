@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.9.122 (2026-12-16)
+
+`simposter-v2` branch (cloud agent).
+
+### Changed
+- **Try a title** shows what the Library default gives a piece no rule sets, e.g. "Library default (Server's + overlays)", using the library map's own Library default row (6ec8b26, pushed without its own version).
+
+### Added
+More effects under Settings → Advanced → UI animations. All are off with the setting off (the default) and for systems set to reduce motion, short (0.2 to 1 s), and mostly transform/opacity.
+- **A poster that was just replaced glows** once in the accent colour on its card (Movies and TV Shows), when the card's poster changes after a send, resend or refresh. Loading a poster for the first time doesn't count.
+- **The poster plan badge pops** on a card when it changes (for example when a title starts following a MediUX set).
+- **Resend tick draws itself** on a poster card when a resend goes through.
+- **Editor previews fade in** when a new render arrives (movie, TV, Kometa creator, thumb art, title card, square art), so you can see the preview really changed.
+- **Activity tray:** jobs slide into the list and out of it, the rest close up, a job's row lights up when it finishes, and the pill pulses once when a job finishes (red if it failed).
+- **Messages (toasts)** slide out when they go and the others close up; a thin bar along the bottom shows how long each will stay. `useNotification` now keeps each message's duration.
+- **Placeholder posters while a library loads** on Movies and TV Shows, with a soft shimmer (new `components/common/LoadingTiles.vue`).
+- **Try a title** (poster plan rules): a row lights up when ticking a label or tag changes what that piece gets or which rule decides it.
+- New `v-flash` directive (`frontend/src/directives/flash.ts`) for one-shot change highlights; it adds nothing with animations off. The Settings help text lists what the setting now covers.
+
 ## v1.9.121 (2026-12-16)
 
 `simposter-v2` branch (cloud agent).

@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { useActivity, type ActivityJob } from '@/stores/activity'
 import { getApiBase } from '@/services/apiBase'
+import { flash } from '@/directives/flash'
 
 const { jobs, dismiss } = useActivity()
 const open = ref(false)
@@ -50,6 +51,19 @@ function detail(j: ActivityJob): string {
 
 // Close the panel once everything has gone.
 watch(() => shown.value.length, n => { if (!n) open.value = false })
+
+// With UI animations on (v1.9.122), the pill pulses once when a job finishes:
+// the accent colour when it's done, red when it failed.
+const pillEl = ref<HTMLElement | null>(null)
+const finishedSeen = new Set<string>()
+let firstLook = true
+watch(() => shown.value.filter(j => j.state !== 'running').map(j => `${j.id}:${j.state}`), (now) => {
+  const fresh = now.filter(k => !finishedSeen.has(k))
+  for (const k of now) finishedSeen.add(k)
+  // Jobs that had already finished when the page opened aren't news.
+  if (firstLook) { firstLook = false; return }
+  if (fresh.length && pillEl.value) flash(pillEl.value, fresh.some(k => k.endsWith(':error')) ? 'sp-flash-bad' : 'sp-flash')
+}, { immediate: true })
 </script>
 
 <template>
@@ -60,8 +74,8 @@ watch(() => shown.value.length, n => { if (!n) open.value = false })
           <span>Activity</span>
           <button type="button" class="act-x" title="Hide" @click="open = false">✕</button>
         </div>
-        <ul class="act-list">
-          <li v-for="j in shown" :key="j.id" class="act-item" :class="'is-' + j.state">
+        <TransitionGroup tag="ul" name="act-item" class="act-list">
+          <li v-for="j in shown" :key="j.id" v-flash:row="j.state" class="act-item" :class="'is-' + j.state">
             <span class="act-icon" aria-hidden="true">
               <span v-if="j.state === 'running'" class="act-spin"></span>
               <svg v-else-if="j.state === 'done'" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -79,11 +93,11 @@ watch(() => shown.value.length, n => { if (!n) open.value = false })
             </button>
             <button v-if="j.state !== 'running'" type="button" class="act-x" title="Dismiss" @click="dismiss(j.id)">✕</button>
           </li>
-        </ul>
+        </TransitionGroup>
       </div>
     </transition>
 
-    <button type="button" class="act-pill glass" :class="{ busy: runningJobs.length, failed: !runningJobs.length && failed }"
+    <button ref="pillEl" type="button" class="act-pill glass" :class="{ busy: runningJobs.length, failed: !runningJobs.length && failed }"
       :aria-expanded="open" :title="open ? 'Hide activity' : 'Show activity'" @click="open = !open">
       <span class="act-ring" aria-hidden="true">
         <svg v-if="runningJobs.length" viewBox="0 0 24 24" width="22" height="22" :class="{ spinning: leadPct == null }">
@@ -199,6 +213,18 @@ watch(() => shown.value.length, n => { if (!n) open.value = false })
 .act-x:hover { color: var(--text-primary, #fff); background: rgba(255, 255, 255, 0.08); }
 
 .act-panel-enter-active, .act-panel-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+
+/* UI animations (v1.9.122): jobs slide into the list and fade out of it, and
+   the rest close up. Nothing without the setting or with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .act-list { position: relative; }
+  :root[data-motion='on'] .act-item-enter-active,
+  :root[data-motion='on'] .act-item-leave-active { transition: opacity 0.22s ease, transform 0.22s ease; }
+  :root[data-motion='on'] .act-item-leave-active { position: absolute; left: 0; right: 0; }
+  :root[data-motion='on'] .act-item-enter-from { opacity: 0; transform: translateY(8px); }
+  :root[data-motion='on'] .act-item-leave-to { opacity: 0; transform: translateX(24px); }
+  :root[data-motion='on'] .act-item-move { transition: transform 0.22s ease; }
+}
 .act-panel-enter-from, .act-panel-leave-to { opacity: 0; transform: translateY(8px); }
 
 @keyframes act-rot { to { transform: rotate(360deg); } }

@@ -2,10 +2,19 @@
 import { useNotification } from '../composables/useNotification'
 
 const { notifications, remove } = useNotification()
+
+// With UI animations on (v1.9.122), a toast that goes slides out and the
+// others close up. Pin its size and place first, so it can leave the flow
+// (the leave class makes it absolute) without jumping.
+function pinBeforeLeave(el: Element) {
+  const e = el as HTMLElement
+  e.style.width = `${e.offsetWidth}px`
+  e.style.top = `${e.offsetTop}px`
+}
 </script>
 
 <template>
-  <div class="notification-container">
+  <TransitionGroup tag="div" name="toast" class="notification-container" @before-leave="pinBeforeLeave">
     <div
       v-for="notification in notifications"
       :key="notification.id"
@@ -29,8 +38,10 @@ const { notifications, remove } = useNotification()
         </svg>
       </div>
       <p class="notification-message">{{ notification.message }}</p>
+      <span v-if="notification.duration > 0" class="toast-timer" aria-hidden="true"
+            :style="{ animationDuration: `${notification.duration}ms` }"></span>
     </div>
-  </div>
+  </TransitionGroup>
 </template>
 
 <style scoped>
@@ -109,6 +120,35 @@ const { notifications, remove } = useNotification()
   color: #eef2ff;
   font-weight: 500;
 }
+
+/* Time-left bar: only with UI animations on (v1.9.122). */
+.toast-timer { display: none; }
+/* The slide-in animation mustn't hold a toast on screen after it's dismissed. */
+.toast-leave-active { animation: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .notification { position: relative; overflow: hidden; }
+  :root[data-motion='on'] .toast-timer {
+    display: block;
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 2px;
+    background: currentColor;
+    color: var(--accent);
+    opacity: 0.55;
+    transform-origin: left center;
+    animation: toast-timer linear forwards;
+  }
+  :root[data-motion='on'] .notification.error .toast-timer { color: #ff6b6b; }
+  :root[data-motion='on'] .notification.info .toast-timer { color: #5b8dee; }
+
+  /* A toast that goes slides out; the others close up behind it. */
+  :root[data-motion='on'] .notification-container > .toast-leave-active { animation: none; }
+  :root[data-motion='on'] .toast-leave-active { position: absolute; right: 0; transition: opacity 0.2s ease, transform 0.2s ease; }
+  :root[data-motion='on'] .toast-leave-to { opacity: 0; transform: translateX(32px); }
+  :root[data-motion='on'] .toast-move { transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 </style>
 
 <style scoped>

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
+import LoadingTiles from '../components/common/LoadingTiles.vue'
 import MoreMenu from '../components/common/MoreMenu.vue'
 import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
@@ -658,7 +659,10 @@ onMounted(async () => {
       <p>{{ error }}</p>
       <button @click="fetchTvShows">Retry</button>
     </div>
-    <div v-else-if="loading" class="callout">Loading TV shows…</div>
+    <div v-else-if="loading">
+      <div class="callout">Loading TV shows…</div>
+      <LoadingTiles />
+    </div>
     <MovieGrid v-else heading="TV Shows" :items="paged" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
     <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
     <div class="toolbar pagination">

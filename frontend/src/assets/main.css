@@ -507,9 +507,35 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .nav-btn,
   :root[data-motion='on'] .submenu-btn { transition: background-color 0.18s ease, color 0.18s ease, padding-left 0.18s ease; }
   :root[data-motion='on'] .submenu-btn:hover:not(.active) { padding-left: 14px; }
+
+  /* Change highlights (v1.9.122, directives/flash.ts). Something that just
+     changed glows once in the accent colour (red for a failure); a badge
+     pops; a table row lights up; a new editor preview fades in. */
+  :root[data-motion='on'] .sp-flash { animation: sp-glow 0.9s ease-out; }
+  :root[data-motion='on'] .sp-flash-bad { animation: sp-glow-bad 0.9s ease-out; }
+  :root[data-motion='on'] .sp-flash-pop { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  :root[data-motion='on'] .sp-flash-row { animation: sp-row 1s ease-out; }
+  :root[data-motion='on'] .sp-swap { animation: sp-swap 0.3s ease-out; }
+  /* Resend on a poster card: the tick draws itself. */
+  :root[data-motion='on'] .sp-check { stroke-dasharray: 24; animation: sp-draw 0.32s ease-out 0.05s backwards; }
 }
 @keyframes sp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes sp-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sp-grow { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-glow {
+  0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 85%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; }
+}
+@keyframes sp-glow-bad {
+  0% { box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.85), 0 0 22px rgba(255, 107, 107, 0.5); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; }
+}
+@keyframes sp-badge-pop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes sp-row {
+  0% { background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+  100% { background-color: transparent; }
+}
+@keyframes sp-swap { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes sp-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 @keyframes sp-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }

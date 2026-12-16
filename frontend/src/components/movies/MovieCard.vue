@@ -143,7 +143,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 <template>
   <article class="card glass" @click="emit('select')">
-    <div class="thumb" :style="poster ? { backgroundImage: `url(${posterThumbUrl(poster)})` } : undefined">
+    <div v-flash="poster" class="thumb" :style="poster ? { backgroundImage: `url(${posterThumbUrl(poster)})` } : undefined">
       <button
         v-if="posterChanged"
         class="changed-badge"
@@ -157,7 +157,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
           <line x1="12" y1="17" x2="12" y2="17.5" />
         </svg>
       </span>
-      <span v-if="modeBadge" class="mode-badge" :class="'mode-' + modeBadge" :title="modeBadgeTitle">
+      <span v-if="modeBadge" v-flash:pop="modeBadge" class="mode-badge" :class="'mode-' + modeBadge" :title="modeBadgeTitle">
         <svg v-if="modeBadge === 'lock'" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <rect x="5" y="11" width="14" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
@@ -203,7 +203,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
       <!-- Done state -->
       <div v-if="resendState === 'done'" class="resend-feedback done" @click.stop>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="20 6 9 17 4 12" />
+          <polyline class="sp-check" points="20 6 9 17 4 12" />
         </svg>
       </div>
 

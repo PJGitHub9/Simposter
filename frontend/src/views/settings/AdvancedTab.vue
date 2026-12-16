@@ -289,7 +289,7 @@ const moveApiDown = (api: string) => {
             <input type="checkbox" v-model="localUiAnimations" />
             <span>UI animations</span>
           </label>
-          <p class="help-text">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Applies to every browser once you save. Stays off if your computer is set to reduce motion.</p>
+          <p class="help-text">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Things that change show it: a poster that was just replaced glows, a poster plan badge pops when it changes, a new editor preview fades in, and the Try a title table lights up the rows your ticks changed. Background jobs slide in and out of the activity tray, which pulses when one finishes (red if it failed). Messages slide away when they go and show how long they'll stay. Libraries show placeholder posters while they load. Applies to every browser once you save. Stays off if your computer is set to reduce motion.</p>
         </div>
       </div>
     </div>
