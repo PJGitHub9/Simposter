@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from .api import router as api_router
 from .config import FRONTEND_DIR
 from .middleware.rate_limit import RateLimitMiddleware
+from .middleware.origin_guard import OriginGuardMiddleware, allowed_origins_from_env
 from .scheduler import init_scheduler, shutdown_scheduler
 
 
@@ -52,15 +53,21 @@ app.add_middleware(
     window_seconds=60
 )
 
+# Cross-site guard: refuses POST/PUT/PATCH/DELETE that a browser marks as coming from
+# another website (see middleware/origin_guard.py). Without it, any page the user opens
+# could send form/multipart/text-plain requests here with no CORS preflight.
+app.add_middleware(OriginGuardMiddleware)
+
 # allow_credentials=False: this API does not use cookies/session auth, so there is no
-# credential for a malicious origin to ride along with. Wildcard origins + credentials
-# is a dangerous combination (browsers would let any site make authenticated requests on
-# a user's behalf); disabling credentials here removes that risk even though wildcard
-# origins remain, which is required for the Vite dev server (different port) to reach
-# the API directly (see frontend/src/services/apiBase.ts).
+# credential for another origin to ride along with.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    # Only localhost (the Vite dev server calls http://localhost:8003 directly) and
+    # origins listed in ALLOWED_ORIGINS may read API responses from another origin.
+    # The built UI is served from the same origin and needs no CORS at all. A
+    # wildcard here let any website read /api/database/download.
+    allow_origins=sorted(allowed_origins_from_env()),
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

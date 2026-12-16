@@ -972,10 +972,21 @@ def api_save_preset(req: PresetSaveRequest):
         merged = dict(req.options)
     options = _apply_global_template_defaults(merged)
 
+    owner = db.get_preset_template_for_id(preset_id)
+    if owner and owner != template_id:
+        raise HTTPException(
+            status_code=409,
+            detail=f"The name '{preset_id}' is already used by a preset in another template. Pick another name.",
+        )
+
     try:
         # Save to database (use explicit name if provided, fall back to preset_id)
         preset_name = req.name if req.name else preset_id
-        db.save_preset(template_id, preset_id, preset_name, options, season_options)
+        if not db.save_preset(template_id, preset_id, preset_name, options, season_options):
+            raise HTTPException(
+                status_code=409,
+                detail=f"The name '{preset_id}' is already used by a preset in another template. Pick another name.",
+            )
         logger.info(f"[PRESETS] Saved preset {preset_id} for template {template_id}")
         
         # Overlay effect caches for this preset (series + season settings).
@@ -983,6 +994,8 @@ def api_save_preset(req: PresetSaveRequest):
         refresh_preset(template_id, preset_id)
 
         return {"message": f"Preset '{preset_id}' saved."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[PRESETS] Error saving preset: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to save preset: {e}")
@@ -1041,7 +1054,9 @@ def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
     if not name:
         raise HTTPException(status_code=400, detail="Give the preset a name")
     opts = _thumb_options_from(req.from_template_id, req.from_preset_id, req.logo_scale, req.poster_shift_y)
-    existing = {p.get("id") for p in (db.get_all_presets().get("thumbart") or {}).get("presets", [])}
+    # Preset ids are unique across all templates (they're the table's key), so a
+    # new id must not match a preset of any other template either.
+    existing = db.get_all_preset_ids()
     base_id = _slugify_preset_name(name) or "thumb"
     preset_id, n = base_id, 2
     while preset_id in existing:
@@ -1228,7 +1243,9 @@ def api_titlecard_preset_new(req: TitleCardPresetCreateRequest):
         for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
             opts.pop(k, None)
         opts.update(canvas_mode="thumb", canvas_native=True)
-    existing = {p.get("id") for p in (db.get_all_presets().get("titlecard") or {}).get("presets", [])}
+    # Preset ids are unique across all templates (they're the table's key), so a
+    # new id must not match a preset of any other template either.
+    existing = db.get_all_preset_ids()
     base_id = _slugify_preset_name(name) or "title-card"
     preset_id, n = base_id, 2
     while preset_id in existing:

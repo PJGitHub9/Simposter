@@ -106,10 +106,17 @@ def api_database_files():
 
 @router.get("/database/download")
 def api_database_download(name: Optional[str] = None):
-    """Download the current database (a consistent copy) or a saved copy."""
+    """Download the current database (a consistent copy) or a saved copy.
+
+    The file holds the API keys and server tokens unmasked, because it's a full
+    backup that /database/restore-upload must be able to put back as it was.
+    What keeps other websites from reading it is the CORS policy in main.py
+    (no wildcard origin), so don't widen that.
+    """
+    no_store = {"Cache-Control": "no-store"}
     if name:
         p = _saved_path(name)
-        return FileResponse(str(p), media_type="application/octet-stream", filename=p.name)
+        return FileResponse(str(p), media_type="application/octet-stream", filename=p.name, headers=no_store)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     tmp = Path(tempfile.mkdtemp(prefix="simposter-dl-")) / f"simposter-{stamp}.db"
     src = sqlite3.connect(str(db.DB_PATH), timeout=30)
@@ -122,7 +129,7 @@ def api_database_download(name: Optional[str] = None):
     finally:
         src.close()
     from starlette.background import BackgroundTask
-    return FileResponse(str(tmp), media_type="application/octet-stream", filename=tmp.name,
+    return FileResponse(str(tmp), media_type="application/octet-stream", filename=tmp.name, headers=no_store,
                         background=BackgroundTask(shutil.rmtree, str(tmp.parent), True))
 
 

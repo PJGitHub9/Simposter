@@ -2340,8 +2340,23 @@ def get_preset(template_id: str, preset_id: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, Any], season_options: Optional[Dict[str, Any]] = None) -> None:
-    """Save or update a preset.
+def get_preset_template_for_id(preset_id: str) -> Optional[str]:
+    """The template that owns a preset id, or None. Preset ids are the table's
+    primary key, so one id can belong to only one template."""
+    with get_db() as conn:
+        row = conn.execute("SELECT template_id FROM presets WHERE id = ?", (preset_id,)).fetchone()
+    return row[0] if row else None
+
+
+def get_all_preset_ids() -> set:
+    """Every preset id in use, across all templates."""
+    with get_db() as conn:
+        return {r[0] for r in conn.execute("SELECT id FROM presets").fetchall()}
+
+
+def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, Any], season_options: Optional[Dict[str, Any]] = None) -> bool:
+    """Save or update a preset. Returns False, and changes nothing, when the id
+    already belongs to a preset of another template.
 
     When season_options is None (not explicitly provided), the existing
     season_options_json is preserved so that saving a series preset from the
@@ -2363,6 +2378,7 @@ def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, 
                     options_json = excluded.options_json,
                     season_options_json = excluded.season_options_json,
                     updated_at = CURRENT_TIMESTAMP
+                WHERE presets.template_id = excluded.template_id
             """, (preset_id, template_id, name, options_json, season_json))
         else:
             # season_options not provided — preserve whatever is already stored.
@@ -2373,9 +2389,16 @@ def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, 
                     name = excluded.name,
                     options_json = excluded.options_json,
                     updated_at = CURRENT_TIMESTAMP
+                WHERE presets.template_id = excluded.template_id
             """, (preset_id, template_id, name, options_json))
+        saved = cursor.rowcount > 0
 
+    if not saved:
+        logger.warning(f"[DB] Did not save preset {preset_id} for template {template_id}: "
+                       f"that id belongs to a preset of another template")
+        return False
     logger.debug(f"[DB] Saved preset {preset_id} for template {template_id}")
+    return True
 
 
 def delete_preset(template_id: str, preset_id: str) -> bool:

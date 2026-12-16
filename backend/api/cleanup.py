@@ -11,6 +11,7 @@ nothing is ever permanently deleted except via the explicit, separately-confirme
 "Empty Trash" action. See CLAUDE.md's Cleanup Tool quirk if this file is touched
 again.
 """
+import re
 import shutil
 import time
 import uuid
@@ -490,8 +491,17 @@ def api_cleanup_clean(req: CleanRequest):
     return {"batch_id": batch_id, "moved_files": moved_files, "deleted_rows": deleted_rows}
 
 
+def _batch_dir(batch_id: str) -> Path:
+    """Trash folder for one batch. Batch ids are made by this module
+    ("<unix time>-<8 hex>"); anything with a path separator or dots is refused
+    so a request can't point the restore or delete at another folder."""
+    if not isinstance(batch_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", batch_id):
+        raise HTTPException(400, "Invalid trash batch id")
+    return TRASH_DIR / batch_id
+
+
 def _read_manifest(batch_id: str) -> Dict:
-    manifest_path = TRASH_DIR / batch_id / "manifest.json"
+    manifest_path = _batch_dir(batch_id) / "manifest.json"
     if not manifest_path.exists():
         raise HTTPException(404, f"Trash batch {batch_id} not found")
     import json
@@ -526,7 +536,7 @@ def api_cleanup_list_trash():
 @router.post("/cleanup/trash/restore")
 def api_cleanup_restore(req: TrashActionRequest):
     manifest = _read_manifest(req.batch_id)
-    batch_dir = TRASH_DIR / req.batch_id
+    batch_dir = _batch_dir(req.batch_id)
 
     restored_files = 0
     restored_rows = 0
@@ -596,7 +606,7 @@ def api_cleanup_restore(req: TrashActionRequest):
 
 @router.post("/cleanup/trash/empty")
 def api_cleanup_empty_batch(req: TrashActionRequest):
-    batch_dir = TRASH_DIR / req.batch_id
+    batch_dir = _batch_dir(req.batch_id)
     if not batch_dir.exists():
         raise HTTPException(404, f"Trash batch {req.batch_id} not found")
     freed = sum(f.stat().st_size for f in batch_dir.rglob("*") if f.is_file())

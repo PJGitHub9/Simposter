@@ -46,8 +46,38 @@ def _get_backup_root() -> Path:
     return Path(settings.CONFIG_DIR) / "backups"
 
 
+def _check_library_id(library_id) -> str:
+    """Refuse a library id that could point outside the backups folder.
+
+    The id is used as a folder name (old layout) and in the rename migration
+    below, so "..", "/" or "\\" would let a request read, move or delete any
+    folder the server can reach.
+    """
+    lid = str(library_id)
+    if not lid or lid in (".", "..") or "/" in lid or "\\" in lid or "\x00" in lid:
+        raise HTTPException(400, "Invalid library id")
+    return lid
+
+
+def _inside(path: Path, root: Path) -> bool:
+    """True when `path` resolves to `root` or somewhere below it."""
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
 def _get_backup_dir(library_id: str, asset_type: str = "poster") -> Path:
     """Get backup directory for a library, checking both new (library name) and old (library ID) locations."""
+    library_id = _check_library_id(library_id)
+    backup_dir = _get_backup_dir_unchecked(library_id, asset_type)
+    if not _inside(backup_dir, _get_backup_root()) or backup_dir.resolve() == _get_backup_root().resolve():
+        raise HTTPException(400, "Invalid library id")
+    return backup_dir
+
+
+def _get_backup_dir_unchecked(library_id: str, asset_type: str = "poster") -> Path:
     backup_root = _get_backup_root()
 
     # Try new location (library name)
@@ -248,6 +278,7 @@ def api_backup_file(library_id: str, filename: str, media_type: str = "movie", a
 @router.post("/backup/start")
 def api_backup_start(req: BackupStartRequest):
     """Start backing up the selected asset type(s) for a library."""
+    _check_library_id(req.library_id)
     with backup_status_lock:
         if backup_status["state"] == "running":
             raise HTTPException(409, "A backup/restore operation is already running")
@@ -430,6 +461,8 @@ def api_restore_execute(req: RestoreExecuteRequest):
     valid_items = []
     for item in req.items:
         file_path = backup_dir / item.filename
+        if not _inside(file_path, backup_dir):
+            continue
         if file_path.exists() and file_path.is_file():
             valid_items.append({
                 "file_path": file_path,
