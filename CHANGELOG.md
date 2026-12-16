@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.116 (2026-12-16)
+
+`simposter-v2` branch. Merges PR 115 (by Xornop).
+
+### Fixed
+- **Preset preview on Jellyfin/Emby without TMDb** (Template Manager's ▶, and any other `/api/preview` call whose TMDb/TVDB poster lookup finds nothing or fails): it failed with "Invalid background image." The fallback in `backend/api/preview.py` (four copies: movie/TV, lookup empty/failed) always built a Plex `/library/metadata/{key}/thumb` URL, also for a Jellyfin/Emby item, and with no Plex server configured that URL had no host. The four copies are now one helper, `_media_server_poster_fallback()`: a Plex item still gets the Plex `/thumb` URL; any other item gets its poster through the poster cache (`fetch_and_cache_poster()` / `fetch_and_cache_tv_poster()`, which already fetch from the item's own server), and the renderer reads that cached file from disk for the relative `/api/movie/<key>/poster` or `/api/tv-show/<key>/poster` path (`rendering._read_own_cached_poster()`, never an HTTP fetch). The cache holds a display copy (1000 px tall), which is enough for a preview.
+- When no poster could be found at all, the preview showed "Preview failed." (HTTP 500): the endpoint's generic `except Exception` caught its own `HTTPException`. It now shows "Could not find a poster image ..." as intended.
+
 ## v1.9.115 (2026-12-16)
 
 `simposter-v2` branch, on top of the PR 114 Seerr merge.

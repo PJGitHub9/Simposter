@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.116',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Fixed', items: ['Preset previews work on Jellyfin and Emby without a TMDb key: they use the poster the title has on your server.'] },
+    ],
+  },
+  {
     version: 'v1.9.115',
     date: '2026-12-16',
     sections: [
