@@ -71,7 +71,7 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
         raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
     if not str(req.simposter_url or "").strip().lower().startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="The Simposter address must start with http:// or https://")
-    secret = str(((db.get_ui_settings() or {}).get("automation") or {}).get("webhookSecret") or "")
+    secret = _current_secret()
     url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id, secret)
     result = arr_client.create_webhook(instance, url)
     # The page never sees the webhook secret (it's masked in Settings).
@@ -96,8 +96,14 @@ def _saved_instance(instance_id: str) -> dict:
 
 
 def _current_secret() -> str:
+    """The secret the webhook endpoints check: the one saved in Settings, or
+    the WEBHOOK_SECRET env var when none is saved (ui_settings does the same).
+    Reading only the saved one left the env var's secret out of the address,
+    so Radarr/Sonarr's test call was refused and the webhook wasn't added."""
+    import os
     from .. import database as db
-    return str(((db.get_ui_settings() or {}).get("automation") or {}).get("webhookSecret") or "")
+    saved = str(((db.get_ui_settings() or {}).get("automation") or {}).get("webhookSecret") or "")
+    return saved or os.getenv("WEBHOOK_SECRET") or ""
 
 
 @router.get("/arr-webhooks/secret-status")
@@ -147,7 +153,7 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
         raise HTTPException(status_code=400, detail="The Simposter address must start with http:// or https://")
     ui = db.get_ui_settings() or {}
     want = "movie" if instance.get("type") == "radarr" else "tv"
-    secret = str((ui.get("automation") or {}).get("webhookSecret") or "")
+    secret = _current_secret()
     if not req.group_id:
         url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id, secret)
         return arr_client.add_library_webhook(instance, url, "Simposter", "")

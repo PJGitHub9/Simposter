@@ -40,7 +40,9 @@ function presetName(h: Hook): string {
   return presets.value.find(p => p.id === h.preset_id)?.name || h.preset_id
 }
 
-async function load() {
+// keepMessage: after an add or remove, keep its result on screen. Reloading the
+// list used to clear it at once, so an error flashed by too fast to read.
+async function load(keepMessage = false) {
   if (props.unsaved) return
   loading.value = true
   try {
@@ -48,7 +50,8 @@ async function load() {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `Failed (${res.status})`)
     hooks.value = data.webhooks || []
-    message.value = data.error ? { ok: false, text: data.error } : null
+    if (data.error) message.value = { ok: false, text: data.error }
+    else if (!keepMessage) message.value = null
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not read the webhooks' }
   } finally {
@@ -80,7 +83,7 @@ async function add() {
     if (data.status === 'created') message.value = { ok: true, text: `Added "${data.name}" to ${app.value}` }
     else if (data.status === 'exists') message.value = { ok: true, text: `${app.value} already has this webhook ("${data.name}"), left as is` }
     else message.value = { ok: false, text: data.error || 'Could not add the webhook' }
-    await load()
+    await load(true)
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not add the webhook' }
   } finally {
@@ -97,7 +100,7 @@ async function remove(h: Hook) {
     const data = await res.json().catch(() => ({}))
     if (!res.ok || data.status !== 'removed') throw new Error(data.error || data.detail || `Failed (${res.status})`)
     message.value = { ok: true, text: `Removed "${h.name}"` }
-    await load()
+    await load(true)
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not remove the webhook' }
   } finally {
@@ -145,11 +148,16 @@ watch(() => props.unsaved, u => { if (!u) load() })
       </label>
       <p v-if="!groups.length" class="scan-hint">Add a {{ type === 'radarr' ? 'movie' : 'TV' }} library in Settings → Libraries first.</p>
     </template>
-    <p v-if="message" class="test-result-inline" :class="{ ok: message.ok }">{{ message.text }}</p>
+    <p v-if="message" class="test-result-inline arr-hook-msg" :class="{ ok: message.ok }">
+      <span>{{ message.text }}</span>
+      <button type="button" class="remove-btn-text" aria-label="Close message" @click="message = null">Close</button>
+    </p>
   </div>
 </template>
 
 <style scoped>
+.arr-hook-msg { display: flex; align-items: flex-start; gap: 10px; }
+.arr-hook-msg > span { flex: 1 1 auto; }
 .arr-hooks { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; gap: 8px; }
 .arr-hooks-head { display: flex; flex-direction: column; gap: 2px; }
 .arr-hooks-head strong { font-size: var(--fs-small); color: var(--text-primary); }

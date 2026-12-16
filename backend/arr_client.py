@@ -205,15 +205,26 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str, name: str = "Simp
         status, data = _send("POST", url, key, "/api/v3/notification", entry)
     except ArrError as e:
         out["error"] = str(e)
+        logger.warning("[ARR] Couldn't add the Simposter webhook to %s: %s", instance.get("name") or app, out["error"])
         return out
     if status >= 400:
         msg = ""
         if isinstance(data, list) and data and isinstance(data[0], dict):
-            msg = str(data[0].get("errorMessage") or "")
+            msg = "; ".join(str(d.get("errorMessage") or "") for d in data if isinstance(d, dict) and d.get("errorMessage"))
         elif isinstance(data, dict):
             msg = str(data.get("message") or "")
         p = urlparse(webhook_url)
         out["error"] = redact_secrets(f"{app} couldn't reach Simposter at {p.scheme}://{p.netloc}: {msg or f'answer {status}'}")
+        low = msg.lower()
+        if "401" in low or "unauthorized" in low:
+            out["error"] += (". Simposter refused the test call: the webhook secret doesn't match "
+                             "Settings → Automation → Webhook secret")
+        elif any(w in low for w in ("refused", "timed out", "timeout", "no such host", "name or service",
+                                    "resolve", "unreachable", "no route")):
+            out["error"] += (f". Use an address {app} itself can reach, such as this computer's "
+                             "LAN address, not localhost or a sign-in page")
+        logger.warning("[ARR] Couldn't add the Simposter webhook to %s (HTTP %s): %s",
+                       instance.get("name") or app, status, out["error"])
         return out
     logger.info("[ARR] Created the Simposter webhook in %s (%s)", instance.get("name") or app, url)
     return {"status": "created", "name": name or "Simposter", "error": ""}
@@ -335,6 +346,8 @@ def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, g
     type_ = str(instance.get("type") or "")
     listed = list_webhooks(instance)
     if listed["error"]:
+        logger.warning("[ARR] Couldn't read the webhooks of %s before adding one: %s",
+                       instance.get("name") or type_, listed["error"])
         return {"status": "error", "name": "", "error": listed["error"]}
     if group_id:
         same = next((w for w in listed["webhooks"] if w["group_id"] == str(group_id)), None)

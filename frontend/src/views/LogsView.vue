@@ -673,8 +673,11 @@ const clearLogs = async () => {
 }
 
 .log-tabs {
-  margin-bottom: 20px;
+  /* It sits in the header's centered row; a bottom margin lifted it above
+     the search box and filters, so "Today" looked off-center. */
+  margin-bottom: 0;
   display: inline-flex;
+  align-items: center;
   gap: 2px;
   padding: 3px;
   border-radius: 8px;
