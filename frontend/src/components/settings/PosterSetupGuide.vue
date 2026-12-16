@@ -198,6 +198,10 @@ async function save() {
   saving.value = true
   error.value = ''
   try {
+    // Reload first so the save below doesn't send back store values that other
+    // pages have changed since this one loaded; the guide's answers go on top.
+    await settings.load()
+    if (settings.error.value) throw new Error(String(settings.error.value))
     // Per library: auto-generate (Plex libraries keep it on the Plex mapping), plan, MediUX overlays.
     const on = (o: any, a: GroupAnswers) => {
       const { template_id, preset_id } = split(a.preset)

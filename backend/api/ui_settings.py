@@ -603,6 +603,23 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
                     mirror["enabled"] = False
             g["mirror"] = mirror
 
+        # The preferred server (the library pages' "Show from" picker) and the
+        # manual collection matches are saved by their own endpoints too
+        # (/library-group/preferred-server, /collection-matching). A store loaded
+        # before that change would put the old value back, so keep the stored
+        # copy; only removing a media server clears its entries here.
+        stored_groups = {g.get("id"): g for g in (current.get("libraryGroups") or []) if isinstance(g, dict)}
+        for g in merged.get("libraryGroups") or []:
+            if not isinstance(g, dict) or g.get("id") not in stored_groups:
+                continue
+            stored = stored_groups[g.get("id")]
+            pref = stored.get("preferredServerId")
+            g["preferredServerId"] = None if pref in removed_ids else pref
+            overrides = stored.get("collectionMatchOverrides") or {}
+            if isinstance(overrides, dict):
+                g["collectionMatchOverrides"] = {k: v for k, v in overrides.items()
+                                                 if str(k).split(":", 1)[0] not in removed_ids}
+
         # Poster mode rules: a group whose payload doesn't carry posterModeRules
         # (an older client, or a store loaded before the field existed) keeps
         # the stored list; an explicit list, including [], replaces it.

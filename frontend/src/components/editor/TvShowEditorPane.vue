@@ -2390,7 +2390,9 @@ const doSave = async () => {
       seasonIndex
     )
 
-    if (res && typeof res.saved_path === 'string') {
+    if (!res) {
+      notifyError(`${season.title}: ${render.error.value || 'Save failed'}`)
+    } else if (typeof res.saved_path === 'string') {
       success(`Saved ${season.title} to ${res.saved_path}`)
     } else {
       success(`Saved ${season.title} to disk`)
@@ -2471,8 +2473,9 @@ async function sendPosterToServer(serverId: string, ratingKey: string, item: Sen
         server_id: 'plex-1',
         library_id: ratingKey === props.movie.key ? props.movie.library_id : undefined,
       }
-      await render.send(targetMovie, item.bg, item.logo, item.options, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, item.seasonIndex, false)
-      return true
+      // render.send() returns null (it doesn't throw) when the upload fails.
+      const r = await render.send(targetMovie, item.bg, item.logo, item.options, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, item.seasonIndex, false)
+      return !!r
     } catch {
       return false
     }
@@ -3095,7 +3098,8 @@ const doSend = async () => {
         // Create a temporary movie object for this season. title is always the real show
         // name -- see the identical fix/comment in doSave()'s equivalent line.
         const seasonMovie = { ...props.movie, key: seasonKey, title: props.movie.title }
-        await render.send(seasonMovie, item.bg, item.logo, item.options, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, sendLogo.value, item.seasonIndex, false)
+        const sent = await render.send(seasonMovie, item.bg, item.logo, item.options, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, sendLogo.value, item.seasonIndex, false)
+        if (!sent) throw new Error(render.error.value || 'Send failed')
 
         succeeded.push(season.title)
         plexNotifyImage = plexNotifyImage || item.image

@@ -1597,7 +1597,9 @@ const doPreview = async () => {
 const doSave = async () => {
   if (isApiMode.value || !bgUrl.value) return
   const res = await render.save(props.movie, bgUrl.value, logoUrl.value, optionsPayload.value, selectedTemplate.value, selectedPreset.value)
-  if (res && typeof res.saved_path === 'string') {
+  if (!res) {
+    notifyError(render.error.value || 'Save failed')
+  } else if (typeof res.saved_path === 'string') {
     success(`Saved to ${res.saved_path}`)
   } else {
     success('Saved to disk')
@@ -1632,8 +1634,9 @@ async function sendPosterToServer(serverId: string, ratingKey: string): Promise<
         server_id: 'plex-1',
         library_id: ratingKey === props.movie.key ? props.movie.library_id : undefined,
       }
-      await render.send(targetMovie, bgUrl.value, logoUrl.value, optionsPayload.value, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, null, false)
-      return true
+      // render.send() returns null (it doesn't throw) when the upload fails.
+      const r = await render.send(targetMovie, bgUrl.value, logoUrl.value, optionsPayload.value, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, null, false)
+      return !!r
     } catch {
       return false
     }

@@ -23,6 +23,13 @@ const props = defineProps<{
   uiAnimations?: boolean
 }>()
 
+// The wizard and the tour save settings themselves and this page then reloads
+// them, so unsaved edits on this page would be lost without a word.
+const confirmLeaveUnsaved = () =>
+  !props.unsavedChanges || window.confirm('You have unsaved changes on this page. They will be lost. Continue?')
+const openWizard = () => { if (confirmLeaveUnsaved()) launchOnboarding() }
+const openV2Tour = () => { if (confirmLeaveUnsaved()) launchV2Tour() }
+
 const emit = defineEmits<{
   'update:showDbImportModal': [value: boolean]
   'update:dbImportText': [value: string]
@@ -293,14 +300,14 @@ const moveApiDown = (api: string) => {
           <strong>Setup wizard</strong>
           <p>Step through servers, libraries, keys and starter presets again. Nothing is cleared.</p>
         </div>
-        <button @click="launchOnboarding" class="secondary">Run setup wizard</button>
+        <button @click="openWizard" class="secondary">Run setup wizard</button>
       </div>
       <div class="preset-action-item">
         <div class="preset-info">
           <strong>Simposter 2 tour</strong>
           <p>What's new in v2: starter presets, Radarr and Sonarr webhooks and tags, and each library's artwork plan.</p>
         </div>
-        <button @click="launchV2Tour" class="secondary">Run the v2 tour</button>
+        <button @click="openV2Tour" class="secondary">Run the v2 tour</button>
       </div>
     </div>
 

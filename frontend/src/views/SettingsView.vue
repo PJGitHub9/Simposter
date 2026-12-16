@@ -925,7 +925,14 @@ const saveSettings = async () => {
     pendingServerCachePurge.value = new Set()
   }
 
-  saved.value = settings.error.value ? `Error: ${settings.error.value}` : 'Saved!'
+  if (settings.error.value) {
+    // Leave the page dirty (the leave guard stays on) and the message up long
+    // enough to read; the changes are not saved.
+    saved.value = `Not saved: ${settings.error.value}`
+    setTimeout(() => (saved.value = ''), 8000)
+    return
+  }
+  saved.value = 'Saved!'
   setTimeout(() => (saved.value = ''), 1500)
   savedLibraryIds.value = new Set(localLibraries.value.filter(l => l.id).map(l => String(l.id)))
   savedTvShowLibraryIds.value = new Set(localTvShowLibraries.value.filter(l => l.id).map(l => String(l.id)))
@@ -1697,7 +1704,7 @@ onMounted(() => {
         </div>
         <div class="header-status">
           <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
-          <span v-if="saved" :class="['save-status', saved.startsWith('Error') ? 'error' : 'success']">
+          <span v-if="saved" :class="['save-status', saved.startsWith('Error') || saved.startsWith('Not saved') ? 'error' : 'success']">
             {{ saved }}
           </span>
         </div>

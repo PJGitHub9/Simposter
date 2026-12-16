@@ -200,6 +200,8 @@ const goBack = () => {
 const finish = async (finished: boolean) => {
   busy.value = true
   try {
+    // Reload first: the store may be older than what other pages saved since.
+    await settings.load()
     settings.v2TourCompleted.value = true
     await settings.save()
     try { localStorage.setItem('simposter-last-seen-version', APP_VERSION) } catch { /* ignore */ }
