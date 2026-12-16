@@ -344,7 +344,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
-import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type ArtPlan } from '@/stores/settings'
+import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
@@ -793,7 +793,7 @@ function onArtPlan(next: ArtPlan) {
   const po = next.poster
   const mode = po.source === 'mediux' ? (po.overlays ? 'mediux_overlay' : 'mediux')
     : po.source === 'server' ? (po.overlays ? 'overlay_only' : 'leave_alone') : null
-  setGroup({ artPlan: next, posterModeDefault: mode as PosterModeRule['mode'] | null })
+  setGroup({ artPlan: next, posterModeDefault: mode as RulePosterMode | null })
 }
 const isTv = computed(() => props.group.mediaType === 'tv')
 const showMap = ref(false)  // v1.9.106: the library map

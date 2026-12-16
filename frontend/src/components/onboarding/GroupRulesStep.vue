@@ -5,7 +5,7 @@
 // Overlay only or Leave alone). Only groups whose plan, link or rules were
 // changed here are written.
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useSettingsStore, type PosterModeRule, type ArtPlan, type LibraryGroup } from '@/stores/settings'
+import { useSettingsStore, type PosterModeRule, type RulePosterMode, type ArtPlan, type LibraryGroup } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import PosterModeRules from '@/components/settings/PosterModeRules.vue'
 import ArtPlanEditor from '@/components/settings/ArtPlanEditor.vue'
@@ -80,10 +80,10 @@ const onPlan = (id: string, plan: ArtPlan) => {
   l.planTouched = true
 }
 // Poster mode default the plan stands for (as LibraryGroupCard.onArtPlan).
-const modeOf = (plan: ArtPlan): PosterModeRule['mode'] | null => {
+const modeOf = (plan: ArtPlan): RulePosterMode | null => {
   const po = plan.poster
   return (po.source === 'mediux' ? (po.overlays ? 'mediux_overlay' : 'mediux')
-    : po.source === 'server' ? (po.overlays ? 'overlay_only' : 'leave_alone') : null) as PosterModeRule['mode'] | null
+    : po.source === 'server' ? (po.overlays ? 'overlay_only' : 'leave_alone') : null) as RulePosterMode | null
 }
 
 const linkChanged = (g: { id: string; arrInstanceId?: string | null }) =>

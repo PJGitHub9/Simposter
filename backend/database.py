@@ -1423,6 +1423,17 @@ def init_database():
         for _col in ("lost_mode", "lost_reason", "lost_at", "tag_mode", "tag_reason"):
             if _col not in _pm_cols:
                 cursor.execute(f"ALTER TABLE poster_modes ADD COLUMN {_col} TEXT")
+        # v1.9.121: every rule a title matches, so their pieces stack (poster_mode.py).
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS poster_rule_hits (
+                group_id TEXT NOT NULL,
+                media_type TEXT NOT NULL,
+                id_type TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                hits TEXT NOT NULL,
+                PRIMARY KEY (group_id, media_type, id_type, item_id)
+            )
+        """)
         # Radarr/Sonarr tags (backend/arr_client.py), read for poster mode rules.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS arr_tags (

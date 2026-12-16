@@ -280,6 +280,9 @@ _MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "fu
 # "full" (v1.9.89): a rule can say Simposter design, usually with its own
 # preset. It ranks below the others, so Keep server poster or MediUX still win.
 _RULE_RANK = {"full": 0, "overlay_only": 1, "mediux": 1, "mediux_overlay": 1, "leave_alone": 2}
+# v1.9.121: a rule whose poster plan is "Same as library" sets only its other
+# pieces (piece_plan.py). It matches titles but never decides the poster plan.
+LIBRARY_POSTER = "library"
 
 
 def _find_group(group_id: str) -> Optional[Dict[str, Any]]:
@@ -329,12 +332,17 @@ def rules_for(group_id: str) -> List[Dict[str, Any]]:
         source = r.get("source") or "plex_label"
         value = str(r.get("value") or "").strip()
         mode = r.get("mode")
-        if source in RULE_SOURCES and value and mode in _RULE_RANK:
+        if source in RULE_SOURCES and value and (mode in _RULE_RANK or mode == LIBRARY_POSTER):
             rule = {"source": source, "value": value, "mode": mode}
             if mode == "full" and _s(r.get("presetId")):
                 rule.update(template_id=_s(r.get("templateId")) or "uniformlogo", preset_id=_s(r.get("presetId")))
             out.append(rule)
     return out
+
+
+def rule_ident(rule: Dict[str, Any]) -> str:
+    """A rule's identity for its stored matches (source and value, case-insensitive)."""
+    return f'{rule.get("source") or "plex_label"}:{str(rule.get("value") or "").strip().lower()}'
 
 
 def _rule_reason(rule: Dict[str, Any], arr_type: Optional[str] = None) -> str:
@@ -395,14 +403,15 @@ def _best_rule(rules: List[Dict[str, Any]], labels, tags=None):
     hits: List[int] = []
     for i, r in enumerate(rules):
         value = r["value"].strip().lower()
+        poster = r["mode"] != LIBRARY_POSTER  # "Same as library" rules only set other pieces
         if r["source"] == "plex_label":
             if value in have:
                 hits.append(i)
-                if lab is None or _RULE_RANK[r["mode"]] > _RULE_RANK[lab["mode"]]:
+                if poster and (lab is None or _RULE_RANK[r["mode"]] > _RULE_RANK[lab["mode"]]):
                     lab = r
         elif have_tags is not None and value in have_tags:
             hits.append(i)
-            if tag is None or _RULE_RANK[r["mode"]] > _RULE_RANK[tag["mode"]]:
+            if poster and (tag is None or _RULE_RANK[r["mode"]] > _RULE_RANK[tag["mode"]]):
                 tag = r
     return lab, tag, hits
 
@@ -485,9 +494,11 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
                            "are kept as they are", group_id)
     for mt in media_types:
         stored = _stored_tag_modes(group_id, mt) if outage else {}
+        stored_hits = _group_hits(group_id, mt) if outage else {}
         matches: Dict[Tuple[str, str], Tuple[str, str]] = {}
         tag_modes: Dict[Tuple[str, str], Tuple[str, str]] = {}
         rule_keys: List[set] = [set() for _ in rules]
+        hit_idx: Dict[Tuple[str, str], set] = {}
         if rules or default:
             for row in _cached_rows(members, mt):
                 key = item_key(mt, row["tmdb_id"], row["tvdb_id"] if mt == "tv" else None)
@@ -498,6 +509,8 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
                 lab_rule, tag_rule, hits = _best_rule(rules, labels, item_tags)
                 for i in hits:
                     rule_keys[i].add(key)
+                if hits:
+                    hit_idx.setdefault(key, set()).update(hits)
                 if outage:
                     tag = stored.get(key)
                 else:
@@ -516,6 +529,13 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
             # A tag-ruled title that isn't in the cache right now keeps its mode too.
             for key, tag in stored.items():
                 matches.setdefault(key, tag)
+        hits_by_key = {key: [rule_ident(rules[i]) for i in sorted(idx)] for key, idx in hit_idx.items()}
+        if outage:
+            # Tags unknown: each title keeps the tag rules it matched last time.
+            for key, old in stored_hits.items():
+                kept = [h for h in old if h.startswith("arr_tag:")]
+                if kept:
+                    hits_by_key[key] = _ordered_hits(rules, (hits_by_key.get(key) or []) + kept)
         for i, keys in enumerate(rule_keys):
             if outage and rules[i]["source"] == "arr_tag":
                 per_rule[i] = None
@@ -524,11 +544,89 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
         matched += len(matches)
         if not apply:
             continue
+        replace_group_hits(group_id, mt, hits_by_key)
         changed += len(set_rule_modes(group_id, mt, matches, None if outage else tag_modes))
     if changed:
         logger.info("[MODE] %s: %d title(s) matched poster mode rules%s, %d changed", group_id, matched,
                     f" or the library default ({_MODE_NAMES.get(default, default)})" if default else "", changed)
     return {"matched": matched, "changed": changed, "per_rule": per_rule}
+
+
+# v1.9.121: every rule a title matches (not just the one that set its poster
+# plan), as rule_ident()s in rule-list order, so piece_plan can stack the
+# rules' pieces. Kept apart from poster_modes, whose rows mean "a mode".
+_HITS_TABLE = ("CREATE TABLE IF NOT EXISTS poster_rule_hits (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+               "id_type TEXT NOT NULL, item_id TEXT NOT NULL, hits TEXT NOT NULL, "
+               "PRIMARY KEY (group_id, media_type, id_type, item_id))")
+
+
+def _ordered_hits(rules: List[Dict[str, Any]], hits: List[str]) -> List[str]:
+    """hits without repeats, in rule-list order (ones no rule has any more last)."""
+    order = {}
+    for i, r in enumerate(rules):
+        order.setdefault(rule_ident(r), i)
+    seen: List[str] = []
+    for h in hits:
+        if h not in seen:
+            seen.append(h)
+    return sorted(seen, key=lambda h: order.get(h, len(order)))
+
+
+def _parse_hits(raw) -> List[str]:
+    try:
+        v = json.loads(raw) if raw else []
+        return [str(h) for h in v] if isinstance(v, list) else []
+    except Exception:
+        return []
+
+
+def stored_hits_for(group_id: str, media_type: str, key: Tuple[str, str]) -> Optional[List[str]]:
+    """The rules this title matched at its last evaluation ([] none), or None
+    when it hasn't been evaluated since v1.9.121. Never raises."""
+    try:
+        with db.get_db() as conn:
+            conn.execute(_HITS_TABLE)
+            r = conn.execute("SELECT hits FROM poster_rule_hits WHERE group_id=? AND media_type=? AND id_type=? "
+                             "AND item_id=?", (group_id, media_type, key[0], str(key[1]))).fetchone()
+            if r is not None:
+                return _parse_hits(r[0])
+            # A group evaluated since then stores a marker row: no row means no matches.
+            m = conn.execute("SELECT 1 FROM poster_rule_hits WHERE group_id=? AND media_type=? AND id_type='' "
+                             "AND item_id=''", (group_id, media_type)).fetchone()
+        return [] if m is not None else None
+    except Exception as e:
+        logger.debug("[MODE] Couldn't read rule matches for %s %s: %s", group_id, key, e)
+        return None
+
+
+def _group_hits(group_id: str, media_type: str) -> Dict[Tuple[str, str], List[str]]:
+    with db.get_db() as conn:
+        conn.execute(_HITS_TABLE)
+        rows = conn.execute("SELECT id_type, item_id, hits FROM poster_rule_hits WHERE group_id=? AND media_type=? "
+                            "AND id_type != ''", (group_id, media_type)).fetchall()
+    return {(r[0], r[1]): _parse_hits(r[2]) for r in rows}
+
+
+def _write_hits(conn, group_id: str, media_type: str, key: Tuple[str, str], hits: List[str]) -> None:
+    conn.execute(_HITS_TABLE)
+    args = (group_id, media_type, key[0], str(key[1]))
+    if hits:
+        conn.execute("INSERT OR REPLACE INTO poster_rule_hits (group_id, media_type, id_type, item_id, hits) "
+                     "VALUES (?,?,?,?,?)", args + (json.dumps(hits),))
+    else:
+        conn.execute("DELETE FROM poster_rule_hits WHERE group_id=? AND media_type=? AND id_type=? AND item_id=?", args)
+
+
+def replace_group_hits(group_id: str, media_type: str, hits_by_key: Dict[Tuple[str, str], List[str]]) -> None:
+    """Store a whole group's rule matches (an empty marker row says it was evaluated)."""
+    with db.get_db() as conn:
+        conn.execute(_HITS_TABLE)
+        conn.execute("DELETE FROM poster_rule_hits WHERE group_id=? AND media_type=?", (group_id, media_type))
+        conn.execute("INSERT INTO poster_rule_hits (group_id, media_type, id_type, item_id, hits) "
+                     "VALUES (?, ?, '', '', '[]')", (group_id, media_type))
+        conn.executemany("INSERT INTO poster_rule_hits (group_id, media_type, id_type, item_id, hits) "
+                         "VALUES (?,?,?,?,?)", [(group_id, media_type, k[0], str(k[1]), json.dumps(h))
+                                                for k, h in hits_by_key.items() if h])
 
 
 def _rank(result: Tuple[str, str]) -> int:
@@ -590,9 +688,15 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
             elif usable:
                 from . import arr_client
                 item_tags = _lookup_tags(lambda k: arr_client.tags_of(iid, k), media_type, key)
-        lab_rule, tag_rule, _hits = _best_rule(rules, labels, item_tags)
+        lab_rule, tag_rule, hit_list = _best_rule(rules, labels, item_tags)
         lab = (lab_rule["mode"], _rule_reason(lab_rule)) if lab_rule else None
+        new_hits = [rule_ident(rules[i]) for i in hit_list]
+        if item_tags is None:
+            # Tags weren't read now: keep the tag rules this title matched last time.
+            kept = [h for h in (stored_hits_for(group_id, media_type, key) or []) if h.startswith("arr_tag:")]
+            new_hits = _ordered_hits(rules, new_hits + kept)
         with db.get_db() as conn:
+            _write_hits(conn, group_id, media_type, key, new_hits)
             row = _row(conn, group_id, media_type, key)
             before = _eff_d(row, group_id)[0]
             if not tag_rules:

@@ -6,7 +6,7 @@
 // so Settings shows the result and it can be run again at any time.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
-import { useSettingsStore, type LibraryGroup, type PosterModeRule } from '@/stores/settings'
+import { useSettingsStore, type LibraryGroup, type RulePosterMode } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { reevaluatePosterModes } from '@/services/posterModes'
@@ -222,11 +222,11 @@ async function save() {
       const a = answers[g.id]
       if (!a) return g
       let next: LibraryGroup = plexMember(g) ? { ...g } : on(g, a)
-      let mode: PosterModeRule['mode'] | null = null
+      let mode: RulePosterMode | null = null
       if (mediuxOn.value && a.first === 'mediux') mode = a.ovOn ? 'mediux_overlay' : 'mediux'
       // A library already on Keep server poster / Server poster + overlays stays so when it answered Simposter design
       // but kept that default: the guide only switches between design and MediUX.
-      else if (a.defaultBefore === 'leave_alone' || a.defaultBefore === 'overlay_only') mode = a.defaultBefore as PosterModeRule['mode']
+      else if (a.defaultBefore === 'leave_alone' || a.defaultBefore === 'overlay_only') mode = a.defaultBefore as RulePosterMode
       if ((mode || '') !== (a.defaultBefore || '')) changedDefault.push(g.id)
       const ov = mode === 'mediux_overlay' && a.ovPreset ? split(a.ovPreset) : null
       next = { ...next, posterModeDefault: mode,

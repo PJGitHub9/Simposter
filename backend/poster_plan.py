@@ -229,6 +229,11 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
             lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
             _presets(plan, server_id, lib, media_type, group_id, ikey, str(rating_key), tmdb_id)
         plan["now"] = _now(plan, str(rating_key), group_id, media_type, ikey)
+        if with_presets:
+            # v1.9.121: each piece, what it resolves to and which rule decided it.
+            from . import piece_plan
+            plan["pieces_plan"] = piece_plan.title_pieces(server_id, str(rating_key), library_id, is_tv, plan,
+                                                          tmdb_id, tvdb_id)
         return plan
     except Exception as e:
         logger.warning("[PLAN] lookup failed for %s, treating it as a Simposter design: %s", rating_key, e)

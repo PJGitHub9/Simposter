@@ -4,7 +4,7 @@
 // mediux_first.py): the Library default (artPlan) for the library's own kind of
 // title, the group's stored switches for the other kind (MediUX vs not), and a
 // rule's Other pieces on top.
-import type { ArtPlan, LibraryGroup, PosterModeRule } from '@/stores/settings'
+import type { ArtPlan, LibraryGroup, PosterModeRule, RulePosterMode } from '@/stores/settings'
 import { MODE_LABELS } from '@/services/posterModes'
 
 export type Ref = { id: string; name?: string }
@@ -22,7 +22,7 @@ export type MapRow = {
   cards: Cell
 }
 
-type Mode = PosterModeRule['mode']
+type Mode = RulePosterMode
 const MEDIUX: Mode[] = ['mediux', 'mediux_overlay']
 
 function nameOf(list: Ref[], id?: string | null, template?: string | null): string {
@@ -59,6 +59,8 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
   function row(key: string, title: string, sub: string, mode: Mode, rule: PosterModeRule | null,
     count?: number | null): MapRow {
     const pieces = rule?.pieces || {}
+    // v1.9.121: a "Same as library" rule sets only its other pieces.
+    const pr = rule && rule.mode !== 'library' ? rule : null
     const mediux = MEDIUX.includes(mode)
     const sameSide = mediux === libMediux
     const off = (text = 'Not sent'): Cell => ({ text, from: 'off' })
@@ -66,14 +68,14 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
     // Poster
     let poster: Cell
     if (mode === 'full') {
-      const rp = rule?.presetId ? nameOf(posterPresets, rule.presetId, rule.templateId) : ''
+      const rp = pr?.presetId ? nameOf(posterPresets, pr.presetId, pr.templateId) : ''
       poster = rp ? { text: `Simposter design: ${rp}`, from: 'rule' }
         : designName ? { text: `Simposter design: ${designName}`, from: 'library' }
         : { text: 'Simposter design, but no design preset is set', from: 'warn' }
     } else if (mediux) {
-      poster = { text: mode === 'mediux_overlay' ? 'Top MediUX creator + overlays' : 'Top MediUX creator', from: rule ? 'rule' : 'library' }
+      poster = { text: mode === 'mediux_overlay' ? 'Top MediUX creator + overlays' : 'Top MediUX creator', from: pr ? 'rule' : 'library' }
     } else {
-      poster = { text: mode === 'overlay_only' ? "Server's + overlays" : "Server's (untouched)", from: rule ? 'rule' : 'library' }
+      poster = { text: mode === 'overlay_only' ? "Server's + overlays" : "Server's (untouched)", from: pr ? 'rule' : 'library' }
     }
     if (!posterAuto && mode !== 'leave_alone') poster = { ...poster, note: 'Auto-send is off for posters' }
 
@@ -99,8 +101,8 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       }
       else if (s.source === 'server') season = { text: "Server's (untouched)", from }
       else {
-        const n = nameOf(posterPresets, s.presetId, s.templateId) || (mode === 'full' && rule?.presetId
-          ? nameOf(posterPresets, rule.presetId, rule.templateId) : designName)
+        const n = nameOf(posterPresets, s.presetId, s.templateId) || (mode === 'full' && pr?.presetId
+          ? nameOf(posterPresets, pr.presetId, pr.templateId) : designName)
         season = n ? { text: `Simposter design: ${n}`, from } : { text: 'Like the poster (no preset to draw with)', from: 'warn' }
       }
       if (season.from !== 'off' && !posterAuto) season = { ...season, note: 'Sent with the poster, whose Auto-send is off' }
@@ -158,7 +160,9 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
   rules.forEach((r, i) => {
     if (!r.value?.trim()) return
     const src = r.source === 'arr_tag' ? `${isTv ? 'Sonarr' : 'Radarr'} tag` : 'Plex label'
-    rows.push(row(`rule-${i}`, `${src} "${r.value}"`, MODE_LABELS[r.mode] || r.mode, r.mode, r, counts[i]))
+    const own = r.mode === 'library' ? null : r.mode
+    rows.push(row(`rule-${i}`, `${src} "${r.value}"`, own ? MODE_LABELS[own] : `Poster: same as library (${MODE_LABELS[libMode]})`,
+      own || libMode, r, counts[i]))
   })
   rows.push(row('library', 'Every other title', `Library default: ${MODE_LABELS[libMode]}`, libMode, null))
   return rows

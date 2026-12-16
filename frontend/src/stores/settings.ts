@@ -71,10 +71,12 @@ export type ArrInstance = {
   tagTitles?: boolean  // v1.9.70: add Simposter's tags to the titles it manages
 }
 
+export type RulePosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 export type PosterModeRule = {
   source: 'plex_label' | 'arr_tag'  // arr_tag: a tag in the group's linked Radarr/Sonarr
   value: string
-  mode: 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
+  // v1.9.121: 'library' = "Same as library": the rule sets only its other pieces.
+  mode: RulePosterMode | 'library'
   // v1.9.89: mode full ("Simposter design") draws with this preset instead of the library's.
   templateId?: string | null
   presetId?: string | null
@@ -131,7 +133,7 @@ export type LibraryGroup = {
   autoSendThumbArt?: boolean
   autoThumbPresetId?: string | null  // null: the poster preset fitted to 16:9
   onServerChange?: 'off' | 'list' | 'notify' | 'resend' | null  // null: the History setting
-  posterModeDefault?: PosterModeRule['mode'] | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
+  posterModeDefault?: RulePosterMode | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
   mediuxOverlayTemplateId?: string | null  // v1.9.47: preset whose overlays go on this library's MediUX posters
   mediuxOverlayPresetId?: string | null
   // v1.9.90: MediUX fallback. null: the design preset when auto-generate is on; 'none': keep the server poster.

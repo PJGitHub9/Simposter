@@ -10,7 +10,16 @@ come from, apart from the show poster (LibraryGroup.seasonSource):
 
 Rules: a poster plan rule (LibraryGroup.posterModeRules) can also set the
 title's other pieces (rule["pieces"]). A piece the rule leaves out is the same
-as the library. The rule that gave the title its poster plan is the one used.
+as the library.
+
+Stacking (v1.9.121): every rule a title matches counts, piece by piece. For
+each piece, the matching rules that set it are compared: the more hands-off
+choice wins ("Keep the server's" season posters, "Don't send"), the same way
+"Keep server poster" wins the poster plan; on a tie the higher rule in the list
+wins. A rule whose poster plan is "Same as library" sets only its pieces. A
+MediUX rule's "Until then" (pieces.poster) belongs to the rule that set the
+poster plan. A title not evaluated since v1.9.121 uses the one rule that gave
+it its poster plan, as before.
 
   season     {source: series|design|server, templateId, presetId}
   backdrop   {send: bool}
@@ -20,7 +29,7 @@ as the library. The rule that gave the title its poster plan is the one used.
 Manual sends (Batch Edit, the editor) are not affected. Never raises.
 """
 import logging
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import database as db
 
@@ -40,8 +49,11 @@ def _group(server_id: Optional[str], library_id: Optional[str], media_type: str)
         return {}
 
 
-def _rule_for_key(group_id: str, media_type: str, key: Tuple[str, str]) -> Optional[Dict[str, Any]]:
-    """The group's rule (as stored, with its pieces) that gave this title its plan."""
+STACK_PIECES = ("season", "backdrop", "thumb", "titlecard")
+
+
+def _poster_rule(group_id: str, media_type: str, key: Tuple[str, str]) -> Optional[Dict[str, Any]]:
+    """The group's rule (as stored, with its pieces) that gave this title its poster plan."""
     from . import poster_mode, design_preset
     with db.get_db() as conn:
         row = poster_mode._row(conn, group_id, media_type, key)
@@ -53,6 +65,80 @@ def _rule_for_key(group_id: str, media_type: str, key: Tuple[str, str]) -> Optio
         if isinstance(r, dict) and r.get("mode") == row["rule_mode"] and design_preset._reason_matches(r, reason):
             return r
     return None
+
+
+def _valid_piece(piece: str, p: Any) -> bool:
+    if not isinstance(p, dict) or not p:
+        return False
+    if piece == "season":
+        return p.get("source") in SEASON_SOURCES
+    return isinstance(p.get("send"), bool)
+
+
+def _hands_off(piece: str, p: Dict[str, Any]) -> int:
+    """How hands-off a piece choice is: keeping the server's / not sending wins."""
+    if piece == "season":
+        return 1 if p.get("source") == "server" else 0
+    return 0 if p.get("send") else 1
+
+
+def rule_name(rule: Dict[str, Any], is_tv: bool = True) -> str:
+    """'Plex label "Aura-poster"' / 'Sonarr tag "anime"'."""
+    if (rule.get("source") or "plex_label") == "arr_tag":
+        return f'{"Sonarr" if is_tv else "Radarr"} tag "{rule.get("value")}"'
+    return f'Plex label "{rule.get("value")}"'
+
+
+def stack(rules: List[Dict[str, Any]], poster_rule: Optional[Dict[str, Any]],
+          is_tv: bool = True) -> Optional[Dict[str, Any]]:
+    """One rule-shaped dict from every matching rule (in list order): the poster
+    plan rule's own fields, and each piece from the rules as the module
+    docstring says. "piece_from" names the rule that set each piece."""
+    pieces: Dict[str, Any] = {}
+    piece_from: Dict[str, str] = {}
+    for piece in STACK_PIECES:
+        best = None
+        for r in rules:
+            p = ((r.get("pieces") or {}) if isinstance(r, dict) else {}).get(piece)
+            if _valid_piece(piece, p) and (best is None or _hands_off(piece, p) > _hands_off(piece, best[1])):
+                best = (r, p)
+        if best:
+            pieces[piece] = best[1]
+            piece_from[piece] = rule_name(best[0], is_tv)
+    waiting = ((poster_rule or {}).get("pieces") or {}).get("poster")
+    if isinstance(waiting, dict) and waiting:
+        pieces["poster"] = waiting
+        piece_from["poster"] = rule_name(poster_rule, is_tv)
+    if not poster_rule and not pieces:
+        return None
+    out = {k: v for k, v in (poster_rule or {}).items() if k != "pieces"}
+    out.update(pieces=pieces, piece_from=piece_from)
+    if poster_rule:
+        out["poster_from"] = rule_name(poster_rule, is_tv)
+    return out
+
+
+def matched_rules(group_id: str, media_type: str, key: Tuple[str, str]) -> Optional[List[Dict[str, Any]]]:
+    """The group's rules (as stored) this title matched, in list order; None
+    when it hasn't been evaluated since rules started stacking."""
+    from . import poster_mode
+    hits = poster_mode.stored_hits_for(group_id, media_type, key)
+    if hits is None:
+        return None
+    want = set(hits)
+    g = poster_mode._find_group(group_id) or {}
+    return [r for r in (g.get("posterModeRules") or [])
+            if isinstance(r, dict) and str(r.get("value") or "").strip() and poster_mode.rule_ident(r) in want]
+
+
+def _rule_for_key(group_id: str, media_type: str, key: Tuple[str, str]) -> Optional[Dict[str, Any]]:
+    """The title's rules stacked into one (see stack()); before the title's
+    first evaluation, the one rule that gave it its poster plan."""
+    poster_rule = _poster_rule(group_id, media_type, key)
+    rules = matched_rules(group_id, media_type, key)
+    if rules is None:
+        return poster_rule
+    return stack(rules, poster_rule, media_type == "tv")
 
 
 def title_rule(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
@@ -231,3 +317,133 @@ def draw_seasons_for_server_poster(mode: str, server_id: Optional[str], rating_k
     except Exception as e:
         logger.warning("[PIECES] %s: season posters failed: %s", rating_key, e)
         return False
+
+
+# --- The title's plan, piece by piece (v1.9.121) --------------------------------------
+
+_POSTER_TEXT = {"full": "Simposter design", "overlay_only": "Server's poster + overlays",
+                "leave_alone": "Server's poster, untouched", "mediux": "Top MediUX creator",
+                "mediux_overlay": "Top MediUX creator + overlays"}
+
+
+def _pname(template_id: Optional[str], preset_id: Optional[str]) -> str:
+    if not preset_id:
+        return ""
+    try:
+        from .overlay_only import preset_name
+        return preset_name(template_id or "uniformlogo", preset_id)
+    except Exception:
+        return str(preset_id)
+
+
+def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+                 plan: Dict[str, Any], tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
+    """What automatic sends do with each of a title's pieces, and who decided it:
+    {"rules": [names of the matching rules, in list order],
+     "pieces": [{piece, label, text, from, note}]}. `from` is a rule's name,
+    "Library" or "Set by hand". Mirrors auto_extras.send_after() and season().
+    `plan` is poster_plan.plan_for()'s (mode, reason, origin, design_preset).
+    Read only, never raises."""
+    out: Dict[str, Any] = {"rules": [], "pieces": []}
+    try:
+        from . import poster_mode, auto_extras
+        sid = server_id or "plex-1"
+        lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+        res = poster_mode._resolve(sid, str(rating_key), lib, is_tv, tmdb_id, tvdb_id)
+        merged = None
+        if res:
+            matched = matched_rules(*res)
+            out["rules"] = [rule_name(r, is_tv) for r in (matched or [])]
+            merged = _rule_for_key(*res)
+        from_ = (merged or {}).get("piece_from") or {}
+        mode = plan.get("mode") or "full"
+        reason = plan.get("reason") or ""
+        rows: List[Dict[str, Any]] = []
+
+        # Poster
+        if plan.get("origin") == "following":
+            text = "Following a MediUX set"
+        else:
+            text = _POSTER_TEXT.get(mode, mode)
+            if mode == "full" and (plan.get("design_preset") or {}).get("preset_name"):
+                text += f": {plan['design_preset']['preset_name']}"
+        if reason == "manual":
+            who = "Set by hand"
+        elif not reason or reason == poster_mode.DEFAULT_REASON:
+            who = "Library"
+        else:
+            who = (merged or {}).get("poster_from") or reason
+        cfg = auto_extras.config_for(sid, lib, is_tv)
+        rows.append({"piece": "poster", "label": "Poster", "text": text, "from": who,
+                     "note": "Auto-send is off for posters" if not cfg["poster"] and mode == "full" else ""})
+
+        # Season posters
+        if is_tv:
+            g = _group(sid, lib, "tv")
+            design = None
+            if g.get("seasonSource") == "design" or rule_piece(merged, "season"):
+                from . import design_preset
+                design = design_preset.for_title(sid, rating_key, lib, True, tmdb_id, tvdb_id)
+            s = _season(g, merged, design) if (g.get("seasonSource") or rule_piece(merged, "season")) else \
+                {"source": "series", "from": "library", "template_id": None, "preset_id": None}
+            text = {"series": "Like the poster", "server": "Server's, untouched"}.get(s["source"]) or \
+                f"Simposter design: {_pname(s.get('template_id'), s.get('preset_id'))}"
+            rows.append({"piece": "season", "label": "Season posters", "text": text,
+                         "from": from_.get("season", "Library") if s["from"] == "rule" else "Library", "note": ""})
+
+        # Backdrop and thumb art (auto_extras.send_after)
+        ov = extras(sid, str(rating_key), lib, is_tv, rule=merged)
+        mediux = mode in poster_mode.MEDIUX_MODES
+
+        def lib_on(kind: str) -> bool:
+            if mediux:
+                return bool(cfg[f"mediux_{kind}"])
+            if mode in auto_extras.SKIP_MODES:
+                return False
+            return bool(cfg[kind])
+
+        on = ov["backdrop"] if ov["backdrop"] is not None else lib_on("backdrop")
+        src = "TMDb"
+        if cfg["backdrop_source"] == "mediux":
+            src = "MediUX, else TMDb" if cfg["backdrop_waiting"] == "tmdb" else "MediUX"
+        note = ""
+        if not on and ov["backdrop"] is None and mode == "leave_alone" and cfg["backdrop"]:
+            note = "Not sent when the poster is kept untouched. A rule can turn it on."
+        rows.append({"piece": "backdrop", "label": "Backdrop", "text": f"Sent ({src})" if on else "Not sent",
+                     "from": from_.get("backdrop", "Library") if ov["backdrop"] is not None else "Library",
+                     "note": note})
+
+        on = ov["thumb"] if ov["thumb"] is not None else lib_on("thumb")
+        tp = ov["thumb_preset_id"] or cfg["thumb_preset_id"]
+        rows.append({"piece": "thumb", "label": "Thumb art",
+                     "text": (f"Sent: {_pname('thumbart', tp)}" if tp else "Sent") if on else "Not sent",
+                     "from": from_.get("thumb", "Library") if ov["thumb"] is not None else "Library",
+                     "note": ""})
+
+        # Title cards (TV)
+        if is_tv:
+            note = ""
+            who = from_.get("titlecard", "Library") if ov["cards"] is not None else "Library"
+            if ov["cards"] is False:
+                text = "Not sent"
+            elif mediux:
+                text = "From your MediUX creators"
+            else:
+                want = ov["cards"] if ov["cards"] is not None else cfg["cards"]
+                preset = ov["card_preset_id"] or cfg["card_preset_id"]
+                server_poster = mode in ("leave_alone", "overlay_only")
+                if want and not preset:
+                    text, note = "Not sent", "No title card preset is set."
+                elif want and (mode == "full" or (server_poster and ov["cards"])):
+                    from .title_cards import TITLECARD_TEMPLATE
+                    text = f"Simposter design: {_pname(TITLECARD_TEMPLATE, preset)}"
+                else:
+                    text = "Not sent"
+                    if want and server_poster:
+                        note = ("The library's title cards go with a Simposter design poster. "
+                                "A rule can set Title cards to Send them.")
+            rows.append({"piece": "titlecard", "label": "Title cards", "text": text, "from": who, "note": note})
+        out["pieces"] = rows
+    except Exception as e:
+        logger.debug("[PIECES] Plan list failed for %s: %s", rating_key, e)
+    return out

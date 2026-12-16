@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.121',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Label and tag rules now add up piece by piece. A title with several labels or tags gets each piece (poster, season posters, backdrop, thumb art, title cards) from the rules that set it. "Same as library" leaves a piece to other rules or the library. When two rules disagree, the hands-off choice wins ("Keep the server\'s" or "Don\'t send"), then the higher rule. Handy for Aura labels: one rule per piece Aura already made.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'A rule\'s poster plan can be "Poster: same as library", so the rule only changes its other pieces.',
+          'The rules screen shows how rules combine: numbered rules, a "How rules work together" list, lit and dimmed chips for what each rule sets, and a "Try a title" box that shows which rule decides each piece.',
+          'The title window\'s Poster plan card has a Plan list: each piece, what it gets and which rule or library default decided it.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.120',
     date: '2026-12-16',
     sections: [

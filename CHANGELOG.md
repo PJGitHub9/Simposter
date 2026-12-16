@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.9.121 (2026-12-16)
+
+`simposter-v2` branch (cloud agent).
+
+### Changed
+- **Label and tag rules stack, piece by piece.** A title that matches several poster plan rules (Plex labels and Radarr/Sonarr tags alike) now gets each piece (poster, season posters, backdrop, thumb art, title cards) decided on its own, only by the matching rules that set it. A piece a rule leaves on "Same as library" is not its say. When two matching rules set a piece differently, the hands-off choice wins ("Keep the server's" season posters, "Don't send"), the same idea as "Keep server poster" winning the poster plan; a tie goes to the higher rule. A piece no rule sets follows the Library default. So Aura-style labels can be one rule per piece Aura handles, e.g. Aura-poster keeps the server poster, Aura-titlecard sets Title cards to "Don't send", and a show with both gets both. Before, one rule won the whole title and the other rules' pieces were ignored. The poster plan itself is still picked as before (strongest rule; label beats tag on a tie). A title that matches one rule gets exactly what it got before. Webhooks, auto-generate, MediUX first, drift checks and overlay refresh all read the stacked plan through `piece_plan._rule_for_key`.
+- Which rules each title matched is stored in a new `poster_rule_hits` table, written with the poster plan rules (`poster_mode.evaluate_group` / `evaluate_item`); tag matches are kept while Radarr/Sonarr can't be read. A title not checked since this version uses the single winning rule as before until its library's rules are next applied.
+
+### Added
+- **"Same as library" poster plan for a rule** (`mode: "library"`): the rule matches titles and sets only its other pieces, and never decides the poster.
+- **Rules screen shows how rules combine:** a numbered "How rules work together" list, a number on each rule (higher wins a tie), a row of chips under each rule that lights up the pieces it sets and dims the ones it leaves to the library (click one to open Other pieces), and a "Try a title" box: tick the labels or tags a title has and see which rule decides each piece.
+- **Plan list in the title window's Poster plan card:** each piece, what it gets, and which rule (or the Library default, or a choice made by hand) decided it, with the rules the title matched. New `piece_plan.title_pieces()`, returned as `pieces_plan` by `GET /api/poster-plan`. It also says when a server-poster show gets no library title cards ("The library's title cards go with a Simposter design poster. A rule can set Title cards to Send them.").
+
 ## v1.9.120 (2026-12-16)
 
 `simposter-v2` branch (cloud agent).

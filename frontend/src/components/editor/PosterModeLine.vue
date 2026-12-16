@@ -98,6 +98,11 @@ type Plan = {
   paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
   // A fallback in use, or a wait for something better (v1.9.43).
   now?: { kind: string; text: string } | null
+  // v1.9.121: each piece, what it gets and which rule (or the library) decided it.
+  pieces_plan?: {
+    rules: string[]
+    pieces: { piece: string; label: string; text: string; from: string; note?: string | null }[]
+  } | null
 }
 const plan = ref<Plan | null>(null)
 const ON_CHANGE_TEXT: Record<string, string> = {
@@ -405,6 +410,21 @@ watch(() => props.movie.key, () => {
 
     <p v-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
 
+    <div v-if="plan?.pieces_plan?.pieces?.length" class="pp-pieces">
+      <span class="pp-label">Plan</span>
+      <p class="pp-rules">{{ plan.pieces_plan.rules.length
+        ? `Rules this title has: ${plan.pieces_plan.rules.join(', ')}`
+        : 'No rule matches this title, so the Library default applies.' }}</p>
+      <ul class="pp-piece-list">
+        <li v-for="pc in plan.pieces_plan.pieces" :key="pc.piece" class="pp-piece" :class="{ lib: pc.from === 'Library' }">
+          <span class="pp-piece-name">{{ pc.label }}</span>
+          <span class="pp-piece-text">{{ pc.text }}</span>
+          <span class="pp-piece-from">{{ pc.from === 'Library' ? 'Library default' : pc.from }}</span>
+          <span v-if="pc.note" class="pp-piece-note">{{ pc.note }}</span>
+        </li>
+      </ul>
+    </div>
+
     <div class="pp-actions">
       <button v-if="reason === 'manual' && plan?.origin !== 'following'" type="button" class="pp-link" :disabled="saving" title="Clear the choice made here; the library's rules (or Simposter design) apply"
         @click="setMode(null)">Use library rules</button>
@@ -453,6 +473,21 @@ watch(() => props.movie.key, () => {
 .pp-check.dim { opacity: 0.75; cursor: default; }
 .pp-check input { margin-top: 2px; }
 .pp-line { margin: 0; }
+.pp-pieces { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.pp-rules { margin: 0; font-size: var(--fs-meta); color: var(--text-muted); }
+.pp-piece-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pp-piece {
+  display: grid; grid-template-columns: minmax(84px, auto) 1fr; gap: 0 8px;
+  padding: 5px 8px; border-radius: 6px;
+  border-left: 3px solid var(--accent);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: var(--fs-meta);
+}
+.pp-piece.lib { border-left-color: var(--border); }
+.pp-piece-name { color: var(--text-muted); }
+.pp-piece-text { color: var(--text); }
+.pp-piece-from, .pp-piece-note { grid-column: 2; color: var(--text-muted); font-size: var(--fs-caption, var(--fs-meta)); }
+.pp-piece-note { font-style: italic; }
 .pp-line strong { color: var(--text); font-weight: 500; }
 .pp-actions { display: flex; gap: 8px; align-items: center; }
 .pp-actions:empty { display: none; }

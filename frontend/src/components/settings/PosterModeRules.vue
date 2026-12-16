@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { PosterModeRule, RulePieces } from '@/stores/settings'
 import { fetchRuleCounts, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
+import { piecesFor, PIECE_LABELS, ruleKey, ruleName, ruleSets, stackFor, type StackPiece } from '@/services/ruleStack'
 
 const props = defineProps<{
   groupId: string
@@ -134,6 +135,43 @@ watch(() => props.groupId, loadCounts, { immediate: true })
 function update(i: number, patch: Partial<PosterModeRule>) {
   emit('update:rules', props.rules.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
 }
+// v1.9.121: what each rule sets (lit) and leaves to the library (dimmed).
+const pieceList = computed(() => piecesFor(!!props.isTv))
+function chips(rule: PosterModeRule): { piece: StackPiece; label: string; value: string | null }[] {
+  return pieceList.value.map(piece => ({ piece, label: PIECE_LABELS[piece], value: ruleSets(rule, piece) }))
+}
+function onChip(i: number, piece: StackPiece) {
+  if (piece !== 'poster' && !openPieces.value.has(i)) togglePieces(i)
+}
+
+// v1.9.121: "Try a title": tick the labels or tags a title has, see which rule
+// decides each piece.
+const tryHave = ref<Set<string>>(new Set())
+const tryChoices = computed(() => {
+  const seen = new Set<string>()
+  const out: { key: string; text: string }[] = []
+  for (const r of props.rules) {
+    if (!r.value?.trim()) continue
+    const k = ruleKey(r)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push({ key: k, text: (r.source === 'arr_tag' ? `${props.arrLabel} tag ` : 'Plex label ') + r.value.trim() })
+  }
+  return out
+})
+function toggleTry(k: string) {
+  const next = new Set(tryHave.value)
+  if (next.has(k)) next.delete(k)
+  else next.add(k)
+  tryHave.value = next
+}
+const tryRows = computed(() => stackFor(props.rules, tryHave.value, !!props.isTv))
+function deciderText(i: number | null): string {
+  if (i == null) return tryHave.value.size ? 'No ticked rule sets it' : ''
+  const r = props.rules[i]
+  return r ? `Rule ${i + 1}: ${ruleName(r, !!props.isTv)}` : ''
+}
+
 function remove(i: number) {
   emit('update:rules', props.rules.filter((_, idx) => idx !== i))
 }
@@ -156,15 +194,26 @@ function inactiveNote(rule: PosterModeRule): string {
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
     <span class="rules-title">Poster plan rules</span>
-<p class="rules-help">A label or tag picks a poster plan for that title. Plans set by hand win over rules.</p>
+<p class="rules-help">A Plex label or a {{ arrLabel }} tag changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
+    <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
+      <span class="how-title">How rules work together</span>
+      <ol class="how-steps">
+        <li>A title uses <b>every</b> rule whose label or tag it has.</li>
+        <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
+        <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>Keep server poster</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
+        <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
+      </ol>
+    </div>
     <details class="rules-help">
       <summary>Learn more</summary>
       The label is a Plex label, or a tag in the linked {{ arrLabel }}.
-      When rules disagree, "Keep server poster" wins and "Simposter design" loses.
+      For the poster, "Keep server poster" beats "Server poster + overlays" and MediUX, and those beat "Simposter design".
       A MediUX rule's "Until then" is what the title gets while none of your ranked creators has the poster.
       "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.
     </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
+      <span class="rule-num" :title="`Rule ${i + 1}: wins a tie with the rules below it`">{{ i + 1 }}</span>
       <select
         :value="sourceOf(rule)"
         class="rule-select"
@@ -186,6 +235,7 @@ function inactiveNote(rule: PosterModeRule): string {
         class="rule-select"
         @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
       >
+        <option value="library">Poster: same as library</option>
         <option value="full">Simposter design</option>
         <option value="mediux">MediUX (auto pick)</option>
         <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
@@ -223,6 +273,14 @@ function inactiveNote(rule: PosterModeRule): string {
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
       <button type="button" class="rule-remove" title="Remove rule" @click="remove(i)">✕</button>
+      <div class="rule-sets" :aria-label="`What rule ${i + 1} sets`">
+        <button v-for="c in chips(rule)" :key="c.piece" type="button" class="set-chip" :class="{ set: c.value }"
+                :title="c.value ? `This rule sets ${c.label.toLowerCase()}: ${c.value}` : `Same as library: this rule leaves ${c.label.toLowerCase()} alone`"
+                @click="onChip(i, c.piece)">
+          <span class="set-name">{{ c.label }}</span>
+          <span class="set-val">{{ c.value || 'library' }}</span>
+        </button>
+      </div>
       <div v-if="openPieces.has(i)" class="rule-pieces">
         <template v-if="isTv">
           <span class="rp-label">Season posters</span>
@@ -275,6 +333,26 @@ function inactiveNote(rule: PosterModeRule): string {
         </template>
         <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" uses the library's source (a MediUX title's title cards still come from MediUX first; the preset is used while no creator has one).</span>
       </div>
+    </div>
+    <div v-if="tryChoices.length" class="rules-try">
+      <span class="how-title">Try a title</span>
+      <span class="try-help">Tick the labels or tags a title has to see which rule decides each piece.</span>
+      <div class="try-chips">
+        <button v-for="c in tryChoices" :key="c.key" type="button" class="try-chip" :class="{ on: tryHave.has(c.key) }"
+                :aria-pressed="tryHave.has(c.key)" @click="toggleTry(c.key)">
+          <span aria-hidden="true">{{ tryHave.has(c.key) ? '✓' : '+' }}</span> {{ c.text }}
+        </button>
+      </div>
+      <table class="try-table">
+        <thead><tr><th>Piece</th><th>Gets</th><th>Decided by</th></tr></thead>
+        <tbody>
+          <tr v-for="row in tryRows" :key="row.piece" :class="{ lib: row.rule == null }">
+            <td>{{ row.label }}</td>
+            <td>{{ row.text }}</td>
+            <td>{{ deciderText(row.rule) }}<span v-if="row.tie" class="try-tie"> (rules disagreed; hands-off choice won)</span></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <datalist :id="labelListId">
       <option v-for="l in availableLabels" :key="l" :value="l" />
@@ -418,6 +496,128 @@ function inactiveNote(rule: PosterModeRule): string {
   .rule-pieces .rp-label:not(:first-child) { margin-top: 6px; }
 }
 
+.rule-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(61, 214, 183, 0.16);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.rules-how,
+.rules-try {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(61, 214, 183, 0.22);
+  border-radius: 8px;
+  background: rgba(61, 214, 183, 0.04);
+}
+
+.how-title {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.how-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.how-steps b { color: var(--text-primary); font-weight: 500; }
+
+.rule-sets {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.set-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.set-chip.set {
+  border: 1px solid rgba(61, 214, 183, 0.55);
+  background: rgba(61, 214, 183, 0.12);
+  color: var(--text-primary);
+  opacity: 1;
+}
+
+.set-name { font-size: var(--fs-caption); color: var(--text-secondary); }
+.set-chip.set .set-val { color: var(--accent); font-weight: 500; }
+.set-val { font-style: italic; }
+.set-chip.set .set-val { font-style: normal; }
+
+.try-help { font-size: var(--fs-caption); color: var(--text-muted); }
+
+.try-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.try-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.try-chip.on {
+  border-color: rgba(61, 214, 183, 0.6);
+  background: rgba(61, 214, 183, 0.14);
+  color: var(--text-primary);
+}
+
+.try-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-caption);
+}
+
+.try-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.try-table td {
+  padding: 4px 6px;
+  color: var(--text-primary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  vertical-align: top;
+}
+
+.try-table tr.lib td { color: var(--text-muted); }
+.try-tie { color: var(--text-muted); }
+
 .rule-remove {
   padding: 4px 8px;
   border: 1px solid var(--border);
@@ -453,4 +653,9 @@ function inactiveNote(rule: PosterModeRule): string {
 :root[data-theme='light'] .rule-pieces { border-color: rgba(0, 0, 0, 0.08); background: rgba(0, 0, 0, 0.02); }
 :root[data-theme='light'] .rule-add { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .rule-row { border-color: rgba(0, 0, 0, 0.1); background: rgba(0, 0, 0, 0.015); }
+:root[data-theme='light'] .rule-num,
+:root[data-theme='light'] .set-chip.set .set-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .set-chip { border-color: rgba(0, 0, 0, 0.18); }
+:root[data-theme='light'] .try-table th { border-bottom-color: rgba(0, 0, 0, 0.1); }
+:root[data-theme='light'] .try-table td { border-bottom-color: rgba(0, 0, 0, 0.05); }
 </style>
