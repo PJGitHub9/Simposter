@@ -322,8 +322,8 @@ Text values (Insert value → Seerr):
 
 | Value | Example |
 |-------|---------|
-| `{requested_by}` | `Jan`: the display name of whoever requested it first |
-| `{requested_by_all}` | `Jan, Piet`: everyone who requested it |
+| `{requested_by}` | `Mom`: the display name of whoever requested it first |
+| `{requested_by_all}` | `Mom, Aunt Mary`: everyone who requested it |
 | `{requested_date}` | `2026-11-02`: the date of the first request |
 | `{request_count}` | `2`: how many people requested it |
 | `{days_since_request}` | `3`: days since the first request |
@@ -332,7 +332,7 @@ Text values (Insert value → Seerr):
 
 Show when fields (group Seerr):
 
-- **Requested by** matches anyone who requested the title, e.g. `Requested by is Jan` to give one person's requests their own colour.
+- **Requested by** matches anyone who requested the title, e.g. `Requested by is Mom` to give one person's requests their own colour.
 - **Number of requesters**, **Days since requested** (e.g. `is at most 7` for a "New request" badge) and **Approved by**.
 - **Seerr status**, e.g. `is Partially available` for a "Missing seasons" badge on shows.
 - **Requested in 4K** (yes / no).

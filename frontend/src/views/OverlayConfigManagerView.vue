@@ -251,7 +251,7 @@ const previewRemovalDate = ref((() => {
 })())
 const previewMaintainerrCollection = ref('Leaving Soon')
 // Seerr: who requested it (comma-separated; the first is {requested_by}).
-const previewRequestedBy = ref('Jan')
+const previewRequestedBy = ref('Mom')
 const previewSeerrStatus = ref('available')
 const previewRequested4k = ref('no')
 const previewDaysSinceRequest = ref('3')
@@ -3830,7 +3830,7 @@ onMounted(() => {
                     </label>
                     <label v-if="showTest('requested_by')" class="preview-value-field">
                       <span>Requested by (Seerr)</span>
-                      <input type="text" v-model="previewRequestedBy" placeholder="Jan, Piet" />
+                      <input type="text" v-model="previewRequestedBy" placeholder="Mom, Aunt Mary" />
                     </label>
                     <label v-if="showTest('seerr_status')" class="preview-value-field">
                       <span>Seerr status</span>
