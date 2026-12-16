@@ -25,6 +25,8 @@ const props = defineProps<{
   cardPresets?: { id: string; name?: string }[]
   // v1.9.107: the library's design preset name, shown in the options that use it.
   designPresetName?: string
+  // What each piece gets from the Library default, shown after "Library default".
+  libraryDefaults?: Partial<Record<StackPiece, string>>
 }>()
 const designLabel = computed(() => props.designPresetName ? ` (${props.designPresetName})` : ' (none set)')
 
@@ -348,7 +350,7 @@ function inactiveNote(rule: PosterModeRule): string {
         <tbody>
           <tr v-for="row in tryRows" :key="row.piece" :class="{ lib: row.rule == null }">
             <td>{{ row.label }}</td>
-            <td>{{ row.text }}</td>
+            <td>{{ row.rule == null && libraryDefaults?.[row.piece] ? `${row.text} (${libraryDefaults[row.piece]})` : row.text }}</td>
             <td>{{ deciderText(row.rule) }}<span v-if="row.tie" class="try-tie"> (rules disagreed; hands-off choice won)</span></td>
           </tr>
         </tbody>

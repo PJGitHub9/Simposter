@@ -198,6 +198,7 @@
             :thumb-presets="thumbPresets"
             :card-presets="cardPresets"
             :design-preset-name="designPresetName"
+            :library-defaults="libraryDefaults"
             @update:rules="onRulesChange"
           />
           <p v-if="!(plexMember || group.arrInstanceId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or pick a {{ arrLabel }} above, to add rules.</p>
@@ -349,6 +350,7 @@ import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
 import LibraryMap from './LibraryMap.vue'
+import { buildMap } from '@/services/libraryMap'
 import { loadThumbPresets, loadCardPresets } from '@/services/thumbPresets'
 import { MODE_LABELS, ruleMatchCounts } from '@/services/posterModes'
 
@@ -789,6 +791,13 @@ const defaultArtPlan = (): ArtPlan => ({
   titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
 })
 const plan = computed<ArtPlan>(() => props.group.artPlan || defaultArtPlan())
+// "Try a title": what each piece gets from the Library default (the library map's last row).
+const libraryDefaults = computed(() => {
+  const rows = buildMap(props.group, plan.value, [], isTv.value, props.allPresets, thumbPresets.value, cardPresets.value)
+  const lib = rows[rows.length - 1]
+  if (!lib) return {}
+  return { poster: lib.poster.text, season: lib.season.text, backdrop: lib.backdrop.text, thumb: lib.thumb.text, titlecard: lib.cards.text }
+})
 function onArtPlan(next: ArtPlan) {
   const po = next.poster
   const mode = po.source === 'mediux' ? (po.overlays ? 'mediux_overlay' : 'mediux')
