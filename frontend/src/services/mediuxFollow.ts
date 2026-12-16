@@ -77,6 +77,17 @@ export async function stopFollowing(t: FollowTitle, piece: FollowPiece | 'title_
   return (await res.json()).dropped || 0
 }
 
+/** Follow one stopped piece again (v1.9.120): sends that piece (one season
+ *  poster, for a season) from the set it followed before. */
+export async function refollow(t: FollowTitle, piece: FollowPiece, seasonIndex: number): Promise<void> {
+  const res = await fetch(`${getApiBase()}/api/mediux-follow/refollow`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...t, piece, season_index: seasonIndex }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+}
+
 /** "Sent poster, logo. Skipped square art (Square art is Plex only)." */
 export function importSummary(r: ImportResult): string {
   const parts: string[] = []

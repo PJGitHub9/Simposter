@@ -79,12 +79,28 @@ function onThumbError(key: string) {
   failed.value = new Set(failed.value).add(key)
 }
 
-function followTag(s: number, e: number): { text: string; kind: string } {
-  const f = server.value?.follows[k(s, e)]
-  if (!f) return { text: '', kind: '' }
-  if (f.status === 'following') return { text: `Following ${f.creator || 'a creator'}`, kind: 'following' }
-  if (f.status === 'gone') return { text: 'Creator removed it', kind: 'gone' }
-  return { text: '', kind: '' }
+// Where each card came from (v1.9.120), so a followed set card stands out
+// from one made in Simposter and the server's own image.
+function followTag(s: number, ep: ServerEpisode): { text: string; kind: string; tip: string } {
+  const f = server.value?.follows[k(s, ep.episode)]
+  const who = f?.creator || 'a creator'
+  const src = ep.source || (f?.status === 'following' ? 'set' : f?.status === 'gone' ? 'gone' : '')
+  if (src === 'set') return { text: `Following ${who}`, kind: 'following',
+    tip: `From ${who}'s MediUX set${f?.set_id ? ` #${f.set_id}` : ''}. Updates when they change it.` }
+  if (src === 'gone') return { text: 'Creator removed it', kind: 'gone', tip: `${who} removed this card from the set; the last one stays.` }
+  if (src === 'made_pending') {
+    const by = server.value?.upgrade_from || 'the creator'
+    return { text: 'Made in Simposter · pending set upgrade', kind: 'made',
+      tip: `${by}'s set has no card for this episode yet. When ${by} adds one, Simposter sends it and follows it.` }
+  }
+  if (src === 'made') return { text: 'Made in Simposter', kind: 'made', tip: 'Made with a title card preset or the designer. Not followed.' }
+  if (src === 'unfollowed') return { text: f?.creator ? `${f.creator}'s, not followed` : 'Not followed', kind: 'own',
+    tip: 'A set card you stopped following. It stays as it is.' }
+  if (src === 'server') return { text: "Server's own", kind: 'own', tip: 'The image your server has. Simposter never sent this one.' }
+  return { text: '', kind: '', tip: '' }
+}
+function isFollowed(s: number, ep: ServerEpisode): boolean {
+  return followTag(s, ep).kind === 'following'
 }
 
 function toggle(key: string) {
@@ -343,6 +359,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
               <img v-if="nowThumb(ep) && !failed.has(k(current.season, ep.episode))" :src="nowThumb(ep) as string" alt="" loading="lazy"
                 @error="onThumbError(k(current.season, ep.episode))" />
               <span v-else class="tc-empty">No image</span>
+              <span v-if="isFollowed(current.season, ep)" class="tc-badge" :title="followTag(current.season, ep).tip">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>
+                Set followed
+              </span>
               <span class="tc-edit-tag" aria-hidden="true">Edit</span>
             </button>
             <div class="tc-meta">
@@ -350,8 +370,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
               <span v-if="showPreview" class="tc-tag" :class="{ 'tc-tag-on': ticked.has(k(current.season, ep.episode)) }">
                 {{ !setCardMap.has(k(current.season, ep.episode)) ? 'Not in this set, stays' : ticked.has(k(current.season, ep.episode)) ? 'Will import' : 'Not ticked' }}
               </span>
-              <span v-else-if="followTag(current.season, ep.episode).text" class="tc-tag" :class="'tc-tag-' + followTag(current.season, ep.episode).kind">
-                {{ followTag(current.season, ep.episode).text }}
+              <span v-else-if="followTag(current.season, ep).text" class="tc-tag" :class="'tc-tag-' + followTag(current.season, ep).kind"
+                :title="followTag(current.season, ep).tip">
+                {{ followTag(current.season, ep).text }}
               </span>
               <span v-if="!showPreview && ep.changed_on?.length" class="tc-tag tc-tag-gone"
                 :title="'The card on ' + ep.changed_on.join(', ') + ' is not the one Simposter sent. Import again to put it back.'">
@@ -454,6 +475,12 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tc-tag { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-tag-on, .tc-tag-following { color: var(--accent); }
 .tc-tag-gone { color: #f0a020; }
+.tc-tag-made { color: var(--text-secondary); }
+.tc-badge {
+  position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px;
+  background: var(--accent); color: var(--accent-contrast); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
 .tc-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
 .tc-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; border-radius: 8px;

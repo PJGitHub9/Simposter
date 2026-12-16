@@ -23,7 +23,7 @@ import { useActivity } from '@/stores/activity'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import type { MovieInput } from '@/services/types'
 import {
-  importAndFollow, importSummary, stopFollowing,
+  importAndFollow, importSummary, refollow, stopFollowing,
   type FollowPiece, type FollowRow, type FollowTitle,
 } from '@/services/mediuxFollow'
 import {
@@ -114,6 +114,26 @@ async function stopSeason(r: FollowRow) {
     await loadInfo()
   } catch (e) {
     say(`Couldn't stop following: ${(e as Error).message}`, true)
+  } finally {
+    busy.value = false
+  }
+}
+
+// Follow a stopped piece again (v1.9.120): sends just that piece (one season
+// poster, for a season row) from the set it followed, then follows it.
+async function followAgain(piece: FollowPiece, r: FollowRow) {
+  if (!title.value || busy.value) return
+  const what = r.season_index >= 0 ? seasonLabel(r.season_index) : PIECE_LABELS[piece].toLowerCase()
+  const who = r.creator || 'the creator'
+  if (!window.confirm(`Follow ${who}'s ${what}${r.season_index >= 0 ? ' poster' : ''} again? It's sent from the set now and replaces the one on your servers.`)) return
+  busy.value = true
+  say('')
+  try {
+    await refollow(title.value, piece, r.season_index)
+    say(`Following ${who} again for ${r.season_index >= 0 ? what.toLowerCase() : `the ${what}`}.`)
+    await reload()
+  } catch (e) {
+    say(`Couldn't follow again: ${(e as Error).message}`, true)
   } finally {
     busy.value = false
   }
@@ -688,6 +708,10 @@ watch(() => props.movie.key, async () => {
                   <!-- Why it can't be taken, in the tile: the header is too narrow for it (v1.9.54). -->
                   <span v-if="reasonFor(p)" class="tw-off-reason" :class="{ 'tw-off-reason-over': images[p] }">{{ reasonFor(p) }}</span>
                 </div>
+                <button v-if="!previewing && canTake(p) && rowFor(p)?.status === 'dropped'" type="button"
+                  class="tw-link tw-refollow" :disabled="busy"
+                  :title="`Send ${rowFor(p)?.creator || 'the creator'}'s ${PIECE_LABELS[p].toLowerCase()} again and follow it`"
+                  @click="followAgain(p, rowFor(p)!)">Follow {{ rowFor(p)?.creator || 'the set' }} again</button>
               </div>
             </div>
 
@@ -719,6 +743,9 @@ watch(() => props.movie.key, async () => {
                   <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
                   <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
                   <button v-if="r.status === 'following'" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopSeason(r)">Stop</button>
+                  <button v-else-if="r.status === 'dropped'" type="button" class="tw-btn tw-btn-sm" :disabled="busy"
+                    :title="`Send ${r.creator || 'the creator'}'s ${seasonLabel(r.season_index).toLowerCase()} poster again and follow it`"
+                    @click="followAgain('poster', r)">Follow again</button>
                 </li>
               </ul>
             </template>
@@ -1110,6 +1137,8 @@ watch(() => props.movie.key, async () => {
 .tw-season:last-child { border-bottom: 1px solid var(--border); }
 .tw-season-name { min-width: 90px; font-size: var(--fs-small); color: var(--text-primary); }
 .tw-season .tw-btn { margin-left: auto; }
+.tw-refollow { align-self: flex-start; font-size: var(--fs-meta); }
+.tw-refollow:disabled { opacity: 0.5; cursor: default; }
 
 .tw-editor-layer { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--bg); }
 .tw-editor-bar { padding: 8px 16px; border-bottom: 1px solid var(--border); }

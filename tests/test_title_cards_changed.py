@@ -44,7 +44,7 @@ def setup(action="list"):
     tc.episodes = lambda sid, key, refresh=False: [dict(e) for e in EPS.get(sid, [])]
     tc.current_thumb = lambda sid, item, refresh=False: ON_SERVER.get(item)
 
-    def send(typ, sid, item, data):
+    def send(typ, sid, item, data, origin=None):
         SENT.append((item, data))
         ON_SERVER[item] = data
         tc._remember_sent(sid, item, data)

@@ -106,7 +106,7 @@ def test_render_cards_sends_each_episode_and_stops_mediux_follow():
     batch_art._images = lambda tmdb, tv: {"backdrops": [{"url": "https://x/backdrop.jpg"}], "logos": [{"url": "https://x/logo.png"}]}
     title_cards._season_episodes = lambda tmdb, s: {1: {"episode": 1, "name": "Pilot", "still": "https://x/still1.jpg"}}
     sent = []
-    title_cards._send = lambda t, sid, key, data: sent.append((sid, key, _jpeg(data).size))
+    title_cards._send = lambda t, sid, key, data, origin=None: sent.append((sid, key, _jpeg(data).size))
     title_cards._record_stamps = lambda copies: None
     mf.ensure_tables()
     mf.follow("g1", "tv", "tmdb:77", title_cards.TITLE_CARD, title_cards.follow_index(1, 1), "9", "bob", "i", False, "Show")

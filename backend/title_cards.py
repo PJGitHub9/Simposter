@@ -106,18 +106,72 @@ def server_cards(server_id: str, library_id: str, tmdb_id, tvdb_id) -> Dict[str,
             continue
         servers.append({"server_id": c["server_id"], "label": get_server_label(c["server_id"])})
         changed = changed_cards(c["server_id"])
+        try:
+            sent = _sent_rows(c["server_id"])
+        except Exception:
+            sent = {}
         for ep in eps:
             row = seasons.setdefault(ep["season"], {}).setdefault(
                 ep["episode"], {"episode": ep["episode"], "title": ep.get("title") or "", "keys": {},
-                                "changed_on": []})
+                                "changed_on": [], "sent": False, "made": False})
             row["keys"][c["server_id"]] = ep["key"]
             if str(ep["key"]) in changed:
                 row["changed_on"].append(get_server_label(c["server_id"]))
+            elif str(ep["key"]) in sent:
+                # Simposter's card is on this server (v1.9.120); "made" when
+                # it was made in Simposter, not taken from a MediUX set.
+                row["sent"] = True
+                if sent[str(ep["key"])].get("origin") == "made":
+                    row["made"] = True
             if not row["title"]:
                 row["title"] = ep.get("title") or ""
     others = [c["server_id"] for c in copies if c not in able]
     return {"servers": servers, "not_supported": others, "errors": errors,
             "seasons": [{"season": n, "episodes": [eps[e] for e in sorted(eps)]} for n, eps in sorted(seasons.items())]}
+
+
+def card_source(ep: Dict[str, Any], follow: Optional[Dict[str, Any]], set_pending: bool = False) -> str:
+    """Where an episode's card on the servers came from, for the title
+    window's mark (v1.9.120): "set" (followed from a MediUX set), "made"
+    (made in Simposter), "made_pending" (made in Simposter, and the followed
+    card set will replace it when the creator adds this episode's card:
+    `set_pending`, see pending_set_upgrade()), "unfollowed" (a set's card no
+    longer followed), "gone" (the creator removed it), "changed" (changed
+    outside Simposter) or "server" (the server's own image)."""
+    status = (follow or {}).get("status")
+    if ep.get("changed_on"):
+        return "changed"
+    if status == "following":
+        return "set"
+    if ep.get("made") or (ep.get("sent") and not follow):
+        # The new-episode check sends a followed set's card only to episodes
+        # with no follow row at all (_pending_cards).
+        return "made_pending" if set_pending and not follow else "made"
+    if (follow or {}).get("reason") == "Replaced by a Simposter title card":
+        return "made" if ep.get("sent") else "server"
+    if status == "gone":
+        return "gone"
+    if ep.get("sent"):
+        # Imports always leave a follow row; a card Simposter sent with none
+        # was made here (sent before v1.9.120 kept no origin) and is handled above.
+        return "unfollowed"
+    return "server"
+
+
+def pending_set_upgrade(group_id: str, tmdb_id: Optional[int], follows: Dict[str, Dict[str, Any]]) -> Optional[str]:
+    """The creator whose followed title cards will replace a card made in
+    Simposter once they add one for that episode, else None: the show follows
+    a card set and MediUX first doesn't manage it (same rule as _pending_cards)."""
+    creators = [f.get("creator") or "" for f in follows.values() if f.get("status") == "following"]
+    if not creators or not tmdb_id:
+        return None
+    try:
+        from . import mediux_first
+        if mediux_first.is_on(group_id, "tv", int(tmdb_id)):
+            return None
+    except Exception:
+        pass
+    return creators[0] or "the creator"
 
 
 # --- The card on the server now (small thumbnail) ---------------------------
@@ -190,16 +244,19 @@ _SENT_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_sent (server_id TEXT NOT N
                "fingerprint TEXT, stamp TEXT, changed_at TIMESTAMP, PRIMARY KEY (server_id, item_id))")
 
 
-def _remember_sent(server_id: str, item_id: str, data: bytes) -> None:
+def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[str] = None) -> None:
+    """origin (v1.9.120): "set" for a MediUX set's card, "made" for one made
+    in Simposter, so the title window can tell them apart."""
     from . import database as db, poster_drift
     try:
         fp = poster_drift.fingerprint(data)
         with db.get_db() as conn:
             _ensure_sent_table(conn)
-            conn.execute("INSERT INTO title_card_sent (server_id, item_id, fingerprint, stamp, changed_at) "
-                         "VALUES (?, ?, ?, NULL, NULL) ON CONFLICT(server_id, item_id) DO UPDATE SET "
-                         "fingerprint = excluded.fingerprint, stamp = NULL, changed_at = NULL",
-                         (server_id, str(item_id), fp))
+            conn.execute("INSERT INTO title_card_sent (server_id, item_id, fingerprint, stamp, changed_at, origin) "
+                         "VALUES (?, ?, ?, NULL, NULL, ?) ON CONFLICT(server_id, item_id) DO UPDATE SET "
+                         "fingerprint = excluded.fingerprint, stamp = NULL, changed_at = NULL, "
+                         "origin = excluded.origin",
+                         (server_id, str(item_id), fp, origin))
     except Exception as e:
         logger.debug("[TITLE_CARDS] Couldn't remember the card sent to %s %s: %s", server_id, item_id, e)
 
@@ -209,14 +266,14 @@ def _sent_rows(server_id: str) -> Dict[str, Dict[str, Any]]:
     with db.get_db() as conn:
         _ensure_sent_table(conn)
         return {r["item_id"]: dict(r) for r in conn.execute(
-            "SELECT item_id, fingerprint, stamp, changed_at, label FROM title_card_sent WHERE server_id = ?",
+            "SELECT item_id, fingerprint, stamp, changed_at, label, origin FROM title_card_sent WHERE server_id = ?",
             (server_id,))}
 
 
 # v1.9.69: what a changed card is, so History's Changed Outside Simposter tab
 # can list it (episode label, show, season/episode, the show's key there).
 _SENT_META = (("label", "TEXT"), ("tmdb_id", "INTEGER"), ("season", "INTEGER"), ("episode", "INTEGER"),
-              ("show_key", "TEXT"), ("library_id", "TEXT"))
+              ("show_key", "TEXT"), ("library_id", "TEXT"), ("origin", "TEXT"))
 
 
 def _ensure_sent_table(conn) -> None:
@@ -452,7 +509,7 @@ def _resend_followed(copy: Dict[str, Any], ep: Dict[str, Any], follow: Dict[str,
         if not entry:
             return False
         data = custom_posters.download(entry["url"])
-        _send(copy["type"], copy["server_id"], ep["key"], data)
+        _send(copy["type"], copy["server_id"], ep["key"], data, "set")
         _record_stamps([copy])
         return True
     except Exception as e:
@@ -462,7 +519,7 @@ def _resend_followed(copy: Dict[str, Any], ep: Dict[str, Any], follow: Dict[str,
 
 # --- Import --------------------------------------------------------------------
 
-def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
+def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Optional[str] = None) -> None:
     from .media_server.base import ImageType
     from .api.save import normalize_backdrop_for_plex
     client = _client(server_id)
@@ -474,7 +531,7 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     else:
         client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
     _forget_thumb(server_id, item_id)
-    _remember_sent(server_id, item_id, data)
+    _remember_sent(server_id, item_id, data, origin)
 
 
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
@@ -545,7 +602,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             ok = False
             for c, ep_key in targets if data else []:
                 try:
-                    _send(c["type"], c["server_id"], ep_key, data)
+                    _send(c["type"], c["server_id"], ep_key, data, "set")
                     ok = True
                     per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
                 except Exception as e:
@@ -715,7 +772,7 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
         return out
     for c, ep in targets:
         try:
-            _send(c["type"], c["server_id"], ep["key"], data)
+            _send(c["type"], c["server_id"], ep["key"], data, "made")
             out["servers"].append(c["server_id"])
         except Exception as e:
             out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
@@ -822,7 +879,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         ok = False
         for c, ep in targets if data else []:
             try:
-                _send(c["type"], c["server_id"], ep["key"], data)
+                _send(c["type"], c["server_id"], ep["key"], data, "made")
                 ok = True
                 per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
             except Exception as e:

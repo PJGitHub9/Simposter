@@ -415,6 +415,88 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors, "waiting": waiting}
 
 
+def refollow(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
+             tvdb_id: Optional[int], piece: str, season_index: int = -1) -> Dict[str, Any]:
+    """Follow one stopped piece again (v1.9.120): a season poster, the
+    show/movie poster or a logo/backdrop/square art/thumb. Sends that one
+    piece from the set it followed before and follows it again; nothing else
+    of the title is sent. Returns {status: ok|error, sent, errors}. Never raises."""
+    from . import custom_posters
+    out: Dict[str, Any] = {"status": "error", "sent": [], "errors": []}
+    try:
+        if piece not in PIECES:
+            out["errors"].append("Only posters, logos, backdrops, square art and thumbs can be followed again here")
+            return out
+        season_index = int(season_index if season_index is not None else -1)
+        if piece != "poster" and season_index != -1:
+            out["errors"].append("Only posters have seasons")
+            return out
+        gid, copies = _copies(server_id, library_id, media_type, tmdb_id, tvdb_id)
+        if not copies:
+            out["errors"].append("Title not found in this library group")
+            return out
+        item_key = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        row = next((r for r in list_for_item(gid, media_type, item_key)
+                    if r["piece"] == piece and int(r["season_index"]) == season_index), None)
+        what = "this poster" if piece == "poster" and season_index < 0 else (
+            ("specials" if season_index == 0 else f"season {season_index}") if piece == "poster"
+            else piece.replace("_", " "))
+        if not row or not row.get("set_id"):
+            out["errors"].append(f"Nothing to follow again: {what} never came from a MediUX set")
+            return out
+        if row["status"] == "following":
+            out["status"] = "ok"
+            return out
+        try:
+            s = _find_set(media_type, tmdb_id, row["set_id"])
+        except Exception as e:
+            out["errors"].append(f"MediUX: {e}")
+            return out
+        if not s:
+            out["errors"].append(f"{row.get('creator') or 'The creator'}'s set isn't on MediUX any more")
+            return out
+        creator = s.get("creator") or row.get("creator") or ""
+        title, year = copies[0].get("title") or "", copies[0].get("year")
+        sent: List[str] = []
+        errors: List[str] = []
+        if piece == "poster":
+            if season_index < 0:
+                entry = s.get("poster")
+            else:
+                sp = s.get("season_posters") or {}
+                entry = sp.get(season_index) or sp.get(str(season_index))
+            if not entry:
+                out["errors"].append(f"{creator or 'The creator'}'s set no longer has {what}")
+                return out
+            # set_mode False: the title's poster mode stays as it is (the set's
+            # other pieces already follow under it), and with overlays the
+            # preset last drawn on the title is used, as on a follow update.
+            _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, {season_index: entry},
+                            str(row["set_id"]), creator, bool(row.get("with_overlays")), title, year,
+                            sent, errors, set_mode=False)
+        else:
+            entry = s.get(piece)
+            if not entry:
+                out["errors"].append(f"{creator or 'The creator'}'s set no longer has a {what}")
+                return out
+            skipped: List[Dict[str, str]] = []
+            _import_art(gid, media_type, item_key, copies, piece, entry, str(row["set_id"]), creator, title,
+                        sent, skipped, errors)
+            errors.extend(x["reason"] for x in skipped)
+        out["sent"], out["errors"] = sent, errors
+        out["status"] = "ok" if sent else "error"
+        if sent:
+            schedule_check()
+            logger.info("[MEDIUX_FOLLOW] Following %s of %s again (%s's set %s)", what, title or item_key,
+                        creator or "?", row["set_id"])
+        elif not errors:
+            out["errors"].append(f"Couldn't send {what} to any server")
+    except Exception as e:
+        logger.warning("[MEDIUX_FOLLOW] Follow again failed: %s", e)
+        out["errors"].append(str(e))
+    return out
+
+
 def _each_copy(copies, fn) -> List[Any]:
     """fn(copy) for every copy, one server at a time per server but the
     servers side by side (v1.9.42: a set's 9 MB backdrop to three servers

@@ -31,7 +31,7 @@ def setup(cards):
     custom_posters.download = lambda url, force=False: url.encode()
     mf._server_type = lambda sid: "plex"
     tc.episodes = lambda sid, key, refresh=False: EPS.get(sid, [])
-    tc._send = lambda typ, sid, item, data: SENT.append((item, data.decode()))
+    tc._send = lambda typ, sid, item, data, origin=None: SENT.append((item, data.decode()))
     mf.schedule_check = lambda: True
     mediux_client._write_cache("show", 1399, [show_set(cards)])
     mediux_client.get_show_sets = lambda t: ASKED.append(t) or mediux_client.cached_show_sets(t)

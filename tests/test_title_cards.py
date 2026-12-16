@@ -33,7 +33,7 @@ def setup(types=None):
     custom_posters.download = lambda url, force=False: url.encode()
     mf._server_type = lambda sid: types.get(sid, "")
     tc.episodes = lambda sid, key, refresh=False: EPS.get(sid, [])
-    tc._send = lambda typ, sid, item, data: SENT.append((sid, item, data.decode()))
+    tc._send = lambda typ, sid, item, data, origin=None: SENT.append((sid, item, data.decode()))
     mf.schedule_check = lambda: True
 
 

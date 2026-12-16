@@ -117,6 +117,11 @@ export interface ServerEpisode {
   keys: Record<string, string>
   // Servers where the followed card was changed outside Simposter.
   changed_on?: string[]
+  /** Where the card came from (v1.9.120): followed from a set, made in
+   *  Simposter (made_pending: the followed set replaces it once the creator
+   *  adds this episode's card), a set card no longer followed, removed by
+   *  the creator, changed outside Simposter, or the server's own image. */
+  source?: 'set' | 'made' | 'made_pending' | 'unfollowed' | 'gone' | 'changed' | 'server'
 }
 
 export interface ServerTitleCards {
@@ -126,6 +131,8 @@ export interface ServerTitleCards {
   seasons: { season: number; episodes: ServerEpisode[] }[]
   /** "season:episode" → the set its title card follows */
   follows: Record<string, { status: string; set_id: string; creator: string; reason?: string | null }>
+  /** The creator whose followed cards will replace ones made in Simposter (v1.9.120). */
+  upgrade_from?: string | null
 }
 
 export interface TitleCardJob {

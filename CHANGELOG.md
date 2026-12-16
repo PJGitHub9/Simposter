@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.120 (2026-12-16)
+
+`simposter-v2` branch (cloud agent).
+
+### Added
+- **Follow again.** A season poster you stopped following shows a "Follow again" button in the title window's Season posters list. It sends that one season's poster from the set it followed (to every copy of the show) and follows it again; the other seasons and pieces are left alone, and the title's poster mode stays as it is. A poster, logo, backdrop, square art or thumb you stopped following, or changed by hand, gets a "Follow <creator> again" link under its tile that does the same for that piece. New `mediux_follow.refollow()` and `POST /api/mediux-follow/refollow`.
+- **Title cards say where they came from.** In the title window's Title cards section, a card followed from a MediUX set has a "Set followed" badge on the image, and its line reads "Following <creator>" (hover for the set number). Cards made with a title card preset or the designer read "Made in Simposter", or "Made in Simposter · pending set upgrade" when the show follows a creator's title cards and that creator's set has no card for the episode yet (the new-episode check sends and follows theirs once they add it; not when MediUX first manages the show or the episode's followed card was replaced on purpose), a set card you stopped following reads "<creator>'s, not followed", and the rest read "Server's own". Simposter now records whether each card it sends came from a set or was made here (`title_card_sent.origin`); cards sent before this version count as made here when no set follows them. New `title_cards.card_source()`.
+
 ## v1.9.119 (2026-12-16)
 
 `simposter-v2` branch (cloud agent). Also lists the fixes pushed earlier today under v1.9.118 (b9ca0a9 to cc4fe88), which had no changelog entry of their own.

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.120',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A season poster you stopped following has a "Follow again" button in the title window. It sends that season\'s poster from the set again and follows it, without touching the other seasons. Other pieces you stopped following get a "Follow again" link under their tile.',
+          'Title cards in the title window show where they came from: a "Set followed" badge on cards that follow a MediUX set, and "Made in Simposter" or "Server\'s own" on the rest. A card you made reads "pending set upgrade" when the creator you follow will replace it once they add that episode\'s card.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.119',
     date: '2026-12-16',
     sections: [

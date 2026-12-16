@@ -23,7 +23,7 @@ def _setup():
            "plex-1": [{"key": "p101", "season": 1, "episode": 1, "title": "Pilot"}]}
     title_cards.episodes = lambda sid, key, refresh=False: eps[sid]
     sent = []
-    title_cards._send = lambda t, sid, key, data: sent.append((sid, key, Image.open(io.BytesIO(data)).convert("RGB")))
+    title_cards._send = lambda t, sid, key, data, origin=None: sent.append((sid, key, Image.open(io.BytesIO(data)).convert("RGB")))
     title_cards._record_stamps = lambda copies: None
     mf.ensure_tables()
     from backend.main import app

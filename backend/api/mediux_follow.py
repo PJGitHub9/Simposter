@@ -348,6 +348,27 @@ def api_drop(req: DropRequest):
     return {"dropped": n}
 
 
+class RefollowRequest(_Title):
+    piece: str = "poster"
+    season_index: int = -1
+
+
+@router.post("/mediux-follow/refollow")
+def api_refollow(req: RefollowRequest):
+    """Follow one stopped piece again (a season poster, the poster, logo, ...):
+    sends that piece from the set it followed before (v1.9.120)."""
+    _key(req)
+    if req.piece not in mf.PIECES:
+        raise HTTPException(400, f"piece must be one of {', '.join(mf.PIECES)}")
+    if not req.tmdb_id:
+        raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
+    res = mf.refollow(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
+                      req.piece, req.season_index)
+    if res["status"] != "ok":
+        raise HTTPException(400, "; ".join(res["errors"][:3]) or "Nothing was sent")
+    return res
+
+
 @router.post("/mediux-follow/check")
 def api_check(full: bool = False):
     """Start a follow check now, in the background. started is False, with a
@@ -688,6 +709,12 @@ def api_title_cards_server(server_id: str = "plex-1", library_id: str = "", tmdb
             follows[f"{sn}:{en}"] = {"status": r["status"], "set_id": r["set_id"], "creator": r["creator"],
                                      "reason": r.get("status_reason")}
     out["follows"] = follows
+    upgrade_from = title_cards.pending_set_upgrade(gid, tmdb_id, follows)
+    out["upgrade_from"] = upgrade_from
+    for season in out.get("seasons") or []:
+        for ep in season["episodes"]:
+            ep["source"] = title_cards.card_source(ep, follows.get(f"{season['season']}:{ep['episode']}"),
+                                                   set_pending=bool(upgrade_from))
     return out
 
 
