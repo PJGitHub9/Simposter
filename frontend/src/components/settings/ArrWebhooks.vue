@@ -20,6 +20,7 @@ const app = computed(() => props.inst.name || label.value)
 const hooks = ref<Hook[]>([])
 const loading = ref(false)
 const busy = ref(false)
+const adding = ref(false)
 const message = ref<{ ok: boolean; text: string } | null>(null)
 
 const ADDRESS_KEY = 'simposter-webhook-address'
@@ -71,6 +72,7 @@ const canAdd = computed(() => !props.unsaved && !busy.value && /^https?:\/\//i.t
 async function add() {
   if (!canAdd.value) return
   busy.value = true
+  adding.value = true
   message.value = null
   try {
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhooks`, {
@@ -88,6 +90,7 @@ async function add() {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not add the webhook' }
   } finally {
     busy.value = false
+    adding.value = false
   }
 }
 
@@ -141,6 +144,7 @@ watch(() => props.unsaved, u => { if (!u) load() })
         </select>
         <button type="button" class="secondary" :disabled="!canAdd" @click="add">{{ busy ? 'Working…' : 'Add webhook' }}</button>
       </div>
+      <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
       <p class="scan-hint">One webhook is enough. Each title gets its library's design preset (Settings → Libraries), or a rule's preset when its tag matches.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>

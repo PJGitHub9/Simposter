@@ -33,6 +33,30 @@ class ArrError(Exception):
     pass
 
 
+class ArrTimeout(ArrError):
+    """Radarr/Sonarr took the request but didn't answer in time."""
+
+
+# How long to wait for Radarr/Sonarr to save a webhook. Before saving, they
+# call the Simposter address with a test event and wait for it, so an address
+# they can't reach makes the save itself slow. 30 seconds cut that short, and
+# the error then named Radarr's address instead of the Simposter one.
+ADD_TIMEOUT = 120
+
+# When each app's webhook last reached Simposter (any call to /api/webhook/radarr
+# or /sonarr, refused or not). Tells "the test call never arrived" apart from
+# "it arrived, but Radarr was slow" after a timed-out save.
+_INCOMING: Dict[str, float] = {}
+
+
+def note_incoming_call(type_: str) -> None:
+    _INCOMING[type_] = time.time()
+
+
+def last_incoming_call(type_: str) -> float:
+    return _INCOMING.get(type_, 0.0)
+
+
 def _instances() -> List[Dict[str, Any]]:
     try:
         ui = db.get_ui_settings() or {}
@@ -82,6 +106,8 @@ def _send(method: str, url: str, api_key: str, path: str, json_body: Any = None,
         r = requests.request(method, f"{base}{path}", json=json_body,
                              headers={"X-Api-Key": str(api_key or ""), "User-Agent": api_user_agent()},
                              timeout=timeout, allow_redirects=False) if method in ("POST", "PUT", "DELETE") else None
+    except requests.exceptions.ReadTimeout as e:
+        raise ArrTimeout(redact_secrets(f"Couldn't reach {base}: {e}"))
     except requests.RequestException as e:
         raise ArrError(redact_secrets(f"Couldn't reach {base}: {e}"))
     if r is None:
@@ -202,7 +228,11 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str, name: str = "Simp
         mf = _field(entry, "method")
         if mf is not None:
             mf["value"] = 1  # POST
-        status, data = _send("POST", url, key, "/api/v3/notification", entry)
+        started = time.time()
+        try:
+            status, data = _send("POST", url, key, "/api/v3/notification", entry, timeout=ADD_TIMEOUT)
+        except ArrTimeout:
+            return _after_add_timeout(instance, webhook_url, name or "Simposter", started)
     except ArrError as e:
         out["error"] = str(e)
         logger.warning("[ARR] Couldn't add the Simposter webhook to %s: %s", instance.get("name") or app, out["error"])
@@ -221,13 +251,46 @@ def create_webhook(instance: Dict[str, Any], webhook_url: str, name: str = "Simp
                              "Settings → Automation → Webhook secret")
         elif any(w in low for w in ("refused", "timed out", "timeout", "no such host", "name or service",
                                     "resolve", "unreachable", "no route")):
-            out["error"] += (f". Use an address {app} itself can reach, such as this computer's "
-                             "LAN address, not localhost or a sign-in page")
+            out["error"] += (f". Check that {app} can open {p.scheme}://{p.netloc}, for example with curl from "
+                             f"inside the {app} container. A VPN container or a separate Docker network can block it. "
+                             f"Use an address {app} itself can reach, not localhost or a sign-in page")
         logger.warning("[ARR] Couldn't add the Simposter webhook to %s (HTTP %s): %s",
                        instance.get("name") or app, status, out["error"])
         return out
     logger.info("[ARR] Created the Simposter webhook in %s (%s)", instance.get("name") or app, url)
     return {"status": "created", "name": name or "Simposter", "error": ""}
+
+
+def _after_add_timeout(instance: Dict[str, Any], webhook_url: str, name: str, started: float) -> Dict[str, Any]:
+    """Radarr/Sonarr didn't answer the save in time. It may still have saved the
+    webhook, so look first; otherwise say whether its test call ever reached
+    Simposter, which is what usually makes the save hang."""
+    from urllib.parse import urlparse
+    type_ = str(instance.get("type") or "")
+    app = type_.capitalize() or "Radarr"
+    label = instance.get("name") or app
+    try:
+        existing = _get(instance.get("url"), instance.get("apiKey"), "/api/v3/notification", 15)
+    except ArrError:
+        existing = None
+    for n in existing if isinstance(existing, list) else []:
+        f = _field(n, "url") if isinstance(n, dict) and n.get("implementation") == "Webhook" else None
+        if f and str(f.get("value") or "") == webhook_url:
+            logger.info("[ARR] %s answered slowly, but saved the Simposter webhook", label)
+            return {"status": "created", "name": str(n.get("name") or name), "error": ""}
+    p = urlparse(webhook_url)
+    where = f"{p.scheme}://{p.netloc}"
+    if last_incoming_call(type_) >= started:
+        err = (f"{app} didn't finish saving the webhook within {ADD_TIMEOUT} seconds, though its test call "
+               f"reached Simposter. Try again, and if it keeps happening, look in {app}'s log (System → Logs)")
+    else:
+        err = (f"{app} didn't answer within {ADD_TIMEOUT} seconds. Before it saves a webhook, {app} calls Simposter "
+               f"at {where} to test it, and that call never arrived. Check that {app} can open {where}, for example "
+               f"with curl from inside the {app} container. A VPN container or a separate Docker network can block it. "
+               f"Then use an address {app} itself can reach")
+    err = redact_secrets(err)
+    logger.warning("[ARR] Couldn't add the Simposter webhook to %s: %s", label, err)
+    return {"status": "error", "name": "", "error": err}
 
 
 def _parse_hook(type_: str, value: str) -> Dict[str, Any]:

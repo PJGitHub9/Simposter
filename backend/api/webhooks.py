@@ -45,6 +45,12 @@ def verify_webhook_secret(request: Request) -> None:
     how Radarr/Sonarr/Tautulli let you attach a custom header or query string to
     webhook URLs.
     """
+    # Note the call before checking the secret: after a timed-out "Add webhook",
+    # Settings says whether Radarr/Sonarr's test call got here at all.
+    from .. import arr_client
+    for app in arr_client.TYPES:
+        if f"/webhook/{app}" in request.url.path:
+            arr_client.note_incoming_call(app)
     secret = settings.WEBHOOK_SECRET
     if not secret:
         return
