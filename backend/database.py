@@ -1525,6 +1525,40 @@ def init_database():
             if _col not in [r[1] for r in cursor.execute(f"PRAGMA table_info({_tbl})").fetchall()]:
                 cursor.execute(f"ALTER TABLE {_tbl} ADD COLUMN {_col} {_type}")
 
+        # Seerr snapshot (backend/seerr_data.py): one row per request, replaced
+        # as a whole on every successful sync.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS seerr_requests (
+                media_type TEXT NOT NULL,
+                tmdb_id INTEGER,
+                tvdb_id INTEGER,
+                requested_by TEXT NOT NULL,
+                requested_at TEXT,
+                request_status INTEGER,
+                is_4k INTEGER,
+                media_status INTEGER,
+                approved_by TEXT,
+                avatar TEXT,
+                seasons TEXT,
+                season_status TEXT
+            )
+        """)
+        # v1.9.115: requested seasons ("1,2,3") and each season's Seerr status ({"1": 5}).
+        _srr_cols = {r[1] for r in cursor.execute("PRAGMA table_info(seerr_requests)").fetchall()}
+        for _col in ("seasons", "season_status"):
+            if _col not in _srr_cols:
+                cursor.execute(f"ALTER TABLE seerr_requests ADD COLUMN {_col} TEXT")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tmdb ON seerr_requests(tmdb_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tvdb ON seerr_requests(tvdb_id)")
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS seerr_sync (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                fetched_at REAL,
+                last_error TEXT,
+                last_attempt_at REAL
+            )
+        """)
+
         # Sign-in tokens for list sources (WeTrakr, SIMKL). Kept out of the
         # settings table, which every Settings save rebuilds from the page's
         # copy, so a stale page can never wipe a token the server just stored.
@@ -1939,6 +1973,8 @@ _STRING_ONLY_SETTINGS_KEYS = {
     "floppy.token",
     "maintainerr.url",
     "maintainerr.apiKey",
+    "seerr.url",
+    "seerr.apiKey",
     "mediux.apiKey",
     "automation.webhookSecret",
     "posterApi.key",

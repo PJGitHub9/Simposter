@@ -31,6 +31,7 @@ _HOST_BOUND_SECRETS = {
     "plex.token": "plex.url",
     "floppy.token": "floppy.url",
     "maintainerr.apiKey": "maintainerr.url",
+    "seerr.apiKey": "seerr.url",
 }
 
 

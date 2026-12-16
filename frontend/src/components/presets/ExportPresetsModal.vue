@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Export presets (v1.9.115): tick presets by kind, download one file.
+// Export presets (v1.9.117): tick presets by kind, download one file.
 // Uses the share endpoint (backend/api/preset_share.py): a .json, or a .zip
 // when overlay images or fonts go with it. Template Manager > Import opens both.
 import { computed, ref } from 'vue'

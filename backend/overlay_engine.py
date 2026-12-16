@@ -106,6 +106,98 @@ def _fill_maintainerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
     ctx["maintainerr_collection"] = list(match["collections"])
 
 
+# Seerr requests (backend/seerr_data.py): who asked for the title.
+# {requested_by} is the first requester; the "requested_by" rule field matches
+# anyone who requested it.
+SEERR_FIELDS = {"requested_by", "request_count", "days_since_request", "approved_by", "seerr_status", "requested_4k",
+                "requested_season_count", "season_requested"}
+SEERR_TEXT_KEYS = SEERR_FIELDS | {"requested_by_all", "requested_date", "requested_seasons"}
+# Image source for an image layer, or the image next to a text layer.
+SEERR_AVATAR_SOURCE = "seerr_avatar"
+
+
+def _uses_seerr_avatar(element: Dict[str, Any]) -> bool:
+    return str(element.get("image_source") or "") == SEERR_AVATAR_SOURCE
+
+
+def _days_since(iso: Any, today: Any) -> Optional[int]:
+    start, end = _parse_date(iso), _parse_date(today) or _date.today()
+    return max(0, (end - start).days) if start else None
+
+
+def overlay_metadata(options: Dict[str, Any]) -> Dict[str, Any]:
+    """The render options' overlay metadata, plus the season number when the
+    poster is a season's (render options carry it as season_number)."""
+    meta = dict(options.get("metadata") or {})
+    season = options.get("season_number")
+    if meta.get("season_number") in (None, "") and season not in (None, ""):
+        meta["season_number"] = season
+    return meta
+
+
+def _season_of(ctx: Dict[str, Any]) -> Optional[int]:
+    try:
+        return int(ctx.get("season_number")) if ctx.get("season_number") not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
+    """Requester values for the item, from the Seerr snapshot. Values already
+    in ctx (the preview's example values) win."""
+    if ctx.get("requested_by") not in (None, "", []):
+        given = ctx["requested_by"]
+        names = [str(n) for n in given] if isinstance(given, (list, tuple)) else [str(given)]
+        ctx["requested_by"] = names
+        ctx.setdefault("requested_by_all", ", ".join(names))
+        ctx.setdefault("request_count", len(names))
+        if ctx.get("days_since_request") in (None, "") and ctx.get("requested_date"):
+            ctx["days_since_request"] = _days_since(ctx["requested_date"], ctx.get("today"))
+        return
+    from . import seerr_client as sc
+    if not sc.is_configured():
+        notes["requested_by"] = "Seerr not set up (Settings → Ratings & Lists)"
+        return
+    from . import seerr_data as sd
+    try:
+        sd.ensure_fresh()
+        tmdb_id, tvdb_id, media_type = _item_ids(ctx)
+        if tvdb_id in (None, "") and ctx.get("tvdb_id"):
+            tvdb_id = ctx.get("tvdb_id")
+        match = sd.lookup(tmdb_id, tvdb_id, media_type, season=_season_of(ctx))
+    except Exception as e:
+        notes["requested_by"] = f"Seerr lookup failed: {e}"
+        return
+    if not match:
+        why = "no Seerr request for this title" if _season_of(ctx) is None else "no Seerr request for this season"
+        err = sd.status().get("last_error")
+        if err:
+            why += f" (Seerr not reachable: {err})"
+        notes["requested_by"] = why
+        if _season_of(ctx) is not None and "Seerr not reachable" not in why:
+            ctx["season_requested"] = "no"
+        return
+    # A list, so the rule matches any requester; {requested_by} shows the first.
+    ctx["requested_by"] = list(match["all"])
+    ctx["requested_by_all"] = ", ".join(match["all"])
+    ctx["request_count"] = match["count"]
+    if match.get("date"):
+        ctx["requested_date"] = match["date"]
+        ctx["days_since_request"] = _days_since(match["date"], ctx.get("today"))
+    if match.get("approved_by"):
+        ctx["approved_by"] = match["approved_by"]
+    if match.get("status"):
+        ctx["seerr_status"] = match["status"]
+    ctx["requested_4k"] = "yes" if match.get("is_4k") else "no"
+    if match.get("seasons"):
+        ctx["requested_seasons"] = sd.format_seasons(match["seasons"])
+        ctx["requested_season_count"] = len(match["seasons"])
+    if _season_of(ctx) is not None:
+        ctx["season_requested"] = "yes" if match.get("season_requested") else "no"
+    if match.get("avatar"):
+        ctx["_requester_avatar"] = match["avatar"]
+
+
 def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Which lazily-loaded data the elements use: stored file paths, MDBList
     ratings (conditions or text variables), and list membership (conditions;
@@ -113,7 +205,7 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "media_server": False}
+             "maintainerr": False, "seerr": False, "media_server": False}
     for element in elements:
         for cond in element.get("conditions") or []:
             if not isinstance(cond, dict):
@@ -137,6 +229,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["status"] = True
             elif field in MAINTAINERR_FIELDS:
                 needs["maintainerr"] = True
+            elif field in SEERR_TEXT_KEYS:
+                needs["seerr"] = True
             elif field == "network":
                 needs["network"] = True
             elif field in _REGIONAL_FIELDS:
@@ -148,6 +242,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 for value in (cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]):
                     if value and str(value) not in needs["lists"]:
                         needs["lists"].append(str(value))
+        if _uses_seerr_avatar(element):
+            needs["seerr"] = True
         text = element.get("text")
         if text:
             names = {m.group(1) for m in _VAR_RE.finditer(str(text))}
@@ -164,6 +260,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["status"] = True
             if names & MAINTAINERR_TEXT_KEYS:
                 needs["maintainerr"] = True
+            if names & SEERR_TEXT_KEYS:
+                needs["seerr"] = True
     return needs
 
 
@@ -384,6 +482,7 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("content_ratings", [])
     needs.setdefault("streaming", [])
     needs.setdefault("maintainerr", False)
+    needs.setdefault("seerr", False)
     needs.setdefault("media_server", False)
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
@@ -391,6 +490,10 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     notes: Dict[str, str] = {}
     ctx["_notes"] = notes
     ctx["resolution"] = normalize_resolution(ctx.get("video_resolution"))
+    # "Poster" rule: a show's series poster or one of its season posters.
+    if ctx.get("poster_level") in (None, ""):
+        is_show = str(ctx.get("media_type") or "").lower() in ("tv", "show", "tv-show", "season")
+        ctx["poster_level"] = "season" if _season_of(ctx) is not None else ("series" if is_show else "movie")
     # Today's date (the server's local time zone), for seasonal rules.
     # The preview may pass its own to test a season.
     if not _parse_date(ctx.get("today")):
@@ -457,6 +560,8 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             notes["added_date"] = "no date added stored yet, scan the library"
     if needs["maintainerr"]:
         _fill_maintainerr(ctx, notes)
+    if needs["seerr"]:
+        _fill_seerr(ctx, notes)
     if needs["release"] and ctx.get("release_date") in (None, ""):
         tmdb_id, _tvdb, media_type = _item_ids(ctx)
         if not tmdb_id:
@@ -946,6 +1051,15 @@ def fill_text(template: str, ctx: Dict[str, Any], element: Optional[Dict[str, An
             value = None
             if element is not None:
                 value = countdown_days(element.get("countdown_to"), _parse_date(ctx.get("today")) or _date.today())
+        elif key == "seerr_status":
+            from .seerr_data import STATUS_LABELS
+            raw = ctx.get(key)
+            value = STATUS_LABELS.get(str(raw), raw) if raw not in (None, "") else None
+        elif key == "requested_by":
+            # A list (every requester, for rules); the text shows the first.
+            value = ctx.get(key)
+            if isinstance(value, (list, tuple)):
+                value = value[0] if value else None
         else:
             value = ctx.get(key)
         if value is None or str(value).strip() == "":
@@ -1053,8 +1167,22 @@ def _apply_font_style(font, style: Any):
     return font
 
 
-def _load_element_image(element: Dict[str, Any]) -> Optional[Image.Image]:
+def _load_seerr_avatar(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> Optional[Image.Image]:
+    """The first requester's avatar (square, round unless avatar_round is off)."""
+    avatar = (ctx or {}).get("_requester_avatar")
+    if not avatar:
+        return None
+    try:
+        from . import seerr_client
+        return seerr_client.load_avatar(str(avatar), round_=element.get("avatar_round") is not False)
+    except Exception:
+        return None
+
+
+def _load_element_image(element: Dict[str, Any], ctx: Optional[Dict[str, Any]] = None) -> Optional[Image.Image]:
     from .config import settings
+    if _uses_seerr_avatar(element):
+        return _load_seerr_avatar(element, ctx)
     asset_id = element.get("asset_id")
     if asset_id:
         try:
@@ -1093,10 +1221,10 @@ def _render_content(element: Dict[str, Any], ctx: Dict[str, Any], s: float) -> O
             stroke_width=stroke,
             stroke_fill=_parse_color(element.get("stroke_color"), (0, 0, 0, 255)),
         )
-        addon = _load_addon_image(element, s)
+        addon = _load_addon_image(element, s, ctx)
         return _with_addon(img, addon, element, s) if addon is not None else img
 
-    img = _load_element_image(element)
+    img = _load_element_image(element, ctx)
     if img is None:
         return None
     mult = (_as_number(element.get("scale")) or 1.0) * s
@@ -1105,11 +1233,11 @@ def _render_content(element: Dict[str, Any], ctx: Dict[str, Any], s: float) -> O
     return img
 
 
-def _load_addon_image(element: Dict[str, Any], s: float) -> Optional[Image.Image]:
+def _load_addon_image(element: Dict[str, Any], s: float, ctx: Optional[Dict[str, Any]] = None) -> Optional[Image.Image]:
     """The image drawn next to a text layer (Kometa's text addon), sized for the canvas."""
-    if not (element.get("asset_id") or element.get("url")):
+    if not (element.get("asset_id") or element.get("url") or _uses_seerr_avatar(element)):
         return None
-    img = _load_element_image(element)
+    img = _load_element_image(element, ctx)
     if img is None:
         return None
     mult = (_as_number(element.get("addon_scale")) or 1.0) * s
@@ -1271,6 +1399,11 @@ FIELD_LABELS = {
     "days_since_release": "Days since release",
     "removal_date": "Removal date", "days_until_removal": "Days until removal",
     "maintainerr_collection": "Maintainerr collection",
+    "requested_by": "Requested by", "request_count": "Number of requesters",
+    "days_since_request": "Days since requested", "approved_by": "Approved by",
+    "seerr_status": "Seerr status", "requested_4k": "Requested in 4K",
+    "requested_season_count": "Number of requested seasons", "season_requested": "This season requested",
+    "poster_level": "Poster",
     "content_rating": "Content rating", "network": "Network", "streaming": "Streaming service",
 }
 _OP_WORDS = {

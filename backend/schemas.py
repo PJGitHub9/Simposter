@@ -189,6 +189,11 @@ class MaintainerrSettings(BaseModel):
     apiKey: str = ""  # optional; Maintainerr's API doesn't check it, a proxy might
 
 
+class SeerrSettings(BaseModel):
+    url: str = ""     # e.g. http://192.168.1.10:5055 (Seerr, Overseerr or Jellyseerr)
+    apiKey: str = ""  # Seerr: Settings -> General -> API Key
+
+
 class MediuxSettings(BaseModel):
     # MediUX's public API needs no key (v1.8.110); enabled switches the source on.
     enabled: bool = False
@@ -582,6 +587,7 @@ class UISettings(BaseModel):
     simkl: SimklSettings = Field(default_factory=SimklSettings)
     floppy: FloppySettings = Field(default_factory=FloppySettings)
     maintainerr: MaintainerrSettings = Field(default_factory=MaintainerrSettings)
+    seerr: SeerrSettings = Field(default_factory=SeerrSettings)
     mediux: MediuxSettings = Field(default_factory=MediuxSettings)
     imageQuality: ImageQualitySettings = Field(default_factory=ImageQualitySettings)
     performance: PerformanceSettings = Field(default_factory=PerformanceSettings)
@@ -816,6 +822,10 @@ class OverlayElement(BaseModel):
     addon_offset: Optional[float] = None  # gap between text and image, Kometa px
     addon_align: Optional[str] = None  # start | center | end: cross-axis alignment, default center (Kometa)
     addon_scale: Optional[float] = None
+    # "seerr_avatar": the image (of an image layer, or next to a text layer) is
+    # the first Seerr requester's avatar instead of asset_id/url
+    image_source: Optional[str] = None
+    avatar_round: Optional[bool] = None  # Seerr avatar cut to a circle (default true)
     blur_amount: Optional[float] = None  # type "blur": Kometa blur(N), 1-100
     # Kometa queue: selected layers take these positions, highest weight first
     queue: Optional[str] = None

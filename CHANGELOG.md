@@ -1,12 +1,42 @@
 # Changelog
 
-## v1.9.115 (2026-12-16)
+## v1.9.117 (2026-12-16)
 
-`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.115). (v1.9.114 is the Seerr branch.)
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.117).
 
 ### Changed
 - **Template Manager: Export presets.** One button opens a window where you tick what to export by kind: Posters, Collection art, Thumb art and Title cards, all of a kind or one by one. It downloads one file (a .zip when overlay images or fonts go with it), which **Open file…** imports.
 - **Copy compact** is gone, and so are Export all and Download file (they put very long JSON in a text box). The bottom section is now just **Import presets**.
+
+## v1.9.116 (2026-12-16)
+
+`simposter-v2` branch. Merges PR 115 (by Xornop).
+
+### Fixed
+- **Preset preview on Jellyfin/Emby without TMDb** (Template Manager's ▶, and any other `/api/preview` call whose TMDb/TVDB poster lookup finds nothing or fails): it failed with "Invalid background image." The fallback in `backend/api/preview.py` (four copies: movie/TV, lookup empty/failed) always built a Plex `/library/metadata/{key}/thumb` URL, also for a Jellyfin/Emby item, and with no Plex server configured that URL had no host. The four copies are now one helper, `_media_server_poster_fallback()`: a Plex item still gets the Plex `/thumb` URL; any other item gets its poster through the poster cache (`fetch_and_cache_poster()` / `fetch_and_cache_tv_poster()`, which already fetch from the item's own server), and the renderer reads that cached file from disk for the relative `/api/movie/<key>/poster` or `/api/tv-show/<key>/poster` path (`rendering._read_own_cached_poster()`, never an HTTP fetch). The cache holds a display copy (1000 px tall), which is enough for a preview.
+- When no poster could be found at all, the preview showed "Preview failed." (HTTP 500): the endpoint's generic `except Exception` caught its own `HTTPException`. It now shows "Could not find a poster image ..." as intended.
+
+## v1.9.115 (2026-12-16)
+
+`simposter-v2` branch, on top of the PR 114 Seerr merge.
+
+### New Features
+- **Seerr requested seasons**: the snapshot keeps each request's seasons (`seerr_requests.seasons`, declined seasons left out) and each season's status from `media.seasons` (`season_status`, `status4k` for a 4K request); added to existing databases with `ALTER TABLE`. New text values `{requested_seasons}` ("S1–S3, S5", specials as "Specials") and `{requested_season_count}`, and Show when fields **Number of requested seasons** and **This season requested** (yes/no, season posters only).
+- **Per-season Seerr values**: on a season poster, `seerr_data.lookup(..., season=N)` uses only the requests that asked for that season, and `{seerr_status}` is that season's own status. A season nobody requested has no Seerr values (before, every season showed its show's requesters).
+- **Poster** Show when field (group Item): *Series poster*, *Season poster* or *Movie poster*, so one overlay can keep a layer on the series poster or on season posters only. The season number now reaches the overlay engine: `overlay_engine.overlay_metadata()` adds the render options' `season_number` to the overlay metadata (render, overlay-only render, Uniform Logo, and the Overlay Refresh check), and Overlay Refresh falls back to the tracked `season_index`.
+- Overlay editor preview: test values for Poster, This season requested and Requested seasons.
+
+## v1.9.114 (2026-12-15)
+
+`simposter-v2` branch. Merges PR 114 (Seerr integration, by Xornop) into v2. The Seerr settings card is a fold under Ratings & Lists, next to Maintainerr.
+
+### New Features
+- **Seerr requesters in overlays** — new `backend/seerr_client.py` reads every request from Seerr (also Overseerr / Jellyseerr) via `GET /api/v1/request?filter=all&sort=added`, paged 100 at a time, with the API key in `X-Api-Key`. `backend/seerr_data.py` keeps a snapshot in the new `seerr_requests` / `seerr_sync` tables, built the same way as the Maintainerr one: used for an hour, refreshed in the background when stale, forced before an Overlay Refresh run, the old rows kept when a fetch fails. Declined requests (status 3) are skipped. Titles match on TMDb ID, then TVDB ID for shows; a season uses its show's requesters.
+- Text values `{requested_by}` (the earliest requester's display name), `{requested_by_all}` (everyone, comma-separated) and `{requested_date}` (date of the first request), and a **Requested by** Show when field (group "Seerr") that matches anyone who requested the title. A missing value hides the layer, as with other values.
+- Settings → Ratings & Lists: a Seerr card (address, API key, Test via `POST /api/seerr/test`). `GET /api/seerr/requesters` lists the names. The API key is in `SECRET_FIELD_PATHS`, bound to the address like the Maintainerr key, and dropped when the address changes without re-entering it; changing the address or key clears the snapshot.
+- Overlay editor: the Seerr values and field are offered once Seerr is set up, a warning shows on layers that use them when it isn't, and the preview has a "Requested by (Seerr)" test value (comma-separated) and loads the real requesters for a picked item.
+- More Seerr data per title (new `seerr_requests` columns `request_status`, `is_4k`, `media_status`, `approved_by`, `avatar`): text values `{request_count}`, `{days_since_request}`, `{approved_by}` (`modifiedBy` of an approved/failed/completed request) and `{seerr_status}` ("Partially available", ...), and Show when fields Number of requesters, Days since requested, Approved by, Seerr status (`media.status`, or `status4k` for a 4K-only request; a pending request without a media status counts as pending) and Requested in 4K (yes/no).
+- **Requester avatar**: new layer field `image_source: "seerr_avatar"` (with `avatar_round`, default true) on an image layer, or as the image next to a Kometa-placed text layer. `seerr_client.load_avatar()` resolves Seerr's relative avatar paths against the Seerr address (fetched like its API, key included, no redirects) and fetches other links (plex.tv, Gravatar) through `safe_get(strict=True)`; the image is cached a week in `seerr_avatar_cache/` and made a 150 px square (circle-masked when round). A title nobody requested gets no avatar (an image layer is skipped, a text layer is drawn without it). Free-placed image layers get it through `_apply_custom_image`'s new preloaded `_image`. `GET /api/seerr/avatar?name=&round=` serves it for the editor preview, which draws a placeholder initial with example values. Overlay Refresh counts a different avatar as a change (`_element_value`).
 
 ## v1.9.113 (2026-12-15)
 

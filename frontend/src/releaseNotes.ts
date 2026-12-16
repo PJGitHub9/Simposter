@@ -10,10 +10,44 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: 'v1.9.115',
+    version: 'v1.9.117',
     date: '2026-12-16',
     sections: [
       { title: 'Changed', items: ['Template Manager: Export presets lets you tick posters, collection art, thumb art and title cards and download them as one file. Copy compact is gone.'] },
+    ],
+  },
+  {
+    version: 'v1.9.116',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Fixed', items: ['Preset previews work on Jellyfin and Emby without a TMDb key: they use the poster the title has on your server.'] },
+    ],
+  },
+  {
+    version: 'v1.9.115',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Seerr: {requested_seasons} (e.g. \"S1–S3\") and Show when rules for the number of requested seasons and whether this season was requested.",
+          "Season posters now use that season's own Seerr requester and status.",
+          "A \"Poster\" Show when rule (series, season or movie poster), to keep a layer on the series poster or on season posters only.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.114',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Seerr: show who requested a movie or show. Connect Seerr (or Overseerr/Jellyseerr) in Settings → Ratings & Lists, then use {requested_by} in a text layer or a \"Requested by\" Show when rule.",
+          "Also from Seerr: the requester's avatar as an image (or next to a text), how many people asked for it, days since the request, who approved it, Seerr's status (e.g. \"Partially available\") and whether it was requested in 4K.",
+        ],
+      },
     ],
   },
   {

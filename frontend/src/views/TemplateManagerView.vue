@@ -28,7 +28,7 @@ const { error: showError, success: showSuccess } = useNotification()
 
 const presets = ref<TemplatePresets>({})
 const loading = ref(false)
-// v1.9.115: Export presets window (pick by kind, download one file).
+// v1.9.117: Export presets window (pick by kind, download one file).
 const showExport = ref(false)
 const importing = ref(false)
 const importText = ref('')

@@ -253,6 +253,26 @@ async function testMaintainerr() {
   mtrTesting.value = false
 }
 
+// ---- Seerr (who requested a title, for "Requested by" overlays)
+const srrTesting = ref(false)
+const srrTest = ref<{ ok: boolean; message: string } | null>(null)
+async function testSeerr() {
+  srrTesting.value = true
+  srrTest.value = null
+  try {
+    const res = await fetch(`${getApiBase()}/api/seerr/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: settingsStore.seerr.value.url, apiKey: settingsStore.seerr.value.apiKey }),
+    })
+    const data = await res.json()
+    srrTest.value = { ok: !!data.ok, message: (data.ok ? '✓ ' : 'Error: ') + (data.message || 'No answer') }
+  } catch {
+    srrTest.value = { ok: false, message: 'Error: could not reach the server' }
+  }
+  srrTesting.value = false
+}
+
 function stopPolling(provider: string) {
   if (pollTimers[provider]) window.clearTimeout(pollTimers[provider])
   delete pollTimers[provider]
@@ -792,6 +812,34 @@ const timezones = computed(() => {
           </div>
           <span v-if="mtrTest" :class="['api-test-result', mtrTest.ok ? 'success' : 'error']">{{ mtrTest.message }}</span>
               <span class="help-text">Only if a proxy in front of it needs one (sent as <code>X-Api-Key</code>).</span>
+            </label>
+          </div>
+        </div>
+      </details>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Seerr</span>
+          <span class="fold-what">Who requested a title, for overlays</span>
+          <span :class="['fold-status', { on: !!settingsStore.seerr.value.url }]">{{ settingsStore.seerr.value.url ? 'Set' : 'Not set' }}</span>
+        </summary>
+        <div class="fold-body">
+          <p class="help-text" title="Values: {requested_by}, {requested_by_all}, {requested_date}, {request_count}, {days_since_request}, {approved_by}, {seerr_status}. Declined requests are ignored.">Adds <code>{requested_by}</code>-style values, "Show when" rules and the requester's avatar. Also works with Overseerr and Jellyseerr.</p>
+          <div class="api-keys-grid">
+            <label>
+              <span class="label-text">Seerr address</span>
+              <input v-model="settingsStore.seerr.value.url" type="text" placeholder="http://192.168.1.10:5055" />
+              <span class="help-text">Including the port. Changing it needs the key again.</span>
+            </label>
+            <label>
+              <span class="label-text">API key</span>
+          <div class="input-with-button">
+            <input v-model="settingsStore.seerr.value.apiKey" type="password" placeholder="Seerr API key" />
+            <button class="secondary" type="button" :disabled="!settingsStore.seerr.value.url || !settingsStore.seerr.value.apiKey || srrTesting" @click="testSeerr">
+              {{ srrTesting ? 'Testing...' : 'Test' }}
+            </button>
+          </div>
+          <span v-if="srrTest" :class="['api-test-result', srrTest.ok ? 'success' : 'error']">{{ srrTest.message }}</span>
+              <span class="help-text">In Seerr: Settings → General → API Key.</span>
             </label>
           </div>
         </div>

@@ -1743,6 +1743,12 @@ def apply_overlay_config(
                     if filled is None:
                         continue
                     element = {**element, "text": filled}
+                if element.get("type") == "custom_image" and overlay_engine._uses_seerr_avatar(element):
+                    # The requester's avatar comes from the item's data; no avatar, no layer.
+                    avatar = overlay_engine._load_element_image(element, ctx)
+                    if avatar is None:
+                        continue
+                    element = {**element, "_image": avatar}
                 canvas = _apply_overlay_element(canvas, element, W, H, meta)
         except Exception as elem_err:
             logger.error(f"[OVERLAY] Failed to apply element {element.get('type')}: {elem_err}")
@@ -1779,10 +1785,14 @@ def _element_value(element: Dict[str, Any], meta: Dict[str, Any], ctx: Dict[str,
         return str(meta.get(field) or "")
     if etype == "label_badge":
         return ",".join(sorted(str(l) for l in (meta.get("labels") or [])))
+    # A Seerr avatar (image layer, or next to text) is the requester's: another
+    # requester, or a new avatar, is another picture.
+    avatar = f"avatar:{ctx.get('_requester_avatar') or ''}" if overlay_engine._uses_seerr_avatar(element) else ""
     text = element.get("text")
     if isinstance(text, str) and "{" in text:
-        return overlay_engine.fill_text(text, ctx, element) or ""
-    return ""
+        filled = overlay_engine.fill_text(text, ctx, element) or ""
+        return " ".join(p for p in (filled, avatar) if p)
+    return avatar
 
 
 # Element keys that only decide WHETHER a layer is drawn, not how it looks.
@@ -1811,7 +1821,8 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
     later check can say what was restyled."""
     import hashlib
     import json
-    metadata = dict(options.get("metadata") or {})
+    from .. import overlay_engine as _oe
+    metadata = _oe.overlay_metadata(options)
     preset_id = options.get("preset_id")
     ids = options.get("overlay_config_ids") or []
     below = [c for c in (options.get("overlay_config_ids_below") or []) if c in ids]
@@ -2214,22 +2225,25 @@ def _apply_metadata_badge(
 
 
 def _apply_custom_image(canvas: Image.Image, element: Dict[str, Any], x: int, y: int) -> Image.Image:
-    """Apply custom image overlay from asset library."""
+    """Apply custom image overlay from asset library (or an image already
+    loaded for this item, such as a Seerr requester's avatar, in "_image")."""
     from .. import database as db
 
-    asset_id = element.get("asset_id")
-    if not asset_id:
-        return canvas
+    overlay_img = element.get("_image")
+    if overlay_img is None:
+        asset_id = element.get("asset_id")
+        if not asset_id:
+            return canvas
 
-    asset = db.get_overlay_asset(asset_id)
-    if not asset:
-        return canvas
+        asset = db.get_overlay_asset(asset_id)
+        if not asset:
+            return canvas
 
-    asset_path = Path(settings.CONFIG_DIR) / asset["file_path"]
-    if not asset_path.exists():
-        return canvas
+        asset_path = Path(settings.CONFIG_DIR) / asset["file_path"]
+        if not asset_path.exists():
+            return canvas
 
-    overlay_img = Image.open(asset_path).convert("RGBA")
+        overlay_img = Image.open(asset_path).convert("RGBA")
 
     W, H = canvas.size
 

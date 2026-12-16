@@ -22,6 +22,38 @@ from ..middleware.validation import (
 
 router = APIRouter()
 
+
+def _media_server_poster_fallback(rating_key: str, is_tv: bool):
+    """Background for a title whose TMDb/TVDB poster couldn't be used (no TMDb
+    key, no match, a failed lookup): the poster it has now on its own media
+    server. A Plex item gets Plex's /thumb URL, as before. A Jellyfin/Emby item
+    goes through the poster cache, which fetches from the item's own server;
+    the returned /api/... path is read from that cache by the renderer
+    (rendering._read_own_cached_poster). The old fallback always built a Plex
+    URL, so on Jellyfin/Emby without a TMDb key every preview failed with
+    "Invalid background image". Returns None when there's no poster at all."""
+    from ..config import settings as config_settings
+    server_id = db.get_server_id_for_rating_key(rating_key)
+    if server_id == "plex-1" and config_settings.PLEX_URL:
+        plex_base = config_settings.PLEX_URL.rstrip('/')
+        url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
+        logger.info("[PREVIEW] Using Plex poster as fallback: %s", url.split('?')[0])
+        return url
+    try:
+        if is_tv:
+            from .tv_shows import fetch_and_cache_tv_poster as _fetch
+        else:
+            from .movies import fetch_and_cache_poster as _fetch
+        cached = _fetch(rating_key)
+    except Exception as e:
+        logger.warning("[PREVIEW] Couldn't get the media server's poster for %s: %s", rating_key, e)
+        return None
+    if not cached:
+        logger.warning("[PREVIEW] No poster on the media server for %s (server %s)", rating_key, server_id)
+        return None
+    logger.info("[PREVIEW] Using the media server's own poster as fallback (server %s, key %s)", server_id, rating_key)
+    return f"/api/{'tv-show' if is_tv else 'movie'}/{rating_key}/poster"
+
 @router.post("/preview")
 def api_preview(req: PreviewRequest):
     # Input validation
@@ -433,8 +465,8 @@ def api_preview(req: PreviewRequest):
                     # Collections (the Kometa creator) have no TMDb id of their own,
                     # so that's expected there, not worth a warning on every preview.
                     (logger.debug if (template_id == "kometa" or getattr(req, "is_collection", False)) else logger.warning)(
-                        "[PREVIEW] Could not find TMDB ID for rating_key=%s%s, trying Plex poster", rating_key, _dt)
-                    # Fallback: Try Plex poster directly. Also treated as
+                        "[PREVIEW] Could not find TMDB ID for rating_key=%s%s, trying the media server's poster", rating_key, _dt)
+                    # Fallback: the media server's own poster. Also treated as
                     # "not yet resolved" when background_url is still the
                     # frontend's own internal marker URL (/api/movie/.../poster)
                     # -- a bare `not background_url` check never fires here for
@@ -444,28 +476,14 @@ def api_preview(req: PreviewRequest):
                     # source downstream (a confusing self-referential 404,
                     # not a real Plex/TMDb failure).
                     if not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url:
-                        try:
-                            from ..config import settings as config_settings
-                            plex_base = config_settings.PLEX_URL.rstrip('/')
-                            plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                            background_url = plex_poster_url
-                            logger.info("[PREVIEW] Using Plex poster as fallback for movie: %s", plex_poster_url.split('?')[0])
-                        except Exception as plex_err:
-                            logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                        background_url = _media_server_poster_fallback(rating_key, is_tv=False)
             except Exception as e:
                 logger.warning("[PREVIEW] TMDB lookup failed: %s", e)
-                # Fallback: try to fetch poster directly from Plex -- same
+                # Fallback: the media server's own poster -- same
                 # marker-URL-aware check as above, still requiring rating_key
                 # (matching the original condition's own requirement).
                 if rating_key and (not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url):
-                    try:
-                        from ..config import settings as config_settings
-                        plex_base = config_settings.PLEX_URL.rstrip('/')
-                        plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                        background_url = plex_poster_url
-                        logger.info("[PREVIEW] Using Plex poster as fallback after error: %s", plex_poster_url.split('?')[0])
-                    except Exception as plex_err:
-                        logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                    background_url = _media_server_poster_fallback(rating_key, is_tv=False)
 
         elif rating_key and is_tv_show:
             # Handle TV show logo and poster fetching (including seasons)
@@ -669,31 +687,18 @@ def api_preview(req: PreviewRequest):
                         except Exception as tvdb_err:
                             logger.warning("[PREVIEW] TVDB lookup failed: %s", tvdb_err)
 
-                    # Fallback 2: Try Plex poster directly -- also treated as
+                    # Fallback 2: the media server's own poster -- also treated as
                     # "not yet resolved" when background_url is still the
                     # frontend's own internal marker URL, same reasoning as
                     # the movie branch above.
                     if not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url:
-                        try:
-                            plex_base = config_settings.PLEX_URL.rstrip('/')
-                            plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                            background_url = plex_poster_url
-                            logger.info("[PREVIEW] Using Plex poster as fallback: %s", plex_poster_url.split('?')[0])
-                        except Exception as plex_err:
-                            logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                        background_url = _media_server_poster_fallback(rating_key, is_tv=True)
             except Exception as e:
                 logger.warning("[PREVIEW] TV show lookup failed: %s", e)
-                # Fallback: try to fetch poster directly from Plex -- same
+                # Fallback: the media server's own poster -- same
                 # marker-URL-aware check as above.
                 if rating_key and (not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url):
-                    try:
-                        from ..config import settings as config_settings
-                        plex_base = config_settings.PLEX_URL.rstrip('/')
-                        plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                        background_url = plex_poster_url
-                        logger.info("[PREVIEW] Using Plex poster as fallback after error: %s", plex_poster_url.split('?')[0])
-                    except Exception as plex_err:
-                        logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                    background_url = _media_server_poster_fallback(rating_key, is_tv=True)
 
         # Final check: if we still don't have a background_url, raise a clear error.
         # Exception: the "kometa" template has no photo background at all (collections
@@ -702,7 +707,7 @@ def api_preview(req: PreviewRequest):
         # is expected, not an error.
         if not background_url and template_id != "kometa":
             logger.error("[PREVIEW] No background URL available after all lookups (rating_key=%s%s, is_tv=%s)", rating_key, _dt, is_tv_show)
-            raise HTTPException(status_code=400, detail="Could not find a poster image. Check that the item has a valid TMDB/TVDB ID or Plex poster.")
+            raise HTTPException(status_code=400, detail="Could not find a poster image. Check that the item has a valid TMDB/TVDB ID or a poster on its media server.")
 
         # Inject real Plex media metadata (video_resolution, audio_codec, etc.)
         # for overlay badge rendering, plus tmdb_id/media_type for studio/
@@ -757,6 +762,8 @@ def api_preview(req: PreviewRequest):
             req.preset_id or "none",
             "on" if use_overlay_cache else "off",
         )
+    except HTTPException:
+        raise  # e.g. "Could not find a poster image" -- keep its own message
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid background image.")
     except Exception:
