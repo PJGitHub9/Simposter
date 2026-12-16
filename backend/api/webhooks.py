@@ -863,9 +863,16 @@ def process_sonarr_webhook_with_retry(
     template_id, preset_id = design_preset.resolve("plex-1", rating_key, library_id, True, template_id, preset_id,
                                                    tvdb_id=tvdb_id, log_tag="[SONARR_WEBHOOK]")
     _mode = _webhook_poster_mode("plex-1", rating_key, library_id, True, tvdb_id=tvdb_id)
+    from .. import piece_plan
+    # Season posters get overlays only when the library's season choice is "same
+    # as the show"; drawn-by-design seasons are drawn apart (as auto_generate does).
+    _ov_seasons = include_seasons and _mode == "overlay_only" and \
+        piece_plan.overlay_seasons("plex-1", rating_key, library_id, tvdb_id=tvdb_id)
     if _handle_poster_mode(_mode, "plex-1", rating_key, library_id, True, template_id, preset_id, auto_send,
-                           include_seasons=include_seasons, affected_seasons=affected_seasons, tvdb_id=tvdb_id,
+                           include_seasons=_ov_seasons, affected_seasons=affected_seasons, tvdb_id=tvdb_id,
                            title=title, year=year):
+        piece_plan.draw_seasons_for_server_poster(_mode, "plex-1", rating_key, library_id, auto_send, "webhook",
+                                                  tvdb_id=tvdb_id)
         return
 
     # Check if this is a NEW show - if so, generate series poster too
@@ -1010,9 +1017,16 @@ def process_media_server_webhook_with_retry(
     template_id, preset_id = design_preset.resolve(server_id, item_id, library_id, media_type == "tv", template_id, preset_id,
                                                    tmdb_id=tmdb_id, tvdb_id=tvdb_id, log_tag="[MEDIA_SERVER_WEBHOOK]")
     _mode = _webhook_poster_mode(server_id, item_id, library_id, media_type == "tv", tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    from .. import piece_plan
+    # Same season handling as the Sonarr path above.
+    _ov_seasons = include_seasons and media_type == "tv" and _mode == "overlay_only" and \
+        piece_plan.overlay_seasons(server_id, item_id, library_id, tmdb_id=tmdb_id, tvdb_id=tvdb_id)
     if _handle_poster_mode(_mode, server_id, item_id, library_id, media_type == "tv", template_id, preset_id, auto_send,
-                           include_seasons=include_seasons, affected_seasons=affected_seasons,
+                           include_seasons=_ov_seasons, affected_seasons=affected_seasons,
                            tmdb_id=tmdb_id, tvdb_id=tvdb_id, title=title, year=year):
+        if media_type == "tv":
+            piece_plan.draw_seasons_for_server_poster(_mode, server_id, item_id, library_id, auto_send, "webhook",
+                                                      tmdb_id=tmdb_id, tvdb_id=tvdb_id)
         return
 
     if media_type == "tv":

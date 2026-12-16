@@ -226,27 +226,31 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     def _get_client_ip(self, request: Request) -> str:
         """
-        Extract client IP from request, handling proxies.
-
-        Args:
-            request: FastAPI request
-
-        Returns:
-            Client IP address
+        The client to rate-limit. X-Forwarded-For / X-Real-IP are believed only
+        when the direct peer is a trusted proxy (Settings -> Performance ->
+        Trusted Proxies); anyone else could send "X-Forwarded-For: 127.0.0.1"
+        and be treated as trusted, skipping the limiter. Through a proxy chain
+        the client is the right-most address that isn't itself a trusted proxy
+        (the left-most entries are whatever the client chose to send).
         """
-        # Check X-Forwarded-For header (proxy/load balancer)
+        peer = request.client.host if request.client else "unknown"
+        if not self._is_trusted(peer):
+            return peer
+
         forwarded_for = request.headers.get("X-Forwarded-For")
         if forwarded_for:
-            # Take first IP in chain (original client)
-            return forwarded_for.split(",")[0].strip()
+            hops = [h.strip() for h in forwarded_for.split(",") if h.strip()]
+            for hop in reversed(hops):
+                if not self._is_trusted(hop):
+                    return hop
+            if hops:
+                return hops[0]
 
-        # Check X-Real-IP header
         real_ip = request.headers.get("X-Real-IP")
         if real_ip:
             return real_ip.strip()
 
-        # Fall back to direct connection IP
-        return request.client.host if request.client else "unknown"
+        return peer
 
     def _refresh_trusted_networks(self) -> None:
         """Re-parse the trusted-proxies setting at most once per TTL window.
