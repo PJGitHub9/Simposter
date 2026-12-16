@@ -184,14 +184,15 @@ def clean_base_orphans() -> List[Path]:
 # Rendering
 # --------------------------------------------------------------------------
 
-def render_overlay_only(base: bytes, options: Dict[str, Any], template_id: str = "uniformlogo") -> Image.Image:
-    """The base poster cover-resized to 2000x3000 with only the overlays drawn
-    on it: the below list, then the above list (plus the preset's legacy
-    single overlay link), the same split uniformlogo uses. No logo, text,
-    matte, fade, vignette, grain or border."""
+def render_overlay_only(base: bytes, options: Dict[str, Any], template_id: str = "uniformlogo",
+                        size: Tuple[int, int] = CANVAS) -> Image.Image:
+    """The base poster cover-resized to `size` (2000x3000; a title card uses
+    16:9) with only the overlays drawn on it: the below list, then the above
+    list (plus the preset's legacy single overlay link), the same split
+    uniformlogo uses. No logo, text, matte, fade, vignette, grain or border."""
     from .templates.universal import _resize_cover, apply_overlay_config
 
-    canvas = _resize_cover(Image.open(io.BytesIO(base)).convert("RGB"), *CANVAS)
+    canvas = _resize_cover(Image.open(io.BytesIO(base)).convert("RGB"), *size)
     from .overlay_engine import overlay_metadata
     metadata = overlay_metadata(options)
     preset_id = options.get("preset_id")

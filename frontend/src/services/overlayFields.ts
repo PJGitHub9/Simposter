@@ -94,8 +94,8 @@ export const FIELDS: FieldDef[] = [
   },
   {
     value: 'poster_level', label: 'Poster', group: 'Item', kind: 'choice',
-    options: opts([['series', 'Series poster'], ['season', 'Season poster'], ['movie', 'Movie poster']]),
-    hint: "Which poster it's drawn on, e.g. \"is Season poster\" to keep a layer off the series poster.",
+    options: opts([['series', 'Series poster'], ['season', 'Season poster'], ['movie', 'Movie poster'], ['episode', 'Title card']]),
+    hint: "Which poster it's drawn on, e.g. \"is Season poster\" to keep a layer off the series poster, or \"is Title card\" for a layer only on episode title cards.",
   },
   { value: 'year', label: 'Year', group: 'Item', kind: 'number', placeholder: '2024' },
   {
@@ -368,6 +368,10 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'mdb_metacriticuser_rating', label: 'Metacritic user score', group: 'Ratings', example: '7.6', note: 'Needs an MDBList API key' },
   { key: 'mdb_myanimelist_rating', label: 'MyAnimeList score', group: 'Ratings', example: '8.7', note: 'Needs an MDBList API key' },
   { key: 'mdb_average_rating', label: 'MDBList average', group: 'Ratings', example: '79', note: 'Needs an MDBList API key' },
+  { key: 'episode_code', label: 'Episode code', group: 'Episode', example: 'S01E05', note: 'Title cards only' },
+  { key: 'episode_title', label: 'Episode title', group: 'Episode', example: 'Pilot', note: 'Title cards only' },
+  { key: 'episode', label: 'Episode number', group: 'Episode', example: '5', note: 'Title cards only' },
+  { key: 'season_number', label: 'Season number', group: 'Episode', example: '1', note: 'Season posters and title cards' },
   { key: 'countdown', label: 'Countdown (days)', group: 'Dates', example: '37', note: 'Set "Countdown to" on this layer' },
   { key: 'leaving', label: 'Leaving (today, tomorrow, Wednesday, Nov 12)', group: 'Maintainerr', example: 'tomorrow', note: 'Needs Maintainerr' },
   { key: 'leaving_date', label: 'Leaving date', group: 'Maintainerr', example: 'Nov 12', note: 'Needs Maintainerr' },
@@ -384,7 +388,7 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', example: '3', note: 'Needs Seerr' },
 ]
 
-export const TEXT_VARIABLE_GROUPS = ['Item', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr', 'Seerr'] as const
+export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr', 'Seerr'] as const
 
 /** Fields and {text} values that only have data with an MDBList API key. */
 export const needsMdblist = (item: { note?: string }): boolean => /MDBList/i.test(item.note || '')

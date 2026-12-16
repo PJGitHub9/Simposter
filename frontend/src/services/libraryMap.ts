@@ -55,6 +55,10 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
     ? (plan.titlecard.waiting === 'design' ? plan.titlecard.presetId : null)
     : plan.titlecard.presetId
   const backSrc = plan.backdrop.source === 'mediux' ? 'MediUX' : 'TMDb'
+  // v1.9.125: the server's own title cards with overlays drawn on them.
+  const cardOverlayCount = !libMediux && plan.titlecard.source === 'server' && plan.titlecard.overlays
+    ? (plan.titlecard.overlayIds || []).length : 0
+  const cardOverlays = cardOverlayCount ? `${cardOverlayCount} overlay${cardOverlayCount === 1 ? '' : 's'}` : ''
 
   function row(key: string, title: string, sub: string, mode: Mode, rule: PosterModeRule | null,
     count?: number | null): MapRow {
@@ -144,6 +148,8 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       if (rc?.send === false) cards = { text: 'Not sent', from: 'rule' }
       else if (mediux) {
         cards = { text: `MediUX creators; until then ${pName ? `make it with ${pName}` : "keep the server's"}`, from }
+      } else if (cardOverlays && !rc?.send && mode !== 'leave_alone') {
+        cards = { text: `Keep the server's, with ${cardOverlays}`, from: 'library' }
       } else if (mode === 'full' || rc?.send) {
         const on = rc?.send === true || (sameSide ? !!plan.titlecard.auto && plan.titlecard.source === 'design' : !!group.autoSendTitleCards)
         cards = !on ? off()

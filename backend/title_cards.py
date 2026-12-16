@@ -248,6 +248,12 @@ def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[s
     """origin (v1.9.120): "set" for a MediUX set's card, "made" for one made
     in Simposter, so the title window can tell them apart."""
     from . import database as db, poster_drift
+    # A card Simposter made replaces the server's image: no overlays on it any more.
+    try:
+        from . import title_card_overlays
+        title_card_overlays.forget(server_id, item_id)
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Couldn't drop the overlay record of %s %s: %s", server_id, item_id, e)
     try:
         fp = poster_drift.fingerprint(data)
         with db.get_db() as conn:
@@ -520,6 +526,14 @@ def _resend_followed(copy: Dict[str, Any], ep: Dict[str, Any], follow: Dict[str,
 # --- Import --------------------------------------------------------------------
 
 def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Optional[str] = None) -> None:
+    upload(copy_type, server_id, item_id, data)
+    _remember_sent(server_id, item_id, data, origin)
+
+
+def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
+    """Put `data` on the episode as its title card, without remembering it as
+    a card Simposter made (title_card_overlays.py uploads the server's own
+    image with overlays this way)."""
     from .media_server.base import ImageType
     from .api.save import normalize_backdrop_for_plex
     client = _client(server_id)
@@ -531,7 +545,17 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Opt
     else:
         client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
     _forget_thumb(server_id, item_id)
-    _remember_sent(server_id, item_id, data, origin)
+
+
+def download(copy_type: str, server_id: str, item_id: str) -> Optional[bytes]:
+    """The episode's title card on the server at full size, or None."""
+    from .media_server.base import ImageType
+    client = _client(server_id)
+    if client is None:
+        return None
+    if copy_type == "silo":
+        return client.download_episode_still(str(item_id))
+    return client.download_image(str(item_id), ImageType.POSTER)
 
 
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
@@ -1391,15 +1415,19 @@ def on_new_show_episodes(tvdb_id=None, rating_key=None, server_id: Optional[str]
     """A webhook said a show got new episodes. Cheap when nothing follows.
     `episodes` (Sonarr's import): those episodes got a new file, which can
     drop a card Simposter sent, so their followed cards are sent again."""
-    from . import mediux_first
+    from . import mediux_first, title_card_overlays
     managed = mediux_first.any_titles()
-    if not _has_followed() and not managed:
+    overlays = title_card_overlays.any_configured()
+    if not _has_followed() and not managed and not overlays:
         return
     ids = tmdb_ids_for_show(tvdb_id, rating_key, server_id)
     if not ids:
         logger.info("[TITLE_CARDS] No title card check: show not found in Simposter's TV cache (tvdb %s, key %s)",
                     tvdb_id, rating_key)
         return
+    if overlays:
+        # v1.9.125: overlays on the server's own cards of the new episodes.
+        title_card_overlays.on_new_episodes(ids)
     if episodes and has_followed_cards():
         _mark_reimported(ids, episodes)
         _log_import_plan(ids, episodes)

@@ -1374,6 +1374,11 @@ def send_overlay_refresh_notification(
         fields.append(("Failed", str(stats["failed"])))
     if stats.get("gone"):
         fields.append(("No longer in library", str(stats["gone"])))
+    cards = stats.get("cards") or {}
+    if cards.get("updated") or cards.get("removed") or cards.get("failed"):
+        parts = [f"{cards[k]} {word}" for k, word in (("updated", "updated"), ("removed", "overlays removed"),
+                                                      ("failed", "failed")) if cards.get(k)]
+        fields.append(("Title cards", ", ".join(parts)))
     if updated:
         # One line per reason with the titles it affected, e.g.
         # "now shows bg_mid (3): Buddy, Clayface, Drive -- Plex, Jellyfin".

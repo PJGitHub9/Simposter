@@ -26,10 +26,13 @@ def api_overlay_refresh_group(server_id: str = "plex-1", library_id: str = "", m
     group = get_library_group_for(server_id, library_id, media_type) if library_id else None
     if not group:
         return {"group": None}
-    from .. import scheduler as scheduler_module
+    from .. import scheduler as scheduler_module, title_card_overlays
     return {
         "group": group,
         "tracked": db.count_overlay_states(refresh.group_pairs(group)),
+        # v1.9.125: title cards with overlays, and whether the group draws them.
+        "trackedCards": title_card_overlays.count(group["id"]),
+        "cardOverlays": bool(title_card_overlays.group_setting(group)),
         "schedule": scheduler_module.get_overlay_refresh_schedule(group["id"]),
         "status": refresh.get_status(group["id"]),
         "maintainerrOverlays": refresh.maintainerr_overlays_in_use(),

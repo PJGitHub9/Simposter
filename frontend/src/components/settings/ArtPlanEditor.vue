@@ -2,8 +2,10 @@
 // A library's artwork plan (v1.9.93, backend/art_plan.py): what Simposter
 // sends on its own for each piece, where it comes from and what it's drawn
 // with. Edits a copy and emits the whole plan.
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
+import PresetOverlayList from '@/components/presets/PresetOverlayList.vue'
+import { getApiBase } from '@/services/apiBase'
 
 type Ref = { id: string; name?: string }
 const props = defineProps<{
@@ -93,7 +95,22 @@ function onSeasonPreset(v: string) {
 
 const card = computed(() => plan.value.titlecard)
 function onCardSource(v: string) {
-  setPiece('titlecard', { source: v })
+  setPiece('titlecard', v === 'server' ? { source: v } : { source: v, overlays: false })
+}
+// v1.9.125: overlays on the server's own title cards, picked here (stored in
+// drawing order, the last on top).
+const overlayConfigs = ref<{ id: string; name: string }[]>([])
+onMounted(async () => {
+  if (!props.isTv) return
+  try {
+    const res = await fetch(`${getApiBase()}/api/overlay-configs`)
+    const data = await res.json()
+    overlayConfigs.value = (data.configs || []).map((c: { id: string; name?: string }) => ({ id: c.id, name: c.name || c.id }))
+  } catch { /* the list stays empty */ }
+})
+const cardOverlayLists = computed(() => ({ ids: card.value.overlays ? [...(card.value.overlayIds || [])] : [], below: [] }))
+function onCardOverlays(lists: { ids: string[] }) {
+  setPiece('titlecard', { overlays: lists.ids.length > 0, overlayIds: lists.ids })
 }
 function onCardWaiting(v: string) {
   setPiece('titlecard', v ? { waiting: 'design', presetId: v } : { waiting: 'server' })
@@ -245,6 +262,11 @@ function onCardWaiting(v: string) {
               <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </template>
+          <template v-if="card.source === 'server'">
+            <span class="ap-label ap-label-top">Overlays</span>
+            <PresetOverlayList class="ap-card-overlays" :model-value="cardOverlayLists" :configs="overlayConfigs" no-below
+              @update:model-value="onCardOverlays" />
+          </template>
           <template v-if="card.source === 'mediux'">
             <span class="ap-label" title="While no ranked creator has one">Until then</span>
             <select :value="card.waiting === 'design' ? (card.presetId || '') : ''" aria-label="While no ranked creator has a title card" @change="onCardWaiting(val($event))">
@@ -254,6 +276,7 @@ function onCardWaiting(v: string) {
           </template>
         </div>
         <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a preset, or no cards are made.</span>
+        <span v-if="card.source === 'server' && card.overlays" class="ap-help">These overlays are drawn on each episode's own image (design them with Preview on: Title card in Overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
       </section>
     </div>
 
@@ -291,6 +314,8 @@ function onCardWaiting(v: string) {
 .ap-label { font-size: var(--fs-caption); color: var(--text-secondary); white-space: nowrap; }
 .ap-label[title], .ap-title[title], .ap-check[title] { cursor: help; }
 .ap-fields select { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
+.ap-label-top { align-self: start; padding-top: 4px; }
+.ap-card-overlays { min-width: 0; }
 .ap-help { font-size: var(--fs-caption); color: var(--text-muted); line-height: 1.35; }
 .ap-warn { color: #fbbf24; }
 .ap-options { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 0; }

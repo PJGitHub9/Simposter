@@ -40,7 +40,7 @@ COPY_SUFFIX = " (imported)"
 YAML_NAME = "overlay.yml"
 _MAX_UPLOAD = 200 * 1024 * 1024
 _MAX_ENTRY = 50 * 1024 * 1024
-_CONFIG_KEYS = ("id", "name", "streaming_region", "notes", "conditions", "elements")
+_CONFIG_KEYS = ("id", "name", "streaming_region", "notes", "shape", "conditions", "elements")
 
 
 def _app_version() -> str:
@@ -180,6 +180,7 @@ def _normalize_overlays(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
             "name": str(c.get("name") if c.get("name") not in (None, "") else cid),
             "streaming_region": str(c.get("streaming_region") or "US"),
             "notes": c["notes"] if isinstance(c.get("notes"), str) else "",
+            "shape": "card" if c.get("shape") == "card" else "poster",
             "conditions": conditions,
             "elements": elements,
         })

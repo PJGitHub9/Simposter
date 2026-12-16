@@ -49,6 +49,8 @@ type RunStatus = {
   failed?: number
   removed?: number
   gone?: number
+  // v1.9.125: the group's title cards (overlays on the server's own cards)
+  cards?: { checked?: number; changed?: number; updated?: number; unchanged?: number; failed?: number; removed?: number } | null
   error?: string | null
   items?: RunItem[]
   finished_at?: string
@@ -90,6 +92,10 @@ const serverId = computed(() => (route.query.server as string) || 'plex-1')
 const loading = ref(false)
 const group = ref<Group | null>(null)
 const tracked = ref(0)
+// v1.9.125: title cards with overlays, and whether the library draws them.
+const trackedCards = ref(0)
+const cardOverlays = ref(false)
+const canRun = computed(() => tracked.value > 0 || trackedCards.value > 0 || cardOverlays.value)
 const nextRun = ref<string | null>(null)
 
 const enabled = ref(false)
@@ -143,7 +149,8 @@ const resultRows = computed(() => {
   }
   return [...rows.values()]
 })
-const pendingKeys = computed(() => resultItems.value.filter(i => i.status === 'changed').map(i => i.key))
+// Title cards (keys "card:...") are only done by a run over the whole group.
+const pendingKeys = computed(() => resultItems.value.filter(i => i.status === 'changed' && !i.key.startsWith('card:')).map(i => i.key))
 
 // The same title is tracked once per server (Plex and Jellyfin each get their
 // own copy). Show one row per title with every server listed; actions on the
@@ -263,6 +270,8 @@ const fetchGroup = async () => {
     const data = res.ok ? await res.json() : {}
     group.value = data.group || null
     tracked.value = data.tracked || 0
+    trackedCards.value = data.trackedCards || 0
+    cardOverlays.value = !!data.cardOverlays
     nextRun.value = data.schedule?.next_run_time || null
     maintainerrOverlays.value = !!data.maintainerrOverlays
     if (data.status) status.value = data.status
@@ -460,18 +469,18 @@ onUnmounted(() => {
       <div class="section">
         <div class="section-header-inline">
           <h3>Run now</h3>
-          <span class="tracked-count">{{ tracked }} tracked poster{{ tracked === 1 ? '' : 's' }}</span>
+          <span class="tracked-count">{{ tracked }} tracked poster{{ tracked === 1 ? '' : 's' }}<template v-if="cardOverlays || trackedCards">, {{ trackedCards }} title card{{ trackedCards === 1 ? '' : 's' }} with overlays</template></span>
         </div>
 
-        <div v-if="tracked === 0" class="state-msg small">
+        <div v-if="!canRun" class="state-msg small">
           Nothing tracked yet. Posters are tracked when you send them with an overlay (editor, Batch Edit, webhooks or
           auto-generate), from now on.
         </div>
 
         <div class="run-actions">
-          <button class="btn-secondary" :disabled="running || starting || tracked === 0" @click="startRun(false)">Check for changes</button>
-          <button class="btn-primary" :disabled="running || starting || tracked === 0" @click="startRun(true)">Refresh changed posters</button>
-          <button class="btn-link" :disabled="running || starting || tracked === 0" @click="startRun(true, undefined, true)">Re-send all</button>
+          <button class="btn-secondary" :disabled="running || starting || !canRun" @click="startRun(false)">Check for changes</button>
+          <button class="btn-primary" :disabled="running || starting || !canRun" @click="startRun(true)">Refresh changed posters</button>
+          <button class="btn-link" :disabled="running || starting || !canRun" @click="startRun(true, undefined, true)">Re-send all</button>
         </div>
 
         <div v-if="running" class="progress">
@@ -497,6 +506,12 @@ onUnmounted(() => {
           <template v-else>
             {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
           </template>
+          <div v-if="status.cards" class="cards-summary">
+            Title cards:
+            <template v-if="status.mode === 'check'">{{ status.cards.changed || 0 }} would change, {{ status.cards.unchanged || 0 }} unchanged.</template>
+            <template v-else-if="status.mode === 'remove'">overlays removed from {{ status.cards.removed || 0 }}, {{ status.cards.failed || 0 }} failed.</template>
+            <template v-else>{{ status.cards.updated || 0 }} updated<template v-if="status.cards.removed">, {{ status.cards.removed }} back to the server's own image</template>, {{ status.cards.failed || 0 }} failed, {{ status.cards.unchanged || 0 }} unchanged.</template>
+          </div>
         </div>
 
         <table v-if="resultItems.length" class="result-table">

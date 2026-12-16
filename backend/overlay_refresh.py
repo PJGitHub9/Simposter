@@ -1166,7 +1166,7 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
     _update_status(group_id, {
         "state": "running", "mode": mode, "run_id": run_id, "total": 0, "processed": 0,
         "current": "", "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0,
-        "error": None, "items": [], "started_at": datetime.now().isoformat(timespec="seconds"),
+        "error": None, "items": [], "cards": None, "started_at": datetime.now().isoformat(timespec="seconds"),
     })
     group = None
     log_entries: List[Dict[str, Any]] = []
@@ -1199,9 +1199,13 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                 if pmode == "overlay_only":
                     overlay_only_keys.add(state_key(st))
         states = kept_states
+        # v1.9.125: the group's title cards (title_card_overlays.py) are done
+        # after the posters, on a whole-group run only.
+        from . import title_card_overlays
+        do_cards = only_keys is None
         if not remove:
             _update_status(group_id, {"current": "Updating lists and ratings"})
-            prepare_data(states)
+            prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else []))
         _update_status(group_id, {"total": len(states)})
         items: List[Dict[str, Any]] = []
         counts = {"changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0, "gone": 0}
@@ -1304,8 +1308,29 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                 })
             _update_status(group_id, {**counts, "items": items[-500:]})
 
+        cards: Dict[str, int] = {}
+        if do_cards:
+            def card_item(entry: Dict[str, Any]) -> None:
+                items.append(entry)
+                if apply:
+                    log_entries.append({
+                        "server_id": entry["server_id"], "rating_key": entry["rating_key"],
+                        "season_index": None, "title": entry["title"],
+                        "status": entry["status"], "detail": entry["reason"],
+                    })
+                _update_status(group_id, {"items": items[-500:]})
+
+            cards = title_card_overlays.run_for_group(
+                group, mode, force=force, report=card_item,
+                progress=lambda text: _update_status(group_id, {"current": text}))
+            if not cards.get("checked"):
+                cards = {}
+
         stats = {"checked": len(states), **counts}
+        if cards:
+            stats["cards"] = cards
         _update_status(group_id, {"state": "done", "processed": len(states), "current": "", **counts,
+                                  "cards": cards or None,
                                   "items": items[-500:], "finished_at": datetime.now().isoformat(timespec="seconds")})
         if apply:
             db.add_overlay_refresh_log(run_id, group_id, log_entries)
@@ -1337,7 +1362,9 @@ def start_run(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
 
 def _notify(group: dict, stats: Dict[str, int], items: List[Dict[str, Any]], scheduled: bool) -> None:
     """Summary notification; a scheduled run that changed nothing stays quiet."""
-    if scheduled and not stats.get("updated") and not stats.get("failed") and not stats.get("removed"):
+    cards = stats.get("cards") or {}
+    if (scheduled and not stats.get("updated") and not stats.get("failed") and not stats.get("removed")
+            and not cards.get("updated") and not cards.get("failed") and not cards.get("removed")):
         return
     try:
         from .api.notifications import send_overlay_refresh_notification

@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.125 (2026-12-16)
+
+`simposter-v2` branch. Feature by Xornop.
+
+### Added
+- **Overlays on the server's own title cards** (`backend/title_card_overlays.py`). A TV library's artwork plan can set **Title cards** to **Keep the server's** and pick **Overlays** right there (new group field `titleCardOverlayIds`, in drawing order, mapped in `art_plan.py` as the title card piece's `overlayIds`; the box reuses `PresetOverlayList.vue` with a new `noBelow` prop). They are drawn on each episode's own image at 16:9 (`overlay_only.render_overlay_only()` takes a canvas size now), like Maintainerr's leaving badge on episode images.
+  - Values: an episode is checked like a poster of its season (the season's id for Maintainerr, the show's ids, ratings and media info), with the Poster rule set to `episode` and `{episode_code}`, `{episode_title}` and `{episode}` for text layers. A card where nothing applies is left as the server has it.
+  - The server's image is kept as a clean copy in `config/cache/title_card_base/`, and the overlays are always drawn on that copy. It is only downloaded again when the server's change stamp moved (Plex/Jellyfin `list_episodes()` now also return the episode's `season_key`); a new image becomes the new clean copy, the same card re-encoded is recognised by its fingerprint. One record per server and episode (table `title_card_overlays`).
+  - **Overlay Refresh** does the group's title cards after its posters on every whole-group run (check, refresh, Re-send all; not a run for selected posters), lists them as "Show S01E05", counts them on the page and in the notification. New episodes get their overlays a couple of minutes after a Sonarr or Tautulli webhook, and once more 15 minutes later.
+  - **Overlay editor**: **Preview on: Poster / Title card**, saved with the overlay (new `overlay_configs.shape` column, `"card"` or NULL for a poster; `shape` in the save request and share files, kept when a save leaves it out) so it opens in that shape again and the list marks it **Title card**. Title card previews at 16:9 (`PREVIEW_W`/`PREVIEW_H` are computed now: 416x234 for a card, 380x570 for a poster), on the item's backdrop (`/api/backdrop/{key}`, the poster cropped when there is none), compare tiles included, with an example episode. The Poster rule has a **Title card** (`episode`) choice, and text layers get an **Episode** group: `{episode_code}`, `{episode_title}`, `{episode}`, `{season_number}`.
+  - Left alone: cards Simposter made itself (MediUX sets, title card presets; sending one drops the episode's overlay record), shows that are Leave alone or MediUX, and shows whose rule turns title cards off. Setting Overlays back to None puts the server's own images back on the next run. Removing a media server drops its records and clean copies.
+
 ## v1.9.124 (2026-12-16)
 
 `simposter-v2` branch (cloud agent).

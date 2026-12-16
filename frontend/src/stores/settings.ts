@@ -102,6 +102,7 @@ export type ArtPiece = {
   overlays?: boolean
   overlayTemplateId?: string | null
   overlayPresetId?: string | null
+  overlayIds?: string[] | null  // v1.9.125: title cards only
   waiting?: 'design' | 'server' | 'tmdb'
   waitingTemplateId?: string | null
   waitingPresetId?: string | null
@@ -142,6 +143,8 @@ export type LibraryGroup = {
   cardFallbackPresetId?: string | null  // v1.9.91: title card preset for missing cards (null: keep the server image)
   followFallbacks?: boolean  // v1.9.91: followed sets get fallback season posters and title cards
   autoSendTitleCards?: boolean  // v1.9.92: title cards for new Simposter design shows
+  // v1.9.125: overlays drawn on the server's own title cards, in drawing order
+  titleCardOverlayIds?: string[] | null
   artPlan?: ArtPlan | null
   mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
   mediuxSendThumbArt?: boolean

@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.125',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Added', items: ['TV libraries can keep the server\'s own title cards and draw overlays on them (Settings, Libraries, Artwork, Title cards: Keep the server\'s, then pick the overlays under Overlays). Overlay Refresh keeps them up to date, and new episodes get them shortly after Sonarr reports them.', 'The overlay editor can preview on a title card (Preview on: Title card), at 16:9 on the item\'s backdrop, and the overlay opens that way again next time. The Poster rule has a Title card choice, and text layers can use {episode_code}, {episode_title}, {episode} and {season_number}.'] },
+    ],
+  },
+  {
     version: 'v1.9.124',
     date: '2026-12-16',
     sections: [

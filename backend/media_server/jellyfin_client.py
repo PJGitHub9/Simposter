@@ -592,9 +592,9 @@ class JellyfinClient(MediaServerClient):
             return []
 
     def list_episodes(self, series_item_id: str) -> List[dict]:
-        """Every episode of a series: [{key, season, episode, title, stamp}] (v1.9.24,
-        title cards; an episode's Primary image is its title card). Raises on a
-        failed request."""
+        """Every episode of a series: [{key, season, episode, title, stamp,
+        season_key}] (v1.9.24, title cards; an episode's Primary image is its
+        title card). Raises on a failed request."""
         params = {"ParentId": series_item_id, "IncludeItemTypes": "Episode", "Recursive": "true"}
         r = requests.get(f"{self.url}/Items", headers=self._headers(), params=params, timeout=30)
         r.raise_for_status()
@@ -604,7 +604,8 @@ class JellyfinClient(MediaServerClient):
                 # ImageTags.Primary changes when the image does (the change stamp).
                 out.append({"key": str(item["Id"]), "season": int(item.get("ParentIndexNumber")),
                             "episode": int(item.get("IndexNumber")), "title": item.get("Name") or "",
-                            "stamp": (item.get("ImageTags") or {}).get("Primary") or None})
+                            "stamp": (item.get("ImageTags") or {}).get("Primary") or None,
+                            "season_key": str(item["SeasonId"]) if item.get("SeasonId") else None})
             except (KeyError, TypeError, ValueError):
                 continue
         return out

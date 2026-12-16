@@ -496,6 +496,10 @@ class LibraryGroup(BaseModel):
     # (and new episodes of shows Simposter carded), with cardFallbackPresetId;
     # backdrop / thumb art for MediUX titles (MediUX first sends neither).
     autoSendTitleCards: bool = False
+    # v1.9.125: keep the episodes' own images (the server's title cards) and
+    # draw these overlays on them, in this order (the last on top)
+    # (backend/title_card_overlays.py; Overlay Refresh keeps them up to date).
+    titleCardOverlayIds: Optional[List[str]] = None
     # v1.9.93: the artwork plan (backend/art_plan.py), a view of the fields
     # above: filled in when settings are read, written back into them when a
     # changed plan is saved. Never stored itself.
@@ -844,6 +848,9 @@ class OverlayConfigSaveRequest(BaseModel):
     conditions: Optional[List[Dict[str, Any]]] = None
     # Notes / credits shown with the overlay (None keeps the stored ones).
     notes: Optional[str] = None
+    # v1.9.125: "card" (made for a 16:9 title card) or "poster"; the editor opens
+    # it in that shape. None keeps the stored one.
+    shape: Optional[str] = None
 
 
 class OverlayConfigDeleteRequest(BaseModel):
