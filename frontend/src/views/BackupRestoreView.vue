@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 
@@ -292,6 +292,9 @@ const pollUntilDone = () => {
     }
   }, 1000)
 }
+
+// Leaving the page stops the progress check (it used to run until the backup ended).
+onBeforeUnmount(() => { if (pollInterval) clearInterval(pollInterval); pollInterval = null })
 
 onMounted(() => {
   libraryId.value = (route.query.library as string) || ''

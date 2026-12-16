@@ -48,32 +48,54 @@ _SAFE_INTERNAL_PATH_PREFIXES = (
 )
 
 
-def _resolve_to_ip(hostname: str) -> Optional["ipaddress._BaseAddress"]:
-    """Best-effort resolve hostname to an ip_address. Returns None if it can't be resolved
-    (the actual HTTP request will simply fail on its own in that case)."""
+# Cloud metadata services. Blocked even for this app's own safe paths below.
+_METADATA_ADDRESSES = {
+    ipaddress.ip_address("169.254.169.254"),
+    ipaddress.ip_address("fd00:ec2::254"),
+}
+
+
+def _resolve_all(hostname: str) -> List["ipaddress._BaseAddress"]:
+    """Every address a hostname resolves to, IPv4 and IPv6. Empty if it can't be
+    resolved. Checking only one IPv4 address let a host whose AAAA record (or
+    second A record) points inside the network through."""
     try:
-        return ipaddress.ip_address(hostname)
+        return [ipaddress.ip_address(hostname)]
     except ValueError:
         pass
     try:
-        resolved = socket.gethostbyname(hostname)
-        return ipaddress.ip_address(resolved)
-    except (socket.gaierror, ValueError, OSError):
-        return None
+        infos = socket.getaddrinfo(hostname, None)
+    except (socket.gaierror, UnicodeError, OSError):
+        return []
+    out = []
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        except ValueError:
+            continue
+        # An IPv4 address carried in IPv6 is judged as the IPv4 address.
+        mapped = getattr(ip, "ipv4_mapped", None)
+        out.append(mapped or ip)
+    return out
+
+
+def _resolve_to_ip(hostname: str) -> Optional["ipaddress._BaseAddress"]:
+    """First resolved address, or None (kept for older callers)."""
+    ips = _resolve_all(hostname)
+    return ips[0] if ips else None
+
+
+def _ip_is_private(ip) -> bool:
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
 
 
 def _host_is_always_blocked(hostname: str) -> bool:
-    ip = _resolve_to_ip(hostname)
-    if ip is None:
-        return False
-    return any(ip in net for net in _ALWAYS_BLOCKED_NETWORKS)
+    return any(any(ip in net for net in _ALWAYS_BLOCKED_NETWORKS if ip.version == net.version)
+               for ip in _resolve_all(hostname))
 
 
 def _host_is_private(hostname: str) -> bool:
-    ip = _resolve_to_ip(hostname)
-    if ip is None:
-        return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+    return any(_ip_is_private(ip) for ip in _resolve_all(hostname))
 
 
 def check_ssrf_safe(url: str, strict: bool = False) -> Optional[str]:
@@ -112,7 +134,14 @@ def check_ssrf_safe(url: str, strict: bool = False) -> Optional[str]:
     # file's own URL). Never applies in strict mode -- the external-URL image proxy
     # has no legitimate reason to ever request one of these paths from a third party.
     if not strict and is_safe_internal_path:
+        if any(ip in _METADATA_ADDRESSES for ip in _resolve_all(hostname)):
+            return "URL resolves to a blocked network range"
         return None
+
+    if strict and not _resolve_all(hostname):
+        # The fetch would fail anyway; refusing here also stops a name that
+        # only resolves later (to an internal address) from passing this check.
+        return "URL host could not be resolved"
 
     if _host_is_always_blocked(hostname):
         return "URL resolves to a blocked network range"

@@ -5936,23 +5936,18 @@ def purge_server_cache(server_id: str) -> Dict[str, Any]:
 
 def get_pending_retry_items(max_attempts: int = 0) -> List[Dict[str, Any]]:
     """
-    Return all pending retry items, optionally filtered by max_attempts.
-    max_attempts=0 means unlimited.
+    Return all pending retry items. max_attempts is accepted for older callers
+    but no longer filters: the retry job removes rows at the cap itself, and a
+    row filtered out here was never seen by the job, so it sat in the queue
+    as pending forever.
     """
     with get_db() as conn:
         cursor = conn.cursor()
-        if max_attempts > 0:
-            cursor.execute("""
-                SELECT * FROM poster_retry_queue
-                WHERE status = 'pending' AND (retry_count < ? OR reason = ?)
-                ORDER BY last_attempted_at ASC
-            """, (max_attempts, RETRY_REASON_MEDIUX_CREATOR))
-        else:
-            cursor.execute("""
-                SELECT * FROM poster_retry_queue
-                WHERE status = 'pending'
-                ORDER BY last_attempted_at ASC
-            """)
+        cursor.execute("""
+            SELECT * FROM poster_retry_queue
+            WHERE status = 'pending'
+            ORDER BY last_attempted_at ASC
+        """)
         rows = cursor.fetchall()
     return [dict(row) for row in rows]
 

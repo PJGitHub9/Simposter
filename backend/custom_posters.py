@@ -258,7 +258,17 @@ def lookup_for_item(server_id: str, rating_key: str, season_index: Optional[int]
         return None
     url = None
     if season_index is None:
-        url = lookup("movie", tmdb_id) or lookup("tv", tmdb_id, tvdb_id)
+        # Movie and TV ids are separate TMDb lists (movie 1399 is not show 1399),
+        # so look only in the list this item belongs to.
+        try:
+            with db.get_db() as conn:
+                is_tv = conn.execute("SELECT 1 FROM tv_cache WHERE rating_key = ? LIMIT 1", (key,)).fetchone() is not None
+        except Exception:
+            is_tv = None
+        if is_tv is None:
+            url = lookup("movie", tmdb_id) or lookup("tv", tmdb_id, tvdb_id)
+        else:
+            url = lookup("tv", tmdb_id, tvdb_id) if is_tv else lookup("movie", tmdb_id)
     else:
         url = lookup("tv", tmdb_id, tvdb_id, season_index)
     return read_cached(url) if url else None

@@ -147,13 +147,17 @@ def _add_grain(img: Image.Image, amount: float) -> Image.Image:
 
 def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     """Convert #RRGGBB (or RRGGBB) to (r,g,b)."""
-    h = hex_color.lstrip("#")
+    h = str(hex_color or "").strip().lstrip("#")
+    if len(h) == 8:  # #RRGGBBAA: the alpha isn't used here
+        h = h[:6]
+    if len(h) == 3:  # #RGB
+        h = "".join(c * 2 for c in h)
     if len(h) != 6:
         return (255, 255, 255)
-    r = int(h[0:2], 16)
-    g = int(h[2:4], 16)
-    b = int(h[4:6], 16)
-    return (r, g, b)
+    try:
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    except ValueError:  # "#zzzzzz" used to stop the whole render
+        return (255, 255, 255)
 
 
 def _solid_color_logo(logo: Image.Image, color: tuple[int, int, int]) -> Image.Image:

@@ -6,7 +6,7 @@ router = APIRouter()
 
 
 @router.post("/test-tmdb")
-async def test_tmdb_api_key(payload: dict):
+def test_tmdb_api_key(payload: dict):
     """Test a TMDb API key by making a simple API call (body, so the key won't hit access logs).
     If the key is the SECRET_MASK placeholder (user didn't edit an already-saved key in the UI),
     tests the currently stored key instead."""
@@ -59,7 +59,7 @@ async def test_tmdb_api_key(payload: dict):
 
 
 @router.post("/test-tvdb")
-async def test_tvdb_api_key(payload: dict):
+def test_tvdb_api_key(payload: dict):
     """Test a TVDB API key by performing a login call (body, so the key won't hit access logs).
     If the key is the SECRET_MASK placeholder (user didn't edit an already-saved key in the UI),
     tests the currently stored key instead."""
@@ -90,7 +90,7 @@ async def test_tvdb_api_key(payload: dict):
 
 
 @router.post("/test-fanart")
-async def test_fanart_api_key(payload: dict):
+def test_fanart_api_key(payload: dict):
     """Test a Fanart.tv API key by making a simple API call (body, so key won't hit access logs)."""
     try:
         import requests

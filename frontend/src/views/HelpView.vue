@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { copyToClipboard } from '../services/clipboard'
 // Help (v1.9.50): quick tips for the common poster set-ups, the guides again,
 // and links to the docs and GitHub issues (bug report / feature request).
 import { computed, ref } from 'vue'
@@ -31,11 +32,11 @@ const docsUrl = `${REPO}/blob/main/docs/USER_GUIDE.md`
 const copied = ref(false)
 async function copyDetails() {
   const text = `Simposter ${APP_VERSION}\nBrowser: ${navigator.userAgent}`
-  try {
-    await navigator.clipboard.writeText(text)
+  // copyToClipboard also works on plain http, where navigator.clipboard is missing.
+  if (await copyToClipboard(text)) {
     copied.value = true
     setTimeout(() => (copied.value = false), 2000)
-  } catch { /* clipboard blocked (plain http): the version is shown on the page */ }
+  }
 }
 
 interface Tip { title: string; how: string; where: string }

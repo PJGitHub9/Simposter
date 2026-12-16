@@ -5,8 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
-from ..config import settings, logger, resolve_library_ids, SECRET_MASK, SECRET_FIELD_PATHS, same_origin
-from ..schemas import UISettings
+from ..config import (settings, logger, resolve_library_ids, SECRET_MASK, SECRET_FIELD_PATHS, same_origin,
+                      SECRET_LIST_FIELD_PATHS, mask_list_secret, unmask_list_secrets)
+from ..schemas import UISettings, _DEFAULT_CLEANUP_CATEGORIES
 from ..save_paths import DEFAULT_MOVIE_SAVE_LOCATION, DEFAULT_TV_SAVE_LOCATION
 from .. import database as db
 
@@ -21,6 +22,11 @@ def _mask_secrets(data: dict) -> dict:
         section_data = masked.get(section)
         if isinstance(section_data, dict) and section_data.get(field):
             masked[section] = {**section_data, field: SECRET_MASK}
+    for section, field in SECRET_LIST_FIELD_PATHS:
+        section_data = masked.get(section)
+        if isinstance(section_data, dict) and isinstance(section_data.get(field), list):
+            masked[section] = {**section_data, field: [mask_list_secret(v) if isinstance(v, str) and v else v
+                                                       for v in section_data[field]]}
     return masked
 
 
@@ -39,6 +45,11 @@ def _restore_unchanged_secrets(incoming: dict, current: dict) -> dict:
                 incoming_section[field] = ""
                 continue
             incoming_section[field] = stored_section.get(field, "")
+    for section, field in SECRET_LIST_FIELD_PATHS:
+        incoming_section = incoming.get(section)
+        if isinstance(incoming_section, dict) and isinstance(incoming_section.get(field), list):
+            stored_section = current.get(section) or {}
+            incoming_section[field] = unmask_list_secrets(incoming_section[field], stored_section.get(field))
     return incoming
 
 
@@ -771,10 +782,7 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             if scheduler_settings.get("cleanupEnabled", False):
                 schedule_cleanup(
                     scheduler_settings.get("cleanupCronExpression", "0 3 * * 0"),
-                    scheduler_settings.get("cleanupCategories") or [
-                        "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
-                        "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history",
-                    ],
+                    scheduler_settings.get("cleanupCategories") or list(_DEFAULT_CLEANUP_CATEGORIES),
                     int(scheduler_settings.get("cleanupHistoryDays", 180)),
                 )
             else:

@@ -22,7 +22,7 @@ from typing import Optional
 
 from .config import settings
 
-DEFAULT_MOVIE_SAVE_LOCATION = "/config/output/{library}/{title}.jpg"
+DEFAULT_MOVIE_SAVE_LOCATION = "/config/output/{library}/{title} ({year}).jpg"
 DEFAULT_TV_SAVE_LOCATION = "/config/output/{library}/{title} ({year}).jpg"
 DEFAULT_COLLECTION_SAVE_LOCATION = "/config/output/{library}/Collections/{title}.jpg"
 
@@ -164,6 +164,17 @@ def _resolve_filename_token(ctx: SaveContext) -> str:
     return "poster"
 
 
+def _one_segment(value: Optional[str]) -> Optional[str]:
+    """A title or label as one path segment: slashes become "-", and a value
+    that is only dots ("..") can't climb out of its folder."""
+    if value is None:
+        return None
+    out = str(value).replace("/", "-").replace("\\", "-")
+    if out.strip(" .") == "":
+        out = out.replace(".", "_")
+    return out
+
+
 def apply_save_location_variables(template: str, ctx: SaveContext) -> str:
     """
     Substitute {library}/{title}/{folder}/{year}/{key}/{season}/{filename} in a
@@ -189,6 +200,12 @@ def apply_save_location_variables(template: str, ctx: SaveContext) -> str:
       module existed has no {filename} token, so upgrading changes nothing for
       existing users unless they opt into a new preset.
     """
+    # A "/" or "\\" inside a title ("Face/Off", "AC/DC") would otherwise become a
+    # folder. Values are made safe here; the template's own slashes stay.
+    ctx = SaveContext(**{**ctx.__dict__,
+                         "title": _one_segment(ctx.title),
+                         "library_label": _one_segment(ctx.library_label),
+                         "folder_name": _one_segment(ctx.folder_name)})
     result = template.replace("{library}", ctx.library_label or "")
     result = result.replace("{year}", str(ctx.year) if ctx.year else "")
     result = result.replace("{key}", ctx.rating_key or "")

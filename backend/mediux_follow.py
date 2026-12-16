@@ -6,6 +6,7 @@ status: following (send the creator's changes), dropped (changed by hand),
 gone (the creator removed the piece; the last image stays).
 """
 import logging
+import threading
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
 
@@ -976,9 +977,25 @@ def send_new_seasons(tmdb_ids=None, ask_mediux: bool = False) -> Dict[str, Any]:
 check_running = False  # the activity tray shows it
 
 
+# One check at a time: the daily job, the weekly full job and the Check now
+# button each start run_check, and two at once would send the same changes twice.
+_run_lock = threading.Lock()
+
+
 def run_check(full: bool = False) -> Dict[str, Any]:
     """The follow check, then MediUX first's look for better-ranked creators
-    (skipped when MediUX was down). Never raises."""
+    (skipped when MediUX was down). Never raises. Returns at once with
+    skipped_running when another check is already running."""
+    if not _run_lock.acquire(blocking=False):
+        logger.info("[MEDIUX_FOLLOW] A check is already running; skipping this one")
+        return {"skipped_running": True}
+    try:
+        return _run_check_locked(full)
+    finally:
+        _run_lock.release()
+
+
+def _run_check_locked(full: bool) -> Dict[str, Any]:
     global check_running
     check_running = True
     try:

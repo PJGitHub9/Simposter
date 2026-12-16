@@ -264,14 +264,20 @@ async function loadSeasons(tmdbId: number, seq: number) {
     if (first) await loadEpisodes(first.season)
   } catch { /* the preview falls back to a backdrop */ }
 }
+let episodesSeq = 0
 async function loadEpisodes(season: number) {
   if (!cardTmdb.value) return
   cardSeason.value = season
+  // Clicking seasons quickly starts several requests; only the newest may fill the list.
+  const seq = ++episodesSeq
+  let episodes: typeof cardEpisodes.value = []
   try {
     const r = await fetch(`${apiBase}/api/title-cards/episodes?tmdb_id=${cardTmdb.value}&season=${season}`)
     const d = r.ok ? await r.json() : {}
-    cardEpisodes.value = d.episodes || []
-  } catch { cardEpisodes.value = [] }
+    episodes = d.episodes || []
+  } catch { episodes = [] }
+  if (seq !== episodesSeq) return
+  cardEpisodes.value = episodes
   const want = props.startEpisode && props.startEpisode[0] === season
     && cardEpisodes.value.find(e => e.episode === props.startEpisode![1])
   pickEpisode(want ? want.episode : (cardEpisodes.value[0]?.episode ?? null))

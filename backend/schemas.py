@@ -236,9 +236,12 @@ class PerformanceSettings(BaseModel):
                                 # direct db.get_setting() read relies on.
 
 
+# The one default list of cleanup categories (scheduler.py, ui_settings.py and the
+# Settings page used to carry their own, different copies).
 _DEFAULT_CLEANUP_CATEGORIES = [
     "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
     "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
+    "poster_renders", "drift_sent", "history_thumbnails",
 ]
 
 
@@ -566,8 +569,8 @@ class UISettings(BaseModel):
     deduplicateMovies: bool = False
     defaultSort: str = "added-desc"
     timezone: str = "UTC"
-    saveLocation: str = "/config/output/{library}/{title}.jpg"  # Legacy field for backwards compatibility
-    movieSaveLocation: str = "/config/output/{library}/{title}.jpg"
+    saveLocation: str = "/config/output/{library}/{title} ({year}).jpg"  # Legacy field for backwards compatibility
+    movieSaveLocation: str = "/config/output/{library}/{title} ({year}).jpg"
     tvShowSaveLocation: str = "/config/output/{library}/{title} ({year}).jpg"
     collectionSaveLocation: str = "/config/output/{library}/Collections/{title}.jpg"
     saveBatchInSubfolder: bool = False

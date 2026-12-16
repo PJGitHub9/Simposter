@@ -134,6 +134,9 @@ def _sanitize_filename(name: str) -> str:
     return s or "asset"
 
 
+_MAX_ASSET_BYTES = 20 * 1024 * 1024
+
+
 @router.post("/overlay-assets/upload")
 async def api_upload_overlay_asset(
     name: str = Form(...),
@@ -156,15 +159,29 @@ async def api_upload_overlay_asset(
         safe_name = _sanitize_filename(name)
         filename = f"{safe_name}{file_ext}"
         file_path = assets_dir / filename
+        # Two names can make the same file name ("My Badge", "my-badge!"); the
+        # second upload used to overwrite the first asset's image.
+        if file_path.exists():
+            filename = f"{safe_name}-{asset_id[:8]}{file_ext}"
+            file_path = assets_dir / filename
 
-        content = await file.read()
+        content = await file.read(_MAX_ASSET_BYTES + 1)
+        if len(content) > _MAX_ASSET_BYTES:
+            raise HTTPException(413, "The image is larger than 20 MB")
+
+        # A real image, or nothing is written.
+        from PIL import Image
+        import io
+        try:
+            with Image.open(io.BytesIO(content)) as img:
+                img.verify()
+            with Image.open(io.BytesIO(content)) as img:
+                width, height = img.size
+        except Exception:
+            raise HTTPException(400, "File must be an image (PNG, JPG, WebP)")
+
         with open(file_path, "wb") as f:
             f.write(content)
-
-        # Get image dimensions
-        from PIL import Image
-        with Image.open(file_path) as img:
-            width, height = img.size
 
         # Save to database
         relative_path = f"assets/{filename}"
@@ -184,8 +201,8 @@ async def api_upload_overlay_asset(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[OVERLAY] Error uploading overlay asset: {e}")
-        raise HTTPException(500, f"Failed to upload overlay asset: {str(e)}")
+        logger.exception("[OVERLAY] Error uploading overlay asset")
+        raise HTTPException(500, "Couldn't upload the image. The log has the details.")
 
 
 @router.get("/overlay-assets/{asset_id}/file")

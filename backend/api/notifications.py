@@ -9,9 +9,18 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from .. import database as db
-from ..config import logger
+from ..config import logger, SECRET_MASK, unmask_list_secrets
 
 router = APIRouter()
+
+
+def _stored_notification(field: str):
+    """A saved notification setting, unmasked (for the test buttons)."""
+    try:
+        from .ui_settings import _read_settings
+        return getattr(_read_settings().notifications, field, None)
+    except Exception:
+        return None
 
 
 class TestWebhookRequest(BaseModel):
@@ -1706,6 +1715,9 @@ def test_apprise_notification(request: TestAppriseRequest):
         return {"success": False, "error": "No URLs provided"}
 
     valid_urls = [u.strip() for u in request.urls if u.strip()]
+    # Saved URLs come back to the page masked; test the real ones.
+    if any(u.startswith(SECRET_MASK) for u in valid_urls):
+        valid_urls = unmask_list_secrets(valid_urls, _stored_notification("appriseUrls") or [])
     if not valid_urls:
         return {"success": False, "error": "No valid URLs provided"}
 
@@ -1740,6 +1752,11 @@ def test_discord_webhook(request: TestWebhookRequest):
     """Test a Discord webhook by sending a test message."""
     if not request.webhook_url:
         return {"success": False, "error": "Webhook URL is required"}
+    if request.webhook_url == SECRET_MASK:
+        # The saved URL comes back to the page masked; test the real one.
+        request.webhook_url = _stored_notification("discordWebhookUrl") or ""
+        if not request.webhook_url:
+            return {"success": False, "error": "Webhook URL is required"}
 
     try:
         embed = {

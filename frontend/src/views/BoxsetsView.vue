@@ -77,10 +77,13 @@ async function loadAvailable() {
   }
 }
 
+let unmounted = false
 async function checkScan() {
   try {
     const was = scanningHere.value
     scan.value = await scanStatus()
+    // A check still in flight when the page closed must not start another.
+    if (unmounted) return
     if (scanningHere.value) {
       // Show boxsets as they're found, every few checks.
       if (++polls % 4 === 0) loadAvailable()
@@ -182,7 +185,7 @@ onMounted(() => {
   checkScan()
   if (route.query.open) openId.value = String(route.query.open)
 })
-onBeforeUnmount(() => { if (poll) clearTimeout(poll) })
+onBeforeUnmount(() => { unmounted = true; if (poll) clearTimeout(poll) })
 </script>
 
 <template>

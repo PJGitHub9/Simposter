@@ -396,7 +396,7 @@ def api_plex_send_logo(req: PlexLogoSendRequest):
     new_logo_url = None
     try:
         from .. import database as db_mod
-        from .movies import _save_logo_cache, _logo_cache_url
+        from .movies import _save_logo_cache
         logo_path = _save_logo_cache(req.rating_key, logo_bytes, content_type)
         if logo_path:
             new_logo_url = _logo_cache_url(req.rating_key, logo_path)

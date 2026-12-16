@@ -306,6 +306,8 @@ async function connectSource(provider: ListProvider) {
     try {
       const r = await fetch(`${getApiBase()}/api/list-sources/${provider}/connect/poll`, { method: 'POST' })
       const d = await r.json()
+      // The tab closed (or Cancel was pressed) while this check was in flight.
+      if (unmounted || !(provider in pollTimers)) return
       if (d.status === 'pending') {
         pollTimers[provider] = window.setTimeout(poll, interval)
         return
@@ -315,6 +317,7 @@ async function connectSource(provider: ListProvider) {
       if (d.status === 'connected') await loadSourceStatus()
       else setConnectError(provider, d.error || 'The sign-in did not finish')
     } catch {
+      if (unmounted || !(provider in pollTimers)) return
       pollTimers[provider] = window.setTimeout(poll, interval)
     }
   }
@@ -335,7 +338,8 @@ async function disconnectSource(provider: ListProvider) {
 onMounted(loadSourceStatus)
 // A key can only be used for a sign-in once it's saved, so refresh the status after a save.
 watch(() => props.unsavedChanges, (now, before) => { if (before && !now) loadSourceStatus() })
-onBeforeUnmount(() => { Object.keys(pollTimers).forEach(stopPolling) })
+let unmounted = false
+onBeforeUnmount(() => { unmounted = true; Object.keys(pollTimers).forEach(stopPolling) })
 
 const mdblistTesting = ref(false)
 const mdblistResult = ref<{ ok: boolean; message: string } | null>(null)

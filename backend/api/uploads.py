@@ -13,22 +13,42 @@ router = APIRouter()
 
 _UPLOAD_PREFIXES = {"background": "bg", "logo": "logo"}
 
+_UPLOAD_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+_MAX_UPLOAD_BYTES = 30 * 1024 * 1024
+
+
 @router.post("/upload/background")
 async def api_upload_background(file: UploadFile = File(...), kind: str = Form("background")):
     prefix = _UPLOAD_PREFIXES.get(kind, "bg")
-    ext = os.path.splitext(file.filename)[1] or ".jpg"
+    # Only image types are kept: the file is served back from this site, so an
+    # uploaded .html or .svg would run as a page of Simposter.
+    ext = os.path.splitext(file.filename or "")[1].lower() or ".jpg"
+    if ext not in _UPLOAD_EXTENSIONS:
+        raise HTTPException(400, "Upload a JPG, PNG or WebP image")
+    content = await file.read(_MAX_UPLOAD_BYTES + 1)
+    if len(content) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "The image is larger than 30 MB")
+    try:
+        import io
+        from PIL import Image
+        with Image.open(io.BytesIO(content)) as img:
+            img.verify()
+    except Exception:
+        raise HTTPException(400, "Upload a JPG, PNG or WebP image")
     fname = f"{prefix}_{int(time.time()*1000)}{ext}"
     path = os.path.join(settings.UPLOAD_DIR, fname)
 
     with open(path, "wb") as f:
-        f.write(await file.read())
+        f.write(content)
 
     return {"url": f"/api/uploaded/{fname}"}
 
 @router.get("/uploaded/{filename}")
 def api_uploaded(filename: str):
+    if filename != os.path.basename(filename) or filename in ("", ".", ".."):
+        raise HTTPException(404)
     path = os.path.join(settings.UPLOAD_DIR, filename)
-    if not os.path.exists(path):
+    if not os.path.isfile(path):
         raise HTTPException(404)
     return FileResponse(path)
 

@@ -1722,6 +1722,9 @@ const fetchImagesForCurrentSeason = async (skipRestore = false) => {
   if (!season) return
 
   const assets = await fetchImagesForSeason(season)
+  // The user may have switched seasons while this fetch was in flight; don't
+  // fill the new season's picker with the old season's images.
+  if (currentSeason.value?.key !== season.key) return
   if (assets) {
     const seasonPosters = assets.posters || []
     posters.value = seasonPosters
@@ -2017,6 +2020,7 @@ const doPreview = async (skipBackgroundRender = false) => {
 
   // Check if we have a cached render for these exact settings
   if (cacheKey && renderedPreviewCache.value[cacheKey]) {
+    previewRequestSeq++ // an older render still in flight must not overwrite the cached one
     lastPreview.value = renderedPreviewCache.value[cacheKey]
     if (previewChangeSeq === capturedChangeSeq) previewDirty.value = false
     return
@@ -2737,6 +2741,7 @@ async function doOverlayOnlyPreview(refreshBase = false) {
     const data = await res.json().catch(() => ({}))
     if (seq !== overlayOnlySeq || currentSeason.value?.key !== season?.key) return
     if (data.status === 'ok' && data.image_data) {
+      previewRequestSeq++ // a design render still in flight must not overwrite this
       render.lastPreview.value = data.image_data
       overlayOnlyHasOverlays.value = !!data.has_overlays
       overlayOnlyOverlaidBase.value = !!data.overlaid_base
@@ -2840,6 +2845,7 @@ async function doMediuxFirstPreview(): Promise<string> {
     mxInfo.value = data
     mxInfoKey.value = pieceKey
     if (data.status === 'mediux' && data.image_data) {
+      previewRequestSeq++ // a design render still in flight must not overwrite this
       render.lastPreview.value = data.image_data
       previewDirty.value = false
     }

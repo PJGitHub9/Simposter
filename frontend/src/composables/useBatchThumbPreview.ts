@@ -39,6 +39,9 @@ export function useBatchThumbPreview(opts: {
     const cacheKey = `${key}|${opts.templateId.value}|${opts.presetId.value || ''}|${thumbId}`
     if (cache[cacheKey]) {
       image.value = cache[cacheKey]
+      // The request this replaced was aborted, and an aborted request leaves
+      // loading alone, so clear it here or the spinner never stops.
+      loading.value = false
       return
     }
     abort = new AbortController()

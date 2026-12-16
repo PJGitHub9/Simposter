@@ -209,6 +209,7 @@ async function doOverlayOnlyPreview(refreshBase = false) {
     const data = await res.json().catch(() => ({}))
     if (seq !== overlayOnlySeq || key !== props.movie.key) return
     if (data.status === 'ok' && data.image_data) {
+      previewRequestSeq++ // a design render still in flight must not overwrite this
       render.lastPreview.value = data.image_data
       overlayOnlyHasOverlays.value = !!data.has_overlays
       overlayOnlyOverlaidBase.value = !!data.overlaid_base
@@ -279,6 +280,7 @@ async function doMediuxFirstPreview(): Promise<string> {
     if (seq !== mxSeq || key !== props.movie.key) return 'stale'
     mxInfo.value = data
     if (data.status === 'mediux' && data.image_data) {
+      previewRequestSeq++ // a design render still in flight must not overwrite this
       render.lastPreview.value = data.image_data
       lastPreviewKey.value = key
       previewDirty.value = false

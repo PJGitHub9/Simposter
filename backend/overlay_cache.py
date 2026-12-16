@@ -12,6 +12,7 @@ Files are made at startup for every preset (series and season settings), when a
 preset is saved or imported, and on a cache miss at render time.
 """
 import hashlib
+import os
 import json
 import re
 from pathlib import Path
@@ -78,7 +79,10 @@ def ensure(template_id: str, preset_id: str, options: Dict[str, Any]) -> Optiona
         w, h = _canvas(options)
         img = generate_overlay(options, w, h)
         path.parent.mkdir(parents=True, exist_ok=True)
-        img.save(path, "PNG")
+        # Write then rename, so a render reading the cache never sees half a file.
+        tmp = path.with_name(path.name + ".tmp")
+        img.save(tmp, "PNG")
+        os.replace(tmp, path)
         logger.info("[OVERLAY CACHE] Generated %s", path.name)
         return path
     except Exception as e:

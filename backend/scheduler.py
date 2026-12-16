@@ -61,11 +61,8 @@ def init_scheduler(restore_from_settings: bool = True):
             # Restore scheduled cleanup job if enabled
             if scheduler_settings.get("cleanupEnabled", False):
                 cleanup_cron = scheduler_settings.get("cleanupCronExpression", "0 3 * * 0")
-                cleanup_categories = scheduler_settings.get("cleanupCategories") or [
-                    "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
-                    "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
-                    "poster_renders", "drift_sent", "history_thumbnails",
-                ]
+                from .schemas import _DEFAULT_CLEANUP_CATEGORIES
+                cleanup_categories = scheduler_settings.get("cleanupCategories") or list(_DEFAULT_CLEANUP_CATEGORIES)
                 cleanup_history_days = int(scheduler_settings.get("cleanupHistoryDays", 180))
                 if schedule_cleanup(cleanup_cron, cleanup_categories, cleanup_history_days):
                     logger.info("[SCHEDULER] Restored cleanup schedule: cron=%s, categories=%s", cleanup_cron, cleanup_categories)
@@ -135,12 +132,14 @@ def init_scheduler(restore_from_settings: bool = True):
             if restored_imports:
                 logger.info("[SCHEDULER] Restored %d poster import file job(s)", restored_imports)
 
-            # MediUX following: daily and weekly checks, only while something is followed.
-            if schedule_mediux_follow():
-                logger.info("[SCHEDULER] Restored the MediUX follow checks")
-
         except Exception as e:
             logger.error("[SCHEDULER] Failed to restore schedule from settings: %s", e, exc_info=True)
+
+        # MediUX following: daily and weekly checks, only while something is followed.
+        # Outside the try above so an error restoring another job can't skip it
+        # (schedule_mediux_follow never raises).
+        if schedule_mediux_follow():
+            logger.info("[SCHEDULER] Restored the MediUX follow checks")
 
     # Update check: tell the user (Discord/Apprise) when a newer version is on
     # their branch. First check 5 minutes after start-up.
@@ -563,6 +562,7 @@ def _run_cleanup(categories: List[str], history_days: int = 180):
     try:
         from .api import cleanup as cleanup_api
 
+        history_days = max(1, int(history_days or 180))  # 0 would trash all history
         logger.info("[SCHEDULER] ========== SCHEDULED CLEANUP TRIGGERED ==========")
         scan = cleanup_api.api_cleanup_scan(history_days=history_days)
         logger.info("[SCHEDULER] Cleanup scan found %s across %d categories", scan.get("total_bytes_human"), len(scan.get("categories", [])))

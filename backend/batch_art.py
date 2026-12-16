@@ -213,7 +213,7 @@ def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_opti
         opts.pop(k, None)
     img = render_poster_image(template_id, backdrop, logo, opts)
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=92)
+    img.convert("RGB").save(buf, "JPEG", quality=92, subsampling=0)  # full colour, like every other poster
     return buf.getvalue()
 
 

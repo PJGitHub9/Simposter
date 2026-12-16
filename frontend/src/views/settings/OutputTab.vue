@@ -97,12 +97,13 @@ interface SavePreset {
 // directly in the library folder (Flat) or inside a per-title subfolder (Asset
 // folders, Kometa's own on-disk convention). "Flat" here is Simposter's own take,
 // not a Kometa convention — Kometa itself has no flat-file layout for season posters.
+const LEGACY_DEFAULT_MOVIE = '/config/output/{library}/{title}.jpg'
 const PRESETS: SavePreset[] = [
   {
     key: 'default',
     label: 'Default',
     description: 'One file per item in each library folder.',
-    movie: '/config/output/{library}/{title}.jpg',
+    movie: '/config/output/{library}/{title} ({year}).jpg',
     tv: '/config/output/{library}/{title} ({year}).jpg',
   },
   {
@@ -127,7 +128,10 @@ const PRESETS: SavePreset[] = [
 const customUnlocked = ref(false)
 
 const activePresetKey = computed(() => {
-  const match = PRESETS.find(p => p.movie === localMovieSaveLocation.value && p.tv === localTvShowSaveLocation.value)
+  // Default used to save movies as {title}.jpg, so two movies with the
+  // same title overwrote each other. That older path still counts as Default.
+  const movie = localMovieSaveLocation.value === LEGACY_DEFAULT_MOVIE ? PRESETS[0]!.movie : localMovieSaveLocation.value
+  const match = PRESETS.find(p => p.movie === movie && p.tv === localTvShowSaveLocation.value)
   return match ? match.key : 'custom'
 })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSettingsStore, type Theme } from '../stores/settings'
+import { useSettingsStore, type Theme, DEFAULT_CLEANUP_CATEGORIES } from '../stores/settings'
 import { APP_VERSION } from '@/version'
 import { useMovies } from '../composables/useMovies'
 import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
@@ -121,8 +121,8 @@ const localDeduplicateMovies = ref(false)
 const localDefaultSort = ref('added-desc')
 const localTimezone = ref('UTC')
 const localSaveLocation = ref('')  // Legacy, kept for backwards compatibility
-const localMovieSaveLocation = ref('/config/output/{library}/{title}.jpg')
-const localTvShowSaveLocation = ref('/config/output/{library}/{title}.jpg')
+const localMovieSaveLocation = ref('/config/output/{library}/{title} ({year}).jpg')
+const localTvShowSaveLocation = ref('/config/output/{library}/{title} ({year}).jpg')
 const localCollectionSaveLocation = ref('/config/output/{library}/Collections/{title}.jpg')
 const localTvShowSaveMode = ref('flat')
 const localSaveBatch = ref(false)
@@ -192,10 +192,7 @@ const localRetryUntilTemplateMet = ref(false)
 const localRetryIntervalHours = ref(24)
 const localCleanupScheduleEnabled = ref(false)
 const localCleanupScheduleCronExpression = ref('0 3 * * 0')
-const localCleanupScheduleCategories = ref<string[]>([
-  'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
-  'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
-])
+const localCleanupScheduleCategories = ref<string[]>([...DEFAULT_CLEANUP_CATEGORIES])
 const localCleanupScheduleHistoryDays = ref(180)
 const localRetryMaxAttempts = ref(0)
 const localReuseCachedPosterDays = ref(0)
@@ -364,10 +361,7 @@ const loadLocalSettings = async () => {
   localRetryIntervalHours.value = settings.automation?.value?.retryIntervalHours ?? 24
   localCleanupScheduleEnabled.value = settings.scheduler?.value?.cleanupEnabled ?? false
   localCleanupScheduleCronExpression.value = settings.scheduler?.value?.cleanupCronExpression ?? '0 3 * * 0'
-  localCleanupScheduleCategories.value = settings.scheduler?.value?.cleanupCategories ?? [
-    'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
-    'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
-  ]
+  localCleanupScheduleCategories.value = settings.scheduler?.value?.cleanupCategories ?? [...DEFAULT_CLEANUP_CATEGORIES]
   localCleanupScheduleHistoryDays.value = settings.scheduler?.value?.cleanupHistoryDays ?? 180
   localRetryMaxAttempts.value = settings.automation?.value?.retryMaxAttempts ?? 0
   localReuseCachedPosterDays.value = settings.automation?.value?.reuseCachedPosterDays ?? 0

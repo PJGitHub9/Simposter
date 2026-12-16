@@ -55,6 +55,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # Store request timestamps per client IP and endpoint
         # Format: {(client_ip, endpoint_pattern): deque([timestamp1, timestamp2, ...])}
         self.request_history: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
+        self._last_prune = time.time()
 
         # Endpoint-specific limits (requests per window)
         self.endpoint_limits = {
@@ -210,6 +211,16 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         return self.default_limit
 
+    def _prune_idle(self, now: float, keep=None) -> None:
+        """Forget clients that sent nothing in the last window, at most once a
+        window. Without this every address and path ever seen stayed in memory."""
+        if now - self._last_prune < self.window_seconds:
+            return
+        self._last_prune = now
+        cutoff = now - self.window_seconds
+        for k in [k for k, ts in self.request_history.items() if k != keep and (not ts or ts[-1] < cutoff)]:
+            self.request_history.pop(k, None)
+
     def _clean_old_requests(self, timestamps: Deque[float], current_time: float):
         """
         Remove timestamps outside the current window.
@@ -330,6 +341,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # Clean old requests outside window
         current_time = time.time()
         self._clean_old_requests(timestamps, current_time)
+        self._prune_idle(current_time, keep=key)
 
         # Check if limit exceeded
         if len(timestamps) >= limit:

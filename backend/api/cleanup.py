@@ -19,8 +19,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+import threading
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from .. import database as db
 from ..config import (
@@ -117,7 +119,12 @@ def _dir_size(paths: List[Path]) -> int:
 
 class CleanRequest(BaseModel):
     categories: List[str]
-    history_days: int = 180
+    # 0 would move every history entry to the trash; at least one day is kept.
+    history_days: int = Field(180, ge=1)
+
+
+# One clean at a time: the scheduled job and the Clean button share the last scan.
+_clean_lock = threading.Lock()
 
 
 class TrashActionRequest(BaseModel):
@@ -137,7 +144,7 @@ def api_cleanup_schedule_status():
 
 
 @router.get("/cleanup/scan")
-def api_cleanup_scan(history_days: int = 180):
+def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     """Dry-run report only -- never modifies or deletes anything. Computes every
     category's orphan candidates fresh and caches them (see _last_scan above) so
     the follow-up /cleanup/clean call acts on exactly what was shown, not a
@@ -362,6 +369,15 @@ def api_cleanup_clean(req: CleanRequest):
     instead of deleting them outright -- see the module docstring. Requires a
     /cleanup/scan to have run recently (_SCAN_TTL_SECONDS) so this only ever acts
     on candidates the user actually saw in a report."""
+    if not _clean_lock.acquire(blocking=False):
+        raise HTTPException(409, "A cleanup is already running")
+    try:
+        return _clean_locked(req)
+    finally:
+        _clean_lock.release()
+
+
+def _clean_locked(req: CleanRequest):
     _require_fresh_scan()
 
     unknown = [c for c in req.categories if c not in _last_scan and c != "poster_history"]

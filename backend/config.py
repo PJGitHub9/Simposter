@@ -58,7 +58,36 @@ SECRET_FIELD_PATHS = (
     ("mediux", "apiKey"),
     ("automation", "webhookSecret"),
     ("posterApi", "key"),
+    # A Discord webhook URL is itself the credential: anyone holding it can post.
+    ("notifications", "discordWebhookUrl"),
 )
+
+# List fields where every entry is a credential (Apprise URLs carry tokens and
+# passwords). Each entry is masked on its own, as SECRET_MASK plus a short hash
+# of the real value, so a save can put each real URL back even after the user
+# removed or reordered entries.
+SECRET_LIST_FIELD_PATHS = (
+    ("notifications", "appriseUrls"),
+)
+
+
+def mask_list_secret(value: str) -> str:
+    import hashlib
+    return SECRET_MASK + hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
+
+
+def unmask_list_secrets(incoming, stored) -> list:
+    """Put back the real value for every masked entry of `incoming`. A masked
+    entry with no stored match (the stored URL was changed elsewhere) is dropped."""
+    by_mask = {mask_list_secret(v): v for v in (stored or []) if isinstance(v, str) and v}
+    out = []
+    for v in incoming or []:
+        if isinstance(v, str) and v.startswith(SECRET_MASK):
+            if v in by_mask:
+                out.append(by_mask[v])
+            continue
+        out.append(v)
+    return out
 
 # Headers to send when fetching an arbitrary, user-supplied external image URL
 # (a manually-entered poster/logo/backdrop URL, a TMDb/Fanart candidate, etc.).

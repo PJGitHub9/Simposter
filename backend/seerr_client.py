@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from .config import SECRET_MASK, redact_secrets
+from .config import SECRET_MASK, redact_secrets, same_origin
 
 REQUEST_PATH = "/api/v1/request"
 PAGE_SIZE = 100
@@ -37,11 +37,6 @@ def _settings() -> Dict[str, Any]:
 
 def _base(override: Optional[str] = None) -> str:
     return str(override if override is not None else (_settings().get("url") or "")).strip().rstrip("/")
-
-
-def _origin(url: str):
-    p = urlparse(str(url or "").strip())
-    return (p.scheme.lower(), p.netloc.lower())
 
 
 def _blocked_host(url: str) -> bool:
@@ -132,7 +127,7 @@ def test(payload: Dict[str, Any]) -> Dict[str, Any]:
     base = str(payload.get("url") or "").strip().rstrip("/") or saved
     raw_key = str(payload.get("apiKey") or "")
     if raw_key == SECRET_MASK:
-        key = str(_settings().get("apiKey") or "") if _origin(base) == _origin(saved) else ""
+        key = str(_settings().get("apiKey") or "") if same_origin(base, saved) else ""
     else:
         key = raw_key
     if not base:
@@ -169,7 +164,7 @@ def _download_avatar(url: str) -> Optional[bytes]:
     from .config import logger
     headers = {"User-Agent": _user_agent(), "Accept": "image/*"}
     try:
-        if _origin(url) == _origin(_base()):
+        if same_origin(url, _base()):
             # Seerr itself (on your LAN): the same rules as its API, key included.
             if _blocked_host(url):
                 return None

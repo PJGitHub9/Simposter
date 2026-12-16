@@ -671,7 +671,7 @@ def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[
     use_logo = None if str(opts.get("logo_mode") or "").lower() == "none" else logo
     img = render_poster_image(TITLECARD_TEMPLATE, background, use_logo, opts)
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=92)
+    img.convert("RGB").save(buf, "JPEG", quality=92, subsampling=0)  # full colour, like every other poster
     return buf.getvalue()
 
 

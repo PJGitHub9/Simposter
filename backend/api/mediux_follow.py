@@ -351,7 +351,7 @@ def api_drop(req: DropRequest):
 @router.post("/mediux-follow/check")
 def api_check(full: bool = False):
     """Start a follow check now, in the background. False when one is already running."""
-    if not _check_lock.acquire(blocking=False):
+    if mf._run_lock.locked() or not _check_lock.acquire(blocking=False):
         return {"started": False}
 
     def _run():

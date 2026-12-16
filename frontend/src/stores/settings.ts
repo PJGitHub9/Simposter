@@ -353,7 +353,7 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const loaded = ref(false)
 const saveLocation = ref<string>('/output')  // Legacy, kept for backwards compatibility
-const movieSaveLocation = ref<string>('/config/output/{library}/{title}.jpg')
+const movieSaveLocation = ref<string>('/config/output/{library}/{title} ({year}).jpg')
 const tvShowSaveLocation = ref<string>('/config/output/{library}/{title} ({year}).jpg')
 const collectionSaveLocation = ref<string>('/config/output/{library}/Collections/{title}.jpg')
 const tvShowSaveMode = ref<string>('flat')
@@ -428,9 +428,11 @@ const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality
 // that one-time DB seed, this is only the in-memory value before settings.load() resolves.
 const performance = ref<PerformanceSettings>({ concurrentRenders: 2, tmdbRateLimit: 40, tvdbRateLimit: 20, memoryLimit: 2048, useOverlayCache: true, trustedProxies: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128' })
 const apiOrder = ref<string[]>(['tmdb', 'tvdb', 'fanart', 'mediux'])
+// Same list as the backend's _DEFAULT_CLEANUP_CATEGORIES (schemas.py).
 export const DEFAULT_CLEANUP_CATEGORIES = [
   'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
-  'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
+  'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history', 'poster_api_renders', 'clean_base',
+  'poster_renders', 'drift_sent', 'history_thumbnails',
 ]
 const scheduler = ref<SchedulerSettings>({
   enabled: false, cronExpression: '0 1 * * *', libraryId: null, libraryIds: [],
@@ -520,7 +522,7 @@ async function doLoadSettings() {
     v2TourCompleted.value = data.v2_tour_completed ?? false
     saveLocation.value = data.saveLocation ?? "/output"
     // New separate save locations with backwards compatibility
-    movieSaveLocation.value = data.movieSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title}.jpg"
+    movieSaveLocation.value = data.movieSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title} ({year}).jpg"
     tvShowSaveLocation.value = data.tvShowSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title} ({year}).jpg"
     collectionSaveLocation.value = data.collectionSaveLocation ?? "/config/output/{library}/Collections/{title}.jpg"
     tvShowSaveMode.value = data.tvShowSaveMode ?? 'flat'

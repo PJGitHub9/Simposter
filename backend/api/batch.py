@@ -2478,7 +2478,6 @@ def _save_overlay_only_local(req, image_bytes: bytes, rating_key: str, library_i
     settings a full render uses. Returns the path, or None on failure."""
     try:
         import io, json as _json
-        from PIL import Image
         from .save import get_output_format_settings
         fmt = get_output_format_settings()
         library_label = resolve_library_label(library_id) if library_id else ""
@@ -2551,7 +2550,10 @@ def _batch_poster_mode_item_poster(idx, rating_key, req, is_tv_batch, fn, *args)
         if getattr(req, "include_leave_alone", False):
             return fn(*args)
         return {"status": "skipped_leave_alone", "rating_key": rating_key, "title": title, "show_title": title}
-    # overlay_only
+    # overlay_only. The full render checks for Stop itself; this path has to
+    # check too, or a stopped batch keeps sending overlay-only posters.
+    if _is_batch_cancel_requested():  # Batch Edit only: webhooks never reach this function
+        return {"status": "cancelled", "rating_key": rating_key, "title": title, "show_title": title}
     servers = (["plex-1"] if req.send_to_plex else []) + [t for t in (getattr(req, "targets", None) or []) if t != "plex-1"]
     save_local = bool(getattr(req, "save_locally", False))
     if not servers and not save_local:
@@ -3083,7 +3085,6 @@ def process_single_movie_poster(
             req.source_server_id = source_server_id or "plex-1"
 
         # Load presets for options
-        from ..config import load_presets
         presets_data = load_presets()
         template_presets = presets_data.get(template_id, {}).get("presets", [])
         preset = next((p for p in template_presets if p.get("id") == preset_id), None)
@@ -3191,7 +3192,6 @@ def process_single_tv_show_poster(
             req.source_server_id = source_server_id or "plex-1"
 
         # Load presets for options
-        from ..config import load_presets
         presets_data = load_presets()
         template_presets = presets_data.get(template_id, {}).get("presets", [])
         preset = next((p for p in template_presets if p.get("id") == preset_id), None)

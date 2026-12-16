@@ -221,6 +221,17 @@ def _save_manifest(backup_dir: Path, manifest: dict):
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def _manifest_put(manifest: dict, filename: str, entry: dict) -> None:
+    """Add one file to a manifest that started from the folder's existing one.
+    An older entry for the same item under another file name (the title was
+    renamed) is dropped so a restore doesn't apply that item twice."""
+    key, kind = entry.get("rating_key"), entry.get("type")
+    for old in [k for k, v in manifest.items()
+                if k != filename and isinstance(v, dict) and v.get("rating_key") == key and v.get("type") == kind]:
+        manifest.pop(old, None)
+    manifest[filename] = entry
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -639,7 +650,9 @@ def _backup_library(library_id: str, items: list, is_tv: bool, include_seasons: 
     backup_dir.mkdir(parents=True, exist_ok=True)
     logger.info("[BACKUP] Saving %d posters for library '%s' to: %s (tv=%s, seasons=%s)", len(items), library_name, backup_dir, is_tv, include_seasons)
 
-    manifest = {}
+    # Start from the folder's manifest: a run that skips or fails an item must
+    # not drop the entry for the file an earlier run left there.
+    manifest = _load_manifest(backup_dir)
     succeeded = 0
     failed = 0
     total_items = len(items)
@@ -665,12 +678,12 @@ def _backup_library(library_id: str, items: list, is_tv: bool, include_seasons: 
 
         out_path = backup_dir / filename
         if _download_poster(rating_key, out_path):
-            manifest[filename] = {
+            _manifest_put(manifest, filename, {
                 "rating_key": rating_key,
                 "title": title,
                 "year": year,
                 "type": "tv-show" if is_tv else "movie",
-            }
+            })
             succeeded += 1
         else:
             failed += 1
@@ -693,14 +706,14 @@ def _backup_library(library_id: str, items: list, is_tv: bool, include_seasons: 
 
                     season_out = backup_dir / season_filename
                     if _download_poster(season_key, season_out):
-                        manifest[season_filename] = {
+                        _manifest_put(manifest, season_filename, {
                             "rating_key": season_key,
                             "title": f"{title} - Season {season_index}",
                             "year": year,
                             "type": "season",
                             "parent_key": rating_key,
                             "season_index": season_index,
-                        }
+                        })
                         succeeded += 1
                     else:
                         failed += 1
@@ -734,7 +747,9 @@ def _backup_art_library(library_id: str, items: list, asset_type: str, progress_
     fetch_and_cache = _FETCH_AND_CACHE[asset_type]
     logger.info("[BACKUP] Saving %d %s files for library '%s' to: %s", len(items), asset_type, library_name, backup_dir)
 
-    manifest = {}
+    # Start from the folder's manifest: a run that skips or fails an item must
+    # not drop the entry for the file an earlier run left there.
+    manifest = _load_manifest(backup_dir)
     succeeded = 0
     failed = 0
     total_items = len(items)
@@ -767,7 +782,7 @@ def _backup_art_library(library_id: str, items: list, asset_type: str, progress_
             backup_path = None
 
         if backup_path:
-            manifest[backup_path.name] = {"rating_key": rating_key, "title": title, "year": year}
+            _manifest_put(manifest, backup_path.name, {"rating_key": rating_key, "title": title, "year": year})
             succeeded += 1
         else:
             failed += 1
