@@ -28,15 +28,15 @@ services:
 ```
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 Images are built and pushed to [ghcr.io/pjgithub9/simposter](https://github.com/PJGithub9/Simposter/pkgs/container/simposter) automatically, tagged by branch name. `latest` tracks `main`, the stable release. For development builds with the newest features, use `ghcr.io/pjgithub9/simposter:webui-overhaul-dev` instead. The version badge in the top bar shows a dot when a newer version of your branch is out, and a "Move to" link if your branch has been merged into another one.
 
 **Updating (Option A):**
 ```bash
-docker-compose pull
-docker-compose up -d
+docker compose pull
+docker compose up -d
 ```
 
 **Option B — build from source (what the repo's own `docker-compose.yml` does by default):**
@@ -44,7 +44,7 @@ docker-compose up -d
 ```bash
 git clone https://github.com/PJGitHub9/Simposter.git
 cd Simposter
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 This builds from the included `Dockerfile` instead of pulling an image — useful if you want to run a fork, a local branch, or verify exactly what's running by building it yourself. The shipped `docker-compose.yml` uses `build: .`; swap it for `image: ghcr.io/pjgithub9/simposter:<tag>` (Option A above) if you'd rather not build locally at all.
@@ -54,7 +54,7 @@ Open `http://localhost:8003` — the setup wizard takes it from there (see below
 **Updating (Option B):**
 ```bash
 git pull
-docker-compose up -d --build
+docker compose up -d --build
 ```
 `./config` is a bind-mounted folder, not part of the image — pulling or rebuilding never touches your settings, database, or saved posters, in either option.
 

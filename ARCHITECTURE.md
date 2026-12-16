@@ -375,7 +375,7 @@ SIMPOSTER_GITHUB_REPO=owner/repo # Repo the update check reads from
 
 ### Docker Deployment
 
-Images are published to `ghcr.io/pjgithub9/simposter` (branch-tagged, plus `latest` tracking `main`) by `.github/workflows/publish-ghcr.yml` on every push — pull one directly instead of building, or build from source with `docker-compose up -d --build` / `build-docker.bat`/`.sh`. See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md#docker-compose-recommended) for both paths in full.
+Images are published to `ghcr.io/pjgithub9/simposter` (branch-tagged, plus `latest` tracking `main`) by `.github/workflows/publish-ghcr.yml` on every push — pull one directly instead of building, or build from source with `docker compose up -d --build` / `build-docker.bat`/`.sh`. See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md#docker-compose-recommended) for both paths in full.
 
 ```yaml
 services:
