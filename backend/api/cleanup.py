@@ -151,7 +151,9 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     possibly-different recomputation."""
     global _last_scan, _last_scan_at, _last_scan_history_days
 
-    known_keys = db.get_all_known_rating_keys()
+    # Collections and seasons are cached in the same folders as movies and shows,
+    # so they count as known too (live collection posters were trashed as orphans).
+    known_keys = db.get_all_item_keys()
     preset_blob = db.get_all_preset_reference_blob()
     overlay_elements_blob = db.get_all_overlay_elements_blob()
     known_template_preset_pairs = db.get_all_preset_template_pairs()
@@ -176,7 +178,7 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
 
     add_file_category(
         "poster_cache", "Orphaned poster cache",
-        "Cached posters for items no longer in your library, as of the last scan.",
+        "Cached posters for movies, shows, seasons and collections no longer in your library, as of the last scan.",
         Path(POSTER_CACHE_DIR), include_thumbs=True,
     )
     add_file_category(

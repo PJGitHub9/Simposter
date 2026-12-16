@@ -233,6 +233,25 @@ async function testMediux() {
   mdxTesting.value = false
 }
 
+// MediUX follow check now (the scheduled one runs daily around 4 AM)
+const mdxChecking = ref(false)
+const mdxCheck = ref<{ ok: boolean; message: string } | null>(null)
+async function checkMediuxNow() {
+  mdxChecking.value = true
+  mdxCheck.value = null
+  try {
+    const res = await fetch(`${getApiBase()}/api/mediux-follow/check`, { method: 'POST' })
+    const data = res.ok ? await res.json() : null
+    if (!data) mdxCheck.value = { ok: false, message: `Couldn't start the check (error ${res.status}).` }
+    else if (data.started) mdxCheck.value = { ok: true, message: 'Checking your MediUX titles now. New posters are sent as they turn up.' }
+    else if (data.reason === 'off') mdxCheck.value = { ok: false, message: 'MediUX is off. Switch it on above and save first.' }
+    else mdxCheck.value = { ok: true, message: 'A MediUX check is already running. New posters are sent as it finds them.' }
+  } catch {
+    mdxCheck.value = { ok: false, message: "Couldn't reach Simposter to start the check." }
+  }
+  mdxChecking.value = false
+}
+
 // ---- Maintainerr (removal dates for "leaving soon" overlays)
 const mtrTesting = ref(false)
 const mtrTest = ref<{ ok: boolean; message: string } | null>(null)
@@ -613,6 +632,13 @@ const timezones = computed(() => {
             <input v-model.number="retryUnrankedDays" type="number" min="1" max="365" class="mdx-days" :disabled="!retryUnranked" />
             days
           </label>
+          <div class="input-with-button mdx-check">
+            <span class="help-text">Followed sets and MediUX-first titles are checked every night around 4 AM.</span>
+            <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
+              {{ mdxChecking ? 'Starting...' : 'Check now' }}
+            </button>
+          </div>
+          <span v-if="mdxCheck" :class="['api-test-result', mdxCheck.ok ? 'success' : 'error']">{{ mdxCheck.message }}</span>
         </div>
       </div>
     </div>

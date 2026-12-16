@@ -116,13 +116,13 @@ def _shared_label_folder_is_free(backup_root: Path, label: str, library_id: str)
         return False
     plex = ui.get("plex") or {}
     for m in (plex.get("libraryMappings") or []) + (plex.get("tvShowLibraryMappings") or []):
-        if _sanitize_filename(resolve_library_label(str(m.get("id", "")))) == label:
+        if _sanitize_filename(resolve_library_label(str(m.get("id", "")), keep_raw_id=True)) == label:
             return False
     for g in ui.get("libraryGroups") or []:
         for mem in g.get("members") or []:
             other = str(mem.get("libraryId", ""))
             if other and other != str(library_id) \
-                    and _sanitize_filename(resolve_library_label(other)) == label:
+                    and _sanitize_filename(resolve_library_label(other, keep_raw_id=True)) == label:
                 return False
     return True
 
@@ -131,7 +131,7 @@ def _get_backup_dir_unchecked(library_id: str, asset_type: str = "poster") -> Pa
     backup_root = _get_backup_root()
 
     # Try new location (library name)
-    library_name = resolve_library_label(library_id)
+    library_name = resolve_library_label(library_id, keep_raw_id=True)
     plain_top = backup_root / _sanitize_filename(library_name)
     new_top = plain_top
     server_label = _non_plex_server_label(library_id)
@@ -308,7 +308,7 @@ def api_backup_progress():
 @router.get("/backup/status/{library_id}")
 def api_backup_status(library_id: str, media_type: str = "movie", asset_type: str = "poster"):
     """Return backup info derived from the filesystem, for one asset type."""
-    library_name = resolve_library_label(library_id)
+    library_name = resolve_library_label(library_id, keep_raw_id=True)
     backup_dir = _get_backup_dir(library_id, asset_type)
     logger.debug("[BACKUP] Status check for library %s (%s) asset_type=%s, path: %s", library_id, library_name, asset_type, backup_dir)
     if not backup_dir.exists():
@@ -338,7 +338,7 @@ def api_backup_status_all(library_id: str, media_type: str = "movie"):
 @router.get("/backup/file/{library_id}/{filename:path}")
 def api_backup_file(library_id: str, filename: str, media_type: str = "movie", asset_type: str = "poster"):
     """Serve a backup image file for thumbnails in the restore preview."""
-    library_name = resolve_library_label(library_id)
+    library_name = resolve_library_label(library_id, keep_raw_id=True)
     backup_dir = _get_backup_dir(library_id, asset_type)
     file_path = backup_dir / filename
     if not file_path.exists() or not file_path.is_file():
@@ -610,7 +610,7 @@ def api_library_items(library_id: str, media_type: str = "movie"):
 @router.delete("/backup/delete/{library_id}")
 def api_backup_delete(library_id: str, media_type: str = "movie", asset_type: str = "poster"):
     """Delete all backup files for a library, for one asset type."""
-    library_name = resolve_library_label(library_id)
+    library_name = resolve_library_label(library_id, keep_raw_id=True)
     backup_dir = _get_backup_dir(library_id, asset_type)
     if backup_dir.exists():
         shutil.rmtree(backup_dir)
@@ -621,7 +621,7 @@ def api_backup_delete(library_id: str, media_type: str = "movie", asset_type: st
 # ---------------------------------------------------------------------------
 # Background workers
 # ---------------------------------------------------------------------------
-def _download_poster(rating_key: str, out_path: Path) -> bool:
+def _download_poster(rating_key: str, out_path: Path, server_id: Optional[str] = None) -> bool:
     """Download a poster by rating_key. Returns True on success.
 
     Resolves server_id per-item (db.get_server_id_for_rating_key()) rather
@@ -635,7 +635,9 @@ def _download_poster(rating_key: str, out_path: Path) -> bool:
     right server -- this just needs to fetch from wherever that actually is."""
     try:
         from .. import database as db
-        server_id = db.get_server_id_for_rating_key(rating_key)
+        # A season isn't in the item caches, so its show's server is passed in
+        # (looked up alone it would default to Plex).
+        server_id = server_id or db.get_server_id_for_rating_key(rating_key)
         if server_id != "plex-1":
             from ..media_server import get_client, ImageType
             client = get_client(server_id)
@@ -709,7 +711,7 @@ def _backup_library(library_id: str, items: list, is_tv: bool, include_seasons: 
     Returns (succeeded, failed). Does NOT set the final "done" status itself --
     see _run_backup(), which may be running this as one of several selected
     asset types in the same operation."""
-    library_name = resolve_library_label(library_id)
+    library_name = resolve_library_label(library_id, keep_raw_id=True)
     backup_dir = _get_backup_dir(library_id, "poster")
     backup_dir.mkdir(parents=True, exist_ok=True)
     logger.info("[BACKUP] Saving %d posters for library '%s' to: %s (tv=%s, seasons=%s)", len(items), library_name, backup_dir, is_tv, include_seasons)
@@ -753,6 +755,7 @@ def _backup_library(library_id: str, items: list, is_tv: bool, include_seasons: 
             failed += 1
 
         if is_tv and include_seasons:
+            show_server = db.get_server_id_for_rating_key(rating_key)
             seasons = _get_show_seasons(rating_key)
             if seasons:
                 total_items += len(seasons)
@@ -769,7 +772,7 @@ def _backup_library(library_id: str, items: list, is_tv: bool, include_seasons: 
                     })
 
                     season_out = backup_dir / season_filename
-                    if _download_poster(season_key, season_out):
+                    if _download_poster(season_key, season_out, server_id=show_server):
                         _manifest_put(manifest, season_filename, {
                             "rating_key": season_key,
                             "title": f"{title} - Season {season_index}",
@@ -802,10 +805,38 @@ _FETCH_AND_CACHE = {
 }
 
 
+# Art types each kind of server has a slot for. An item on a server without
+# that slot is skipped, not counted as a failed download.
+_SERVER_ART = {
+    "plex": {"logo", "backdrop", "square_art"},
+    "jellyfin": {"logo", "backdrop", "thumb_art"},
+    "emby": {"logo", "backdrop", "thumb_art"},
+    "silo": {"logo", "backdrop"},
+}
+
+
+def _server_has_art(server_id: str, asset_type: str, cache: Optional[dict] = None) -> bool:
+    if cache is not None and server_id in cache:
+        kind = cache[server_id]
+    else:
+        kind = "plex" if server_id == "plex-1" else ""
+        if not kind:
+            try:
+                from ..mediux_follow import _server_type
+                kind = _server_type(server_id)
+            except Exception:
+                kind = ""
+        if cache is not None:
+            cache[server_id] = kind
+    return asset_type in _SERVER_ART.get(kind, {asset_type})
+
+
 def _backup_art_library(library_id: str, items: list, asset_type: str, progress_offset: int = 0) -> tuple:
-    """Back up logo/backdrop/square_art for a library. No season variants for
-    these three (unlike posters) -- one file per movie/show. Returns (succeeded, failed)."""
-    library_name = resolve_library_label(library_id)
+    """Back up logo/backdrop/square_art/thumb_art for a library. No season
+    variants for these (unlike posters) -- one file per movie/show. Returns
+    (succeeded, failed, skipped); skipped counts items whose server has no
+    slot for this art type."""
+    library_name = resolve_library_label(library_id, keep_raw_id=True)
     backup_dir = _get_backup_dir(library_id, asset_type)
     backup_dir.mkdir(parents=True, exist_ok=True)
     fetch_and_cache = _FETCH_AND_CACHE[asset_type]
@@ -816,6 +847,8 @@ def _backup_art_library(library_id: str, items: list, asset_type: str, progress_
     manifest = _load_manifest(backup_dir)
     succeeded = 0
     failed = 0
+    skipped = 0
+    server_kinds: dict = {}
     total_items = len(items)
     _update_backup_status({"total": progress_offset + total_items})
 
@@ -830,7 +863,8 @@ def _backup_art_library(library_id: str, items: list, asset_type: str, progress_
             "current_movie": title,
             "current_step": f"Downloading {asset_type.replace('_', ' ')} ({idx + 1}/{total_items})",
         })
-        if asset_type == "thumb_art" and db.get_server_id_for_rating_key(rating_key) == "plex-1":
+        if not _server_has_art(db.get_server_id_for_rating_key(rating_key), asset_type, server_kinds):
+            skipped += 1
             continue
 
         try:
@@ -852,8 +886,9 @@ def _backup_art_library(library_id: str, items: list, asset_type: str, progress_
             failed += 1
 
     _save_manifest(backup_dir, manifest)
-    logger.info("[BACKUP] Library %s %s backup complete: %d/%d succeeded (path: %s)", library_id, asset_type, succeeded, succeeded + failed, backup_dir)
-    return succeeded, failed
+    logger.info("[BACKUP] Library %s %s backup complete: %d/%d succeeded, %d skipped (the server has no %s) (path: %s)",
+                library_id, asset_type, succeeded, succeeded + failed, skipped, asset_type.replace("_", " "), backup_dir)
+    return succeeded, failed, skipped
 
 
 def _run_backup(library_id: str, items: list, is_tv: bool, include_seasons: bool, asset_types: list):
@@ -862,23 +897,27 @@ def _run_backup(library_id: str, items: list, is_tv: bool, include_seasons: bool
     already limits to one at a time) and sets the final "done" status once."""
     total_succeeded = 0
     total_failed = 0
+    total_skipped = 0
     processed_offset = 0
 
     for asset_type in asset_types:
+        skipped = 0
         if asset_type == "poster":
             succeeded, failed = _backup_library(library_id, items, is_tv, include_seasons, processed_offset)
         else:
-            succeeded, failed = _backup_art_library(library_id, items, asset_type, processed_offset)
+            succeeded, failed, skipped = _backup_art_library(library_id, items, asset_type, processed_offset)
         total_succeeded += succeeded
         total_failed += failed
-        processed_offset += succeeded + failed
+        total_skipped += skipped
+        processed_offset += succeeded + failed + skipped
 
     _update_backup_status({
         "state": "done",
         "processed": processed_offset,
         "total": processed_offset,
         "current_movie": "",
-        "current_step": f"Backup complete: {total_succeeded} saved, {total_failed} failed",
+        "current_step": f"Backup complete: {total_succeeded} saved, {total_failed} failed"
+                        + (f", {total_skipped} skipped (art the server doesn't have)" if total_skipped else ""),
         "finished_at": time.time(),
     })
 

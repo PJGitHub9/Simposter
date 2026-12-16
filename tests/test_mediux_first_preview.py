@@ -44,6 +44,7 @@ def setup(sets, mode="mediux"):
     custom_posters.download = lambda url, force=False: jpeg("red")
     mediux_client._write_cache("show", 1399, sets)
     mediux_client._get_sets = lambda kind, tmdb, force=False, strict=False: mediux_client._read_cache(kind, tmdb, any_age=True)
+    mediux_client.is_enabled = lambda: True  # MediUX first does nothing while MediUX is off
     mx.queue = lambda *a, **k: QUEUED.append((a, k))
     poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], mode)
 

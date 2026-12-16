@@ -60,6 +60,7 @@ const text = computed(() => {
     }
     return `${i.pending ? 'Not applied yet. ' : ''}No MediUX poster yet. Using ${i.preset_name} until one appears.`
   }
+  if (i.status === 'off') return 'MediUX is off in Settings → Sources, so this poster stays as it is.'
   if (i.status === 'unavailable') return "Can't reach MediUX right now."
   return i.reason || "Can't reach MediUX right now."
 })

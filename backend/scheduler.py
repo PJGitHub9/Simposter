@@ -203,7 +203,7 @@ def get_scheduler() -> Optional[BackgroundScheduler]:
 
 def _build_cron_trigger(cron_expression: str) -> Optional[CronTrigger]:
     """Parses and validates a 5-field cron expression, returning a CronTrigger
-    (local timezone) or None if invalid -- logs the specific problem itself, so
+    (in schedule_timezone()) or None if invalid -- logs the specific problem itself, so
     every caller can just check for None. Shared by schedule_library_scan() and
     schedule_cleanup() so the same validation rules apply to both schedulable
     jobs in this app rather than drifting between two copies.
@@ -286,18 +286,101 @@ def _build_cron_trigger(cron_expression: str) -> Optional[CronTrigger]:
         logger.error("[SCHEDULER] Invalid day_of_week value: %s (must be 0-6)", day_of_week)
         return None
 
-    # Create trigger using local timezone
-    import tzlocal
-    local_tz = tzlocal.get_localzone()
-
+    # Cron counts weekdays from Sunday (0), APScheduler from Monday (0), so
+    # "0 3 * * 0" ran on Mondays. Translate the field to day names.
     return CronTrigger(
         minute=minute,
         hour=hour,
         day=day,
         month=month,
-        day_of_week=day_of_week,
-        timezone=local_tz
+        day_of_week=_cron_weekdays(day_of_week),
+        timezone=schedule_timezone(),
     )
+
+
+_WEEKDAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]  # cron numbering
+_APS_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def _cron_weekdays(field: str) -> str:
+    """Turn a validated cron day_of_week field (0 = Sunday) into a list of day
+    names for APScheduler (whose 0 is Monday). Ranges and steps are expanded so
+    "0-6" or "*/2" keep the meaning they have in cron."""
+    if field == "*":
+        return "*"
+    days = set()
+    for part in field.split(","):
+        step = 1
+        if "/" in part:
+            part, step_text = part.split("/", 1)
+            step = int(step_text)
+            if part == "*":
+                start, end = 0, 6
+            else:
+                start, end = int(part), 6
+        elif "-" in part:
+            a, b = part.split("-", 1)
+            start, end = int(a), int(b)
+        else:
+            start = end = int(part)
+        days.update(range(start, end + 1, step))
+    if len(days) == 7:
+        return "*"
+    names = {_WEEKDAY_NAMES[d % 7] for d in days}
+    return ",".join(n for n in _APS_ORDER if n in names)
+
+
+_bad_timezone_logged: Optional[str] = None
+
+
+def schedule_timezone():
+    """The zone schedules run in: Settings > General > Timezone. "UTC" is also the
+    untouched default every install starts with, so with UTC (or nothing) saved
+    the container's own zone is used, and installs that set TZ on the container
+    but never picked a timezone keep the times they had."""
+    global _bad_timezone_logged
+    import tzlocal
+    name = None
+    try:
+        from . import database as db
+        data = db.get_ui_settings() or {}
+        value = data.get("timezone")
+        if isinstance(value, str) and value.strip() and value.strip() not in ("UTC", "Etc/UTC"):
+            name = value.strip()
+    except Exception as e:
+        logger.debug("[SCHEDULER] Couldn't read the Timezone setting: %s", e)
+    if name:
+        try:
+            from zoneinfo import ZoneInfo
+            return ZoneInfo(name)
+        except Exception:
+            if _bad_timezone_logged != name:
+                _bad_timezone_logged = name
+                logger.warning("[SCHEDULER] Timezone setting %r isn't a known zone; using the container's zone", name)
+    return tzlocal.get_localzone()
+
+
+def apply_schedule_timezone() -> int:
+    """Re-time every scheduled cron job after the Timezone setting changes.
+    Returns how many jobs moved."""
+    if _scheduler is None:
+        return 0
+    tz = schedule_timezone()
+    moved = 0
+    for job in _scheduler.get_jobs():
+        trig = job.trigger
+        if not isinstance(trig, CronTrigger) or str(trig.timezone) == str(tz):
+            continue
+        fields = {f.name: str(f) for f in trig.fields if not f.is_default}
+        try:
+            job.reschedule(trigger=CronTrigger(timezone=tz, end_date=trig.end_date,
+                                               jitter=trig.jitter, **fields))
+            moved += 1
+        except Exception as e:
+            logger.warning("[SCHEDULER] Couldn't move %s to %s: %s", job.id, tz, e)
+    if moved:
+        logger.info("[SCHEDULER] %d schedule(s) now follow the %s timezone", moved, tz)
+    return moved
 
 
 def schedule_library_scan(cron_expression: str, library_ids: Optional[List[str]] = None):
@@ -1180,11 +1263,11 @@ def schedule_mediux_follow() -> bool:
                     _scheduler.remove_job(job_id)
             return False
         minute = mediux_follow.schedule_minute()
-        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(hour=4, minute=minute),
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(hour=4, minute=minute, timezone=schedule_timezone()),
                            kwargs={"full": False}, id=MEDIUX_FOLLOW_DAILY_JOB,
                            name="MediUX follow check (daily)", replace_existing=True,
                            max_instances=1, coalesce=True)
-        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(day_of_week="sun", hour=5, minute=minute),
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(day_of_week="sun", hour=5, minute=minute, timezone=schedule_timezone()),
                            kwargs={"full": True}, id=MEDIUX_FOLLOW_FULL_JOB,
                            name="MediUX follow check (full, weekly)", replace_existing=True,
                            max_instances=1, coalesce=True)

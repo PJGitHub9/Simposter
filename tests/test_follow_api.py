@@ -66,8 +66,9 @@ def test_drop_stops_one_piece_and_all_seasons():
 def test_check_runs_once_at_a_time():
     started = []
     mf.run_check = lambda full=False: (started.append(full), time.sleep(0.3))
+    api.mediux_client.is_enabled = lambda: True
     assert api.api_check() == {"started": True}
-    assert api.api_check(full=True) == {"started": False}
+    assert api.api_check(full=True) == {"started": False, "reason": "running"}
     time.sleep(0.5)
     assert started == [False]
     assert api.api_check(full=True) == {"started": True}

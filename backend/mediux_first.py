@@ -372,7 +372,7 @@ def check_all() -> Dict[str, int]:
             time.sleep(1.0)
         with _run_lock:
             res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=True)
-        if res.get("skipped") == "MediUX can't be read":
+        if res.get("skipped") in ("MediUX can't be read", MEDIUX_OFF):
             break
         out["titles"] += 1
         out["sent"] += len(res["sent"])
@@ -400,7 +400,7 @@ _OV_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_overlay (group_id TEXT NOT
 
 OVERLAY_SOURCES = {
     "chosen": "picked for this title",
-    "library": "this library's overlays for MediUX posters",
+    "library": "this library's MediUX overlay preset",
     "auto_generate": "this library's auto-generate preset",
     "last_drawn": "the preset last drawn on it",
     "last_sent": "the preset it was last sent with",
@@ -494,6 +494,9 @@ def _held_back(row: Optional[Dict[str, Any]]) -> bool:
     return bool(row) and row["status"] == "dropped" and (row.get("status_reason") or "") in _USER_REASONS
 
 
+MEDIUX_OFF = "MediUX is off"
+
+
 def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict[str, Any]]]:
     from . import mediux_client
     kind = "show" if media_type == "tv" else "movie"
@@ -543,6 +546,11 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     _gid, copies = mf._copies(member[0], member[1], media_type, tmdb_id, tvdb_id)
     if not copies:
         out["skipped"] = "not in the library"
+        return
+    from . import mediux_client
+    if not mediux_client.is_enabled():
+        out["skipped"] = MEDIUX_OFF
+        logger.info("[MEDIUX_FIRST] tmdb %s: MediUX is off in Settings > Sources; leaving the poster as it is", tmdb_id)
         return
     sets = _sets(media_type, tmdb_id, ask_mediux)
     if sets is None:
@@ -950,8 +958,11 @@ def best_poster(media_type: str, tmdb_id: int, idx: int, ask_mediux: bool = Fals
     the best-ranked creator that has the piece; unranked creators never.
     {"status": "mediux", "creator", "rank", "set_id", "set_title", "url"} |
     {"status": "template"} (no ranked creator has it) |
-    {"status": "unavailable"} (MediUX can't be read)."""
-    from . import mediux_ranking as mr
+    {"status": "unavailable"} (MediUX can't be read) |
+    {"status": "off"} (MediUX is switched off in Settings > Sources)."""
+    from . import mediux_ranking as mr, mediux_client
+    if not mediux_client.is_enabled():
+        return {"status": "off"}
     sets = _sets(media_type, int(tmdb_id), ask_mediux)
     if sets is None:
         return {"status": "unavailable"}

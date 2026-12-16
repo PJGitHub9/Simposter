@@ -65,6 +65,7 @@ def setup(sets, seasons=(1, 2, 3, 4, 5), ranking=("willtong93", "pejamas"), mode
     tc.import_cards = fake_cards
     mediux_client._write_cache("show", 1399, sets)
     mediux_client._get_sets = lambda kind, tmdb, force=False, strict=False: mediux_client._read_cache(kind, tmdb, any_age=True)
+    mediux_client.is_enabled = lambda: True  # MediUX first does nothing while MediUX is off
     poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], mode)
 
 

@@ -793,6 +793,14 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         except Exception as cleanup_sched_err:
             logger.debug("[UI_SETTINGS] Failed to apply cleanup scheduler: %s", cleanup_sched_err)
 
+        # Schedules follow the Timezone setting, so re-time them when it changes.
+        if str(current.get("timezone") or "") != str(merged.get("timezone") or ""):
+            try:
+                from ..scheduler import apply_schedule_timezone
+                apply_schedule_timezone()
+            except Exception as tz_err:
+                logger.debug("[UI_SETTINGS] Re-timing schedules failed: %s", tz_err)
+
         # Delete JSON files after successful migration
         for json_file in [_settings_file, _legacy_settings_file]:
             if json_file.exists():

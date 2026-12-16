@@ -1794,9 +1794,14 @@ def test_discord_webhook(request: TestWebhookRequest):
 
     except requests.exceptions.Timeout:
         return {"success": False, "error": "Connection timed out"}
+    except requests.exceptions.ConnectionError as e:
+        # The raw error is a long Python message that repeats the webhook
+        # address (its token is the secret): the log gets it, redacted.
+        logger.warning("[DISCORD] Test webhook couldn't connect: %s", redact_secrets(str(e).replace(request.webhook_url, "[webhook address]")))
+        return {"success": False, "error": "Couldn't reach Discord. Check the webhook URL and this server's internet connection. The log has the details."}
     except requests.exceptions.RequestException as e:
-        # The error text repeats the webhook address, and its token is the secret.
-        return {"success": False, "error": redact_secrets(str(e).replace(request.webhook_url, "[webhook address]"))}
+        logger.warning("[DISCORD] Test webhook failed: %s", redact_secrets(str(e).replace(request.webhook_url, "[webhook address]")))
+        return {"success": False, "error": "That doesn't look like a working Discord webhook URL. The log has the details."}
     except Exception as e:
         logger.error("[DISCORD] Test webhook error: %s", redact_secrets(str(e).replace(request.webhook_url, "[webhook address]")))
         return {"success": False, "error": "An unexpected error occurred"}

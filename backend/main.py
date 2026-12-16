@@ -16,6 +16,18 @@ from .scheduler import init_scheduler, shutdown_scheduler
 
 app = FastAPI()
 
+
+@app.exception_handler(Exception)
+async def _unexpected_error(request: Request, exc: Exception):
+    """An unhandled error reached the page as a bare "Internal Server Error".
+    Log it with the path and answer with a plain sentence the page can show."""
+    from fastapi.responses import JSONResponse
+    from .config import logger, redact_secrets
+    logger.error("[API] %s %s failed: %s", request.method, request.url.path,
+                 redact_secrets(f"{type(exc).__name__}: {exc}"), exc_info=exc)
+    return JSONResponse(status_code=500, content={
+        "detail": "Something went wrong on the server. The log has the details."})
+
 # Initialize the background scheduler on startup
 @app.on_event("startup")
 async def startup_event():

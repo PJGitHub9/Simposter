@@ -1620,9 +1620,21 @@ const logoSending = ref(false)
 // server-side render for Plex, the client preview for everyone else) --
 // unifying that into one shared render is real, separate work, not done
 // here; each target already sends the same bytes it always has.
+// Why the last poster send to a server failed, so a multi-server send can
+// say which server refused it and why.
+const sendFailReasons: Record<string, string> = {}
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const d = (await res.json())?.detail
+    if (typeof d === 'string' && d) return d
+  } catch { /* not JSON */ }
+  return `error ${res.status}`
+}
+
 async function sendPosterToServer(serverId: string, ratingKey: string): Promise<boolean> {
+  delete sendFailReasons[serverId]
   if (serverId === 'plex-1') {
-    if (!bgUrl.value) return false
+    if (!bgUrl.value) { sendFailReasons[serverId] = 'no background to render'; return false }
     try {
       // library_id is only known for the item's OWN home Plex row -- for any
       // other linked server's Plex entry (a case that can't actually occur
@@ -1638,12 +1650,14 @@ async function sendPosterToServer(serverId: string, ratingKey: string): Promise<
       }
       // render.send() returns null (it doesn't throw) when the upload fails.
       const r = await render.send(targetMovie, bgUrl.value, logoUrl.value, optionsPayload.value, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, null, false)
+      if (!r) sendFailReasons[serverId] = (render.error.value || 'failed').replace(/^Send failed: /, '')
       return !!r
-    } catch {
+    } catch (e) {
+      sendFailReasons[serverId] = e instanceof Error ? e.message : 'failed'
       return false
     }
   }
-  if (!lastPreview.value) return false
+  if (!lastPreview.value) { sendFailReasons[serverId] = 'no rendered poster'; return false }
   try {
     const isTvShow = props.movie.mediaType === 'tv-show'
     const res = await fetch(`${apiBase}/api/media-server/send-poster`, {
@@ -1661,8 +1675,10 @@ async function sendPosterToServer(serverId: string, ratingKey: string): Promise<
         },
       })
     })
+    if (!res.ok) sendFailReasons[serverId] = await errorDetail(res)
     return res.ok
   } catch {
+    sendFailReasons[serverId] = "couldn't reach Simposter"
     return false
   }
 }
@@ -1770,8 +1786,12 @@ const doSend = async () => {
   try {
     const results = await Promise.all(targets.map(t => sendPosterToServer(t.server_id, t.rating_key)))
     const okCount = results.filter(Boolean).length
-    if (okCount === 0) throw new Error(targets.length > 1 ? 'Failed to send poster to any server' : 'Failed to send poster')
-    success(okCount === targets.length ? 'Successfully sent poster!' : `Sent to ${okCount}/${targets.length} server(s)`)
+    // Name each server that refused the poster, and why.
+    const refused = targets.filter((_, i) => !results[i])
+      .map(t => `${serverTypeLabel(t.server_id)}: ${sendFailReasons[t.server_id] || 'failed'}`).join('; ')
+    if (okCount === 0) throw new Error(targets.length > 1 ? `Not sent to any server (${refused})` : `Failed to send poster: ${refused.replace(/^[^:]+: /, '')}`)
+    if (okCount === targets.length) success('Successfully sent poster!')
+    else notifyError(`Sent to ${okCount} of ${targets.length} servers. Not sent to ${refused}`)
     followRefresh.value += 1
     let logoResults: boolean[] = targets.map(() => false)
     if (sendLogo.value && logoUrl.value) {

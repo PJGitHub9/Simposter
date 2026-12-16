@@ -2467,9 +2467,25 @@ async function sendItemFor(season: Season, base: Record<string, any>, focusedKey
   return { bg: inputs.bg, logo: inputs.logo, options: inputs.options, image, seasonIndex: season.isSeries ? null : season.index }
 }
 
+// Why the last poster send to a server failed, by "server|item", so a
+// multi-server send can say which server refused it and why.
+const sendFailReasons: Record<string, string> = {}
+function sendFailReason(serverId: string, ratingKey: string): string {
+  return sendFailReasons[`${serverId}|${ratingKey}`] || 'failed'
+}
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const d = (await res.json())?.detail
+    if (typeof d === 'string' && d) return d
+  } catch { /* not JSON */ }
+  return `error ${res.status}`
+}
+
 async function sendPosterToServer(serverId: string, ratingKey: string, item: SendItem = currentSendItem()): Promise<boolean> {
+  const failKey = `${serverId}|${ratingKey}`
+  delete sendFailReasons[failKey]
   if (serverId === 'plex-1') {
-    if (!item.bg) return false
+    if (!item.bg) { sendFailReasons[failKey] = 'no background to render'; return false }
     try {
       const targetMovie = {
         ...props.movie,
@@ -2479,12 +2495,14 @@ async function sendPosterToServer(serverId: string, ratingKey: string, item: Sen
       }
       // render.send() returns null (it doesn't throw) when the upload fails.
       const r = await render.send(targetMovie, item.bg, item.logo, item.options, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, item.seasonIndex, false)
+      if (!r) sendFailReasons[failKey] = (render.error.value || 'failed').replace(/^Send failed: /, '')
       return !!r
-    } catch {
+    } catch (e) {
+      sendFailReasons[failKey] = e instanceof Error ? e.message : 'failed'
       return false
     }
   }
-  if (!item.image) return false
+  if (!item.image) { sendFailReasons[failKey] = 'no rendered poster'; return false }
   try {
     // server_id is required for a season item id -- it's never individually
     // cached with its own server_id row (only the series-level item is), so
@@ -2507,8 +2525,10 @@ async function sendPosterToServer(serverId: string, ratingKey: string, item: Sen
         },
       })
     })
+    if (!res.ok) sendFailReasons[failKey] = await errorDetail(res)
     return res.ok
   } catch {
+    sendFailReasons[failKey] = "couldn't reach Simposter"
     return false
   }
 }
@@ -2987,7 +3007,8 @@ const doSend = async () => {
       // concurrency, nothing about what gets rendered or how it's encoded
       // changes (see CLAUDE.md Quirk #17's established boundary for this
       // class of fix).
-      const pendingSends: Promise<{ title: string; ok: boolean }>[] = []
+      // refused: "Plex: reason" for each server that didn't take the poster.
+      const pendingSends: Promise<{ title: string; ok: boolean; refused: string[] }>[] = []
       const notifyServers = new Set<string>()
       const notifyAssets = new Set<string>()
       let notifyImage: string | null = null
@@ -3039,10 +3060,13 @@ const doSend = async () => {
                 if (results[i]) { notifyServers.add(t.server_id); notifyAssets.add('poster'); notifyImage = notifyImage || itemImage }
                 if (logoResults[i]) { notifyServers.add(t.server_id); notifyAssets.add('logo') }
               })
-              return { title: seasonTitle, ok: okCount > 0 }
+              const refused = targets
+                .filter((_, i) => !results[i])
+                .map(t => `${serverTypeLabel(t.server_id)}: ${sendFailReason(t.server_id, t.rating_key)}`)
+              return { title: seasonTitle, ok: okCount > 0, refused }
             } catch (err) {
               console.error(`[SEND] ${seasonTitle} - Failed:`, err)
-              return { title: seasonTitle, ok: false }
+              return { title: seasonTitle, ok: false, refused: [] }
             }
           })())
         } catch (err) {
@@ -3052,16 +3076,21 @@ const doSend = async () => {
       }
 
       const settled = await Promise.all(pendingSends)
+      // A poster one server refused is not a success, even if another took it.
+      const partly: string[] = []
       for (const r of settled) {
-        if (r.ok) succeeded.push(r.title)
-        else failed.push(r.title)
+        const why = r.refused.length ? ` (${r.refused.join('; ')})` : ''
+        if (r.ok && !r.refused.length) succeeded.push(r.title)
+        else if (r.ok) partly.push(`${r.title}${why}`)
+        else failed.push(`${r.title}${why}`)
       }
-      sendSummaryNotification(notifyServers, notifyAssets, succeeded, notifyImage)
+      sendSummaryNotification(notifyServers, notifyAssets, succeeded.concat(settled.filter(r => r.ok && r.refused.length).map(r => r.title)), notifyImage)
 
       if (succeeded.length > 0) {
-        success(`Successfully sent ${succeeded.length} poster(s): ${succeeded.join(', ')}`)
-        followRefresh.value += 1
+        success(`Sent ${succeeded.length} poster(s) to every server: ${succeeded.join(', ')}`)
       }
+      if (succeeded.length > 0 || partly.length > 0) followRefresh.value += 1
+      if (partly.length > 0) notifyError(`Not sent everywhere: ${partly.join(', ')}`)
       if (failed.length > 0) notifyError(`Failed to send ${failed.length} poster(s): ${failed.join(', ')}`)
       if (notOnServer.length > 0) notifyError(`Skipped where the server doesn't have it (scan that library?): ${notOnServer.join('; ')}`)
       await new Promise(resolve => setTimeout(resolve, 600))
