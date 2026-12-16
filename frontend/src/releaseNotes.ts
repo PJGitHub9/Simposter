@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.118',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Added', items: ['Import Simposter defaults now includes thumb art and title card presets.'] },
+      { title: 'Changed', items: ['Exported thumb art, title card and collection art presets no longer include unused season settings.'] },
+    ],
+  },
+  {
     version: 'v1.9.117',
     date: '2026-12-16',
     sections: [

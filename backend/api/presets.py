@@ -768,12 +768,20 @@ def _selected_presets(keys: Optional[list]) -> dict:
     return out
 
 
+# Kinds that never use season settings (thumb art, title cards, collection
+# art): exports leave their season_options out (v1.9.118). Rendering already
+# ignores them for these kinds; they were leftovers from the poster preset a
+# thumb art / title card preset was started from.
+_NO_SEASON_TEMPLATES = ("thumbart", "titlecard", "kometa")
+
+
 def _full_export(data: dict) -> dict:
     raw_entries = [p for tdata in data.values() for p in tdata.get("presets", [])]
     export: dict = {}
     for template_id, tdata in data.items():
         # Strip internal IDs — export is name+options only
-        export[template_id] = {"presets": [{k: v for k, v in p.items() if k != "id"} for p in tdata.get("presets", [])]}
+        drop = {"id", "season_options"} if template_id in _NO_SEASON_TEMPLATES else {"id"}
+        export[template_id] = {"presets": [{k: v for k, v in p.items() if k not in drop} for p in tdata.get("presets", [])]}
     return _attach_overlays(export, raw_entries)
 
 
@@ -808,7 +816,7 @@ def _compact_export(data: dict) -> dict:
             season_diff = db.diff_season_options(raw_options, preset.get("season_options") or {})
             # id is intentionally omitted — import will generate a fresh one to avoid conflicts
             entry: dict = {"name": preset["name"], "options": opts}
-            if season_diff:
+            if season_diff and template_id not in _NO_SEASON_TEMPLATES:
                 entry["season_options"] = season_diff
             compact_presets.append(entry)
         compact[template_id] = {"presets": compact_presets}
