@@ -49,7 +49,10 @@ def api_schedule_library_scan(req: ScheduleRequest):
         settings = _read_settings()
         settings_dict = settings.model_dump(exclude_none=False)
 
+        # Merge, don't replace: the same "scheduler" block also holds the cleanup
+        # schedule (cleanupEnabled, cleanupCronExpression, ...).
         settings_dict["scheduler"] = {
+            **(settings_dict.get("scheduler") or {}),
             "enabled": True,
             "cronExpression": req.cron_expression,
             "libraryId": library_ids[0] if library_ids else None,  # Legacy compatibility
@@ -79,11 +82,13 @@ def api_cancel_library_scan():
         # Save to settings database
         settings = _read_settings()
         settings_dict = settings.model_dump(exclude_none=False)
+        current = settings_dict.get("scheduler") or {}
         settings_dict["scheduler"] = {
+            **current,
             "enabled": False,
-            "cronExpression": settings_dict.get("scheduler", {}).get("cronExpression", "0 1 * * *"),
-            "libraryId": settings_dict.get("scheduler", {}).get("libraryId", None),
-            "libraryIds": settings_dict.get("scheduler", {}).get("libraryIds", [])
+            "cronExpression": current.get("cronExpression", "0 1 * * *"),
+            "libraryId": current.get("libraryId", None),
+            "libraryIds": current.get("libraryIds", [])
         }
         db.save_ui_settings(settings_dict)
 

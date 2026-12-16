@@ -65,13 +65,19 @@ def _human_bytes(n: int) -> str:
 
 def _scan_dir_orphans(cache_dir: Path, known_keys: set) -> List[Path]:
     """Files directly inside `cache_dir` whose filename (minus extension) isn't
-    a rating_key Simposter currently has a movie_cache/tv_cache row for."""
+    a rating_key Simposter currently has a movie_cache/tv_cache row for. TV show
+    posters are cached as tv_<rating_key> (tv_shows._save_poster_cache), so that
+    prefix is stripped before the lookup."""
     orphans: List[Path] = []
     if not cache_dir.exists():
         return orphans
     for f in cache_dir.iterdir():
-        if f.is_file() and f.stem not in known_keys:
-            orphans.append(f)
+        if not f.is_file():
+            continue
+        stem = f.stem
+        if stem in known_keys or (stem.startswith("tv_") and stem[3:] in known_keys):
+            continue
+        orphans.append(f)
     return orphans
 
 

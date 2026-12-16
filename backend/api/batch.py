@@ -393,7 +393,7 @@ def _process_single_movie(
     except Exception:
         pass
 
-    if _is_batch_cancel_requested():
+    if source == "batch" and _is_batch_cancel_requested():
         logger.info("[BATCH] Skipping rating_key=%s [%s] -- batch was stopped", rating_key, title_hint)
         return {"rating_key": rating_key, "title": title_hint, "status": "cancelled"}
 
@@ -605,7 +605,7 @@ def _process_single_movie(
         # fetch above (TMDb/Fanart, real network calls) can take real time.
         # Bailing out here means it doesn't also pay for the render+upload,
         # the most expensive remaining part, once cancellation is known.
-        if _is_batch_cancel_requested():
+        if source == "batch" and _is_batch_cancel_requested():
             logger.info("[BATCH] Stopping rating_key=%s [%s] mid-item -- batch was stopped", rating_key, title_hint)
             return {"rating_key": rating_key, "title": title_hint, "status": "cancelled"}
 
@@ -839,6 +839,11 @@ def _process_single_movie(
                     # label add/remove, no retry-queue resolution -- see
                     # Quirk #110's own documented asymmetry).
                     for _s in synced:
+                        if not _s.get("poster_bytes"):
+                            # Only the logo reached this server (the poster upload
+                            # failed or wasn't sent): no poster History row and no
+                            # overlay state, or both would claim a poster it never got.
+                            continue
                         try:
                             db.record_poster_history(
                                 rating_key=_s["item_id"],
@@ -849,7 +854,7 @@ def _process_single_movie(
                                 preset_id=preset_id,
                                 action="sent_to_media_server",
                                 source=source,
-                                poster_data=_s.get("poster_bytes") or payload,
+                                poster_data=_s["poster_bytes"],
                                 server_id=_s["server_id"],
                             )
                         except Exception as sync_history_err:
@@ -1159,7 +1164,7 @@ def _process_single_tv_show(
     except Exception:
         pass
 
-    if _is_batch_cancel_requested():
+    if source == "batch" and _is_batch_cancel_requested():
         logger.info("[BATCH TV] Skipping rating_key=%s [%s] -- batch was stopped", rating_key, title_hint)
         return {"rating_key": rating_key, "show_title": title_hint, "status": "cancelled", "results": []}
 
@@ -2216,6 +2221,11 @@ def _render_and_save_poster(
                 # in _process_single_movie() (Quirk #112) -- same reasoning,
                 # same shape, just TV's own title/year/season variables.
                 for _s in synced:
+                    if not _s.get("poster_bytes"):
+                        # Only the logo reached this server (the poster upload
+                        # failed or wasn't sent): no poster History row and no
+                        # overlay state, or both would claim a poster it never got.
+                        continue
                     try:
                         db.record_poster_history(
                             rating_key=_s["item_id"],
@@ -2226,7 +2236,7 @@ def _render_and_save_poster(
                             preset_id=preset_id,
                             action="sent_to_media_server",
                             source=source,
-                            poster_data=_s.get("poster_bytes") or payload,
+                            poster_data=_s["poster_bytes"],
                             server_id=_s["server_id"],
                         )
                     except Exception as sync_history_err:

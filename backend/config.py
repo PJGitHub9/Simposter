@@ -6,6 +6,7 @@ import time
 import logging
 from logging.handlers import TimedRotatingFileHandler
 import shutil
+import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import xml.etree.ElementTree as ET

@@ -679,7 +679,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     if out["sent"] or out["template"] or out["errors"]:
         logger.info("[MEDIUX_FIRST] %s: %s%s%s", title,
                     ("sent " + ", ".join(out["sent"])) if out["sent"] else "nothing new from MediUX",
-                    ("; rendered with %s:%s: %s" % (preset.get("template_id"), preset.get("preset_id"),
+                    ("; rendered with %s:%s: %s" % ((preset or {}).get("template_id"), (preset or {}).get("preset_id"),
                                                      ", ".join(out["template"]))) if out["template"] else "",
                     ("; " + "; ".join(out["errors"][:3])) if out["errors"] else "")
 
@@ -694,7 +694,10 @@ def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, An
     is_tv = media_type == "tv"
     common = dict(rating_key=str(copy["rating_key"]), template_id=preset.get("template_id") or "uniformlogo",
                   preset_id=preset["preset_id"], auto_send=True, auto_labels=[], library_id=copy.get("library_id"),
-                  is_tv=is_tv, server_id=copy["server_id"], source=SOURCE, mode_checked=True)
+                  is_tv=is_tv, server_id=copy["server_id"], source=SOURCE, mode_checked=True,
+                  # The preset was already chosen here (the library's, or the season
+                  # design pick); don't let the webhook path swap it for another.
+                  preset_resolved=True)
     if -1 in idxs:
         process_webhook_poster_generation(include_seasons=False, affected_seasons=None, **common)
     seasons = [i for i in idxs if i >= 0]

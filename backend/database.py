@@ -2042,8 +2042,9 @@ def get_ui_settings() -> Optional[Dict[str, Any]]:
 # Settings written on their own with set_setting()/set_db_version() and not
 # part of the UISettings model, so the full-settings save below must not erase
 # them: the app version (upgrade backups), and the template fallback options
-# (Templates page: fallback filters, logo mode, language and logo source).
-_KEPT_SETTINGS_PREFIXES = ("app.", "fallback.", "pref.")
+# (Templates page: fallback filters, logo mode, language and logo source),
+# and the log settings (Settings > Logs saves them on their own).
+_KEPT_SETTINGS_PREFIXES = ("app.", "fallback.", "pref.", "logs.")
 
 
 def _flat_setting_keys(settings_data: Dict[str, Any]) -> List[str]:
