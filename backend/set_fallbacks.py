@@ -179,6 +179,10 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
                 continue  # can't tell what the set has
             title = show.get("title") or ikey
             out: Dict[str, Any] = {"sent": [], "errors": []}
+            from .notify_lines import Line, library_name
+            from .mediux_ranking import creator_label
+            lib = library_name(group_id=gid, library_id=member[1], server_id=member[0])
+            who = creator_label(s.get("creator")) or "the creator"
             _gid, copies = mf._copies(member[0], member[1], "tv", tmdb_id, None)
             if not copies:
                 continue
@@ -207,8 +211,8 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
                     _mark(gid, ikey, SEASON, new, preset["preset_id"])
                     names = ", ".join(f"Season {i}" for i in new)
                     out["sent"].append(f"{names} poster made with {preset['preset_id']}")
-                    total["updated"].append(f"{title}: {names} poster made with your design preset until "
-                                            f"{s.get('creator') or 'the creator'} adds one")
+                    total["updated"].append(Line(f"{title}: {names} poster made with your design preset until "
+                                                 f"{who} adds one", lib))
                 elif new:
                     out["errors"].append("no design preset for this library")
 
@@ -228,8 +232,8 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
                     n = make_cards(gid, member[0], member[1], tmdb_id, None, ikey, preset_id, new_eps, able, eps,
                                    out, "the followed set has none yet", mf.SOURCE)
                     if n:
-                        total["updated"].append(f"{title}: {n} title card{'s' if n != 1 else ''} made with your "
-                                                f"fallback preset until {s.get('creator') or 'the creator'} adds them")
+                        total["updated"].append(Line(f"{title}: {n} title card{'s' if n != 1 else ''} made with "
+                                                     f"your fallback preset until {who} adds them", lib))
             total["sent"].extend(f"{title}: {x}" for x in out["sent"])
             total["errors"].extend(f"{title}: {e}" for e in out["errors"][:3])
         except Exception as e:

@@ -10,6 +10,37 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.119',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Notifications list each item under its library, so you can tell Movies from TV Shows at a glance (MediUX First, MediUX Following, boxsets, Art Changed Outside Simposter and the Auto-Generate summary). Title card notifications name the library too.',
+          'MediUX creators show their place in your creator ranking, e.g. "from Koltom (#3)". Creators you haven\'t ranked show the name alone.',
+        ],
+      },
+      {
+        title: 'Security',
+        items: [
+          'Other websites can no longer make changes in Simposter or read its API. If you open Simposter through another address (a reverse proxy with its own domain), it still works; for a separate front end, add its address to the new ALLOWED_ORIGINS setting.',
+          'Backup and cleanup paths, server address checks, preset ids and Discord/Apprise URLs are locked down.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Failed sends and saves no longer show as successful, and a server that refuses a poster is named with its reason.',
+          'Schedules follow your Timezone setting, and weekly cron schedules run on the right day.',
+          'Scheduling the library scan no longer clears the cleanup schedule, and saving Settings keeps your log settings.',
+          'Adding the Radarr/Sonarr webhook explains why it failed, including when Radarr can\'t reach Simposter.',
+          'Settings → Sources has a MediUX "Check now" button, and MediUX switched off says so.',
+          'Many smaller fixes to backups, cleanup, batch Stop, the editors and error messages.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.118',
     date: '2026-12-16',
     sections: [

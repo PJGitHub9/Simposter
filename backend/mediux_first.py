@@ -100,11 +100,14 @@ _notes_timer: Optional[threading.Timer] = None
 _NOTES_QUIET_SECONDS = 60.0
 
 
-def _note(title: str, out: Dict[str, Any]) -> None:
+def _note(title: str, out: Dict[str, Any], library: Optional[str] = None) -> None:
+    """Gather one title's pieces for the summary; ``library`` is the name the
+    notification lists them under (notify_lines.library_name)."""
     global _notes_timer
+    from .notify_lines import Line
     with _notes_lock:
-        _notes["sent"] += [f"{title} {x}" for x in out["sent"]]
-        _notes["template"] += [f"{title} {x}" for x in out["template"]]
+        _notes["sent"] += [Line(f"{title} {x}", library) for x in out["sent"]]
+        _notes["template"] += [Line(f"{title} {x}", library) for x in out["template"]]
         _notes["errors"] += out["errors"]
         if _notes_timer is not None:
             _notes_timer.cancel()
@@ -645,7 +648,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             r = now.get(("poster", idx))
             if r and r["status"] == "following" and str(r["set_id"]) == sid:
                 _mark(group_id, media_type, ikey, idx, MEDIUX)
-                out["sent"].append(f"{_label(idx)} from {creator}")
+                out["sent"].append(f"{_label(idx)} from {mr.creator_label(creator, rk) or creator}")
 
     if need_template and still_on():
         if not preset or not preset.get("preset_id"):
@@ -683,13 +686,20 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             logger.debug("[MEDIUX_FIRST] %s: extras failed: %s", title, e)
 
     if out["sent"] or out["template"]:
-        _note(title, out)
+        _note(title, out, _library(group_id, copies[0]))
     if out["sent"] or out["template"] or out["errors"]:
         logger.info("[MEDIUX_FIRST] %s: %s%s%s", title,
                     ("sent " + ", ".join(out["sent"])) if out["sent"] else "nothing new from MediUX",
                     ("; rendered with %s:%s: %s" % ((preset or {}).get("template_id"), (preset or {}).get("preset_id"),
                                                      ", ".join(out["template"]))) if out["template"] else "",
                     ("; " + "; ".join(out["errors"][:3])) if out["errors"] else "")
+
+
+def _library(group_id: str, copy: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The library name the notification lists a title under."""
+    from .notify_lines import library_name
+    copy = copy or {}
+    return library_name(group_id=group_id, library_id=copy.get("library_id"), server_id=copy.get("server_id"))
 
 
 def _label(idx: int) -> str:
@@ -761,7 +771,8 @@ def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, st
         res = tc.import_cards(member[0], member[1], tmdb_id, tvdb_id, sid, only=pairs, set_entry=s, log_empty=False,
                               source="mediux_first")
         if res["sent"]:
-            out["sent"].append(f"{res['sent']} title card{'s' if res['sent'] != 1 else ''} from {s.get('creator') or '?'}")
+            out["sent"].append(f"{res['sent']} title card{'s' if res['sent'] != 1 else ''} from "
+                               f"{mr.creator_label(s.get('creator'), rk) or '?'}")
         out["errors"].extend(f"title cards: {e}" for e in res["errors"][:3])
     # No ranked creator has these cards: the library's title card fallback
     # preset, made once; a creator's card replaces it when one posts.
@@ -857,7 +868,8 @@ def _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, pref
                         sent, skipped, errors)
     out["errors"].extend(errors)
     if ok:
-        out["sent"].append(f"backdrop from {creator}")
+        from . import mediux_ranking as mr
+        out["sent"].append(f"backdrop from {mr.creator_label(creator, rk) or creator}")
         return "sent"
     return "failed"
 
@@ -927,7 +939,7 @@ def refresh_backdrop(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
         out["state"] = _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, None, title, out)
         _bd_remember(group_id, media_type, ikey, tmdb_id, tvdb_id, out["state"] != "held")
         if out["sent"]:
-            _note(title, {"sent": out["sent"], "template": [], "errors": []})
+            _note(title, {"sent": out["sent"], "template": [], "errors": []}, _library(group_id, copies[0]))
             logger.info("[MEDIUX_FIRST] %s: sent %s", title, ", ".join(out["sent"]))
     except Exception as e:
         logger.warning("[MEDIUX_FIRST] Backdrop for %s tmdb %s failed: %s", media_type, tmdb_id, e)

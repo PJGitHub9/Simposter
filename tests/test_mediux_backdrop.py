@@ -44,7 +44,7 @@ def test_backdrop_by_rank_then_upgrade():
     setup(sets, backdropSource="mediux", mediuxSendBackdrop=True)
     out = base.refresh()
     assert ART == [("backdrop", "https://img.mediux.io/pejamas-b.jpg")], ART
-    assert follow_of("backdrop") == {-1: "pejamas"} and "backdrop from pejamas" in out["sent"]
+    assert follow_of("backdrop") == {-1: "pejamas"} and "backdrop from pejamas (#2)" in out["sent"]
     ART.clear()
     base.refresh()
     assert not ART  # kept

@@ -516,7 +516,9 @@ def _apply_new_one(row: Dict[str, Any], refresh: bool, out: Dict[str, Any], mf) 
             if r.get("sent") or r.get("status") == "skipped":
                 done.append(int(r["tmdb_id"]))
             if r.get("sent"):
-                out["applied"].append(f"{r['title']} ({row.get('title') or 'boxset'})")
+                from .notify_lines import Line, library_name
+                out["applied"].append(Line(f"{r['title']} ({row.get('title') or 'boxset'})",
+                                           library_name(group_id=gid, library_id=library_id, server_id=server_id)))
             elif r.get("status") == "error" or r.get("detail"):
                 out["errors"].append(f"{r['title']}: {r.get('detail')}")
         mf.schedule_check()

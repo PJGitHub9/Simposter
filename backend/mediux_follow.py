@@ -567,7 +567,11 @@ def change_reason(sent: List[str], poster_idx, art_pieces: List[str], card_pairs
         if old:
             updated.append(cards(old))
     parts = ([f"{', '.join(added)} added"] if added else []) + ([f"{', '.join(updated)} updated"] if updated else [])
-    where = f" in {creator}'s set" if creator else " in the set"
+    if creator:
+        from .mediux_ranking import creator_label
+        where = f" in the set by {creator_label(creator) or creator}"
+    else:
+        where = " in the set"
     return ("; ".join(parts) or "new art") + where
 
 
@@ -813,7 +817,8 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
                             changed_cards.setdefault(set_id, set()).add((int(sn), int(en)))
                             added_keys.add((TITLE_CARD, int(sn), int(en)))
         if gone:
-            result["gone"].append(title)
+            from .notify_lines import Line, library_name
+            result["gone"].append(Line(title, library_name(group_id=group_id)))
         if not changed_posters and not changed_art and not changed_cards:
             return
         member = _member_for_group(group_id, media_type, tmdb_id)
@@ -854,11 +859,13 @@ def _check_title(group_id: str, media_type: str, item_key: str, rows: List[Dict[
         if sent:
             creators = [(by_id.get(sid) or {}).get("creator") or "" for sid in
                         list(changed_posters) + [str(r["set_id"]) for r, _e in changed_art] + list(changed_cards)]
-            result["updated"].append(f"{title}: " + change_reason(
+            from .notify_lines import Line, library_name
+            result["updated"].append(Line(f"{title}: " + change_reason(
                 sent, {i for e in changed_posters.values() for i in e},
                 [r["piece"] for r, _e in changed_art],
                 {p for ps in changed_cards.values() for p in ps}, added_keys,
-                next((c for c in creators if c), "")))
+                next((c for c in creators if c), "")),
+                library_name(group_id=group_id, library_id=member[1], server_id=member[0])))
         result["errors"].extend(f"{title}: {e}" for e in errors)
     except Exception as e:
         logger.warning("[MEDIUX_FOLLOW] Check failed for %s: %s", title, e)
@@ -967,7 +974,10 @@ def send_new_seasons(tmdb_ids=None, ask_mediux: bool = False) -> Dict[str, Any]:
             total["errors"].extend(f"{p['title']}: {e}" for e in errors[:3])
             if done:
                 names = ", ".join("Specials" if i == 0 else f"Season {i}" for i in done)
-                total["updated"].append(f"{p['title']}: {names} poster sent, season added on your server")
+                from .notify_lines import Line, library_name
+                total["updated"].append(Line(f"{p['title']}: {names} poster sent, season added on your server",
+                                             library_name(group_id=p["group_id"], library_id=member[1],
+                                                          server_id=member[0])))
                 logger.info("[MEDIUX_FOLLOW] %s: sent the set's %s poster(s) for the new season(s)", p["title"], names)
         except Exception as e:
             total["errors"].append(f"tmdb {p['tmdb_id']}: {e}")
@@ -1115,9 +1125,11 @@ def _check_wanted(wanted: List[Dict[str, Any]], fetched: Dict[tuple, Any], full:
                 fetched[(mt, tmdb_id)] = sets
             s = next((x for x in fetched[(mt, tmdb_id)] if str(x.get("set_id")) == str(w["set_id"])), None)
             title = w.get("title") or key
+            from .notify_lines import Line, library_name
+            lib = library_name(group_id=w["group_id"], library_id=w.get("library_id"), server_id=w.get("server_id"))
             if s is None:
                 _clear_wanted(w["group_id"], mt, key, w["piece"])
-                result["gone"].append(title)
+                result["gone"].append(Line(title, lib))
                 continue
             if not _has_piece(s, w["piece"]):
                 continue
@@ -1127,8 +1139,9 @@ def _check_wanted(wanted: List[Dict[str, Any]], fetched: Dict[tuple, Any], full:
                              [w["piece"]], bool(w.get("with_overlays")), **({"overlay_preset": ov} if ov else {}))
             if w["piece"] in out.get("sent", []):
                 label = "title cards" if w["piece"] == TITLE_CARD else w["piece"].replace("_", " ")
-                who = f"{w['creator']}'s set" if w.get("creator") else "the set"
-                result["updated"].append(f"{title}: {label}, just added to {who}")
+                from .mediux_ranking import creator_label
+                who = f"the set by {creator_label(w['creator'])}" if w.get("creator") else "the set"
+                result["updated"].append(Line(f"{title}: {label}, just added to {who}", lib))
             result["errors"].extend(f"{title}: {e}" for e in out.get("errors", [])[:3])
         except Exception as e:
             result["errors"].append(f"{w.get('title') or w.get('item_key')}: {e}")

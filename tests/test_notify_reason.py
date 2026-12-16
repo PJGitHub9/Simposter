@@ -44,7 +44,7 @@ def test_embed_shows_why():
 
 def test_mediux_change_reason():
     r = change_reason(["poster"], {-1, 2}, [], set(), {("poster", 2)}, "jdoe")
-    assert r == "Season 2 poster added; poster updated in jdoe's set", r
+    assert r == "Season 2 poster added; poster updated in the set by jdoe", r
     r = change_reason(["backdrop", TITLE_CARD], set(), ["backdrop"], {(1, 1), (1, 2)}, {(TITLE_CARD, 1, 2)}, "")
     assert r == "title card S01E02 added; backdrop, title card S01E01 updated in the set", r
 

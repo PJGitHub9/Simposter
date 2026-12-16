@@ -1112,7 +1112,7 @@ def _resend_reimported(tmdb_ids: Optional[Set[int]], ask_mediux: bool, total: Di
                     logger.info("[TITLE_CARDS] %s: sent %d title card(s) again after Sonarr imported a new file (%s)",
                                 _show_title(tmdb_id), res["sent"],
                                 ", ".join(f"S{a:02d}E{b:02d}" for a, b in sorted(want)))
-                    _notify(tmdb_id, res, "again")
+                    _notify(tmdb_id, res, "again", gid, member)
         except Exception as e:
             total["errors"].append(f"tmdb {tmdb_id}: {e}")
 
@@ -1147,7 +1147,7 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
                         _show_title(p["tmdb_id"]), res["missing"], res.get("creator") or "the creator")
         total["errors"].extend(res["errors"][:3])
         if res["sent"]:
-            _notify(p["tmdb_id"], res, "new_episode")
+            _notify(p["tmdb_id"], res, "new_episode", p["group_id"], member)
     _resend_reimported(tmdb_ids, ask_mediux, total, updated)
     # Season posters a followed show set already has, for seasons that just arrived (v1.9.52).
     try:
@@ -1180,13 +1180,18 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
     return total
 
 
-def _notify(tmdb_id: int, res: Dict[str, Any], reason: str) -> None:
+def _notify(tmdb_id: int, res: Dict[str, Any], reason: str, group_id: Optional[str] = None,
+            member: Optional[tuple] = None) -> None:
     """One notification per show with its card as a small picture (v1.9.68):
-    "Title card for Dig (2026) S01E09 sent". Never raises."""
+    "Title card for Dig (2026) S01E09 sent", with the show's library. Never raises."""
     try:
         from .api.notifications import send_title_card_notification
+        from .notify_lines import library_name
+        library = library_name(group_id=group_id, library_id=member[1] if member else None,
+                               server_id=member[0] if member else None)
         send_title_card_notification(_show_title(tmdb_id), [f"S{a:02d}E{b:02d}" for a, b in sorted(res.get("pairs") or [])],
-                                     res.get("servers") or [], reason, res.get("preview"), res.get("creator") or "")
+                                     res.get("servers") or [], reason, res.get("preview"), res.get("creator") or "",
+                                     library=library)
     except Exception as e:
         logger.debug("[TITLE_CARDS] Notification failed: %s", e)
 

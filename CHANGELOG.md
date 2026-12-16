@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.9.119 (2026-12-16)
+
+`simposter-v2` branch (cloud agent). Also lists the fixes pushed earlier today under v1.9.118 (b9ca0a9 to cc4fe88), which had no changelog entry of their own.
+
+### Changed
+- **Notifications name each item's library.** MediUX First, MediUX Following, MediUX boxset, Art Changed Outside Simposter and the Auto-Generate summary list their items under a bold library heading in Discord (one heading per library, so a run that touches Movies and TV Shows shows both), and as "Movies:" lines in plain Apprise. The name is the library group's name (as in History and backups), else the Plex library's name. The Auto-Generate summary drops its single "Library" field, since each title now sits under its own library. Title card notifications get a "Library" field. Lists are cut at whole lines to fit Discord's 1024-character field limit. New `backend/notify_lines.py` (`Line`, a `str` that carries its library, and `library_name()`).
+- **MediUX creators show their rank:** "backdrop from Koltom (#3)", where the number is the creator's place in Settings → Sources → creator ranking. A creator who isn't ranked shows the name alone. Used in MediUX First, MediUX Following ("updated in the set by Koltom (#3)", was "in Koltom's set"), set fallbacks and title card notifications. New `mediux_ranking.creator_label()`.
+
+### Security (b9ca0a9, 2aa4e81, 8ff7b04, 594ce66)
+- Backups and cleanup trash refuse ids that leave their folders (path traversal).
+- New origin guard refuses writes a browser marks as coming from another website; CORS allows localhost and the new `ALLOWED_ORIGINS` env var only. Local dev origins (127.0.0.1, [::1]) are let through. Database downloads are sent with `Cache-Control: no-store`.
+- The unused `/plex/upload-season-poster` endpoint (it fetched any URL) is gone. SSRF checks resolve every IPv4/IPv6 address and block metadata addresses.
+- Preset ids are unique across templates (`/presets/save` returns 409 on a clash).
+- Discord and Apprise URLs are masked like other secrets, left out of a database download without secrets, and a failed test no longer shows or logs the webhook token.
+- The rate limiter reads X-Forwarded-For only from trusted proxies.
+
+### Fixed (f61b8a9, 78a03f0, 594ce66, 8ff7b04, 2aa4e81, 9063020)
+- Failed sends and saves are no longer shown as successful (editors, Save to disk, Settings). A poster one server refused names that server and its reason.
+- Scheduler: scheduling the library scan no longer wipes the cleanup schedule; schedules follow Settings → General → Timezone ("UTC", the default, keeps the container's zone); cron weekdays count from Sunday ("0 3 * * 0" ran on Mondays).
+- Cleanup no longer flags cached TV show, collection or season posters as orphans, and refuses a history of 0 days or less.
+- Batch Stop no longer cancels webhook and auto-generate items running at the same time, and stops overlay-only items.
+- A full Settings save no longer erases the log settings, an older open page no longer puts back an older preferred server or collection matches.
+- Webhook season posters follow the library's season choice for overlay-only shows.
+- Editors: switching season no longer shows the old season's images; an older render can't overwrite a newer preview.
+- MediUX follow runs one check at a time; retry rows at the attempt cap are removed; MediUX switched off says so instead of "can't be read"; Settings → Sources has a MediUX "Check now" button.
+- Backups: a re-run keeps its manifest; Plex and Jellyfin/Emby/Silo libraries in one group get separate folders; art a server has no slot for is skipped, not failed.
+- Saving: an unknown library gets "Unknown library" instead of its id, and "Dig (2026) (2026)" becomes "Dig (2026)". The status badge says Emby for Emby.
+- Radarr/Sonarr webhook add (f666138, cc4fe88): uses the `WEBHOOK_SECRET` env var too, logs Radarr/Sonarr's own reason, keeps the message until closed, waits up to 120 s for Radarr's save, and when Radarr's test call can't reach Simposter, says so and names the address to check.
+- Logs page: "Today" is centered with the search box. Plain error messages instead of raw exception text in 31 API errors.
+
+### CI (745c30d)
+- CI runs every `tests/test_*.py`, a real `vue-tsc --build` type-check, and `scripts/check_version.py`.
+
 ## v1.9.118 (2026-12-16)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.118).

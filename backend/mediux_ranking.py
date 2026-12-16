@@ -52,6 +52,17 @@ def rank_of(creator: Optional[str], rk: Optional[List[str]] = None) -> int:
     return rk.index(name) if name and name in rk else UNRANKED
 
 
+def creator_label(creator: Optional[str], rk: Optional[List[str]] = None) -> str:
+    """A creator's name for notifications with their place in the user's
+    ranking (Settings -> Sources): "Koltom (#3)". Just the name when the
+    creator isn't ranked; "" when there's no name."""
+    name = str(creator or "").strip()
+    if not name:
+        return ""
+    r = rank_of(name, rk)
+    return f"{name} (#{r + 1})" if r < UNRANKED else name
+
+
 def order_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> List[dict]:
     """Ranked creators' sets first, in rank order; Python's sort is stable, so the
     existing popularity/date order is kept inside each rank."""

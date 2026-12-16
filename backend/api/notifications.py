@@ -273,6 +273,87 @@ def _bullets(items: List[str], limit: int = 15) -> str:
     return "\n".join(shown)
 
 
+def _lib_groups(items: List[Any]) -> List[tuple]:
+    """[(library or None, [text, ...]), ...] in first-seen order; lines whose
+    library isn't known come last."""
+    from ..notify_lines import library_of
+    groups: List[tuple] = []
+    index: Dict[Any, int] = {}
+    for it in items:
+        lib = library_of(it)
+        if lib not in index:
+            index[lib] = len(groups)
+            groups.append((lib, []))
+        groups[index[lib]][1].append(str(it))
+    return sorted(groups, key=lambda g: g[0] is None)
+
+
+def _has_libraries(items: List[Any]) -> bool:
+    from ..notify_lines import library_of
+    return any(library_of(i) for i in items)
+
+
+_OTHER_LIBRARY = "Other"
+
+
+def _lib_bullets(items: List[Any], limit: int = 15, max_len: int = 1024) -> str:
+    """Discord list: a bold library heading over each library's bullets, or
+    plain bullets when no line knows its library. Cut at whole lines to fit
+    ``max_len`` (an embed field holds 1024 characters), ending "...and N more"."""
+    items = list(items)
+    named = _has_libraries(items)
+    out: List[str] = []
+    shown = 0
+    for lib, texts in _lib_groups(items):
+        if shown >= limit:
+            break
+        if named:
+            out.append(f"**{lib or _OTHER_LIBRARY}**")
+        for t in texts:
+            if shown >= limit:
+                break
+            out.append(f"• {t}")
+            shown += 1
+    rest = len(items) - shown
+
+    def _text() -> str:
+        return "\n".join(out + ([f"...and {rest} more"] if rest > 0 else []))
+
+    while out and len(_text()) > max_len:
+        if out.pop().startswith("• "):
+            rest += 1
+        while out and not out[-1].startswith("• "):
+            out.pop()   # a heading left with nothing under it
+    return _text()[:max_len]
+
+
+def _lib_text(items: List[Any], limit: int = 20, one_per_line: bool = False) -> tuple:
+    """Plain-text list for Apprise: (text, on_own_lines). One "Library: a, b"
+    line per library, or one comma list when no line knows its library. With
+    ``one_per_line`` (lines that hold commas themselves), each item gets its
+    own "- " line under a "Library:" line."""
+    items = list(items)
+    named = _has_libraries(items)
+    if one_per_line:
+        out: List[str] = []
+        shown = 0
+        for lib, texts in _lib_groups(items):
+            if shown >= limit:
+                break
+            if named:
+                out.append(f"{lib or _OTHER_LIBRARY}:")
+            for t in texts[:limit - shown]:
+                out.append(f"- {t}")
+                shown += 1
+        if len(items) > shown:
+            out.append(f"...and {len(items) - shown} more")
+        return "\n".join(out), True
+    if not named:
+        return _title_list([str(i) for i in items], limit), False
+    return "\n".join(f"{lib or _OTHER_LIBRARY}: {_title_list(texts, limit)}"
+                     for lib, texts in _lib_groups(items)), True
+
+
 def _action_sentence(action: str, asset_type: str, server_id: Optional[str],
                      synced_server_ids: Optional[List[str]]) -> str:
     """One readable line for a single send: "Poster sent to Plex, Jellyfin"."""
@@ -909,10 +990,13 @@ def _send_summary(toggle: str, title: str, description: str, fields: List[tuple]
         return
 
     def _embed_value(v: Any) -> str:
-        return (_bullets(v) if isinstance(v, list) else str(v))[:1024]
+        return _lib_bullets(v) if isinstance(v, list) else str(v)[:1024]
 
-    def _text_value(v: Any) -> str:
-        return _title_list(v, 20) if isinstance(v, list) else str(v)
+    def _text_field(n: str, v: Any) -> str:
+        if not isinstance(v, list):
+            return f"\n{_strip_emoji(n)}: {v}"
+        text, own_lines = _lib_text(v, 20, one_per_line=_has_libraries(v))
+        return f"\n{_strip_emoji(n)}:" + ("\n" if own_lines else " ") + text
 
     embed = {
         "title": title,
@@ -951,7 +1035,7 @@ def _send_summary(toggle: str, title: str, description: str, fields: List[tuple]
                 ap = apprise.Apprise()
                 for url in other_urls:
                     ap.add(url)
-                body = description + "".join(f"\n{_strip_emoji(n)}: {_text_value(v)}" for n, v in fields)
+                body = description + "".join(_text_field(n, v) for n, v in fields)
                 if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                     logger.warning("[APPRISE] One or more Apprise services failed (%s)", title)
             except Exception as e:
@@ -980,7 +1064,8 @@ def send_mediux_follow_notification(updated: List[str], gone: List[str], errors:
 
 
 def send_title_card_notification(show: str, episodes: List[str], servers: List[str], reason: str,
-                                 card: Optional[bytes] = None, creator: str = "") -> None:
+                                 card: Optional[bytes] = None, creator: str = "",
+                                 library: Optional[str] = None) -> None:
     """Title cards sent on their own (a new episode, or Sonarr replaced an
     episode's file), v1.9.68: "Title card for Dig (2026) S01E09 sent", with
     the card as a small picture. "MediUX following" toggles. Never raises."""
@@ -995,7 +1080,14 @@ def send_title_card_notification(show: str, episodes: List[str], servers: List[s
         why = {"again": f"Sonarr replaced the file{'s' if many else ''}, so the card{'s were' if many else ' was'} sent again.",
                "new_episode": f"New episode{'s' if many else ''} on your server."}.get(reason, "")
         fields = []
+        if library:
+            fields.append(("Library", library))
         if creator:
+            try:
+                from ..mediux_ranking import creator_label
+                creator = creator_label(creator) or creator
+            except Exception:
+                pass
             fields.append(("Creator", creator))
         if servers:
             fields.append(("Sent to", " + ".join(_server_names(servers))))
@@ -1072,29 +1164,33 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
     if not items or (not send_discord and not send_apprise):
         return
     from ..media_server import get_server_label
+    from ..notify_lines import Line, library_name
     resent = [i for i in items if i.get("resent")]
-    lines = []
-    for i in items[:15]:
-        line = f"{i.get('title') or i.get('rating_key')} ({get_server_label(i.get('server_id') or 'plex-1')})"
+    lines: List[Line] = []
+    for i in items:
+        sid = i.get("server_id") or "plex-1"
+        line = f"{i.get('title') or i.get('rating_key')} ({get_server_label(sid)})"
         if (i.get("asset_type") or "poster") != "poster":
             line += f" · {i['asset_type']}"
         if "resent" in i:
             line += ", re-sent" if i["resent"] else ", re-send failed"
-        lines.append(line)
-    if len(items) > 15:
-        lines.append(f"...and {len(items) - 15} more")
+        lib_id = i.get("library_id")
+        if not lib_id and i.get("rating_key"):
+            try:
+                lib_id = db.get_library_id_for_rating_key(str(i["rating_key"]))
+            except Exception:
+                lib_id = None
+        lines.append(Line(line, library_name(library_id=lib_id, server_id=sid) if lib_id else None))
     title = "\U0001F50D Art Changed Outside Simposter"
     cards = sum(1 for i in items if i.get("asset_type") == "title card")
     description = f"{len(items)} item(s) were changed on the server since Simposter sent them."
     if resent:
         description += f" {len(resent)} re-sent."
-    fields = [("Items", "\n".join(lines))]
     embed = {
         "title": title,
         "description": description,
         "color": _WARN,
-        "fields": [{"name": n, "value": "\n".join(f"• {ln}" for ln in v.split("\n"))[:1024], "inline": False}
-                   for n, v in fields],
+        "fields": [{"name": "Items", "value": _lib_bullets(lines), "inline": False}],
         "footer": _footer("See History, Changed outside Simposter"
                           + (", and the show's Title cards section" if cards else "")),
         "timestamp": datetime.utcnow().isoformat(),
@@ -1126,7 +1222,7 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
                 ap = apprise.Apprise()
                 for url in other_urls:
                     ap.add(url)
-                body = description + "\n" + "\n".join(lines)
+                body = description + "\n" + _lib_text(lines, 15, one_per_line=True)[0]
                 if len(ap) > 0 and not ap.notify(title=f"{title} - Simposter", body=body):
                     logger.warning("[APPRISE] One or more Apprise services failed (poster drift)")
             except Exception as e:
@@ -1889,14 +1985,11 @@ def _single_kwargs(entry: Dict[str, Any], poster: Optional[bytes]) -> Dict[str, 
 def _auto_summary(entries: List[Dict[str, Any]]) -> tuple:
     """(embed, plain-text body, title) for several auto-generated titles."""
     from ..media_server import get_server_label
-    libraries: List[str] = []
+    from ..notify_lines import Line, library_name
     presets: List[str] = []
     actions: List[str] = []
-    lines: List[str] = []
+    lines: List[Line] = []
     for e in entries:
-        lib = _get_library_name(e.get("library_id"))
-        if lib not in libraries:
-            libraries.append(lib)
         if e.get("preset_id") or e.get("template_id"):
             p = _get_preset_label(e.get("template_id"), e.get("preset_id"))
             if p not in presets:
@@ -1905,21 +1998,21 @@ def _auto_summary(entries: List[Dict[str, Any]]) -> tuple:
             s = _get_short_action(a)
             if s not in actions:
                 actions.append(s)
-    for e in entries[:_AUTO_SUMMARY_LINES]:
+    for e in entries:
         year = f" ({e['year']})" if e.get("year") else ""
         servers = ", ".join(get_server_label(s) for s in e.get("_servers") or [])
-        lines.append(f"**{e.get('title')}**{year}" + (f": {servers}" if servers else ""))
-    if len(entries) > _AUTO_SUMMARY_LINES:
-        lines.append(f"...and {len(entries) - _AUTO_SUMMARY_LINES} more")
-    items_text = ""
-    for i, line in enumerate(lines):
-        if len(items_text) + len(line) + 1 > 3800:
-            items_text += f"...and {len(lines) - i} more"
-            break
-        items_text += line + "\n"
+        lib_id = e.get("library_id")
+        sid = (e.get("_servers") or [None])[0]
+        lib = library_name(library_id=lib_id, server_id=sid) if lib_id else None
+        if lib_id and not lib:
+            lib = _get_library_name(lib_id)   # a raw id still beats nothing here
+        lines.append(Line(f"{e.get('title')}{year}" + (f": {servers}" if servers else ""), lib))
+    items_text = _lib_bullets(lines, limit=_AUTO_SUMMARY_LINES, max_len=3800)
     title = f"{_get_source_emoji('auto_generate')} Auto-Generate Complete"
-    description = f"**{len(entries)}** titles updated\n\n{items_text.strip()}"
-    fields = [("Library", ", ".join(libraries)[:1024])]
+    description = f"**{len(entries)}** titles updated\n\n{items_text}"
+    fields: List[tuple] = []
+    if not _has_libraries(lines):
+        fields.append(("Library", "Unknown Library"))
     if presets:
         fields.append(("Preset", ", ".join(presets)[:1024]))
     fields.append(("Action", ", ".join(actions) or "Sent"))
@@ -1931,7 +2024,8 @@ def _auto_summary(entries: List[Dict[str, Any]]) -> tuple:
         "footer": _footer(),
         "timestamp": datetime.utcnow().isoformat(),
     }
-    body = description.replace("**", "") + "".join(f"\n{n}: {v}" for n, v in fields)
+    body = (f"{len(entries)} titles updated\n\n" + _lib_text(lines, _AUTO_SUMMARY_LINES, one_per_line=True)[0]
+            + "".join(f"\n{n}: {v}" for n, v in fields))
     return embed, body, title
 
 

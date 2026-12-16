@@ -96,7 +96,7 @@ def test_check_resends_changed_and_adds_new_cards():
     result = {"updated": [], "gone": [], "errors": []}
     mf._check_title("group-tv-2", "tv", "tmdb:1399", rows, [s], result)
     assert sorted(x[1] for x in SENT) == ["p12", "p13"], SENT
-    assert result["updated"] == ["Show: title card S01E03 added; title card S01E02 updated in bob's set"] and result["gone"] == ["Show"], result
+    assert result["updated"] == ["Show: title card S01E03 added; title card S01E02 updated in the set by bob"] and result["gone"] == ["Show"], result
     st = {r["season_index"]: (r["status"], r["image_id"]) for r in mf.list_for_item("group-tv-2", "tv", "tmdb:1399")}
     assert st[1002] == ("following", "b2") and st[1003] == ("following", "c") and st[1004][0] == "gone", st
 

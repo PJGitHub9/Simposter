@@ -82,7 +82,7 @@ def test_check_sends_piece_once_added_and_follows_it():
     SETS[("movie", 603)] = [set_(logo="l1")]
     res = mf.run_check(full=True)
     assert calls["art"] == [("logo", "https://img.mediux.io/l1.png")], calls
-    assert res["updated"] == ["The Matrix: logo, just added to bob's set"], res
+    assert res["updated"] == ["The Matrix: logo, just added to the set by bob"], res
     assert waiting() == []
     r = {x["piece"]: x for x in mf.list_for_item(G, "movie", "tmdb:603")}
     assert r["logo"]["status"] == "following" and r["logo"]["image_id"] == "l1"

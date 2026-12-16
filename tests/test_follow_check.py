@@ -64,12 +64,12 @@ def test_changed_image_is_sent_and_recorded():
     setup({("movie", 603): [set_(poster="p2")]}, feed={"9"})
     movie_follow()
     res = mf.run_check()
-    assert res["updated"] == ["The Matrix: poster updated in bob's set"] and res["errors"] == [], res
+    assert res["updated"] == ["The Matrix: poster updated in the set by bob"] and res["errors"] == [], res
     assert calls["poster"] == [("plex-1", "rk-plex-1", None, "https://img.mediux.io/p2.png", "mediux_follow")]
     assert "art" not in calls and "mode" not in calls  # logo unchanged; mode left alone
     r = rows()
     assert r[("poster", -1)]["image_id"] == "p2" and r[("poster", -1)]["status"] == "following"
-    assert calls["notify"] == [(["The Matrix: poster updated in bob's set"], [])], calls["notify"]
+    assert calls["notify"] == [(["The Matrix: poster updated in the set by bob"], [])], calls["notify"]
     assert mf._get_state("last_feed_date") == date.today().isoformat()
 
 
