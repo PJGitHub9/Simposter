@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.115 (2026-12-16)
+
+`simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.115). (v1.9.114 is the Seerr branch.)
+
+### Changed
+- **Template Manager: Export presets.** One button opens a window where you tick what to export by kind: Posters, Collection art, Thumb art and Title cards, all of a kind or one by one. It downloads one file (a .zip when overlay images or fonts go with it), which **Open file…** imports.
+- **Copy compact** is gone, and so are Export all and Download file (they put very long JSON in a text box). The bottom section is now just **Import presets**.
+
 ## v1.9.113 (2026-12-15)
 
 `simposter-v2` branch (cloud agent). Notes: `ai_repo/simposter/v2-notes/poster-plans.md` (v1.9.113).

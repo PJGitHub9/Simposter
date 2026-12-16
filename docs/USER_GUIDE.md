@@ -215,7 +215,8 @@ All your presets in one list: **Poster presets**, **Thumb art presets**, **Title
 - **⋯** (More) holds **Rename**, **Duplicate**, **Share as a file** and **Delete**.
 - **Fallback** decides what happens when a title has no logo or no matching poster: keep going, or switch to another preset.
 - The other buttons rename, share as a file (presets with their overlays, images and fonts), duplicate and delete.
-- **Import / Export** at the bottom: **Import Simposter defaults** brings back the starter presets, and you can import a shared preset file or export your own.
+- **Export presets** at the top of the list opens a window where you tick what to export, by kind (**Posters**, **Collection art**, **Thumb art**, **Title cards**; **Only these** picks one kind, **Pick some** lists them one by one). **Download** gives you one file, a .zip when overlay images or fonts go with it. Presets you've ticked in the list start ticked.
+- **Import presets** at the bottom: **Open file…** takes an exported .json or .zip, or paste JSON in the box. **Import Simposter defaults** brings back the starter presets.
 
 When you change which overlays a preset uses, Simposter offers to refresh the posters already sent with it.
 

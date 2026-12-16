@@ -4,9 +4,9 @@ import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
 import { useSettingsStore } from '@/stores/settings'
-import { copyToClipboard } from '@/services/clipboard'
 import { fetchTmdbTrending, searchTmdb, fetchTmdbPreviewImages, type TmdbPreviewItem } from '@/services/tmdbPreview'
 import PresetShareModal from '@/components/PresetShareModal.vue'
+import ExportPresetsModal from '@/components/presets/ExportPresetsModal.vue'
 import PresetEditForm from '@/components/presets/PresetEditForm.vue'
 import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
@@ -28,7 +28,8 @@ const { error: showError, success: showSuccess } = useNotification()
 
 const presets = ref<TemplatePresets>({})
 const loading = ref(false)
-const exporting = ref(false)
+// v1.9.115: Export presets window (pick by kind, download one file).
+const showExport = ref(false)
 const importing = ref(false)
 const importText = ref('')
 const importingDefaults = ref(false)
@@ -272,48 +273,6 @@ const fetchPresets = async (quiet = false) => {
   }
 }
 
-const handleExportAll = async () => {
-  exporting.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/presets/export`)
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    const data = await res.json()
-    importText.value = JSON.stringify(data, null, 2)
-    showImportExport.value = true
-  } catch (e) {
-    showError(e instanceof Error ? e.message : 'Export failed')
-  } finally {
-    exporting.value = false
-  }
-}
-
-// Selected presets are exported by the backend so the overlay configs they use
-// (and those configs' badge images) come along under "_overlays".
-const handleExportSelected = async () => {
-  const keys = [...selectedPresets.value]
-    .map((key) => {
-      const [template_id, preset_id] = key.split('::')
-      return { template_id, preset_id }
-    })
-    .filter((k) => k.template_id && k.preset_id)
-  if (keys.length === 0) { handleExportAll(); return }
-  exporting.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/presets/export-selected`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keys })
-    })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    importText.value = JSON.stringify(await res.json(), null, 2)
-    showImportExport.value = true
-  } catch (e) {
-    showError(e instanceof Error ? e.message : 'Export failed')
-  } finally {
-    exporting.value = false
-  }
-}
-
 // How many overlay configs/images the JSON currently in the box carries.
 const importOverlayInfo = computed(() => {
   if (!importText.value.trim()) return ''
@@ -329,30 +288,10 @@ const importOverlayInfo = computed(() => {
   }
 })
 
-const downloadImportText = () => {
-  if (!importText.value.trim()) return
-  const blob = new Blob([importText.value], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `simposter-presets-${new Date().toISOString().slice(0, 10)}.json`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 // Share dialog (one preset, or the selected ones)
 const shareTarget = ref<{ keys: Array<{ template_id: string; preset_id: string }>; title: string } | null>(null)
 const openShare = (templateId: string, preset: Preset) => {
   shareTarget.value = { keys: [{ template_id: templateId, preset_id: preset.id }], title: `"${preset.name || preset.id}"` }
-}
-const openShareSelected = () => {
-  const keys = [...selectedPresets.value]
-    .map((key) => {
-      const [template_id = '', preset_id = ''] = key.split('::')
-      return { template_id, preset_id }
-    })
-    .filter((k) => k.template_id && k.preset_id)
-  if (keys.length) shareTarget.value = { keys, title: `${keys.length} preset${keys.length === 1 ? '' : 's'}` }
 }
 
 const presetFileInput = ref<HTMLInputElement | null>(null)
@@ -403,7 +342,6 @@ const toggleSelected = (tplId: string, presetId: string) => {
 }
 
 const duplicating = ref<string | null>(null)
-const copyingCompact = ref(false)
 const renamingPreset = ref<string | null>(null)
 const renameValue = ref('')
 
@@ -444,22 +382,6 @@ const saveRename = async (templateId: string, preset: Preset) => {
 }
 
 const cancelRename = () => { renamingPreset.value = null }
-
-const handleCopyCompact = async () => {
-  copyingCompact.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/presets/export-compact`)
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    const data = await res.json()
-    const text = JSON.stringify(data)
-    const ok = await copyToClipboard(text)
-    if (!ok) throw new Error('Clipboard access is unavailable in this browser context')
-  } catch (e) {
-    showError(e instanceof Error ? e.message : 'Copy failed')
-  } finally {
-    copyingCompact.value = false
-  }
-}
 
 const duplicatePreset = async (templateId: string, preset: Preset) => {
   const baseName = preset.name || preset.id
@@ -910,11 +832,8 @@ function autoPreview() {
           <div class="section-header">
             <h3>Presets</h3>
             <div class="actions">
-              <button v-if="selectedPresets.size > 0" class="secondary tiny" @click="openShareSelected" title="Download the selected presets as a file, with their overlays if you like">
-                Share {{ selectedPresets.size }} selected
-              </button>
-              <button class="secondary tiny" @click="handleExportSelected" :disabled="exporting">
-                {{ exporting ? 'Exporting…' : selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export all' }}
+              <button class="secondary tiny" @click="showExport = true" title="Download presets as one file: posters, collection art, thumb art and title cards">
+                {{ selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export presets' }}
               </button>
             </div>
           </div>
@@ -1142,8 +1061,8 @@ function autoPreview() {
         <div class="section">
           <button class="section-toggle" @click="showImportExport = !showImportExport">
             <div class="toggle-left">
-              <h3>Import / Export</h3>
-              <span class="help">Backup or transfer presets as JSON (overlays and their images included). To share one preset, use its share button; Open file also takes a shared .zip.</span>
+              <h3>Import presets</h3>
+              <span class="help">Open an exported .json or .zip, or paste preset JSON. To export, use <strong>Export presets</strong> at the top of the list.</span>
             </div>
             <svg class="acc-chevron" :class="{ open: showImportExport }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9" />
@@ -1152,7 +1071,7 @@ function autoPreview() {
           <div v-show="showImportExport" class="defaults-body">
             <textarea
               v-model="importText"
-              placeholder="Paste preset JSON to import, or click Export to populate this field…"
+              placeholder="Paste preset JSON here, or use Open file…"
               rows="8"
               class="import-box"
             ></textarea>
@@ -1162,12 +1081,8 @@ function autoPreview() {
                 {{ importing ? 'Importing…' : 'Import JSON' }}
               </button>
               <button class="secondary" @click="importText = ''" :disabled="!importText.trim()">Clear</button>
-              <button class="secondary" @click="downloadImportText" :disabled="!importText.trim()" title="Save the JSON in the box as a file">Download file</button>
               <button class="secondary" @click="presetFileInput?.click()" title="Load a preset .json into the box, or import a shared .zip">Open file…</button>
               <input ref="presetFileInput" type="file" accept=".json,application/json,.zip,application/zip" style="display: none" @change="onPresetFile" />
-              <button class="secondary" @click="handleCopyCompact" :disabled="copyingCompact" title="Strip defaults and copy minified JSON to clipboard for sharing">
-                {{ copyingCompact ? 'Copying…' : 'Copy compact' }}
-              </button>
               <button class="secondary" @click="handleImportDefaults" :disabled="importingDefaults" title="Pull in Simposter's built-in starter presets (same ones offered during onboarding)">
                 {{ importingDefaults ? 'Importing…' : 'Import Simposter defaults' }}
               </button>
@@ -1248,6 +1163,7 @@ function autoPreview() {
 
     <!-- Fallback rules modal -->
   </div>
+  <ExportPresetsModal v-if="showExport" :presets="presets" :initial="[...selectedPresets]" @close="showExport = false" />
   <PresetShareModal v-if="shareTarget" :keys="shareTarget.keys" :title="shareTarget.title" @close="shareTarget = null" />
   <PresetRefreshPrompt v-if="refreshPrompt" :state="refreshPrompt" @close="closeRefreshPrompt" />
   <ThumbArtDesigner v-if="designerPresetId" :key="designerKind + designerPresetId" :kind="designerKind" :preset-id="designerPresetId" @close="designerPresetId = null" @saved="onDesignerSaved" />

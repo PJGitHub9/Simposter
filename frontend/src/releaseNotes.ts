@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.115',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Changed', items: ['Template Manager: Export presets lets you tick posters, collection art, thumb art and title cards and download them as one file. Copy compact is gone.'] },
+    ],
+  },
+  {
     version: 'v1.9.113',
     date: '2026-12-15',
     sections: [
