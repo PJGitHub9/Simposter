@@ -491,12 +491,22 @@ async function fetchSettingsWithRetry(): Promise<Response> {
   }
 }
 
+// The server's own sentence ({"detail": "..."}) when it gave one, so a refused
+// save says why (for example the ALLOWED_ORIGINS hint) instead of "API error 403".
+async function errorText(res: Response): Promise<string> {
+  try {
+    const d = (await res.json())?.detail
+    if (typeof d === 'string' && d) return d
+  } catch { /* not JSON */ }
+  return `Couldn't save (error ${res.status})`
+}
+
 async function doLoadSettings() {
   loading.value = true
   error.value = null
   try {
     const res = await fetchSettingsWithRetry()
-    if (!res.ok) throw new Error(`API error ${res.status}`)
+    if (!res.ok) throw new Error(await errorText(res))
     const data = (await res.json()) as UISettings
     theme.value = data.theme || 'neon'
     uiAnimations.value = data.uiAnimations === true
@@ -708,7 +718,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
+    if (!res.ok) throw new Error(await errorText(res))
     posterApiEnabledSaved.value = !!payload.posterApi?.enabled
     clearKeysWithChangedAddress()
     recordSavedServerUrls()

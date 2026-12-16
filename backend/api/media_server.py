@@ -783,6 +783,9 @@ def api_media_server_status():
     # e.g. two Jellyfin instances) -- fetched once, not per-client.
     settings_row = db.get_ui_settings() or {}
     names = {s.get("id"): s.get("name") for s in (settings_row.get("mediaServers") or [])}
+    # Emby servers run on the Jellyfin client class, so the class name can't
+    # tell them apart; the saved server type can.
+    types = {s.get("id"): s.get("type") for s in (settings_row.get("mediaServers") or [])}
 
     results = []
     for client in get_enabled_clients():
@@ -794,7 +797,8 @@ def api_media_server_status():
             up = False
         results.append({
             "server_id": client.server_id,
-            "type": type(client).__name__.replace("Client", "").lower(),
+            "type": (types.get(client.server_id)
+                     or type(client).__name__.replace("Client", "")).lower(),
             "name": names.get(client.server_id),
             "status": "up" if up else "down",
         })

@@ -740,6 +740,13 @@ async function offerWebhookSecretUpdate(removed: boolean) {
 }
 
 const saveSettings = async () => {
+  // The number box's min only limits the arrows; a typed 0 or -5 still gets here.
+  const historyDays = Number(localCleanupScheduleHistoryDays.value)
+  if (!Number.isInteger(historyDays) || historyDays < 1) {
+    saved.value = 'Not saved: cleanup history must be at least 1 day.'
+    setTimeout(() => (saved.value = ''), 8000)
+    return
+  }
   const webhookSecretChanged = localWebhookSecret.value !== (settings.automation.value?.webhookSecret ?? '')
   settings.theme.value = localTheme.value
   settings.uiAnimations.value = localUiAnimations.value

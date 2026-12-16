@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from .. import database as db
-from ..config import logger, SECRET_MASK, unmask_list_secrets
+from ..config import logger, SECRET_MASK, unmask_list_secrets, redact_secrets
 
 router = APIRouter()
 
@@ -1743,8 +1743,13 @@ def test_apprise_notification(request: TestAppriseRequest):
     except ImportError:
         return {"success": False, "error": "Apprise library not installed. Run: pip install apprise"}
     except Exception as e:
-        logger.error(f"[APPRISE] Test error: {e}")
-        return {"success": False, "error": str(e)}
+        # The error text can repeat a URL, and Apprise URLs carry tokens.
+        msg = str(e)
+        for url in valid_urls:
+            msg = msg.replace(url, "[notification URL]")
+        msg = redact_secrets(msg)
+        logger.error("[APPRISE] Test error: %s", msg)
+        return {"success": False, "error": msg}
 
 
 @router.post("/notifications/test-discord")
@@ -1790,9 +1795,10 @@ def test_discord_webhook(request: TestWebhookRequest):
     except requests.exceptions.Timeout:
         return {"success": False, "error": "Connection timed out"}
     except requests.exceptions.RequestException as e:
-        return {"success": False, "error": str(e)}
+        # The error text repeats the webhook address, and its token is the secret.
+        return {"success": False, "error": redact_secrets(str(e).replace(request.webhook_url, "[webhook address]"))}
     except Exception as e:
-        logger.error(f"[DISCORD] Test webhook error: {e}")
+        logger.error("[DISCORD] Test webhook error: %s", redact_secrets(str(e).replace(request.webhook_url, "[webhook address]")))
         return {"success": False, "error": "An unexpected error occurred"}
 
 

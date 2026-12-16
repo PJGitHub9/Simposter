@@ -237,7 +237,9 @@ def finalize_elements(
         if font:
             family = element.get("font_family") or ""
             found = find_font(font)
+            broken_font = False
             if found and not _is_real_font(found[0], found[1]):
+                broken_font = True
                 entry["messages"].append(f"font {PurePosixPath(str(found[0])).name} isn't a font file Simposter can use; the default font is used")
                 if entry.get("status") == "ok":
                     entry["status"] = "warning"
@@ -252,7 +254,8 @@ def finalize_elements(
                         fonts_saved += 1
                     saved_font_names[fname] = PurePosixPath(fname).stem
                 element["font_family"] = PurePosixPath(fname).stem
-            elif family.lower() not in available_fonts:
+            elif not broken_font and family.lower() not in available_fonts:
+                # A broken font already has its own message above.
                 entry["messages"].append(f"font {PurePosixPath(str(font)).name} not found; upload it or the default font is used")
                 if entry.get("status") == "ok":
                     entry["status"] = "warning"

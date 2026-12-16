@@ -36,7 +36,7 @@ const piece = computed(() => props.season || 'this poster')
 const text = computed(() => {
   const i = props.info
   if (props.own) {
-    return 'Your own design. Sending it pauses MediUX for this title.'
+    return 'Your own design. Sending it pauses MediUX for this title until you set its poster plan to MediUX again.'
   }
   if (!i) return props.busy ? 'Looking up your ranked MediUX creators...' : ''
   if (i.status === 'mediux') {
@@ -46,17 +46,17 @@ const text = computed(() => {
     if (props.withOverlays) {
       t += ov.value
         ? `, with the overlays of the ${ov.value.preset_name} preset (${ov.value.source_text || ov.value.source}).`
-        : '. No overlays: none of this title\'s presets has any.'
+        : '. No overlays: none of this title\'s presets has any. Use the editor\'s preset, or pick a design preset with overlays in Settings → Libraries.'
     } else {
       t += '.'
     }
-    if (i.kept_by_hand) t += ' You sent this one by hand, so MediUX leaves it alone.'
+    if (i.kept_by_hand) t += ' You sent this one by hand, so MediUX leaves it alone until you set its poster plan to MediUX again.'
     if (i.pending) t += ' Click Apply MediUX now to send it.'
     return t
   }
   if (i.status === 'template') {
     if (!i.preset_name) {
-      return 'No MediUX poster yet, and no preset to fall back on.'
+      return 'No MediUX poster yet, and no design preset to fall back on. Pick one in Settings → Libraries.'
     }
     return `${i.pending ? 'Not applied yet. ' : ''}No MediUX poster yet. Using ${i.preset_name} until one appears.`
   }

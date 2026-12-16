@@ -55,7 +55,17 @@ def is_cross_site(method: str, headers, allowed: Iterable[str]) -> bool:
         return False
     if (headers.get("sec-fetch-site") or "").lower() == "cross-site":
         origin = (headers.get("origin") or "").rstrip("/").lower()
-        return origin not in allowed
+        if origin in allowed:
+            return False
+        # localhost and 127.0.0.1 are different "sites" to a browser, so the
+        # dev server opened as 127.0.0.1:5173 calling the API on localhost
+        # is marked cross-site. A page on this machine is trusted the same
+        # way the Origin check below trusts it.
+        try:
+            origin_host = urlsplit(origin).hostname if origin else None
+        except ValueError:
+            origin_host = None
+        return origin_host not in _LOCAL_HOSTS
     origin = headers.get("origin")
     if not origin:
         return False
@@ -94,7 +104,8 @@ class OriginGuardMiddleware:
                     scope.get("method"), scope.get("path"), headers.get("origin") or "(none)",
                 )
                 response = JSONResponse(
-                    {"detail": "Blocked a request from another website. Open Simposter directly to make this change."},
+                    {"detail": ("Simposter refused this change because it came from another address. "
+                               "Open Simposter at its own address, or add this address to ALLOWED_ORIGINS.")},
                     status_code=403,
                 )
                 await response(scope, receive, send)

@@ -2791,7 +2791,11 @@ async function doOverlayOnlySend() {
         if (r.status !== 'ok' && r.reason) errors.push(`${season.title}: ${r.reason}`)
       }
     }
-    if (!sent) throw new Error(errors[0] || 'Failed to send')
+    if (!sent) {
+      // Name every season that failed, not just the first one.
+      const more = errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''
+      throw new Error(errors.length ? `Nothing was sent. ${errors[0]}${more}` : 'Failed to send')
+    }
     success(sent === total ? 'Overlays applied and sent!' : `Sent ${sent}/${total}`)
     followRefresh.value += 1
     if (errors.length) notifyInfo(errors.slice(0, 3).join(' · '))

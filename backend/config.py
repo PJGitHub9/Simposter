@@ -383,6 +383,9 @@ _SECRET_PARAM_RE = re.compile(
 _KEY_PARAM_RE = re.compile(r"(?i)([?&]key=)[^&\s'\"<>,;)]+")
 _SECRET_HEADER_RE = re.compile(r'(?i)(token=")[^"]*(")')
 _SECRET_BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}")
+# A Discord webhook URL is itself the secret: the part after the webhook id is a
+# token. Requests' error text repeats the path ("url: /api/webhooks/<id>/<token>").
+_WEBHOOK_TOKEN_RE = re.compile(r"(?i)(/api/webhooks/[0-9]+/|discord://[0-9]+/)[A-Za-z0-9._-]+")
 
 _known_secrets_cache: dict = {"at": 0.0, "values": ()}
 
@@ -484,6 +487,7 @@ def redact_secrets(text) -> str:
     s = _KEY_PARAM_RE.sub(r"\1***", s)
     s = _SECRET_HEADER_RE.sub(r"\1***\2", s)
     s = _SECRET_BEARER_RE.sub(r"\1***", s)
+    s = _WEBHOOK_TOKEN_RE.sub(r"\1***", s)
     for secret in _known_secrets():
         if secret in s:
             s = s.replace(secret, secret[:4] + "***")

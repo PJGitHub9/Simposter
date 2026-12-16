@@ -1,4 +1,5 @@
 import os
+import uuid
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -35,7 +36,8 @@ async def api_upload_background(file: UploadFile = File(...), kind: str = Form("
             img.verify()
     except Exception:
         raise HTTPException(400, "Upload a JPG, PNG or WebP image")
-    fname = f"{prefix}_{int(time.time()*1000)}{ext}"
+    # Two uploads in the same millisecond used to get the same name.
+    fname = f"{prefix}_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}{ext}"
     path = os.path.join(settings.UPLOAD_DIR, fname)
 
     with open(path, "wb") as f:

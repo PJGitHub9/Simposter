@@ -176,7 +176,11 @@ def api_plex_send(req: PlexSendRequest):
         r.raise_for_status()
     except Exception as e:
         logger.error("[PLEX] Upload failed rating_key=%s [%s] err=%s", req.rating_key, movie_details.get("title") or "?", e)
-        raise
+        # A plain re-raise reached the page as "Internal Server Error".
+        code = getattr(getattr(e, "response", None), "status_code", None)
+        if code:
+            raise HTTPException(502, f"Plex refused the poster (HTTP {code}). The log has the details.")
+        raise HTTPException(502, "Couldn't reach Plex to send the poster. The log has the details.")
 
     try:
         library_label = resolve_library_label(req.library_id or movie_details.get("library_id"))

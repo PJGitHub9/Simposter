@@ -77,12 +77,76 @@ def _get_backup_dir(library_id: str, asset_type: str = "poster") -> Path:
     return backup_dir
 
 
+def _non_plex_server_label(library_id: str) -> Optional[str]:
+    """For a Jellyfin, Emby or Silo library, the name of its server, so its
+    backups get their own folder. None for a Plex library.
+
+    A Plex library and a Jellyfin library in the same Library Group used to get
+    the same folder (both named after the group), so one server's backup
+    replaced the other's files and the restore list sent them to the wrong item.
+    """
+    try:
+        ui = db.get_ui_settings() or {}
+    except Exception:
+        return None
+    plex = ui.get("plex") or {}
+    plex_ids = {str(m.get("id", "")) for m in
+                (plex.get("libraryMappings") or []) + (plex.get("tvShowLibraryMappings") or [])}
+    if str(library_id) in plex_ids:
+        return None
+    servers = {s.get("id"): s for s in (ui.get("mediaServers") or [])}
+    for g in ui.get("libraryGroups") or []:
+        for mem in g.get("members") or []:
+            if str(mem.get("libraryId", "")) != str(library_id):
+                continue
+            server = servers.get(mem.get("serverId")) or {}
+            stype = (server.get("type") or "").lower()
+            if stype == "plex":
+                return None
+            return (server.get("name") or "").strip() or stype.capitalize() or None
+    return None
+
+
+def _shared_label_folder_is_free(backup_root: Path, label: str, library_id: str) -> bool:
+    """True when the plain group-named folder can be handed to this library:
+    no Plex library and no other non-Plex library uses the same label."""
+    try:
+        ui = db.get_ui_settings() or {}
+    except Exception:
+        return False
+    plex = ui.get("plex") or {}
+    for m in (plex.get("libraryMappings") or []) + (plex.get("tvShowLibraryMappings") or []):
+        if _sanitize_filename(resolve_library_label(str(m.get("id", "")))) == label:
+            return False
+    for g in ui.get("libraryGroups") or []:
+        for mem in g.get("members") or []:
+            other = str(mem.get("libraryId", ""))
+            if other and other != str(library_id) \
+                    and _sanitize_filename(resolve_library_label(other)) == label:
+                return False
+    return True
+
+
 def _get_backup_dir_unchecked(library_id: str, asset_type: str = "poster") -> Path:
     backup_root = _get_backup_root()
 
     # Try new location (library name)
     library_name = resolve_library_label(library_id)
-    new_top = backup_root / _sanitize_filename(library_name)
+    plain_top = backup_root / _sanitize_filename(library_name)
+    new_top = plain_top
+    server_label = _non_plex_server_label(library_id)
+    if server_label:
+        new_top = backup_root / _sanitize_filename(f"{library_name} ({server_label})")
+        # A Jellyfin/Emby-only install already has its backups in the plain
+        # group-named folder: move them over once, but only when no other
+        # library shares that folder (then nobody else's files go with them).
+        if new_top != plain_top and plain_top.is_dir() and not new_top.exists() \
+                and _shared_label_folder_is_free(backup_root, plain_top.name, library_id):
+            try:
+                plain_top.rename(new_top)
+                logger.info("[BACKUP] Renamed backup folder %s -> %s", plain_top.name, new_top.name)
+            except OSError as e:
+                logger.warning("[BACKUP] Could not rename backup folder %s: %s", plain_top, e)
     # One-time migration: a library whose backup was created before it had a
     # readable label (e.g. a Jellyfin library saved under its raw GUID) gets
     # its whole folder renamed to the readable name, so old and new backups

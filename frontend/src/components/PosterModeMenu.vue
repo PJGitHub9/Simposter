@@ -46,7 +46,7 @@ async function apply() {
       <optgroup label="Simposter makes it">
         <option value="full" :title="MODE_HELP.full">{{ MODE_LABELS.full }}</option>
       </optgroup>
-      <optgroup label="From MediUX (best creator)">
+      <optgroup label="MediUX">
         <option value="mediux" :title="MODE_HELP.mediux">{{ MODE_LABELS.mediux }}</option>
         <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">{{ MODE_LABELS.mediux_overlay }}</option>
       </optgroup>

@@ -19,10 +19,10 @@ export const MODE_LABELS: Record<PosterMode, string> = {
 
 /** What each mode does, for tooltips on the mode pickers. */
 export const MODE_HELP: Record<PosterMode, string> = {
-  full: 'Simposter makes the poster with your preset.',
-  overlay_only: "Keeps the server's poster and adds your preset's overlays.",
-  leave_alone: "Keeps the server's poster. Simposter never changes it.",
-  mediux: 'Uses the poster from your highest-ranked MediUX creator. If none has one, Simposter makes it.',
+  full: "Simposter makes the poster with the library's design preset.",
+  overlay_only: "Keeps the server's poster and adds overlays: from the preset last used on the title, or else the library's overlay preset.",
+  leave_alone: "Keeps the server's poster. Automatic sends skip it; a poster you send from the editor still replaces it.",
+  mediux: "Uses the poster from your highest-ranked MediUX creator. If none has one, Simposter makes it with the library's design preset, so the library needs one.",
   mediux_overlay: 'Like MediUX (auto pick), with your preset\'s overlays on top.',
 }
 

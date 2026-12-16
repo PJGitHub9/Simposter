@@ -70,7 +70,7 @@ const EXAMPLES: Example[] = [
     guide: ['Automatic posters: tick the library and pick your preset (this is the fallback)',
       'Use MediUX: Yes, and list your creators, best first',
       'Priority: MediUX first'],
-    settings: 'Settings → Libraries: Poster plan set to MediUX, Design preset set to your preset. Creators in Settings → Sources → MediUX.',
+    settings: 'Settings → Libraries: Poster plan set to MediUX (auto pick), Design preset set to your preset. Creators in Settings → Sources → MediUX.',
     note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
   { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
     want: 'Every title gets your design. When it can\'t be made (no textless poster or logo), the poster with text comes from your MediUX creators first.',
@@ -86,7 +86,7 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators',
       'Priority: MediUX first',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
-    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX, Also auto-send when a library scan finds a new title unticked.',
+    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX (auto pick), Also auto-send when a library scan finds a new title unticked.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
 ]
 

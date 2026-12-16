@@ -543,7 +543,7 @@ def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], i
             payload, content_type = encode_poster_for_plex(img, for_plex=server_id == "plex-1")
     except Exception as e:
         logger.error("[OVERLAY_ONLY] Rendering %s failed: %s", log_title, e)
-        return {"status": "error", "reason": f"render failed: {e}"}
+        return {"status": "error", "reason": "drawing the overlays failed (the log has the details)"}
 
     if not upload:
         return {"status": "ok", "uploaded": False, "item_id": str(rating_key), "rating_key": str(rating_key),
@@ -564,9 +564,12 @@ def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], i
                 lambda iid: _upload_poster_and_verify(client, server_id, iid, payload, content_type),
             )
     except Exception as e:
-        detail = getattr(e, "detail", None) or str(e)
-        logger.error("[OVERLAY_ONLY] Upload of %s to %s failed: %s", log_title, server_id, detail)
-        return {"status": "error", "reason": f"upload failed: {detail}"}
+        detail = getattr(e, "detail", None)
+        logger.error("[OVERLAY_ONLY] Upload of %s to %s failed: %s", log_title, server_id, detail or e)
+        # Our own HTTPException sentences are plain; a raw exception can carry the
+        # server's address, so the page only gets a plain line for those.
+        return {"status": "error", "reason": f"upload failed: {detail}" if isinstance(detail, str) and detail
+                else "upload to the server failed (the log has the details)"}
     item_id = str(item_id)
     if item_id != str(rating_key):
         rekey_clean_base(server_id, rating_key, item_id, season_index)
@@ -655,7 +658,7 @@ def apply_for_title(server_id: str, rating_key: str, library_id: Optional[str], 
             except Exception as e:
                 logger.warning("[OVERLAY_ONLY] Couldn't list the seasons of %s on %s: %s",
                                _title_for_log(rk, None), sid, e)
-                out.append({"status": "error", "reason": f"season list failed: {e}", "server_id": sid})
+                out.append({"status": "error", "reason": "couldn't list the seasons (the log has the details)", "server_id": sid})
                 return out
             for s in seasons:
                 if affected_seasons and s["index"] not in affected_seasons:
@@ -679,7 +682,7 @@ def apply_for_title(server_id: str, rating_key: str, library_id: Optional[str], 
                     results.extend(f.result())
                 except Exception as e:
                     logger.error("[OVERLAY_ONLY] A server copy failed: %s", e)
-                    results.append({"status": "error", "reason": str(e)})
+                    results.append({"status": "error", "reason": "a server copy failed (the log has the details)"})
     _notify_title(results, source, template_id, preset_id, library_id, title_hint, year_hint)
     statuses = [r.get("status") for r in results]
     status = "ok" if "ok" in statuses else ("error" if "error" in statuses else "skipped")
