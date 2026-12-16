@@ -38,7 +38,7 @@ A **library group** says "these libraries hold the same content". For example, P
 
 A group can contain any mix of servers, including just a single Jellyfin library. Each group appears as its own entry in the sidebar.
 
-Each group also holds its **automatic poster generation** settings (on/off, plus the template and preset to use).
+Each group also holds its **automatic poster generation** settings (on/off, plus the preset to use).
 
 ### Merged browsing
 

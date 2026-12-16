@@ -41,7 +41,7 @@ const HIGHLIGHTS = [
 // ── Starter presets ────────────────────────────────────────────────────────
 type Starter = { id: string; name: string; preview_url?: string | null; [k: string]: unknown }
 type StarterGroup = { templateId: string; label: string; items: Starter[] }
-const KIND_LABEL: Record<string, string> = { uniformlogo: 'Posters', titlecard: 'Title cards', thumbart: 'Thumb art', kometa: 'Collection art' }
+const KIND_LABEL: Record<string, string> = { uniformlogo: 'Posters', titlecard: 'Title cards', thumbart: 'Thumb art', kometa: 'Collections (Kometa)' }
 const ORDER = ['uniformlogo', 'titlecard', 'thumbart', 'kometa']
 let bundle: Record<string, any> = {}
 const starterGroups = ref<StarterGroup[]>([])
@@ -76,7 +76,7 @@ const loadStarters = async () => {
     // choices, nothing uses them until picked.
     picked.value = new Set(groups.flatMap(g => g.items.map(p => key(g.templateId, p.id)).filter(k => !have.has(k))))
   } catch {
-    presetsError.value = "Couldn't load the starter presets. Template Manager has the same import later."
+    presetsError.value = "Couldn't load the starter presets. Presets has the same import later."
   } finally {
     presetsLoading.value = false
   }

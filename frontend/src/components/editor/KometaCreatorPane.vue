@@ -771,7 +771,7 @@ onMounted(async () => {
     <div class="controls-sidebar">
       <div class="pane-header">
         <div>
-          <p class="kicker">Kometa Creator</p>
+          <p class="kicker">Collection · Kometa</p>
           <h2>{{ movie.title }}</h2>
         </div>
         <button class="close-btn" title="Close" @click="emit('close')">✕</button>

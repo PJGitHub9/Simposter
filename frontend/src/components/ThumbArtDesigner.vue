@@ -513,8 +513,8 @@ defineExpose({ dirty })
       </header>
 
       <div v-if="!presets.length && !posterPresets.length" class="tad-empty">
-        <template v-if="isCard">No title card presets yet. Create one in Template Manager first.</template>
-        <template v-else>No thumb art presets yet. Create one in Template Manager or the Thumb Art editor first.</template>
+        <template v-if="isCard">No title card presets yet. Create one in Presets first.</template>
+        <template v-else>No thumb art presets yet. Create one in Presets or the Thumb Art editor first.</template>
       </div>
 
       <div v-else class="tad-body">

@@ -1,6 +1,7 @@
 // Title window (Simposter v2 Phase 2): the data it needs besides the images.
 import { getApiBase } from '@/services/apiBase'
 import type { FollowPiece, FollowRow, FollowTitle } from '@/services/mediuxFollow'
+import { templateLabel } from '@/services/templateNames'
 
 export interface TitleCopy {
   server_id: string
@@ -39,11 +40,9 @@ export interface OverlayPreset {
   preset_name: string
 }
 
-const TEMPLATE_NAMES: Record<string, string> = { uniformlogo: 'Poster', kometa: 'Collection art', thumbart: 'Thumb art', titlecard: 'Title card' }
-
-/** "the Plex-Requests preset (Collection art template)" */
+/** "the simposter-main preset (Poster template)" */
 export function overlayPresetText(p: OverlayPreset): string {
-  return `the ${p.preset_name} preset (${TEMPLATE_NAMES[p.template_id] || p.template_id} template)`
+  return `the ${p.preset_name} preset (${templateLabel(p.template_id)} template)`
 }
 
 /** A poster preset an import "with overlays" can draw (Kometa Creator presets left out). */
@@ -74,7 +73,7 @@ export function defaultPosterPreset(list: PosterPreset[], auto: OverlayPreset | 
 }
 
 export const NO_POSTER_PRESET =
-  'No poster preset has overlays yet. Add overlays to a preset in Template Manager.'
+  'No poster preset has overlays yet. Add overlays to a poster preset in Presets.'
 
 export const NO_OVERLAY_PRESET =
   "This library has no design preset, so there are no overlays to add. Pick one in Settings → Libraries."

@@ -36,16 +36,16 @@ def list_templates():
         "groups": [
             {
                 "id": "basic",
-                "label": "Basic",
+                "label": "Posters",
                 "templates": [
-                    {"id": "uniformlogo", "name": "Uniform Logo"},
+                    {"id": "uniformlogo", "name": "Poster"},
                 ],
             },
             {
                 "id": "collections",
                 "label": "Collections",
                 "templates": [
-                    {"id": "kometa", "name": "Kometa Style"},
+                    {"id": "kometa", "name": "Collection (Kometa)"},
                 ],
             },
         ]

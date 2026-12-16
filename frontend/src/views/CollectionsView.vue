@@ -384,20 +384,20 @@ watch(defaultLibraryId, (val, oldVal) => {
     <Teleport to="body">
       <div v-if="pendingCollection" class="modal-backdrop" @click.self="cancelCreatorChoice">
         <div class="modal glass">
-          <p class="label">Choose your creator</p>
+          <p class="label">Collection type</p>
           <h3>{{ pendingCollection.title }}</h3>
           <div class="creator-list">
             <button class="creator-item" @click="chooseCreator('simposter')">
               <div>
-                <p class="name">Simposter Creator</p>
-                <p class="desc">The standard manual editor — upload your own poster and logo art.</p>
+                <p class="name">Simposter</p>
+                <p class="desc">The poster editor with your poster presets — upload your own poster and logo art.</p>
               </div>
               <span class="pill">Use</span>
             </button>
             <button class="creator-item" @click="chooseCreator('kometa')">
               <div>
-                <p class="name">Kometa Creator</p>
-                <p class="desc">Flat-color background, gradient fade, and a centered logo — Kometa-style collection posters.</p>
+                <p class="name">Kometa</p>
+                <p class="desc">Flat-color background, gradient fade, and a centered logo, with your collection (Kometa) presets.</p>
               </div>
               <span class="pill">Use</span>
             </button>

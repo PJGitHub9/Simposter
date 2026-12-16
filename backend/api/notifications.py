@@ -969,14 +969,14 @@ def send_mediux_first_notification(sent: List[str], templated: List[str], errors
     if sent:
         fields.append(("\U0001F3A8 From MediUX", sent))
     if templated:
-        fields.append(("\U0001F9E9 Made with your template (no ranked creator has it yet)", templated))
+        fields.append(("\U0001F9E9 Made with your preset (no ranked creator has it yet)", templated))
     if errors:
         fields.append(("\u26A0\uFE0F Problems", f"{len(errors)} (see the log)"))
     parts = []
     if sent:
         parts.append(f"{len(sent)} from MediUX")
     if templated:
-        parts.append(f"{len(templated)} with your template")
+        parts.append(f"{len(templated)} with your preset")
     _send_summary("mediux_follow", "\U0001F3C6 MediUX First", ", ".join(parts), fields, bool(errors))
 
 

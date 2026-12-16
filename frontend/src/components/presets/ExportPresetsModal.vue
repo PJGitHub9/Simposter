@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const KINDS: Array<{ id: string; label: string }> = [
   { id: 'uniformlogo', label: 'Posters' },
-  { id: 'kometa', label: 'Collection art' },
+  { id: 'kometa', label: 'Collection (Kometa)' },
   { id: 'thumbart', label: 'Thumb art' },
   { id: 'titlecard', label: 'Title cards' },
 ]
@@ -96,7 +96,7 @@ async function download() {
           <button class="epm-x" aria-label="Close" @click="emit('close')">✕</button>
         </div>
         <div class="epm-body">
-          <p class="hint">Tick what to export. You get one file; open it in Template Manager with <strong>Open file</strong> to import it.</p>
+          <p class="hint">Tick what to export. You get one file; open it in Presets with <strong>Open file</strong> to import it.</p>
           <div class="epm-quick">
             <button type="button" class="btn small" @click="picked = new Set(allKeys)">Everything</button>
             <button type="button" class="btn small" @click="picked = new Set()">None</button>

@@ -98,9 +98,8 @@ const orderedTemplates = computed(() =>
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b)
   })
 )
-const templateHeading = (id: string) =>
-  id === 'uniformlogo' ? 'Poster presets' : id === 'thumbart' ? 'Thumb art presets' : id === 'titlecard' ? 'Title card presets'
-    : id === 'kometa' ? 'Collection art presets (Kometa)' : id
+// Each group is one template (an image type) and its presets (v1.9.123).
+const templateHeading = (id: string) => templateLabel(id)
 
 // ---- Thumb art designer (v1.9.78): live-preview editor for a thumb art preset ----
 const designerPresetId = ref<string | null>(null)
@@ -818,8 +817,8 @@ function autoPreview() {
   <div class="template-manager">
     <div class="header">
       <div>
-        <h2 class="page-title">Template Manager</h2>
-        <p class="subtitle">Manage presets, view settings at a glance, and configure fallback behaviour.</p>
+        <h2 class="page-title">Presets</h2>
+        <p class="subtitle">A template is a kind of image: poster, thumb art, title card or collection. A preset is a look you save for one of them.</p>
       </div>
       <span class="pill">{{ presetCount }} preset{{ presetCount === 1 ? '' : 's' }}</span>
     </div>
@@ -832,7 +831,7 @@ function autoPreview() {
           <div class="section-header">
             <h3>Presets</h3>
             <div class="actions">
-              <button class="secondary tiny" @click="showExport = true" title="Download presets as one file: posters, collection art, thumb art and title cards">
+              <button class="secondary tiny" @click="showExport = true" title="Download presets as one file: poster, thumb art, title card and collection presets">
                 {{ selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export presets' }}
               </button>
             </div>
@@ -978,7 +977,7 @@ function autoPreview() {
           <button class="section-toggle" @click="showDefaultsOpen = !showDefaultsOpen">
             <div class="toggle-left">
               <h3>Image and logo defaults</h3>
-              <span class="help">How Simposter picks the poster image and logo a template is built from</span>
+              <span class="help">How Simposter picks the poster image and logo a preset is drawn on</span>
             </div>
             <svg class="acc-chevron" :class="{ open: showDefaultsOpen }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9" />

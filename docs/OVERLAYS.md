@@ -60,10 +60,10 @@ Works with Plex, Jellyfin and Emby. Labels and editions come from Plex only; see
 ![Overlays page](images/overlays.png)
 
 - An **overlay** is a named set of **layers**. You build overlays in **📐 Overlays** (sidebar).
-- An overlay does nothing until it's turned on in a **preset** (Template Manager) or in the poster editor (**Extras → Overlays**). A preset can use several overlays.
+- An overlay does nothing until it's turned on in a **preset** (Presets page) or in the poster editor (**Extras → Overlays**). A preset can use several overlays.
 - Each overlay sits **above** the logo and text by default; tick **Place below logo & text** next to it in the editor's Extras → Overlays to draw it underneath.
 - Overlays apply wherever that preset renders: the manual editor, Batch Edit, webhooks, auto-generate and the retry queue.
-- The Uniform Logo template supports overlays. The Kometa collection template doesn't.
+- Poster presets support overlays. Collection (Kometa) presets don't.
 
 Simposter renders the poster from the original artwork with the overlay baked in. It doesn't stack badges on top of whatever poster is currently on your server, so a poster never collects two copies of the same badge.
 
@@ -448,12 +448,12 @@ To give an overlay to another Simposter user, use the **share** button on it in 
 
 Linked images (image links, simposter-assets badges) stay links. The other install uses **Import overlay** (next to Import Kometa) and picks the file or pastes the YAML. Nothing of theirs is overwritten: an overlay they already have with the same layers is reused, and a different overlay with the same id is saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (presets using it pick up the new version). Fonts with a name they already have are kept. The imported overlay still has to be ticked in a preset (poster editor → Extras → Overlays) to be drawn.
 
-To give someone a preset with its overlays, use the **share** button on the preset in Template Manager (or **Share selected** for several). Tick **Include overlays** and download:
+To give someone a preset with its overlays, use the **share** button on the preset in Presets (or **Share selected** for several). Tick **Include overlays** and download:
 
 - a **.zip** when the overlays use images or fonts Simposter can't download by itself: `presets.json`, the images, and the fonts from your `config/fonts`;
 - a **.json** when nothing else is needed.
 
-The other install imports it with Template Manager → Import / Export → **Open file**. Overlays already there with identical layers are reused; a different overlay with the same id is imported under a new id, so nothing of theirs is overwritten. Fonts with a name they already have are kept as they are. Without "Include overlays", the shared preset has its overlays turned off.
+The other install imports it with Presets → Import / Export → **Open file**. Overlays already there with identical layers are reused; a different overlay with the same id is imported under a new id, so nothing of theirs is overwritten. Fonts with a name they already have are kept as they are. Without "Include overlays", the shared preset has its overlays turned off.
 
 ---
 
@@ -480,7 +480,7 @@ If a layer you expect isn't drawn, this is the first place to look.
 
 - **Labels and editions** come from Plex only. On Jellyfin/Emby, use file-name rules (edition tags are usually in the file name).
 - **HDR and Dolby Vision** are read from the file name, as in Kometa's default overlays.
-- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh only tracks posters. The Kometa collection template doesn't support overlays.
+- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh only tracks posters. Collection (Kometa) presets don't support overlays.
 - **Kometa builders** other than TMDb/TVDB ID lists and MDBList lists (Trakt, Plex searches, IMDb lists…) aren't supported; those layers import hidden.
 - **Overlay Refresh** only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.
 - **Preview**: the Overlay Manager preview draws a variable font at its default weight; the real render uses the weight you picked.

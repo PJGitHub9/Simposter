@@ -26,7 +26,7 @@ load()
 
 <template>
   <div class="panel glass">
-    <div class="panel__title">Presets & Templates</div>
+    <div class="panel__title">Template & preset</div>
     <div v-if="error" class="callout error">{{ error }}</div>
     <div v-else>
       <label class="field">

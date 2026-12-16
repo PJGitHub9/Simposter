@@ -1,6 +1,6 @@
 # <img src=".github/icon-512.png" alt="Simposter logo" width="50" height="50"> Simposter
 
-> **Template-based poster generation for Plex, Jellyfin, Emby and Silo** — Create clean, consistent custom posters with TMDb/TVDB/Fanart.tv artwork, overlay badges, and full batch automation.
+> **Preset-based poster generation for Plex, Jellyfin, Emby and Silo** — Create clean, consistent custom posters with TMDb/TVDB/Fanart.tv artwork, overlay badges, and full batch automation.
 
 ![Simposter](docs/images/movies.png)
 

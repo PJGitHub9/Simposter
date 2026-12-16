@@ -71,7 +71,7 @@ const localTrustedProxies = computed({
         <span>Use the overlay cache</span>
       </label>
       <span class="help-text checkbox-help">
-        Pre-renders template effects: 3 to 5 times faster batches. Recommended.
+        Pre-renders each preset's effects (matte, fade, vignette): 3 to 5 times faster batches. Recommended.
       </span>
 
       <label>

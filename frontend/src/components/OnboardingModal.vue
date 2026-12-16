@@ -1577,7 +1577,7 @@ onMounted(() => {
               </select>
             </div>
             <div class="ob-key-row">
-              <label class="ob-label">URL templates</label>
+              <label class="ob-label">URL formats</label>
               <div v-for="t in paTemplates" :key="t.label" class="ob-hint-text">
                 {{ t.label }}: <code style="word-break: break-all;">{{ t.value }}</code>
                 <button class="ob-btn-test" style="margin-left: 6px;" @click="paCopy(t.value)">Copy</button>
@@ -1800,7 +1800,7 @@ onMounted(() => {
                 <span v-if="importingPreset">Importing...</span>
                 <span v-else-if="presetImported">Imported — simposter-main, budget-daps, textless-border, stock-poster (posters) + Plex-Requests, LEAVING-SOON (collection art)</span>
                 <span v-else-if="presetError" class="ob-preset-card-err">{{ presetError }}</span>
-                <span v-else>4 poster looks + 2 collection art presets</span>
+                <span v-else>4 poster presets + 2 collection (Kometa) presets</span>
               </div>
             </div>
             <div class="ob-preset-card-action">

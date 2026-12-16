@@ -652,7 +652,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
 
     if need_template and still_on():
         if not preset or not preset.get("preset_id"):
-            out["errors"].append("no auto-generate preset for this library, so there's no template to fall back to")
+            out["errors"].append("no auto-generate preset for this library, so there's no preset to fall back to")
         else:
             _render_template(copies[0], media_type, preset, need_template)
             for idx in need_template:

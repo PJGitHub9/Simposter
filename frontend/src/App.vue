@@ -102,7 +102,7 @@ const tabs = computed<MenuItem[]>(() => {
   if (serverless.value) {
     return [
       { key: 'poster-api', label: '\u{1F50C} Poster API' },
-      { key: 'template-manager', label: '\u{1F3A8} Template Manager' },
+      { key: 'template-manager', label: '\u{1F3A8} Presets' },
       { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
       { key: 'logs', label: '\u{1F4DD} Logs' },
       { key: 'settings', label: '\u{2699}\uFE0F Settings' },
@@ -166,7 +166,7 @@ const tabs = computed<MenuItem[]>(() => {
     ...nonPlexGroupTabs('movie'),
     ...tvShowTabs,
     ...nonPlexGroupTabs('tv'),
-    { key: 'template-manager', label: '\u{1F3A8} Template Manager' },
+    { key: 'template-manager', label: '\u{1F3A8} Presets' },
     { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
     // Only once enabled (Settings -> Media Servers -> Poster API).
     ...(settings.posterApiEnabledSaved.value ? [{ key: 'poster-api', label: '\u{1F50C} Poster API' }] : []),

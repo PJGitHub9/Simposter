@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.9.123 (2026-12-16)
+
+`simposter-v2` branch (cloud agent).
+
+### Changed
+One naming rule across the UI: a **template** is a kind of image (Poster, Thumb art, Title card, Collection) and a **preset** is a saved look for one template. Wording only: stored data, settings keys, API paths, webhook URLs and export files are unchanged.
+- **Template Manager is now "Presets"** (sidebar, page title, Quick start guide, every "Edit it in ..." message, docs). The page's groups are headed by the template name (`templateLabel`) with a preset count. `/presets` is a new alias of `/templates`, so old links work.
+- **Collections have a type.** `kometa` shows as **Collection (Kometa)** (was "Collection art") in Presets, export, History, the v2 tour and onboarding. The collection picker is "Collection type: Simposter / Kometa" (was "Choose your creator: Simposter Creator / Kometa Creator"); Simposter-type collections use poster presets. Kometa editor kicker: "Collection · Kometa".
+- `/api/templates/list` names: Poster (was Uniform Logo), Collection (Kometa) (was Kometa Style); group label Posters (was Basic). Ids unchanged.
+- History's fallback line shows the fallback preset's name (or the template name) instead of raw ids like `uniformlogo/stock-poster`; filter option "All templates".
+- Wording where "template" meant a preset: thumb art tooltip in Batch Edit, preview hint ("uses the poster defaults"), batch error ("select movies and a preset"), Retry Queue button tooltips, Poster plan "Simposter design" tooltip, Image and logo defaults help, Notifications MediUX descriptions, Performance overlay cache help, MediUX First Discord/Apprise summary ("Made with your preset", "N with your preset") and its "no preset to fall back to" error.
+- Other meanings renamed so "template" isn't overloaded: Poster API and onboarding "URL templates" → **URL formats**; text overlay hint "template variables" → **placeholders**; Kometa import "Template file" → **Kometa template file** (Kometa's own term).
+- README tagline "Preset-based poster generation"; User Guide section renamed **Presets** with the rule; Collections & Posters guide lists the templates (Poster, Thumb art, Title card, Collection) and notes backdrops have no presets.
+
 ## v1.9.122 (2026-12-16)
 
 `simposter-v2` branch (cloud agent).

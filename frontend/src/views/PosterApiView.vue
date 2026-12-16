@@ -505,7 +505,7 @@ onMounted(async () => {
       </div>
 
       <div class="field">
-        <label>URL templates</label>
+        <label>URL formats</label>
         <div v-if="!templates.length" class="hint">Unavailable.</div>
         <div v-for="t in templates" :key="t.label" class="row tpl">
           <span class="tpl-label">{{ t.label }}</span>

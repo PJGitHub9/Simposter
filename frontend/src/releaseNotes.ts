@@ -10,6 +10,23 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.123',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'One rule for two words: a template is a kind of image (poster, thumb art, title card or collection) and a preset is a look you save for one of them. Labels across Simposter now follow it.',
+          'Template Manager is now called Presets, and lists your presets grouped by template. Old links to it still work.',
+          'Collections have a type: Kometa (with its own presets, shown as "Collection (Kometa)", was "Collection art") or Simposter (uses your poster presets). The collection picker says "Collection type" with Simposter and Kometa.',
+          'History shows the fallback preset by name, not the template id (for example "Poster: stock-poster" instead of "uniformlogo/stock-poster").',
+          'The Poster API page calls its copyable links "URL formats" (was "URL templates"), and MediUX First messages say "made with your preset".',
+          'Nothing you saved changes: presets, settings, exports, webhook URLs and History keep working as before.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.122',
     date: '2026-12-16',
     sections: [

@@ -21,9 +21,9 @@ const SERVERLESS_FEATURES = [
   },
   {
     icon: '🎨',
-    name: 'Template Manager',
+    name: 'Presets',
     desc: 'Create and customize presets: logo position, poster effects, text overlays, and fallback behaviour.',
-    nav: 'Template Manager',
+    nav: 'Presets',
   },
   {
     icon: '📐',
@@ -60,9 +60,9 @@ const SERVER_FEATURES = [
   },
   {
     icon: '🎨',
-    name: 'Template Manager',
+    name: 'Presets',
     desc: 'Create and customize presets: logo position, poster effects, text overlays, and fallback behaviour.',
-    nav: 'Template Manager',
+    nav: 'Presets',
   },
   {
     icon: '📐',

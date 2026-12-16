@@ -766,7 +766,7 @@ const toggleLabelToRemove = (label: string) => {
 
 const processBatch = async () => {
   if (selectedMovies.value.size === 0 || !selectedTemplate.value) {
-    showError('Please select movies and a template')
+    showError('Please select movies and a preset')
     return
   }
 
@@ -1174,7 +1174,7 @@ onMounted(async () => {
             Send backdrops
           </label>
           <label class="checkbox-label" :class="{ 'disabled-label': selectedTargets.size === 0 }"
-            title="This template on a 16:9 canvas over the backdrop with the logo. Jellyfin and Emby only">
+            title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
             <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
             Send thumb art
           </label>
@@ -1440,7 +1440,7 @@ onMounted(async () => {
         <!-- Hints -->
         <div v-if="!selectedTemplate || !selectedPreset" class="preview-hints">
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
-          <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the template's defaults and a textless poster where there is one</p>
+          <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the poster defaults and a textless poster where there is one</p>
         </div>
 
         <!-- Navigation Controls -->

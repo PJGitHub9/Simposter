@@ -6,13 +6,17 @@ How templates, presets, logos, and badges fit together, how batch processing wor
 
 ## Templates & Presets
 
-**Templates** define the rendering logic. There are two:
-- **Uniform Logo** — the main template for movies and TV shows: places the clearlogo inside a configurable bounding box zone, with matte, fade, top-matte/top-fade, vignette, grain, and wash effects, plus optional overlay badges.
-- **Kometa** — for Collections specifically (see below): flat/gradient background, centered logo, optional text and border. Deliberately simpler — collections have no resolution/codec/edition metadata to badge.
+A **template** is a kind of image Simposter draws, and a **preset** is a saved look for one template. The templates:
+- **Poster** — movies and TV shows (and their season posters): places the clearlogo inside a configurable bounding box zone, with matte, fade, top-matte/top-fade, vignette, grain, and wash effects, plus optional overlay badges. (Internally `uniformlogo`.)
+- **Thumb art** — the 16:9 image Jellyfin and Emby show in thumbnail views.
+- **Title card** — an episode's 16:9 image: its still, the show's logo and the episode's name.
+- **Collection** — Plex collections (see below), in two types: **Kometa** (flat/gradient background, centered logo, optional text and border, with its own presets; internally `kometa`) and **Simposter** (the poster editor with your poster presets).
 
-![Template Manager](images/templates-edit.png)
+Backdrops are sent as they are (from TMDb, MediUX or the server), so they have no template or presets.
 
-**Presets** store a named snapshot of template settings — logo zone, effect intensities, text overlays (with `{title}`/`{year}`/`{season}` variables), linked overlay badge configuration, and fallback rules (switch templates/presets when a logo or textless poster is missing). Presets can be exported and imported as JSON, and shared between installs. A small set of starter presets ships with Simposter (a few Uniform Logo looks plus Kometa Creator presets) — imported automatically at the end of the setup wizard, or pull them in any time via **Import Simposter defaults** in Template Manager's Import/Export section. The starter presets are read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update; importing again updates the defaults (presets with other names aren't touched).
+![Presets](images/templates-edit.png)
+
+**Presets** store a named snapshot of a template's settings — logo zone, effect intensities, text overlays (with `{title}`/`{year}`/`{season}` variables), linked overlay badge configuration, and fallback rules (switch to another preset when a logo or textless poster is missing). Presets can be exported and imported as JSON, and shared between installs. A small set of starter presets ships with Simposter (a few poster presets plus Kometa collection presets) — imported automatically at the end of the setup wizard, or pull them in any time via **Import Simposter defaults** in the Presets page's Import/Export section. The starter presets are read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update; importing again updates the defaults (presets with other names aren't touched).
 
 ---
 
@@ -36,9 +40,9 @@ Logos are sourced from TMDb, Fanart.tv, and TVDB, then merged with priority/fall
 **Fallback options when no logo is found:**
 - Continue without logo
 - Skip rendering entirely
-- Switch to a different template/preset (e.g. a text-only fallback)
+- Switch to a different preset (e.g. a text-only fallback)
 
-A logo drop shadow (Photoshop-style — angle, distance, size, opacity) is also available in the Logo section for the Uniform Logo template.
+A logo drop shadow (Photoshop-style — angle, distance, size, opacity) is also available in the Logo section of poster presets.
 
 ![Logo tab in the editor](images/editor-movie-logo.png)
 
@@ -114,7 +118,7 @@ Each library's **Show** switch (at the top of the library page) has a tab per ar
 
 - **🖼️ Logos**: pick a clear logo from TMDb, Fanart.tv or TVDB (or upload one) and send it.
 - **🎞️ Backdrops**: pick a background image and send it.
-- **🔳 Square Art** (Plex only): renders a 1:1 version of the poster with your template and preset, and sends it to Plex's square art slot.
+- **🔳 Square Art** (Plex only): renders a 1:1 version of the poster with your poster preset, and sends it to Plex's square art slot.
 - **🌄 Thumb Art** (Jellyfin/Emby only, shown when the library group has a Jellyfin or Emby library): a 16:9 landscape image with the logo, sent to Jellyfin/Emby's Thumb image.
 
 If the item is on more than one server, Send asks which servers get it. In the poster editor you can also use a **backdrop as the poster background** (Images: Backdrops), with zoom and left/right pan.
@@ -163,7 +167,7 @@ For collections Fanart has no art for (studio/curated/genre collections with no 
 
 1. Go to **Batch Edit** (Movies or TV)
 2. Select items — search, label filters, or select all
-3. Choose template + preset
+3. Choose a preset
 4. **Preview** — step through selected items to spot-check renders before committing
 5. Set labels to remove (optional)
 6. Run the batch — progress tracked live, results summary shown when complete
@@ -195,7 +199,7 @@ Visible in **History → Retry Queue tab**, with per-item reason badges (*No Log
 
 Every poster generation is logged in the **History** tab:
 - Timestamp, template, preset, source (manual / batch / webhook / auto-generate)
-- Whether a fallback template was used
+- Whether a fallback preset was used
 - Hover "View" to preview the poster thumbnail
 - Filter by library, template, action
 

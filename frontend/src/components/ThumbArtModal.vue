@@ -199,7 +199,7 @@ async function saveAsThumbPreset() {
     if (!res.ok) throw new Error(data?.detail || `HTTP ${res.status}`)
     await loadPresets()
     presetChoice.value = `thumbart::${data.preset_id}`
-    presetMessage.value = `Saved as "${name}". Edit it in Template Manager, Thumb art presets.`
+    presetMessage.value = `Saved as "${name}". Edit it in Presets, under Thumb art.`
   } catch (e) {
     presetMessage.value = e instanceof Error ? e.message : 'Could not save the preset'
   } finally {

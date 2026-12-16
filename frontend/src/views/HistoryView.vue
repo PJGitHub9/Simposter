@@ -762,13 +762,19 @@ const getFallbackInfo = (record: HistoryRecord): string | null => {
   const parts: string[] = []
 
   if (record.poster_fallback_used && record.poster_fallback_template) {
-    const preset = record.poster_fallback_preset ? `/${record.poster_fallback_preset}` : ''
-    parts.push(`Poster: ${record.poster_fallback_template}${preset}`)
+    // Shown as the fallback preset's name; the template only when there's no preset.
+    const name = record.poster_fallback_preset
+      ? resolvePresetName(record.poster_fallback_template, record.poster_fallback_preset)
+      : templateLabel(record.poster_fallback_template)
+    parts.push(`Poster: ${name}`)
   }
 
   if (record.logo_fallback_used && record.logo_fallback_template) {
-    const preset = record.logo_fallback_preset ? `/${record.logo_fallback_preset}` : ''
-    parts.push(`Logo: ${record.logo_fallback_template}${preset}`)
+    // Shown as the fallback preset's name; the template only when there's no preset.
+    const name = record.logo_fallback_preset
+      ? resolvePresetName(record.logo_fallback_template, record.logo_fallback_preset)
+      : templateLabel(record.logo_fallback_template)
+    parts.push(`Logo: ${name}`)
   }
 
   return parts.length > 0 ? parts.join(', ') : null
@@ -1022,7 +1028,7 @@ onMounted(async () => {
         <label>
           <span>Template</span>
           <select v-model="selectedTemplate" @change="fetchHistory">
-            <option value="all">All Templates</option>
+            <option value="all">All templates</option>
             <option v-for="tmpl in templates" :key="tmpl" :value="tmpl">
               {{ templateLabel(tmpl) }}
             </option>

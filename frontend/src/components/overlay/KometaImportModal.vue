@@ -193,7 +193,7 @@ const STATUS_LABEL: Record<string, string> = {
   skipped: 'Skipped',
 }
 const KIND_LABEL: Record<string, string> = {
-  templates: 'Template file (used by the others)',
+  templates: 'Kometa template file (used by the others)',
   other: 'No overlays found',
   error: 'Could not read',
   excluded: 'Not imported',

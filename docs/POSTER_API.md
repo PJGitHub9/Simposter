@@ -35,7 +35,7 @@ TV shows use `type=tv` (also accepted: `series`, `show`, `tv-show`). Add `season
 http://simposter:8003/poster?tmdb_id=1396&type=tv&season=2&key=YOUR_KEY
 ```
 
-The Poster API page shows these templates with your host filled in, and a Copy button for each.
+The Poster API page shows these URL formats (under **URL formats**) with your host filled in, and a Copy button for each.
 
 ### `preset=` override
 
@@ -127,7 +127,7 @@ On first launch the setup wizard asks whether to connect a media server. Choose 
 3. asks you to enable the Poster API, generate a key and pick default presets,
 4. lands you on the Poster API page.
 
-In this mode the sidebar shows only Poster API, Template Manager, Overlays, Logs and Settings (Settings hides Libraries, Output and Automation). Back up presets, overlays, settings and pinned posters from Settings → Advanced. Template Manager and Overlay Manager previews use TMDb titles (trending and search) instead of your library, and the global search finds TMDb titles. Connect a server later in Settings → Media Servers and the full navigation appears; remove the last one and you are back in this mode. See [Why connect a media server](#why-connect-a-media-server) for what that adds.
+In this mode the sidebar shows only Poster API, Presets, Overlays, Logs and Settings (Settings hides Libraries, Output and Automation). Back up presets, overlays, settings and pinned posters from Settings → Advanced. Presets and Overlay Manager previews use TMDb titles (trending and search) instead of your library, and the global search finds TMDb titles. Connect a server later in Settings → Media Servers and the full navigation appears; remove the last one and you are back in this mode. See [Why connect a media server](#why-connect-a-media-server) for what that adds.
 
 ## Ether and other clients
 

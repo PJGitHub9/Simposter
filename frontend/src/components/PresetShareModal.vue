@@ -98,7 +98,7 @@ async function download() {
                 Downloads a <strong>.zip</strong> with the preset{{ images ? ', its overlay images' : '' }}{{ fonts.length ? `${images ? ' and' : ','} these fonts: ${fonts.join(', ')}` : '' }}.
               </template>
               <template v-else>Downloads a <strong>.json</strong> file.</template>
-              Open it in Template Manager → Import / Export → Open file.
+              Open it in Presets → Import / Export → Open file.
             </p>
             <p v-if="!includeOverlays && info.overlays.length" class="hint">
               The preset's overlays are turned off in the shared copy.

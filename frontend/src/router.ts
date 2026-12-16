@@ -54,7 +54,7 @@ export const router = createRouter({
     { path: '/tv-shows/poster-import', name: 'tv-poster-import', component: PosterImportView },
     { path: '/tv-shows/overlay-refresh', name: 'tv-overlay-refresh', component: OverlayRefreshView },
     { path: '/backup', name: 'backup', component: BackupRestoreView },
-    { path: '/templates', name: 'template-manager', component: TemplateManagerView },
+    { path: '/templates', alias: '/presets', name: 'template-manager', component: TemplateManagerView },
     { path: '/overlays', name: 'overlay-config-manager', component: OverlayConfigManagerView },
     { path: '/history', name: 'history', component: HistoryView },
     { path: '/settings', name: 'settings', component: SettingsView },

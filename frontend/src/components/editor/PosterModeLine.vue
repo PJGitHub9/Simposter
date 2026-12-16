@@ -362,7 +362,7 @@ watch(() => props.movie.key, () => {
       <span class="pp-label">Poster from</span>
       <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving"
         @change="choose(($event.target as HTMLSelectElement).value, overlaysOn, $event)">
-        <option value="design" title="Simposter makes the poster with a template and preset.">Simposter design</option>
+        <option value="design" title="Simposter makes the poster with one of your poster presets.">Simposter design</option>
         <option value="mediux" title="Your highest-ranked MediUX creator that has it; if none does, the library's design preset. Upgrades when a better-ranked creator posts.">MediUX</option>
         <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
         <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded).">Keep server poster</option>
