@@ -518,6 +518,38 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .sp-swap { animation: sp-swap 0.3s ease-out; }
   /* Resend on a poster card: the tick draws itself. */
   :root[data-motion='on'] .sp-check { stroke-dasharray: 24; animation: sp-draw 0.32s ease-out 0.05s backwards; }
+
+  /* v1.9.124, Presets and Overlays pages. */
+  /* Small menus (Import, the ⋯ menus) grow down from their button. */
+  :root[data-motion='on'] .drop-menu,
+  :root[data-motion='on'] .template-manager .more-menu { transform-origin: top right; animation: sp-menu 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Things that open on the page rise into place: an opened preset, a New
+     preset form, the Your images grid. */
+  :root[data-motion='on'] .preset-card-body,
+  :root[data-motion='on'] .new-form,
+  :root[data-motion='on'] .images-body { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Jump bar chips and the In preview tag. */
+  :root[data-motion='on'] .jump-chip { transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease; }
+  :root[data-motion='on'] .jump-chip:hover { transform: translateY(-1px); }
+  :root[data-motion='on'] .in-preview { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  /* Image tiles and overlay rows lift a little under the pointer. */
+  :root[data-motion='on'] .asset-item,
+  :root[data-motion='on'] .config-item { transition: background 0.15s ease, transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+  :root[data-motion='on'] .asset-item:hover,
+  :root[data-motion='on'] .config-item:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+  /* New image tiles pop in, deleted ones shrink away, the rest slide over. */
+  :root[data-motion='on'] .tile-enter-active { transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1.3); }
+  :root[data-motion='on'] .tile-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+  :root[data-motion='on'] .tile-enter-from,
+  :root[data-motion='on'] .tile-leave-to { opacity: 0; transform: scale(0.9); }
+  :root[data-motion='on'] .tile-move { transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Dragging files over Your images: the box breathes until they're dropped. */
+  :root[data-motion='on'] .images-card.dragging { animation: sp-breathe 1.2s ease-in-out infinite; }
+}
+@keyframes sp-menu { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-breathe {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 24px color-mix(in srgb, var(--accent) 30%, transparent); }
 }
 @keyframes sp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes sp-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }

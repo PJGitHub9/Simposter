@@ -10,6 +10,29 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.124',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Presets: every template (poster, thumb art, title card and collection) has the same kind of card with a New preset button, and a bar at the top jumps to each one.',
+          'Presets: Import and Export sit at the top of the page, and Import opens in a window. Clicking Edit on a preset also shows it in the preview.',
+          'Presets: choose what to preview on (a random movie, show or season, or a movie you pick) and click Another for a different one. The preview updates straight away.',
+          'Presets: fallback tags say what happens in words, like "No logo: skip".',
+          'Overlays: Your overlays and Your images are full width. Each image shows which overlays use it, you can upload several at once or drag them onto the box, and deleting one in use tells you where it is used first.',
+          'Boxsets: the button says "and follow boxset" when Follow boxset is ticked.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'More effects with Settings → Advanced → UI animations on: menus grow from their button, opened presets and forms rise in, image tiles pop in and out, cards lift under the pointer and the Presets preview fades in. All of it stays off with the setting off and on computers set to reduce motion.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.123',
     date: '2026-12-16',
     sections: [

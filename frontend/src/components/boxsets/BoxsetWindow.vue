@@ -384,8 +384,8 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
             </button>
             <button type="button" class="bw-btn bw-primary" :disabled="running || !pieces.size || !detail.summary.in_library" @click="apply">
               <template v-if="running">Applying {{ done }} of {{ total }}</template>
-              <template v-else-if="detail.applied">Apply again to {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}</template>
-              <template v-else>Apply to {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}</template>
+              <!-- v1.9.124: the button says when it also follows the boxset. -->
+              <template v-else>{{ detail.applied ? 'Apply again to' : 'Apply to' }} {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}{{ followBoxset ? ' and follow boxset' : '' }}</template>
             </button>
           </div>
         </div>

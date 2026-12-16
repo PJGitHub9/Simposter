@@ -22,6 +22,7 @@ import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { fetchTmdbTrending, searchTmdb, isTmdbKey } from '@/services/tmdbPreview'
 import { useServerless } from '@/composables/useServerless'
 import { useRoute } from 'vue-router'
+import { flash } from '@/directives/flash'
 import {
   buildContext, selectElementIndices, fillText, placeBox, offsetsFromBox, cssColor, blurAmount, queuePlacements,
   KOMETA_W, KOMETA_H, referencedLists, checkCondition, type OverlayRuleFields, type OverlayCondition,
@@ -311,10 +312,49 @@ watch(() => configs.value.map(c => c.id).join('|'), () => {
   if (kept.length !== shareSelected.value.size) shareSelected.value = new Set(kept)
 })
 
-// Asset upload state
+// Asset upload state. v1.9.124: several files at once; with one file you can
+// name it, with more each takes its file name.
 const uploadFileName = ref('')
-const uploadFile = ref<File | null>(null)
+const uploadFiles = ref<File[]>([])
 const uploading = ref(false)
+const fileStem = (f: File) => (f.name || 'image').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'image'
+
+// Page menus (v1.9.124): one Import menu, and Share/Delete behind each overlay's "⋯".
+const showImportMenu = ref(false)
+const openConfigMenu = ref<string | null>(null)
+
+// Which overlays use each of your images (v1.9.124): image layers, and badges
+// that show one of your images for a value. Shown on the tiles and in Delete.
+const assetUsage = computed(() => {
+  const map = new Map<string, string[]>()
+  const add = (id: string | undefined, name: string) => {
+    if (!id) return
+    const list = map.get(id) || []
+    if (!list.includes(name)) list.push(name)
+    map.set(id, list)
+  }
+  for (const c of configs.value) {
+    for (const el of c.elements || []) {
+      add(el.asset_id, c.name)
+      for (const [val, id] of Object.entries(el.badge_assets || {})) {
+        const mode = val === '__other__' ? el.badge_modes?.['__other__'] : (el.badge_modes?.[val] ?? el.badge_modes?.['__other__'])
+        if (mode === 'image') add(id, c.name)
+      }
+    }
+  }
+  return map
+})
+const imagesUsedBy = (config: OverlayConfig): number => {
+  let n = 0
+  for (const a of assets.value) if (assetUsage.value.get(a.id)?.includes(config.name)) n++
+  return n
+}
+const assetCountLabel = computed(() => {
+  const total = assets.value.length
+  if (!total) return 'none yet'
+  const used = assets.value.filter(a => assetUsage.value.get(a.id)?.length).length
+  return `${total} image${total === 1 ? '' : 's'}, ${used} in use`
+})
 
 // --- API functions ---
 
@@ -633,41 +673,97 @@ const deleteConfig = async (configId: string) => {
 
 const handleFileSelect = (event: Event) => {
   const target = event.target as HTMLInputElement
-  if (target.files && target.files[0]) {
-    uploadFile.value = target.files[0]
-  }
+  uploadFiles.value = Array.from(target.files || [])
+  if (uploadFiles.value.length === 1 && !uploadFileName.value.trim()) uploadFileName.value = fileStem(uploadFiles.value[0]!)
 }
 
-const uploadAsset = async () => {
-  if (!uploadFile.value || !uploadFileName.value.trim()) {
-    alert('Please provide a name and select a file')
-    return
+const openUpload = () => {
+  uploadFileName.value = ''
+  uploadFiles.value = []
+  showAssetUpload.value = true
+}
+
+// Uploads each file (one request each, as the server takes one), then opens
+// Your images and highlights the new tiles. Returns how many failed.
+const uploadImageFiles = async (files: File[], singleName?: string): Promise<number> => {
+  const images = files.filter(f => /^image\/(png|jpe?g|webp)$/i.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name))
+  const skipped = files.length - images.length
+  if (!images.length) {
+    alert('Only PNG, JPG and WebP images can be uploaded.')
+    return files.length
   }
   uploading.value = true
+  const before = new Set(assets.value.map(a => a.id))
+  const errors: string[] = []
   try {
-    const formData = new FormData()
-    formData.append('name', uploadFileName.value.trim())
-    formData.append('file', uploadFile.value)
-    const res = await fetch(`${apiBase}/api/overlay-assets/upload`, {
-      method: 'POST',
-      body: formData
-    })
-    if (res.ok) {
-      await loadAssets()
-      showAssetUpload.value = false
-      uploadFileName.value = ''
-      uploadFile.value = null
-    } else {
-      const error = await res.json().catch(() => ({ detail: 'Unknown error' }))
-      const msg = typeof error.detail === 'string' ? error.detail : JSON.stringify(error.detail)
-      alert(msg || 'Failed to upload asset')
+    for (const file of images) {
+      const name = (images.length === 1 && singleName?.trim()) || fileStem(file)
+      try {
+        const formData = new FormData()
+        formData.append('name', name)
+        formData.append('file', file)
+        const res = await fetch(`${apiBase}/api/overlay-assets/upload`, { method: 'POST', body: formData })
+        if (!res.ok) {
+          const error = await res.json().catch(() => ({ detail: 'Unknown error' }))
+          errors.push(`${file.name}: ${typeof error.detail === 'string' ? error.detail : 'upload failed'}`)
+        }
+      } catch (e) {
+        console.error('Failed to upload image:', e)
+        errors.push(`${file.name}: upload failed`)
+      }
     }
-  } catch (e) {
-    console.error('Failed to upload asset:', e)
-    alert('Failed to upload asset')
+    await loadAssets()
   } finally {
     uploading.value = false
   }
+  setAssetsOpen(true)
+  await nextTick()
+  for (const a of assets.value) {
+    if (before.has(a.id)) continue
+    const el = document.querySelector<HTMLElement>(`.asset-item[data-asset-id="${CSS.escape(a.id)}"]`)
+    if (el) flash(el)
+  }
+  if (errors.length || skipped) {
+    const lines = [...errors]
+    if (skipped) lines.push(`${skipped} file${skipped === 1 ? ' was' : 's were'} skipped: only PNG, JPG and WebP images can be uploaded.`)
+    alert(lines.join('\n'))
+  }
+  return errors.length + skipped
+}
+
+const uploadAsset = async () => {
+  if (!uploadFiles.value.length) {
+    alert('Pick one or more image files first')
+    return
+  }
+  const failed = await uploadImageFiles(uploadFiles.value, uploadFileName.value)
+  if (failed < uploadFiles.value.length) {
+    showAssetUpload.value = false
+    uploadFileName.value = ''
+    uploadFiles.value = []
+  }
+}
+
+// Drop image files on Your images to upload them. dragenter/dragleave fire for
+// every child, so count them.
+const draggingFiles = ref(false)
+let dragDepth = 0
+const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files')
+const onImagesDragEnter = (e: DragEvent) => {
+  if (!hasFiles(e)) return
+  dragDepth++
+  draggingFiles.value = true
+}
+const onImagesDragLeave = () => {
+  if (!draggingFiles.value) return
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) draggingFiles.value = false
+}
+const onImagesDrop = (e: DragEvent) => {
+  dragDepth = 0
+  draggingFiles.value = false
+  const files = Array.from(e.dataTransfer?.files || [])
+  if (files.length && !uploading.value) void uploadImageFiles(files)
 }
 
 const rescanAssets = async () => {
@@ -677,9 +773,9 @@ const rescanAssets = async () => {
       const data = await res.json()
       await loadAssets()
       if (data.added > 0) {
-        alert(`Found ${data.added} new asset${data.added > 1 ? 's' : ''}: ${data.names.join(', ')}`)
+        alert(`Found ${data.added} new image${data.added > 1 ? 's' : ''}: ${data.names.join(', ')}`)
       } else {
-        alert('No new assets found — all files in the assets folder are already registered.')
+        alert('No new images found: every file in config/assets/ is already in Your images.')
       }
     } else {
       alert('Failed to rescan assets folder')
@@ -691,17 +787,23 @@ const rescanAssets = async () => {
 }
 
 const deleteAsset = async (assetId: string) => {
-  if (!confirm('Delete this image?')) return
+  const asset = assets.value.find(a => a.id === assetId)
+  const users = assetUsage.value.get(assetId) || []
+  const what = asset ? `"${asset.name}"` : 'this image'
+  const msg = users.length
+    ? `Delete ${what}? It's used in ${users.length === 1 ? 'the overlay' : `${users.length} overlays`}: ${users.join(', ')}. Those layers will have no image until you pick another.`
+    : `Delete ${what}? No overlay uses it.`
+  if (!confirm(msg)) return
   try {
     const res = await fetch(`${apiBase}/api/overlay-assets/${assetId}`, { method: 'DELETE' })
     if (res.ok) {
       await loadAssets()
     } else {
-      alert('Failed to delete asset')
+      alert('Failed to delete the image')
     }
   } catch (e) {
     console.error('Failed to delete asset:', e)
-    alert('Failed to delete asset')
+    alert('Failed to delete the image')
   }
 }
 
@@ -2402,7 +2504,14 @@ const useRealItem = () => {
   openMovieSearch()
 }
 
-const showAssets = ref(false)
+// Your images open or closed, remembered in this browser (v1.9.124).
+const ASSETS_OPEN_KEY = 'simposter-overlay-images-open'
+const showAssets = ref((() => { try { return localStorage.getItem(ASSETS_OPEN_KEY) === '1' } catch { return false } })())
+const setAssetsOpen = (open: boolean) => {
+  showAssets.value = open
+  try { localStorage.setItem(ASSETS_OPEN_KEY, open ? '1' : '0') } catch { /* private window */ }
+}
+const toggleAssets = () => setAssetsOpen(!showAssets.value)
 
 /** Image layers can use a link instead of (or as a fallback for) an uploaded image. */
 /** Image layer / text addon source: '' (an image or link) or 'seerr_avatar'. */
@@ -2617,12 +2726,12 @@ onMounted(() => {
 
     <OverlayWorkflowGuide @open-scheduler="openSection('scheduler')" @open-advanced="openSection('advanced')" />
 
-    <div class="content-grid">
-      <!-- Left: Configs List -->
-      <div class="section-card">
-        <div class="section-header">
-          <h2>Your overlays</h2>
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <!-- v1.9.124: Your overlays and Your images each take the full width (they
+         were two half-width boxes side by side, with Your images mostly empty). -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2>Your overlays <span v-if="configs.length" class="elements-count">{{ configs.length }}</span></h2>
+        <div class="header-actions">
           <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="12 2 15 9 22 9.3 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9.3 9 9"/>
@@ -2632,119 +2741,136 @@ onMounted(() => {
           <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
             Share {{ shareSelected.size }} selected
           </button>
-          <button class="btn-secondary-sm" title="Import an overlay shared from another Simposter (.yml or .zip)" @click="showOverlayImport = true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Import overlay
-          </button>
-          <button class="btn-secondary-sm" title="Import Kometa overlay files" @click="showKometaImport = true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Import Kometa <span class="beta-badge" title="Beta: works, but may still have small issues. Please report anything odd.">Beta</span>
-          </button>
+          <div class="menu-wrap">
+            <button class="btn-secondary-sm" aria-haspopup="menu" :aria-expanded="showImportMenu" @click.stop="showImportMenu = !showImportMenu">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Import
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div v-if="showImportMenu" class="menu-backdrop" @click="showImportMenu = false"></div>
+            <div v-if="showImportMenu" class="drop-menu" role="menu">
+              <button role="menuitem" @click="showImportMenu = false; showOverlayImport = true">
+                <strong>Simposter overlay</strong>
+                <span>A .yml or .zip shared from another Simposter</span>
+              </button>
+              <button role="menuitem" @click="showImportMenu = false; showKometaImport = true">
+                <strong>Kometa overlay files <span class="beta-badge" title="Beta: works, but may still have small issues. Please report anything odd.">Beta</span></strong>
+                <span>Your Kometa overlay .yml files and their images</span>
+              </button>
+            </div>
+          </div>
           <button class="btn-primary-sm" @click="createNewConfig">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
             New overlay
           </button>
-          </div>
         </div>
+      </div>
 
-        <div v-if="loading" class="loading">Loading...</div>
-        <div v-else-if="configs.length === 0" class="empty-state">
-          No overlays yet. Click <strong>New overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import Kometa</strong> if you already have Kometa overlay files.
-        </div>
-        <div v-else class="configs-list">
-          <div v-for="config in configs" :key="config.id" class="config-item">
-            <input
-              type="checkbox"
-              class="share-check"
-              :checked="shareSelected.has(config.id)"
-              title="Tick to share several overlays at once"
-              @change="toggleShareSelected(config.id)"
-            />
-            <div class="config-info">
-              <div class="config-name">
-                {{ config.name }}
-                <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
-                  {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
-                </span>
-              </div>
-              <div class="config-meta">{{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}</div>
-              <div v-if="config.notes" class="config-notes">
-                <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
-                  <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
-                  <template v-else>{{ part.text }}</template>
-                </template>
-              </div>
+      <div v-if="loading" class="loading">Loading...</div>
+      <div v-else-if="configs.length === 0" class="empty-state">
+        No overlays yet. Click <strong>New overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
+      </div>
+      <div v-else class="configs-list">
+        <div v-for="config in configs" :key="config.id" class="config-item">
+          <input
+            type="checkbox"
+            class="share-check"
+            :checked="shareSelected.has(config.id)"
+            :aria-label="`Select ${config.name} to share`"
+            title="Tick to share several overlays at once"
+            @change="toggleShareSelected(config.id)"
+          />
+          <div class="config-info">
+            <div class="config-name">
+              {{ config.name }}
+              <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
+                {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
+              </span>
             </div>
-            <div class="config-actions">
-              <button class="btn-icon" @click="openShare(config)" title="Share with another Simposter (.yml / .zip)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-                </svg>
+            <div class="config-meta">
+              {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
+            </div>
+            <div v-if="config.notes" class="config-notes">
+              <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
+                <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
+                <template v-else>{{ part.text }}</template>
+              </template>
+            </div>
+          </div>
+          <div class="config-actions">
+            <button class="btn-act" @click="editConfig(config)">Edit</button>
+            <div class="menu-wrap">
+              <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
               </button>
-              <button class="btn-icon" @click="editConfig(config)" title="Edit">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                </svg>
-              </button>
-              <button class="btn-icon danger" @click="deleteConfig(config.id)" title="Delete">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                </svg>
-              </button>
+              <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
+              <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
+                <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
+                <div class="menu-sep" aria-hidden="true"></div>
+                <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Right: your images (collapsed by default; only needed when building image badges) -->
-      <div class="section-card">
-        <div class="section-header">
-          <button type="button" class="section-toggle" @click="showAssets = !showAssets">
-            <span class="section-chev" :class="{ open: showAssets }">›</span>
-            <h2>Your images <span class="elements-count">{{ assets.length }}</span></h2>
-          </button>
-          <button class="btn-primary-sm" @click="showAssetUpload = true">
+    <!-- Your images: full width, closed until opened (the choice is remembered
+         in this browser). Drop image files anywhere on it to upload them. -->
+    <div
+      class="section-card images-card"
+      :class="{ dragging: draggingFiles }"
+      @dragenter.prevent="onImagesDragEnter"
+      @dragover.prevent
+      @dragleave="onImagesDragLeave"
+      @drop.prevent="onImagesDrop"
+    >
+      <div class="section-header">
+        <button type="button" class="section-toggle" :aria-expanded="showAssets" @click="toggleAssets">
+          <span class="section-chev" :class="{ open: showAssets }">›</span>
+          <h2>Your images</h2>
+          <span class="images-count">{{ assetCountLabel }}</span>
+        </button>
+        <div class="header-actions">
+          <button v-if="showAssets" class="btn-secondary-sm" title="Look for images you copied into config/assets/ yourself" @click="rescanAssets">Check config/assets again</button>
+          <button class="btn-primary-sm" :disabled="uploading" @click="openUpload">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
-            Upload image
+            {{ uploading ? 'Uploading…' : 'Upload images' }}
           </button>
         </div>
+      </div>
 
-        <p v-if="!showAssets" class="section-note">
-          Images you can use in badges and image layers.<template v-if="assets.length"> Click the title to see them.</template>
-        </p>
-        <template v-else>
-          <div v-if="assets.length === 0" class="empty-state">
-            No images yet. Upload one, or copy files into <code>config/assets/</code> and
-            <button type="button" class="btn-link" @click="rescanAssets">check the folder</button>.
-          </div>
-          <template v-else>
-            <div class="assets-grid">
-              <div v-for="asset in assets" :key="asset.id" class="asset-item">
-                <img :src="getAssetUrl(asset)" :alt="asset.name" class="asset-thumbnail" />
-                <div class="asset-info">
-                  <div class="asset-name">{{ asset.name }}</div>
-                  <div class="asset-meta">{{ asset.width }}x{{ asset.height }}</div>
-                </div>
-                <button class="btn-icon-sm danger" @click="deleteAsset(asset.id)" title="Delete">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                </button>
+      <p class="section-note">
+        Images for badges and image layers. Drop image files on this box to upload several at once.
+      </p>
+      <div v-if="draggingFiles" class="drop-hint">Drop to upload</div>
+      <div v-if="showAssets" class="images-body">
+        <div v-if="assets.length === 0" class="empty-state">
+          No images yet. Upload some, or copy files into <code>config/assets/</code> and
+          <button type="button" class="btn-link" @click="rescanAssets">check the folder</button>.
+        </div>
+        <TransitionGroup v-else name="tile" tag="div" class="assets-grid">
+          <div v-for="asset in assets" :key="asset.id" class="asset-item" :class="{ unused: !assetUsage.get(asset.id)?.length }" :data-asset-id="asset.id">
+            <div class="asset-thumb-wrap">
+              <img :src="getAssetUrl(asset)" :alt="asset.name" class="asset-thumbnail" loading="lazy" />
+            </div>
+            <div class="asset-info">
+              <div class="asset-name" :title="asset.name">{{ asset.name }}</div>
+              <div class="asset-meta">{{ asset.width }}×{{ asset.height }}</div>
+              <div class="asset-use" :title="assetUsage.get(asset.id)?.join(', ') || ''">
+                <template v-if="assetUsage.get(asset.id)?.length">In {{ assetUsage.get(asset.id)!.length }} overlay{{ assetUsage.get(asset.id)!.length === 1 ? '' : 's' }}</template>
+                <template v-else>Not used</template>
               </div>
             </div>
-            <p class="section-note">Added files to <code>config/assets/</code> yourself? <button type="button" class="btn-link" @click="rescanAssets">Check the folder again</button></p>
-          </template>
-        </template>
+            <button class="btn-tile-delete" :aria-label="`Delete ${asset.name}`" @click="deleteAsset(asset.id)">Delete…</button>
+          </div>
+        </TransitionGroup>
       </div>
     </div>
 
@@ -2985,7 +3111,7 @@ onMounted(() => {
                                 @change="setBadgeAsset(element, val, ($event.target as HTMLSelectElement).value || undefined)"
                                 class="badge-asset-select"
                               >
-                                <option value="">Select asset...</option>
+                                <option value="">Pick an image...</option>
                                 <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
                               </select>
                               <input
@@ -3106,7 +3232,7 @@ onMounted(() => {
                                 @change="setBadgeAsset(element, val, ($event.target as HTMLSelectElement).value || undefined)"
                                 class="badge-asset-select"
                               >
-                                <option value="">Select asset...</option>
+                                <option value="">Pick an image...</option>
                                 <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
                               </select>
                               <input
@@ -3217,7 +3343,7 @@ onMounted(() => {
                                 @change="setBadgeAsset(element, val, ($event.target as HTMLSelectElement).value || undefined)"
                                 class="badge-asset-select"
                               >
-                                <option value="">Select asset...</option>
+                                <option value="">Pick an image...</option>
                                 <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
                               </select>
                               <input
@@ -3308,7 +3434,7 @@ onMounted(() => {
                               <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                             </select>
                             <template v-if="['image','url','asset'].includes(getBadgeMode(element,'__other__'))">
-                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                               <input v-if="getBadgeMode(element,'__other__')==='url'" type="url" :value="getBadgeUrl(element,'__other__')" @input="setBadgeUrl(element,'__other__',($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,'__other__',normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                               <input type="number" :value="getBadgeScale(element,'__other__')" @input="setBadgeScale(element,'__other__',($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                               <select :value="getBadgeAnchor(element,'__other__')" @change="setBadgeAnchor(element,'__other__',($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3330,7 +3456,7 @@ onMounted(() => {
                                 <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                               </select>
                               <template v-if="['image','url','asset'].includes(getBadgeMode(element,val))">
-                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                                 <input v-if="getBadgeMode(element,val)==='url'" type="url" :value="getBadgeUrl(element,val)" @input="setBadgeUrl(element,val,($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,val,normalizeBadgeUrl(($event.target as HTMLInputElement).value));prefetchBadgeUrl(normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                                 <input type="number" :value="getBadgeScale(element,val)" @input="setBadgeScale(element,val,($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                                 <select :value="getBadgeAnchor(element,val)" @change="setBadgeAnchor(element,val,($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3390,7 +3516,7 @@ onMounted(() => {
                               <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                             </select>
                             <template v-if="['image','url','asset'].includes(getBadgeMode(element,'__other__'))">
-                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                               <input v-if="getBadgeMode(element,'__other__')==='url'" type="url" :value="getBadgeUrl(element,'__other__')" @input="setBadgeUrl(element,'__other__',($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,'__other__',normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                               <input type="number" :value="getBadgeScale(element,'__other__')" @input="setBadgeScale(element,'__other__',($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                               <select :value="getBadgeAnchor(element,'__other__')" @change="setBadgeAnchor(element,'__other__',($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3412,7 +3538,7 @@ onMounted(() => {
                                 <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                               </select>
                               <template v-if="['image','url','asset'].includes(getBadgeMode(element,val))">
-                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                                 <input v-if="getBadgeMode(element,val)==='url'" type="url" :value="getBadgeUrl(element,val)" @input="setBadgeUrl(element,val,($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,val,normalizeBadgeUrl(($event.target as HTMLInputElement).value));prefetchBadgeUrl(normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                                 <input type="number" :value="getBadgeScale(element,val)" @input="setBadgeScale(element,val,($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                                 <select :value="getBadgeAnchor(element,val)" @change="setBadgeAnchor(element,val,($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3475,7 +3601,7 @@ onMounted(() => {
                       <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
                         <select v-model="element.asset_id">
-                          <option :value="undefined">Select asset...</option>
+                          <option :value="undefined">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
@@ -3504,7 +3630,7 @@ onMounted(() => {
                       <label class="field-full">
                         <span>Image</span>
                         <select v-model="element.asset_id">
-                          <option :value="undefined">Select asset...</option>
+                          <option :value="undefined">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
@@ -4041,7 +4167,7 @@ onMounted(() => {
     <div v-if="showAssetUpload" class="modal-overlay" style="z-index: 1100;" @click.self="showAssetUpload = false">
       <div class="upload-modal">
         <div class="upload-header">
-          <h3>Upload image</h3>
+          <h3>Upload images</h3>
           <button class="btn-close" @click="showAssetUpload = false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -4050,18 +4176,19 @@ onMounted(() => {
         </div>
         <div class="upload-body">
           <label>
-            <span>Asset Name</span>
-            <input type="text" v-model="uploadFileName" placeholder="e.g., 4K Badge" />
+            <span>Image files (PNG, JPG, WebP)</span>
+            <input type="file" multiple accept="image/png,image/jpeg,image/webp" @change="handleFileSelect" />
           </label>
-          <label>
-            <span>Image File (PNG, JPG, WebP)</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp" @change="handleFileSelect" />
+          <label v-if="uploadFiles.length <= 1">
+            <span>Image name</span>
+            <input type="text" v-model="uploadFileName" placeholder="e.g., 4K badge" />
           </label>
+          <p v-else class="upload-many">{{ uploadFiles.length }} images. Each is named after its file: {{ uploadFiles.map(fileStem).join(', ') }}.</p>
         </div>
         <div class="upload-footer">
           <button class="btn-secondary" @click="showAssetUpload = false">Cancel</button>
-          <button class="btn-primary" @click="uploadAsset" :disabled="uploading">
-            {{ uploading ? 'Uploading...' : 'Upload' }}
+          <button class="btn-primary" @click="uploadAsset" :disabled="uploading || !uploadFiles.length">
+            {{ uploading ? 'Uploading...' : uploadFiles.length > 1 ? `Upload ${uploadFiles.length} images` : 'Upload' }}
           </button>
         </div>
       </div>
@@ -4088,9 +4215,10 @@ onMounted(() => {
 .page-header h1 svg { color: var(--accent, #3dd6b7); }
 .page-subtitle { margin: 0; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.content-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.section-card + .section-card { margin-top: 1.25rem; }
+.header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .section-card { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
-.section-header { display: flex; justify-content: space-between; align-items: center; }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .section-header h2 { margin: 0; color: var(--text-primary, #fff); font-size: var(--fs-title); font-weight: 600; }
 
 .btn-primary-sm { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; background: var(--accent, #3dd6b7); color: #000; border: none; border-radius: 6px; cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
@@ -4100,7 +4228,17 @@ onMounted(() => {
 
 .loading, .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.configs-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0.5rem; }
+.btn-act { padding: 0.35rem 0.75rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
+.btn-act:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
+.menu-wrap { position: relative; }
+.drop-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 41; min-width: 280px; background: var(--surface, #1b1f2a); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); padding: 0.35rem; display: flex; flex-direction: column; transform-origin: top right; }
+.drop-menu.small { min-width: 170px; }
+.drop-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0.5rem 0.65rem; background: none; border: none; border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); text-align: left; }
+.drop-menu > button span { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-caption); }
+.drop-menu > button:hover { background: rgba(255, 255, 255, 0.06); }
+.drop-menu > button.danger { color: #f87171; }
+.menu-sep { height: 1px; background: var(--border, #2a2f3e); margin: 0.25rem 0; }
 .config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
 .config-info { flex: 1; min-width: 0; }
@@ -4126,16 +4264,25 @@ onMounted(() => {
 .btn-icon:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .btn-icon.danger:hover { border-color: #f87171; color: #f87171; }
 
-.assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.75rem; }
+.images-card { position: relative; transition: border-color 0.15s, background-color 0.15s; }
+.images-card.dragging { border-color: var(--accent, #3dd6b7); border-style: dashed; background: color-mix(in srgb, var(--accent, #3dd6b7) 6%, var(--surface, #1a1f2e)); }
+.images-count { font-size: var(--fs-small); color: var(--text-secondary, #888); font-weight: 500; }
+.drop-hint { text-align: center; padding: 0.75rem; border-radius: 8px; color: var(--accent, #3dd6b7); font-weight: 600; font-size: var(--fs-body); pointer-events: none; }
+.upload-many { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
+.assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
 .asset-item { position: relative; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.asset-thumbnail { width: 100%; height: 80px; object-fit: contain; background: rgba(0, 0, 0, 0.2); border-radius: 4px; }
+.asset-item.unused { border-style: dashed; }
+/* Checkerboard behind each image, so white or see-through badges show. */
+.asset-thumb-wrap { height: 96px; border-radius: 6px; overflow: hidden; background-color: #1d2333; background-image: linear-gradient(45deg, #262d40 25%, transparent 25%, transparent 75%, #262d40 75%), linear-gradient(45deg, #262d40 25%, transparent 25%, transparent 75%, #262d40 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.asset-thumbnail { width: 100%; height: 100%; object-fit: contain; display: block; }
+.asset-use { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-caption); }
+.asset-item.unused .asset-use { color: #fbbf24; }
+.btn-tile-delete { margin-top: auto; padding: 0.3rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-secondary, #aaa); cursor: pointer; font-size: var(--fs-caption); }
+.btn-tile-delete:hover { border-color: rgba(248, 113, 113, 0.6); color: #f87171; }
 .asset-info { display: flex; flex-direction: column; }
 .asset-name { color: var(--text-primary, #fff); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .asset-meta { color: var(--text-secondary, #777); font-size: var(--fs-caption); }
 
-.btn-icon-sm { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(248, 113, 113, 0.5); border-radius: 4px; color: #f87171; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
-.asset-item:hover .btn-icon-sm { opacity: 1; }
-.btn-icon-sm:hover { background: rgba(248, 113, 113, 0.2); }
 
 /* Modals */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(2px); }
@@ -4513,7 +4660,6 @@ onMounted(() => {
 
 @media (max-width: 900px) {
   .overlay-manager { padding: 1rem; }
-  .content-grid { grid-template-columns: minmax(0, 1fr); }
   .editor-modal { width: 96%; height: 94vh; }
   .editor-columns { grid-template-columns: minmax(0, 1fr); }
   .preview-column { position: static; order: -1; }
@@ -4559,6 +4705,9 @@ onMounted(() => {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .asset-thumb-wrap { background-color: #eef0f4; background-image: linear-gradient(45deg, #dde1e8 25%, transparent 25%, transparent 75%, #dde1e8 75%), linear-gradient(45deg, #dde1e8 25%, transparent 25%, transparent 75%, #dde1e8 75%); }
+:root[data-theme='light'] .asset-item.unused .asset-use { color: #b45309; }
+:root[data-theme='light'] .drop-menu > button:hover { background: rgba(0, 0, 0, 0.05); }
 :root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-secondary-sm:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .live-badge { color: color-mix(in srgb, #3dd6b7 55%, black); }

@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.9.124 (2026-12-16)
+
+`simposter-v2` branch (cloud agent).
+
+### Changed
+Presets and Overlays pages cleaned up. Wording and layout only; no API or stored data changes.
+- **Presets: one card shape per template.** Poster, Thumb art, Title card and Collection (Kometa) always show, empty ones included, each with its preset count, a line saying what that image is, and a **New preset** button that opens the create form (primary when the group is empty). Thumb art and title card keep their create forms (moved inside the button); poster and Kometa get "copy a preset you have" plus a pointer to Save As in their editors.
+- **Presets: jump bar** under the header with each template and its count; a click scrolls to the group (smooth with animations on) and highlights its heading.
+- **Presets: Import and Export in the page header.** The Import presets box at the bottom of the page is now a window from the Import button (same paste box, Open file, and Import Simposter defaults).
+- **Presets: Edit shows the preset in the preview** (poster, thumb art, collection), and the previewed preset is tagged "In preview".
+- **Presets: preview picker.** "Preview on" (a random movie / show / season / Pick a movie…) and an **Another** button replace the four buttons; changing either renders the preset in the preview again on the new title.
+- **Presets: fallback chips in words** and only when they can happen: "No textless poster: skip", "No logo: other preset", thumb art "No backdrop: skip". "Season config" chip is now "Own season look".
+- **Overlays: Your overlays and Your images are full width**, one above the other (they were side by side at half width, which squeezed the overlay buttons). Overlays are a grid; each shows "N layers · uses X of your images", an Edit button and a ⋯ menu (Share as a file, Delete…). Import is one menu (Simposter overlay, Kometa overlay files).
+- **Overlays: Your images** remembers whether it's open, shows "8 images, 7 in use", and each tile shows which overlays use it ("In 2 overlays", or "Not used" with a dashed border), a checkerboard behind transparent images and a visible Delete… button. Deleting an image in use lists the overlays first. Upload takes several files at once, and files can be dragged onto the box. Pickers say "Pick an image..." (was "Select asset...").
+- **Boxsets:** the apply button says "Apply to 1 movie and follow boxset" when Follow boxset is ticked.
+
+### Added
+More effects under Settings → Advanced → UI animations (off with the setting off and for systems set to reduce motion): small menus grow from their button, an opened preset / New preset form / the Your images grid rise into place, image tiles pop in and shrink away with the rest sliding over, image tiles and overlay rows lift under the pointer, the Your images box breathes while files are dragged over it, jump bar chips ease, the "In preview" tag pops, and the Presets preview fades in on each new render.
+
 ## v1.9.123 (2026-12-16)
 
 `simposter-v2` branch (cloud agent).
