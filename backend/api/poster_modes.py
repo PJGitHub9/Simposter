@@ -174,3 +174,23 @@ def api_poster_plan_keep_mine(req: PosterPlanApplyRequest):
     from .. import poster_plan
     return poster_plan.keep_mine(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
                                  req.tmdb_id, req.tvdb_id)
+
+
+# --- Library list view (pr-116 edits) --------------------------------------------------
+
+class LibraryListRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: Optional[str] = None
+    media_type: str = "movie"
+    items: List[Dict[str, Any]] = Field(default_factory=list)  # [{key, tmdb_id?, tvdb_id?}]
+
+
+@router.post("/library-list")
+def api_library_list(req: LibraryListRequest):
+    """The List view's rows: each title's poster source and overlays, plan and
+    rules, MediUX follows and (TV) title cards. Read only (backend/library_list.py)."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > library_list.MAX_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {library_list.MAX_ITEMS} titles per request")
+    return library_list.rows_for(req.server_id, req.library_id, media_type, req.items)

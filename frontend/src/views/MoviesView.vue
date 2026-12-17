@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
 import LoadingTiles from '../components/common/LoadingTiles.vue'
 import MoreMenu from '../components/common/MoreMenu.vue'
+import LibraryList from '../components/common/LibraryList.vue'
 import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useMovies } from '../composables/useMovies'
@@ -308,6 +309,15 @@ const allLabels = computed(() => {
 const filterCached = ref(false)
 const filterMode = ref<string>('')
 
+// Posters (the grid) or List (pr-116 edits): one row per title with its poster
+// source, overlays, plan, follows and title cards. Kept for every library page.
+const VIEW_KEY = 'simposter-library-view'
+const viewMode = ref<'grid' | 'list'>((() => {
+  try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+})())
+watch(viewMode, (v) => { try { localStorage.setItem(VIEW_KEY, v) } catch { /* ignore */ } })
+const libraryList = ref<{ reload: () => Promise<void> } | null>(null)
+
 const filtered = computed(() => {
   const term = (props.search || '').trim().toLowerCase()
   let result = movies.value
@@ -499,6 +509,7 @@ const handleSelect = (movie: Movie) => {
 const onWindowChanged = () => {
   const key = windowMovie.value?.key
   if (key) handleRefreshPoster(String(key), true)
+  libraryList.value?.reload()
 }
 
 const nextPage = () => {
@@ -605,6 +616,13 @@ onMounted(async () => {
       </button>
       <div class="controls" :class="{ 'mobile-open': mobileFiltersOpen }">
         <div class="control-group">
+          <label for="view-select">View</label>
+          <select id="view-select" v-model="viewMode" class="control-select">
+            <option value="grid">Posters</option>
+            <option value="list">List</option>
+          </select>
+        </div>
+        <div class="control-group">
           <label for="sort-select">Sort</label>
           <select id="sort-select" v-model="sortBy" class="control-select">
             <option value="title">Title</option>
@@ -672,9 +690,10 @@ onMounted(async () => {
       <div class="callout">Loading movies…</div>
       <LoadingTiles />
     </div>
-    <MovieGrid v-else heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <MovieGrid v-else-if="viewMode === 'grid'" heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <LibraryList v-else ref="libraryList" :items="filtered" :isTv="false" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
     <TitleWindow v-if="windowMovie" :movie="windowMovie" @close="windowMovie = null" @changed="onWindowChanged" />
-    <div class="toolbar pagination">
+    <div v-if="viewMode === 'grid'" class="toolbar pagination">
       <div class="pager">
         <button @click="prevPage" :disabled="page === 1">Prev</button>
         <span>{{ page }} / {{ totalPages }}</span>

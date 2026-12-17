@@ -1,0 +1,371 @@
+"""The library list view (pr-116 edits): one row per title with what the
+database knows about it, for the library pages' List view.
+
+Read only: nothing here sends, renders or changes a plan. Every lookup is a
+bulk read of a table Simposter already keeps, so a whole library costs a
+handful of queries, and a table that isn't there yet reads as empty.
+
+Per title:
+  poster     where the poster on the server came from, by Simposter's records:
+               mediux_set  a followed MediUX set (creator)
+               mediux      MediUX first (a ranked creator's poster)
+               fallback    MediUX first sent the design (no ranked creator yet)
+               design      a Simposter design sent automatically (preset)
+               by_hand     sent by you (the editor, Batch Edit, an import)
+               server      the server's own poster
+             plus its overlays (the overlay preset drawn on it, if any)
+  plan       the poster plan (mode) and the rule that decides it
+  rules      every label/tag rule the title matched at its last check
+  following  the MediUX pieces that follow a set: whole set, posters only or
+             title cards only, with the creators
+  cards      TV: where the episode title cards came from, how many episodes
+             have one Simposter sent, and the overlays drawn on them
+"""
+import json
+import logging
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from . import database as db
+
+logger = logging.getLogger("simposter")
+
+MAX_ITEMS = 20000
+_CHUNK = 500
+
+# poster_history: what counts as a poster put on the server, and who did it.
+SENT_ACTIONS = ("sent_to_plex", "sent_to_media_server", "resent_to_plex", "resent_to_media_server",
+                "overlay_only_sent")
+BY_HAND_SOURCES = ("manual", "batch")
+MEDIUX_SOURCES = ("mediux_first", "mediux_follow")
+
+POSTER_LABELS = {
+    "mediux_set": "MediUX set",
+    "mediux": "MediUX",
+    "fallback": "Simposter design (no MediUX yet)",
+    "design": "Simposter design",
+    "by_hand": "Sent by hand",
+    "server": "Server's poster",
+}
+CARD_LABELS = {
+    "mediux_set": "MediUX set",
+    "mediux": "From MediUX",
+    "design": "Simposter design",
+    "made": "Made in Simposter",
+    "server": "Server's title cards",
+}
+MODE_LABELS = {
+    "full": "Simposter design",
+    "overlay_only": "Server poster + overlays",
+    "leave_alone": "Keep server poster",
+    "mediux": "MediUX",
+    "mediux_overlay": "MediUX + overlays",
+}
+
+
+def _chunks(values: List[Any]) -> Iterable[List[Any]]:
+    for i in range(0, len(values), _CHUNK):
+        yield values[i:i + _CHUNK]
+
+
+def _table_rows(sql: str, args: Tuple = (), create: Optional[str] = None) -> List[Any]:
+    """Rows of one query; [] when the table isn't there yet. Never raises."""
+    try:
+        with db.get_db() as conn:
+            if create:
+                conn.execute(create)
+            return conn.execute(sql, args).fetchall()
+    except Exception as e:
+        logger.debug("[LIST] Read failed (%s): %s", sql.split(" WHERE")[0], e)
+        return []
+
+
+def _in_rows(sql_head: str, column: str, values: List[Any], args: Tuple = ()) -> List[Any]:
+    out: List[Any] = []
+    for part in _chunks(values):
+        marks = ",".join("?" * len(part))
+        out.extend(_table_rows(f"{sql_head} AND {column} IN ({marks})", tuple(args) + tuple(part)))
+    return out
+
+
+class _Names:
+    """Preset names, read once per request."""
+
+    def __init__(self) -> None:
+        self._all: Optional[Dict[str, Any]] = None
+
+    def name(self, template_id: Optional[str], preset_id: Optional[str]) -> Optional[str]:
+        if not preset_id:
+            return None
+        if self._all is None:
+            try:
+                self._all = db.get_all_presets() or {}
+            except Exception:
+                self._all = {}
+        pid = str(preset_id)
+        short = pid.split(":", 1)[1] if ":" in pid else pid
+        for p in (self._all.get(template_id or "uniformlogo") or {}).get("presets", []) or []:
+            if p.get("id") in (pid, short):
+                return p.get("name") or short
+        return short
+
+
+def _overlay_ids(options_json: Optional[str]) -> List[str]:
+    try:
+        o = json.loads(options_json or "{}")
+    except Exception:
+        return []
+    ids = list(o.get("overlay_config_ids") or []) + list(o.get("overlay_config_ids_below") or [])
+    return [str(i) for i in ids if i]
+
+
+def _ikey(media_type: str, tmdb_id, tvdb_id) -> Optional[str]:
+    from . import custom_posters
+    try:
+        return custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+    except (TypeError, ValueError):
+        return None
+
+
+def _rule_number(rules: List[Dict[str, Any]], reason: str) -> Optional[int]:
+    if not reason or reason in ("manual", "library default"):
+        return None
+    from . import design_preset
+    for i, r in enumerate(rules):
+        if design_preset._reason_matches(r, reason):
+            return i + 1
+    return None
+
+
+def _following(rows: List[Any]) -> Optional[Dict[str, Any]]:
+    """The follow rows of one title that still follow: what they cover."""
+    from .mediux_follow import TITLE_CARD
+    live = [r for r in rows if (r["status"] or "following") == "following"]
+    if not live:
+        return None
+    pieces = {r["piece"] for r in live}
+    creators: List[str] = []
+    for r in live:
+        c = r["creator"] or ""
+        if c and c not in creators:
+            creators.append(c)
+    cards = TITLE_CARD in pieces
+    art = bool(pieces - {TITLE_CARD})
+    kind = "whole" if cards and art else ("cards" if cards else "posters")
+    seasons = sorted({int(r["season_index"]) for r in live if r["piece"] == "poster" and int(r["season_index"]) >= 0})
+    return {"kind": kind, "label": {"whole": "Whole set", "cards": "Title cards only", "posters": "Posters only"}[kind],
+            "creators": creators, "pieces": sorted(pieces),
+            "episodes": sum(1 for r in live if r["piece"] == TITLE_CARD), "seasons": len(seasons),
+            "overlays": any(bool(r["with_overlays"]) for r in live if r["piece"] != TITLE_CARD)}
+
+
+def rows_for(server_id: str, library_id: Optional[str], media_type: str,
+             items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """{"rules": [...], "rows": {rating_key: row}} for the given library items
+    ({key, tmdb_id, tvdb_id}). Read only, never raises."""
+    from . import poster_mode, mediux_first
+    server_id = server_id or "plex-1"
+    is_tv = media_type == "tv"
+    items = [dict(it) for it in (items or [])[:MAX_ITEMS] if it.get("key")]
+    names = _Names()
+    try:
+        gid = poster_mode.group_id_for(server_id, str(library_id), media_type) if library_id else ""
+    except Exception:
+        gid = ""
+    rules = poster_mode.rules_for(gid) if gid else []
+    ident_no = {}
+    for i, r in enumerate(rules):
+        ident_no.setdefault(poster_mode.rule_ident(r), i + 1)
+    try:
+        poster_mode.annotate(items, server_id, library_id, media_type)
+    except Exception as e:
+        logger.debug("[LIST] Plans unavailable: %s", e)
+    keys = [str(it["key"]) for it in items]
+    ikeys = {str(it["key"]): _ikey(media_type, it.get("tmdb_id"), it.get("tvdb_id") if is_tv else None)
+             for it in items}
+
+    # Last poster put on the server, per title.
+    last: Dict[str, Any] = {}
+    for r in _in_rows("SELECT rating_key, source, action, template_id, preset_id, created_at, id FROM poster_history "
+                      "WHERE COALESCE(status, 'success') = 'success'", "rating_key", keys):
+        if r["action"] in SENT_ACTIONS:
+            prev = last.get(str(r["rating_key"]))
+            if prev is None or int(r["id"]) > int(prev["id"]):
+                last[str(r["rating_key"])] = r
+    # Overlays drawn on the poster (any server of the title; this server first).
+    ov: Dict[str, Any] = {}
+    for r in _in_rows("SELECT rating_key, server_id, template_id, preset_id, options_json FROM overlay_state "
+                      "WHERE season_index = -1", "rating_key", keys):
+        k = str(r["rating_key"])
+        if k not in ov or r["server_id"] == server_id:
+            ov[k] = r
+
+    follows: Dict[str, List[Any]] = {}
+    mx_pieces: Dict[str, str] = {}
+    hits: Dict[Tuple[str, str], List[str]] = {}
+    if gid:
+        from . import mediux_follow
+        try:
+            mediux_follow.ensure_tables()
+        except Exception:
+            pass
+        for r in _table_rows("SELECT item_key, piece, season_index, creator, with_overlays, status FROM mediux_follows "
+                             "WHERE group_id = ? AND media_type = ?", (gid, media_type)):
+            follows.setdefault(r["item_key"], []).append(r)
+        for r in _table_rows("SELECT item_key, source FROM mediux_first_pieces WHERE group_id = ? AND media_type = ? "
+                             "AND season_index = -1", (gid, media_type), create=mediux_first._TABLE):
+            mx_pieces[r["item_key"]] = r["source"]
+        try:
+            hits = poster_mode._group_hits(gid, media_type)
+        except Exception as e:
+            logger.debug("[LIST] Rule matches unavailable: %s", e)
+
+    cards: Dict[int, Dict[str, Any]] = {}
+    if is_tv:
+        cards = _cards(gid, [it.get("tmdb_id") for it in items], names)
+        mx_card_titles = {r["item_key"] for r in _table_rows(
+            "SELECT item_key FROM mediux_card_titles WHERE group_id = ?", (gid,),
+            create=mediux_first._CARD_TABLE)} if gid else set()
+    group = {}
+    if is_tv and library_id:
+        try:
+            from .config import get_library_group_for
+            group = get_library_group_for(server_id, str(library_id), "tv") or {}
+        except Exception:
+            group = {}
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for it in items:
+        key = str(it["key"])
+        ikey = ikeys.get(key)
+        mode = it.get("poster_mode") or "full"
+        reason = it.get("poster_mode_reason") or ""
+        frows = follows.get(ikey or "", [])
+        poster_follow = next((r for r in frows if r["piece"] == "poster" and int(r["season_index"]) == -1
+                              and (r["status"] or "following") == "following"), None)
+        any_poster_row = next((r for r in frows if r["piece"] == "poster" and int(r["season_index"]) == -1), None)
+        h = last.get(key)
+        src, creator, preset, when = "server", "", None, None
+        mxs = mx_pieces.get(ikey or "") if mode in poster_mode.MEDIUX_MODES else None
+        if poster_follow is not None:
+            src, creator = "mediux_set", poster_follow["creator"] or ""
+        elif mxs == "mediux":
+            src, creator = "mediux", (any_poster_row["creator"] if any_poster_row is not None else "") or ""
+        elif mxs == "template":
+            src = "fallback"
+        elif h is not None:
+            when = h["created_at"]
+            hsrc = (h["source"] or "manual")
+            if h["action"] == "overlay_only_sent":
+                src = "server"
+            elif hsrc in BY_HAND_SOURCES:
+                src = "by_hand"
+            elif hsrc in MEDIUX_SOURCES:
+                src = "mediux"
+                creator = (any_poster_row["creator"] if any_poster_row is not None else "") or ""
+            else:
+                src = "design"
+            if src in ("by_hand", "design") and h["preset_id"]:
+                preset = names.name(h["template_id"], h["preset_id"])
+        if when is None and h is not None:
+            when = h["created_at"]
+        o = ov.get(key)
+        ov_ids = _overlay_ids(o["options_json"]) if o is not None else []
+        poster_ov = names.name(o["template_id"], o["preset_id"]) if (o is not None and ov_ids) else None
+        if poster_ov is None and o is not None and ov_ids:
+            poster_ov = "Overlays"
+        title_hits = hits.get(poster_mode.item_key(media_type, it.get("tmdb_id"),
+                                                    it.get("tvdb_id") if is_tv else None) or ("", ""), [])
+        row: Dict[str, Any] = {
+            "poster": {"source": src, "label": POSTER_LABELS[src], "creator": creator, "preset": preset,
+                       "overlays": poster_ov, "sent_at": when},
+            "plan": {"mode": mode, "label": MODE_LABELS.get(mode, mode), "reason": reason,
+                     "rule": _rule_number(rules, reason),
+                     "manual": reason == "manual", "library_default": reason == "library default" or not reason},
+            "rules": sorted({ident_no[h2] for h2 in title_hits if h2 in ident_no}),
+            "following": _following(frows),
+        }
+        if is_tv:
+            c = cards.get(int(it["tmdb_id"])) if it.get("tmdb_id") else None
+            row["cards"] = _card_row(c, frows, mode, ikey in mx_card_titles if ikey else False, group, names)
+        out[key] = row
+    return {"rules": [{"n": i + 1, "source": r["source"], "value": r["value"], "mode": r["mode"]}
+                      for i, r in enumerate(rules)],
+            "rows": out}
+
+
+def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, Any]]:
+    """Per show (TMDb id): episodes with a card Simposter sent (by origin),
+    episodes with overlays drawn on, the overlay presets, the designed preset."""
+    from . import title_cards, title_card_overlays as tco
+    ids = sorted({int(t) for t in tmdb_ids if t})
+    out: Dict[int, Dict[str, Any]] = {}
+    if not ids:
+        return out
+
+    def get(t: int) -> Dict[str, Any]:
+        return out.setdefault(t, {"sent": set(), "set": set(), "made": set(), "overlaid": set(),
+                                  "overlay_presets": [], "design": None, "overlay_choice": None})
+    try:
+        with db.get_db() as conn:
+            title_cards._ensure_sent_table(conn)
+    except Exception:
+        pass
+    for r in _in_rows("SELECT tmdb_id, season, episode, origin FROM title_card_sent WHERE 1=1", "tmdb_id", ids):
+        if r["season"] is None or r["episode"] is None:
+            continue
+        c = get(int(r["tmdb_id"]))
+        ep = (int(r["season"]), int(r["episode"]))
+        c["sent"].add(ep)
+        if r["origin"] in ("set", "made"):
+            c[r["origin"]].add(ep)
+    try:
+        with db.get_db() as conn:
+            conn.execute(tco._TABLE)
+    except Exception:
+        pass
+    for r in _in_rows("SELECT tmdb_id, season, episode, preset_id FROM title_card_overlays WHERE preset_id IS NOT NULL",
+                      "tmdb_id", ids):
+        if r["tmdb_id"] is None:
+            continue
+        c = get(int(r["tmdb_id"]))
+        if r["season"] is not None and r["episode"] is not None:
+            c["overlaid"].add((int(r["season"]), int(r["episode"])))
+        n = tco._preset_name(str(r["preset_id"]))
+        if n not in c["overlay_presets"]:
+            c["overlay_presets"].append(n)
+    if gid:
+        for r in _table_rows("SELECT tmdb_id, preset_id, source FROM title_card_shows WHERE group_id = ?", (gid,),
+                             create=title_cards._SHOWS_TABLE):
+            if int(r["tmdb_id"]) in ids:
+                get(int(r["tmdb_id"]))["design"] = names.name(tco.CARD_TEMPLATE, r["preset_id"]) \
+                    if r["preset_id"] else "Simposter design"
+    return out
+
+
+def _card_row(c: Optional[Dict[str, Any]], frows: List[Any], mode: str, rule_mediux: bool,
+              group: Dict[str, Any], names: _Names) -> Dict[str, Any]:
+    from .mediux_follow import TITLE_CARD
+    from . import poster_mode
+    c = c or {"sent": set(), "set": set(), "made": set(), "overlaid": set(), "overlay_presets": [], "design": None}
+    followed = [r for r in frows if r["piece"] == TITLE_CARD and (r["status"] or "following") == "following"]
+    creators: List[str] = []
+    for r in followed:
+        if r["creator"] and r["creator"] not in creators:
+            creators.append(r["creator"])
+    preset = None
+    if followed:
+        src = "mediux_set"
+    elif rule_mediux or (mode in poster_mode.MEDIUX_MODES and c["set"]) or \
+            (group.get("titleCardSource") == "mediux" and c["set"]):
+        src = "mediux"
+    elif c["design"]:
+        src, preset = "design", c["design"]
+    elif c["made"]:
+        src = "made"
+    elif c["set"]:
+        src = "mediux_set" if c["set"] else "server"
+    else:
+        src = "server"
+    return {"source": src, "label": CARD_LABELS[src], "creators": creators, "preset": preset,
+            "episodes": len(c["sent"]), "overlaid": len(c["overlaid"]),
+            "overlays": ", ".join(c["overlay_presets"]) or None}
