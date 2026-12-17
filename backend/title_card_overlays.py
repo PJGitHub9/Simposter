@@ -824,3 +824,35 @@ def run_for_shows(tmdb_ids: Set[int]) -> Dict[str, int]:
         for k, v in counts.items():
             total[k] += v
     return total
+
+
+# --------------------------------------------------------------------------
+# The overlay editor's preview
+# --------------------------------------------------------------------------
+
+def preview_episodes(server_id: str, show_key: str) -> List[Dict[str, Any]]:
+    """A show's episodes, in order, for the editor's episode picker:
+    [{key, season, episode, title}]. Raises when the server can't list them."""
+    from . import title_cards as tc
+    if _card_type(server_id) is None:
+        raise ValueError("this server doesn't take title cards")
+    eps = tc.episodes(server_id, str(show_key))
+    out = [{"key": str(e["key"]), "season": int(e["season"]), "episode": int(e["episode"]),
+            "title": e.get("title") or ""} for e in eps]
+    return sorted(out, key=lambda e: (e["season"] == 0, e["season"], e["episode"]))
+
+
+def preview_image(server_id: str, item_id: str) -> Optional[bytes]:
+    """The episode's title card as the overlays would start from: the
+    server's own image kept before Simposter drew on it, else the image on
+    the server now. None when it has none."""
+    from . import title_cards as tc
+    typ = _card_type(server_id)
+    if typ is None:
+        return None
+    row = _rows(server_id).get(str(item_id))
+    if row and row.get("fingerprint"):
+        kept = _read_clean(server_id, str(item_id))
+        if kept:
+            return kept
+    return tc.download(typ, server_id, str(item_id))

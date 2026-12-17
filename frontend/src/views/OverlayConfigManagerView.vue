@@ -217,6 +217,8 @@ const posterLoading = ref(false)
 const previewLibraries = ref<Array<{key: string, title: string, type: string, server?: string}>>([])
 const previewLibrariesLoading = ref(false)
 const previewSelectedLibrary = ref<{key: string, title: string, type: string, server?: string} | null>(null)
+// The library the picked item came from (the picker forgets its library when reopened).
+const selectedItemLib = ref<{key: string, title: string, type: string, server?: string} | null>(null)
 
 // Preview mode: 'item' uses real Plex metadata, 'testing' uses manual dropdowns
 const previewMode = ref<'item' | 'testing'>('testing')
@@ -274,6 +276,33 @@ const previewCard = computed(() => previewPosterLevel.value === 'episode')
 const EXAMPLE_EPISODE: Record<string, string> = Object.fromEntries(
   TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example]),
 )
+// A title card overlay is previewed on a TV show's episode: only TV libraries are offered.
+const shownLibraries = computed(() =>
+  previewCard.value ? previewLibraries.value.filter(l => l.type === 'show') : previewLibraries.value)
+// The real show's episodes, to pick the one the preview draws on (its title card and values).
+interface PreviewEpisode { key: string; season: number; episode: number; title: string }
+const previewEpisodes = ref<PreviewEpisode[]>([])
+const previewEpisodesLoading = ref(false)
+const previewEpisodesNote = ref('')
+const previewEpisodeKey = ref('')
+let episodesFor = ''
+const previewEpisode = computed(() => previewEpisodes.value.find(e => e.key === previewEpisodeKey.value) || null)
+const episodeCode = (e: PreviewEpisode) => `S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}`
+const episodeSeasons = computed(() => {
+  const out: Array<{ season: number; episodes: PreviewEpisode[] }> = []
+  for (const e of previewEpisodes.value) {
+    const last = out[out.length - 1]
+    if (last && last.season === e.season) last.episodes.push(e)
+    else out.push({ season: e.season, episodes: [e] })
+  }
+  return out
+})
+/** The episode values ({episode_code}, {episode_title}, ...): the picked episode's, else the examples. */
+const episodeValues = computed<Record<string, string>>(() => {
+  const e = previewEpisode.value
+  if (!e) return EXAMPLE_EPISODE
+  return { ...EXAMPLE_EPISODE, season_number: String(e.season), episode: String(e.episode), episode_code: episodeCode(e), episode_title: e.title }
+})
 const previewRequestedSeasons = ref('S1–S3')
 const previewSeasonRequested = ref('yes')
 const previewDaysSinceRequest = ref('3')
@@ -1311,7 +1340,7 @@ const openMovieSearch = async () => {
   backToLibraries()
   showMovieSearch.value = true
   await loadPreviewLibraries()
-  if (tmdbMode.value) await setTmdbType('movie')
+  if (tmdbMode.value) await setTmdbType(previewCard.value ? 'tv' : 'movie')
 }
 
 const selectLibrary = async (lib: {key: string, title: string, type: string, server?: string}) => {
@@ -1399,6 +1428,8 @@ const loadBackdropImage = (movie: SimpleMovie) => loadImage(`${apiBase}/api/back
 
 const cardBgImage = ref<HTMLImageElement | null>(null)
 let cardBgKey = ''
+const episodeImageUrl = (server: string, itemId: string) =>
+  `${apiBase}/api/overlay-preview/episode-image?server_id=${encodeURIComponent(server)}&item_id=${encodeURIComponent(itemId)}`
 const loadCardBg = async () => {
   const movie = selectedMovie.value
   if (!movie) {
@@ -1406,13 +1437,50 @@ const loadCardBg = async () => {
     cardBgKey = ''
     return
   }
-  if (!previewCard.value || cardBgKey === movie.key) return
-  cardBgKey = movie.key
+  if (!previewCard.value) return
+  const ep = previewEpisode.value
+  const server = selectedItemLib.value?.server
+  const want = `${movie.key}|${ep && server ? ep.key : ''}`
+  if (cardBgKey === want) return
+  cardBgKey = want
   cardBgImage.value = null
-  const img = await loadBackdropImage(movie)
-  if (cardBgKey !== movie.key) return
+  // The episode's title card as the server has it, else the show's backdrop.
+  let img = ep && server ? await loadImage(episodeImageUrl(server, ep.key)) : null
+  if (cardBgKey !== want) return
+  if (!img) img = await loadBackdropImage(movie)
+  if (cardBgKey !== want) return
   cardBgImage.value = img
   nextTick(renderPreview)
+}
+/** Lists the picked show's episodes (title card overlays only) and picks the first one. */
+const loadEpisodes = async () => {
+  const movie = selectedMovie.value
+  const lib = selectedItemLib.value
+  if (!previewCard.value || !movie || isTmdbKey(movie.key) || lib?.type !== 'show' || !lib.server) {
+    if (!movie) { previewEpisodes.value = []; previewEpisodeKey.value = ''; previewEpisodesNote.value = ''; episodesFor = '' }
+    return
+  }
+  const want = `${lib.server}|${movie.key}`
+  if (episodesFor === want) return
+  episodesFor = want
+  previewEpisodes.value = []
+  previewEpisodeKey.value = ''
+  previewEpisodesNote.value = ''
+  previewEpisodesLoading.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-preview/episodes?server_id=${encodeURIComponent(lib.server)}&rating_key=${encodeURIComponent(movie.key)}`)
+    if (episodesFor !== want) return
+    const data = res.ok ? await res.json() : null
+    const eps: PreviewEpisode[] = data?.episodes || []
+    previewEpisodes.value = eps
+    previewEpisodeKey.value = (eps.find(e => e.season > 0) || eps[0])?.key || ''
+    if (!res.ok) previewEpisodesNote.value = "Couldn't list this show's episodes, so the show's backdrop is used."
+    else if (!eps.length) previewEpisodesNote.value = 'This show has no episodes on the server yet.'
+  } catch {
+    if (episodesFor === want) previewEpisodesNote.value = "Couldn't list this show's episodes, so the show's backdrop is used."
+  } finally {
+    if (episodesFor === want) previewEpisodesLoading.value = false
+  }
 }
 const mainBg = () => (previewCard.value && cardBgImage.value) || posterBgImage.value
 
@@ -1433,6 +1501,7 @@ const selectMovie = async (movie: SimpleMovie) => {
     return
   }
   selectedMovie.value = movie
+  selectedItemLib.value = previewSelectedLibrary.value
   previewItemMetadata.value = {}
   previewItemLabels.value = []
   previewItemFilePaths.value = []
@@ -1465,6 +1534,7 @@ const selectMovie = async (movie: SimpleMovie) => {
 
 const clearPoster = () => {
   selectedMovie.value = null
+  selectedItemLib.value = null
   previewMode.value = 'testing'
   posterBgImage.value = null
   previewItemMetadata.value = {}
@@ -1517,11 +1587,11 @@ const previewServerValues = (): string[] => {
   return [id, type]
 }
 
-const itemContext = (d: ItemData, mediaType: string, title?: string) => buildContext({
+const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
-  ...(previewCard.value ? { ...EXAMPLE_EPISODE, poster_level: 'episode' } : {}),
+  ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
 })
 
 /** Context from the example values, with some fields swapped (used by compare tiles). */
@@ -1573,7 +1643,7 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
     if (previewPosterLevel.value === 'season') meta.season_requested = previewSeasonRequested.value
   }
   meta.poster_level = previewPosterLevel.value
-  if (previewCard.value) Object.assign(meta, EXAMPLE_EPISODE)
+  if (previewCard.value) Object.assign(meta, episodeValues.value)
   else if (previewPosterLevel.value === 'season') meta.season_number = EXAMPLE_EPISODE.season_number
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
@@ -1593,6 +1663,7 @@ const previewContext = computed(() => {
       { metadata: { ...meta, ...previewItemMetadata.value }, labels: previewItemLabels.value, file_paths: previewItemFilePaths.value, lists: previewItemLists.value },
       previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie',
       selectedMovie.value?.title,
+      episodeValues.value,
     )
   }
   return exampleContext({}, selectedMovie.value?.title)
@@ -2521,7 +2592,16 @@ watch(previewStudio, () => { nextTick(renderPreview) })
 watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
-watch([previewCard, selectedMovie], () => { loadCardBg() })
+watch([previewCard, selectedMovie], async () => {
+  // A movie can't be a title card's background: drop it when the overlay is for title cards.
+  if (previewCard.value && selectedMovie.value && selectedItemLib.value && selectedItemLib.value.type !== 'show') {
+    clearPoster()
+    return
+  }
+  await loadEpisodes()
+  loadCardBg()
+})
+watch(previewEpisodeKey, () => { loadCardBg(); nextTick(renderPreview) })
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
 let needsTimer: ReturnType<typeof setTimeout> | undefined
 watch(itemNeedsKey, () => {
@@ -2797,6 +2877,7 @@ watch(showEditor, (val) => {
     dragEnabled.value = false
     draggingIdx.value = null
     selectedMovie.value = null
+    selectedItemLib.value = null
     posterBgImage.value = null
     showMovieSearch.value = false
   }
@@ -3930,7 +4011,7 @@ onMounted(() => {
                   <span class="preview-as-label">Preview with</span>
                   <div class="preview-mode-toggle">
                     <button :class="['mode-btn', previewMode === 'testing' && 'active']" @click="previewMode = 'testing'">Example values</button>
-                    <button :class="['mode-btn', previewMode === 'item' && 'active']" @click="useRealItem">A real movie or show</button>
+                    <button :class="['mode-btn', previewMode === 'item' && 'active']" @click="useRealItem">{{ previewCard ? 'A real show' : 'A real movie or show' }}</button>
                   </div>
                 </div>
                 <div class="preview-as">
@@ -3942,7 +4023,7 @@ onMounted(() => {
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
-                    {{ selectedMovie ? selectedMovie.title : (previewMode === 'item' ? 'Pick a movie or show...' : 'Use a real poster as the background...') }}
+                    {{ selectedMovie ? selectedMovie.title : previewCard ? (previewMode === 'item' ? 'Pick a show...' : 'Use a real episode as the background...') : (previewMode === 'item' ? 'Pick a movie or show...' : 'Use a real poster as the background...') }}
                   </button>
                   <button v-if="selectedMovie" class="btn-clear-poster" @click="clearPoster" title="Clear">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3950,6 +4031,17 @@ onMounted(() => {
                     </svg>
                   </button>
                 </div>
+
+                <label v-if="previewCard && selectedMovie && (previewEpisodes.length || previewEpisodesLoading || previewEpisodesNote)" class="preview-value-field preview-today preview-episode">
+                  <span>Episode</span>
+                  <span v-if="previewEpisodesLoading" class="item-val">Loading episodes...</span>
+                  <span v-else-if="previewEpisodesNote" class="item-val">{{ previewEpisodesNote }}</span>
+                  <select v-else v-model="previewEpisodeKey">
+                    <optgroup v-for="sg in episodeSeasons" :key="sg.season" :label="sg.season === 0 ? 'Specials' : `Season ${sg.season}`">
+                      <option v-for="ep in sg.episodes" :key="ep.key" :value="ep.key">{{ episodeCode(ep) }}{{ ep.title ? ` · ${ep.title}` : '' }}</option>
+                    </optgroup>
+                  </select>
+                </label>
 
                 <label v-if="usesToday" class="preview-value-field preview-today">
                   <span>Pretend today is</span>
@@ -4226,7 +4318,7 @@ onMounted(() => {
                 <polyline points="15 18 9 12 15 6"/>
               </svg>
             </button>
-            <h3>{{ previewSelectedLibrary ? previewSelectedLibrary.title : 'Select library' }}</h3>
+            <h3>{{ previewSelectedLibrary ? previewSelectedLibrary.title : (previewCard ? 'Select a TV library' : 'Select library') }}</h3>
           </div>
           <button class="btn-close" @click="showMovieSearch = false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -4239,9 +4331,10 @@ onMounted(() => {
           <template v-if="!previewSelectedLibrary">
             <div v-if="previewLibrariesLoading" class="search-empty">Loading libraries...</div>
             <div v-else-if="previewLibraries.length === 0" class="search-empty">No libraries found. Check your media servers in Settings.</div>
+            <div v-else-if="shownLibraries.length === 0" class="search-empty">No TV show libraries found. A title card overlay is previewed on a show's episode.</div>
             <div v-else class="library-list">
               <button
-                v-for="lib in previewLibraries"
+                v-for="lib in shownLibraries"
                 :key="`${lib.server || ''}:${lib.key}`"
                 class="library-btn"
                 @click="selectLibrary(lib)"
@@ -4255,7 +4348,7 @@ onMounted(() => {
           <!-- Step 2: item search -->
           <template v-else>
             <div v-if="tmdbMode" class="library-list" style="flex-direction: row; margin-bottom: 8px;">
-              <button class="library-btn" :style="previewSelectedLibrary.type !== 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('movie')"><span class="library-name">Movies (TMDb)</span></button>
+              <button v-if="!previewCard" class="library-btn" :style="previewSelectedLibrary.type !== 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('movie')"><span class="library-name">Movies (TMDb)</span></button>
               <button class="library-btn" :style="previewSelectedLibrary.type === 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('tv')"><span class="library-name">TV Shows (TMDb)</span></button>
             </div>
             <input
@@ -4724,6 +4817,7 @@ onMounted(() => {
 .preview-value-field input[type='date'] { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); color-scheme: dark; }
 :root[data-theme='light'] .preview-value-field input[type='date'] { color-scheme: light; }
 .preview-today { flex-direction: row; align-items: center; gap: 0.4rem; margin: 0.35rem 0; }
+.preview-episode select { flex: 1; min-width: 0; }
 
 .element-warn { color: #fbbf24; font-size: var(--fs-body); cursor: help; flex-shrink: 0; }
 .warn-list { grid-column: 1 / -1; margin: 0; padding: 0.4rem 0.6rem; list-style: none; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); border-radius: 6px; color: #fbbf24; font-size: var(--fs-meta); line-height: 1.45; }

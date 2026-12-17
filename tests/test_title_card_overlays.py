@@ -417,5 +417,38 @@ def test_overlay_shape_is_kept_for_the_editor():
     assert got[0]["shape"] == "card"
 
 
+def test_the_editor_previews_on_a_real_episode():
+    from fastapi import HTTPException
+    from backend.api import overlay_config
+    setup(eps=[
+        {"key": "e00", "season": 0, "episode": 1, "title": "Special", "stamp": "z", "season_key": "s0"},
+        {"key": "e12", "season": 1, "episode": 2, "title": "The Freelancer", "stamp": "a2", "season_key": "s1"},
+        {"key": "e11", "season": 1, "episode": 1, "title": "Pilot", "stamp": "a1", "season_key": "s1"},
+    ])
+    ON_SERVER["e11"] = img((20, 60, 120))
+    eps = overlay_config.api_overlay_preview_episodes("jellyfin-1", "show-1")["episodes"]
+    # In order, specials last, with what the picker shows
+    assert [(e["season"], e["episode"], e["title"]) for e in eps] == [(1, 1, "Pilot"), (1, 2, "The Freelancer"), (0, 1, "Special")]
+    original = ON_SERVER["e11"]
+    res = overlay_config.api_overlay_preview_episode_image("jellyfin-1", "e11")
+    assert res.body == original and res.media_type == "image/jpeg"
+    # Once Simposter has drawn on it, the preview starts from the server's own image, not ours
+    run()
+    assert ON_SERVER["e11"] != original
+    assert overlay_config.api_overlay_preview_episode_image("jellyfin-1", "e11").body == original
+    try:
+        overlay_config.api_overlay_preview_episode_image("jellyfin-1", "nope")
+        raise AssertionError("expected a 404")
+    except HTTPException as e:
+        assert e.status_code == 404
+    # A server that takes no title cards lists nothing
+    mf._server_type = lambda sid: "kometa"
+    try:
+        overlay_config.api_overlay_preview_episodes("jellyfin-1", "show-1")
+        raise AssertionError("expected a 502")
+    except HTTPException as e:
+        assert e.status_code == 502
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

@@ -398,6 +398,34 @@ def _preview_field_ok(name: str) -> bool:
     return base in _PREVIEW_REGIONAL_FIELDS and bool(_re.fullmatch(r"[A-Z]{2}", region))
 
 
+@router.get("/overlay-preview/episodes")
+def api_overlay_preview_episodes(server_id: str, rating_key: str):
+    """A show's episodes, for previewing a title card overlay on one of them."""
+    from .. import title_card_overlays as tco
+    try:
+        return {"episodes": tco.preview_episodes(server_id, rating_key)}
+    except Exception as e:
+        logger.debug("[OVERLAY_PREVIEW] Episodes of %s on %s: %s", rating_key, server_id, e)
+        raise HTTPException(502, "Couldn't list this show's episodes")
+
+
+@router.get("/overlay-preview/episode-image")
+def api_overlay_preview_episode_image(server_id: str, item_id: str):
+    """The episode's title card before any overlays, for the preview."""
+    from .. import title_card_overlays as tco
+    try:
+        data = tco.preview_image(server_id, item_id)
+    except Exception as e:
+        logger.debug("[OVERLAY_PREVIEW] Title card %s on %s: %s", item_id, server_id, e)
+        data = None
+    if not data:
+        raise HTTPException(404, "No title card")
+    head = bytes(data[:12])
+    media = ("image/png" if head.startswith(b"\x89PNG") else
+             "image/webp" if head[:4] == b"RIFF" and head[8:12] == b"WEBP" else "image/jpeg")
+    return Response(content=data, media_type=media, headers={"Cache-Control": "private, max-age=300"})
+
+
 @router.get("/overlay-preview-metadata")
 def api_overlay_preview_metadata(
     rating_key: str,

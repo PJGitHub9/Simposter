@@ -111,6 +111,7 @@ A ⚠ on a layer's header means something is incomplete, for example an image la
 
 - **Preview with: Example values** lets you set test values (resolution, codecs, ratings…) and see which layers appear. Only the fields your overlay uses are listed; **More values** shows the rest.
 - **Preview with: A real movie or show** uses a real item's data from your library, including its MDBList ratings.
+- A **title card overlay** is previewed on a TV show only. Pick the show, then the **Episode**: the preview uses that episode's own title card from your server (before Simposter's overlays) and its episode code, title and numbers.
 - **Compare on several posters** shows small previews for three example items plus any real items you add, so you can check a rule set at a glance.
 - Layers that won't be drawn for the current values show faded in the main preview.
 
