@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.127',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Code housekeeping: the batch, webhook and movie scan code is split into smaller files, and the History and Batch Edit pages now share their logic. No change in behaviour.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.126',
     date: '2026-12-17',
     sections: [

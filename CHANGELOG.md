@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.127 (2026-12-17)
+
+`simposter-v2` branch (cloud agent).
+
+### Changed
+- **Code housekeeping, no change in behaviour.** The largest backend and frontend files are split into smaller ones. `backend/api/batch.py` -> `batch_shared.py`, `batch_render.py`, `batch_tv.py`, `batch_movie.py`; `backend/api/webhooks.py` -> `webhook_helpers.py`, `webhook_lookup.py`, `webhook_sync.py`; `backend/api/movies.py` -> `asset_cache.py`, `library_scan.py`, `local_assets.py` (their routes are included last, so the route list is unchanged). The old modules re-export every moved name. History page drift tab and retry queue logic moved to `useHistoryDrift` and `useRetryQueue`; the movie and TV Batch Edit pages share their list, filter, paging and cache code through `useBatchList` and `useLibrarySessionCache`. ARCHITECTURE.md and WORKFLOW.md point to the new files. Files changed by the title card overlays work (pull 116) were left alone.
+
 ## v1.9.126 (2026-12-17)
 
 `simposter-v2` branch (cloud agent).

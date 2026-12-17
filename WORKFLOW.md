@@ -44,7 +44,7 @@ Collections route through the same manual-editor pipeline, just with a different
 
 2. **Backend** (`batch.py`):
    - Creates a `ThreadPoolExecutor` with `concurrentRenders` workers (default 2, configurable up to 10 in Settings → Performance)
-   - For each item, `_process_single_movie()` / `_process_single_tv_show()` runs the full render pipeline:
+   - For each item, `_process_single_movie()` (`batch_movie.py`) / `_process_single_tv_show()` (`batch_tv.py`) runs the full render pipeline:
      - Fetches poster/logo from TMDb/Fanart
      - **Fallback IS active here** — if no logo, switches to the configured fallback preset (e.g. text-only)
      - Fetches Plex media metadata for overlay badges

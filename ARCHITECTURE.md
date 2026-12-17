@@ -93,7 +93,8 @@ This document explains how Simposter starts, how the backend and frontend intera
 - `api_movie_poster` — Fetch/cached poster bytes or JSON metadata
 - `api_movie_labels` / `api_movie_labels_bulk` — Fetch Plex labels
 - `api_tmdb_images` — Merge TMDb + Fanart images respecting priority
-- `api_scan_library` — Walk Plex library, cache movies/posters/labels
+- `api_scan_library` — Walk Plex library, cache movies/posters/labels (in `library_scan.py`, included into this router)
+- Local asset routes are in `local_assets.py` (also included into this router); poster/logo/art cache helpers are in `asset_cache.py`
 
 #### `tv_shows.py`
 - `api_tv_shows` — List TV shows (cached DB if fresh, otherwise Plex)
@@ -113,7 +114,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 
 #### `batch.py`
 - `/api/batch-movies` / `/api/batch-tv-shows` — Process multiple movies/TV shows with template/preset (a legacy combined `/api/batch` endpoint still exists for backward compatibility)
-- `_process_single_movie()` / `_render_and_save_poster()` — the shared per-item render functions batch, webhook, auto-generate, and the retry queue all funnel through
+- `_process_single_movie()` (`batch_movie.py`), `_process_single_tv_show()` (`batch_tv.py`) and `_render_and_save_poster()` (`batch_render.py`) — the shared per-item render functions batch, webhook, auto-generate, and the retry queue all funnel through. Shared batch status and per-server send helpers are in `batch_shared.py`; `batch.py` re-exports all of them
 - Supports concurrent rendering via `ThreadPoolExecutor` (`concurrentRenders`, up to 10)
 - Logo/poster fallback logic matching preview behavior, plus overlay-cache reuse for a 3-5x speedup over the manual editor's uncached render
 
@@ -142,6 +143,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 - `/webhook/sonarr/{template_id}/{preset_id}` — Sonarr TV webhook (matches by exact TVDb GUID; `include_seasons` query param)
 - `/webhook/tautulli` — Tautulli event handler (`added`/`updated`/`watched` events, fully custom JSON payload)
 - All three: shared webhook secret support, `?test=true` dry-run mode, ignore-label filtering — see [docs/WEBHOOKS.md](docs/WEBHOOKS.md) for setup and payload details
+- Helpers live beside it: `webhook_helpers.py` (cooldowns, cache updates, labels, poster modes), `webhook_lookup.py` (finding the item on each server), `webhook_sync.py` (pending and cross-server poster sync); `webhooks.py` re-exports them
 
 #### `presets.py` / `template_manager.py`
 - CRUD for presets; import/export (merge mode)
