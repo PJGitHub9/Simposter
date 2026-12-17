@@ -90,7 +90,14 @@ def _fill_maintainerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
         tmdb_id, tvdb_id, media_type = _item_ids(ctx)
         if tvdb_id in (None, "") and ctx.get("tvdb_id"):
             tvdb_id = ctx.get("tvdb_id")
-        match = md.lookup(ctx.get("rating_key"), tmdb_id, tvdb_id, media_type)
+        match = None
+        if ctx.get("episode_rating_key"):
+            # A title card: the episode's own collections, then its season's and show's.
+            server = ctx.get("media_server")
+            server = server[0] if isinstance(server, list) and server else server
+            match = md.lookup_episode(ctx["episode_rating_key"], str(server or "") or None)
+        if not match:
+            match = md.lookup(ctx.get("rating_key"), tmdb_id, tvdb_id, media_type)
     except Exception as e:
         notes["removal_date"] = f"Maintainerr lookup failed: {e}"
         return

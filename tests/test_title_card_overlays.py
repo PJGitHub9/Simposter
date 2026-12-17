@@ -471,5 +471,107 @@ def test_a_full_size_frame_covers_the_whole_card():
     assert pixel(card, (w // 2, h // 2))[2] > 100                 # the middle stays see-through
 
 
+
+# --- pr-116 edits: Maintainerr episode collections, designed cards ---------
+
+def _maintainerr(rows):
+    from backend import maintainerr_client as mc, maintainerr_data as md
+    mc.is_configured = lambda: True
+    md.ensure_fresh = lambda background=True: None
+    with db.get_db() as c:
+        c.execute("DELETE FROM maintainerr_items")
+        c.executemany("INSERT INTO maintainerr_items (media_type, media_server_id, tmdb_id, tvdb_id, collection_name, "
+                      "deletion_date, media_server_type) VALUES (?, ?, ?, ?, ?, ?, 'jellyfin')", rows)
+        c.commit()
+
+
+LEAVING = dict(BADGE, text="Leaving {leaving_date}",
+               conditions=[{"field": "maintainerr_collection", "op": "contains", "value": "Episodes Leaving"}])
+
+
+def test_an_episode_in_a_maintainerr_episode_collection_gets_its_own_date():
+    from backend import maintainerr_data as md
+    assert "episode" in md.TYPES
+    setup()
+    _maintainerr([("episode", "e12", 46952, 266189, "Episodes Leaving Plex", "2027-01-20T10:00:00.000Z")])
+    save_overlay([LEAVING])
+    counts, items = run()
+    assert [k for k, _ in UPLOADS] == ["e12"], (UPLOADS, counts)   # only the episode in the collection
+    assert "Leaving Jan 20" in " ".join(items[0]["overlay"]), items
+    # An episode id is never matched as a show or season
+    assert md.lookup("e12", 46952, 266189, "tv") is None
+    assert md.lookup_episode("e12", "plex") is None                # another server type's id
+
+
+def _designed(ep_key="e11", preset="cardp"):
+    ep = next(e for e in EPS["jellyfin-1"] if e["key"] == ep_key)
+    c = {"type": "jellyfin", "server_id": "jellyfin-1", "rating_key": "show-1", "title": "The Blacklist", "year": 2013}
+    base = img((200, 200, 200))
+    opts = (db.get_preset("titlecard", preset) or {}).get("options") or {}
+    tc._send_designed(c, ep, base, opts, preset, "g-tv", 46952, 266189, {})
+    return base
+
+
+def test_a_designed_card_gets_its_presets_overlays():
+    setup(dict(GROUP, titleCardOverlayPresetId=None))
+    base = _designed()
+    sent = ON_SERVER["e11"]
+    assert pixel(sent, (165, 115)) != pixel(base, (165, 115))     # the badge is drawn
+    assert tco._read_clean("jellyfin-1", "e11") == base             # the card as designed is kept
+    row = tco._rows("jellyfin-1")["e11"]
+    assert row["template_id"] == tco.DESIGNED and row["preset_id"] == "cardp" and "S01E01" in str(row["summary"])
+    assert "e11" in tc._sent_rows("jellyfin-1")                     # still Simposter's own card
+    # Another card of its own drops the overlay record
+    tc._send("jellyfin", "jellyfin-1", "e11", img((1, 2, 3)), "made")
+    assert "e11" not in tco._rows("jellyfin-1")
+
+
+def test_a_designed_card_follows_its_episodes_maintainerr_collection():
+    setup(dict(GROUP, titleCardOverlayPresetId=None))
+    save_overlay([LEAVING])
+    _maintainerr([])
+    base = _designed()
+    assert ON_SERVER["e11"] == base                                 # nothing applies yet
+    UPLOADS.clear()
+    counts, _ = run()
+    assert not UPLOADS and counts["unchanged"] == 1, counts          # e12 (the server's card) is left alone
+    # The episode joins "Episodes Leaving Plex": the next run draws on the card as designed
+    _maintainerr([("episode", "e11", 46952, 266189, "Episodes Leaving Plex", "2027-01-20T10:00:00.000Z")])
+    counts, items = run()
+    assert counts["updated"] == 1 and [k for k, _ in UPLOADS] == ["e11"], (counts, items)
+    assert "Leaving Jan 20" in " ".join(items[0]["overlay"])
+    assert tco._read_clean("jellyfin-1", "e11") == base
+    assert tco._rows("jellyfin-1")["e11"]["template_id"] == tco.DESIGNED
+    # It leaves the collection: the card goes back to the design
+    _maintainerr([])
+    UPLOADS.clear()
+    counts, _ = run()
+    assert counts["updated"] == 1 and ON_SERVER["e11"] == base, counts
+    assert any(p["group_id"] == "g-tv" for p in tco.by_preset("cardp"))   # offered on a preset save
+
+
+def test_turning_server_card_overlays_off_keeps_designed_cards():
+    setup()
+    run()                                    # e11 and e12: the server's cards with overlays
+    base = _designed("e11")                  # then e11 gets a designed card
+    designed = ON_SERVER["e11"]
+    UPLOADS.clear()
+    ui = db.get_ui_settings()
+    ui["libraryGroups"][0]["titleCardOverlayPresetId"] = None
+    db.save_ui_settings(ui)
+    counts, _ = run()
+    assert [k for k, _ in UPLOADS] == ["e12"], (UPLOADS, counts)   # only the server's card is put back
+    assert ON_SERVER["e11"] == designed and tco._rows("jellyfin-1")["e11"]["template_id"] == tco.DESIGNED
+    assert tco._read_clean("jellyfin-1", "e11") == base
+
+
+def test_the_designer_preview_uses_the_episodes_values():
+    setup()
+    _maintainerr([("episode", "e12", 46952, 266189, "Episodes Leaving Plex", "2027-01-20T10:00:00.000Z")])
+    meta = tco.design_metadata(46952, 1, 2, "jellyfin-1")
+    assert meta["episode_rating_key"] == "e12" and meta["episode_code"] == "S01E02", meta
+    assert tco.design_metadata(46952, 9, 9) == {}
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

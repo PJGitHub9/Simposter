@@ -683,26 +683,6 @@ const offerRefresh = async (configId: string, configName: string) => {
   }
 }
 
-// Move an overlay to the other list (poster <-> title card). Presets that
-// already use it keep it; the preset pickers then offer it under its new kind.
-const moveKind = async (config: OverlayConfig) => {
-  const to: OverlayKind = kindOf(config) === 'card' ? 'poster' : 'card'
-  const where = to === 'card' ? 'title card overlays' : 'poster overlays'
-  if (!confirm(`Move "${config.name}" to ${where}? It will be previewed and offered as one from now on. Presets that already use it keep it.`)) return
-  try {
-    const res = await fetch(`${apiBase}/api/overlay-configs/save`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...config, shape: to, conditions: config.conditions ?? null }),
-    })
-    if (!res.ok) throw new Error(String(res.status))
-    await loadConfigs()
-    overlayKind.value = to
-  } catch (e) {
-    alert(`Couldn't move the overlay: ${e instanceof Error ? e.message : e}`)
-  }
-}
-
 const saveConfig = async () => {
   if (!selectedConfig.value) return
   // Only a change that can alter posters offers a refresh (not a rename).
@@ -1433,6 +1413,8 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
     if (needs.lists.length) params.set('lists', needs.lists.join(','))
     if (needs.types.length) params.set('badge_types', needs.types.join(','))
     if (needs.fields.length) params.set('fields', needs.fields.join(','))
+    // A title card: the picked episode's own data (its Maintainerr collections).
+    if (previewCard.value && previewEpisodeKey.value) params.set('episode_key', previewEpisodeKey.value)
     const res = await fetch(`${apiBase}/api/overlay-preview-metadata?${params}`)
     if (!res.ok) return null
     const data = await res.json()
@@ -2632,7 +2614,11 @@ watch([previewCard, selectedMovie], async () => {
   await loadEpisodes()
   loadCardBg()
 })
-watch(previewEpisodeKey, () => { loadCardBg(); nextTick(renderPreview) })
+watch(previewEpisodeKey, async () => {
+  loadCardBg()
+  if (previewMode.value === 'item' && selectedMovie.value) await fetchItemMetadata(selectedMovie.value.key)
+  nextTick(renderPreview)
+})
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
 let needsTimer: ReturnType<typeof setTimeout> | undefined
 watch(itemNeedsKey, () => {
@@ -3008,7 +2994,7 @@ onMounted(() => {
         <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
       </div>
       <div v-else class="configs-list">
-        <div v-for="config in shownConfigs" :key="config.id" class="config-item">
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id }">
           <input
             type="checkbox"
             class="share-check"
@@ -3043,7 +3029,6 @@ onMounted(() => {
               <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
               <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
                 <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
-                <button role="menuitem" @click="openConfigMenu = null; moveKind(config)">{{ kindOf(config) === 'card' ? 'Move to poster overlays' : 'Move to title card overlays' }}</button>
                 <div class="menu-sep" aria-hidden="true"></div>
                 <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
               </div>
@@ -4511,6 +4496,9 @@ onMounted(() => {
 .menu-sep { height: 1px; background: var(--border, #2a2f3e); margin: 0.25rem 0; }
 .config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
+/* An open ... menu sits above the sections below it (a hover lift would
+   otherwise trap it under them). */
+.config-item.menu-open { position: relative; z-index: 45; transform: none !important; }
 .config-info { flex: 1; min-width: 0; }
 .share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
 .config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: var(--fs-body); }

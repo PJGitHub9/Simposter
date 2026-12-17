@@ -1,7 +1,7 @@
 # backend/maintainerr_data.py
 """Snapshot of Maintainerr's collections and "when does this item leave".
 
-One fetch per media type (movie, show, season) replaces the whole snapshot in
+One fetch per media type (movie, show, season, episode) replaces the whole snapshot in
 `maintainerr_items`. It's used for an hour; a stale snapshot is still used
 while a background sync runs, and Overlay Refresh forces a sync before it
 checks posters. An item's removal date is the earliest
@@ -24,7 +24,9 @@ STALE_SECONDS = 3600
 # After a failed fetch, renders wait this long before trying again (Overlay
 # Refresh, which forces a sync, still tries every run).
 RETRY_AFTER_FAILURE_SECONDS = 300
-TYPES = ("movie", "show", "season")
+# Episodes (pr-116 edits): a title card is checked against its episode's own
+# collections first.
+TYPES = ("movie", "show", "season", "episode")
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -104,7 +106,13 @@ def sync(force: bool = False) -> bool:
         try:
             rows: List[tuple] = []
             for type_id in TYPES:
-                rows.extend(_rows_from(type_id, mc.fetch_overlay_data(type_id)))
+                try:
+                    rows.extend(_rows_from(type_id, mc.fetch_overlay_data(type_id)))
+                except mc.MaintainerrError as e:
+                    # An older Maintainerr may not take episodes: keep the rest.
+                    if type_id != "episode":
+                        raise
+                    logger.info("[MAINTAINERR] Couldn't read the episode collections: %s", e)
         except mc.MaintainerrError as e:
             with db.get_db() as conn:
                 conn.execute("INSERT INTO maintainerr_sync (id, fetched_at, last_error, last_attempt_at) VALUES (1, "
@@ -156,6 +164,40 @@ def ensure_fresh(background: bool = True) -> None:
     threading.Thread(target=_background_sync, name="maintainerr-sync", daemon=True).start()
 
 
+def _server_type_of(rating_key: str) -> str:
+    try:
+        return str(db.get_server_id_for_rating_key(str(rating_key)) or "plex-1").split("-")[0].lower()
+    except Exception:
+        return "plex"
+
+
+def lookup_episode(episode_key: Optional[str], server_type: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """An episode's own removal date and collections (Maintainerr's episode
+    collections), or None. Matched by the episode's id on its server only: an
+    episode's TMDb/TVDB ids are its show's."""
+    if episode_key in (None, ""):
+        return None
+    typ = (server_type or "plex").split("-")[0].lower()
+    with db.get_db() as conn:
+        rows = conn.execute("SELECT collection_name, deletion_date FROM maintainerr_items WHERE media_type = 'episode' "
+                            "AND media_server_id = ? AND (media_server_type IS NULL OR media_server_type = ?)",
+                            (str(episode_key), typ)).fetchall()
+    return _match(rows)
+
+
+def _match(rows) -> Optional[Dict[str, Any]]:
+    if not rows:
+        return None
+    dates = [d for d in (_parse_add_date(r[1]) for r in rows) if d]
+    if not dates:
+        return None
+    names: List[str] = []
+    for r in rows:
+        if r[0] and r[0] not in names:
+            names.append(r[0])
+    return {"deletion": min(dates), "collections": names}
+
+
 def lookup(rating_key: Optional[str], tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, Any]]:
     """The item's removal date (earliest of its collections) and collection
     names, or None. Matches the item's own id first, then TMDb/TVDB ids, so
@@ -172,10 +214,7 @@ def lookup(rating_key: Optional[str], tmdb_id: Any, tvdb_id: Any, media_type: st
         # Maintainerr's ids belong to the one server it manages; an Emby id can
         # equal an unrelated Plex rating key, so ids are only compared within the
         # same server type (an item not in the scan cache counts as Plex).
-        try:
-            item_type = str(db.get_server_id_for_rating_key(str(rating_key)) or "plex-1").split("-")[0].lower()
-        except Exception:
-            item_type = "plex"
+        item_type = _server_type_of(str(rating_key))
         with db.get_db() as conn:
             rows = conn.execute("SELECT collection_name, deletion_date FROM maintainerr_items WHERE media_type IN (%s) "
                                 "AND media_server_id = ? AND (media_server_type IS NULL OR media_server_type = ?)"
@@ -190,16 +229,7 @@ def lookup(rating_key: Optional[str], tmdb_id: Any, tvdb_id: Any, media_type: st
         if not rows and kind == "show" and tmdb:
             rows = conn.execute("SELECT collection_name, deletion_date FROM maintainerr_items "
                                 "WHERE media_type = 'show' AND tmdb_id = ?", (tmdb,)).fetchall()
-    if not rows:
-        return None
-    dates = [d for d in (_parse_add_date(r[1]) for r in rows) if d]
-    if not dates:
-        return None
-    names: List[str] = []
-    for r in rows:
-        if r[0] and r[0] not in names:
-            names.append(r[0])
-    return {"deletion": min(dates), "collections": names}
+    return _match(rows)
 
 
 def local_date(deletion: datetime, tz: Optional[tzinfo] = None) -> date:

@@ -244,16 +244,20 @@ _SENT_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_sent (server_id TEXT NOT N
                "fingerprint TEXT, stamp TEXT, changed_at TIMESTAMP, PRIMARY KEY (server_id, item_id))")
 
 
-def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[str] = None) -> None:
+def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[str] = None,
+                   keep_overlays: bool = False) -> None:
     """origin (v1.9.120): "set" for a MediUX set's card, "made" for one made
-    in Simposter, so the title window can tell them apart."""
+    in Simposter, so the title window can tell them apart. keep_overlays: a
+    designed card redrawn with its overlays keeps its overlay record."""
     from . import database as db, poster_drift
-    # A card Simposter made replaces the server's image: no overlays on it any more.
-    try:
-        from . import title_card_overlays
-        title_card_overlays.forget(server_id, item_id)
-    except Exception as e:
-        logger.debug("[TITLE_CARDS] Couldn't drop the overlay record of %s %s: %s", server_id, item_id, e)
+    # A card Simposter made replaces the server's image: no overlays on it any
+    # more (a designed card's own overlays are recorded again after the send).
+    if not keep_overlays:
+        try:
+            from . import title_card_overlays
+            title_card_overlays.forget(server_id, item_id)
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] Couldn't drop the overlay record of %s %s: %s", server_id, item_id, e)
     try:
         fp = poster_drift.fingerprint(data)
         with db.get_db() as conn:
@@ -530,6 +534,26 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Opt
     _remember_sent(server_id, item_id, data, origin)
 
 
+def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: Dict[str, Any],
+                   preset_id: Optional[str], gid: Optional[str], tmdb_id, tvdb_id,
+                   seasons: Dict[Any, Dict[str, Any]]) -> None:
+    """Send a designed card to one copy's episode, with the preset's
+    overlays drawn for that episode (pr-116 edits). Raises like _send."""
+    from . import title_card_overlays as tco
+    ids, below = tco.option_lists(options)
+    payload, record = base, None
+    if ids:
+        show = {"server_id": c["server_id"], "rating_key": str(c["rating_key"]), "title": c.get("title"),
+                "year": c.get("year"), "tmdb_id": tmdb_id, "tvdb_id": tvdb_id}
+        try:
+            payload, record = tco.designed_card(show, ep, base, ids, below, preset_id, gid, seasons)
+        except Exception as e:
+            logger.warning("[TITLE_CARDS] Overlays on S%02dE%02d failed, sent without them: %s",
+                           int(ep["season"]), int(ep["episode"]), e)
+    _send(c["type"], c["server_id"], ep["key"], payload, "made")
+    tco.keep_designed(record, base)
+
+
 def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     """Put `data` on the episode as its title card, without remembering it as
     a card Simposter made (title_card_overlays.py uploads the server's own
@@ -742,7 +766,8 @@ def _season_episodes(tmdb_id: int, season: int) -> Dict[int, Dict[str, Any]]:
 def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[str], show_title: str,
                 year, season: int, episode: int, episode_title: str) -> bytes:
     """One title card as JPEG bytes: the title card preset over `background`
-    (the episode's still) with the show's logo. Overlays are left off."""
+    (the episode's still) with the show's logo. Overlays are left off here:
+    _send_designed draws them per episode copy, with that episode's values."""
     from .rendering import render_poster_image
     opts = dict(preset_options or {})
     for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
@@ -794,9 +819,11 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
     except Exception as e:
         out["errors"].append(f"{label}: {e}")
         return out
+    seasons: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
     for c, ep in targets:
         try:
-            _send(c["type"], c["server_id"], ep["key"], data, "made")
+            _send_designed(c, ep, data, options, preset_id or None, gid, tmdb_id, tvdb_id,
+                           seasons.setdefault(c["server_id"], {}))
             out["servers"].append(c["server_id"])
         except Exception as e:
             out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
@@ -882,6 +909,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     logo = batch_art._first_logo(images)
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
     tmdb_eps: Dict[int, Dict[int, Dict[str, Any]]] = {}
+    season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
     per_server: Dict[str, int] = {}
     done = 0
     for sn, en in pairs:
@@ -903,7 +931,8 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         ok = False
         for c, ep in targets if data else []:
             try:
-                _send(c["type"], c["server_id"], ep["key"], data, "made")
+                _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id, tvdb_id,
+                               season_meta.setdefault(c["server_id"], {}))
                 ok = True
                 per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
             except Exception as e:

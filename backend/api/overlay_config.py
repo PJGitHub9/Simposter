@@ -435,8 +435,12 @@ def api_overlay_preview_metadata(
     lists: Optional[str] = None,
     badge_types: Optional[str] = None,
     fields: Optional[str] = None,
+    episode_key: Optional[str] = None,
 ):
     """Return Plex media metadata for a given rating_key for use in the overlay config preview.
+
+    episode_key: a title card overlay's preview episode (rating_key is its
+    show), so the episode's own Maintainerr collections count.
 
     If config_id is provided, also resolves streaming_platform and studio via the same
     TMDb pre-pass that apply_overlay_config uses, so item-mode preview reflects real values.
@@ -553,10 +557,10 @@ def api_overlay_preview_metadata(
                     base, _, region = f.partition("@")
                     conds.append({"field": base, "op": "exists", **({"region": region} if region else {})})
                 stand_in = [{"type": "text_label", "conditions": conds}]
-                ctx = overlay_engine.build_context(
-                    {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type},
-                    elements=stand_in,
-                )
+                base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type}
+                if episode_key:
+                    base_meta["episode_rating_key"] = str(episode_key)
+                ctx = overlay_engine.build_context(base_meta, elements=stand_in)
                 for f in wanted:
                     if ctx.get(f) not in (None, ""):
                         info[f] = ctx[f]

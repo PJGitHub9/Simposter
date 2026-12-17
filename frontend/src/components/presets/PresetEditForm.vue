@@ -320,7 +320,7 @@ defineExpose({ dirty })
     </div>
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
-    <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on the server's own title cards, for shows set to keep the server's title cards with this preset's overlays. Title cards Simposter designs don't get them.</p>
+    <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
     <PresetOverlayList
       v-if="group === 'overlays'"
       :model-value="shownLists"

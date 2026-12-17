@@ -14,6 +14,10 @@ import { candidateThumb } from '@/services/mediuxImage'
 import { FIELD_GROUPS, changedFieldPayload, fieldsFor, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
 import type { MovieInput, PresetOptions } from '@/services/types'
 import PreviewOverlay, { type PreviewBox } from '@/components/editor/PreviewOverlay.vue'
+import PresetOverlayList from '@/components/presets/PresetOverlayList.vue'
+import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
+import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
+import { presetOverlayLists, type OverlayLists } from '@/services/presetOverlayLists'
 
 type DesignItem = { key: string; title: string; year?: number | string | null; mediaType?: 'movie' | 'tv-show'; tmdb_id?: number | null }
 type PresetRecord = { id: string; name?: string; options?: Record<string, unknown> }
@@ -70,6 +74,12 @@ const loaded = ref<Record<string, unknown>>({}) // as loaded, so only changed fi
 const baseline = ref('')
 const saving = ref(false)
 
+// Title card overlays (pr-116 edits): the preset's overlay list, set on the
+// Extras tab. They go on every card made with the preset, designed ones too.
+const cardOverlays = ref<OverlayLists>({ ids: [], below: [] })
+const overlayBaseline = ref('')
+const cardConfigs = ref<{ id: string; name: string }[]>([])
+
 function loadValues() {
   const o = current.value?.options || {}
   const v: Record<string, unknown> = {}
@@ -77,8 +87,11 @@ function loadValues() {
   values.value = v
   loaded.value = { ...v }
   baseline.value = JSON.stringify(v)
+  cardOverlays.value = isCard ? presetOverlayLists(o).series : { ids: [], below: [] }
+  overlayBaseline.value = JSON.stringify(cardOverlays.value)
 }
-const dirty = computed(() => baseline.value !== '' && JSON.stringify(values.value) !== baseline.value)
+const overlaysDirty = computed(() => isCard && JSON.stringify(cardOverlays.value) !== overlayBaseline.value)
+const dirty = computed(() => baseline.value !== '' && (JSON.stringify(values.value) !== baseline.value || overlaysDirty.value))
 
 async function loadPresets(selectId?: string) {
   const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
@@ -119,10 +132,12 @@ async function choosePreset(id: string, select?: HTMLSelectElement) {
 const editedOptions = computed<Record<string, unknown>>(() => ({
   ...(current.value?.options || {}),
   ...changedFieldPayload(fields, loaded.value, values.value),
+  ...(overlaysDirty.value ? { overlay_config_ids: [...cardOverlays.value.ids], overlay_config_ids_below: [] } : {}),
 }))
 
 // ---- Tabs and fields ----
-const tabs = FIELD_GROUPS.filter(g => fields.some(f => f.group === g.id))
+// Title cards always show Extras, for the overlay list.
+const tabs = FIELD_GROUPS.filter(g => fields.some(f => f.group === g.id) || (isCard && g.id === 'extras'))
 const tab = ref(tabs[0]?.id || 'image')
 const shownValueOf = (key: string) => values.value[key]
 const sections = computed(() => {
@@ -344,7 +359,14 @@ async function doPreview() {
   const seq = ++previewSeq
   previewLoading.value = true
   const movie: MovieInput = { key: item.value.key, title: item.value.title, year: item.value.year ?? undefined, mediaType: item.value.mediaType || 'movie' }
-  const opts = { ...editedOptions.value, ...episodeVars.value }
+  const opts: Record<string, unknown> = { ...editedOptions.value, ...episodeVars.value }
+  if (isCard) {
+    // The picked show's key is its TMDb id, not a server key: send it as tmdb_id
+    // so the preview looks the episode up (and its overlays' data) by TMDb id.
+    const tmdb = item.value.tmdb_id || cardTmdb.value
+    if (tmdb) Object.assign(movie, { apiMode: true, tmdb_id: tmdb })
+    if (props.sendTo?.server_id) opts.card_server_id = props.sendTo.server_id
+  }
   const data = await render.preview(movie, backdropUrl.value, logoUrl.value, opts as PresetOptions, TPL, isPoster.value ? undefined : currentId.value, false, true)
   if (seq !== previewSeq) return
   previewLoading.value = false
@@ -380,10 +402,14 @@ async function save() {
   saving.value = true
   try {
     const name = current.value.name || current.value.id
-    await savePreset(current.value.id, name)
-    await loadPresets(current.value.id)
+    const id = current.value.id
+    const before = presetOverlayLists(current.value.options || {})
+    const after = presetOverlayLists(editedOptions.value)
+    await savePreset(id, name)
+    await loadPresets(id)
     success(`Saved "${name}"`)
     emit('saved', currentId.value)
+    if (isCard) await offerRefresh(TPL, id, name, before, after)
   } catch (e) {
     notifyError(`Couldn't save: ${e instanceof Error ? e.message : e}`)
   } finally {
@@ -425,6 +451,19 @@ const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
 
 // ---- Fonts ----
 const fonts = ref<string[]>([])
+const { prompt: refreshPrompt, offer: offerRefresh, close: closeRefreshPrompt } = usePresetRefreshPrompt()
+
+async function loadCardConfigs() {
+  if (!isCard) return
+  try {
+    const d = await fetch(`${apiBase}/api/overlay-configs`).then(r => r.json())
+    cardConfigs.value = (d?.configs || [])
+      .filter((c: any) => c.shape === 'card')
+      .map((c: any) => ({ id: String(c.id), name: String(c.name || c.id) }))
+  } catch {
+    cardConfigs.value = []
+  }
+}
 
 onMounted(async () => {
   window.addEventListener('keydown', onKey)
@@ -436,6 +475,7 @@ onMounted(async () => {
   }
   if (item.value) loadImages()
   loadTitles()
+  loadCardConfigs()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
@@ -607,6 +647,12 @@ defineExpose({ dirty })
             </button>
           </div>
           <div class="tad-sections">
+            <section v-if="isCard && tab === 'extras'" class="tad-section">
+              <h5>Overlays</h5>
+              <PresetOverlayList v-model="cardOverlays" :configs="cardConfigs" no-below />
+              <p v-if="!cardConfigs.length" class="tad-help">No title card overlays yet. Make one in Overlays, under Title card overlays.</p>
+              <p class="tad-help">These go on every card made with this preset, on top of the design. Save the preset to keep them.</p>
+            </section>
             <section v-for="sec in sections" :key="sec.title" class="tad-section">
               <h5 v-if="sec.title">{{ sec.title }}</h5>
               <label v-for="f in sec.fields" :key="f.key" class="tad-field" :class="{ bool: f.type === 'bool' }">
@@ -668,6 +714,7 @@ defineExpose({ dirty })
         </section>
       </div>
     </div>
+    <PresetRefreshPrompt v-if="refreshPrompt" :state="refreshPrompt" @close="closeRefreshPrompt" />
   </div>
 </template>
 
