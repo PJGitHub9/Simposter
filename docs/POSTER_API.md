@@ -1,6 +1,6 @@
 # Poster API
 
-Simposter can serve posters to other apps by TMDb id. An app such as Ether asks for a poster by URL, and Simposter answers with your pinned poster, the one already on your media server, or a fresh render from your Uniform Logo preset.
+Simposter can serve posters to other apps by TMDb id. An app such as Ether asks for a poster by URL, and Simposter answers with your pinned poster, the one already on your media server, or a fresh render from your poster preset.
 
 It also works with no media server at all, but **we strongly recommend connecting your Plex, Jellyfin or Emby server** even if you only want the Poster API. With a server, Simposter can read your actual files (4K, HDR, Dolby Vision, audio, edition), get ratings from the server, keep posters up to date when things change, and serve the poster you already have instead of rendering a new one. See [Why connect a media server](#why-connect-a-media-server).
 
@@ -11,7 +11,7 @@ Turn it on in **Settings → Sources → Poster API**. The **🔌 Poster API** p
 ![The Poster API page](images/poster-api.png)
 
 1. Click **Generate** next to the key field, copy the key and **Save**. The key is shown in full only once; after that the page shows a masked value.
-2. Pick a **default movie preset** and **default TV preset** (Uniform Logo presets only). Left on "simposter-main (default)", Simposter uses the `simposter-main` starter preset (or the first Uniform Logo preset if that one was deleted).
+2. Pick a **default movie preset** and **default TV preset** (poster presets only). Left on "simposter-main (default)", Simposter uses the `simposter-main` starter preset (or the first poster preset if that one was deleted).
 3. With more than one library group of a type (for example "Movies" and "4K Movies"), pick the **movie / TV library group** a request uses when it names none. "Any library" uses whichever library has the title, Plex first.
 4. **Wait seconds** (2-30, default 10) is how long a request waits for a render before it is sent to stock TMDb art instead.
 
@@ -39,7 +39,7 @@ The Poster API page shows these URL formats (under **URL formats**) with your ho
 
 ### `preset=` override
 
-`preset=<id>` renders with that Uniform Logo preset instead of the default. Preset ids may contain letters, digits, `_` and `-`. An unknown id, or a Kometa preset, returns 404. Each preset is cached separately.
+`preset=<id>` renders with that poster preset instead of the default. Preset ids may contain letters, digits, `_` and `-`. An unknown id, or a Collection (Kometa) preset, returns 404. Each preset is cached separately.
 
 ### `group=` override
 
@@ -131,4 +131,4 @@ In this mode the sidebar shows only Poster API, Presets, Overlays, Logs and Sett
 
 ## Ether and other clients
 
-Ether's exact poster-URL template syntax has not been verified against a real Ether install. The three URL forms above are meant to cover the common styles; if Ether wants a different placeholder format, use whichever form fits and substitute its id placeholder for the `603`.
+Ether's exact poster-URL syntax has not been verified against a real Ether install. The URL forms above are meant to cover the common styles; if Ether wants a different placeholder format, use whichever form fits and substitute its id placeholder for the `603`.

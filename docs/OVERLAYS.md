@@ -1,6 +1,6 @@
 # Overlays
 
-Overlays are badges, images and text drawn on top of a poster: a 4K or Dolby Vision badge, the audience rating, a "NEW SEASON" ribbon, a frame. Simposter draws them into the poster it renders, so whatever server receives the poster (Plex, Jellyfin, Emby) shows them.
+Overlays are badges, images and text drawn on top of a poster: a 4K or Dolby Vision badge, the audience rating, a "NEW SEASON" ribbon, a frame. Simposter draws them into the poster it renders, so whatever server receives the poster (Plex, Jellyfin, Emby, Silo) shows them.
 
 This guide covers building overlays, the rules that decide which posters get which layers, importing Kometa overlay files, ratings and lists from MDBList, and keeping posters up to date when their overlay would change.
 
@@ -51,7 +51,7 @@ This guide covers building overlays, the rules that decide which posters get whi
 **Stay current**
 - Overlay Refresh finds posters whose overlay would now look different (a new rating, a list, an upgrade, an edited overlay) and re-sends them, on a schedule or right after you edit an overlay, and says what changed.
 
-Works with Plex, Jellyfin and Emby. Labels and editions come from Plex only; see [Limits](#limits).
+Works with Plex, Jellyfin, Emby and Silo. Labels and editions come from Plex only; see [Limits](#limits).
 
 ---
 
@@ -117,7 +117,7 @@ The editor asks before closing with unsaved changes.
 
 ### Your images
 
-**Your images** (collapsed at the bottom of the layer list) holds uploaded overlay images. Images from imported Kometa files land here too.
+**Your images** (on the Overlays page, under Your overlays; it stays open or closed the way you left it) holds uploaded overlay images. Images from imported Kometa files and starter overlays land here too. Each image says which overlays use it (**In 2 overlays**, or **Not used**), and deleting one that's in use lists those overlays first. **Upload images** takes several files at once, or drag files onto the box.
 
 ---
 
@@ -316,7 +316,7 @@ Example: a red box layer with "Show when: Days until removal is set", and a text
 
 ### Seerr requesters
 
-[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General → API Key**) in **Settings → Ratings & Lists → Seerr** and click **Test**.
+[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General → API Key**) in **Settings → Sources → Seerr** and click **Test**.
 
 Text values (Insert value → Seerr):
 
@@ -393,33 +393,35 @@ How it works and its limits:
 
 ## Posters from another app
 
-Some people let another app (Aura, or any tool that uploads posters) choose the poster for some titles, but still want Simposter's overlays on them. Each title can have a **poster mode**, set per library group (the same title in two groups can have two modes; every server in a group shares it):
+Some people let another app (Aura, or any tool that uploads posters) choose the poster for some titles, but still want Simposter's overlays on them. That's part of each title's **poster plan** (the full story is [Poster plans](USER_GUIDE.md#poster-plans) in the User Guide), set per library group: the same title in two groups can have two plans, and every server in a group shares it. Two plans keep the server's poster:
 
-| Mode | What Simposter does |
+| Poster plan | What Simposter does |
 |---|---|
-| **Full** | The default. Simposter renders the whole poster (art, logo, text, effects, overlays) and sends it. |
-| **Overlay only** | Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose and sends that. No logo, text, matte, fade, vignette, grain or border. Which preset: see below. |
-| **Leave alone** | Simposter doesn't touch the poster at all: webhooks, auto-generate, retries, Overlay Refresh, Batch Edit (unless you tick "Include Leave alone titles") and Media Mirror (posters) all skip it. |
+| **Simposter design** | The default. Simposter renders the whole poster (art, logo, text, effects, overlays) and sends it. |
+| **Server poster + overlays** | Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose and sends that. No logo, text, matte, fade, vignette, grain or border. Which preset: see below. |
+| **Keep server poster** | Simposter doesn't touch the poster on its own: webhooks, auto-generate, retries, Overlay Refresh, Batch Edit (unless you tick **Include titles kept as the server's poster or from MediUX**) and Media Mirror (posters) all skip it. A poster you send from the editor still replaces it. |
 
-Set a mode in **Batch Edit** (select titles, then **Set mode**) or per title in the editor (the mode line near Send). Movies and TV Shows show an icon on titles that aren't Full, and have a **Poster mode** filter. A title with no TMDb or TVDB id can't have a mode (it is always Full). Series and season posters follow the show's mode.
+Older versions called these Full, Overlay only and Leave alone.
 
-**Rules**: under each library group in **Settings → Libraries**, add rules that set the mode from a Plex label or a Radarr/Sonarr tag (e.g. label `Aura` means Overlay only, label `Custom` means Leave alone). If several rules match, Leave alone wins. A mode set by hand always beats a rule; "Follow rules" removes it. Jellyfin/Emby tags are planned. The old per-library "webhook ignore labels" became Leave alone rules on upgrade.
+Set a plan in **Batch Edit** (select titles, then **Set poster plan...**) or per title in the editor's **Poster plan** card. Movies and TV Shows show an icon on titles that aren't Simposter design, and have a **Mode** filter. A title with no TMDb or TVDB id can't have a plan (it is always Simposter design). Series and season posters follow the show's plan.
 
-**Radarr/Sonarr tags**: Jellyfin and Emby have no labels, so for those libraries use a tag in Radarr or Sonarr (Aura can add one). Connect Radarr/Sonarr in **Settings → Media Servers**, pick it on the library group ("Radarr for this group" on a movie group, "Sonarr for this group" on a TV group), then add a rule with the source set to Radarr tag or Sonarr tag. The mode applies to every server in the group. Simposter only reads tags; it never changes anything in Radarr or Sonarr.
+**Rules**: in each library group's **Rules** (Settings → Libraries → **Edit**), add **poster plan rules** that set the plan from a Plex label or a Radarr/Sonarr tag (e.g. label `Aura` means Server poster + overlays, label `Custom` means Keep server poster). When several rules match, they stack piece by piece: for the poster, Keep server poster beats Server poster + overlays and MediUX, and those beat Simposter design; a tie goes to the higher rule. A plan set by hand always beats a rule; **Use library rules** in the Poster plan card removes it. Jellyfin/Emby tags are planned. The old per-library "webhook ignore labels" became Keep server poster rules on upgrade.
 
-- Tags are read after each library scan, when you save a group's rules, and when a webhook or a newly scanned title needs its mode (at most once a minute there).
+**Radarr/Sonarr tags**: Jellyfin and Emby have no labels, so for those libraries use a tag in Radarr or Sonarr (Aura can add one). Connect Radarr/Sonarr in **Settings → Media Servers**, pick it on the library group ("Radarr for this group" on a movie group, "Sonarr for this group" on a TV group), then add a rule with the source set to Radarr tag or Sonarr tag. The plan applies to every server in the group. For rules, Simposter only reads tags (it writes to Radarr or Sonarr only when you use **Add webhook** or **Tag the titles Simposter manages**).
+
+- Tags are read after each library scan, when you save a group's rules, and when a webhook or a newly scanned title needs its plan (at most once a minute there).
 - Movies are matched by TMDb id, shows by TVDB id (or TMDb id).
-- If Radarr or Sonarr can't be reached, the modes its tags set earlier stay as they are until it can be read again. The log has a warning.
+- If Radarr or Sonarr can't be reached, the plans its tags set earlier stay as they are until it can be read again. The log has a warning.
 
-**When a rule stops matching**: a title that was Overlay only or Leave alone because of a label or tag, and loses it, goes back to Full. Its card shows an amber warning icon and the editor shows the reason, because Simposter may now replace its poster with a full one. The Poster mode filter has "Lost its rule" to list them. The warning goes away when the label or tag comes back, you set a mode by hand, you click Dismiss in the editor, or Simposter sends a full poster for the title.
+**When a rule stops matching**: a title that kept the server's poster because of a label or tag, and loses it, goes back to Simposter design. Its card shows an amber warning icon and the editor shows the reason, because Simposter may now replace its poster with a full one. The **Mode** filter has **Lost its rule** to list them. The warning goes away when the label or tag comes back, you set a plan by hand, you click Dismiss in the editor, or Simposter sends a full poster for the title.
 
-**The clean copy**: to draw overlays without stacking them, Simposter keeps the other app's poster, without overlays, in `config/cache/clean_base/` (one per server and title, at full size). Every overlay-only render starts from that copy, so a refresh never draws overlays on a poster that already has them. The clean copy is taken from the server's poster when Simposter sees it is not one Simposter itself sent (a poster Simposter sent is never used as the clean copy). If the title's current poster is Simposter's own and no clean copy exists, Simposter uses the art that poster was originally rendered from; with neither, the title waits for the other app's poster. Each server in a group gets its own clean copy, since the other app may only have changed one of them. Cleanup has a "Clean base posters" category for copies of titles that left the library.
+**The clean copy**: to draw overlays without stacking them, Simposter keeps the other app's poster, without overlays, in `config/cache/clean_base/` (one per server and title, at full size). Every Server poster + overlays render starts from that copy, so a refresh never draws overlays on a poster that already has them. The clean copy is taken from the server's poster when Simposter sees it is not one Simposter itself sent (a poster Simposter sent is never used as the clean copy). If the title's current poster is Simposter's own and no clean copy exists, Simposter uses the art that poster was originally rendered from; with neither, the title waits for the other app's poster. Each server in a group gets its own clean copy, since the other app may only have changed one of them. Cleanup has a "Clean base posters" category for copies of titles that left the library.
 
-**Which preset's overlays**: from the editor or Batch Edit, the preset you pick there. When Simposter draws them on its own (the other app changed the poster, Overlay Refresh), it uses the preset last drawn on that title, else the preset it was last sent with, else the library group's auto-generate preset (Settings → Libraries). The editor's poster mode line names the preset for that title, for example "Simposter draws the Plex-Requests overlays on it (this library's auto-generate preset)". With none of the three, no overlays are drawn until you send the title once or set an auto-generate preset.
+**Which preset's overlays**: from the editor or Batch Edit, the preset you pick there. When Simposter draws them on its own (the other app changed the poster, Overlay Refresh), it uses the preset last drawn on that title, else the preset it was last sent with, else the library's overlay preset (**Overlays from** in the group's Library default, Settings → Libraries), else the library's design preset. The editor's Poster plan card names the preset for that title. With none of these, no overlays are drawn until you send the title once or set a design preset.
 
-**When the other app changes a poster**: a library scan notices the change (the poster no longer matches what Simposter sent), stores it as the new clean copy and sends the overlays again. For a title Simposter never sent, the first change the scan sees is taken as the other app's poster (assumed clean) and gets the overlays, using the library group's auto-generate preset. Season posters aren't checked by scans yet. The change is not listed under Changed Outside Simposter for an Overlay only title.
+**When the other app changes a poster**: a library scan notices the change (the poster no longer matches what Simposter sent), stores it as the new clean copy and sends the overlays again. For a title Simposter never sent, the first change the scan sees is taken as the other app's poster (assumed clean) and gets the overlays, using the library's preset as above. Season posters aren't checked by scans yet. The change is not listed under Changed Outside Simposter for a Server poster + overlays title.
 
-Overlay Refresh keeps overlay-only posters up to date from the clean copy. If a preset has no overlays, an Overlay only title is left as it is.
+Overlay Refresh keeps Server poster + overlays posters up to date from the clean copy. If a preset has no overlays, the title is left as it is.
 
 ---
 
@@ -459,7 +461,7 @@ The other install imports it with Presets → Import / Export → **Open file**.
 
 ## Reading the overlay log
 
-Each poster rendered with overlays writes one block to the log (Settings → Logs), for example:
+Each poster rendered with overlays writes one block to the log (the **Logs** page), for example:
 
 ```
 [OVERLAY] Dune (2021): overlays 'Media Info' (81 layers); drew 3 of 81 layers

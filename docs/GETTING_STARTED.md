@@ -184,13 +184,13 @@ Pick the **default preset** new posters use (each is shown on a sample poster), 
 
 <img src="images/wizard-arr.png" alt="Radarr and Sonarr" width="420">
 
-Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. It's one webhook for every library: each title is drawn with its library's design preset. Tick **Tag the titles Simposter manages** to have Simposter add its own tags (like `simposter`) to the titles it manages; your other tags are never changed. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster mode rules. More in [Webhooks](WEBHOOKS.md).
+Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. It's one webhook for every library: each title is drawn with its library's design preset. Tick **Tag the titles Simposter manages** to have Simposter add its own tags (like `simposter`) to the titles it manages; your other tags are never changed. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster plan rules. More in [Webhooks](WEBHOOKS.md).
 
 ### 8. Group settings
 
 <img src="images/wizard-group-rules.png" alt="Group settings" width="420">
 
-For each library group, set its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, posters only. Then, optionally, pick its Radarr or Sonarr and add **poster mode rules**: titles with a certain Plex label or Radarr/Sonarr tag get "Overlay only" (keep another app's poster, add your overlays) or "Leave alone". Skip this if no other app manages your posters. See [Posters from another app](OVERLAYS.md#posters-from-another-app).
+For each library group, set its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, posters only. Then, optionally, pick its Radarr or Sonarr and add **poster plan rules**: titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server poster + overlays** (keep another app's poster, add your overlays) or **Keep server poster**. Skip this if no other app manages your posters; the rules are explained in [Poster plans](USER_GUIDE.md#poster-plans). See [Posters from another app](OVERLAYS.md#posters-from-another-app).
 
 ### 9. Extras (optional)
 
@@ -214,13 +214,21 @@ Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (r
 
 What to do when an item already has a Simposter poster (**Regenerate** or **Resend** the saved one), how many posters to render at once, and the file format for posters saved to disk.
 
-### 12. Notifications and finish
+### 12. Notifications
 
-Optionally turn on notifications to be told when posters are made. The wizard uses Apprise URLs (Discord, Slack, Telegram, email and 70+ more); Settings → Notifications also has a plain Discord webhook option. The last page shows what was set up and starts a scan of your libraries in the background.
+Optionally turn on notifications to be told when posters are made. The wizard uses Apprise URLs (Discord, Slack, Telegram, email and 70+ more); Settings → Notifications also has a plain Discord webhook option.
+
+### 13. Your existing titles
+
+Shown when you picked a default preset and have library groups. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished.
+
+### 14. Finish
+
+The last page shows what was set up and starts a scan of your libraries in the background.
 
 <img src="images/wizard-finish.png" alt="Finished" width="420">
 
-For posters on titles you already have, run [Batch Edit](USER_GUIDE.md#batch-edit) once the scan is done. If you skipped the wizard or deleted a starter preset, Presets → Import / Export → **Import Simposter defaults** brings them back.
+To do more titles later, use [Batch Edit](USER_GUIDE.md#batch-edit). If you skipped the wizard or deleted a starter preset, Presets → **Import** → **Import Simposter defaults** brings them back.
 
 ### Upgrading from v1 (main or webui-overhaul-dev)
 
@@ -245,22 +253,22 @@ The [User Guide](USER_GUIDE.md) explains every part of the editor and the other 
 
 | Tab | What's in it |
 |-----|--------------|
-| **General** | Theme, poster display density, deduplication, default sort |
-| **Sources** | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, and Maintainerr (see [OVERLAYS.md](OVERLAYS.md#ratings)) |
-| **Libraries** | **Library groups** (link the same library across Plex/Jellyfin/Emby — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md)), each shown as a one-line summary; **Edit** opens its auto-generate preset, Merge items, poster mode rules (Leave alone / Overlay only from Plex labels or Radarr/Sonarr tags) and the Plex labels to remove when sending; **Kometa compatibility** (always removes the "Overlay" label for every Plex library), add/remove libraries (removing purges that library's cache/DB rows, keeping History) |
-| **Media Servers** | Add, name, test and remove Plex, Jellyfin, Emby and Silo servers (removing one purges its cached data on save); Radarr and Sonarr (tags for poster mode rules); turn the [Poster API](POSTER_API.md) on or off |
+| **General** | Theme, posters per page, timezone (for schedules and History times), hiding duplicate movies, default sort |
+| **Sources** | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [OVERLAYS.md](OVERLAYS.md#ratings)) |
+| **Libraries** | **Library groups** (link the same library across Plex/Jellyfin/Emby — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md)), each shown as a one-line summary; **Edit** opens a window with **Linked libraries**, **Artwork** (the Library default: poster plan, design preset and what is sent on its own), **Rules** (poster plan rules from Plex labels or Radarr/Sonarr tags, see [Poster plans](USER_GUIDE.md#poster-plans)), **Server changes** (what happens when art changes on the server, Plex labels to remove) and **Scan and remove**; **Kometa compatibility** (always removes the "Overlay" label for every Plex library), add/remove libraries (removing purges that library's cache/DB rows, keeping History) |
+| **Media Servers** | Add, name, test and remove Plex, Jellyfin, Emby and Silo servers (removing one purges its cached data on save); Radarr and Sonarr (their tags for poster plan rules, **Add webhook**, and **Tag the titles Simposter manages**) |
 | **Output** | Save-location path templates (with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names) for movies, TV shows, and collections; batch subfolder option; image format/quality |
 | **Automation** | **Webhooks** (auto-send to your media servers, season posters, the webhook secret and **Make a webhook URL**); **Items that already have a poster** (regenerate or resend, and **Reuse a recent poster for (days)**, which protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID); the **Retry queue**; **When sending** (send logos with posters by default, and an optional Plex label added after a poster is sent) |
 | **Performance** | Concurrent renders (up to 10 — see the tip below), overlay cache, API rate limits, cache management |
 | **Notifications** | Discord webhook and Apprise URLs, per-event toggles (batch / manual / webhook / auto-generate / Media Mirror / Overlay Refresh / app updates), which library groups to notify for |
-| **Advanced** | API source priority order (used for every poster Simposter picks), **Backup** (export and restore), the **Run setup wizard** button, and the other pages' settings |
+| **Advanced** | API source priority order (used for every poster Simposter picks), **Settings backup** (export and restore), **UI animations**, **Run setup wizard** and **Run the v2 tour** |
 | **Cleanup** | Find and clear Simposter's own stale cache (reversible), compact Simposter's database, scheduled cleanup, and **Media Server Maintenance** for each of your servers |
 
 | Output | Notifications |
 |---|---|
 | ![Settings → Output](images/settings-output.png) | ![Settings → Notifications](images/settings-notifications.png) |
 
-> **Tip:** if batch renders feel slow, try raising **Concurrent Rendering** in Performance — it's not capped at a low number the way some tools are. Going from 2 to ~8-9 workers has been measured cutting total batch time by more than half on real libraries, at the cost of each individual item taking a bit longer (worth it for the total time saved). Overlay cache should also stay on; it's the single biggest speed lever for the Uniform Logo template.
+> **Tip:** if batch renders feel slow, try raising **Concurrent Rendering** in Performance — it's not capped at a low number the way some tools are. Going from 2 to ~8-9 workers has been measured cutting total batch time by more than half on real libraries, at the cost of each individual item taking a bit longer (worth it for the total time saved). Overlay cache should also stay on; it's the single biggest speed lever for the poster template.
 
 ---
 
@@ -282,15 +290,19 @@ The [User Guide](USER_GUIDE.md) explains every part of the editor and the other 
 | `PLEX_URL` | Plex server URL | `http://plex:32400` |
 | `PLEX_TOKEN` | Plex auth token | `xxxyyyzzz` |
 | `PLEX_MOVIE_LIBRARY_NAME` | Movie library name | `Movies` |
+| `PLEX_MOVIE_LIBRARY_NAMES` | Several movie library names, comma-separated | `Movies,4K Movies` |
 | `TMDB_API_KEY` | TMDb API key | `abcd1234` |
 | `TVDB_API_KEY` | TVDB API key | `efgh5678` |
 | `FANART_API_KEY` | Fanart.tv API key | `ijkl9012` |
+| `MDBLIST_API_KEY` | MDBList API key (ratings and lists for overlays) | `mnop3456` |
 | `JELLYFIN_URL` | Adds a Jellyfin server to Settings → Media Servers (with `JELLYFIN_API_KEY`) | `http://jellyfin:8096` |
 | `JELLYFIN_API_KEY` | API key for that Jellyfin server | `0123abcd` |
+| `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → Automation (see [Webhooks](WEBHOOKS.md#shared-setup)) | `a-long-random-string` |
+| `ALLOWED_ORIGINS` | Other web addresses allowed to call Simposter's API from a browser, comma-separated. Simposter refuses changes a browser sends from any other site (localhost is always allowed) | `https://dash.example.com` |
 | `DISABLE_UPDATE_CHECK` | Set to `1` to stop Simposter checking GitHub for a newer version of your branch | `1` |
 | `CONFIG_DIR` | Config directory path (Docker default: `/config`) | `/config` |
 
-For Docker, set these under `environment:` in `docker-compose.yml`. For local dev, put them in a `.env` file at the repo root (see [`.env.example`](../.env.example)). Env vars only seed a **fresh, unconfigured** database on first startup — once you've set something through the wizard or Settings, that saved value takes priority from then on, so changing/removing an env var later won't silently override what you've already configured in the UI. If you remove Plex in Settings → Media Servers, `PLEX_URL`/`PLEX_TOKEN` are ignored from then on, so Plex doesn't come back on the next restart. `JELLYFIN_URL`/`JELLYFIN_API_KEY` add the server once; after that it's managed in Settings → Media Servers (a server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server). Emby servers are set up in the UI only. `TVDB_API_KEY`/`FANART_API_KEY` are used until a key is saved in Settings → General.
+For Docker, set these under `environment:` in `docker-compose.yml`. For local dev, put them in a `.env` file at the repo root (see [`.env.example`](../.env.example)). Env vars only seed a **fresh, unconfigured** database on first startup — once you've set something through the wizard or Settings, that saved value takes priority from then on, so changing/removing an env var later won't silently override what you've already configured in the UI. If you remove Plex in Settings → Media Servers, `PLEX_URL`/`PLEX_TOKEN` are ignored from then on, so Plex doesn't come back on the next restart. `JELLYFIN_URL`/`JELLYFIN_API_KEY` add the server once; after that it's managed in Settings → Media Servers (a server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server). Emby servers are set up in the UI only. `TVDB_API_KEY`/`FANART_API_KEY` are used until a key is saved in Settings → Sources.
 
 ---
 

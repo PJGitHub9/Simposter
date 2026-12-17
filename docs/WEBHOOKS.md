@@ -2,7 +2,7 @@
 
 Simposter can generate and send a poster automatically the moment new media is imported, without you ever opening the app. Three sources are supported: **Radarr** (movies), **Sonarr** (TV), and **Tautulli** (either, event-driven off Plex activity instead of the *arr apps).
 
-All three URLs are also generated for you in **Settings → Automation** — you don't have to hand-build them, but this page explains what each part means and covers a couple of things the generator doesn't show (dry-run testing, poster modes).
+All three URLs are also generated for you in **Settings → Automation** — you don't have to hand-build them, but this page explains what each part means and covers a couple of things the generator doesn't show (dry-run testing, poster plans).
 
 ---
 
@@ -12,7 +12,7 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 ![Settings → Automation](images/settings-automation.png)
 
-**Leave alone and Overlay only** *(poster modes)*: a title set to **Leave alone** is skipped by all three webhooks; a title set to **Overlay only** gets only the preset's overlays drawn on its current poster instead of a full render. Set the mode per title (Batch Edit or the editor) or with rules under each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Leave alone). The old "Webhook Ignore Labels" setting became Leave alone rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [OVERLAYS.md](OVERLAYS.md#posters-from-another-app).
+**Keep server poster and Server poster + overlays** *(poster plans)*: a title set to **Keep server poster** is skipped by all three webhooks; a title set to **Server poster + overlays** gets only the preset's overlays drawn on its current poster instead of a full render. Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Keep server poster). The old "Webhook Ignore Labels" setting became Keep server poster rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [OVERLAYS.md](OVERLAYS.md#posters-from-another-app).
 
 **Existing content mode** (**Settings → Automation**): controls what happens when a webhook fires for something that already has a poster.
 - `Regenerate` *(default)* — always creates a fresh poster
@@ -20,7 +20,7 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 **Smart retry**: if a webhook-triggered render doesn't meet the ideal template conditions (no clearlogo found, no textless poster available), the item is queued and retried automatically on the interval configured in Settings → Automation, instead of leaving a permanently-imperfect poster. See **Smart Retry Queue** in [COLLECTIONS_AND_POSTERS.md](COLLECTIONS_AND_POSTERS.md).
 
-**Label to Add After Sending** (**Settings → Automation**, optional): if set, every item a webhook successfully sends a poster for also gets tagged with this label — handy for filtering/smart-collections on what Simposter has touched. Separate from the per-library "Default Labels to Remove" above.
+**Plex label to add** (**Settings → Automation → When sending**, optional, Plex only): if set, every item a webhook successfully sends a poster for also gets tagged with this label — handy for filtering/smart-collections on what Simposter has touched. Separate from the labels to remove, which are set per library in Settings → Libraries.
 
 ---
 
@@ -158,7 +158,7 @@ This is a general troubleshooting checklist — two of the steps below use test 
    http://your-server:8003/api/webhook/radarr/uniformlogo/default?test=true
    ```
    Use `?test=true` if it's the first query param on the URL, or `&test=true` if you're already passing `secret`/`include_seasons`/`template_id` — see each section above for the exact join character for that source.
-3. Check **Settings → Logs** — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR_WEBHOOK]`/`[SONARR_WEBHOOK]`/`[TAUTULLI_WEBHOOK]` prefixes), so you can confirm it arrived even without appending `test=true`.
-4. Confirm the item isn't set to Leave alone (a Leave alone rule on its library group, or set by hand).
+3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR_WEBHOOK]`/`[SONARR_WEBHOOK]`/`[TAUTULLI_WEBHOOK]` prefixes), so you can confirm it arrived even without appending `test=true`.
+4. Confirm the item isn't set to Keep server poster (a rule on its library group, or set by hand).
 5. Check the log line about where Simposter searched — if it says there was nowhere to look, check that your library group is saved in Settings → Libraries and the server is enabled in Settings → Media Servers.
 6. If you've set a webhook secret, double check it's actually being sent — a mismatched or missing secret is a silent rejection (403), not an error dialog.
