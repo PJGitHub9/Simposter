@@ -37,6 +37,16 @@ the overlays off puts the clean copies back on the next run.
 Cards Simposter made itself (a MediUX set, a title card preset) are left alone:
 they are in title_card_sent. Sending one of those to an episode drops its
 record here (forget(), called from title_cards._remember_sent).
+
+MediUX title cards with Simposter's overlays (pr-116 edits): a title card
+preset's overlays can be drawn on the cards Simposter takes from MediUX sets.
+Which preset (mediux_card_preset()): the one picked for the show in the title
+window's MediUX import, else the show's MediUX rule (cardOverlayPresetId),
+else the library's (mediuxCardOverlayPresetId, when its titles get their
+posters from MediUX). Such a card is recorded like a designed card (template
+DESIGNED, the MediUX card as its clean copy), so Overlay Refresh keeps its
+overlays current, follows a change of preset, and puts the card back as
+MediUX made it when the overlays are turned off.
 """
 from __future__ import annotations
 
@@ -73,6 +83,7 @@ _TABLE = (
 # One run at a time: an Overlay Refresh run and a new-episode run never
 # upload the same card side by side.
 _lock = threading.RLock()
+_UNSET: Any = object()
 
 
 # --------------------------------------------------------------------------
@@ -107,10 +118,111 @@ def group_setting(group: Optional[Dict[str, Any]]) -> Optional[List[str]]:
     if g.get("mediaType") == "movie":
         return None
     ids: List[str] = []
-    for pid in [library_preset(g)] + _rule_presets(g):
+    for pid in [library_preset(g)] + _rule_presets(g) + mediux_presets(g):
         if pid and pid not in ids:
             ids.append(pid)
     return ids or None
+
+
+# --------------------------------------------------------------------------
+# MediUX title cards with overlays
+# --------------------------------------------------------------------------
+
+MEDIUX_MODES = ("mediux", "mediux_overlay")
+_MX_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_mediux_overlay (group_id TEXT NOT NULL, item_key TEXT NOT NULL, "
+             "preset_id TEXT, updated_at TEXT, PRIMARY KEY (group_id, item_key))")
+
+
+def mediux_library_preset(group: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The title card preset whose overlays go on the MediUX title cards of
+    this library's titles, when its titles get their posters from MediUX."""
+    g = group or {}
+    if g.get("mediaType") == "movie" or g.get("posterModeDefault") not in MEDIUX_MODES:
+        return None
+    pid = g.get("mediuxCardOverlayPresetId")
+    return str(pid) if pid else None
+
+
+def _choice_rows(group_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    with db.get_db() as conn:
+        conn.execute(_MX_TABLE)
+        sql, args = "SELECT group_id, item_key, preset_id FROM title_card_mediux_overlay", []
+        if group_id is not None:
+            sql += " WHERE group_id = ?"
+            args.append(str(group_id))
+        return [dict(zip(("group_id", "item_key", "preset_id"), r)) for r in conn.execute(sql, args).fetchall()]
+
+
+def mediux_presets(group: Dict[str, Any]) -> List[str]:
+    """Every title card preset this group draws on MediUX title cards."""
+    out: List[str] = []
+    pid = mediux_library_preset(group)
+    if pid:
+        out.append(pid)
+    for r in group.get("posterModeRules") or []:
+        if isinstance(r, dict) and r.get("mode") in MEDIUX_MODES and r.get("cardOverlayPresetId"):
+            out.append(str(r["cardOverlayPresetId"]))
+    try:
+        out += [str(r["preset_id"]) for r in _choice_rows(str(group.get("id") or "")) if r.get("preset_id")]
+    except Exception as e:
+        logger.debug("%s Picked MediUX card presets: %s", LOG, e)
+    return out
+
+
+def mediux_choice(group_id: str, item_key: str) -> Tuple[bool, Optional[str]]:
+    """(picked, preset) for a show's MediUX title cards picked in the title window."""
+    with db.get_db() as conn:
+        conn.execute(_MX_TABLE)
+        r = conn.execute("SELECT preset_id FROM title_card_mediux_overlay WHERE group_id = ? AND item_key = ?",
+                         (str(group_id), str(item_key))).fetchone()
+    return (True, r[0] or None) if r else (False, None)
+
+
+def _rule_or_library(group: Dict[str, Any], server_id: str, rating_key: str, library_id: Optional[str],
+                     tmdb_id=None, tvdb_id=None, strict: bool = False) -> Optional[str]:
+    from . import piece_plan
+    rule = piece_plan.title_rule(server_id, str(rating_key), library_id, True, tmdb_id, tvdb_id, strict=strict)
+    if rule and rule.get("mode") in MEDIUX_MODES and rule.get("cardOverlayPresetId"):
+        return str(rule["cardOverlayPresetId"])
+    return mediux_library_preset(group)
+
+
+def set_mediux_choice(group: Dict[str, Any], item_key: str, preset_id: Optional[str], server_id: str,
+                      rating_key: str, library_id: Optional[str], tmdb_id=None, tvdb_id=None) -> None:
+    """The title window's MediUX import picked this preset (None: none) for the
+    show's MediUX title cards. Kept only when it differs from what the rule or
+    library gives, so a later change there still reaches the show."""
+    gid = str(group.get("id") or "")
+    try:
+        same = (_rule_or_library(group, server_id, rating_key, library_id, tmdb_id, tvdb_id) or None) == \
+            (preset_id or None)
+    except Exception:
+        same = False
+    with db.get_db() as conn:
+        conn.execute(_MX_TABLE)
+        if same:
+            conn.execute("DELETE FROM title_card_mediux_overlay WHERE group_id = ? AND item_key = ?", (gid, item_key))
+        else:
+            conn.execute("INSERT OR REPLACE INTO title_card_mediux_overlay (group_id, item_key, preset_id, updated_at) "
+                         "VALUES (?, ?, ?, datetime('now'))", (gid, str(item_key), preset_id or None))
+        conn.commit()
+
+
+def mediux_card_preset(group: Optional[Dict[str, Any]], server_id: str, rating_key: str, library_id: Optional[str],
+                       tmdb_id=None, tvdb_id=None, strict: bool = False) -> Optional[str]:
+    """The title card preset whose overlays go on this show's MediUX title
+    cards (see the module docstring), or None. A preset with no overlays
+    counts as none. strict: raise when the show's rules can't be read."""
+    from . import custom_posters
+    g = group or {}
+    pid: Optional[str] = None
+    key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
+    picked = False
+    if key and g.get("id"):
+        picked, pid = mediux_choice(str(g["id"]), key)
+    if not picked:
+        pid = _rule_or_library(g, server_id, rating_key, library_id, tmdb_id, tvdb_id, strict=strict)
+    return pid if pid and preset_lists(pid)[0] else None
 
 
 def preset_lists(preset_id: Optional[str]) -> Tuple[List[str], List[str]]:
@@ -545,6 +657,17 @@ def show_preset(show: Dict[str, Any], group: Dict[str, Any]) -> Optional[str]:
     return library_preset(group)
 
 
+def _mediux_preset_quiet(show: Dict[str, Any], group: Dict[str, Any]) -> Optional[str]:
+    """mediux_card_preset() for a run's show list; None when it can't be read."""
+    if not mediux_presets(group):
+        return None
+    try:
+        return mediux_card_preset(group, show["server_id"], show["rating_key"], show.get("library_id"),
+                                  show.get("tmdb_id"), show.get("tvdb_id"))
+    except Exception:
+        return None
+
+
 def _has_overlaid(show: Dict[str, Any]) -> bool:
     """Cards with Simposter's overlays, or designed cards that may get them."""
     return any(r.get("fingerprint") or r.get("template_id") == DESIGNED
@@ -601,6 +724,19 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
     rows = _rows(server_id, show_key)
     own = tc._sent_rows(server_id)
     seasons: Dict[Any, Dict[str, Any]] = {}
+    mx: Dict[str, Any] = {}
+
+    def mx_preset() -> Any:
+        """The show's MediUX card preset now (_UNSET when it can't be read)."""
+        if "pid" not in mx:
+            try:
+                group = next((g for g in _groups() if str(g.get("id") or "") == str(group_id)), None)
+                mx["pid"] = mediux_card_preset(group, server_id, show_key, show.get("library_id"),
+                                               show.get("tmdb_id"), show.get("tvdb_id"), strict=True)
+            except Exception as e:
+                logger.debug("%s MediUX card preset of %s: %s", LOG, show.get("title"), e)
+                mx["pid"] = _UNSET
+        return mx["pid"]
     uploaded: List[str] = []
     seen: Set[str] = set()
     for ep in sorted(eps, key=lambda e: (int(e["season"]), int(e["episode"]))):
@@ -612,8 +748,14 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
         if key in own:
             # Simposter's own card (MediUX set or a title card preset); a
             # designed card with its preset's overlays is redrawn from its copy.
+            # A MediUX card's preset is the show's choice now (it may change).
+            sent = own[key]
+            from_set = sent.get("origin") == "set"
             if row and row.get("template_id") == DESIGNED:
-                _designed_step(show, typ, ep, row, own[key], mode, force, counts, emit, seasons)
+                _designed_step(show, typ, ep, row, sent, mode, force, counts, emit, seasons,
+                               preset=mx_preset() if from_set else _UNSET)
+            elif from_set and mode != "remove" and mx_preset() not in (None, _UNSET):
+                _adopt_set_card(show, group_id, typ, ep, sent, mx_preset(), mode, counts, emit, seasons)
             continue
         if row and row.get("template_id") == DESIGNED:
             # No longer recorded as Simposter's card: the card as designed is
@@ -746,9 +888,14 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
 
 def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict[str, Any], sent: Dict[str, Any],
                    mode: str, force: bool, counts: Dict[str, int], emit: Callable[[Dict[str, Any]], None],
-                   seasons: Dict[Any, Dict[str, Any]]) -> None:
+                   seasons: Dict[Any, Dict[str, Any]], preset: Any = _UNSET) -> None:
     """One designed card in a run: redraw its preset's overlays on the card as
-    designed when what they show changed ("remove": the card as designed)."""
+    designed when what they show changed ("remove": the card as designed).
+    `preset` (a MediUX card's preset now; _UNSET: keep the card's own): a
+    different preset redraws it with that one, None puts the card back."""
+    if sent.get("origin") != "set":
+        preset = _UNSET
+    sent_preset = row.get("preset_id")
     from . import poster_drift, title_cards as tc
     from .overlay_refresh import _describe_change
     server_id, key = show["server_id"], str(ep["key"])
@@ -767,6 +914,24 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
             else:
                 _delete(server_id, key)
             return
+        if preset is not _UNSET and (preset or None) != (row.get("preset_id") or None):
+            if not preset:
+                # The show's MediUX cards get no overlays any more: the card as MediUX made it.
+                if mode == "check":
+                    counts["changed"] += 1
+                    emit(_entry(show, key, label, "changed", "overlays turned off"))
+                    return
+                base = _read_clean(server_id, key)
+                if base is None:
+                    counts["failed"] += 1
+                    emit(_entry(show, key, label, "failed", "the card as MediUX made it wasn't kept"))
+                    return
+                tc.upload(typ, server_id, key, base)
+                tc._remember_sent(server_id, key, base, sent.get("origin") or "set")  # drops the record
+                counts["updated"] += 1
+                emit(_entry(show, key, label, "updated", "overlays turned off"))
+                return
+            row, force = {**row, "preset_id": str(preset)}, True
         if not row.get("preset_id"):
             counts["unchanged"] += 1  # sent from the designer without a saved preset: kept as sent
             return
@@ -780,6 +945,8 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
             counts["unchanged"] += 1
             return
         reason = _describe_change(row.get("summary") or [], summary) or ("forced" if force else "overlays changed")
+        if preset not in (None, _UNSET) and str(preset) != str(sent_preset):
+            reason = "another overlay preset"
         if mode == "check":
             counts["changed"] += 1
             emit(_entry(show, key, label, "changed", reason, summary))
@@ -796,6 +963,46 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
                "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None})
         counts["updated"] += 1
         emit(_entry(show, key, label, "updated", reason, summary))
+    except Exception as e:
+        counts["failed"] += 1
+        logger.warning("%s %s on %s failed: %s", LOG, label, server_id, e)
+        emit(_entry(show, key, label, "failed", str(getattr(e, "detail", None) or e)))
+
+
+def _adopt_set_card(show: Dict[str, Any], group_id: str, typ: str, ep: Dict[str, Any], sent: Dict[str, Any],
+                    preset_id: str, mode: str, counts: Dict[str, int], emit: Callable[[Dict[str, Any]], None],
+                    seasons: Dict[Any, Dict[str, Any]]) -> None:
+    """A MediUX card Simposter sent before the show's MediUX cards got
+    overlays: the card on the server (as MediUX made it) becomes its clean
+    copy and gets the preset's overlays. A card changed since is left alone."""
+    from . import title_cards as tc
+    server_id, key = show["server_id"], str(ep["key"])
+    if sent.get("changed_at"):
+        return
+    ids, below = preset_lists(preset_id)
+    season_key = ep.get("season_key") or None
+    if season_key not in seasons:
+        seasons[season_key] = season_metadata(show, season_key)
+    summary, _sig = summarize(episode_options(show, ep, TEMPLATE, None, ids, below, seasons[season_key]), TEMPLATE)
+    if not summary:
+        return  # nothing to draw on this episode yet
+    label = _label(show, ep)
+    counts["checked"] += 1
+    if mode == "check":
+        counts["changed"] += 1
+        emit(_entry(show, key, label, "changed", "overlays added", summary))
+        return
+    try:
+        data = tc.download(typ, server_id, key)
+        if not data or _drifted(sent.get("fingerprint"), data):
+            counts["unchanged"] += 1  # not the card Simposter sent: left as it is
+            return
+        payload, record = designed_card(show, ep, data, ids, below, preset_id, group_id, seasons)
+        tc.upload(typ, server_id, key, payload)
+        tc._remember_sent(server_id, key, payload, "set", keep_overlays=True)
+        keep_designed(record, data)
+        counts["updated"] += 1
+        emit(_entry(show, key, label, "updated", "overlays added", summary))
     except Exception as e:
         counts["failed"] += 1
         logger.warning("%s %s on %s failed: %s", LOG, label, server_id, e)
@@ -883,13 +1090,24 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
                         report(_entry(show, show["rating_key"], show.get("title") or show["rating_key"], "failed",
                                       "couldn't read this show's artwork plan, so its title cards were left as they are"))
                     continue
-                if preset_id == SKIP or (preset_id is None and not _has_overlaid(show)):
+                show_only = (only or {}).get((show["server_id"], show["rating_key"]))
+                if preset_id == SKIP:
+                    # Leave alone: only Simposter's own cards with overlays
+                    # (designed, or MediUX cards given overlays) are kept current.
+                    designed = {str(r["item_id"]) for r in _rows(show["server_id"], str(show["rating_key"])).values()
+                                if r.get("template_id") == DESIGNED}
+                    if show_only is not None:
+                        designed &= set(show_only)
+                    if not designed:
+                        continue
+                    preset_id, show_only = None, designed
+                elif preset_id is None and not _has_overlaid(show) and not _mediux_preset_quiet(show, group):
                     continue
                 if mode == "remove":
                     preset_id = None
                 try:
                     counts = process_show(show, group_id, preset_id, mode=mode, force=force, report=report,
-                                          only=(only or {}).get((show["server_id"], show["rating_key"])))
+                                          only=show_only)
                 except Exception as e:
                     total["failed"] += 1
                     logger.warning("%s %s on %s: couldn't list the episodes: %s", LOG, show.get("title"),

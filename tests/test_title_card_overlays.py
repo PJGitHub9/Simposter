@@ -675,5 +675,138 @@ def test_a_mediux_group_keeps_its_stored_title_card_overlay_choice():
     assert "titleCardOverlayPresetId" not in grp
 
 
+# --- MediUX title cards with overlays (pr-116 edits) -------------------------
+
+MX_GROUP = dict(GROUP, titleCardOverlayPresetId=None, posterModeDefault="mediux", mediuxCardOverlayPresetId="cardp")
+SHOW = ("jellyfin-1", "show-1", "5", 46952, 266189)
+
+
+def _mx_setup(group=None):
+    setup(dict(group or MX_GROUP))
+    poster_mode.effective_for_item = lambda *a, **k: ("mediux", "")
+    piece_plan.title_rule = lambda *a, **k: None
+    db.save_overlay_config("ov2", "Rule badge", [dict(BADGE, text="Rule {episode_code}", position_x=0.6, position_y=0.6)])
+    db.save_preset("titlecard", "rulep", "Rule overlays", {"overlay_config_ids": ["ov2"], "overlay_config_ids_below": []})
+    return db.get_ui_settings()["libraryGroups"][0]
+
+
+def _set_card(preset, ep_key="e11"):
+    ep = next(e for e in EPS["jellyfin-1"] if e["key"] == ep_key)
+    c = {"type": "jellyfin", "server_id": "jellyfin-1", "rating_key": "show-1", "title": "The Blacklist", "year": 2013}
+    base = img((200, 200, 200))
+    tc._send_set(c, ep, base, preset, "g-tv", 46952, 266189, {})
+    return base
+
+
+def test_mediux_card_overlays_come_from_the_pick_then_the_rule_then_the_library():
+    g = _mx_setup()
+    assert tco.mediux_card_preset(g, *SHOW) == "cardp"                       # the library's
+    assert "cardp" in (tco.group_setting(g) or [])
+    assert tco.mediux_card_preset(dict(g, posterModeDefault="full"), *SHOW) is None   # not a MediUX library
+    piece_plan.title_rule = lambda *a, **k: {"mode": "mediux_overlay", "cardOverlayPresetId": "rulep"}
+    assert tco.mediux_card_preset(g, *SHOW) == "rulep"                       # a MediUX rule's own
+    piece_plan.title_rule = lambda *a, **k: {"mode": "library", "cardOverlayPresetId": "rulep"}
+    assert tco.mediux_card_preset(g, *SHOW) == "cardp"                       # only MediUX rules count
+    piece_plan.title_rule = lambda *a, **k: None
+    tco.set_mediux_choice(g, "tmdb:46952", None, *SHOW)                       # picked "none" in the title window
+    assert tco.mediux_choice("g-tv", "tmdb:46952") == (True, None)
+    assert tco.mediux_card_preset(g, *SHOW) is None
+    tco.set_mediux_choice(g, "tmdb:46952", "cardp", *SHOW)                    # the same as the library: not kept
+    assert tco.mediux_choice("g-tv", "tmdb:46952") == (False, None)
+    db.save_preset("titlecard", "bare", "No overlays", {"overlay_config_ids": [], "overlay_config_ids_below": []})
+    assert tco.mediux_card_preset(dict(g, mediuxCardOverlayPresetId="bare"), *SHOW) is None
+
+
+def test_a_mediux_card_with_overlays_is_kept_current_and_can_be_turned_off():
+    g = _mx_setup()
+    base = _set_card("cardp")
+    sent = ON_SERVER["e11"]
+    assert pixel(sent, (165, 115)) != pixel(base, (165, 115))                 # the badge is drawn
+    row = tco._rows("jellyfin-1")["e11"]
+    assert row["template_id"] == tco.DESIGNED and row["preset_id"] == "cardp"
+    assert tc._sent_rows("jellyfin-1")["e11"]["origin"] == "set"            # still the creator's card
+    UPLOADS.clear()
+    counts, _ = run()
+    assert not [k for k, _ in UPLOADS if k == "e11"], (UPLOADS, counts)      # nothing changed
+    # The library picks another preset: the card is drawn again on the creator's card
+    ui = db.get_ui_settings()
+    ui["libraryGroups"][0]["mediuxCardOverlayPresetId"] = "rulep"
+    db.save_ui_settings(ui)
+    counts, items = run()
+    assert [k for k, _ in UPLOADS] == ["e11"] and tco._rows("jellyfin-1")["e11"]["preset_id"] == "rulep", counts
+    assert "Rule S01E01" in " ".join(items[0]["overlay"]) and items[0]["reason"] == "another overlay preset"
+    assert tco._read_clean("jellyfin-1", "e11") == base
+    # Overlays turned off: the creator's card goes back, still followed
+    ui["libraryGroups"][0]["mediuxCardOverlayPresetId"] = None
+    db.save_ui_settings(ui)
+    UPLOADS.clear()
+    counts, _ = run()
+    assert ON_SERVER["e11"] == base and "e11" not in tco._rows("jellyfin-1"), counts
+    assert tc._sent_rows("jellyfin-1")["e11"]["origin"] == "set"
+
+
+def test_a_mediux_card_sent_before_gets_the_overlays_on_the_next_run():
+    g = _mx_setup(dict(MX_GROUP, mediuxCardOverlayPresetId=None))
+    base = _set_card(None)
+    assert ON_SERVER["e11"] == base and "e11" not in tco._rows("jellyfin-1")
+    ui = db.get_ui_settings()
+    ui["libraryGroups"][0]["mediuxCardOverlayPresetId"] = "cardp"
+    db.save_ui_settings(ui)
+    counts, items = run("check")
+    assert counts["changed"] == 1 and not UPLOADS[1:], counts               # check sends nothing
+    UPLOADS.clear()
+    counts, _ = run()
+    assert [k for k, _ in UPLOADS] == ["e11"] and tco._rows("jellyfin-1")["e11"]["template_id"] == tco.DESIGNED
+    assert tco._read_clean("jellyfin-1", "e11") == base
+    assert pixel(ON_SERVER["e11"], (165, 115)) != pixel(base, (165, 115))
+    # e12 is the server's own card in a MediUX library: left alone
+    assert "e12" not in tco._rows("jellyfin-1")
+
+
+def test_a_mediux_card_changed_on_the_server_isnt_adopted():
+    _mx_setup(dict(MX_GROUP, mediuxCardOverlayPresetId=None))
+    _set_card(None)
+    ON_SERVER["e11"] = img((5, 5, 5))                                         # someone else's image now
+    ui = db.get_ui_settings()
+    ui["libraryGroups"][0]["mediuxCardOverlayPresetId"] = "cardp"
+    db.save_ui_settings(ui)
+    UPLOADS.clear()
+    run()
+    assert not UPLOADS and "e11" not in tco._rows("jellyfin-1"), UPLOADS
+
+
+def test_mediux_card_overlays_in_the_artwork_plan_and_rules():
+    from backend.schemas import LibraryGroup, PosterModeRule
+    plan = art_plan.from_legacy(dict(MX_GROUP), {})
+    assert plan["titlecard"]["source"] == "mediux" and plan["titlecard"]["mediuxOverlayPresetId"] == "cardp"
+    grp, _ = art_plan.to_legacy(plan)
+    assert grp.get("mediuxCardOverlayPresetId") == "cardp"
+    plan["titlecard"]["mediuxOverlayPresetId"] = None
+    grp, _ = art_plan.to_legacy(plan)
+    assert grp.get("mediuxCardOverlayPresetId") is None
+    r = PosterModeRule(source="plex_label", value="x", mode="mediux_overlay", overlayTemplateId="uniformlogo",
+                       overlayPresetId="p1", cardOverlayPresetId="cardp")
+    assert r.cardOverlayPresetId == "cardp" and r.overlayPresetId == "p1"
+    assert "mediuxCardOverlayPresetId" in LibraryGroup.model_fields
+
+
+def test_the_refresh_button_on_the_servers_own_card():
+    setup()
+    read = []
+    tc.current_thumb = lambda sid, key, refresh=False: read.append((sid, key, refresh))
+    r = tc.refresh_one("jellyfin-1", "5", 46952, 266189, 1, 1)
+    assert r["action"] == "reread" and "checked its overlays" in r["text"], r
+    assert read == [("jellyfin-1", "e11", True)]
+    assert [k for k, _ in UPLOADS] == ["e11"], UPLOADS                       # only this episode's overlays drawn
+    r = tc.refresh_one("jellyfin-1", "5", 46952, 266189, 9, 9)
+    assert r["action"] == "none" and "None of your servers" in r["text"], r
+    # Without overlays on the library's title cards: only read again
+    ui = db.get_ui_settings()
+    ui["libraryGroups"][0]["titleCardOverlayPresetId"] = None
+    db.save_ui_settings(ui)
+    r = tc.refresh_one("jellyfin-1", "5", 46952, 266189, 1, 2)
+    assert r["action"] == "reread" and r["text"] == "Read the card on your server again.", r
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

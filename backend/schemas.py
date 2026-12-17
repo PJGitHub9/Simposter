@@ -392,6 +392,12 @@ class PosterModeRule(BaseModel):
     source: str = "plex_label"
     value: str
     mode: str  # overlay_only | leave_alone | mediux | mediux_overlay | full
+    # pr-116 edits: a MediUX + overlays rule's own preset for the overlays on
+    # its MediUX posters (None = the library's), and a MediUX rule's title card
+    # preset whose overlays go on its MediUX title cards (None = the library's).
+    overlayTemplateId: Optional[str] = None
+    overlayPresetId: Optional[str] = None
+    cardOverlayPresetId: Optional[str] = None
     # v1.9.89: mode "full" (Simposter design) with its own preset: titles with
     # this label or tag are drawn with it instead of the library's design preset.
     templateId: Optional[str] = None
@@ -501,6 +507,9 @@ class LibraryGroup(BaseModel):
     # draw the overlays of this title card preset on them
     # (backend/title_card_overlays.py; Overlay Refresh keeps them up to date).
     titleCardOverlayPresetId: Optional[str] = None
+    # pr-116 edits: for a library whose titles get MediUX posters, the title
+    # card preset whose overlays go on their MediUX title cards.
+    mediuxCardOverlayPresetId: Optional[str] = None
     # v1.9.93: the artwork plan (backend/art_plan.py), a view of the fields
     # above: filled in when settings are read, written back into them when a
     # changed plan is saved. Never stored itself.

@@ -126,8 +126,31 @@ def server_cards(server_id: str, library_id: str, tmdb_id, tvdb_id) -> Dict[str,
             if not row["title"]:
                 row["title"] = ep.get("title") or ""
     others = [c["server_id"] for c in copies if c not in able]
+    card_preset = None
+    if copies:
+        _g, card_preset = _set_card_preset(copies[0]["server_id"], copies[0].get("library_id"),
+                                           copies[0]["rating_key"], tmdb_id, tvdb_id)
     return {"servers": servers, "not_supported": others, "errors": errors,
+            # pr-116 edits: the preset whose overlays go on this show's MediUX title cards now
+            "card_overlay_preset_id": card_preset,
+            "card_overlay_presets": _card_overlay_presets(),
             "seasons": [{"season": n, "episodes": [eps[e] for e in sorted(eps)]} for n, eps in sorted(seasons.items())]}
+
+
+def _card_overlay_presets() -> List[Dict[str, str]]:
+    """Title card presets that have overlays, for the MediUX import's
+    "Title card overlays" choice (pr-116 edits)."""
+    from . import database as db, title_card_overlays as tco
+    try:
+        block = (db.get_all_presets() or {}).get(tco.CARD_TEMPLATE) or {}
+    except Exception:
+        return []
+    out = []
+    for p in block.get("presets") or []:
+        pid = str(p.get("id") or "")
+        if pid and tco.preset_lists(pid)[0]:
+            out.append({"id": pid, "name": str(p.get("name") or pid)})
+    return out
 
 
 def card_source(ep: Dict[str, Any], follow: Optional[Dict[str, Any]], set_pending: bool = False) -> str:
@@ -519,7 +542,8 @@ def _resend_followed(copy: Dict[str, Any], ep: Dict[str, Any], follow: Dict[str,
         if not entry:
             return False
         data = custom_posters.download(entry["url"])
-        _send(copy["type"], copy["server_id"], ep["key"], data, "set")
+        gid, preset = _set_card_preset(copy["server_id"], copy.get("library_id"), copy["rating_key"], tmdb_id, None)
+        _send_set(copy, ep, data, preset, gid, tmdb_id, None, {})
         _record_stamps([copy])
         return True
     except Exception as e:
@@ -558,6 +582,43 @@ def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: 
     tco.keep_designed(record, base)
 
 
+def _set_card_preset(server_id: str, library_id: Optional[str], rating_key: str, tmdb_id, tvdb_id,
+                     strict: bool = False) -> Tuple[Optional[str], Optional[str]]:
+    """(group id, title card preset whose overlays go on this show's MediUX
+    cards or None). Never raises unless strict."""
+    from . import title_card_overlays as tco
+    from .config import get_library_group_for
+    try:
+        group = get_library_group_for(server_id, str(library_id), "tv") if library_id else None
+        return (str((group or {}).get("id") or "") or None,
+                tco.mediux_card_preset(group, server_id, str(rating_key), library_id, tmdb_id, tvdb_id, strict=strict))
+    except Exception as e:
+        if strict:
+            raise
+        logger.debug("[TITLE_CARDS] MediUX card overlays of %s: %s", rating_key, e)
+        return None, None
+
+
+def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Optional[str], gid: Optional[str],
+              tmdb_id, tvdb_id, seasons: Dict[Any, Dict[str, Any]]) -> None:
+    """Send a MediUX set's card to one copy's episode, with the overlays of
+    title card preset `preset_id` drawn on it when given (pr-116 edits; kept
+    current by Overlay Refresh like a designed card). Raises like _send."""
+    from . import title_card_overlays as tco
+    ids, below = tco.preset_lists(preset_id)
+    payload, record = base, None
+    if ids:
+        show = {"server_id": c["server_id"], "rating_key": str(c["rating_key"]), "title": c.get("title"),
+                "year": c.get("year"), "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "library_id": c.get("library_id")}
+        try:
+            payload, record = tco.designed_card(show, ep, base, ids, below, preset_id, gid, seasons)
+        except Exception as e:
+            logger.warning("[TITLE_CARDS] Overlays on S%02dE%02d failed, sent without them: %s",
+                           int(ep["season"]), int(ep["episode"]), e)
+    _send(c["type"], c["server_id"], ep["key"], payload, "set")
+    tco.keep_designed(record, base)
+
+
 def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     """Put `data` on the episode as its title card, without remembering it as
     a card Simposter made (title_card_overlays.py uploads the server's own
@@ -589,14 +650,17 @@ def download(copy_type: str, server_id: str, item_id: str) -> Optional[bytes]:
 def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, set_entry: Optional[Dict[str, Any]] = None,
                  progress=None, log_empty: bool = True, by_hand: bool = False,
-                 source: Optional[str] = None, reason: Optional[str] = None) -> Dict[str, Any]:
+                 source: Optional[str] = None, reason: Optional[str] = None,
+                 card_overlays: Any = None) -> Dict[str, Any]:
     """Send a show set's title cards to every copy of the show that can take
     them (only the (season, episode) pairs in `only`, when given) and follow
     each card sent. Returns {sent, missing, total, errors}. Never raises.
     One History line per server says what went (v1.9.64); `source` is its
     Source (manual for the title window, mediux_first, else the follow).
     `reason` (v1.9.66): "new_episode" or "again" (Sonarr replaced the file)
-    names the episodes in that line."""
+    names the episodes in that line. card_overlays (pr-116 edits): the title
+    card preset picked in the title window for overlays on these cards ("" =
+    none picked); None = the show's choice (title_card_overlays.mediux_card_preset)."""
     from . import custom_posters, mediux_follow as mf
     out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": [], "pairs": [], "servers": [],
                            "preview": None, "creator": ""}
@@ -624,13 +688,41 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
     title = copies[0].get("title") or ""
     creator = s.get("creator") or ""
-    keys: List[Tuple[Dict[str, Any], Dict[Tuple[int, int], str]]] = []
+    keys: List[Tuple[Dict[str, Any], Dict[Tuple[int, int], Dict[str, Any]]]] = []
     for c in able:
         try:
-            keys.append((c, {(e["season"], e["episode"]): e["key"]
+            keys.append((c, {(e["season"], e["episode"]): e
                              for e in episodes(c["server_id"], c["rating_key"], refresh=True)}))
         except Exception as e:
             out["errors"].append(f"episodes on {c['server_id']}: {e}")
+    # The overlays drawn on these MediUX cards (a title card preset's), if any.
+    from . import title_card_overlays as tco
+    from .config import get_library_group_for
+    first = copies[0]
+    group = None
+    try:
+        group = get_library_group_for(first["server_id"], str(first.get("library_id") or library_id), "tv")
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] Library group of %s: %s", title, e)
+    card_preset: Optional[str] = None
+    if card_overlays is not None:
+        card_preset = str(card_overlays) or None
+        if group and item_key:
+            try:
+                tco.set_mediux_choice(group, item_key, card_preset, first["server_id"], first["rating_key"],
+                                      first.get("library_id"), tmdb_id, tvdb_id)
+            except Exception as e:
+                logger.debug("[TITLE_CARDS] Couldn't keep the card overlay choice of %s: %s", title, e)
+        if card_preset and not tco.preset_lists(card_preset)[0]:
+            card_preset = None
+    else:
+        try:
+            card_preset = tco.mediux_card_preset(group, first["server_id"], first["rating_key"],
+                                                 first.get("library_id"), tmdb_id, tvdb_id)
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] MediUX card overlays of %s: %s", title, e)
+    out["overlay_preset_id"] = card_preset
+    season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {}
     # What each card followed before: says whether this is new, an update
     # from the same set, or replaces another creator's card (History).
     before = {int(r["season_index"]): r for r in mf.list_for_item(gid, "tv", item_key)
@@ -652,9 +744,10 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                 out["errors"].append(f"{label}: {e}")
                 data = None
             ok = False
-            for c, ep_key in targets if data else []:
+            for c, ep in targets if data else []:
                 try:
-                    _send(c["type"], c["server_id"], ep_key, data, "set")
+                    _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
+                              season_meta.setdefault(c["server_id"], {}))
                     ok = True
                     per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
                 except Exception as e:
@@ -992,6 +1085,137 @@ def start_design(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     return 0
 
 
+# --- One card's refresh button (pr-116 edits) --------------------------------------
+
+def refresh_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], season: int,
+                episode: int) -> Dict[str, Any]:
+    """The title window's refresh button on one episode's card: bring in the
+    newest card where Simposter can, and read the servers' card again.
+
+    - A card followed from a MediUX set: MediUX is read now, and the creator's
+      card is sent again when it changed (or the server's card was changed
+      outside Simposter), with the show's title card overlays when it has some.
+    - A card made in Simposter with a title card preset: made again with that
+      preset (the episode's newest TMDb still and name).
+    - The server's own image: read again from the server; when the show's
+      plan draws overlays on the server's cards, they are checked and drawn.
+
+    Returns {action, text}; action: sent | made | same | reread | none. Never raises."""
+    from . import custom_posters, mediux_client, mediux_follow as mf
+    sn, en = int(season), int(episode)
+    out: Dict[str, Any] = {"action": "none", "text": ""}
+    try:
+        gid, copies, able = _able_copies(server_id, library_id, tmdb_id, tvdb_id)
+        targets: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
+        for c in able:
+            try:
+                ep = next((e for e in episodes(c["server_id"], c["rating_key"], refresh=True)
+                           if int(e["season"]) == sn and int(e["episode"]) == en), None)
+            except Exception as e:
+                logger.debug("[TITLE_CARDS] Refresh: episodes on %s: %s", c["server_id"], e)
+                ep = None
+            if ep:
+                targets.append((c, ep))
+        if not targets:
+            out["text"] = "None of your servers has this episode."
+            return out
+        for c, ep in targets:
+            _forget_thumb(c["server_id"], ep["key"])
+        item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
+        follow = next((r for r in mf.list_for_item(gid, "tv", item_key) if r["piece"] == TITLE_CARD
+                       and int(r["season_index"]) == follow_index(sn, en) and r["status"] == "following"), None)
+        sent = {c["server_id"]: _sent_rows(c["server_id"]).get(str(ep["key"])) for c, ep in targets}
+        changed = any((row or {}).get("changed_at") for row in sent.values())
+
+        if follow:
+            creator = follow.get("creator") or "the creator"
+            sets = mediux_client.fetch_sets_now("show", int(tmdb_id)) if tmdb_id else None
+            if sets is None:
+                out.update(action="reread", text="MediUX couldn't be read just now, so I only read the card on "
+                                                 "your server again.")
+                return out
+            s = next((x for x in sets if str(x.get("set_id")) == str(follow["set_id"])), None)
+            cards = (s or {}).get("title_cards") or {}
+            entry = ((cards.get(sn) or cards.get(str(sn)) or {}).get(en)
+                     or (cards.get(sn) or cards.get(str(sn)) or {}).get(str(en)))
+            if not entry:
+                out.update(action="same", text=f"{creator}'s set has no card for this episode any more, "
+                                               "so the card on your server stayed as it is.")
+                return out
+            if str(entry.get("image_id") or "") == str(follow.get("image_id") or "") and not changed and \
+                    all(sent.values()):
+                out.update(action="same", text=f"This is already {creator}'s newest card.")
+                _refresh_overlays(gid, server_id, library_id, targets)
+                return out
+            res = import_cards(server_id, library_id, tmdb_id, tvdb_id, str(follow["set_id"]), only={(sn, en)},
+                               set_entry=s, by_hand=follow.get("status_reason") == mf.BY_HAND, source="manual")
+            if res["sent"]:
+                out.update(action="sent", text=f"Sent {creator}'s newest card"
+                           + (" with your overlays." if res.get("overlay_preset_id") else "."))
+            else:
+                out["text"] = "; ".join(res["errors"][:2]) or "Nothing was sent."
+            return out
+
+        made = [row for row in sent.values() if row and row.get("origin") == "made"]
+        if made:
+            preset = _made_preset(gid, tmdb_id, targets)
+            if not preset:
+                out.update(action="reread", text="This card was made in the designer without a saved preset, "
+                                                 "so I only read it again.")
+                return out
+            res = render_cards(server_id, library_id, tmdb_id, tvdb_id, preset, only={(sn, en)})
+            if res["sent"]:
+                out.update(action="made", text="Made this card again with your preset and the episode's newest "
+                                               "picture and name.")
+            else:
+                out["text"] = "; ".join(res["errors"][:2]) or "Nothing was sent."
+            return out
+
+        # The server's own image (or a MediUX card no longer followed).
+        for c, ep in targets:
+            current_thumb(c["server_id"], ep["key"], refresh=True)
+        drew = _refresh_overlays(gid, server_id, library_id, targets)
+        out.update(action="reread", text="Read the card on your server again"
+                   + (", and checked its overlays." if drew else "."))
+        return out
+    except Exception as e:
+        logger.warning("[TITLE_CARDS] Refresh of S%02dE%02d failed: %s", sn, en, e)
+        out["text"] = f"The refresh didn't work: {e}"
+        return out
+
+
+def _made_preset(gid: Optional[str], tmdb_id, targets) -> Optional[str]:
+    """The title card preset a card made in Simposter was made with."""
+    from . import title_card_overlays as tco
+    for c, ep in targets:
+        row = tco._rows(c["server_id"], str(c["rating_key"])).get(str(ep["key"]))
+        if row and row.get("template_id") == tco.DESIGNED and row.get("preset_id"):
+            return str(row["preset_id"])
+    try:
+        for r in card_shows({int(tmdb_id)}):
+            if not gid or r["group_id"] == gid:
+                if r.get("preset_id"):
+                    return str(r["preset_id"])
+    except Exception:
+        pass
+    return None
+
+
+def _refresh_overlays(gid: Optional[str], server_id: str, library_id: str, targets) -> bool:
+    """Check (and draw) the overlays of this episode's cards. True when the
+    show's plan has overlays on title cards."""
+    from . import title_card_overlays as tco
+    from .config import get_library_group_for
+    group = get_library_group_for(server_id, str(library_id), "tv")
+    if not group or not tco.group_setting(group):
+        return False
+    only = {}
+    for c, ep in targets:
+        only.setdefault((c["server_id"], str(c["rating_key"])), set()).add(str(ep["key"]))
+    counts = tco.run_for_group(group, "apply", only=only)
+    return bool(counts.get("checked"))
+
+
 # --- Background job (the title window) ------------------------------------------
 
 _job: Dict[str, Any] = {"running": False, "done": 0, "total": 0, "result": None, "title_key": None}
@@ -1012,10 +1236,12 @@ def job_status() -> Dict[str, Any]:
 
 
 def start_import(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], set_id: str,
-                 only: Optional[Set[Tuple[int, int]]] = None) -> int:
+                 only: Optional[Set[Tuple[int, int]]] = None, card_overlays: Optional[str] = None) -> int:
     """Run import_cards in the background, picked by hand (the title window).
-    Returns 0 when it starts now, else its place in the queue (1 = next)."""
+    card_overlays: see import_cards. Returns 0 when it starts now, else its
+    place in the queue (1 = next)."""
     entry = {"args": (server_id, library_id, tmdb_id, tvdb_id, set_id, only),
+             "kwargs": {"card_overlays": card_overlays},
              "title_key": f"tv:{tmdb_id}", "label": f"Title cards: {_show_title(tmdb_id)}"}
     with _job_lock:
         if _job["running"]:
@@ -1041,7 +1267,7 @@ def _worker(entry: Dict[str, Any]) -> None:
             if entry.get("kind") == "design":
                 res = render_cards(*entry["args"], progress=prog)
             else:
-                res = import_cards(*entry["args"], progress=prog, by_hand=True)
+                res = import_cards(*entry["args"], progress=prog, by_hand=True, **(entry.get("kwargs") or {}))
         except Exception as e:  # import_cards doesn't raise; belt and braces
             res = {"sent": 0, "missing": 0, "total": 0, "errors": [str(e)]}
         # The page reads this as JSON: leave out the card image and the pairs' tuples.

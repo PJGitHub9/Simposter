@@ -80,6 +80,11 @@ export type PosterModeRule = {
   // v1.9.89: mode full ("Simposter design") draws with this preset instead of the library's.
   templateId?: string | null
   presetId?: string | null
+  // pr-116 edits: a MediUX + overlays rule's own poster overlay preset (null: the library's), and a
+  // MediUX rule's title card preset whose overlays go on its MediUX title cards (null: the library's).
+  overlayTemplateId?: string | null
+  overlayPresetId?: string | null
+  cardOverlayPresetId?: string | null
   // v1.9.104: the rule's other pieces (backend/piece_plan.py); a piece left out is the same as the library.
   pieces?: RulePieces | null
 }
@@ -106,6 +111,8 @@ export type ArtPiece = {
   waiting?: 'design' | 'server' | 'tmdb'
   waitingTemplateId?: string | null
   waitingPresetId?: string | null
+  // pr-116 edits: title cards from MediUX, with this title card preset's overlays
+  mediuxOverlayPresetId?: string | null
 }
 export type ArtPlan = {
   scan: boolean
@@ -145,6 +152,8 @@ export type LibraryGroup = {
   autoSendTitleCards?: boolean  // v1.9.92: title cards for new Simposter design shows
   // v1.9.128: the title card preset whose overlays go on the server's own title cards
   titleCardOverlayPresetId?: string | null
+  // pr-116 edits: the title card preset whose overlays go on MediUX title cards (MediUX libraries)
+  mediuxCardOverlayPresetId?: string | null
   artPlan?: ArtPlan | null
   mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
   mediuxSendThumbArt?: boolean

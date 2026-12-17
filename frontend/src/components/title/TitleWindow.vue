@@ -381,8 +381,21 @@ const waitPieces = computed<FollowPiece[]>(() => PIECES.filter(p => waitTicked.v
 // TV: the set has no title cards yet.
 // TV: Import + follow also starts the title card import for the cards ticked
 // under Title cards (v1.9.62), when Title cards is ticked in the bar.
-const cardsRef = ref<{ doImport: () => Promise<number | null>; tickedCount: number; running: boolean; setLoading: boolean } | null>(null)
+const cardsRef = ref<{ doImport: () => Promise<number | null>; tickedCount: number; running: boolean; setLoading: boolean;
+  cardOverlayDefault: string | null; cardOverlayPresets: { id: string; name: string }[]; loaded: boolean } | null>(null)
 const withCards = ref(true)
+// pr-116 edits: Simposter overlays on the MediUX title cards too, from a title
+// card preset, apart from the poster's. Starts on the show's own choice (its
+// rule or library); undefined until the show's cards are listed.
+const cardOverlay = ref('')
+const cardOverlaySeeded = ref(false)
+watch(() => cardsRef.value?.loaded, ok => {
+  if (!ok || cardOverlaySeeded.value) return
+  cardOverlaySeeded.value = true
+  cardOverlay.value = cardsRef.value?.cardOverlayDefault || ''
+})
+const cardOverlayArg = computed(() => (cardOverlaySeeded.value ? cardOverlay.value : undefined))
+const cardOverlayChoices = computed(() => cardsRef.value?.cardOverlayPresets || [])
 const setHasCards = computed(() => isTv.value && !!chosen.value && titleCardCount(chosen.value) > 0)
 const cardsToSend = computed(() => (setHasCards.value && withCards.value && !cardsRef.value?.running && !cardsRef.value?.setLoading)
   ? (cardsRef.value?.tickedCount || 0) : 0)
@@ -466,7 +479,7 @@ const waitList = computed<(FollowPiece | 'title_card')[]>(() =>
 const canImport = computed(() => importPieces.value.length > 0 || waitList.value.length > 0 || cardsToSend.value > 0)
 const overlayNote = computed(() =>
   chosenOverlay.value
-    ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are.`
+    ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are; title cards have their own Card overlays choice.`
     : '')
 
 async function doImport(withOverlays: boolean) {
@@ -751,7 +764,7 @@ watch(() => props.movie.key, async () => {
             </template>
 
             <TitleCards ref="cardsRef" v-if="isTv && title?.tmdb_id && mediuxEnabled" :title="title" :show-title="movie.title || 'this show'"
-              :sets="sets" :chosen="chosen" :previewing="previewing" @pick="pickSet" />
+              :sets="sets" :chosen="chosen" :previewing="previewing" :card-overlay="cardOverlayArg" @pick="pickSet" />
 
             <section v-if="collection" class="tw-coll" aria-label="Collection">
               <h3 class="tw-h tw-h-gap">Collection</h3>
@@ -845,7 +858,7 @@ watch(() => props.movie.key, async () => {
                 <div class="tw-overlay-group" :title="withOverlays ? overlayNote : 'Send the poster as the creator made it'">
                   <label class="tw-ov-check" :class="{ dim: !posterTicked }">
                     <input v-model="withOverlays" type="checkbox" :disabled="busy || !posterTicked" />
-                    Overlays
+                    Poster overlays
                   </label>
                   <OverlayPresetSelect v-if="withOverlays && posterTicked" v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
                 </div>
@@ -853,6 +866,13 @@ watch(() => props.movie.key, async () => {
                   <input v-model="withCards" type="checkbox" :disabled="busy" />
                   Title cards
                 </label>
+                <select v-if="setHasCards && withCards && (cardOverlayChoices.length || cardOverlay)" v-model="cardOverlay" class="tw-card-ov"
+                  :disabled="busy" aria-label="Overlays on the MediUX title cards"
+                  title="Draw a title card preset's overlays on the MediUX title cards. Overlay Refresh keeps them up to date.">
+                  <option value="">Card overlays: none</option>
+                  <option v-if="cardOverlay && !cardOverlayChoices.some(p => p.id === cardOverlay)" :value="cardOverlay">Card overlays from {{ cardOverlay }}</option>
+                  <option v-for="p in cardOverlayChoices" :key="p.id" :value="p.id">Card overlays from {{ p.name }}</option>
+                </select>
                 <button type="button" class="tw-btn tw-primary"
                   :disabled="busy || !canImport || (withOverlays && posterTicked && !chosenOverlay)"
                   @click="doImport(withOverlays && posterTicked)">
@@ -883,6 +903,11 @@ watch(() => props.movie.key, async () => {
 </template>
 
 <style scoped>
+.tw-card-ov {
+  height: 36px; padding: 0 28px 0 10px; border-radius: 8px; max-width: 240px;
+  border: 1px solid var(--border); background-color: transparent; color: var(--text-primary); font-size: var(--fs-small);
+}
+.tw-card-ov:disabled { opacity: 0.5; }
 .tw-ov-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; }
 .tw-ov-check.dim { opacity: 0.5; cursor: default; }
 /* Title window (v1.9.12 layout): a large two-pane sheet. Left: what's on the

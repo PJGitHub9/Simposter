@@ -258,6 +258,11 @@ function onCardWaiting(v: string) {
             </select>
           </template>
           <template v-if="card.source === 'mediux'">
+            <span class="ap-label">Overlays</span>
+            <select :value="card.mediuxOverlayPresetId || ''" aria-label="Overlays on MediUX title cards" @change="setPiece('titlecard', { mediuxOverlayPresetId: val($event) || null })">
+              <option value="">None</option>
+              <option v-for="p in cardPresets" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
+            </select>
             <span class="ap-label" title="While no ranked creator has one">Until then</span>
             <select :value="card.waiting === 'design' ? (card.presetId || '') : ''" aria-label="While no ranked creator has a title card" @change="onCardWaiting(val($event))">
               <option value="">Keep the server's</option>
@@ -266,6 +271,7 @@ function onCardWaiting(v: string) {
           </template>
         </div>
         <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a preset, or no cards are made.</span>
+        <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">This preset's overlays are drawn on each MediUX title card Simposter sends. Overlay Refresh keeps them up to date, like the overlays on MediUX posters.</span>
         <span v-if="card.source === 'server' && card.overlays" class="ap-help">This preset's overlays are drawn on each episode's own image. Pick them in Presets, under the title card preset (from your Title card overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
       </section>
     </div>

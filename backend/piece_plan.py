@@ -441,6 +441,14 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                     card_overlays = ov.get("card_overlay_preset_id")
             elif mediux:
                 text = "From your MediUX creators"
+                try:  # pr-116 edits: with a title card preset's overlays
+                    from . import title_card_overlays as tco
+                    mx = tco.mediux_card_preset(_group(sid, lib, "tv"), sid, str(rating_key), lib, tmdb_id, tvdb_id)
+                    if mx:
+                        from .title_cards import TITLECARD_TEMPLATE
+                        text += f", with overlays: {_pname(TITLECARD_TEMPLATE, mx)}"
+                except Exception as e:
+                    logger.debug("[PIECES] MediUX card overlays of %s: %s", rating_key, e)
             else:
                 want = ov["cards"] if ov["cards"] is not None else cfg["cards"]
                 preset = ov["card_preset_id"] or cfg["card_preset_id"]

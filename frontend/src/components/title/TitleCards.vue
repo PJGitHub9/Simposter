@@ -10,7 +10,7 @@ import { stopFollowing, type FollowTitle } from '@/services/mediuxFollow'
 import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import { getApiBase } from '@/services/apiBase'
 import {
-  getServerTitleCards, getSetTitleCards, startTitleCardDesign, startTitleCardImport, titleCardJob, titleCardThumbUrl,
+  getServerTitleCards, getSetTitleCards, refreshTitleCard, startTitleCardDesign, startTitleCardImport, titleCardJob, titleCardThumbUrl,
   type MediuxSetSummary, type ServerEpisode, type ServerTitleCards, type SetTitleCards,
 } from '@/services/titleWindow'
 
@@ -20,6 +20,9 @@ const props = defineProps<{
   sets: MediuxSetSummary[]
   chosen: MediuxSetSummary | null
   previewing: boolean
+  /** The title window's "Title cards with overlays" choice (pr-116 edits): a
+   * title card preset id, '' for none, undefined for the show's own choice. */
+  cardOverlay?: string
 }>()
 const emit = defineEmits<{ (e: 'pick', setId: string): void }>()
 
@@ -189,7 +192,7 @@ async function doImport(): Promise<number | null> {
   const all = tickedCount.value === importable.value.length
   const pairs = importable.value.filter(x => ticked.value.has(x)).map(x => x.split(':').map(Number) as [number, number])
   try {
-    const queued = await startTitleCardImport(props.title, props.chosen.set_id, all ? null : pairs)
+    const queued = await startTitleCardImport(props.title, props.chosen.set_id, all ? null : pairs, props.cardOverlay)
     running.value = true
     ahead.value = queued
     done.value = 0
@@ -271,8 +274,40 @@ const designItem = computed(() => props.title.tmdb_id
   : null)
 function onDesignerSaved(id: string) { loadCardPresets(id) }
 
+// The refresh button on each card (pr-116 edits): the newest card where
+// Simposter can bring one in (a followed set's card, or one made with a
+// preset); the server's own image is read again, with its overlays checked.
+const refreshing = ref<Set<string>>(new Set())
+async function refreshCard(s: number, e: number) {
+  const key = k(s, e)
+  if (refreshing.value.has(key) || running.value) return
+  refreshing.value = new Set(refreshing.value).add(key)
+  say('')
+  try {
+    const r = await refreshTitleCard(props.title, s, e)
+    say(`S${s}E${e}: ${r.text}`)
+    await loadServer()
+  } catch (err) {
+    say(`Couldn't refresh S${s}E${e}: ${(err as Error).message}`, true)
+  } finally {
+    const next = new Set(refreshing.value)
+    next.delete(key)
+    refreshing.value = next
+  }
+}
+function refreshTip(s: number, ep: ServerEpisode): string {
+  const kind = followTag(s, ep).kind
+  if (kind === 'following') return "Bring in the creator's newest card"
+  if (kind === 'made') return 'Make this card again with its preset'
+  return "Read this card from your server again and check its overlays"
+}
+
+// The show's MediUX title card overlays, for the title window's import bar.
+const cardOverlayDefault = computed(() => server.value?.card_overlay_preset_id ?? null)
+const cardOverlayPresets = computed(() => server.value?.card_overlay_presets ?? [])
+
 // The title window's Import + follow starts the same import (v1.9.62).
-defineExpose({ doImport, tickedCount, running, setLoading })
+defineExpose({ doImport, tickedCount, running, setLoading, cardOverlayDefault, cardOverlayPresets, loaded: computed(() => !!server.value) })
 
 watch(() => props.chosen?.set_id, loadSetCards)
 onMounted(async () => {
@@ -365,6 +400,12 @@ onBeforeUnmount(() => window.clearInterval(timer))
               </span>
               <span class="tc-edit-tag" aria-hidden="true">Edit</span>
             </button>
+            <button v-if="!showPreview" type="button" class="tc-refresh" :class="{ spin: refreshing.has(k(current.season, ep.episode)) }"
+              :disabled="running || refreshing.has(k(current.season, ep.episode))"
+              :title="refreshTip(current.season, ep)" :aria-label="`Refresh the S${current.season}E${ep.episode} title card`"
+              @click.stop="refreshCard(current.season, ep.episode)">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
             <div class="tc-meta">
               <span class="tc-ep" :title="ep.title">E{{ ep.episode }}<template v-if="ep.title"> · {{ ep.title }}</template></span>
               <span v-if="showPreview" class="tc-tag" :class="{ 'tc-tag-on': ticked.has(k(current.season, ep.episode)) }">
@@ -443,7 +484,19 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tc-chip:hover { color: var(--text-primary); }
 .tc-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .tc-grid { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-.tc-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tc-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; position: relative; }
+.tc-refresh {
+  position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(10, 12, 18, 0.7); color: #fff;
+  backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.15s, background 0.15s;
+}
+.tc-item:hover .tc-refresh, .tc-refresh:focus-visible, .tc-refresh.spin { opacity: 1; }
+.tc-refresh:hover:not(:disabled) { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.tc-refresh:disabled { cursor: default; }
+.tc-refresh.spin svg { animation: tc-spin 0.9s linear infinite; }
+@keyframes tc-spin { to { transform: rotate(360deg); } }
+@media (hover: none) { .tc-refresh { opacity: 0.85; } }
 .tc-card {
   position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden;
   background: color-mix(in srgb, var(--text-primary) 6%, transparent); border: 1px solid var(--border);

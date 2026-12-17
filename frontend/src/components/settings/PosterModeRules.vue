@@ -37,6 +37,14 @@ const emit = defineEmits<{
 function rulePresetValue(rule: PosterModeRule): string {
   return rule.presetId ? `${rule.templateId || 'uniformlogo'}:${rule.presetId}` : ''
 }
+// pr-116 edits: a MediUX + overlays rule's own poster overlay preset.
+function ruleOverlayValue(rule: PosterModeRule): string {
+  return rule.overlayPresetId ? `${rule.overlayTemplateId || 'uniformlogo'}:${rule.overlayPresetId}` : ''
+}
+function setRuleOverlay(i: number, value: string) {
+  const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
+  update(i, value ? { overlayTemplateId: t || 'uniformlogo', overlayPresetId: p || null } : { overlayTemplateId: null, overlayPresetId: null })
+}
 function setRulePreset(i: number, value: string) {
   const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
   update(i, value ? { templateId: t || 'uniformlogo', presetId: p || null } : { templateId: null, presetId: null })
@@ -275,6 +283,28 @@ function inactiveNote(rule: PosterModeRule): string {
         <option value="server">Until then: keep the server's</option>
         <option value="design">Until then: the library design preset{{ designLabel }}</option>
         <option v-for="p in presets || []" :key="p.id" :value="p.id">Until then: make it with {{ p.name }}</option>
+      </select>
+      <select
+        v-if="rule.mode === 'mediux_overlay'"
+        :value="ruleOverlayValue(rule)"
+        class="rule-select"
+        aria-label="Overlays on this rule's MediUX posters"
+        title="Whose overlays go on the MediUX posters of these titles"
+        @change="setRuleOverlay(i, sel($event))"
+      >
+        <option value="">Poster overlays: the library's</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">Poster overlays from {{ p.name }}</option>
+      </select>
+      <select
+        v-if="isMediux(rule) && isTv"
+        :value="rule.cardOverlayPresetId || ''"
+        class="rule-select"
+        aria-label="Overlays on this rule's MediUX title cards"
+        title="A title card preset whose overlays go on the MediUX title cards of these shows"
+        @change="update(i, { cardOverlayPresetId: sel($event) || null })"
+      >
+        <option value="">Title card overlays: the library's</option>
+        <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Title card overlays from {{ p.name || p.id }}</option>
       </select>
       <button type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
               :aria-expanded="openPieces.has(i)" title="Season posters, backdrop, thumb art and title cards for these titles"

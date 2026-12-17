@@ -132,6 +132,10 @@ export interface ServerTitleCards {
   follows: Record<string, { status: string; set_id: string; creator: string; reason?: string | null }>
   /** The creator whose followed cards will replace ones made in Simposter (v1.9.120). */
   upgrade_from?: string | null
+  /** The title card preset whose overlays go on this show's MediUX title cards now (pr-116 edits). */
+  card_overlay_preset_id?: string | null
+  /** Title card presets that have overlays. */
+  card_overlay_presets?: { id: string; name: string }[]
 }
 
 export interface TitleCardJob {
@@ -165,11 +169,14 @@ export function titleCardThumbUrl(serverId: string, itemId: string, v: number): 
 
 /** Starts the import, or queues it behind the one running: returns how many
  *  imports are ahead of it (0 = started now). */
-export async function startTitleCardImport(t: FollowTitle, setId: string, episodes: [number, number][] | null): Promise<number> {
+/** cardOverlay: a title card preset whose overlays go on the cards, '' for
+ * none, undefined for the show's own choice (its rule or library). */
+export async function startTitleCardImport(t: FollowTitle, setId: string, episodes: [number, number][] | null,
+  cardOverlay?: string): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/title-cards/import`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ server_id: t.server_id, library_id: t.library_id, tmdb_id: t.tmdb_id, tvdb_id: t.tvdb_id,
-      set_id: setId, episodes }),
+      set_id: setId, episodes, ...(cardOverlay === undefined ? {} : { card_overlay_preset_id: cardOverlay }) }),
   })
   if (!res.ok) {
     let msg = `HTTP ${res.status}`
@@ -178,6 +185,21 @@ export async function startTitleCardImport(t: FollowTitle, setId: string, episod
   }
   const body = await res.json().catch(() => ({}))
   return Number(body?.queued) || 0
+}
+
+/** The refresh button on one episode's title card (pr-116 edits). */
+export async function refreshTitleCard(t: FollowTitle, season: number, episode: number): Promise<{ action: string; text: string }> {
+  const res = await fetch(`${getApiBase()}/api/title-cards/refresh`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ server_id: t.server_id, library_id: t.library_id, tmdb_id: t.tmdb_id, tvdb_id: t.tvdb_id,
+      season, episode }),
+  })
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`
+    try { msg = (await res.json()).detail || msg } catch { /* keep */ }
+    throw new Error(msg)
+  }
+  return res.json()
 }
 
 /** Title cards made with a title card preset (v1.9.86), in the same queue as imports. */

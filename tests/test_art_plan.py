@@ -68,7 +68,8 @@ def test_examples():
          "mediuxFallbackPresetId": "none", "cardFallbackPresetId": "tcp", "mediuxSendThumbArt": True}
     p = art_plan.normalize(art_plan.from_legacy(g, {}))
     assert p["poster"]["source"] == "mediux" and p["poster"]["overlays"] and p["poster"]["waiting"] == "server"
-    assert p["titlecard"] == {"auto": True, "source": "mediux", "presetId": "tcp", "waiting": "design", "overlays": False}
+    assert p["titlecard"] == {"auto": True, "source": "mediux", "presetId": "tcp", "waiting": "design", "overlays": False,
+                            "mediuxOverlayPresetId": None}
     assert p["thumb"]["auto"] and not p["backdrop"]["auto"]
     # Switch the poster to keep server + overlays.
     p["poster"].update(source="server", overlays=True)

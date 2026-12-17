@@ -736,6 +736,9 @@ class TitleCardImportRequest(BaseModel):
     tvdb_id: Optional[int] = None
     set_id: str
     episodes: Optional[List[List[int]]] = None  # [[season, episode], ...]; None = all of the set's
+    # pr-116 edits: a title card preset whose overlays go on these MediUX
+    # cards ("" = none); None = the show's choice (its rule or library).
+    card_overlay_preset_id: Optional[str] = Field(None, max_length=256)
 
 
 @router.post("/title-cards/import")
@@ -752,9 +755,32 @@ def api_title_cards_import(req: TitleCardImportRequest):
             raise HTTPException(400, "episodes must be [season, episode] pairs")
         if not only:
             raise HTTPException(400, "No episodes picked")
+    card_overlays = req.card_overlay_preset_id
+    if card_overlays:
+        from .. import title_card_overlays as tco
+        if not tco.preset_lists(card_overlays)[0]:
+            raise HTTPException(400, "That title card preset has no overlays. Pick some in Presets first.")
     # One import runs at a time; the rest wait their turn (v1.9.63).
-    place = title_cards.start_import(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.set_id, only)
+    place = title_cards.start_import(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.set_id, only,
+                                     card_overlays=card_overlays)
     return {"started": True, "queued": place}
+
+
+class TitleCardRefreshRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str
+    tmdb_id: int
+    tvdb_id: Optional[int] = None
+    season: int = Field(..., ge=0)
+    episode: int = Field(..., ge=0)
+
+
+@router.post("/title-cards/refresh")
+def api_title_card_refresh(req: TitleCardRefreshRequest):
+    """The refresh button on one title card: the newest card where Simposter
+    can bring one in, else the server's card read again (pr-116 edits)."""
+    from .. import title_cards
+    return title_cards.refresh_one(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.season, req.episode)
 
 
 @router.get("/title-cards/import")

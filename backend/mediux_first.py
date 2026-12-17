@@ -403,6 +403,7 @@ _OV_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_overlay (group_id TEXT NOT
 
 OVERLAY_SOURCES = {
     "chosen": "picked for this title",
+    "rule": "this title's MediUX rule",
     "library": "this library's MediUX overlay preset",
     "auto_generate": "this library's auto-generate preset",
     "last_drawn": "the preset last drawn on it",
@@ -445,7 +446,8 @@ def library_overlay(server_id: str, library_id: Optional[str], media_type: str) 
 def overlay_preset(group_id: str, media_type: str, item_key: str, server_id: str, library_id: Optional[str],
                    rating_key: Optional[str], tmdb_id) -> Optional[Dict[str, Any]]:
     """Whose overlays MediUX first with overlays draws: the preset picked for
-    this title in the editor, else the library's auto-generate preset, else the
+    this title in the editor, else its MediUX + overlays rule's, else the
+    library's MediUX overlay preset, else the library's auto-generate preset, else the
     preset last drawn on the title, else the one it was last sent with. The
     first of those that has overlays; None when none has any.
     {template_id, preset_id, preset_name, source}."""
@@ -455,6 +457,14 @@ def overlay_preset(group_id: str, media_type: str, item_key: str, server_id: str
         cands.append(("chosen", _chosen_overlay(group_id, media_type, item_key)))
     except Exception as e:
         logger.debug("[MEDIUX_FIRST] Overlay choice lookup failed: %s", e)
+    try:  # pr-116 edits: a MediUX + overlays rule's own overlay preset
+        from . import piece_plan
+        rule = piece_plan.title_rule(server_id, str(rating_key or ""), library_id, media_type == "tv", tmdb_id)
+        if rule and rule.get("mode") == "mediux_overlay" and rule.get("overlayPresetId"):
+            cands.append(("rule", {"template_id": rule.get("overlayTemplateId") or "uniformlogo",
+                                   "preset_id": rule["overlayPresetId"]}))
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Rule overlay lookup failed: %s", e)
     cands.append(("library", library_overlay(server_id, library_id, media_type)))
     cands.append(("auto_generate", overlay_only._group_auto_generate(server_id, library_id, media_type)))
     if rating_key:
