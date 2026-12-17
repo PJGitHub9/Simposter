@@ -1,19 +1,30 @@
 from fastapi import APIRouter, HTTPException
 from ..schemas import BatchRequest, MovieBatchRequest, TVShowBatchRequest
-from ..config import logger
+from ..config import settings, plex_remove_label, plex_add_label, get_label_to_add, logger, get_movie_tmdb_id, get_movie_folder_name, get_media_folder_name, save_render_cache_by_tmdb, load_render_cache_by_tmdb, load_render_cache_info_by_tmdb, get_reuse_cached_poster_days
 from ..config import load_presets
 from .notifications import send_batch_notification, send_apprise_notification, start_batch_progress_notification, update_batch_progress_notification, complete_batch_progress_notification
 import time
+from ..tmdb_client import get_images_for_movie, get_movie_details, get_tv_show_details, get_tv_external_ids
+from ..rendering import render_poster_image, render_with_overlay_cache, fetch_logo_for_upload
+from io import BytesIO
+import requests
+from backend.assets.selection import map_logo_mode_to_preference
 from ..tmdb_render import (
-    load_preset_context,
+    fetch_tv_series_images, series_set_id_for_seasons,
+    NoPosterAvailableError, PresetContext, load_preset_context, select_movie_assets,
+    select_tv_series_assets, select_tv_season_assets,
 )
+from dataclasses import replace as _dc_replace
+from .movies import fetch_and_cache_poster
+from .tv_shows import plex_session, plex_headers, extract_tmdb_id_from_metadata, extract_tvdb_id_from_metadata
 from .save import embed_library_metadata
-from ..save_paths import SaveContext, resolve_save_path, resolve_library_label
+from ..save_paths import SaveContext, resolve_save_path, resolve_library_label, save_or_cache_render, save_to_asset_folder_on_send_enabled
 from datetime import datetime, timezone
 from PIL import Image, PngImagePlugin
 from .. import database as db
-from .. import retry_queue, batch_runs
+from .. import mediux_ranking, retry_queue, batch_runs
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import threading
 from typing import Optional, List, Dict, Any, Union
 from pydantic import BaseModel
 from .batch_shared import (  # noqa: F401  (moved out of batch.py; re-exported so old imports keep working)

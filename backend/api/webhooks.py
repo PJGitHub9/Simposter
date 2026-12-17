@@ -17,15 +17,18 @@ Example webhook URLs:
 """
 
 from fastapi import APIRouter, HTTPException, Query, Body, BackgroundTasks, Depends, Request
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Callable
 import hmac
 import xml.etree.ElementTree as ET
 import time
+import threading
 
 from ..config import logger, settings, plex_headers, plex_session, load_presets, load_render_cache, plex_remove_label, plex_add_label, get_label_to_add
-from ..schemas import MovieBatchRequest, TVShowBatchRequest
+from ..schemas import MovieBatchRequest, TVShowBatchRequest, Movie
 from .. import database as db
 from .. import retry_queue
+from .. import cache
+from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
 from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-exported so old imports keep working)
     _normalize_template_id,
