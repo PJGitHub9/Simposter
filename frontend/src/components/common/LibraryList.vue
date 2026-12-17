@@ -9,7 +9,7 @@ import type { Item } from './libraryListTypes'
 
 type Row = {
   poster: { source: string; label: string; creator: string; preset: string | null; overlays: string | null; sent_at: string | null }
-  plan: { mode: string; label: string; reason: string; rule: number | null; manual: boolean; library_default: boolean }
+  plan: { mode: string; label: string; reason: string; rule: number | null; manual: boolean; library_default: boolean; follows: { creator: string; overlays: boolean } | null }
   rules: number[]
   following: { kind: string; label: string; creators: string[]; episodes: number; seasons: number; overlays: boolean } | null
   cards?: { source: string; label: string; creators: string[]; preset: string | null; episodes: number; overlaid: number; overlays: string | null }
@@ -108,12 +108,27 @@ function cardsCount(r?: Row): string {
   return parts.join(', ')
 }
 
-function planText(r?: Row): string {
-  if (!r) return ''
+// The stored plan with where it came from.
+function storedPlan(r: Row): string {
   const p = r.plan
   if (p.manual) return `${p.label} (set by hand)`
   if (p.rule) return `${p.label} (rule ${p.rule})`
+  if (p.library_default) return `${p.label} (library default)`
   return p.label
+}
+
+// A poster that follows a MediUX set: the follow keeps it current, and the
+// stored plan only takes over if you stop following (planNote says so).
+function planText(r?: Row): string {
+  if (!r) return ''
+  const f = r.plan.follows
+  if (f) return `Follows the MediUX set${f.creator ? ` (${f.creator})` : ''}${f.overlays ? ' + overlays' : ''}`
+  return storedPlan(r)
+}
+
+function planNote(r?: Row): string {
+  if (!r || !r.plan.follows) return ''
+  return `If you stop following: ${storedPlan(r)}`
 }
 
 function ruleName(n: number): string {
@@ -233,7 +248,10 @@ defineExpose({ reload: load })
                 <span class="chip" :class="`src-${rows[it.key]!.poster.source}`">{{ posterText(rows[it.key]) }}</span>
               </td>
               <td :class="{ muted: !rows[it.key]!.poster.overlays }">{{ rows[it.key]!.poster.overlays || 'None' }}</td>
-              <td :title="rows[it.key]!.plan.reason || 'Library default'">{{ planText(rows[it.key]) }}</td>
+              <td :title="rows[it.key]!.plan.reason || 'Library default'">
+                {{ planText(rows[it.key]) }}
+                <small v-if="planNote(rows[it.key])" class="muted plan-note">{{ planNote(rows[it.key]) }}</small>
+              </td>
               <td :class="{ muted: !rows[it.key]!.following }">
                 {{ followingText(rows[it.key]) || 'No' }}
                 <small v-if="rows[it.key]!.following?.overlays" class="muted"> with overlays</small>
@@ -298,6 +316,7 @@ defineExpose({ reload: load })
 .chip.src-mediux, .chip.src-mediux_set { border-color: #a78bfa; }
 .chip.src-design, .chip.src-fallback { border-color: var(--accent); }
 .chip.src-by_hand { border-color: #f59e0b; }
+.plan-note { display: block; }
 .rule-no {
   display: inline-block;
   min-width: 20px;

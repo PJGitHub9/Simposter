@@ -14,7 +14,9 @@ Per title:
                by_hand     sent by you (the editor, Batch Edit, an import)
                server      the server's own poster
              plus its overlays (the overlay preset drawn on it, if any)
-  plan       the poster plan (mode) and the rule that decides it
+  plan       the poster plan (mode) and the rule that decides it; for a poster
+             that follows a MediUX set, the follow (the stored plan applies only
+             if the follow stops)
   rules      every label/tag rule the title matched at its last check
   following  the MediUX pieces that follow a set: whole set, posters only or
              title cards only, with the creators
@@ -280,7 +282,14 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
                        "overlays": poster_ov, "sent_at": when},
             "plan": {"mode": mode, "label": MODE_LABELS.get(mode, mode), "reason": reason,
                      "rule": _rule_number(rules, reason),
-                     "manual": reason == "manual", "library_default": reason == "library default" or not reason},
+                     "manual": reason == "manual", "library_default": reason == "library default" or not reason,
+                     # A poster that follows a MediUX set: the follow keeps it current and the
+                     # stored plan only takes over if the follow stops (poster_plan.from_mode,
+                     # poster_mode.automatic_mode). An import stores Keep server poster (or
+                     # overlays) by hand so the poster stays put then.
+                     "follows": ({"creator": poster_follow["creator"] or "",
+                                  "overlays": bool(poster_follow["with_overlays"])}
+                                 if poster_follow is not None and mode not in poster_mode.MEDIUX_MODES else None)},
             "rules": sorted({ident_no[h2] for h2 in title_hits if h2 in ident_no}),
             "following": _following(frows),
         }

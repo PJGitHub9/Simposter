@@ -107,17 +107,36 @@ def test_poster_sources_overlays_and_rules():
     assert r2["poster"]["source"] == "mediux_set" and r2["poster"]["creator"] == "willtong93"
     assert r2["following"]["kind"] == "whole" and r2["following"]["creators"] == ["willtong93"]
     assert r2["following"]["episodes"] == 2 and r2["following"]["seasons"] == 1
+    # The follow keeps the poster current; the stored plan applies only if it stops.
+    assert r2["plan"]["follows"] == {"creator": "willtong93", "overlays": False}
+    assert rows["1"]["plan"]["follows"] is None
     r3 = rows["3"]
     assert r3["plan"]["mode"] == "mediux_overlay" and r3["plan"]["rule"] == 3
     assert r3["poster"]["source"] == "mediux" and r3["poster"]["creator"] == "Koltom"
     assert r3["following"] is None              # the dropped row doesn't count as following
+    assert r3["plan"]["follows"] is None
     r4 = rows["4"]
     assert r4["poster"]["source"] == "by_hand" and r4["poster"]["preset"] == "Ratings overlays"
-    assert r4["plan"]["library_default"] is True and r4["rules"] == []
+    assert r4["plan"]["library_default"] is True and r4["rules"] == [] and r4["plan"]["follows"] is None
     r5 = rows["5"]
     assert r5["poster"]["source"] == "design" and r5["poster"]["preset"] == "PJ design"
     assert r5["poster"]["overlays"] is None      # an empty overlay list is no overlays
     assert rows["6"]["poster"]["source"] == "server" and rows["6"]["poster"]["overlays"] is None
+
+
+def test_imported_set_with_keep_server_poster():
+    # An import stores Keep server poster by hand and follows the set (Ted Lasso).
+    setup()
+    poster_mode.set_manual(G, "tv", [{"tmdb_id": 102}], "leave_alone")
+    mf.follow(G, "tv", "tmdb:102", "poster", -1, "set9", "willtong93", None, False, "Show 2")
+    r = library_list.rows_for("plex-1", "2", "tv", items())["rows"]["2"]
+    assert r["plan"]["mode"] == "leave_alone" and r["plan"]["manual"] is True
+    assert r["plan"]["follows"] == {"creator": "willtong93", "overlays": False}
+    assert r["following"]["kind"] == "posters" and r["poster"]["source"] == "mediux_set"
+    # Once the follow stops, the stored plan is the plan.
+    mf.drop(G, "tv", "tmdb:102", "poster")
+    r = library_list.rows_for("plex-1", "2", "tv", items())["rows"]["2"]
+    assert r["plan"]["follows"] is None and r["following"] is None
 
 
 def test_title_cards():
@@ -180,5 +199,5 @@ def test_endpoint():
 
 
 if __name__ == "__main__":
-    _harness.run([test_poster_sources_overlays_and_rules, test_title_cards, test_movies_and_missing_tables,
+    _harness.run([test_poster_sources_overlays_and_rules, test_imported_set_with_keep_server_poster, test_title_cards, test_movies_and_missing_tables,
                   test_endpoint])
