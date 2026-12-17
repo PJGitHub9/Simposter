@@ -331,7 +331,7 @@ def _send_art(copy: Dict[str, Any], piece: str, data: bytes) -> None:
 def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
                tvdb_id: Optional[int], set_id: str, pieces: List[str], with_overlays: bool,
                seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None,
-               wait_missing: bool = False) -> Dict[str, Any]:
+               wait_missing: bool = False, card_overlays: Any = None) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. Never raises."""
@@ -362,7 +362,10 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                 skipped.append({"piece": piece, "reason": "Not in this set"})
                 continue
             from . import title_cards
-            tc = title_cards.import_cards(server_id, library_id, int(tmdb_id), tvdb_id, set_id, set_entry=s)
+            # card_overlays (pr-116 edits): a title card preset's overlays on the
+            # creator's cards, "" for none, None for the show's own choice.
+            tc = title_cards.import_cards(server_id, library_id, int(tmdb_id), tvdb_id, set_id, set_entry=s,
+                                          **({"card_overlays": card_overlays} if card_overlays is not None else {}))
             if tc["sent"]:
                 sent.append(TITLE_CARD)
             elif not tc["errors"]:
@@ -1291,7 +1294,7 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
                     progress=None, overlay_preset: Optional[Dict[str, str]] = None,
                     source: str = "creator", fallback_popular: bool = True,
-                    skip_following: bool = False) -> Dict[str, Any]:
+                    skip_following: bool = False, card_overlays: Any = None) -> Dict[str, Any]:
     """Apply a set to each title and follow it. `source`: "creator" (the named
     creator's set, or the most popular with no name: the original behaviour),
     "ranking" (the user's creator order, then the most popular if
@@ -1330,7 +1333,8 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                 else:
                     out = import_set(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
                                      str(s.get("set_id")), pieces, with_overlays,
-                                     **({"overlay_preset": overlay_preset} if overlay_preset else {}))
+                                     **({"overlay_preset": overlay_preset} if overlay_preset else {}),
+                                     **({"card_overlays": card_overlays} if card_overlays is not None else {}))
                     r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
                              sent=out.get("sent", []), detail="; ".join(out.get("errors") or []) or
                              ", ".join(f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []))

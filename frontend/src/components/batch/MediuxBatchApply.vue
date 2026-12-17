@@ -43,6 +43,19 @@ async function loadOverlayPreset() {
 }
 onMounted(loadOverlayPreset)
 watch(() => [props.serverId, props.libraryId, props.mediaType], loadOverlayPreset)
+// Title card overlays (pr-116 edits): "" = none, "show" = each show's own
+// choice (its rule or library), else a title card preset with overlays.
+const cardOverlay = ref<string>('show')
+const cardOverlayPresets = ref<{ id: string; name: string }[]>([])
+async function loadCardPresets() {
+  if (props.mediaType !== 'tv') return
+  try {
+    const r = await fetch(`${apiBase}/api/title-cards/batch-presets`)
+    const d = await r.json()
+    cardOverlayPresets.value = (d.presets || []).filter((p: { overlays: boolean }) => p.overlays)
+  } catch { cardOverlayPresets.value = [] }
+}
+onMounted(loadCardPresets)
 const running = ref(false)
 const done = ref(0)
 const total = ref(0)
@@ -101,6 +114,8 @@ async function run() {
     with_overlays: withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value,
     ...(withOverlays.value && chosenOverlay.value
       ? { overlay_template_id: chosenOverlay.value.template_id, overlay_preset_id: chosenOverlay.value.preset_id } : {}),
+    ...(props.mediaType === 'tv' && pieces.value.has('title_card') && cardOverlay.value !== 'show'
+      ? { card_overlay_preset_id: cardOverlay.value } : {}),
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -179,6 +194,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
         </label>
         <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="!pieces.has('poster')" />
       </div>
+      <label v-if="mediaType === 'tv'" class="mba-check mba-card-ov">
+        Title card overlays
+        <select v-model="cardOverlay" class="mba-select" :disabled="!pieces.has('title_card')" aria-label="Title card overlays">
+          <option value="show">Each show's own (its rule or library)</option>
+          <option value="">None</option>
+          <option v-for="p in cardOverlayPresets" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </label>
     </fieldset>
 
     <p v-if="!titles.length" class="mba-note">Select titles below (Select all for the whole library).</p>
@@ -225,6 +248,11 @@ onBeforeUnmount(() => window.clearInterval(timer))
 }
 .mba-pieces { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .mba-overlays { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mba-card-ov { gap: 10px; cursor: default; }
+.mba-select {
+  height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-small);
+}
 .mba-run {
   align-self: stretch; height: 42px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--accent);
   background: var(--accent); color: var(--accent-contrast); font: inherit; font-weight: 600; cursor: pointer;

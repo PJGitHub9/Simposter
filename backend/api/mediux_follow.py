@@ -271,8 +271,12 @@ class BatchRequest(BaseModel):
     source: str = "creator"
     fallback_popular: bool = True
     skip_following: bool = False
+    # Title cards (pr-116 edits): a title card preset whose overlays go on the
+    # creator's cards; "" = none; None = each show's own choice.
+    card_overlay_preset_id: Optional[str] = Field(None, max_length=256)
 
 
+TITLE_CARD_PIECE = "title_card"
 _batch_lock = threading.Lock()
 _batch_state: dict = {"running": False, "done": 0, "total": 0, "results": [], "summary": None}
 
@@ -294,6 +298,10 @@ def api_batch(req: BatchRequest):
         raise HTTPException(400, "source must be creator, ranking or popular")
     if req.with_overlays:
         _overlay_choice(req.overlay_template_id, req.overlay_preset_id)
+    if req.card_overlay_preset_id:
+        from .. import title_card_overlays as tco
+        if not tco.preset_lists(req.card_overlay_preset_id)[0]:
+            raise HTTPException(400, "That title card preset has no overlays. Pick some in Presets first.")
     return _start_batch(req)
 
 
@@ -305,6 +313,8 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
     if src != "creator" or getattr(req, "skip_following", False):
         extra.update(source=src, fallback_popular=getattr(req, "fallback_popular", True),
                      skip_following=getattr(req, "skip_following", False))
+    if getattr(req, "card_overlay_preset_id", None) is not None and TITLE_CARD_PIECE in (req.pieces or []):
+        extra["card_overlays"] = req.card_overlay_preset_id
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None,
@@ -787,6 +797,92 @@ def api_title_card_refresh(req: TitleCardRefreshRequest):
 def api_title_cards_import_status():
     from .. import title_cards
     return title_cards.job_status()
+
+
+# --- Batch Edit's Title cards mode (pr-116 edits) -----------------------------------
+
+class TitleCardBatchShow(BaseModel):
+    tmdb_id: Optional[int] = None
+    tvdb_id: Optional[int] = None
+    title: str = Field("", max_length=512)
+
+
+class TitleCardBatchRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str = Field(..., min_length=1)
+    shows: List[TitleCardBatchShow] = Field(..., max_length=5000)
+    action: str  # design | overlays
+    preset_id: Optional[str] = Field(None, max_length=256)
+    skip_followed: bool = True
+
+
+_card_batch_lock = threading.Lock()
+_card_batch: dict = {"running": False, "total": 0, "counts": None, "error": None, "label": ""}
+
+
+@router.get("/title-cards/batch-presets")
+def api_title_card_batch_presets():
+    """Title card presets for Batch Edit, with whether each has overlays."""
+    from .. import database as db, title_card_overlays as tco
+    block = (db.get_all_presets() or {}).get(tco.CARD_TEMPLATE) or {}
+    out = []
+    for p in block.get("presets") or []:
+        pid = str(p.get("id") or "")
+        if pid:
+            out.append({"id": pid, "name": str(p.get("name") or pid), "overlays": bool(tco.preset_lists(pid)[0])})
+    return {"presets": out}
+
+
+@router.post("/title-cards/batch")
+def api_title_card_batch(req: TitleCardBatchRequest):
+    """Batch Edit's Title cards mode for many shows at once.
+
+    design: make every episode's card with a title card preset (its overlays
+    included) and send it, one show at a time in the title card queue (status
+    at GET /title-cards/import). skip_followed leaves cards that follow a
+    MediUX set alone; unticked, those cards are replaced and stop following.
+    overlays: check and draw title card overlays on the server's own cards,
+    with each show's own choice (its rule or library), in the background
+    (status at GET /title-cards/batch)."""
+    from .. import title_cards, database as db, title_card_overlays as tco
+    shows = [s for s in req.shows if s.tmdb_id]
+    skipped = [{"title": s.title or "", "reason": "No TMDb id"} for s in req.shows if not s.tmdb_id]
+    if not shows:
+        raise HTTPException(400, "None of the picked shows has a TMDb id")
+    if req.action == "design":
+        if not req.preset_id or not db.get_preset("titlecard", req.preset_id):
+            raise HTTPException(404, "Title card preset not found")
+        places = [title_cards.start_design(req.server_id, req.library_id, int(s.tmdb_id), s.tvdb_id, req.preset_id,
+                                           None, skip_followed=req.skip_followed, source="batch")
+                  for s in shows]
+        return {"started": True, "queued": len(places), "skipped": skipped}
+    if req.action == "overlays":
+        if not tco.any_configured():
+            raise HTTPException(400, "No library has title card overlays yet. Pick them in Settings, Libraries, "
+                                     "Artwork, Title cards (Keep the server's, Overlays from), or in a rule.")
+        if not _card_batch_lock.acquire(blocking=False):
+            raise HTTPException(409, "A title card overlay check is already running")
+        ids = {int(s.tmdb_id) for s in shows}
+        _card_batch.update(running=True, total=len(ids), counts=None, error=None,
+                           label=f"Title card overlays ({len(ids)} show{'s' if len(ids) != 1 else ''})")
+
+        def _run():
+            try:
+                _card_batch["counts"] = tco.run_for_shows(ids)
+            except Exception as e:
+                logger.warning("[TITLE_CARDS] Batch overlay check failed: %s", e)
+                _card_batch["error"] = str(e)
+            finally:
+                _card_batch["running"] = False
+                _card_batch_lock.release()
+        threading.Thread(target=_run, daemon=True, name="title-card-batch-overlays").start()
+        return {"started": True, "total": len(ids), "skipped": skipped}
+    raise HTTPException(400, "action must be design or overlays")
+
+
+@router.get("/title-cards/batch")
+def api_title_card_batch_status():
+    return dict(_card_batch)
 
 
 # --- MediUX first (v1.9.33): the editor's preview and Apply now --------------------

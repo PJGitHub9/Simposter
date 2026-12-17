@@ -6,7 +6,7 @@ defineProps<{
   count: number
   total: number
   noun: string
-  mode: 'create' | 'mediux'
+  mode: 'create' | 'mediux' | 'cards'
   presetName?: string
   canProcess: boolean
   processing: boolean
@@ -32,6 +32,10 @@ const emit = defineEmits<{
       <button type="button" class="bb-primary" :disabled="!canProcess" @click="emit('process')">
         {{ processing ? (progress || 'Processing…') : `Process ${count} ${noun}` }}
       </button>
+    </template>
+    <template v-else-if="mode === 'cards'">
+      <span class="bb-preset">Pick what to do with their title cards at the top.</span>
+      <button type="button" class="bb-primary" @click="emit('settings')">Go to title cards</button>
     </template>
     <template v-else>
       <span class="bb-preset">Pick the creator and pieces at the top.</span>

@@ -123,7 +123,7 @@ TV shows have one more column: **Seasons**. The series poster and each season po
 
 ![Batch Edit](images/batch-edit.png)
 
-Batch Edit works on many titles at once. Pick what to do at the top: **Create posters** (render with a preset, below) or **Import from MediUX** (send creators' sets as they are and follow them, see [Following MediUX sets](#following-mediux-sets)). Your choice is remembered. Once you tick titles, a bar stays at the bottom of the window with how many are picked, **Select all** and **Clear**, the preset, **Change settings** (back to the top) and **Process**.
+Batch Edit works on many titles at once. Pick what to do at the top: **Create posters** (render with a preset, below), **Import from MediUX** (send creators' sets as they are and follow them, see [Following MediUX sets](#following-mediux-sets)) or, in TV libraries, **Title cards** (below). Your choice is remembered. Once you tick titles, a bar stays at the bottom of the window with how many are picked, **Select all** and **Clear**, the preset, **Change settings** (back to the top) and **Process**.
 
 **Create posters:**
 
@@ -138,6 +138,14 @@ Batch Edit works on many titles at once. Pick what to do at the top: **Create po
 Titles set to **Keep server poster** or **MediUX** are skipped unless you tick **Include titles kept as the server's poster or from MediUX**. **Set poster plan...** changes the poster plan of every selected title.
 
 TV Batch Edit also has an **Include seasons** option.
+
+**Title cards** (TV Batch Edit): does the selected shows' episode title cards in one go. Pick what to do, select shows in the grid, then press the button under the choices:
+
+- **Make them with a title card preset**: every episode on your servers gets a card made with the preset you pick, its overlays included, the same as **Make title cards** in a show's Title cards. Shows go one at a time in the title card queue (the Activity pill shows it), and the list under the button says what each show got. **Leave cards that follow a MediUX set alone** (ticked by default) skips episodes whose card follows a creator's set; untick it to replace those too, which stops them following, so the creator's updates no longer come in for those episodes.
+- **Check overlays on the server's own title cards**: draws or updates the overlays each show should have, from its label or tag rule or its library (**Settings → Libraries → Artwork → Title cards**), the same as Overlay Refresh for just these shows. Cards that already look right are left as they are; nothing happens until a library or rule draws overlays on title cards.
+- MediUX title cards come from **Import from MediUX**: tick **Title cards** there, and pick **Title card overlays** (each show's own choice, none, or a title card preset's overlays) to draw a preset's overlays on the creator's cards.
+
+Collections are never touched.
 
 **Send backdrops** sends each title's first backdrop without text to the same servers as its poster. **Send thumb art** renders your thumb art preset (or the poster preset, fitted) on a 16:9 thumb over that backdrop, with the logo and no overlays, the same as the Thumb Art editor makes it before you move its sliders, and sends it to the Jellyfin and Emby servers you ticked (Plex has no thumb art). The list next to it picks a thumb art preset instead (see [Presets](#presets)). While it's ticked, the Preview panel shows the thumb art under the poster. Both go after each title's poster.
 

@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useLibrarySessionCache } from '@/composables/useLibrarySessionCache'
 import { useBatchList, type Template, type Preset, type PosterStatus, type PosterStatusEntry } from '@/composables/useBatchList'
 import MediuxBatchApply from '../components/batch/MediuxBatchApply.vue'
+import TitleCardBatch from '../components/batch/TitleCardBatch.vue'
 import BatchRunSummary from '@/components/batch/BatchRunSummary.vue'
 import BatchActionBar from '@/components/batch/BatchActionBar.vue'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
@@ -17,11 +18,14 @@ import { MODE_FILTER_OPTIONS, groupIdFor, type PosterMode } from '@/services/pos
 import { posterThumbUrl } from '@/services/posterThumb'
 import { labelsToRemoveFor } from '@/services/labelsToRemove'
 
-// Batch Edit does one of two things: render posters with a preset, or import
-// MediUX sets (v1.9.20: its own mode, not a link under the Process button).
+// Batch Edit does one of three things: render posters with a preset, import
+// MediUX sets (v1.9.20: its own mode, not a link under the Process button),
+// or do title cards (pr-116 edits: TV only).
 const BATCH_MODE_KEY = 'simposter.batchMode'
-const batchMode = ref<'create' | 'mediux'>(localStorage.getItem(BATCH_MODE_KEY) === 'mediux' ? 'mediux' : 'create')
-function setBatchMode(m: 'create' | 'mediux') {
+type BatchMode = 'create' | 'mediux' | 'cards'
+const savedMode = localStorage.getItem(BATCH_MODE_KEY)
+const batchMode = ref<BatchMode>(savedMode === 'mediux' || savedMode === 'cards' ? savedMode : 'create')
+function setBatchMode(m: BatchMode) {
   batchMode.value = m
   try { localStorage.setItem(BATCH_MODE_KEY, m) } catch { /* private mode */ }
 }
@@ -1323,6 +1327,10 @@ onMounted(async () => {
           Import from MediUX
           <small>Send creators' sets and follow them</small>
         </button>
+        <button type="button" role="tab" :aria-selected="batchMode === 'cards'" :class="{ on: batchMode === 'cards' }" @click="setBatchMode('cards')">
+          Title cards
+          <small>Make them with a preset or check overlays</small>
+        </button>
       </div>
 
       <template v-if="batchMode === 'create'">
@@ -1444,6 +1452,7 @@ onMounted(async () => {
         </button>
       </div>
       </template>
+      <TitleCardBatch v-else-if="batchMode === 'cards'" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" @mediux="setBatchMode('mediux')" />
       <MediuxBatchApply v-else :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="tv" />
 
       <!-- Progress Bar -->
@@ -1747,7 +1756,7 @@ onMounted(async () => {
 }
 
 /* Batch Results Panel */
-.batch-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 18px; max-width: 640px; }
+.batch-mode { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 18px; max-width: 900px; }
 .batch-mode button {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px;
   border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-primary);
@@ -1756,6 +1765,7 @@ onMounted(async () => {
 .batch-mode button small { font-weight: 400; font-size: var(--fs-small); color: var(--text-secondary); }
 .batch-mode button:hover { border-color: var(--text-secondary); }
 .batch-mode button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+@media (max-width: 720px) { .batch-mode { grid-template-columns: 1fr; } }
 .controls-panel h2 {
   margin: 0 0 1rem 0;
   color: var(--text-primary, #fff);

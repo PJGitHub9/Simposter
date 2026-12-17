@@ -956,17 +956,19 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
 
 def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], preset_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, progress=None,
-                 source: str = "manual") -> Dict[str, Any]:
+                 source: str = "manual", skip_followed: bool = False) -> Dict[str, Any]:
     """Make title cards with a title card preset and send them to every copy of
     the show that takes title cards (only the (season, episode) pairs in `only`,
     when given). Background: the episode's TMDb still, else the show's first
     textless backdrop. A MediUX card followed for one of these episodes stops
     being followed (it would be put back otherwise). Never raises.
-    Returns {sent, missing, total, errors, pairs, servers, preview}."""
+    skip_followed (Batch Edit, pr-116 edits): leave episodes whose card follows
+    a MediUX set alone (counted in "followed").
+    Returns {sent, missing, total, followed, errors, pairs, servers, preview}."""
     from . import custom_posters, database as db, mediux_follow as mf, batch_art
     from .tmdb_render import load_preset_context
-    out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "errors": [], "pairs": [], "servers": [],
-                           "preview": None, "creator": "", "preset_id": preset_id}
+    out: Dict[str, Any] = {"sent": 0, "missing": 0, "total": 0, "followed": 0, "errors": [], "pairs": [],
+                           "servers": [], "preview": None, "creator": "", "preset_id": preset_id}
     try:
         preset_opts = dict(load_preset_context(TITLECARD_TEMPLATE, preset_id, {}, log_label="[TITLE_CARDS]").options)
     except Exception as e:
@@ -992,6 +994,16 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     if only is not None:
         out["missing"] = len([p for p in only if p not in set(pairs)])
         pairs = [p for p in pairs if p in only]
+    if skip_followed:
+        try:
+            followed = {split_index(int(r["season_index"])) for r in
+                        mf.list_for_item(gid, "tv", custom_posters._item_key("tv", tmdb_id, tvdb_id))
+                        if r["piece"] == TITLE_CARD and r["status"] == "following"}
+        except Exception as e:
+            out["errors"].append(f"Followed cards: {e}")
+            return out
+        out["followed"] = len([p for p in pairs if p in followed])
+        pairs = [p for p in pairs if p not in followed]
     out["total"] = len(pairs)
     if not pairs:
         return out
@@ -1071,10 +1083,12 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
 
 
 def start_design(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], preset_id: str,
-                 only: Optional[Set[Tuple[int, int]]] = None) -> int:
+                 only: Optional[Set[Tuple[int, int]]] = None, skip_followed: bool = False,
+                 source: str = "manual") -> int:
     """render_cards in the background, in the same queue as imports. Returns 0
     when it starts now, else its place in the queue."""
     entry = {"args": (server_id, library_id, tmdb_id, tvdb_id, preset_id, only), "kind": "design",
+             "kwargs": {"skip_followed": skip_followed, "source": source},
              "title_key": f"tv:{tmdb_id}", "label": f"Title cards: {_show_title(tmdb_id)}"}
     with _job_lock:
         if _job["running"]:
@@ -1265,7 +1279,7 @@ def _worker(entry: Dict[str, Any]) -> None:
                 _job.update(done=done, total=total)
         try:
             if entry.get("kind") == "design":
-                res = render_cards(*entry["args"], progress=prog)
+                res = render_cards(*entry["args"], progress=prog, **(entry.get("kwargs") or {}))
             else:
                 res = import_cards(*entry["args"], progress=prog, by_hand=True, **(entry.get("kwargs") or {}))
         except Exception as e:  # import_cards doesn't raise; belt and braces
