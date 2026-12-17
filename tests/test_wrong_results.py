@@ -45,15 +45,22 @@ def test_h6_tv_poster_cache_not_orphaned():
     assert orphans == ["777.jpg", "tv_999.jpg"], orphans
 
 
+def _batch_source() -> str:
+    """batch.py was split into batch_shared/render/tv/movie; read all of them."""
+    import importlib
+    return "".join(inspect.getsource(importlib.import_module(f"backend.api.{m}"))
+                   for m in ("batch", "batch_shared", "batch_render", "batch_tv", "batch_movie"))
+
+
 def test_h7_logo_only_sync_records_no_poster_history():
-    src = inspect.getsource(__import__("backend.api.batch", fromlist=["x"]))
+    src = _batch_source()
     assert src.count('if not _s.get("poster_bytes"):') == 2
     assert '_s.get("poster_bytes") or payload' not in src
 
 
 def test_h9_batch_stop_only_cancels_batch_items():
     from backend.api import batch
-    src = inspect.getsource(batch)
+    src = _batch_source()
     plain = [l.strip() for l in src.splitlines() if l.strip() == "if _is_batch_cancel_requested():"]
     assert plain == [], plain
     with batch.batch_status_lock:
