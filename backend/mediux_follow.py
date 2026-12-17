@@ -332,13 +332,16 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                tvdb_id: Optional[int], set_id: str, pieces: List[str], with_overlays: bool,
                seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None,
                wait_missing: bool = False, card_overlays: Any = None,
-               fill_gaps: Optional[Dict[str, str]] = None, replace_unranked: bool = False) -> Dict[str, Any]:
+               fill_gaps: Optional[Dict[str, str]] = None, replace_unranked: bool = False,
+               fill_new_only: bool = False) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. `fill_gaps` (pr-116 edits,
     Batch Edit): what the set's gaps get, per piece (mediux_gaps.fill); None
     leaves them as before. `replace_unranked`: gaps that follow a creator not
-    in the ranking get the fill too (mediux_gaps). Never raises."""
+    in the ranking get the fill too (mediux_gaps). `fill_new_only`: only gaps
+    not filled before get it (a set found for a title Batch Edit filled while it
+    had none). Never raises."""
     from . import custom_posters, poster_mode
     sent: List[str] = []
     skipped: List[Dict[str, str]] = []
@@ -403,7 +406,8 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     if fill_gaps is not None:
         from . import mediux_gaps
         g = mediux_gaps.fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, s, list(pieces), fill_gaps,
-                             seasons=seasons, wait=wait_missing, replace_unranked=replace_unranked)
+                             seasons=seasons, wait=wait_missing, replace_unranked=replace_unranked,
+                             new_only=fill_new_only)
         gaps = {"filled": g["filled"], "kept": g["kept"], "replaced": g.get("replaced") or []}
         errors.extend(g["errors"])
 
@@ -1364,6 +1368,16 @@ def _noset_waiting(server_id: str, library_id: str, media_type: str, tmdb_id, tv
     return bool(copies and key and mediux_noset.is_waiting(gid, media_type, key))
 
 
+def _remember_fill(server_id, library_id, media_type, tmdb_id, tvdb_id, title, pieces, choices) -> None:
+    """Keep the title's Batch Edit fill choice for its new episodes and seasons
+    (mediux_gaps.fill_new); no fill forgets it. Never raises."""
+    try:
+        from . import mediux_gaps
+        mediux_gaps.remember(server_id, library_id, media_type, tmdb_id, tvdb_id, title, pieces, choices)
+    except Exception as e:
+        logger.debug("[MEDIUX_FOLLOW] Couldn't keep the fill choice for tmdb %s: %s", tmdb_id, e)
+
+
 def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: List[Dict[str, Any]],
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
                     progress=None, overlay_preset: Optional[Dict[str, str]] = None,
@@ -1423,6 +1437,9 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                                               pieces, fill_no_set, source, creator, fallback_popular, with_overlays,
                                               overlay_preset, card_overlays, replace_unranked=replace_unranked)
                         errs = list(f["errors"])
+                        if f.get("waiting"):
+                            _remember_fill(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"), name,
+                                           pieces, fill_no_set)
                         r.update(status=("partial" if errs else "ok") if f.get("waiting") else "error",
                                  no_set=True, creator="", sent=[], filled=f["filled"], waiting=f.get("waiting") or [],
                                  kept=f["kept"], replaced=f.get("replaced") or [], errors=errs, skipped=[],
@@ -1439,6 +1456,10 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                                      **({"replace_unranked": True} if replace_unranked else {}))
                     skipped = [f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []]
                     errs = list(out.get("errors") or [])
+                    if out.get("sent") or out.get("waiting"):
+                        # New seasons and episodes get the same fill (or none, with no fill).
+                        _remember_fill(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"), name,
+                                       pieces, fill_gaps)
                     r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
                              sent=out.get("sent", []), filled=out.get("filled") or [],
                              waiting=out.get("waiting") or [], kept=out.get("kept") or [],

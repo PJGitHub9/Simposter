@@ -232,14 +232,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <input v-model="fillFound" type="checkbox" />
         <span>
           Fill what a set lacks
-          <span class="mba-sub">Missing pieces, seasons or episodes. The creator's piece replaces the filler once they add it.</span>
+          <span class="mba-sub">Missing pieces, seasons or episodes. The creator's piece replaces the filler once they add it.{{ mediaType === 'tv' ? ' New seasons and episodes get the same fill when they arrive.' : '' }}</span>
         </span>
       </label>
       <label class="mba-radio">
         <input v-model="fillNoSet" type="checkbox" />
         <span>
           Fill titles with no set yet
-          <span class="mba-sub">Simposter looks again each day, and the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</span>
+          <span class="mba-sub">Simposter looks again each day{{ mediaType === 'tv' ? ' and when a new episode or season arrives' : '' }}, and the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</span>
         </span>
       </label>
       <div class="mba-fill" :class="{ 'mba-off': !fillOn }">

@@ -23,8 +23,17 @@ mediux_follow.send_new_seasons() (made posters are marked in
 set_fallbacks' mediux_fallbacks table), episode cards by title_cards'
 pending-card check, and whole missing pieces by the wanted rows
 (import_set(wait_missing=True)). Never raises.
+
+New episodes and seasons (pr-116 edits): Batch Edit keeps each show's
+poster and title card choice (the mediux_fill_choices table), and
+fill_new(), run right after a Sonarr webhook or a scan, gives the same fill
+to seasons and episodes that turn up later and the set lacks. A show with no
+set yet is first checked for a set (mediux_noset.look). Choices of "server"
+aren't kept, so the library's own fallbacks (set_fallbacks) apply as before.
 """
+import json
 import logging
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
@@ -87,15 +96,16 @@ REPLACED_REASON = "Replaced: creator not in your ranking"
 
 def fill(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, s: Dict[str, Any],
          pieces: List[str], choices: Optional[Dict[str, str]], seasons: bool = True,
-         wait: bool = True, replace_unranked: bool = False) -> Dict[str, Any]:
+         wait: bool = True, replace_unranked: bool = False, new_only: bool = False) -> Dict[str, Any]:
     """Find the set's gaps for the ticked pieces and fill them as `choices`
     says (missing keys: keep the server's). Run after the set was imported.
-    Returns {filled: [...], kept: [...], replaced: [...], errors: [...]}, all
-    plain text."""
+    `new_only`: only gaps not filled or kept before (new seasons and
+    episodes); the backdrop is left alone. Returns {filled: [...],
+    kept: [...], replaced: [...], errors: [...]}, all plain text."""
     out: Dict[str, Any] = {"filled": [], "kept": [], "replaced": [], "errors": []}
     try:
         _fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, s, pieces, choices or {}, seasons,
-              wait, out, replace_unranked)
+              wait, out, replace_unranked, new_only)
     except Exception as e:
         logger.warning("[MEDIUX_GAPS] tmdb %s: %s", tmdb_id, e)
         out["errors"].append(f"gaps: {e}")
@@ -126,7 +136,7 @@ def _release(gid, media_type, ikey, keys: List[Tuple[str, int]], replace, label:
 
 
 def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choices, seasons, wait, out,
-          replace_unranked=False) -> None:
+          replace_unranked=False, new_only=False) -> None:
     from . import custom_posters, mediux_follow as mf, poster_mode, piece_plan
     is_tv = media_type == "tv"
     gid, copies = mf._copies(server_id, str(library_id), media_type, tmdb_id, tvdb_id)
@@ -146,8 +156,8 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
 
     if "poster" in pieces:
         _posters(server_id, library_id, media_type, tmdb_id, s, choices.get("poster") or "server", seasons, wait,
-                 gid, ikey, key, copies, following, rule, out, replace)
-    if "backdrop" in pieces and not s.get("backdrop") and ("backdrop", -1) not in following:
+                 gid, ikey, key, copies, following, rule, out, replace, new_only)
+    if "backdrop" in pieces and not new_only and not s.get("backdrop") and ("backdrop", -1) not in following:
         _release(gid, media_type, ikey, [k for k in [("backdrop", -1)] if k in replace], replace, "backdrop", out)
         _backdrop(server_id, library_id, is_tv, choices.get("backdrop") or "server", gid, key, copies, out)
     if is_tv and mf.TITLE_CARD in pieces:
@@ -158,21 +168,13 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
 # --- Posters -----------------------------------------------------------------
 
 def _posters(server_id, library_id, media_type, tmdb_id, s, choice, seasons, wait, gid, ikey, key, copies,
-             following, rule, out, replace=None) -> None:
-    from . import custom_posters, design_preset, piece_plan, set_fallbacks
+             following, rule, out, replace=None, new_only=False) -> None:
+    from . import design_preset, piece_plan, set_fallbacks
     is_tv = media_type == "tv"
-    gaps: List[int] = []
-    if not s.get("poster"):
-        gaps.append(-1)
-    if is_tv and seasons:
-        on_server: Set[int] = set()
-        for c in copies:
-            try:
-                on_server |= set(custom_posters._season_keys(c))
-            except Exception as e:
-                out["errors"].append(f"seasons on {c['server_id']}: {e}")
-        in_set = {int(n) for n, e in (s.get("season_posters") or {}).items() if e}
-        gaps += sorted(i for i in on_server if i not in in_set)
+    gaps = _poster_gaps(s, is_tv and seasons, copies, out)
+    if new_only:
+        done = set_fallbacks._made(gid, ikey, set_fallbacks.SEASON)
+        gaps = [i for i in gaps if i not in done]
     held = [i for i in gaps if ("poster", i) in following]
     if held:
         who = sorted({following[("poster", i)].get("creator") or "a creator" for i in held})
@@ -226,6 +228,25 @@ def _posters(server_id, library_id, media_type, tmdb_id, s, choice, seasons, wai
             # creator's poster for these when it's added (send_new_seasons).
             set_fallbacks._mark(gid, ikey, set_fallbacks.SEASON, kept, "")
         out["kept"].append(f"{_labels(sorted(kept))}: kept the server's" + (f" ({why})" if why else ""))
+
+
+def _poster_gaps(s: Dict[str, Any], seasons: bool, copies, out) -> List[int]:
+    """The show poster (-1) if the set lacks it, and the seasons on the
+    servers the set has no poster for."""
+    from . import custom_posters
+    gaps: List[int] = []
+    if not s.get("poster"):
+        gaps.append(-1)
+    if seasons:
+        on_server: Set[int] = set()
+        for c in copies:
+            try:
+                on_server |= set(custom_posters._season_keys(c))
+            except Exception as e:
+                out["errors"].append(f"seasons on {c['server_id']}: {e}")
+        in_set = {int(n) for n, e in (s.get("season_posters") or {}).items() if e}
+        gaps += sorted(i for i in on_server if i not in in_set)
+    return gaps
 
 
 # --- Backdrop ----------------------------------------------------------------
@@ -320,3 +341,188 @@ def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, f
 
 def _count(n: int) -> str:
     return f"{n} title card{'s' if n != 1 else ''}"
+
+
+# --- New episodes and seasons (pr-116 edits) -----------------------------------
+
+_CHOICES = """
+    CREATE TABLE IF NOT EXISTS mediux_fill_choices (
+        group_id TEXT NOT NULL,
+        media_type TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        server_id TEXT NOT NULL,
+        library_id TEXT NOT NULL,
+        tmdb_id INTEGER NOT NULL,
+        tvdb_id INTEGER,
+        title TEXT,
+        pieces TEXT NOT NULL,
+        choices TEXT NOT NULL,
+        updated_at TEXT,
+        PRIMARY KEY (group_id, media_type, item_key)
+    )"""
+# What fill_new() fills: posters (the show poster and season posters) and
+# title cards. The backdrop doesn't change with a new episode.
+_KEPT = ("poster", "title_card")
+
+
+def _db():
+    from . import database as db
+    return db.get_db()
+
+
+def remember(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, title: str,
+             pieces: List[str], choices: Optional[Dict[str, str]]) -> bool:
+    """Keep a show's Batch Edit fill choice for its new episodes and seasons
+    (Batch Edit, Import from MediUX). A show with nothing to fill (every
+    choice "server", or no choice) is forgotten. Movies are skipped. Never raises."""
+    if media_type != "tv":
+        return False
+    try:
+        from . import custom_posters, mediux_follow as mf
+        gid, copies = mf._copies(server_id, str(library_id), media_type, tmdb_id, tvdb_id)
+        ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        if not copies or not ikey:
+            return False
+        keep = {p: v for p, v in (choices or {}).items()
+                if p in _KEPT and p in (pieces or []) and v and v != "server"}
+        if not keep:
+            forget(gid, media_type, ikey)
+            return False
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with _db() as conn:
+            conn.execute(_CHOICES)
+            conn.execute(
+                "INSERT OR REPLACE INTO mediux_fill_choices (group_id, media_type, item_key, server_id, library_id, "
+                "tmdb_id, tvdb_id, title, pieces, choices, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (gid, media_type, ikey, server_id, str(library_id), int(tmdb_id), int(tvdb_id) if tvdb_id else None,
+                 copies[0].get("title") or title or "", json.dumps([p for p in pieces if p in keep]),
+                 json.dumps(keep), now))
+            conn.commit()
+        return True
+    except Exception as e:
+        logger.debug("[MEDIUX_GAPS] remember failed for tmdb %s: %s", tmdb_id, e)
+        return False
+
+
+def forget(group_id: str, media_type: str, item_key: str) -> None:
+    try:
+        with _db() as conn:
+            conn.execute(_CHOICES)
+            conn.execute("DELETE FROM mediux_fill_choices WHERE group_id=? AND media_type=? AND item_key=?",
+                         (group_id, media_type, item_key))
+            conn.commit()
+    except Exception as e:
+        logger.debug("[MEDIUX_GAPS] forget failed: %s", e)
+
+
+def kept_rows(tmdb_ids: Optional[Set[int]] = None) -> List[Dict[str, Any]]:
+    with _db() as conn:
+        conn.execute(_CHOICES)
+        rows = [dict(r) for r in conn.execute("SELECT * FROM mediux_fill_choices").fetchall()]
+    return [r for r in rows if tmdb_ids is None or int(r["tmdb_id"]) in tmdb_ids]
+
+
+def choices_for(group_id: str, media_type: str, item_key: str) -> Dict[str, str]:
+    """The kept fill choice of one title ({} when none). Never raises."""
+    try:
+        with _db() as conn:
+            conn.execute(_CHOICES)
+            r = conn.execute("SELECT choices FROM mediux_fill_choices WHERE group_id=? AND media_type=? "
+                             "AND item_key=?", (group_id, media_type, item_key)).fetchone()
+        return dict(json.loads(r[0])) if r else {}
+    except Exception:
+        return {}
+
+
+def any_kept() -> bool:
+    try:
+        with _db() as conn:
+            conn.execute(_CHOICES)
+            return conn.execute("SELECT 1 FROM mediux_fill_choices LIMIT 1").fetchone() is not None
+    except Exception:
+        return False
+
+
+def _new_gaps(r: Dict[str, Any], s: Dict[str, Any], gid: str, ikey: str, copies, following, pieces) -> bool:
+    """Is there a season poster or an episode's title card this show's fill
+    hasn't covered yet (a new season or episode the set lacks)?"""
+    from . import mediux_follow as mf, set_fallbacks, title_cards as tc
+    scratch: Dict[str, Any] = {"errors": []}
+    if "poster" in pieces:
+        done = set_fallbacks._made(gid, ikey, set_fallbacks.SEASON)
+        if any(i not in done and ("poster", i) not in following for i in _poster_gaps(s, True, copies, scratch)):
+            return True
+    if mf.TITLE_CARD in pieces:
+        _g, _c, able = tc._able_copies(r["server_id"], r["library_id"], int(r["tmdb_id"]), r.get("tvdb_id"))
+        if able:
+            eps = set_fallbacks._episodes(able, scratch)
+            on_server = {(int(e["season"]), int(e["episode"])) for lst in eps.values() for e in lst}
+            in_set = {(int(n), int(e)) for n, lst in (s.get("title_cards") or {}).items() for e in (lst or {})}
+            held = {tc.split_index(i) for (p, i) in following if p == mf.TITLE_CARD}
+            done = {tc.split_index(i) for i in set_fallbacks._made(gid, ikey, set_fallbacks.CARD)}
+            if on_server - in_set - held - done - set_fallbacks._carded_before(able, eps):
+                return True
+    return False
+
+
+def fill_new(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) -> Dict[str, Any]:
+    """New seasons and episodes of shows Batch Edit filled get the show's kept
+    choice, where the followed set has nothing for them (or there's no set
+    yet). A show still waiting for a set is first checked for one on MediUX.
+    Run right after a Sonarr webhook (`tmdb_ids`) or a scan (all shows), before
+    set_fallbacks.run_followed, so the show's own choice wins over the
+    library's. Returns {updated: [Line], errors: [...]}. Never raises."""
+    from . import mediux_client, mediux_first, mediux_follow as mf, mediux_noset
+    from .notify_lines import Line, library_name
+    total: Dict[str, Any] = {"updated": [], "errors": []}
+    try:
+        todo = kept_rows(tmdb_ids)
+    except Exception as e:
+        total["errors"].append(str(e))
+        return total
+    for r in todo:
+        tmdb_id = int(r["tmdb_id"])
+        title = r.get("title") or r["item_key"]
+        try:
+            gid, mt, ikey = r["group_id"], r["media_type"], r["item_key"]
+            if mediux_first.is_on(gid, mt, tmdb_id):
+                continue  # MediUX first has its own fallbacks
+            following = {(x["piece"], int(x["season_index"])): x for x in mf.list_for_item(gid, mt, ikey)
+                         if x["status"] == "following"}
+            waiting = mediux_noset.is_waiting(gid, mt, ikey)
+            if not following and not waiting:
+                forget(gid, mt, ikey)  # the show left the plan (stopped, or changed by hand)
+                continue
+            _gid, copies = mf._copies(r["server_id"], r["library_id"], mt, tmdb_id, r.get("tvdb_id"))
+            if not copies:
+                continue
+            s: Dict[str, Any] = {}
+            if following:
+                ids = [str(x.get("set_id")) for x in following.values() if x.get("set_id")]
+                set_id = max(set(ids), key=ids.count) if ids else None
+                sets = (mediux_client.get_show_sets(tmdb_id) if ask_mediux
+                        else mediux_client.cached_show_sets(tmdb_id))
+                s = next((x for x in sets or [] if str(x.get("set_id")) == str(set_id)), None) if set_id else None
+                if s is None:
+                    continue  # can't tell what the set has
+            pieces = json.loads(r["pieces"] or "[]")
+            if not _new_gaps(r, s, gid, ikey, copies, following, pieces):
+                continue
+            lib = library_name(group_id=gid, library_id=r["library_id"], server_id=r["server_id"])
+            if waiting and not following:
+                # Something new and still no set: look on MediUX now, not only at the daily check.
+                looked = mediux_noset.look(mediux_noset.row(gid, mt, ikey))
+                total["errors"].extend(looked.get("errors") or [])
+                if looked.get("line"):
+                    total["updated"].append(looked["line"])
+                if looked.get("found"):
+                    continue  # imported, and its new gaps filled with the kept choice
+            out = fill(r["server_id"], r["library_id"], mt, tmdb_id, r.get("tvdb_id"), s, pieces,
+                       json.loads(r["choices"] or "{}"), seasons=True, wait=True, new_only=True)
+            if out["filled"]:
+                total["updated"].append(Line(f"{title}: {'; '.join(out['filled'])}, until a creator has them",
+                                             lib))
+            total["errors"].extend(f"{title}: {e}" for e in out["errors"][:3])
+        except Exception as e:
+            total["errors"].append(f"{title}: {e}")
+    return total

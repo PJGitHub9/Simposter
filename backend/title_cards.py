@@ -1511,6 +1511,15 @@ def send_new_episodes(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = Fa
         updated.extend(ns["updated"])
     except Exception as e:
         total["errors"].append(f"new seasons: {e}")
+    # Batch Edit's fill for new seasons and episodes, per show (pr-116 edits).
+    # Before the library's fallbacks, so the show's own choice wins.
+    try:
+        from . import mediux_gaps
+        fn = mediux_gaps.fill_new(tmdb_ids, ask_mediux)
+        total["errors"].extend(fn["errors"])
+        updated.extend(fn["updated"])
+    except Exception as e:
+        total["errors"].append(f"batch fill: {e}")
     # Fallback season posters and title cards for followed sets (v1.9.91, opt-in).
     try:
         from . import set_fallbacks
@@ -1633,9 +1642,10 @@ def tmdb_ids_for_show(tvdb_id=None, rating_key=None, server_id: Optional[str] = 
 
 def _has_followed() -> bool:
     """Title cards or a show poster followed, or shows with Simposter's own
-    cards (v1.9.92): new episodes may need something."""
-    from . import mediux_follow as mf
-    return has_followed_cards() or mf.has_followed_shows() or has_card_shows()
+    cards (v1.9.92), or shows Batch Edit filled (pr-116 edits): new episodes
+    may need something."""
+    from . import mediux_follow as mf, mediux_gaps
+    return has_followed_cards() or mf.has_followed_shows() or has_card_shows() or mediux_gaps.any_kept()
 
 
 # v1.9.92: shows Simposter made title cards for with a preset, so their new
