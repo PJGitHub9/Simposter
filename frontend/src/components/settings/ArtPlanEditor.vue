@@ -4,6 +4,7 @@
 // with. Edits a copy and emits the whole plan.
 import { computed } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
+import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
 
 type Ref = { id: string; name?: string }
 const props = defineProps<{
@@ -52,15 +53,7 @@ const waitingValue = computed(() => poster.value.waiting === 'design'
   : 'server')
 
 function onPosterSource(v: string) {
-  const next: ArtPlan = { ...plan.value, poster: { ...poster.value, source: v } }
-  if (v === 'design') next.poster.overlays = false
-  // MediUX posters bring MediUX title cards. Leaving MediUX posters keeps
-  // MediUX title cards (v1.9.128: they work with any poster choice).
-  const tc = plan.value.titlecard
-  if (v === 'mediux' && tc.source !== 'mediux') {
-    next.titlecard = { ...tc, source: 'mediux', auto: true, overlays: false, waiting: tc.presetId ? 'design' : 'server' }
-  }
-  emit('update:modelValue', next)
+  emit('update:modelValue', withPosterSource(plan.value, v))
 }
 function onPosterPreset(v: string) {
   const [t, p] = split(v)
@@ -92,11 +85,7 @@ function onSeasonPreset(v: string) {
 
 const card = computed(() => plan.value.titlecard)
 function onCardSource(v: string) {
-  if (v === 'mediux') {
-    setPiece('titlecard', { source: v, overlays: false, auto: true, waiting: card.value.presetId ? 'design' : 'server' })
-    return
-  }
-  setPiece('titlecard', v === 'server' ? { source: v } : { source: v, overlays: false })
+  emit('update:modelValue', withCardSource(plan.value, v))
 }
 // v1.9.128: overlays on the server's own title cards come from a title card
 // preset (its overlays, set in Presets), like posters' overlay preset.

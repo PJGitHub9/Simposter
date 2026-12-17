@@ -7,6 +7,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
+import MediuxBatchGuide from './MediuxBatchGuide.vue'
+import type { BatchChoices } from '@/services/batchGuide'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
 
@@ -109,6 +111,38 @@ function fillGaps(): Record<string, string> {
   if (props.mediaType === 'tv' && pieces.value.has('title_card')) out.title_card = fillCards.value
   return out
 }
+// pr-116 edits: the walkthrough starts on the form's choices and fills it in.
+const showGuide = ref(false)
+const guideStart = computed<BatchChoices>(() => ({
+  source: source.value, creator: creator.value, fallbackPopular: fallbackPopular.value,
+  pieces: PIECES.value.filter(p => pieces.value.has(p)), fillOthers: fillOthers.value,
+  fillFound: fillFound.value, fillNoSet: fillNoSet.value, fillPoster: fillPoster.value,
+  fillBackdrop: fillBackdrop.value, fillCards: fillCards.value,
+  before: startOverOn.value ? 'startover' : skipFollowing.value ? 'skip' : 'replace',
+  includeAutoPick: includeAutoPick.value,
+  posterOverlay: withOverlays.value && chosenOverlay.value ? `${chosenOverlay.value.template_id}:${chosenOverlay.value.preset_id}` : '',
+  cardOverlay: cardOverlay.value,
+}))
+function applyGuide(c: BatchChoices) {
+  source.value = c.source
+  creator.value = c.creator
+  fallbackPopular.value = c.fallbackPopular
+  pieces.value = new Set(c.pieces)
+  fillOthers.value = c.fillOthers
+  fillFound.value = c.fillFound
+  fillNoSet.value = c.fillNoSet
+  fillPoster.value = c.fillPoster
+  fillBackdrop.value = c.fillBackdrop
+  fillCards.value = c.fillCards
+  startOver.value = c.before === 'startover'
+  skipFollowing.value = c.before !== 'replace'
+  includeAutoPick.value = c.includeAutoPick
+  const ov = posterPresets.value.find(p => `${p.template_id}:${p.preset_id}` === c.posterOverlay) || null
+  withOverlays.value = !!ov
+  if (ov) chosenOverlay.value = ov
+  cardOverlay.value = c.cardOverlay
+  showGuide.value = false
+}
 const running = ref(false)
 const done = ref(0)
 const total = ref(0)
@@ -208,6 +242,21 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 <template>
   <section class="mba" aria-label="Import from MediUX">
+    <div class="mba-guide">
+      <span>New to this? Answer a few questions and the form below is filled in for you.</span>
+      <button type="button" class="mba-guide-btn" :disabled="running" @click="showGuide = true">Walk me through it</button>
+    </div>
+    <MediuxBatchGuide
+      v-if="showGuide"
+      :start="guideStart"
+      :media-type="mediaType"
+      :title-count="withId.length"
+      :ranking="ranking"
+      :poster-presets="posterPresets"
+      :card-presets="cardPresets"
+      @close="showGuide = false"
+      @apply="applyGuide"
+    />
     <p class="mba-note">
       Sends a MediUX set to each selected title and follows it, so the creator's changes come in.
       The artwork goes as it is; overlays are optional.
@@ -393,6 +442,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 <style scoped>
 .mba { display: flex; flex-direction: column; gap: 14px; }
+.mba-guide { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: var(--fs-small); color: var(--text-secondary); }
+.mba-guide-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.mba-guide-btn:disabled { opacity: 0.5; cursor: default; }
 .mba-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
 .mba-error { color: #ff6b6b; }
 .mba-small { font-size: var(--fs-small); }

@@ -138,10 +138,13 @@
               <h3>Artwork</h3>
               <p>What each title gets. Rules and choices made by hand win over this.</p>
             </div>
-            <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
-              {{ showMap ? 'Hide the map' : 'Show the map' }}
-            </button>
+            <div class="lp-head-btns">
+              <button type="button" class="map-toggle" @click="showArtGuide = true">Walk me through it</button>
+              <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
+                {{ showMap ? 'Hide the map' : 'Show the map' }}
+              </button>
+            </div>
           </header>
           <div class="lp-panel">
           <div class="auto-gen-section library-default">
@@ -163,6 +166,18 @@
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
               @update:model-value="onArtPlan"
+            />
+            <LibraryArtGuide
+              v-if="showArtGuide"
+              :model-value="plan"
+              :is-tv="isTv"
+              :library-name="group.name"
+              :poster-presets="allPresets"
+              :thumb-presets="thumbPresets"
+              :card-presets="cardPresets"
+              :rule-count="ruleCount"
+              @close="showArtGuide = false"
+              @apply="(p: ArtPlan) => { onArtPlan(p); showArtGuide = false }"
             />
           </div>
           </div>
@@ -349,6 +364,7 @@ import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type Post
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
+import LibraryArtGuide from './LibraryArtGuide.vue'
 import LibraryMap from './LibraryMap.vue'
 import { buildMap } from '@/services/libraryMap'
 import { loadThumbPresets, loadCardPresets } from '@/services/thumbPresets'
@@ -806,6 +822,7 @@ function onArtPlan(next: ArtPlan) {
 }
 const isTv = computed(() => props.group.mediaType === 'tv')
 const showMap = ref(false)  // v1.9.106: the library map
+const showArtGuide = ref(false)  // pr-116 edits: the Artwork walkthrough
 
 // v1.9.109: the pop-out is split into numbered sections with a side menu.
 const popRef = ref<HTMLElement | null>(null)
@@ -1371,6 +1388,7 @@ function removeGroup() {
 :root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
 :root[data-theme='light'] .group-status-link { color: color-mix(in srgb, var(--accent) 75%, black); }
 .ld-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lp-head-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .map-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
 .map-toggle:hover, .map-toggle.on { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
 
