@@ -2,7 +2,7 @@
 """Following MediUX sets (Simposter v2, backend/mediux_follow.py): what a
 title follows, import-and-follow, stop following, and a manual check."""
 import threading
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -274,6 +274,28 @@ class BatchRequest(BaseModel):
     # Title cards (pr-116 edits): a title card preset whose overlays go on the
     # creator's cards; "" = none; None = each show's own choice.
     card_overlay_preset_id: Optional[str] = Field(None, max_length=256)
+    # Fill gaps with (pr-116 edits): what each ticked piece's gaps get when the
+    # set lacks them: {"poster": "server"|"library"|"preset:<t>:<p>",
+    # "backdrop": "server"|"library"|"tmdb", "title_card": "server"|
+    # "library"|"preset:<id>"}. None: as before (no fill, no waiting).
+    fill_gaps: Optional[Dict[str, str]] = None
+
+
+def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
+    from .. import database as db, design_preset, mediux_gaps
+    from ..title_cards import TITLECARD_TEMPLATE
+    if fill is None:
+        return
+    for piece, v in fill.items():
+        if not mediux_gaps.valid_choice(piece, v):
+            raise HTTPException(400, f"Fill gaps: {piece} can't take {v!r}")
+        if piece == "poster" and v.startswith("preset:"):
+            _p, t, p = v.split(":", 2)
+            if not design_preset._exists(t, p):
+                raise HTTPException(400, "Fill gaps: that poster preset no longer exists")
+        if piece == "title_card" and v.startswith("preset:"):
+            if not db.get_preset(TITLECARD_TEMPLATE, v[7:]):
+                raise HTTPException(400, "Fill gaps: that title card preset no longer exists")
 
 
 TITLE_CARD_PIECE = "title_card"
@@ -302,6 +324,7 @@ def api_batch(req: BatchRequest):
         from .. import title_card_overlays as tco
         if not tco.preset_lists(req.card_overlay_preset_id)[0]:
             raise HTTPException(400, "That title card preset has no overlays. Pick some in Presets first.")
+    _check_fill_gaps(req.fill_gaps)
     return _start_batch(req)
 
 
@@ -315,6 +338,10 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
                      skip_following=getattr(req, "skip_following", False))
     if getattr(req, "card_overlay_preset_id", None) is not None and TITLE_CARD_PIECE in (req.pieces or []):
         extra["card_overlays"] = req.card_overlay_preset_id
+    if getattr(req, "fill_gaps", None) is not None:
+        # Batch Edit always waits for pieces the set lacks, so the creator's
+        # piece replaces the filler when it's added.
+        extra.update(fill_gaps=dict(req.fill_gaps), wait_missing=True)
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None,

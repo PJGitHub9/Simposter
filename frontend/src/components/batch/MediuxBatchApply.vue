@@ -5,7 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
@@ -46,20 +46,45 @@ watch(() => [props.serverId, props.libraryId, props.mediaType], loadOverlayPrese
 // Title card overlays (pr-116 edits): "" = none, "show" = each show's own
 // choice (its rule or library), else a title card preset with overlays.
 const cardOverlay = ref<string>('show')
-const cardOverlayPresets = ref<{ id: string; name: string }[]>([])
+const cardPresets = ref<{ id: string; name: string; overlays: boolean }[]>([])
+const cardOverlayPresets = computed(() => cardPresets.value.filter(p => p.overlays))
 async function loadCardPresets() {
   if (props.mediaType !== 'tv') return
   try {
     const r = await fetch(`${apiBase}/api/title-cards/batch-presets`)
     const d = await r.json()
-    cardOverlayPresets.value = (d.presets || []).filter((p: { overlays: boolean }) => p.overlays)
-  } catch { cardOverlayPresets.value = [] }
+    cardPresets.value = d.presets || []
+  } catch { cardPresets.value = [] }
 }
 onMounted(loadCardPresets)
+// Fill gaps with (pr-116 edits): what a piece the set lacks gets now, per
+// piece: the server's, the title's rule or library choice, or a preset. The
+// set stays followed, so the creator's piece replaces it when it's added.
+const fillPoster = ref('server')
+const fillBackdrop = ref('server')
+const fillCards = ref('server')
+const posterPresets = ref<PosterPreset[]>([])
+onMounted(async () => { try { posterPresets.value = await getPosterPresets() } catch { posterPresets.value = [] } })
+const showFill = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop')
+  || (props.mediaType === 'tv' && pieces.value.has('title_card')))
+function fillGaps(): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (pieces.value.has('poster')) out.poster = fillPoster.value
+  if (pieces.value.has('backdrop')) out.backdrop = fillBackdrop.value
+  if (props.mediaType === 'tv' && pieces.value.has('title_card')) out.title_card = fillCards.value
+  return out
+}
 const running = ref(false)
 const done = ref(0)
 const total = ref(0)
-const results = ref<{ title: string; status?: string; creator?: string; sent?: string[]; detail?: string }[]>([])
+interface BatchResult {
+  title: string; status?: string; creator?: string; sent?: string[]; detail?: string
+  filled?: string[]; waiting?: string[]; kept?: string[]; errors?: string[]; skipped?: string[]
+}
+const results = ref<BatchResult[]>([])
+const pieceNames = (ps: string[]) => ps.map(p => PIECE_LABELS[p as ApplyPiece]?.toLowerCase() || p).join(', ')
+// Older results (no lists) show their detail line as before.
+const hasLists = (r: BatchResult) => Array.isArray(r.errors) || Array.isArray(r.filled)
 const error = ref('')
 const summary = ref('')
 let timer: number | undefined
@@ -116,6 +141,7 @@ async function run() {
       ? { overlay_template_id: chosenOverlay.value.template_id, overlay_preset_id: chosenOverlay.value.preset_id } : {}),
     ...(props.mediaType === 'tv' && pieces.value.has('title_card') && cardOverlay.value !== 'show'
       ? { card_overlay_preset_id: cardOverlay.value } : {}),
+    fill_gaps: fillGaps(),
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -204,6 +230,35 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </label>
     </fieldset>
 
+    <fieldset v-if="showFill" class="mba-group" :disabled="running">
+      <legend>Fill gaps with</legend>
+      <p class="mba-sub">When a title's set lacks a piece, or some seasons or episodes, this is what they get now. The set stays followed, so the creator's piece replaces it once they add it.</p>
+      <label v-if="pieces.has('poster')" class="mba-check mba-card-ov">
+        {{ mediaType === 'tv' ? 'Poster and season posters' : 'Poster' }}
+        <select v-model="fillPoster" class="mba-select" aria-label="Fill missing posters with">
+          <option value="server">Keep the server's</option>
+          <option value="library">The rule's or library's choice</option>
+          <option v-for="p in posterPresets" :key="`${p.template_id}:${p.preset_id}`" :value="`preset:${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
+        </select>
+      </label>
+      <label v-if="pieces.has('backdrop')" class="mba-check mba-card-ov">
+        Backdrop
+        <select v-model="fillBackdrop" class="mba-select" aria-label="Fill a missing backdrop with">
+          <option value="server">Keep the server's</option>
+          <option value="library">The rule's or library's choice</option>
+          <option value="tmdb">TMDb (textless)</option>
+        </select>
+      </label>
+      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="mba-check mba-card-ov">
+        Title cards
+        <select v-model="fillCards" class="mba-select" aria-label="Fill missing title cards with">
+          <option value="server">Keep the server's</option>
+          <option value="library">The rule's or library's choice</option>
+          <option v-for="p in cardPresets" :key="p.id" :value="`preset:${p.id}`">{{ p.name }}</option>
+        </select>
+      </label>
+    </fieldset>
+
     <p v-if="!titles.length" class="mba-note">Select titles below (Select all for the whole library).</p>
     <p v-else-if="titles.length > withId.length" class="mba-note">
       {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
@@ -216,10 +271,18 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <p v-if="error" class="mba-note mba-error">{{ error }}</p>
     <p v-if="summary" class="mba-note">{{ summary }}</p>
     <ul v-if="results.length" class="mba-results">
-      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length }">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length }">
         <strong>{{ r.title }}</strong>
-        <span v-if="r.sent?.length">{{ r.creator }}: {{ r.sent.map(p => PIECE_LABELS[p as ApplyPiece]?.toLowerCase() || p).join(', ') }}</span>
-        <span v-if="r.detail">{{ r.detail }}</span>
+        <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
+        <template v-if="hasLists(r)">
+          <span v-if="r.filled?.length">Filled: {{ r.filled.join('; ') }}</span>
+          <span v-if="r.waiting?.length">Waiting for {{ r.creator || 'the creator' }}: {{ pieceNames(r.waiting) }}</span>
+          <span v-if="r.kept?.length">Left as is: {{ r.kept.join('; ') }}</span>
+          <span v-if="r.skipped?.length">Skipped: {{ r.skipped.join('; ') }}</span>
+          <span v-for="(e, j) in r.errors || []" :key="`e${j}`" class="mba-err">{{ e }}</span>
+          <span v-if="!r.errors && r.detail">{{ r.detail }}</span>
+        </template>
+        <span v-else-if="r.detail">{{ r.detail }}</span>
       </li>
     </ul>
   </section>
@@ -264,10 +327,12 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .mba-results { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: var(--fs-small); }
 .mba-results li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--border); }
 .mba-results .mba-miss span { color: var(--text-secondary); }
+.mba-results .mba-err, .mba-results .mba-miss .mba-err { color: #ff6b6b; }
 </style>
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .mba-error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .mba-error,
+:root[data-theme='light'] .mba-results .mba-err { color: color-mix(in srgb, #ff6b6b 55%, black); }
 :root[data-theme='light'] .mba-sub a { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

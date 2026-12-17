@@ -331,10 +331,13 @@ def _send_art(copy: Dict[str, Any], piece: str, data: bytes) -> None:
 def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
                tvdb_id: Optional[int], set_id: str, pieces: List[str], with_overlays: bool,
                seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None,
-               wait_missing: bool = False, card_overlays: Any = None) -> Dict[str, Any]:
+               wait_missing: bool = False, card_overlays: Any = None,
+               fill_gaps: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
-    copy can take, are skipped with a reason. Never raises."""
+    copy can take, are skipped with a reason. `fill_gaps` (pr-116 edits,
+    Batch Edit): what the set's gaps get, per piece (mediux_gaps.fill); None
+    leaves them as before. Never raises."""
     from . import custom_posters, poster_mode
     sent: List[str] = []
     skipped: List[Dict[str, str]] = []
@@ -395,6 +398,14 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
         _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator, title,
                     sent, skipped, errors)
 
+    gaps: Dict[str, List[str]] = {"filled": [], "kept": []}
+    if fill_gaps is not None:
+        from . import mediux_gaps
+        g = mediux_gaps.fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, s, list(pieces), fill_gaps,
+                             seasons=seasons, wait=wait_missing)
+        gaps = {"filled": g["filled"], "kept": g["kept"]}
+        errors.extend(g["errors"])
+
     # A piece now sent from a set replaces any wait for it.
     for piece in sent:
         _clear_wanted(gid, media_type, item_key, piece)
@@ -406,7 +417,7 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                             tvdb_id, with_overlays, overlay_preset, title)
                 waiting.append(x["piece"])
                 skipped.remove(x)
-    status = "error" if not sent and not waiting else ("partial" if errors else "ok")
+    status = "error" if not sent and not waiting and not gaps["filled"] else ("partial" if errors else "ok")
     if sent or waiting:
         schedule_check()
     if waiting:
@@ -972,22 +983,33 @@ def has_followed_shows() -> bool:
 
 
 def _pending_seasons(tmdb_ids, ask_mediux: bool) -> List[Dict[str, Any]]:
-    """[{group_id, tmdb_id, item_key, set_id, set, seasons, with_overlays, title}]
+    """[{group_id, tmdb_id, item_key, set_id, set, seasons, gaps, with_overlays, title}]
     for followed show posters whose set has season posters with no follow row
     yet (any status: a season changed by hand is left alone). `ask_mediux`
-    False reads the local set cache only; True may ask MediUX (24 h cache)."""
-    from . import mediux_client, mediux_first
+    False reads the local set cache only; True may ask MediUX (24 h cache).
+    pr-116 edits: a show whose set had no show poster (only season rows
+    follow it) counts too, and Batch Edit's filled or kept gaps (marked in
+    set_fallbacks) take the set's poster once the creator adds it, the show
+    poster included; `gaps` lists those indexes."""
+    from . import mediux_client, mediux_first, set_fallbacks
     ensure_tables()
     with db.get_db() as conn:
         rows = _rows(conn.execute("SELECT %s FROM mediux_follows WHERE media_type='tv' AND piece='poster'"
                                   % ", ".join(_COLUMNS)))
     have: Dict[tuple, Set[int]] = {}
     shows: Dict[tuple, Dict[str, Any]] = {}
+    stand_in: Dict[tuple, Dict[str, Any]] = {}
     for r in rows:
         k = (r["group_id"], r["item_key"])
         have.setdefault(k, set()).add(int(r["season_index"]))
-        if int(r["season_index"]) == -1 and r["status"] == "following" and r["set_id"]:
-            shows[k] = r
+        if r["status"] == "following" and r["set_id"]:
+            if int(r["season_index"]) == -1:
+                shows[k] = r
+            else:
+                stand_in.setdefault(k, r)
+    for k, r in stand_in.items():
+        if k not in shows and -1 not in have[k]:
+            shows[k] = r  # the set had no show poster: its seasons stand for the show
     out: List[Dict[str, Any]] = []
     for (gid, item_key), r in shows.items():
         if not item_key.startswith("tmdb:"):
@@ -995,8 +1017,14 @@ def _pending_seasons(tmdb_ids, ask_mediux: bool) -> List[Dict[str, Any]]:
         tmdb_id = int(item_key.split(":", 1)[1])
         if tmdb_ids is not None and tmdb_id not in tmdb_ids:
             continue
-        if not any(i >= 0 for i in have[(gid, item_key)]):
+        try:
+            marked = set_fallbacks._made(gid, item_key, set_fallbacks.SEASON)
+        except Exception:
+            marked = set()
+        if not any(i >= 0 for i in have[(gid, item_key)]) and not marked:
             continue  # imported without season posters: leave the seasons alone
+        if int(r["season_index"]) != -1 and not marked:
+            continue  # only season posters followed by hand: leave the rest alone
         if mediux_first.is_on(gid, "tv", tmdb_id):
             continue  # MediUX first picks each new season by creator rank
         sets = mediux_client.get_show_sets(tmdb_id) if ask_mediux else mediux_client.cached_show_sets(tmdb_id)
@@ -1005,10 +1033,12 @@ def _pending_seasons(tmdb_ids, ask_mediux: bool) -> List[Dict[str, Any]]:
             continue
         seasons = {int(n): e for n, e in (s.get("season_posters") or {}).items()
                    if e and int(n) not in have[(gid, item_key)]}
+        if s.get("poster") and -1 in marked and -1 not in have[(gid, item_key)]:
+            seasons[-1] = s["poster"]
         if seasons:
             out.append({"group_id": gid, "tmdb_id": tmdb_id, "item_key": item_key, "set_id": str(r["set_id"]),
-                        "set": s, "seasons": seasons, "with_overlays": bool(r["with_overlays"]),
-                        "title": r.get("title") or item_key})
+                        "set": s, "seasons": seasons, "gaps": sorted(i for i in seasons if i in marked),
+                        "with_overlays": bool(r["with_overlays"]), "title": r.get("title") or item_key})
     return out
 
 
@@ -1040,7 +1070,7 @@ def send_new_seasons(tmdb_ids=None, ask_mediux: bool = False) -> Dict[str, Any]:
                     on_server |= set(custom_posters._season_keys(c))
                 except Exception as ex:
                     total["errors"].append(f"{p['title']}: seasons on {c['server_id']}: {ex}")
-            present = {i: e for i, e in p["seasons"].items() if i in on_server}
+            present = {i: e for i, e in p["seasons"].items() if i < 0 or i in on_server}
             total["missing"] += len(p["seasons"]) - len(present)
             if not present:
                 continue
@@ -1058,11 +1088,22 @@ def send_new_seasons(tmdb_ids=None, ask_mediux: bool = False) -> Dict[str, Any]:
             total["sent"] += len(done)
             total["errors"].extend(f"{p['title']}: {e}" for e in errors[:3])
             if done:
-                names = ", ".join("Specials" if i == 0 else f"Season {i}" for i in done)
                 from .notify_lines import Line, library_name
-                total["updated"].append(Line(f"{p['title']}: {names} poster sent, season added on your server",
-                                             library_name(group_id=p["group_id"], library_id=member[1],
-                                                          server_id=member[0])))
+                from .mediux_ranking import creator_label
+                lib = library_name(group_id=p["group_id"], library_id=member[1], server_id=member[0])
+                gaps = [i for i in done if i in (p.get("gaps") or [])]
+                new = [i for i in done if i not in gaps]
+
+                def _names(idxs):
+                    return ", ".join("Poster" if i < 0 else "Specials" if i == 0 else f"Season {i}" for i in idxs)
+                if new:
+                    total["updated"].append(Line(f"{p['title']}: {_names(new)} poster sent, season added on your "
+                                                 "server", lib))
+                if gaps:
+                    who = creator_label(p["set"].get("creator")) or "the creator"
+                    total["updated"].append(Line(f"{p['title']}: {_names(gaps)} poster sent, just added to the "
+                                                 f"set by {who}", lib))
+                names = _names(done)
                 logger.info("[MEDIUX_FOLLOW] %s: sent the set's %s poster(s) for the new season(s)", p["title"], names)
         except Exception as e:
             total["errors"].append(f"tmdb {p['tmdb_id']}: {e}")
@@ -1294,8 +1335,11 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
                     progress=None, overlay_preset: Optional[Dict[str, str]] = None,
                     source: str = "creator", fallback_popular: bool = True,
-                    skip_following: bool = False, card_overlays: Any = None) -> Dict[str, Any]:
-    """Apply a set to each title and follow it. `source`: "creator" (the named
+                    skip_following: bool = False, card_overlays: Any = None,
+                    fill_gaps: Optional[Dict[str, str]] = None, wait_missing: bool = False) -> Dict[str, Any]:
+    """Apply a set to each title and follow it. `fill_gaps` / `wait_missing`
+    (pr-116 edits): see import_set; each result then also lists what was
+    filled, what waits for the creator and what kept the server's. `source`: "creator" (the named
     creator's set, or the most popular with no name: the original behaviour),
     "ranking" (the user's creator order, then the most popular if
     `fallback_popular`), "popular". `skip_following` leaves titles that already
@@ -1334,10 +1378,15 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                     out = import_set(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
                                      str(s.get("set_id")), pieces, with_overlays,
                                      **({"overlay_preset": overlay_preset} if overlay_preset else {}),
-                                     **({"card_overlays": card_overlays} if card_overlays is not None else {}))
+                                     **({"card_overlays": card_overlays} if card_overlays is not None else {}),
+                                     **({"fill_gaps": fill_gaps} if fill_gaps is not None else {}),
+                                     **({"wait_missing": True} if wait_missing else {}))
+                    skipped = [f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []]
+                    errs = list(out.get("errors") or [])
                     r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
-                             sent=out.get("sent", []), detail="; ".join(out.get("errors") or []) or
-                             ", ".join(f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []))
+                             sent=out.get("sent", []), filled=out.get("filled") or [],
+                             waiting=out.get("waiting") or [], kept=out.get("kept") or [], errors=errs,
+                             skipped=skipped, detail="; ".join(errs + skipped))
         except Exception as e:  # one title never stops the batch
             r.update(status="error", detail=str(e))
         results.append(r)
