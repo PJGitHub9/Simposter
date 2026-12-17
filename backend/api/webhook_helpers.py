@@ -1,0 +1,302 @@
+"""Small helpers for the webhook handlers: template id cleanup, the duplicate
+cooldown, cache updates, item labels and poster mode checks. Split out of
+webhooks.py; webhooks.py re-exports these names."""
+from typing import Dict, Optional, List
+import xml.etree.ElementTree as ET
+import time
+import threading
+
+from ..config import logger, settings, plex_headers, plex_session
+from ..schemas import Movie
+from .. import database as db
+from .. import cache
+
+
+def _normalize_template_id(template_id: str) -> str:
+    """
+    Convert legacy 'default' and 'universal' template IDs to 'uniformlogo'.
+    Provides backward compatibility for existing webhook configurations.
+    """
+    if template_id in ('default', 'universal'):
+        logger.info(f"[WEBHOOK] Converting legacy template '{template_id}' to 'uniformlogo'")
+        return 'uniformlogo'
+    return template_id
+
+
+# When Sonarr imports multiple episodes for the same season, each episode
+# fires a separate webhook. This cooldown coalesces them so only one
+# poster generation runs per show+season combo within the cooldown window.
+_webhook_cooldowns: Dict[str, float] = {}
+
+
+_webhook_cooldown_lock = threading.Lock()
+
+
+WEBHOOK_COOLDOWN_SECONDS = 300  # 5 minutes
+
+
+def _check_webhook_cooldown(key: str) -> bool:
+    """
+    Check if a webhook with this key was recently processed.
+
+    Returns True if the webhook should be SKIPPED (within cooldown period).
+    Returns False if the webhook should be PROCESSED (first occurrence or cooldown expired).
+    """
+    with _webhook_cooldown_lock:
+        now = time.time()
+        last_processed = _webhook_cooldowns.get(key)
+
+        if last_processed and (now - last_processed) < WEBHOOK_COOLDOWN_SECONDS:
+            logger.info(f"[WEBHOOK] Cooldown active for key '{key}' - skipping duplicate (last processed {int(now - last_processed)}s ago)")
+            return True  # Skip - duplicate within cooldown
+
+        # Record this webhook and allow processing
+        _webhook_cooldowns[key] = now
+
+        # Cleanup old entries to prevent memory growth
+        cutoff = now - WEBHOOK_COOLDOWN_SECONDS * 2
+        expired = [k for k, v in _webhook_cooldowns.items() if v < cutoff]
+        for k in expired:
+            del _webhook_cooldowns[k]
+
+        return False  # Process this webhook
+
+
+def _update_movie_cache(rating_key: str, library_id: Optional[str] = None):
+    """
+    Fetch movie metadata from Plex and update the cache.
+    This ensures newly added movies appear in the library view.
+    """
+    try:
+        url = f"{settings.PLEX_URL}/library/metadata/{rating_key}"
+        logger.debug(f"[WEBHOOK] Fetching Plex metadata from: {url}")
+        r = plex_session.get(url, headers=plex_headers(), timeout=10)
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+
+        video = root.find(".//Video")
+        if video is not None:
+            # Get library_id from the metadata if not provided
+            actual_library_id = library_id
+            if not actual_library_id:
+                actual_library_id = video.get("librarySectionID")
+                logger.debug(f"[WEBHOOK] Extracted librarySectionID from Plex: {actual_library_id}")
+
+            if not actual_library_id:
+                logger.warning(f"[WEBHOOK] No library_id found for movie {rating_key}, using 'default'")
+                actual_library_id = "default"
+
+            # Create Movie object for cache
+            movie = Movie(
+                key=rating_key,
+                title=video.get("title", "Unknown"),
+                year=int(video.get("year")) if video.get("year") else None,
+                addedAt=int(video.get("addedAt", 0)),
+                library_id=actual_library_id
+            )
+
+            # Get TMDB ID if available
+            tmdb_id = None
+            for guid in video.findall(".//Guid"):
+                guid_id = guid.get("id", "")
+                if "tmdb://" in guid_id:
+                    try:
+                        tmdb_id = int(guid_id.split("tmdb://")[1])
+                    except (ValueError, IndexError):
+                        pass
+                    break
+
+            cache.upsert_movie(movie, tmdb_id=tmdb_id)
+            logger.info(f"[WEBHOOK] Updated movie cache for {rating_key} ({movie.title}) in library {actual_library_id}")
+        else:
+            logger.warning(f"[WEBHOOK] No Video element found in Plex response for {rating_key}")
+
+    except Exception as e:
+        logger.warning(f"[WEBHOOK] Failed to update movie cache for {rating_key}: {e}", exc_info=True)
+
+
+def _update_tv_cache(rating_key: str, library_id: Optional[str] = None):
+    """
+    Fetch TV show metadata from Plex and update the cache.
+    This ensures newly added shows appear in the library view.
+    """
+    try:
+        url = f"{settings.PLEX_URL}/library/metadata/{rating_key}"
+        logger.debug(f"[WEBHOOK] Fetching Plex TV metadata from: {url}")
+        r = plex_session.get(url, headers=plex_headers(), timeout=10)
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+
+        directory = root.find(".//Directory[@type='show']")
+        if directory is not None:
+            # Get library_id from the metadata if not provided
+            actual_library_id = library_id
+            if not actual_library_id:
+                actual_library_id = directory.get("librarySectionID")
+                logger.debug(f"[WEBHOOK] Extracted librarySectionID from Plex: {actual_library_id}")
+
+            if not actual_library_id:
+                logger.warning(f"[WEBHOOK] No library_id found for TV show {rating_key}, using 'default'")
+                actual_library_id = "default"
+
+            # Get external IDs
+            tmdb_id = None
+            tvdb_id = None
+            for guid in directory.findall(".//Guid"):
+                guid_id = guid.get("id", "")
+                if "tmdb://" in guid_id:
+                    try:
+                        tmdb_id = int(guid_id.split("tmdb://")[1])
+                    except (ValueError, IndexError):
+                        pass
+                elif "tvdb://" in guid_id:
+                    try:
+                        tvdb_id = int(guid_id.split("tvdb://")[1])
+                    except (ValueError, IndexError):
+                        pass
+
+            # Create show dict for cache
+            show = {
+                "key": rating_key,
+                "title": directory.get("title", "Unknown"),
+                "year": int(directory.get("year")) if directory.get("year") else None,
+                "addedAt": int(directory.get("addedAt", 0)),
+                "library_id": actual_library_id
+            }
+
+            cache.upsert_tv_show(show, tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+            logger.info(f"[WEBHOOK] Updated TV cache for {rating_key} ({show['title']}) in library {actual_library_id}")
+        else:
+            logger.warning(f"[WEBHOOK] No Directory[@type='show'] element found in Plex response for {rating_key}")
+
+    except Exception as e:
+        logger.warning(f"[WEBHOOK] Failed to update TV cache for {rating_key}: {e}", exc_info=True)
+
+
+def _fetch_item_labels(rating_key: str) -> Optional[List[str]]:
+    """
+    Get labels for a Plex item by rating_key.
+
+    Returns:
+        List of label names (strings); an empty list when the item has none;
+        None when the request failed (so a caller can tell the two apart).
+    """
+    try:
+        url = f"{settings.PLEX_URL}/library/metadata/{rating_key}"
+        r = plex_session.get(url, headers=plex_headers(), timeout=10)
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+
+        labels = []
+        # Look for labels in Video (movies) or Directory (TV shows)
+        for elem in root.findall(".//*[@ratingKey]"):
+            for label in elem.findall(".//Label"):
+                tag = label.get("tag")
+                if tag:
+                    labels.append(tag)
+
+        logger.debug(f"[WEBHOOK] Found labels for {rating_key}: {labels}")
+        return labels
+    except Exception as e:
+        logger.warning(f"[WEBHOOK] Failed to get labels for {rating_key}: {e}")
+        return None
+
+
+def _get_item_labels(rating_key: str) -> List[str]:
+    """Labels for a Plex item; an empty list if it has none or the request failed."""
+    return _fetch_item_labels(rating_key) or []
+
+
+def _webhook_poster_mode(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+                         tmdb_id=None, tvdb_id=None) -> str:
+    """The title's poster mode for a webhook. A Plex item's label rules are
+    applied to its fresh labels first, so a label added a moment ago counts."""
+    from .. import poster_mode
+    server_id = server_id or "plex-1"
+    labels = None
+    if server_id == "plex-1":
+        # Only ask Plex for labels when the group has label rules, and keep the
+        # stored mode when the request fails (None): an empty list would clear it.
+        try:
+            lib = library_id or db.get_library_id_for_rating_key(rating_key)
+            has_rules = True
+            if lib:
+                has_rules = bool(poster_mode.rules_for(
+                    poster_mode.group_id_for(server_id, str(lib), "tv" if is_tv else "movie")))
+        except Exception:
+            has_rules = True
+        if has_rules:
+            labels = _fetch_item_labels(rating_key)
+    return poster_mode.gate(server_id, rating_key, library_id, is_tv, labels=labels,
+                            tmdb_id=tmdb_id, tvdb_id=tvdb_id, fresh_tags=True)
+
+
+def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, library_id: Optional[str],
+                        is_tv: bool, template_id: str, preset_id: Optional[str], auto_send: bool,
+                        source: str = "webhook", include_seasons: bool = False,
+                        affected_seasons: Optional[List[int]] = None, other_copies: bool = True,
+                        tmdb_id=None, tvdb_id=None, title: Optional[str] = None,
+                        year: Optional[int] = None) -> bool:
+    """Act on a non-full poster mode. Returns True when the caller must stop
+    (leave_alone: nothing happens; overlay_only: overlays applied to the clean
+    copy of this title -- and, with other_copies, every copy in its library
+    group -- instead of a full render). False for a full title."""
+    if mode == "full":
+        return False
+    log_title = title or rating_key
+    if not title:
+        try:
+            log_title = db.get_title_for_rating_key(rating_key)[0] or rating_key
+        except Exception:
+            pass
+    if mode == "leave_alone":
+        logger.info("[WEBHOOK] %s is left alone (poster mode); nothing sent", log_title)
+        return True
+    if not auto_send:
+        logger.info("[WEBHOOK] %s is overlay-only and sending is off for this webhook; nothing sent", log_title)
+        return True
+    if not preset_id:
+        logger.info("[WEBHOOK] %s is overlay-only but no preset is known; nothing sent", log_title)
+        return True
+    from .. import overlay_only
+    res = overlay_only.apply_for_title(server_id or "plex-1", rating_key, library_id, is_tv, template_id or "uniformlogo",
+                                       preset_id, source, include_series=True, include_seasons=bool(is_tv and include_seasons),
+                                       affected_seasons=affected_seasons, other_copies=other_copies,
+                                       tmdb_id=tmdb_id, tvdb_id=tvdb_id, title_hint=title, year_hint=year)
+    logger.info("[WEBHOOK] %s is overlay-only: %s (%d poster%s)", log_title, res["status"], len(res["results"]),
+                "" if len(res["results"]) == 1 else "s")
+    return True
+
+
+def _get_default_remove_labels(library_id: str) -> List[str]:
+    """
+    Get the per-library 'Default Labels to Remove' configured in Settings.
+    These are merged with the global auto-labels when sending posters via
+    auto-generate, webhooks, or scheduled scans.
+    """
+    try:
+        ui_settings = db.get_ui_settings()
+        if not ui_settings:
+            return []
+        labels: List[str] = []
+        # Both lists: TV libraries' labels live in defaultTvLabelsToRemove (this
+        # used to read only the movie list, so TV labels were never removed by
+        # webhooks/auto-generate/scans), and the setup wizard has stored TV
+        # libraries in the movie list. Plex library ids are unique per server.
+        for key in ("defaultLabelsToRemove", "defaultTvLabelsToRemove"):
+            raw = ui_settings.get(key) or {}
+            if isinstance(raw, dict):
+                labels.extend(raw.get(str(library_id), []) or [])
+            elif isinstance(raw, list):
+                labels.extend(raw)
+        # Kometa compatibility always removes Kometa's "Overlay" label.
+        if (ui_settings.get("automation") or {}).get("kometaCompatibility"):
+            labels.append("Overlay")
+        out: List[str] = []
+        for l in labels:
+            if l and l not in out:
+                out.append(l)
+        return out
+    except Exception as e:
+        logger.warning(f"[WEBHOOK] Failed to get default remove labels for library {library_id}: {e}")
+        return []
