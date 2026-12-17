@@ -38,6 +38,8 @@ def config_for(server_id: Optional[str], library_id: Optional[str], is_tv: bool)
         # thumb art for MediUX titles (MediUX first doesn't send those).
         "cards": bool(g.get("autoSendTitleCards")),
         "card_preset_id": g.get("cardFallbackPresetId") or None,
+        # pr-116 edits: Title cards From MediUX for Simposter design shows.
+        "card_source": "mediux" if g.get("titleCardSource") == "mediux" else "design",
         "mediux_backdrop": bool(g.get("mediuxSendBackdrop")),
         "mediux_thumb": bool(g.get("mediuxSendThumbArt")),
         # v1.9.94: the backdrop's source ("tmdb" or "mediux") and, for
@@ -94,15 +96,23 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         if ov["cards"] is not None:
             cfg["cards"] = ov["cards"]
             cfg["card_preset_id"] = ov["card_preset_id"] or cfg["card_preset_id"]
-        want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"])
-        if not (cfg["backdrop"] or cfg["thumb"] or cfg["mediux_backdrop"] or cfg["mediux_thumb"] or want_cards):
+        # Title cards From MediUX (pr-116 edits): the ranked creators' cards,
+        # unless the title's rule picks its own title cards.
+        mediux_cards = bool(is_tv and cfg["cards"] and cfg["card_source"] == "mediux" and ov["cards"] is None)
+        want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"]) and \
+            (cfg["card_source"] != "mediux" or ov["cards"] is True)
+        if not (cfg["backdrop"] or cfg["thumb"] or cfg["mediux_backdrop"] or cfg["mediux_thumb"] or want_cards
+                or mediux_cards):
             return {}
         sid = server_id or "plex-1"
         from . import poster_mode
         mode, _ = poster_mode.effective_for_item(server_id or "plex-1", str(rating_key), library_id, is_tv)
         result: Dict[str, Any] = {}
         server_poster = mode in ("leave_alone", "overlay_only")
-        if want_cards and (mode == "full" or (server_poster and ov["cards"])):
+        if mediux_cards and mode == "full":
+            from . import mediux_first
+            result["title_cards"] = mediux_first.cards_for_new(sid, str(rating_key), library_id)
+        elif want_cards and (mode == "full" or (server_poster and ov["cards"])):
             result["title_cards"] = _send_cards(sid, str(rating_key), library_id, cfg["card_preset_id"], source,
                                                 any_poster=mode != "full")
         if mode in ("mediux", "mediux_overlay"):

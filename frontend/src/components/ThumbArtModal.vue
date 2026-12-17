@@ -8,6 +8,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { candidateThumb } from '@/services/mediuxImage'
 import { getApiBase } from '@/services/apiBase'
+import { pickLogo } from '@/services/logoPick'
 import { useRenderService } from '@/services/render'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { thumbSlot } from '@/services/thumbTargets'
@@ -279,12 +280,25 @@ async function loadCandidates() {
     const defaultBackdrop = textless || availableBackdrops.value[0]
     if (defaultBackdrop) selectedBackdropUrl.value = defaultBackdrop.url
     selectedLogoUrl.value = availableLogos.value[0]?.url || null
+    void repickLogo()
   } catch (e: unknown) {
     candidatesError.value = e instanceof Error ? e.message : 'Failed to load backdrop/logo candidates.'
   } finally {
     loadingCandidates.value = false
   }
 }
+
+// pr-116 edits: start on the logo the preset's logo choice picks (White logo
+// and so on), the same one Send thumb art and title cards use.
+async function repickLogo() {
+  const id = resolvedTmdbId.value
+  if (!id || !availableLogos.value.length) return
+  const url = await pickLogo(id, isTv.value, presetOptions.value as Record<string, unknown>)
+  if (url === undefined) return
+  if (url === null) selectedLogoUrl.value = null
+  else if (availableLogos.value.some(l => l.url === url)) selectedLogoUrl.value = url
+}
+watch(() => [selectedTemplate.value, selectedPreset.value], () => { void repickLogo() })
 
 const bgUrl = computed(() => selectedBackdropUrl.value || '')
 const logoUrl = computed(() => selectedLogoUrl.value)

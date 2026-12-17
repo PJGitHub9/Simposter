@@ -154,6 +154,8 @@ export type LibraryGroup = {
   titleCardOverlayPresetId?: string | null
   // pr-116 edits: the title card preset whose overlays go on MediUX title cards (MediUX libraries)
   mediuxCardOverlayPresetId?: string | null
+  // pr-116 edits: 'mediux' sends MediUX title cards with any poster choice
+  titleCardSource?: string | null
   artPlan?: ArtPlan | null
   mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
   mediuxSendThumbArt?: boolean

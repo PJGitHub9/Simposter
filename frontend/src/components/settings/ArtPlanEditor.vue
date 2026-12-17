@@ -54,12 +54,11 @@ const waitingValue = computed(() => poster.value.waiting === 'design'
 function onPosterSource(v: string) {
   const next: ArtPlan = { ...plan.value, poster: { ...poster.value, source: v } }
   if (v === 'design') next.poster.overlays = false
-  // Title cards follow the poster's MediUX choice for now.
+  // MediUX posters bring MediUX title cards. Leaving MediUX posters keeps
+  // MediUX title cards (v1.9.128: they work with any poster choice).
   const tc = plan.value.titlecard
   if (v === 'mediux' && tc.source !== 'mediux') {
-    next.titlecard = { ...tc, source: 'mediux', auto: true, waiting: tc.presetId ? 'design' : 'server' }
-  } else if (v !== 'mediux' && tc.source === 'mediux') {
-    next.titlecard = { ...tc, source: 'design', auto: false }
+    next.titlecard = { ...tc, source: 'mediux', auto: true, overlays: false, waiting: tc.presetId ? 'design' : 'server' }
   }
   emit('update:modelValue', next)
 }
@@ -93,6 +92,10 @@ function onSeasonPreset(v: string) {
 
 const card = computed(() => plan.value.titlecard)
 function onCardSource(v: string) {
+  if (v === 'mediux') {
+    setPiece('titlecard', { source: v, overlays: false, auto: true, waiting: card.value.presetId ? 'design' : 'server' })
+    return
+  }
   setPiece('titlecard', v === 'server' ? { source: v } : { source: v, overlays: false })
 }
 // v1.9.128: overlays on the server's own title cards come from a title card
@@ -232,15 +235,15 @@ function onCardWaiting(v: string) {
       <section v-if="isTv" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Title cards</span>
-          <label class="ap-auto" title="Send them automatically for new shows and episodes" :class="{ off: card.source !== 'design' }">
-            <input type="checkbox" :checked="!!card.auto" :disabled="card.source !== 'design'" @change="setPiece('titlecard', { auto: chk($event) })" /> Auto-send
+          <label class="ap-auto" title="Send them automatically for new shows and episodes" :class="{ off: card.source === 'server' || mediuxPoster }">
+            <input type="checkbox" :checked="!!card.auto" :disabled="card.source === 'server' || mediuxPoster" @change="setPiece('titlecard', { auto: chk($event) })" /> Auto-send
           </label>
         </header>
         <div class="ap-fields">
           <span class="ap-label">From</span>
           <select :value="card.source" aria-label="Title cards from" :disabled="mediuxPoster" :title="mediuxPoster ? 'With MediUX posters, title cards come from MediUX too' : ''" @change="onCardSource(val($event))">
             <option value="design">Simposter design</option>
-            <option v-if="mediuxPoster" value="mediux">MediUX (ranked creators)</option>
+            <option value="mediux">MediUX (ranked creators)</option>
             <option value="server">Keep the server's</option>
           </select>
           <template v-if="card.source === 'design'">
@@ -271,6 +274,8 @@ function onCardWaiting(v: string) {
           </template>
         </div>
         <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a preset, or no cards are made.</span>
+        <span v-if="card.source === 'mediux' && !mediuxPoster && !card.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
+        <span v-if="card.source === 'mediux' && !mediuxPoster && card.auto" class="ap-help">Each episode gets the best-ranked creator's title card, checked daily, for shows whose poster plan is Simposter design.</span>
         <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">This preset's overlays are drawn on each MediUX title card Simposter sends. Overlay Refresh keeps them up to date, like the overlays on MediUX posters.</span>
         <span v-if="card.source === 'server' && card.overlays" class="ap-help">This preset's overlays are drawn on each episode's own image. Pick them in Presets, under the title card preset (from your Title card overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
       </section>
@@ -282,7 +287,7 @@ function onCardWaiting(v: string) {
         <input type="checkbox" :checked="plan.scan" @change="set({ scan: chk($event) })" />
         Also auto-send when a library scan finds a new title
       </label>
-      <label v-if="mediuxPoster || plan.backdrop.source === 'mediux'" class="ap-check"
+      <label v-if="mediuxPoster || plan.backdrop.source === 'mediux' || card.source === 'mediux'" class="ap-check"
              title="Off: each piece comes from the best-ranked creator that has it. On: the creator with the most pieces for the title is used first, and the rest are filled by rank.">
         <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: chk($event) })" />
         MediUX: keep pieces from one creator when possible

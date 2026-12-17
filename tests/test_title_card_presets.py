@@ -121,6 +121,20 @@ def test_render_cards_sends_each_episode_and_stops_mediux_follow():
     assert res["sent"] == 1 and res["missing"] == 1 and sent == [("jf", "j102", (2000, 1125))]
     # unknown preset
     assert title_cards.render_cards("jf", "L", 77, None, "nope")["errors"]
+    # pr-116 edits: the preset's logo choice picks the logo, as for posters
+    from backend.assets import selection
+    batch_art._images = lambda tmdb, tv: {"backdrops": [{"url": "https://x/backdrop.jpg"}],
+                                          "logos": [{"url": "https://x/color.png"}, {"url": "https://x/white.png"}]}
+    db.save_preset("titlecard", "tcw", "tcw", {"canvas_mode": "thumb", "canvas_native": True, "logo_preference": "white"})
+    logos_used = []
+    keep_pick, keep_design = selection.pick_logo, title_cards.design_card
+    try:
+        selection.pick_logo = lambda ls, pref, fb, lang: ls[1] if pref == "white" else ls[0]
+        title_cards.design_card = lambda opts, bg, logo, *a, **k: logos_used.append(logo) or keep_design(opts, bg, logo, *a, **k)
+        title_cards.render_cards("jf", "L", 77, None, "tcw", only={(1, 1)})
+        assert logos_used and set(logos_used) == {"https://x/white.png"}, logos_used
+    finally:
+        selection.pick_logo, title_cards.design_card = keep_pick, keep_design
 
 
 def test_design_api_checks_the_preset():

@@ -510,6 +510,10 @@ class LibraryGroup(BaseModel):
     # pr-116 edits: for a library whose titles get MediUX posters, the title
     # card preset whose overlays go on their MediUX title cards.
     mediuxCardOverlayPresetId: Optional[str] = None
+    # pr-116 edits: "mediux" = title cards from the ranked MediUX creators for
+    # shows whose posters are Simposter design (MediUX first shows get them
+    # anyway); None = what the other title card fields say.
+    titleCardSource: Optional[str] = None
     # v1.9.93: the artwork plan (backend/art_plan.py), a view of the fields
     # above: filled in when settings are read, written back into them when a
     # changed plan is saved. Never stored itself.

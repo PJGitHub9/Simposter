@@ -8,6 +8,7 @@
 // Save merges into the preset (/api/presets/save); "Save as new" makes another.
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import { pickLogo } from '@/services/logoPick'
 import { useRenderService } from '@/services/render'
 import { useNotification } from '@/composables/useNotification'
 import { candidateThumb } from '@/services/mediuxImage'
@@ -217,6 +218,18 @@ const logoUrl = ref<string | null>(null)
 const imagesLoading = ref(false)
 const imagesError = ref<string | null>(null)
 let imagesSeq = 0
+// pr-116 edits: start on the logo the preset's logo choice picks (White logo
+// and so on), as batch thumb art and title cards do, and pick again when the
+// choice changes. A logo clicked by hand stays until then.
+const logoTmdb = ref<{ id: number; tv: boolean } | null>(null)
+async function repickLogo(seq = imagesSeq) {
+  const t = logoTmdb.value
+  if (!t || !logos.value.length) return
+  const url = await pickLogo(t.id, t.tv, editedOptions.value)
+  if (seq !== imagesSeq || url === undefined) return
+  logoUrl.value = url && logos.value.some(l => l.url === url) ? url : (url === null ? null : logoUrl.value)
+}
+watch(() => [editedOptions.value.logo_mode, editedOptions.value.logo_preference], () => { void repickLogo() })
 
 async function loadImages() {
   const it = item.value
@@ -247,6 +260,8 @@ async function loadImages() {
     // Same default as Batch Edit: the first textless backdrop, then the first logo.
     backdropUrl.value = (episodeStill.value ? episodeStill.value : (backdrops.value.find(b => b.has_text === false) || backdrops.value[0])?.url) || null
     logoUrl.value = logos.value[0]?.url || null
+    logoTmdb.value = { id: tmdbId, tv }
+    void repickLogo(seq)
     if (!backdropUrl.value) imagesError.value = 'This title has no backdrops. Pick another one.'
   } catch (e) {
     if (seq === imagesSeq) imagesError.value = e instanceof Error ? e.message : 'Couldn’t load images.'

@@ -135,9 +135,11 @@ _MX_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_mediux_overlay (group_id TEX
 
 def mediux_library_preset(group: Optional[Dict[str, Any]]) -> Optional[str]:
     """The title card preset whose overlays go on the MediUX title cards of
-    this library's titles, when its titles get their posters from MediUX."""
+    this library's titles, when its titles get their posters from MediUX or
+    its title cards are From MediUX (titleCardSource)."""
     g = group or {}
-    if g.get("mediaType") == "movie" or g.get("posterModeDefault") not in MEDIUX_MODES:
+    if g.get("mediaType") == "movie" or (g.get("posterModeDefault") not in MEDIUX_MODES
+                                         and g.get("titleCardSource") != "mediux"):
         return None
     pid = g.get("mediuxCardOverlayPresetId")
     return str(pid) if pid else None

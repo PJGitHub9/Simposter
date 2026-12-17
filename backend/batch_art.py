@@ -142,8 +142,8 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
         if getattr(req, "send_backdrops", False):
             out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
         if getattr(req, "send_thumb_art", False):
-            logo = _first_logo(images)
             tpl, opts = thumb_render_setup(req.template_id, getattr(req, "thumb_preset_id", None), base_options)
+            logo = pick_logo_url(images, opts)
             opts = dict(opts, movie_title=title, movie_year=str(year) if year else "")
             pick = pick_thumb_backdrop(images.get("backdrops") or [], tpl, opts)
             if pick["skip"]:
@@ -185,7 +185,34 @@ def _send_backdrop(copies: List[Dict[str, Any]], url: str, is_tv: bool, title: s
 
 def _first_logo(images: Dict[str, Any]) -> Optional[str]:
     logos = [i for i in images.get("logos") or [] if isinstance(i, dict) and i.get("url")]
-    return logos[0]["url"] if logos else None  # the Thumb Art editor's default logo
+    return logos[0]["url"] if logos else None
+
+
+def pick_logo_url(images: Dict[str, Any], options: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The logo for thumb art and title cards, picked the way posters pick
+    theirs (pr-116 edits): the preset's logo choice (logo_preference, else
+    logo_mode: White logo, Color logo, First logo, No logo), the White logo
+    fallback setting (Settings) and the language preference. None for No
+    logo, or when no logo fits and the fallback is Skip."""
+    from .assets.selection import pick_logo, map_logo_mode_to_preference
+    opts = options or {}
+    mode = str(opts.get("logo_mode") or "first").lower()
+    if mode == "none":
+        return None
+    logos = [i for i in images.get("logos") or [] if isinstance(i, dict) and i.get("url")]
+    if not logos:
+        return None
+    pref = map_logo_mode_to_preference(opts.get("logo_preference") or mode)
+    if pref == "first":
+        return logos[0]["url"]
+    try:
+        fallback = db.get_setting("fallback.white_logo_fallback") or "use_next"
+        lang = db.get_setting("pref.language") or "en"
+        logo = pick_logo(logos, pref, fallback, lang)
+    except Exception as e:
+        logger.debug("[BATCH] Logo pick failed, using the first logo: %s", e)
+        return logos[0]["url"]
+    return logo.get("url") if isinstance(logo, dict) else None
 
 
 def thumb_render_setup(template_id: str, thumb_preset_id: Optional[str],
@@ -244,7 +271,7 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
     if pick["skip"]:
         want = "with text" if base.get("backdrop_filter") == "text" else "textless"
         return {"error": f"No {want} backdrop for this title, and the preset's fallback is Skip"}
-    return {"image_base64": base64.b64encode(render_thumb(tpl, pick["url"], _first_logo(images), pick["options"])).decode()}
+    return {"image_base64": base64.b64encode(render_thumb(tpl, pick["url"], pick_logo_url(images, base), pick["options"])).decode()}
 
 
 def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str], template_id: str, base_options: Dict[str, Any],

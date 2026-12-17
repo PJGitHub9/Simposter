@@ -8,6 +8,7 @@ from backend.schemas import LibraryGroup
 
 SENT = []
 MODE = {"m": "full"}
+SEND_AFTER = auto_extras.send_after  # test_webhook_wrapper replaces it
 
 
 def setup(**group_fields):
@@ -75,6 +76,35 @@ def test_webhook_wrapper():
     run(auto_send=False); assert calls == ["poster"]; calls.clear()
     setup(autoSendPoster=False, autoSendBackdrop=True)
     run(); assert calls == ["extras"]
+
+
+def test_mediux_title_cards_for_a_new_design_show():
+    """Title cards From MediUX: a new Simposter design show gets the ranked
+    creators' cards; a show whose rule picks its own cards gets those."""
+    from backend import mediux_first, piece_plan
+    setup(mediaType="tv", autoSendTitleCards=True, titleCardSource="mediux", cardFallbackPresetId="tcp")
+    asked = []
+    keep = (mediux_first.cards_for_new, auto_extras._send_cards, piece_plan.extras)
+    rule = {"cards": None}
+    auto_extras.send_after = SEND_AFTER
+    try:
+        mediux_first.cards_for_new = lambda s, rk, lib: asked.append(("mediux", rk)) or {"state": "done"}
+        auto_extras._send_cards = lambda *a, **k: asked.append(("design", a[1])) or {"sent": 1}
+        piece_plan.extras = lambda *a, **k: {"backdrop": None, "thumb": None, "thumb_preset_id": None,
+                                             "cards": rule["cards"], "card_preset_id": None}
+        r = auto_extras.send_after("plex-1", "20", "1", True, "uniformlogo", "main")
+        assert r.get("title_cards") == {"state": "done"} and asked == [("mediux", "20")], (r, asked)
+        asked.clear()
+        rule["cards"] = True
+        auto_extras.send_after("plex-1", "21", "1", True, "uniformlogo", "main")
+        assert asked == [("design", "21")], asked
+        asked.clear()
+        rule["cards"] = None
+        MODE["m"] = "leave_alone"
+        auto_extras.send_after("plex-1", "22", "1", True, "uniformlogo", "main")
+        assert asked == [], asked
+    finally:
+        mediux_first.cards_for_new, auto_extras._send_cards, piece_plan.extras = keep
 
 
 if __name__ == "__main__":

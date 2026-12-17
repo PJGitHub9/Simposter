@@ -1003,7 +1003,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         images = {}
         out["errors"].append(f"TMDb images: {e}")
     fallback_bg = batch_art._pick(images.get("backdrops") or [])
-    logo = batch_art._first_logo(images)
+    logo = batch_art.pick_logo_url(images, preset_opts)  # the preset's logo choice, like posters
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
     tmdb_eps: Dict[int, Dict[int, Dict[str, Any]]] = {}
     season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season

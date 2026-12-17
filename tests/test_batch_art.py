@@ -114,5 +114,53 @@ def test_batch_item_runs_extras_after_poster():
     assert "extras" not in res and not SENT
 
 
+def test_thumb_art_and_title_cards_use_the_presets_logo_choice():
+    """pr-116 edits: thumb art and title cards pick their logo like posters do
+    (the preset's Logo style or Logo mode, the White logo fallback setting),
+    not always TMDb's first logo."""
+    from backend.assets import selection
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    logos = {"logos": [{"url": "https://x/color.png"}, {"url": "https://x/white.png"}]}
+    asked = []
+
+    def fake_pick(ls, pref, fallback, lang):
+        asked.append((pref, fallback))
+        if pref == "white":
+            return ls[1]
+        return ls[0]
+    keep = selection.pick_logo
+    try:
+        selection.pick_logo = fake_pick
+        assert batch_art.pick_logo_url(logos, {}) == "https://x/color.png"
+        assert batch_art.pick_logo_url(logos, {"logo_mode": "first"}) == "https://x/color.png"
+        assert asked == []  # First logo: no analysis
+        assert batch_art.pick_logo_url(logos, {"logo_preference": "white"}) == "https://x/white.png"
+        assert batch_art.pick_logo_url(logos, {"logo_mode": "original"}) == "https://x/white.png"  # as posters
+        assert batch_art.pick_logo_url(logos, {"logo_mode": "none", "logo_preference": "white"}) is None
+        assert batch_art.pick_logo_url({"logos": []}, {"logo_preference": "white"}) is None
+        selection.pick_logo = lambda ls, pref, fb, lang: None  # no white logo, fallback Skip
+        assert batch_art.pick_logo_url(logos, {"logo_preference": "white"}) is None
+        selection.pick_logo = fake_pick
+        # The batch's thumb art and its preview use it.
+        setup()
+        movies_api.api_tmdb_images = lambda t: {"backdrops": [{"url": "https://x/clean.jpg", "has_text": False}],
+                                               **logos}
+        batch_art.send_extras("p1", req(send_thumb_art=True), False, {"logo_preference": "white"})
+        assert ("render", "https://x/clean.jpg", "https://x/white.png", "thumb", False) in SENT, SENT
+        SENT.clear()
+        import backend.tmdb_render as tr
+        from types import SimpleNamespace
+        tr.load_preset_context = lambda t, p, o, log_label="": SimpleNamespace(options=dict(o))
+        batch_art.preview_thumb("p1", "uniformlogo", None, False, {"logo_preference": "white"})
+        assert SENT and SENT[0][2] == "https://x/white.png", (SENT, asked)
+        # The designers' starting logo.
+        r = TestClient(app).post("/api/logo-pick", json={"tmdb_id": 949, "is_tv": False,
+                                                         "options": {"logo_preference": "white"}})
+        assert r.status_code == 200 and r.json() == {"url": "https://x/white.png"}, r.text
+    finally:
+        selection.pick_logo = keep
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

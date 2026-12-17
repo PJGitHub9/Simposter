@@ -111,6 +111,25 @@ def api_batch_thumb_preview(req: BatchThumbPreviewRequest):
     return out
 
 
+class LogoPickRequest(BaseModel):
+    tmdb_id: int
+    is_tv: bool = False
+    options: dict = {}
+
+
+@router.post("/logo-pick")
+def api_logo_pick(req: LogoPickRequest):
+    """The logo a preset's logo choice picks for a title (pr-116 edits): the
+    Thumb art and title card designers start on it, as batch sends and
+    title cards use it. {"url": str | None}."""
+    from .. import batch_art
+    try:
+        return {"url": batch_art.pick_logo_url(batch_art._images(req.tmdb_id, req.is_tv), req.options)}
+    except Exception as e:
+        logger.warning("[BATCH] Logo pick for tmdb %s failed: %s", req.tmdb_id, e)
+        raise HTTPException(status_code=500, detail="Logo pick failed")
+
+
 @router.get("/batch-runs")
 def api_batch_runs(media_type: str = "movie", library_id: Optional[str] = None, server_id: Optional[str] = None):
     """Recent Batch Edit runs for one library, newest first (no item list)."""

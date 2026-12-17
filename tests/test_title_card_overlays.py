@@ -808,5 +808,30 @@ def test_the_refresh_button_on_the_servers_own_card():
     assert r["action"] == "reread" and r["text"] == "Read the card on your server again.", r
 
 
+def test_mediux_title_cards_with_a_simposter_design_poster():
+    """Title cards From MediUX with any poster choice: the plan keeps it, and
+    its overlay preset is the library's MediUX card overlay preset."""
+    g = dict(GROUP, titleCardOverlayPresetId=None, posterModeDefault=None, autoSendTitleCards=False)
+    plan = art_plan.from_legacy(dict(g), {})
+    assert plan["titlecard"]["source"] != "mediux"
+    plan["titlecard"].update(source="mediux", auto=True, waiting="design", presetId="cardp",
+                             mediuxOverlayPresetId="cardp")
+    grp, _ = art_plan.to_legacy(plan)
+    assert grp["titleCardSource"] == "mediux" and grp["autoSendTitleCards"] is True
+    assert grp["cardFallbackPresetId"] == "cardp" and grp["mediuxCardOverlayPresetId"] == "cardp"
+    assert grp["posterModeDefault"] in (None, "full")
+    after = dict(g, **grp)
+    back = art_plan.from_legacy(after, {})
+    assert back["poster"]["source"] == "design"
+    assert back["titlecard"]["source"] == "mediux" and back["titlecard"]["auto"] is True
+    assert back["titlecard"]["waiting"] == "design" and back["titlecard"]["mediuxOverlayPresetId"] == "cardp"
+    assert tco.mediux_library_preset(after) == "cardp"
+    # Back to Simposter design title cards: the MediUX choice goes.
+    back["titlecard"].update(source="design")
+    grp, _ = art_plan.to_legacy(back)
+    assert grp["titleCardSource"] is None
+    assert tco.mediux_library_preset(dict(after, **grp)) is None
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

@@ -7,7 +7,8 @@ Pieces and their sources:
   season    series (same as the poster) | design | server   (v1.9.104)
   thumb     design | server
   backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94)
-  titlecard design | mediux | server   (waiting for mediux; + overlays for server and mediux, v1.9.128)
+  titlecard design | mediux | server   (waiting for mediux; + overlays for server and mediux, v1.9.128;
+                                        mediux without MediUX posters: titleCardSource)
 
 The plan is a view of the settings that already exist (posterModeDefault,
 autoGenerate*, mediuxOverlay*, mediuxFallback*, autoSend*, mediuxSend*,
@@ -75,9 +76,11 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
 
     card = g.get("cardFallbackPresetId") or None
     card_overlays = g.get("titleCardOverlayPresetId") or None
-    if mediux:
-        mx_cards = g.get("mediuxCardOverlayPresetId") or None
-        titlecard = {"auto": True, "source": "mediux", "presetId": card,
+    mx_cards = g.get("mediuxCardOverlayPresetId") or None
+    if mediux or g.get("titleCardSource") == "mediux":
+        # pr-116 edits: MediUX title cards for Simposter design shows too
+        # (titleCardSource); with MediUX posters they always are.
+        titlecard = {"auto": True if mediux else bool(g.get("autoSendTitleCards")), "source": "mediux", "presetId": card,
                      "waiting": "design" if card else "server",
                      # pr-116 edits: overlays on the MediUX title cards
                      "mediuxOverlayPresetId": str(mx_cards) if mx_cards else None}
@@ -175,7 +178,11 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     else:
         grp["autoSendThumbArt"] = thumb_on
         grp["autoSendBackdrop"] = back_on
-        grp["autoSendTitleCards"] = tc["auto"] and tc["source"] == "design"
+        grp["autoSendTitleCards"] = tc["auto"] and tc["source"] in ("design", "mediux")
+        grp["titleCardSource"] = "mediux" if tc["source"] == "mediux" else None
+        if tc["source"] == "mediux":
+            grp["cardFallbackPresetId"] = tc.get("presetId") if tc["waiting"] == "design" else None
+            grp["mediuxCardOverlayPresetId"] = tc.get("mediuxOverlayPresetId") or None
     auto = {"autoGenerateEnabled": p["scan"],
             "autoGenerateTemplateId": (po.get("templateId") or "uniformlogo") if po.get("presetId") else None,
             "autoGeneratePresetId": po.get("presetId") or None}

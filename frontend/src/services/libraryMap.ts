@@ -51,7 +51,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       plan.poster.waitingTemplateId || plan.poster.templateId) || 'the design preset'}`
     : "Keep the server's"
   // Title card preset: the library's design preset for cards, or MediUX's "Until then".
-  const cardPreset = libMediux
+  const cardPreset = libMediux || plan.titlecard.source === 'mediux'
     ? (plan.titlecard.waiting === 'design' ? plan.titlecard.presetId : null)
     : plan.titlecard.presetId
   const backSrc = plan.backdrop.source === 'mediux' ? 'MediUX' : 'TMDb'
@@ -150,6 +150,14 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       } else if (rc?.send === false) cards = { text: 'Not sent', from: 'rule' }
       else if (mediux) {
         cards = { text: `MediUX creators; until then ${pName ? `make it with ${pName}` : "keep the server's"}`, from }
+      } else if (mode === 'full' && rc?.send === undefined
+        && (sameSide ? plan.titlecard.source === 'mediux' : group.titleCardSource === 'mediux')) {
+        // v1.9.128: MediUX title cards with any poster choice (Simposter design shows).
+        const on = sameSide ? !!plan.titlecard.auto : !!group.autoSendTitleCards
+        const mxOv = plan.titlecard.mediuxOverlayPresetId || group.mediuxCardOverlayPresetId
+        cards = !on ? off()
+          : { text: `MediUX creators; until then ${pName ? `make it with ${pName}` : "keep the server's"}`
+              + (mxOv ? `, with overlays from ${nameOf(cardPresets, mxOv)}` : ''), from: 'library' }
       } else if (cardOverlays && !rc?.send && mode !== 'leave_alone') {
         cards = { text: `Keep the server's, with ${cardOverlays}`, from: 'library' }
       } else if (mode === 'full' || rc?.send) {

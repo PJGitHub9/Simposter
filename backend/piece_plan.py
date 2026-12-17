@@ -449,6 +449,23 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                         text += f", with overlays: {_pname(TITLECARD_TEMPLATE, mx)}"
                 except Exception as e:
                     logger.debug("[PIECES] MediUX card overlays of %s: %s", rating_key, e)
+            elif ov["cards"] is None and cfg.get("card_source") == "mediux" and mode == "full":
+                # pr-116 edits: Title cards From MediUX for Simposter design shows
+                if not cfg["cards"]:
+                    text, note = "Not sent", "Turn on Auto-send under Title cards to get them from MediUX."
+                else:
+                    pid = cfg["card_preset_id"]
+                    from .title_cards import TITLECARD_TEMPLATE
+                    text = "From your MediUX creators" + (
+                        f"; until then {_pname(TITLECARD_TEMPLATE, pid)}" if pid else "")
+                    try:
+                        from . import title_card_overlays as tco
+                        mx = tco.mediux_card_preset(_group(sid, lib, "tv"), sid, str(rating_key), lib, tmdb_id,
+                                                    tvdb_id)
+                        if mx:
+                            text += f", with overlays: {_pname(TITLECARD_TEMPLATE, mx)}"
+                    except Exception as e:
+                        logger.debug("[PIECES] MediUX card overlays of %s: %s", rating_key, e)
             else:
                 want = ov["cards"] if ov["cards"] is not None else cfg["cards"]
                 preset = ov["card_preset_id"] or cfg["card_preset_id"]

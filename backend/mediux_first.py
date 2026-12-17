@@ -356,11 +356,16 @@ def nudge(server_id: Optional[str], rating_key: str, library_id: Optional[str], 
 
 
 def after_scan() -> None:
-    """End of a library scan: new seasons and episodes of MediUX first titles."""
+    """End of a library scan: new seasons and episodes of MediUX first titles
+    (and new episodes of shows with MediUX title cards, pr-116 edits)."""
     for group_id, media_type, id_type, item_id in titles():
         tmdb = _tmdb_for(media_type, id_type, item_id)
         if tmdb:
             queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=10.0)
+    if card_titles():
+        t = threading.Timer(15.0, _cards_after_scan)
+        t.daemon = True
+        t.start()
 
 
 def check_all() -> Dict[str, int]:
@@ -377,6 +382,16 @@ def check_all() -> Dict[str, int]:
             res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=True)
         if res.get("skipped") in ("MediUX can't be read", MEDIUX_OFF):
             break
+        out["titles"] += 1
+        out["sent"] += len(res["sent"])
+    for group_id, _ikey, tmdb, tvdb in card_titles():
+        if is_on(group_id, "tv", tmdb, tvdb):
+            continue  # MediUX first does its title cards itself
+        time.sleep(1.0)
+        with _run_lock:
+            res = refresh_cards(group_id, tmdb, tvdb, ask_mediux=True)
+        if res["state"] != "done":
+            continue
         out["titles"] += 1
         out["sent"] += len(res["sent"])
     for group_id, media_type, ikey, tmdb, tvdb in backdrop_titles():
@@ -970,6 +985,129 @@ def backdrop_for_new(server_id: str, rating_key: str, library_id: Optional[str],
     except Exception as e:
         logger.debug("[MEDIUX_FIRST] Backdrop for %s failed: %s", rating_key, e)
         return "none"
+
+
+# --- MediUX title cards for Simposter design shows (pr-116 edits) ---------------
+# A TV library's Title cards: From MediUX (titleCardSource "mediux") with a
+# poster plan that isn't MediUX: each show whose poster is Simposter design
+# gets its title cards from the best-ranked creator that has them, followed,
+# and upgraded by the daily check, like MediUX first's title cards. While no
+# ranked creator has an episode's card, the library's "Until then" preset
+# (cardFallbackPresetId) makes it, or the server keeps its own.
+
+_CARD_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_card_titles (group_id TEXT NOT NULL, item_key TEXT NOT NULL, "
+               "tmdb_id INTEGER NOT NULL, tvdb_id INTEGER, PRIMARY KEY (group_id, item_key))")
+
+
+def _cards_remember(group_id: str, ikey: str, tmdb_id: int, tvdb_id, on: bool) -> None:
+    with db.get_db() as conn:
+        conn.execute(_CARD_TABLE)
+        if on:
+            conn.execute("INSERT OR REPLACE INTO mediux_card_titles VALUES (?,?,?,?)",
+                         (group_id, ikey, int(tmdb_id), int(tvdb_id) if tvdb_id else None))
+        else:
+            conn.execute("DELETE FROM mediux_card_titles WHERE group_id=? AND item_key=?", (group_id, ikey))
+        conn.commit()
+    if on:
+        try:
+            from . import mediux_follow as mf
+            mf.schedule_check()
+        except Exception:
+            pass
+
+
+def card_titles() -> List[Tuple[str, str, int, Optional[int]]]:
+    try:
+        with db.get_db() as conn:
+            conn.execute(_CARD_TABLE)
+            return [(r[0], r[1], int(r[2]), r[3]) for r in conn.execute(
+                "SELECT group_id, item_key, tmdb_id, tvdb_id FROM mediux_card_titles")]
+    except Exception:
+        return []
+
+
+def cards_plan(server_id: str, library_id: Optional[str]) -> Dict[str, Any]:
+    """{"on": the library's title cards come From MediUX for shows that
+    aren't MediUX first, "auto": sent automatically}."""
+    g: Dict[str, Any] = {}
+    try:
+        from .config import get_library_group_for
+        g = get_library_group_for(server_id or "plex-1", str(library_id or ""), "tv") or {}
+    except Exception:
+        pass
+    on = g.get("titleCardSource") == "mediux" and g.get("posterModeDefault") not in ("mediux", "mediux_overlay")
+    return {"on": on, "auto": on and bool(g.get("autoSendTitleCards"))}
+
+
+def refresh_cards(group_id: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False) -> Dict[str, Any]:
+    """MediUX title cards for one Simposter design show (see above). Never
+    raises. {"state": done | off | skipped | not_design, "sent", "errors"}."""
+    from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, piece_plan, poster_mode
+    out: Dict[str, Any] = {"state": "skipped", "sent": [], "errors": []}
+    try:
+        if not tvdb_id:
+            tvdb_id = _tvdb_for(tmdb_id)
+        ikey = custom_posters._item_key("tv", tmdb_id, tvdb_id)
+        member = mf._member_for_group(group_id, "tv", tmdb_id)
+        if not ikey or not member:
+            return out
+        if not cards_plan(member[0], member[1])["auto"]:
+            _cards_remember(group_id, ikey, tmdb_id, tvdb_id, False)
+            out["state"] = "off"
+            return out
+        _gid, copies = mf._copies(member[0], member[1], "tv", tmdb_id, tvdb_id)
+        if not copies:
+            return out
+        c = copies[0]
+        # Only shows whose poster is Simposter design: MediUX first shows get
+        # theirs from MediUX first, and a rule's own title card choice wins.
+        mode, _r = poster_mode.effective_for_item(c["server_id"], str(c["rating_key"]), c.get("library_id"), True,
+                                                  strict=True)
+        ov = piece_plan.extras(c["server_id"], str(c["rating_key"]), c.get("library_id"), True, tmdb_id, tvdb_id,
+                               strict=True)
+        if mode != "full" or ov["cards"] is not None:
+            _cards_remember(group_id, ikey, tmdb_id, tvdb_id, False)
+            out["state"] = "not_design"
+            return out
+        sets = _sets("tv", int(tmdb_id), ask_mediux)
+        if sets is None:
+            return out
+        rk = mr.ranking()
+        ranked = [x for x in mr.order_sets(sets, rk) if mr.rank_of(x.get("creator"), rk) < mr.UNRANKED]
+        follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, "tv", ikey)}
+        _cards_remember(group_id, ikey, tmdb_id, tvdb_id, True)
+        res: Dict[str, Any] = {"sent": [], "template": [], "errors": []}
+        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, res)
+        out.update(state="done", sent=res["sent"] + res["template"], errors=res["errors"])
+        if out["sent"]:
+            title = c.get("title") or ikey
+            _note(title, res, _library(group_id, c))
+            logger.info("[MEDIUX_FIRST] %s: title cards: %s", title, ", ".join(out["sent"]))
+    except Exception as e:
+        logger.warning("[MEDIUX_FIRST] Title cards for tmdb %s failed: %s", tmdb_id, e)
+        out["errors"].append(str(e))
+    return out
+
+
+def cards_for_new(server_id: str, rating_key: str, library_id: Optional[str]) -> Dict[str, Any]:
+    """auto_extras: a new Simposter design show's MediUX title cards."""
+    from . import custom_posters
+    try:
+        tmdb_id, tvdb_id = db.get_ids_for_rating_key(str(rating_key))
+        if not tmdb_id:
+            return {"state": "skipped"}
+        gid, _m = custom_posters.group_members(server_id, str(library_id or ""), "tv")
+        return refresh_cards(gid, int(tmdb_id), tvdb_id)
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Title cards for %s failed: %s", rating_key, e)
+        return {"state": "skipped"}
+
+
+def _cards_after_scan() -> None:
+    for group_id, _ikey, tmdb, tvdb in card_titles():
+        with _run_lock:
+            refresh_cards(group_id, tmdb, tvdb)
+    flush_notifications()
 
 
 # --- Editor preview (read only) ---------------------------------------------------

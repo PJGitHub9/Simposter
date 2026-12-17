@@ -189,8 +189,40 @@ def test_rules_accept_the_new_modes():
     assert "mediux_overlay" in poster_mode.MODES
 
 
+def test_mediux_title_cards_for_a_simposter_design_show():
+    """The library's Title cards From MediUX, with a Simposter design poster:
+    cards by rank, nothing while Auto-send is off, and a show whose poster
+    isn't Simposter design (or whose rule picks its cards) is left alone."""
+    from backend import piece_plan
+    w = show_set("w", "willtong93", cards={1: {1: entry("w11")}})
+    p = show_set("p", "pejamas", cards={1: {1: entry("p11"), 2: entry("p12")}})
+    setup([w, p], seasons=())
+    EPISODES.extend([{"key": "e1", "season": 1, "episode": 1}, {"key": "e2", "season": 1, "episode": 2}])
+    keep = (mx.cards_plan, poster_mode.effective_for_item, piece_plan.extras)
+    state = {"auto": True, "mode": "full", "cards": None}
+    try:
+        mx.cards_plan = lambda s, l: {"on": True, "auto": state["auto"]}
+        poster_mode.effective_for_item = lambda *a, **k: (state["mode"], "")
+        piece_plan.extras = lambda *a, **k: {"cards": state["cards"], "card_preset_id": None}
+        r = mx.refresh_cards(GID, 1399, 383203, ask_mediux=True)
+        assert r["state"] == "done", r
+        assert sorted(CARDS) == [("pejamas", [(1, 2)]), ("willtong93", [(1, 1)])], CARDS
+        assert [t[:3] for t in mx.card_titles()] == [(GID, "tmdb:1399", 1399)]
+        CARDS.clear()
+        state["mode"] = "mediux"
+        assert mx.refresh_cards(GID, 1399, 383203)["state"] == "not_design"
+        state.update(mode="full", cards=True)
+        assert mx.refresh_cards(GID, 1399, 383203)["state"] == "not_design"
+        state.update(cards=None, auto=False)
+        assert mx.refresh_cards(GID, 1399, 383203)["state"] == "off"
+        assert CARDS == [] and mx.card_titles() == []
+    finally:
+        mx.cards_plan, poster_mode.effective_for_item, piece_plan.extras = keep
+
+
 if __name__ == "__main__":
     _harness.run([test_fill_from_ranked_creators_then_template, test_upgrade_when_better_creator_posts,
                   test_outage_never_falls_back_to_template, test_hand_change_is_kept,
                   test_leaving_the_mode_stops_following_what_it_sent, test_overlays_mode_and_gate,
-                  test_title_cards_by_rank_per_episode, test_rules_accept_the_new_modes])
+                  test_title_cards_by_rank_per_episode, test_rules_accept_the_new_modes,
+                  test_mediux_title_cards_for_a_simposter_design_show])
