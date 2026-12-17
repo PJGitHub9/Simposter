@@ -8,7 +8,7 @@ gone (the creator removed the piece; the last image stays).
 import logging
 import threading
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from . import database as db
 
@@ -333,7 +333,8 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                seasons: bool = True, overlay_preset: Optional[Dict[str, str]] = None,
                wait_missing: bool = False, card_overlays: Any = None,
                fill_gaps: Optional[Dict[str, str]] = None, replace_unranked: bool = False,
-               fill_new_only: bool = False) -> Dict[str, Any]:
+               fill_new_only: bool = False, skip_seasons: Optional[Set[int]] = None,
+               skip_cards: Optional[Set[Tuple[int, int]]] = None) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. `fill_gaps` (pr-116 edits,
@@ -341,7 +342,9 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     leaves them as before. `replace_unranked`: gaps that follow a creator not
     in the ranking get the fill too (mediux_gaps). `fill_new_only`: only gaps
     not filled before get it (a set found for a title Batch Edit filled while it
-    had none). Never raises."""
+    had none). `skip_seasons` (-1 the show poster) and `skip_cards` ((season,
+    episode)) are left as they are: a switch to a better-ranked creator
+    (mediux_upgrade) keeps what was stopped or picked by hand. Never raises."""
     from . import custom_posters, poster_mode
     sent: List[str] = []
     skipped: List[Dict[str, str]] = []
@@ -371,7 +374,12 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
             from . import title_cards
             # card_overlays (pr-116 edits): a title card preset's overlays on the
             # creator's cards, "" for none, None for the show's own choice.
+            only = None
+            if skip_cards:
+                only = {(int(n), int(e)) for n, eps in (s.get("title_cards") or {}).items()
+                        for e in (eps or {})} - set(skip_cards)
             tc = title_cards.import_cards(server_id, library_id, int(tmdb_id), tvdb_id, set_id, set_entry=s,
+                                          **({"only": only} if only is not None else {}),
                                           **({"card_overlays": card_overlays} if card_overlays is not None else {}))
             if tc["sent"]:
                 sent.append(TITLE_CARD)
@@ -389,6 +397,12 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
             if is_tv and seasons:
                 for n, e in (s.get("season_posters") or {}).items():
                     entries[int(n)] = e
+            had = bool(entries)
+            for i in skip_seasons or ():
+                entries.pop(int(i), None)
+            if had and not entries:
+                skipped.append({"piece": piece, "reason": "Left as it is"})
+                continue
             if not entries:
                 skipped.append({"piece": piece, "reason": "Not in this set"})
                 continue
@@ -1166,6 +1180,15 @@ def _run_check_locked(full: bool) -> Dict[str, Any]:
         except Exception as e:
             logger.warning("[MEDIUX_NOSET] Check failed: %s", e)
         try:
+            from . import mediux_upgrade
+            if mediux_upgrade.is_on():
+                up = mediux_upgrade.check(full)
+                if up["updated"]:
+                    from .api.notifications import send_mediux_follow_notification
+                    send_mediux_follow_notification(up["updated"], [], up["errors"], full=full)
+        except Exception as e:
+            logger.warning("[MEDIUX_UPGRADE] Check failed: %s", e)
+        try:
             from . import mediux_boxset
             if mediux_boxset.any_followed():
                 mediux_boxset.apply_new(refresh=True)  # sets the creator added, titles added since
@@ -1460,6 +1483,9 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                         # New seasons and episodes get the same fill (or none, with no fill).
                         _remember_fill(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"), name,
                                        pieces, fill_gaps)
+                        from . import mediux_upgrade
+                        mediux_upgrade.mark_picked(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
+                                                   by_hand=False)
                     r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
                              sent=out.get("sent", []), filled=out.get("filled") or [],
                              waiting=out.get("waiting") or [], kept=out.get("kept") or [],

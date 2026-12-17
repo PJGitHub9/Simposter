@@ -243,6 +243,9 @@ export type MediuxSettings = {
   creatorRanking: string[]
   retryUnranked: boolean
   retryUnrankedDays: number
+  // pr-116 edits: followed sets switch to a higher-ranked creator's set.
+  switchToRanked?: boolean
+  switchHandPicked?: boolean
 }
 
 export type FanartSettings = {
@@ -440,7 +443,7 @@ const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
 const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
-const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
+const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
@@ -603,6 +606,8 @@ async function doLoadSettings() {
       creatorRanking: Array.isArray(data.mediux?.creatorRanking) ? data.mediux!.creatorRanking!.map(String) : [],
       retryUnranked: !!data.mediux?.retryUnranked,
       retryUnrankedDays: Number(data.mediux?.retryUnrankedDays ?? 90) || 90,
+      switchToRanked: !!data.mediux?.switchToRanked,
+      switchHandPicked: !!data.mediux?.switchHandPicked,
     }
     imageQuality.value = {
       outputFormat: data.imageQuality?.outputFormat ?? 'jpg',

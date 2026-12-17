@@ -242,10 +242,17 @@ def api_import(req: ImportRequest):
     if not req.tmdb_id:
         raise HTTPException(400, "MediUX sets are found by TMDb id; this title has none")
     choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
-    return mf.import_set(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
-                         req.set_id, req.pieces, req.with_overlays,
-                         **({"wait_missing": True} if req.wait_missing else {}),
-                         **({"overlay_preset": choice} if choice else {}))
+    out = mf.import_set(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
+                        req.set_id, req.pieces, req.with_overlays,
+                        **({"wait_missing": True} if req.wait_missing else {}),
+                        **({"overlay_preset": choice} if choice else {}))
+    if out.get("sent") or out.get("waiting"):
+        # pr-116 edits: a set picked here isn't switched to a better-ranked
+        # creator unless Settings says hand picks may be (mediux_upgrade).
+        from .. import mediux_upgrade
+        mediux_upgrade.mark_picked(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
+                                   by_hand=True)
+    return out
 
 
 class BatchTitle(BaseModel):

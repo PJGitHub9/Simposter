@@ -203,6 +203,9 @@ class MediuxSettings(BaseModel):
     creatorRanking: List[str] = Field(default_factory=list)
     retryUnranked: bool = False
     retryUnrankedDays: int = 90
+    # pr-116 edits (mediux_upgrade): followed sets switch to a higher-ranked creator's set.
+    switchToRanked: bool = False
+    switchHandPicked: bool = False
 
 
 class ImageQualitySettings(BaseModel):

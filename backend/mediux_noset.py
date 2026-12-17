@@ -200,6 +200,8 @@ def look(r: Optional[Dict[str, Any]], rk: Optional[List[str]] = None) -> Dict[st
         if out.get("sent") or out.get("waiting"):
             remove(r["group_id"], mt, r["item_key"])
             res["found"] = True
+            from . import mediux_upgrade
+            mediux_upgrade.mark_picked(r["server_id"], r["library_id"], mt, tmdb_id, r.get("tvdb_id"), by_hand=False)
             from .notify_lines import Line, library_name
             lib = library_name(group_id=r["group_id"], library_id=r["library_id"], server_id=r["server_id"])
             who = mediux_ranking.creator_label(s.get("creator")) or "a creator"

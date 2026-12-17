@@ -215,6 +215,15 @@ const retryUnranked = computed({
   get: () => !!settingsStore.mediux.value.retryUnranked,
   set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, retryUnranked: v } },
 })
+// pr-116 edits: followed sets switch to a higher-ranked creator's set (mediux_upgrade).
+const switchToRanked = computed({
+  get: () => !!settingsStore.mediux.value.switchToRanked,
+  set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchToRanked: v } },
+})
+const switchHandPicked = computed({
+  get: () => !!settingsStore.mediux.value.switchHandPicked,
+  set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchHandPicked: v } },
+})
 const mdxTest = ref<{ ok: boolean; message: string } | null>(null)
 async function testMediux() {
   mdxTesting.value = true
@@ -631,6 +640,20 @@ const timezones = computed(() => {
             Also keep retrying titles that don't have a ranked creator's poster yet, for
             <input v-model.number="retryUnrankedDays" type="number" min="1" max="365" class="mdx-days" :disabled="!retryUnranked" />
             days
+          </label>
+          <label class="mdx-unranked mdx-switch">
+            <input v-model="switchToRanked" type="checkbox" />
+            <span>
+              Switch followed sets to a higher-ranked creator
+              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX first titles already work this way.</span>
+            </span>
+          </label>
+          <label class="mdx-unranked mdx-switch mdx-switch-sub" :class="{ 'mdx-off': !switchToRanked }">
+            <input v-model="switchHandPicked" type="checkbox" :disabled="!switchToRanked" />
+            <span>
+              Sets I imported by hand too
+              <span class="help-text">Off: a set you import in a title's window stays. Simposter knows a set was imported by hand only from this version on.</span>
+            </span>
           </label>
           <div class="input-with-button mdx-check">
             <span class="help-text">Followed sets and MediUX-first titles are checked every night around 4 AM.</span>
@@ -1310,6 +1333,10 @@ button:disabled {
   color: var(--text-primary);
   margin-bottom: 0;
 }
+.mdx-switch { align-items: flex-start; flex-wrap: nowrap; }
+.mdx-switch > span { display: flex; flex-direction: column; gap: 2px; }
+.mdx-switch-sub { margin-left: 24px; }
+.mdx-off { opacity: 0.55; }
 .mdx-days {
   width: 64px;
 }
