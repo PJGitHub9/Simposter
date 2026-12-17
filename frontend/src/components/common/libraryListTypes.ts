@@ -5,4 +5,5 @@ export type Item = {
   year?: number | string
   tmdb_id?: number | null
   tvdb_id?: number | null
+  poster?: string | null
 }

@@ -357,6 +357,10 @@ const sorted = computed(() => {
 
 const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / pageSize.value)))
 
+// The List view gets every filtered title, with a poster thumbnail only where
+// one is already cached (it fetches none itself, so big libraries stay fast).
+const listItems = computed(() => filtered.value.map((s) => ({ ...s, poster: posterCache.value[s.key] ?? s.poster ?? null })))
+
 const paged = computed(() => {
   const start = (page.value - 1) * pageSize.value
   const slice = sorted.value.slice(start, start + pageSize.value)
@@ -682,7 +686,7 @@ onMounted(async () => {
       <LoadingTiles />
     </div>
     <MovieGrid v-else-if="viewMode === 'grid'" heading="TV Shows" :items="paged" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
-    <LibraryList v-else ref="libraryList" :items="filtered" :isTv="true" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
+    <LibraryList v-else ref="libraryList" :items="listItems" :isTv="true" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
     <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
     <div v-if="viewMode === 'grid'" class="toolbar pagination">
       <div class="pager">
