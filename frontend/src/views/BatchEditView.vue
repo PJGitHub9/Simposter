@@ -3,10 +3,11 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useBatchThumbPreview } from '@/composables/useBatchThumbPreview'
-import { compareTitles } from '@/services/sortTitle'
 import { useNotification } from '@/composables/useNotification'
 import { useMovies } from '../composables/useMovies'
 import { useSettingsStore } from '@/stores/settings'
+import { useLibrarySessionCache } from '@/composables/useLibrarySessionCache'
+import { useBatchList, type Template, type Preset, type PosterStatus, type PosterStatusEntry } from '@/composables/useBatchList'
 import MediuxBatchApply from '../components/batch/MediuxBatchApply.vue'
 import BatchRunSummary from '@/components/batch/BatchRunSummary.vue'
 import BatchActionBar from '@/components/batch/BatchActionBar.vue'
@@ -37,27 +38,6 @@ type Movie = {
   poster_mode_reason?: string | null
 }
 
-type Template = {
-  id: string
-  name: string
-}
-
-type Preset = {
-  id: string
-  name: string
-  template_id: string
-}
-
-type PosterStatusEntry = {
-  template_id?: string | null
-  preset_id?: string | null
-  created_at?: string | null
-}
-
-type PosterStatus = {
-  sent: PosterStatusEntry | null
-  saved: PosterStatusEntry | null
-}
 
 const { success, error: showError } = useNotification()
 const { movies: moviesCache, moviesLoaded: moviesLoadedFlag } = useMovies()
@@ -112,46 +92,13 @@ const currentLibrary = computed(() => (route.query.library as string) || '')
 const currentServer = computed(() => (route.query.server as string) || '')
 
 // Label cache (library-specific)
-const getLabelsCacheKey = () => {
-  return `simposter-labels-cache-${currentLibrary.value || 'default'}`
-}
-const labelCache = ref<Record<string, string[]>>({})
+const {
+  cache: labelCache,
+  load: loadLabelCache,
+  save: saveLabelCache,
+} = useLibrarySessionCache<string[]>('simposter-labels-cache', currentLibrary, movies)
 const labelInFlight = new Set<string>()
 const allAvailableLabels = ref<string[]>([]) // All labels available in current library
-
-const loadLabelCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  try {
-    const raw = sessionStorage.getItem(getLabelsCacheKey())
-    if (raw) {
-      const cachedLabels = JSON.parse(raw)
-      // Only load labels for movies that are actually in the current library
-      const currentMovieKeys = new Set(movies.value.map(m => m.key))
-      const filteredLabels: Record<string, string[]> = {}
-      
-      Object.entries(cachedLabels).forEach(([movieKey, labels]) => {
-        if (currentMovieKeys.has(movieKey)) {
-          filteredLabels[movieKey] = labels as string[]
-        }
-      })
-      
-      labelCache.value = filteredLabels
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
-const saveLabelCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  // Only save if we have a valid library ID
-  if (!currentLibrary.value) return
-  try {
-    sessionStorage.setItem(getLabelsCacheKey(), JSON.stringify(labelCache.value))
-  } catch {
-    /* ignore */
-  }
-}
 
 // Reload label cache when library changes
 watch(currentLibrary, async (newLib, oldLib) => {
@@ -278,217 +225,34 @@ const syncLabelsFromSettings = () => {
 const apiBase = getApiBase()
 
 // Poster cache - library-specific
-const getPosterCacheKey = () => {
-  return `simposter-poster-cache-${currentLibrary.value || 'default'}`
-}
-const posterCache = ref<Record<string, string | null>>({})
+const {
+  cache: posterCache,
+  load: loadPosterCache,
+  save: savePosterCache,
+} = useLibrarySessionCache<string | null>('simposter-poster-cache', currentLibrary, movies)
 const posterInFlight = new Set<string>()
 
-const loadPosterCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  try {
-    const raw = sessionStorage.getItem(getPosterCacheKey())
-    if (raw) {
-      const cachedPosters = JSON.parse(raw)
-      // Only load posters for movies that are actually in the current library
-      const currentMovieKeys = new Set(movies.value.map(m => m.key))
-      const filteredPosters: Record<string, string | null> = {}
-      
-      Object.entries(cachedPosters).forEach(([movieKey, posterUrl]) => {
-        if (currentMovieKeys.has(movieKey)) {
-          filteredPosters[movieKey] = posterUrl as string | null
-        }
-      })
-      
-      posterCache.value = filteredPosters
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
-const savePosterCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  // Only save if we have a valid library ID
-  if (!currentLibrary.value) return
-  try {
-    sessionStorage.setItem(getPosterCacheKey(), JSON.stringify(posterCache.value))
-  } catch {
-    /* ignore */
-  }
-}
-
-// Get all unique labels from cache
-const allLabels = computed(() => {
-  // Prefer all available labels from library if we have them
-  if (allAvailableLabels.value.length > 0) {
-    return allAvailableLabels.value
-  }
-  // Fallback to labels from loaded movies
-  const labels = new Set<string>()
-  Object.values(labelCache.value).forEach(movieLabels => {
-    movieLabels.forEach(label => labels.add(label))
-  })
-  return Array.from(labels).sort()
+// Filtering, sorting, paging and the status column text: composables/useBatchList.ts
+const {
+  allLabels,
+  filteredMovies,
+  totalPages,
+  limitedMovies,
+  nextPage,
+  prevPage,
+  progressPercent,
+  moviesWithPosters,
+  filteredPresets,
+  getTemplatePresetText,
+  getSentText,
+  getSavedText,
+  getSentTooltip,
+  getSavedTooltip,
+} = useBatchList({
+  items: movies, selected: selectedMovies, currentIndex, searchQuery, filterMode, filterLabel, sentFilter, savedFilter,
+  sortBy, sortOrder, posterLimit, currentPage, labelCache, allAvailableLabels, posterCache, posterStatus,
+  presets, selectedTemplate,
 })
-
-const filteredMovies = computed(() => {
-  const query = searchQuery.value.toLowerCase().trim()
-  let result = movies.value
-
-  // Filter by search term
-  if (query) {
-    result = result.filter(
-      m => m.title.toLowerCase().includes(query) || (m.year && m.year.toString().includes(query))
-    )
-  }
-
-  // Filter by poster mode
-  if (filterMode.value) {
-    result = result.filter(m => (m.poster_mode || 'full') === filterMode.value)
-  }
-
-  // Filter by label
-  if (filterLabel.value) {
-    result = result.filter(m => {
-      const labels = labelCache.value[m.key] || []
-      return labels.includes(filterLabel.value)
-    })
-  }
-
-  // Filter by sent status
-  if (sentFilter.value !== 'all') {
-    result = result.filter(m => {
-      const hasSent = !!posterStatus.value[m.key]?.sent
-      return sentFilter.value === 'sent' ? hasSent : !hasSent
-    })
-  }
-
-  // Filter by saved status
-  if (savedFilter.value !== 'all') {
-    result = result.filter(m => {
-      const hasSaved = !!posterStatus.value[m.key]?.saved
-      return savedFilter.value === 'saved' ? hasSaved : !hasSaved
-    })
-  }
-
-  return result
-})
-
-const sortedMovies = computed(() => {
-  const list = [...filteredMovies.value]
-  const multiplier = sortOrder.value === 'asc' ? 1 : -1
-
-  if (sortBy.value === 'title') {
-    list.sort((a, b) => multiplier * compareTitles(a.title, b.title))
-  } else if (sortBy.value === 'year') {
-    list.sort((a, b) => multiplier * ((Number(a.year) || 0) - (Number(b.year) || 0)))
-  } else if (sortBy.value === 'addedAt') {
-    list.sort((a, b) => multiplier * ((a.addedAt || 0) - (b.addedAt || 0)))
-  }
-
-  return list
-})
-
-const totalPages = computed(() => {
-  return Math.ceil(sortedMovies.value.length / posterLimit.value)
-})
-
-const limitedMovies = computed(() => {
-  const start = (currentPage.value - 1) * posterLimit.value
-  const end = start + posterLimit.value
-  return sortedMovies.value.slice(start, end)
-})
-
-const nextPage = () => {
-  if (currentPage.value < totalPages.value) {
-    currentPage.value++
-  }
-}
-
-const prevPage = () => {
-  if (currentPage.value > 1) {
-    currentPage.value--
-  }
-}
-
-const progressPercent = computed(() => {
-  if (selectedMovies.value.size === 0) return 0
-  return (currentIndex.value / selectedMovies.value.size) * 100
-})
-
-// Computed property to merge cached posters with movie data
-const moviesWithPosters = computed(() => {
-  return limitedMovies.value.map(m => ({
-    ...m,
-    poster: posterCache.value[m.key] ?? m.poster ?? null
-  }))
-})
-
-// Filter presets by selected template
-const filteredPresets = computed(() => {
-  if (!selectedTemplate.value) return presets.value
-  return presets.value.filter(p => p.template_id === selectedTemplate.value)
-})
-
-const presetNameMap = computed(() => {
-  const map: Record<string, string> = {}
-  presets.value.forEach(p => {
-    map[p.id] = p.name || p.id
-  })
-  return map
-})
-
-const getPresetName = (id?: string | null) => {
-  if (!id) return '—'
-  return presetNameMap.value[id] || id
-}
-
-const formatDate = (value?: string | null) => {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-const getTemplatePresetText = (movieKey: string) => {
-  const status = posterStatus.value[movieKey]
-  const source = status?.sent || status?.saved
-  return getPresetName(source?.preset_id)
-}
-
-const getSentText = (movieKey: string) => {
-  const sent = posterStatus.value[movieKey]?.sent
-  return formatDate(sent?.created_at)
-}
-
-const getSavedText = (movieKey: string) => {
-  const saved = posterStatus.value[movieKey]?.saved
-  return formatDate(saved?.created_at)
-}
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit'
-  })
-}
-
-const getSentTooltip = (movieKey: string) => {
-  const sent = posterStatus.value[movieKey]?.sent
-  return sent?.created_at ? `Sent on ${formatDateTime(sent.created_at)}` : 'Not sent'
-}
-
-const getSavedTooltip = (movieKey: string) => {
-  const saved = posterStatus.value[movieKey]?.saved
-  return saved?.created_at ? `Saved on ${formatDateTime(saved.created_at)}` : 'Not saved'
-}
 
 const fetchMovies = async (forceRefresh = false) => {
   loading.value = true
