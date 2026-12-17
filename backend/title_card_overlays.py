@@ -2,9 +2,12 @@
 
 A TV library's artwork plan can keep the episodes' own images (the title cards
 the media server has) and draw overlays on them: Title cards, From "Keep the
-server's", Overlays: the overlays picked there (LibraryGroup field
-titleCardOverlayIds, in drawing order: the last is drawn on top). They are
-drawn on a 16:9 canvas.
+server's", Overlays from: a title card preset, whose overlay list (title card
+overlays, in drawing order) is drawn (LibraryGroup field
+titleCardOverlayPresetId). A rule can do the same for its shows (its Title
+cards piece {send: false, overlayPresetId}), or turn them off ({send: false}
+with no preset). They are drawn on a 16:9 canvas. Since the pr-116 edits the
+overlays come from a preset, like posters, instead of a list on the library.
 
 It works like Overlay only posters (overlay_only.py): the server's image is
 kept as a clean copy in config/cache/title_card_base/, and the overlays are
@@ -21,8 +24,10 @@ poster_level "episode" and {episode_code} (S01E05), {episode_title} and
 {episode} for text layers. A card with no overlay that applies is left as the
 server has it.
 
-Shows that are Leave alone or MediUX (their poster plan), or whose rule turns
-title cards off, are skipped.
+Shows that are Leave alone are skipped. A show whose plan draws no overlays any
+more (MediUX, a rule that turns them off or sends Simposter's own cards) gets
+the server's own images back. A show whose plan can't be read is left as it is
+and the run says so (it never draws overlays it isn't sure about).
 
 When: every Overlay Refresh run of the library group (overlay_refresh.run_group
 calls run_for_group; one episode listing per show and server), and a couple of
@@ -49,7 +54,8 @@ from .config import logger
 CANVAS = (2000, 1125)  # templates/canvas.py CANVAS_SIZES["thumb"]
 KEY_PREFIX = "card:"
 POSTER_LEVEL = "episode"
-TEMPLATE = "uniformlogo"  # the overlay engine's template; a card has no preset
+TEMPLATE = "uniformlogo"  # the overlay engine's template when drawing
+CARD_TEMPLATE = "titlecard"  # title_cards.TITLECARD_TEMPLATE: where the presets live
 LOG = "[TITLE_CARD_OVERLAYS]"
 _FORMAT_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 _RETRY_SECONDS = 15 * 60
@@ -73,17 +79,62 @@ _lock = threading.RLock()
 # Settings
 # --------------------------------------------------------------------------
 
+def library_preset(group: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The title card preset whose overlays the Library default draws on the
+    server's own title cards, or None."""
+    g = group or {}
+    if g.get("mediaType") == "movie":
+        return None
+    pid = g.get("titleCardOverlayPresetId")
+    return str(pid) if pid else None
+
+
+def _rule_presets(group: Dict[str, Any]) -> List[str]:
+    out: List[str] = []
+    for r in group.get("posterModeRules") or []:
+        c = ((r or {}).get("pieces") or {}).get("titlecard") if isinstance(r, dict) else None
+        if isinstance(c, dict) and c.get("send") is False and c.get("overlayPresetId"):
+            out.append(str(c["overlayPresetId"]))
+    return out
+
+
 def group_setting(group: Optional[Dict[str, Any]]) -> Optional[List[str]]:
-    """The overlay ids drawn on this TV group's title cards, in drawing
-    order, or None."""
+    """The title card presets whose overlays this TV group draws on the
+    server's own title cards (the Library default's and its rules'), or None."""
     g = group or {}
     if g.get("mediaType") == "movie":
         return None
     ids: List[str] = []
-    for cid in g.get("titleCardOverlayIds") or []:
-        if cid and str(cid) not in ids:
-            ids.append(str(cid))
+    for pid in [library_preset(g)] + _rule_presets(g):
+        if pid and pid not in ids:
+            ids.append(pid)
     return ids or None
+
+
+def preset_lists(preset_id: Optional[str]) -> Tuple[List[str], List[str]]:
+    """(ids, below) of a title card preset's overlay list; ([], []) for None
+    or a preset that's gone."""
+    if not preset_id:
+        return [], []
+    from .overlay_only import _overlay_lists
+    try:
+        return _overlay_lists(CARD_TEMPLATE, preset_id, None, None)
+    except Exception as e:
+        logger.debug("%s Overlays of title card preset %s: %s", LOG, preset_id, e)
+        return [], []
+
+
+def presets_using(config_id: str) -> List[str]:
+    """Title card presets whose overlay list has this overlay."""
+    out = []
+    try:
+        block = (db.get_all_presets() or {}).get(CARD_TEMPLATE) or {}
+    except Exception:
+        return out
+    for p in block.get("presets") or []:
+        if p.get("id") and config_id in preset_lists(str(p["id"]))[0]:
+            out.append(str(p["id"]))
+    return out
 
 
 def _groups() -> List[Dict[str, Any]]:
@@ -100,11 +151,30 @@ def any_configured() -> bool:
 def prepare_states(group: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Stand-ins for overlay_refresh.prepare_data(), so a run fetches the
     Maintainerr/Seerr data and lists the title card overlays use."""
-    ids = group_setting(group)
-    if not ids:
-        return []
-    return [{"template_id": TEMPLATE, "preset_id": None, "media_type": "tv",
-             "options": {"overlay_config_ids": ids, "overlay_config_ids_below": []}}]
+    out = []
+    for pid in group_setting(group) or []:
+        ids, below = preset_lists(pid)
+        if ids:
+            out.append({"template_id": TEMPLATE, "preset_id": None, "media_type": "tv",
+                        "options": {"overlay_config_ids": ids, "overlay_config_ids_below": below}})
+    return out
+
+
+# Keys of a run's result items: "card:{server}:{show}:{episode}".
+def item_key(server_id: str, show_key: str, item_id: str) -> str:
+    return f"{KEY_PREFIX}{server_id}:{show_key}:{item_id}"
+
+
+def parse_keys(keys: List[str]) -> Dict[Tuple[str, str], Set[str]]:
+    """{(server, show): {episode keys}} from result item keys (others ignored)."""
+    out: Dict[Tuple[str, str], Set[str]] = {}
+    for k in keys or []:
+        if not isinstance(k, str) or not k.startswith(KEY_PREFIX):
+            continue
+        parts = k[len(KEY_PREFIX):].split(":", 2)
+        if len(parts) == 3 and all(parts):
+            out.setdefault((parts[0], parts[1]), set()).add(parts[2])
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -140,7 +210,8 @@ def group_rows(group_id: str) -> List[Dict[str, Any]]:
     with db.get_db() as conn:
         _ensure(conn)
         rows = [dict(r) for r in conn.execute(
-            "SELECT server_id, item_id, show_key, label, fingerprint FROM title_card_overlays WHERE group_id = ?",
+            "SELECT server_id, item_id, show_key, label, fingerprint, preset_id FROM title_card_overlays "
+            "WHERE group_id = ?",
             (group_id,)).fetchall()]
     return rows
 
@@ -351,19 +422,30 @@ def group_shows(group: Dict[str, Any], tmdb_ids: Optional[Set[int]] = None) -> L
     return out
 
 
-def _show_wants_overlays(show: Dict[str, Any]) -> bool:
-    """Not for a show that is Leave alone or gets its title cards from MediUX
-    (its poster plan), or whose rule turns title cards off."""
+SKIP = "skip"
+
+
+def show_preset(show: Dict[str, Any], group: Dict[str, Any]) -> Optional[str]:
+    """The title card preset whose overlays go on this show's own title cards;
+    None when its plan draws none (MediUX, a rule that sends Simposter's own
+    cards or turns them off); SKIP for a Leave alone show (never touched).
+    Raises when the plan can't be read: the caller leaves the show alone."""
     from . import piece_plan, poster_mode
-    try:
-        mode, _reason = poster_mode.effective_for_item(show["server_id"], show["rating_key"], show["library_id"], True)
-        if mode in ("leave_alone", "mediux", "mediux_overlay"):
-            return False
-        if piece_plan.extras(show["server_id"], show["rating_key"], show["library_id"], True)["cards"] is False:
-            return False
-    except Exception as e:
-        logger.debug("%s Poster plan of %s: %s", LOG, show.get("title"), e)
-    return True
+    mode, _reason = poster_mode.effective_for_item(show["server_id"], show["rating_key"], show["library_id"], True)
+    if mode == "leave_alone":
+        return SKIP
+    if mode in ("mediux", "mediux_overlay"):
+        return None
+    ex = piece_plan.extras(show["server_id"], show["rating_key"], show["library_id"], True, strict=True)
+    if ex["cards"] is True:
+        return None
+    if ex["cards"] is False:
+        return ex.get("card_overlay_preset_id") or None
+    return library_preset(group)
+
+
+def _has_overlaid(show: Dict[str, Any]) -> bool:
+    return any(r.get("fingerprint") for r in _rows(show["server_id"], str(show["rating_key"])).values())
 
 
 def _label(show: Dict[str, Any], ep: Dict[str, Any]) -> str:
@@ -372,7 +454,8 @@ def _label(show: Dict[str, Any], ep: Dict[str, Any]) -> str:
 
 def _entry(show: Dict[str, Any], key: str, label: str, status: str, reason: str,
            summary: Optional[List[dict]] = None) -> Dict[str, Any]:
-    return {"key": f"{KEY_PREFIX}{show['server_id']}:{key}", "server_id": show["server_id"], "rating_key": key,
+    return {"key": item_key(show["server_id"], str(show.get("rating_key") or ""), key),
+            "server_id": show["server_id"], "rating_key": key,
             "season_index": None, "title": label, "status": status, "reason": reason,
             "overlay": [e.get("label") + (f" = {e['value']}" if e.get("value") else "") for e in (summary or [])]}
 
@@ -389,11 +472,14 @@ def _drifted(old_fp: Optional[str], data: bytes) -> bool:
         return True
 
 
-def process_show(show: Dict[str, Any], group_id: str, setting: List[str], mode: str = "apply",
-                 force: bool = False, report: Optional[Callable[[Dict[str, Any]], None]] = None) -> Dict[str, int]:
+def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], mode: str = "apply",
+                 force: bool = False, report: Optional[Callable[[Dict[str, Any]], None]] = None,
+                 only: Optional[Set[str]] = None) -> Dict[str, int]:
     """Check (mode "check"), update ("apply") or take the overlays off
-    ("remove") every episode card of one show copy. Raises when the server
-    can't list the episodes. Returns counts."""
+    ("remove") every episode card of one show copy (or the episodes in
+    `only`), with the overlays of title card preset `preset_id` (None: none,
+    so cards with Simposter's overlays get the server's image back). Raises
+    when the server can't list the episodes. Returns counts."""
     from . import poster_drift, title_cards as tc
     from .overlay_refresh import _describe_change
     counts = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
@@ -401,8 +487,8 @@ def process_show(show: Dict[str, Any], group_id: str, setting: List[str], mode: 
     typ = _card_type(server_id)
     if typ is None:
         return counts
-    template_id, preset_id = TEMPLATE, None
-    ids, below = list(setting), []
+    template_id = TEMPLATE
+    ids, below = preset_lists(preset_id)
 
     def emit(entry: Dict[str, Any]) -> None:
         if report:
@@ -417,6 +503,8 @@ def process_show(show: Dict[str, Any], group_id: str, setting: List[str], mode: 
     for ep in sorted(eps, key=lambda e: (int(e["season"]), int(e["episode"]))):
         key = str(ep["key"])
         seen.add(key)
+        if only is not None and key not in only:
+            continue
         row = rows.get(key)
         if key in own:
             continue  # Simposter's own card (MediUX set or a title card preset)
@@ -441,7 +529,7 @@ def process_show(show: Dict[str, Any], group_id: str, setting: List[str], mode: 
             season_key = ep.get("season_key") or None
             if season_key not in seasons:
                 seasons[season_key] = season_metadata(show, season_key)
-            opts = episode_options(show, ep, template_id, preset_id, ids, below, seasons[season_key])
+            opts = episode_options(show, ep, template_id, None, ids, below, seasons[season_key])
             summary, sig = summarize(opts, template_id)
             want = bool(summary)
             ours = bool(row and row.get("fingerprint"))
@@ -487,7 +575,7 @@ def process_show(show: Dict[str, Any], group_id: str, setting: List[str], mode: 
                 continue
             record = {"server_id": server_id, "item_id": key, "group_id": group_id, "show_key": show_key,
                       "tmdb_id": show.get("tmdb_id"), "season": int(ep["season"]), "episode": int(ep["episode"]),
-                      "label": label, "template_id": template_id, "preset_id": preset_id,
+                      "label": label, "template_id": CARD_TEMPLATE, "preset_id": preset_id,
                       "summary": summary, "signature": sig, "fingerprint": row.get("fingerprint") if ours else None,
                       "stamp": stamp}
             if not want:
@@ -528,7 +616,7 @@ def process_show(show: Dict[str, Any], group_id: str, setting: List[str], mode: 
             logger.warning("%s %s on %s failed: %s", LOG, label, server_id, e)
             emit(_entry(show, key, label, "failed", str(getattr(e, "detail", None) or e)))
 
-    if mode != "check":
+    if mode != "check" and only is None:
         for key in set(rows) - seen:
             _delete(server_id, key)  # the episode left the server
     if uploaded:
@@ -549,7 +637,7 @@ def _restore_group(group_id: str, mode: str, report: Optional[Callable[[Dict[str
     counts = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
     for row in group_rows(group_id):
         server_id, key = row["server_id"], str(row["item_id"])
-        show = {"server_id": server_id}
+        show = {"server_id": server_id, "rating_key": str(row.get("show_key") or "")}
         label = row.get("label") or key
         if not row.get("fingerprint"):
             if mode != "check":
@@ -582,20 +670,26 @@ def _restore_group(group_id: str, mode: str, report: Optional[Callable[[Dict[str
 def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = False,
                   progress: Optional[Callable[[str], None]] = None,
                   report: Optional[Callable[[Dict[str, Any]], None]] = None,
-                  tmdb_ids: Optional[Set[int]] = None) -> Dict[str, int]:
-    """Every title card of the group (or of the shows in `tmdb_ids`). mode:
-    "check", "apply" or "remove". Never raises. Returns counts."""
+                  tmdb_ids: Optional[Set[int]] = None,
+                  only: Optional[Dict[Tuple[str, str], Set[str]]] = None) -> Dict[str, int]:
+    """Every title card of the group (or of the shows in `tmdb_ids`, or only
+    the episodes in `only`, {(server, show): {episode keys}}). mode: "check",
+    "apply" or "remove". Never raises. Returns counts."""
     total = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
     group_id = str(group.get("id") or "")
     setting = group_setting(group)
+    whole = tmdb_ids is None and only is None
     with _lock:
         try:
             if not setting:
-                if tmdb_ids is None and group_rows(group_id):
+                if whole and group_rows(group_id):
                     return _restore_group(group_id, mode, report)
-                return total
+                if only is None:
+                    return total
             shows = group_shows(group, tmdb_ids)
-            if tmdb_ids is None and mode != "check":
+            if only is not None:
+                shows = [sh for sh in shows if (sh["server_id"], sh["rating_key"]) in only]
+            if whole and mode != "check":
                 # Shows that left the library: forget their cards.
                 listed = {(sh["server_id"], sh["rating_key"]) for sh in shows}
                 for row in group_rows(group_id):
@@ -604,10 +698,24 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
             for show in shows:
                 if progress:
                     progress(f"Title cards: {show.get('title') or show['rating_key']}")
-                if not _show_wants_overlays(show):
-                    continue
                 try:
-                    counts = process_show(show, group_id, setting, mode=mode, force=force, report=report)
+                    preset_id = show_preset(show, group)
+                except Exception as e:
+                    # Never draw overlays a show's plan may not want.
+                    total["failed"] += 1
+                    logger.warning("%s %s on %s: couldn't read its artwork plan, left as it is: %s", LOG,
+                                   show.get("title"), show["server_id"], e)
+                    if report:
+                        report(_entry(show, show["rating_key"], show.get("title") or show["rating_key"], "failed",
+                                      "couldn't read this show's artwork plan, so its title cards were left as they are"))
+                    continue
+                if preset_id == SKIP or (preset_id is None and not _has_overlaid(show)):
+                    continue
+                if mode == "remove":
+                    preset_id = None
+                try:
+                    counts = process_show(show, group_id, preset_id, mode=mode, force=force, report=report,
+                                          only=(only or {}).get((show["server_id"], show["rating_key"])))
                 except Exception as e:
                     total["failed"] += 1
                     logger.warning("%s %s on %s: couldn't list the episodes: %s", LOG, show.get("title"),
@@ -624,6 +732,50 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
     if total["updated"] or total["removed"] or total["failed"]:
         logger.info("%s %s (%s): %s", LOG, group.get("name") or group_id, mode, total)
     return total
+
+
+def by_overlay(config_id: str) -> List[Dict[str, Any]]:
+    """Title cards drawn with a preset that has this overlay, per library
+    group: [{group_id, keys, items: [{title, server_id}]}] (one item per show
+    copy). Used to offer a refresh after the overlay is saved."""
+    presets = set(presets_using(config_id))
+    if not presets:
+        return []
+    out: Dict[str, Dict[str, Any]] = {}
+    with db.get_db() as conn:
+        _ensure(conn)
+        rows = [dict(r) for r in conn.execute(
+            "SELECT server_id, item_id, group_id, show_key, label, preset_id FROM title_card_overlays "
+            "WHERE fingerprint IS NOT NULL").fetchall()]
+    for r in rows:
+        if str(r.get("preset_id") or "") not in presets or not r.get("group_id"):
+            continue
+        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}})
+        g["keys"].append(item_key(r["server_id"], str(r.get("show_key") or ""), str(r["item_id"])))
+        label = str(r.get("label") or "")
+        title = label.rsplit(" S", 1)[0] if " S" in label else label
+        g["shows"].setdefault((r["server_id"], str(r.get("show_key") or "")), title)
+    return [{"group_id": g["group_id"], "keys": g["keys"],
+             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
+
+
+def by_preset(preset_id: str) -> List[Dict[str, Any]]:
+    """The same as by_overlay, for the title cards drawn with one preset."""
+    out: Dict[str, Dict[str, Any]] = {}
+    with db.get_db() as conn:
+        _ensure(conn)
+        rows = [dict(r) for r in conn.execute(
+            "SELECT server_id, item_id, group_id, show_key, label FROM title_card_overlays "
+            "WHERE fingerprint IS NOT NULL AND preset_id = ?", (str(preset_id),)).fetchall()]
+    for r in rows:
+        if not r.get("group_id"):
+            continue
+        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}})
+        g["keys"].append(item_key(r["server_id"], str(r.get("show_key") or ""), str(r["item_id"])))
+        label = str(r.get("label") or "")
+        g["shows"].setdefault((r["server_id"], str(r.get("show_key") or "")), label.rsplit(" S", 1)[0])
+    return [{"group_id": g["group_id"], "keys": g["keys"],
+             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
 
 
 # --------------------------------------------------------------------------

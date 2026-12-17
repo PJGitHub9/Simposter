@@ -399,7 +399,8 @@ class PosterModeRule(BaseModel):
     # v1.9.104: the rule's other pieces (backend/piece_plan.py). A piece left
     # out is the same as the library. season: {source: series|design|server,
     # templateId, presetId}; backdrop: {send: bool}; thumb / titlecard:
-    # {send: bool, presetId}.
+    # {send: bool, presetId}; titlecard also overlayPresetId (v1.9.125: with
+    # send false, the server's own title cards get that preset's overlays).
     pieces: Optional[Dict[str, Any]] = None
 
 
@@ -497,9 +498,9 @@ class LibraryGroup(BaseModel):
     # backdrop / thumb art for MediUX titles (MediUX first sends neither).
     autoSendTitleCards: bool = False
     # v1.9.125: keep the episodes' own images (the server's title cards) and
-    # draw these overlays on them, in this order (the last on top)
+    # draw the overlays of this title card preset on them
     # (backend/title_card_overlays.py; Overlay Refresh keeps them up to date).
-    titleCardOverlayIds: Optional[List[str]] = None
+    titleCardOverlayPresetId: Optional[str] = None
     # v1.9.93: the artwork plan (backend/art_plan.py), a view of the fields
     # above: filled in when settings are read, written back into them when a
     # changed plan is saved. Never stored itself.

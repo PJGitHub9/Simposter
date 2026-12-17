@@ -1200,9 +1200,11 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                     overlay_only_keys.add(state_key(st))
         states = kept_states
         # v1.9.125: the group's title cards (title_card_overlays.py) are done
-        # after the posters, on a whole-group run only.
+        # after the posters: all of them on a whole-group run, else only the
+        # episodes whose "card:" keys were picked.
         from . import title_card_overlays
-        do_cards = only_keys is None
+        card_only = title_card_overlays.parse_keys(only_keys) if only_keys is not None else None
+        do_cards = only_keys is None or bool(card_only)
         if not remove:
             _update_status(group_id, {"current": "Updating lists and ratings"})
             prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else []))
@@ -1321,7 +1323,7 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                 _update_status(group_id, {"items": items[-500:]})
 
             cards = title_card_overlays.run_for_group(
-                group, mode, force=force, report=card_item,
+                group, mode, force=force, report=card_item, only=card_only,
                 progress=lambda text: _update_status(group_id, {"current": text}))
             if not cards.get("checked"):
                 cards = {}

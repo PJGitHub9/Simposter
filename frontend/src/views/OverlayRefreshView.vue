@@ -149,8 +149,8 @@ const resultRows = computed(() => {
   }
   return [...rows.values()]
 })
-// Title cards (keys "card:...") are only done by a run over the whole group.
-const pendingKeys = computed(() => resultItems.value.filter(i => i.status === 'changed' && !i.key.startsWith('card:')).map(i => i.key))
+// Title cards (keys "card:...") are refreshed by key too (pr-116 edits).
+const pendingKeys = computed(() => resultItems.value.filter(i => i.status === 'changed').map(i => i.key))
 
 // The same title is tracked once per server (Plex and Jellyfin each get their
 // own copy). Show one row per title with every server listed; actions on the

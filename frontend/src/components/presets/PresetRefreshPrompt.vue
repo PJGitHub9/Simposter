@@ -12,6 +12,8 @@ const emit = defineEmits<{ close: [] }>()
 
 const selected = ref<Set<string>>(new Set(props.state.groups.filter(g => !g.running).map(g => g.group_id)))
 const includeDifferent = ref(false)
+// v1.9.125: a title card preset's overlays go on shows' title cards.
+const isCard = computed(() => props.state.templateId === 'titlecard')
 const busy = ref(false)
 const result = ref<{ started: string[]; busy: string[] } | null>(null)
 const error = ref('')
@@ -60,7 +62,8 @@ async function refreshNow() {
     <div class="prp-backdrop" @click.self="emit('close')">
       <div class="prp-modal">
         <div class="prp-head">
-          <h3>Refresh posters made with "{{ state.presetName }}"?</h3>
+          <h3 v-if="isCard">Refresh title cards with "{{ state.presetName }}" overlays?</h3>
+          <h3 v-else>Refresh posters made with "{{ state.presetName }}"?</h3>
           <button class="prp-x" title="Close" @click="emit('close')">✕</button>
         </div>
 
@@ -75,7 +78,11 @@ async function refreshNow() {
         </div>
 
         <div v-else class="prp-body">
-          <p class="hint">
+          <p v-if="isCard" class="hint">
+            This preset's overlays changed. {{ state.total_matching }} show(s) have title cards with its overlays.
+            Refreshing redraws only the title cards that end up looking different.
+          </p>
+          <p v-else class="hint">
             This preset's overlays changed. {{ state.total_matching }} poster(s) sent with it still have its old
             overlays. Refreshing gives them the new ones and only re-sends the posters that end up looking different.
           </p>
@@ -100,7 +107,7 @@ async function refreshNow() {
           <div class="prp-foot">
             <button class="btn" @click="emit('close')">Not now</button>
             <button class="btn primary" :disabled="busy || !canRun" @click="refreshNow">
-              {{ busy ? 'Starting...' : 'Refresh posters' }}
+              {{ busy ? 'Starting...' : isCard ? 'Refresh title cards' : 'Refresh posters' }}
             </button>
           </div>
         </div>

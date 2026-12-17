@@ -1,5 +1,5 @@
-"""v1.9.125: a TV library can keep the server's own title cards and draw
-overlays picked for them on them (backend/title_card_overlays.py). Overlay
+"""v1.9.125: a TV library (or a rule) can keep the server's own title cards
+and draw a title card preset's overlays on them (backend/title_card_overlays.py). Overlay
 Refresh keeps them up to date: drawn on the kept clean copy (never on a card
 that already has them), the server's image only downloaded when its stamp
 moved, a new image on the server becomes the new clean copy, and turning the
@@ -13,7 +13,7 @@ from backend import title_card_overlays as tco, title_cards as tc
 from backend.media_server import registry
 
 GROUP = {"id": "g-tv", "name": "TV", "mediaType": "tv", "members": [{"serverId": "jellyfin-1", "libraryId": "5"}],
-         "titleCardOverlayIds": ["ov1"]}
+         "titleCardOverlayPresetId": "cardp"}
 EPS = {}          # server -> [episode]
 ON_SERVER = {}    # episode key -> image bytes on the server
 UPLOADS = []      # (key, bytes)
@@ -56,6 +56,7 @@ def setup(group=None, eps=None):
                   "VALUES ('show-1', 'jellyfin-1', '5', 'The Blacklist', 2013, 46952, 266189)")
         c.commit()
     save_overlay([BADGE])
+    db.save_preset("titlecard", "cardp", "Card overlays", {"overlay_config_ids": ["ov1"], "overlay_config_ids_below": []})
     mf._server_type = lambda sid: "jellyfin"
     registry.get_server_label = lambda sid: "Jellyfin"
     poster_mode.effective_for_item = lambda *a, **k: ("full", "")
@@ -193,7 +194,7 @@ def test_turning_it_off_puts_the_server_image_back_on_the_next_run():
     run()
     UPLOADS.clear()
     ui = db.get_ui_settings()
-    ui["libraryGroups"][0]["titleCardOverlayIds"] = []
+    ui["libraryGroups"][0]["titleCardOverlayPresetId"] = None
     db.save_ui_settings(ui)
     counts, _ = run()
     assert counts["removed"] == 2 and dict(UPLOADS) == {"e11": original["e11"], "e12": original["e12"]}, counts
@@ -277,6 +278,9 @@ def test_overlay_refresh_run_does_the_title_cards():
     UPLOADS.clear()
     stats = overlay_refresh.run_group("g-tv", apply=True, only_keys=["x"], force=True)
     assert "cards" not in stats and not UPLOADS
+    # Picked title cards are done on their own (the others aren't touched)
+    stats = overlay_refresh.run_group("g-tv", apply=True, only_keys=["card:jellyfin-1:show-1:e12"], force=True)
+    assert stats["cards"]["updated"] == 1 and [k for k, _ in UPLOADS] == ["e12"], (stats, UPLOADS)
 
 
 def test_new_episode_webhook_draws_on_its_card():
@@ -298,24 +302,101 @@ def test_artwork_plan_round_trip():
     g = dict(GROUP)
     plan = art_plan.from_legacy(g, {})
     tcard = plan["titlecard"]
-    assert tcard["source"] == "server" and tcard["overlays"] and tcard["overlayIds"] == ["ov1"]
+    assert tcard["source"] == "server" and tcard["overlays"] and tcard["overlayPresetId"] == "cardp"
     after = {"id": "g-tv", "mediaType": "tv", "members": []}
     art_plan.apply(after, {}, plan)
-    assert after["titleCardOverlayIds"] == ["ov1"]
-    assert tco.group_setting(after) == ["ov1"]
+    assert after["titleCardOverlayPresetId"] == "cardp"
+    assert tco.group_setting(after) == ["cardp"]
     plan["titlecard"]["overlays"] = False
     art_plan.apply(after, {}, plan)
-    assert after["titleCardOverlayIds"] is None and tco.group_setting(after) is None
-    # An empty list is off too
-    plan["titlecard"].update(overlays=True, overlayIds=[])
+    assert after["titleCardOverlayPresetId"] is None and tco.group_setting(after) is None
+    # No preset picked is off too
+    plan["titlecard"].update(overlays=True, overlayPresetId=None)
     art_plan.apply(after, {}, plan)
-    assert after["titleCardOverlayIds"] is None
+    assert after["titleCardOverlayPresetId"] is None
     # With MediUX posters, title cards come from MediUX: no overlays on them
     plan = art_plan.from_legacy(dict(GROUP, posterModeDefault="mediux"), {})
     after = {"id": "g-tv", "mediaType": "tv", "members": []}
     art_plan.apply(after, {}, plan)
-    assert after["titleCardOverlayIds"] is None
+    assert after["titleCardOverlayPresetId"] is None
 
+
+def test_preset_overlays_change_the_cards():
+    setup()
+    run()
+    UPLOADS.clear()
+    db.save_overlay_config("ov2", "Second", [dict(BADGE, position_x=0.6, position_y=0.6)])
+    db.save_preset("titlecard", "cardp", "Card overlays", {"overlay_config_ids": ["ov1", "ov2"], "overlay_config_ids_below": []})
+    counts, _ = run()
+    assert counts["updated"] == 2, counts
+    assert tco._rows("jellyfin-1")["e11"]["preset_id"] == "cardp"
+    # The preset's overlays taken off: the server's own images go back
+    original = {k: tco._read_clean("jellyfin-1", k) for k in ("e11", "e12")}
+    UPLOADS.clear()
+    db.save_preset("titlecard", "cardp", "Card overlays", {"overlay_config_ids": [], "overlay_config_ids_below": []})
+    counts, _ = run()
+    assert dict(UPLOADS) == original, counts
+
+
+def test_a_rule_picks_its_own_title_card_preset():
+    setup(group=dict(GROUP, titleCardOverlayPresetId=None,
+                     posterModeRules=[{"source": "plex_label", "value": "cards", "mode": "library",
+                                       "pieces": {"titlecard": {"send": False, "overlayPresetId": "rulep"}}}]))
+    db.save_overlay_config("ov2", "Rule badge", [dict(BADGE, text="Rule {episode_code}")])
+    db.save_preset("titlecard", "rulep", "Rule overlays", {"overlay_config_ids": ["ov2"], "overlay_config_ids_below": []})
+    assert tco.group_setting(db.get_ui_settings()["libraryGroups"][0]) == ["rulep"]
+    piece_plan.extras = lambda *a, **k: {"backdrop": None, "thumb": None, "thumb_preset_id": None,
+                                         "cards": False, "card_preset_id": None, "card_overlay_preset_id": "rulep"}
+    counts, items = run()
+    assert counts["updated"] == 2 and tco._rows("jellyfin-1")["e11"]["preset_id"] == "rulep", counts
+    assert "Rule S01E01" in " ".join(items[0]["overlay"]), items[0]   # the rule preset's overlay
+    # A rule that turns title cards off (no overlay preset): the overlays come off
+    piece_plan.extras = lambda *a, **k: {"backdrop": None, "thumb": None, "thumb_preset_id": None,
+                                         "cards": False, "card_preset_id": None, "card_overlay_preset_id": None}
+    UPLOADS.clear()
+    counts, _ = run()
+    assert len(UPLOADS) == 2 and not tco._rows("jellyfin-1")["e11"]["fingerprint"], counts
+    # A rule that sends Simposter's own title cards: no overlays either
+    piece_plan.extras = lambda *a, **k: {"backdrop": None, "thumb": None, "thumb_preset_id": None,
+                                         "cards": True, "card_preset_id": "x"}
+    assert tco.show_preset({"server_id": "jellyfin-1", "rating_key": "show-1", "library_id": "5"},
+                           db.get_ui_settings()["libraryGroups"][0]) is None
+
+
+def test_a_plan_that_cant_be_read_leaves_the_show_alone():
+    setup()
+    run()
+    UPLOADS.clear()
+    save_overlay([dict(BADGE, position_x=0.5)])
+
+    def broken(*a, **k):
+        raise RuntimeError("rules unreadable")
+    piece_plan.extras = broken
+    counts, items = run()
+    assert not UPLOADS and counts["failed"] == 1, counts
+    assert "left as they are" in items[0]["reason"], items
+
+
+def test_refresh_offers_after_an_overlay_or_preset_save():
+    from backend.api import overlay_refresh as api
+    setup()
+    run()
+    found = api.api_overlay_refresh_by_overlay("ov1")
+    assert found["total_cards"] == 1 and len(found["groups"][0]["keys"]) == 2, found
+    assert found["groups"][0]["items"][0]["title"] == "The Blacklist (title cards)"
+    assert api.api_overlay_refresh_by_overlay("nope")["total"] == 0
+    req = api.PresetRefreshRequest(template_id="titlecard", preset_id="cardp", old={})
+    got = api.api_overlay_refresh_by_preset(req)
+    assert got["total_matching"] == 1 and len(got["groups"][0]["matching"]["keys"]) == 2, got
+    # Saving the overlay and refreshing redraws the cards
+    UPLOADS.clear()
+    save_overlay([dict(BADGE, position_x=0.5)])
+    overlay_refresh.run_group("g-tv", apply=True, only_keys=found["groups"][0]["keys"])
+    assert sorted(k for k, _ in UPLOADS) == ["e11", "e12"], UPLOADS
+
+
+def test_card_keys_are_read_back():
+    assert tco.parse_keys(["card:jellyfin-1:show-1:e11", "jellyfin-1:5:", "card:bad"]) == {("jellyfin-1", "show-1"): {"e11"}}
 
 
 def test_overlay_shape_is_kept_for_the_editor():

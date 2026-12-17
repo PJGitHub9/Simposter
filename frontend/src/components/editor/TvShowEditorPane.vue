@@ -3478,7 +3478,11 @@ const loadOverlayConfigs = async () => {
     const res = await fetch(`${apiBase}/api/overlay-configs`)
     if (res.ok) {
       const data = await res.json()
-      overlayConfigs.value = (data.configs || []).map((c: any) => ({ id: c.id, name: c.name }))
+      // v1.9.125: title card overlays aren't for posters (one already picked stays listed).
+      const picked = new Set<string>([...(options.value.overlayConfigIds || []), ...((options.value as any).overlayConfigIdsBelow || [])])
+      overlayConfigs.value = (data.configs || [])
+        .filter((c: any) => c.shape !== 'card' || picked.has(c.id))
+        .map((c: any) => ({ id: c.id, name: c.name }))
     }
   } catch (e) {
     console.warn('Failed to load overlay configs:', e)

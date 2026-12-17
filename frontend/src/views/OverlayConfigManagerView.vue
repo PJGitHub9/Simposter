@@ -171,6 +171,14 @@ const getValuesForField = (field: string): string[] => {
 // --- State ---
 
 const configs = ref<OverlayConfig[]>([])
+// pr-116 edits: poster overlays and title card overlays are two kinds, each in
+// its own list. An overlay's kind is its shape ("card": a 16:9 title card).
+type OverlayKind = 'poster' | 'card'
+const kindOf = (c: OverlayConfig): OverlayKind => (c.shape === 'card' ? 'card' : 'poster')
+const overlayKind = ref<OverlayKind>(localStorage.getItem('simposter.overlayKind') === 'card' ? 'card' : 'poster')
+watch(overlayKind, k => { try { localStorage.setItem('simposter.overlayKind', k) } catch { /* private mode */ } })
+const shownConfigs = computed(() => configs.value.filter(c => kindOf(c) === overlayKind.value))
+const kindCount = (k: OverlayKind) => configs.value.filter(c => kindOf(c) === k).length
 const assets = ref<OverlayAsset[]>([])
 const fonts = ref<string[]>([])
 const simposterAssetMap = ref<Record<string, string>>({})
@@ -266,10 +274,6 @@ const previewCard = computed(() => previewPosterLevel.value === 'episode')
 const EXAMPLE_EPISODE: Record<string, string> = Object.fromEntries(
   TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example]),
 )
-const setPreviewShape = (card: boolean) => {
-  if (card) previewPosterLevel.value = 'episode'
-  else if (previewCard.value) previewPosterLevel.value = 'series'
-}
 const previewRequestedSeasons = ref('S1–S3')
 const previewSeasonRequested = ref('yes')
 const previewDaysSinceRequest = ref('3')
@@ -586,9 +590,10 @@ const createNewConfig = () => {
     name: 'New overlay',
     elements: [],
     streaming_region: 'US',
-    shape: 'poster',
+    shape: overlayKind.value,
   }
-  if (previewCard.value) previewPosterLevel.value = 'series'
+  if (overlayKind.value === 'card') previewPosterLevel.value = 'episode'
+  else if (previewCard.value) previewPosterLevel.value = 'series'
   markSaved(selectedConfig.value)
   showEditor.value = true
 }
@@ -634,6 +639,26 @@ const offerRefresh = async (configId: string, configName: string) => {
     if (data.total > 0) refreshPrompt.value = { configId, configName, groups: data.groups }
   } catch (e) {
     console.error('Failed to look up posters using this overlay:', e)
+  }
+}
+
+// Move an overlay to the other list (poster <-> title card). Presets that
+// already use it keep it; the preset pickers then offer it under its new kind.
+const moveKind = async (config: OverlayConfig) => {
+  const to: OverlayKind = kindOf(config) === 'card' ? 'poster' : 'card'
+  const where = to === 'card' ? 'title card overlays' : 'poster overlays'
+  if (!confirm(`Move "${config.name}" to ${where}? It will be previewed and offered as one from now on. Presets that already use it keep it.`)) return
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-configs/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...config, shape: to, conditions: config.conditions ?? null }),
+    })
+    if (!res.ok) throw new Error(String(res.status))
+    await loadConfigs()
+    overlayKind.value = to
+  } catch (e) {
+    alert(`Couldn't move the overlay: ${e instanceof Error ? e.message : e}`)
   }
 }
 
@@ -1927,15 +1952,40 @@ const renderScene = async (scene: Scene) => {
   // Kometa blur: blur what's drawn so far, like the backend does before the layers.
   const blurPx = blurAmount(selectedConfig.value.elements, scene.visible) * Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   if (blurPx > 0) {
-    const copy = document.createElement('canvas')
-    copy.width = ctx.canvas.width
-    copy.height = ctx.canvas.height
-    copy.getContext('2d')?.drawImage(ctx.canvas, 0, 0)
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.filter = `blur(${blurPx * (ctx.canvas.width / PREVIEW_W.value)}px)`
-    ctx.drawImage(copy, 0, 0)
-    ctx.restore()
+    // The canvas blur fades to see-through at the edges, which left the sharp
+    // image showing round the sides. The backend's blur repeats the edge
+    // pixels, so do the same: pad with the edge pixels, blur, crop back.
+    const W = ctx.canvas.width
+    const H = ctx.canvas.height
+    const r = blurPx * (W / PREVIEW_W.value)
+    const p = Math.ceil(r * 3) + 1
+    const padded = document.createElement('canvas')
+    padded.width = W + 2 * p
+    padded.height = H + 2 * p
+    const pc = padded.getContext('2d')
+    const blurred = document.createElement('canvas')
+    blurred.width = padded.width
+    blurred.height = padded.height
+    const bc = blurred.getContext('2d')
+    if (pc && bc) {
+      const src = ctx.canvas
+      pc.drawImage(src, p, p)
+      pc.drawImage(src, 0, 0, W, 1, p, 0, W, p)              // top
+      pc.drawImage(src, 0, H - 1, W, 1, p, H + p, W, p)      // bottom
+      pc.drawImage(src, 0, 0, 1, H, 0, p, p, H)              // left
+      pc.drawImage(src, W - 1, 0, 1, H, W + p, p, p, H)      // right
+      pc.drawImage(src, 0, 0, 1, 1, 0, 0, p, p)              // corners
+      pc.drawImage(src, W - 1, 0, 1, 1, W + p, 0, p, p)
+      pc.drawImage(src, 0, H - 1, 1, 1, 0, H + p, p, p)
+      pc.drawImage(src, W - 1, H - 1, 1, 1, W + p, H + p, p, p)
+      bc.filter = `blur(${r}px)`
+      bc.drawImage(padded, 0, 0)
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, W, H)
+      ctx.drawImage(blurred, p, p, W, H, 0, 0, W, H)
+      ctx.restore()
+    }
   }
 
   // Poster border
@@ -2472,10 +2522,6 @@ watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previ
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 watch([previewCard, selectedMovie], () => { loadCardBg() })
-// The preview shape is what the overlay is made for: saved with it.
-watch(previewCard, card => {
-  if (selectedConfig.value) selectedConfig.value.shape = card ? 'card' : 'poster'
-})
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
 let needsTimer: ReturnType<typeof setTimeout> | undefined
 watch(itemNeedsKey, () => {
@@ -2784,7 +2830,15 @@ onMounted(() => {
          were two half-width boxes side by side, with Your images mostly empty). -->
     <div class="section-card">
       <div class="section-header">
-        <h2>Your overlays <span v-if="configs.length" class="elements-count">{{ configs.length }}</span></h2>
+        <h2>Your overlays</h2>
+        <div class="preview-mode-toggle kind-tabs" role="tablist" aria-label="Kind of overlay">
+          <button role="tab" :aria-selected="overlayKind === 'poster'" :class="['mode-btn', overlayKind === 'poster' && 'active']" @click="overlayKind = 'poster'">
+            Poster overlays <span class="elements-count">{{ kindCount('poster') }}</span>
+          </button>
+          <button role="tab" :aria-selected="overlayKind === 'card'" :class="['mode-btn', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
+            Title card overlays <span class="elements-count">{{ kindCount('card') }}</span>
+          </button>
+        </div>
         <div class="header-actions">
           <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2819,17 +2873,24 @@ onMounted(() => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            New overlay
+            {{ overlayKind === 'card' ? 'New title card overlay' : 'New poster overlay' }}
           </button>
         </div>
       </div>
 
+      <p v-if="overlayKind === 'card' && !loading" class="kind-help">
+        Title card overlays go on the server's own title cards. Add them to a title card preset in Presets, then pick that preset for the library's title cards (Keep the server's) or in a rule.
+      </p>
       <div v-if="loading" class="loading">Loading...</div>
       <div v-else-if="configs.length === 0" class="empty-state">
-        No overlays yet. Click <strong>New overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
+        No overlays yet. Click <strong>New poster overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
+      </div>
+      <div v-else-if="shownConfigs.length === 0" class="empty-state">
+        <template v-if="overlayKind === 'card'">No title card overlays yet. Click <strong>New title card overlay</strong> to build one.</template>
+        <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
       </div>
       <div v-else class="configs-list">
-        <div v-for="config in configs" :key="config.id" class="config-item">
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item">
           <input
             type="checkbox"
             class="share-check"
@@ -2846,7 +2907,7 @@ onMounted(() => {
               </span>
             </div>
             <div class="config-meta">
-              {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template><template v-if="config.shape === 'card'"> · Title card</template>
+              {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
             </div>
             <div v-if="config.notes" class="config-notes">
               <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
@@ -2864,6 +2925,7 @@ onMounted(() => {
               <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
               <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
                 <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
+                <button role="menuitem" @click="openConfigMenu = null; moveKind(config)">{{ kindOf(config) === 'card' ? 'Move to poster overlays' : 'Move to title card overlays' }}</button>
                 <div class="menu-sep" aria-hidden="true"></div>
                 <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
               </div>
@@ -3872,11 +3934,8 @@ onMounted(() => {
                   </div>
                 </div>
                 <div class="preview-as">
-                  <span class="preview-as-label">Preview on</span>
-                  <div class="preview-mode-toggle">
-                    <button :class="['mode-btn', !previewCard && 'active']" @click="setPreviewShape(false)">Poster</button>
-                    <button :class="['mode-btn', previewCard && 'active']" title="A 16:9 episode image, for overlays on title cards" @click="setPreviewShape(true)">Title card</button>
-                  </div>
+                  <span class="preview-as-label">Made for</span>
+                  <span class="preview-kind">{{ selectedConfig?.shape === 'card' ? 'Title cards (16:9 episode images)' : 'Posters' }}</span>
                 </div>
                 <div class="poster-search-row">
                   <button class="btn-search" @click="openMovieSearch" :disabled="posterLoading">
@@ -4050,11 +4109,13 @@ onMounted(() => {
                     </label>
                     <label v-if="showTest('poster_level')" class="preview-value-field">
                       <span>Poster</span>
-                      <select v-model="previewPosterLevel">
-                        <option value="series">Series poster</option>
-                        <option value="season">Season poster</option>
-                        <option value="movie">Movie poster</option>
-                        <option value="episode">Title card</option>
+                      <select v-model="previewPosterLevel" :disabled="selectedConfig?.shape === 'card'">
+                        <template v-if="selectedConfig?.shape !== 'card'">
+                          <option value="series">Series poster</option>
+                          <option value="season">Season poster</option>
+                          <option value="movie">Movie poster</option>
+                        </template>
+                        <option v-else value="episode">Title card</option>
                       </select>
                     </label>
                     <label v-if="showTest('poster_level') && previewPosterLevel === 'season'" class="preview-value-field">
@@ -4424,6 +4485,10 @@ onMounted(() => {
 .section-note { margin: 0.25rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .preview-as { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .preview-as-label { font-size: var(--fs-meta); color: var(--text-secondary, #888); }
+.preview-kind { font-size: var(--fs-meta); color: var(--text-primary, inherit); font-weight: 600; }
+.kind-tabs { margin-right: auto; margin-left: 0.75rem; }
+.kind-tabs .elements-count { margin-left: 0.3rem; }
+.kind-help { margin: 0 0 0.6rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .more-values { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-caption); }
 .el-tabs { grid-column: 1 / -1; display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); margin-bottom: 0.2rem; }
 .el-tabs button { padding: 0.35rem 0.7rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-secondary, #888); font-size: var(--fs-meta); cursor: pointer; }
