@@ -1,0 +1,136 @@
+/**
+ * The History page's Retry Queue tab: the queued items, their reasons, Retry Now and
+ * Dismiss. Split out of HistoryView.vue.
+ */
+import { ref, type Ref } from 'vue'
+
+export interface RetryQueueItem {
+  id: number
+  rating_key: string
+  media_type: string
+  library_id: string | null
+  template_id: string
+  preset_id: string
+  title: string | null
+  reason: string | null
+  first_queued_at: string
+  last_attempted_at: string | null
+  retry_count: number
+  status: string
+  // MediUX creator ranking (Quirk #250)
+  creator_wait?: number | null
+  sent_creator?: string | null
+  sent_source?: string | null
+}
+
+export function useRetryQueue({ activeTab, apiBase }: {
+  activeTab: Ref<'history' | 'retry-queue' | 'drift'>
+  apiBase: string
+}) {
+  // Retry queue state
+  const retryItems = ref<RetryQueueItem[]>([])
+  const retryLoading = ref(false)
+  const retryCount = ref(0)
+  const retryActionInProgress = ref<string | null>(null)
+
+  const retryNextRun = ref<string | null>(null)
+
+  // What each reason means for the user: what the item is waiting for.
+  const getRetryReasonHelp = (reason: string | null): string => {
+    switch (reason) {
+      case 'no_logo': return 'Sent without a logo. Redone once TMDb/Fanart has one.'
+      case 'logo_fallback': return 'Sent with the fallback preset (no logo yet). Redone with this preset once a logo exists.'
+      case 'poster_fallback': return 'No poster matched the preset’s filter, so another was used. Redone once one matches.'
+      case 'no_logo_and_poster_fallback': return 'Missing both a matching poster and a logo. Redone once both exist.'
+      case 'manual_textless_pending': return 'Added by hand: redone once a textless poster exists.'
+      case 'mediux_creator': return 'Redone if a higher-ranked MediUX creator posts a set.'
+      default: return ''
+    }
+  }
+
+  const fetchRetryQueue = async () => {
+    retryLoading.value = true
+    try {
+      const res = await fetch(`${apiBase}/api/retry-queue`)
+      if (!res.ok) throw new Error(`Failed to fetch retry queue: ${res.status}`)
+      const data = await res.json()
+      retryItems.value = data.items || []
+      retryCount.value = data.pending_count || 0
+      retryNextRun.value = data.next_run || null
+    } catch (e: any) {
+      console.error('[RETRY_QUEUE] Error:', e)
+    } finally {
+      retryLoading.value = false
+    }
+  }
+
+  const switchToRetry = () => {
+    activeTab.value = 'retry-queue'
+    fetchRetryQueue()
+  }
+
+  const retryNow = async (rating_key: string) => {
+    retryActionInProgress.value = rating_key
+    try {
+      const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}/retry-now`, { method: 'POST' })
+      if (!res.ok) throw new Error(`Retry failed: ${res.status}`)
+      await fetchRetryQueue()
+    } catch (e: any) {
+      console.error('[RETRY_QUEUE] Retry failed:', e)
+    } finally {
+      retryActionInProgress.value = null
+    }
+  }
+
+  const dismissItem = async (rating_key: string) => {
+    retryActionInProgress.value = `dismiss_${rating_key}`
+    try {
+      const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error(`Dismiss failed: ${res.status}`)
+      await fetchRetryQueue()
+    } catch (e: any) {
+      console.error('[RETRY_QUEUE] Dismiss failed:', e)
+    } finally {
+      retryActionInProgress.value = null
+    }
+  }
+
+  const getRetryReasonLabel = (reason: string | null): string => {
+    switch (reason) {
+      case 'no_logo': return 'No logo found'
+      case 'logo_fallback': return 'Logo fallback used'
+      case 'poster_fallback': return 'No textless poster'
+      case 'no_logo_and_poster_fallback': return 'No logo + textless'
+      case 'manual_textless_pending': return 'Waiting for textless poster (manual)'
+      case 'mediux_creator': return 'Waiting for a better MediUX creator'
+      default: return reason || 'Unknown'
+    }
+  }
+
+  const getRetryReasonClass = (reason: string | null): string => {
+    switch (reason) {
+      case 'no_logo': return 'reason-logo'
+      case 'logo_fallback': return 'reason-logo'
+      case 'poster_fallback': return 'reason-poster'
+      case 'no_logo_and_poster_fallback': return 'reason-both'
+      case 'manual_textless_pending': return 'reason-poster'
+      case 'mediux_creator': return 'reason-poster'
+      default: return 'reason-unknown'
+    }
+  }
+
+  return {
+    retryItems,
+    retryLoading,
+    retryCount,
+    retryActionInProgress,
+    retryNextRun,
+    getRetryReasonHelp,
+    fetchRetryQueue,
+    switchToRetry,
+    retryNow,
+    dismissItem,
+    getRetryReasonLabel,
+    getRetryReasonClass,
+  }
+}

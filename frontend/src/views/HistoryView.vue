@@ -6,7 +6,8 @@ import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { libraryInfo, libraryLabel, loadServerLibraryNames } from '@/services/libraryLabel'
-import { buildDriftRows, runLimited, type DriftRow } from '@/services/driftRows'
+import { useHistoryDrift } from '@/composables/useHistoryDrift'
+import { useRetryQueue, type RetryQueueItem } from '@/composables/useRetryQueue'
 import DriftCopyCard from '@/components/history/DriftCopyCard.vue'
 
 interface HistoryRecord {
@@ -32,25 +33,6 @@ interface HistoryRecord {
   server_id: string | null
   /** A line of detail, e.g. "10 title cards from tallinex" (v1.9.64). */
   detail?: string | null
-}
-
-interface RetryQueueItem {
-  id: number
-  rating_key: string
-  media_type: string
-  library_id: string | null
-  template_id: string
-  preset_id: string
-  title: string | null
-  reason: string | null
-  first_queued_at: string
-  last_attempted_at: string | null
-  retry_count: number
-  status: string
-  // MediUX creator ranking (Quirk #250)
-  creator_wait?: number | null
-  sent_creator?: string | null
-  sent_source?: string | null
 }
 
 const apiBase = getApiBase()
@@ -99,215 +81,44 @@ const resolvePresetName = (templateId: string | null, presetId: string | null): 
 // Tab state
 const activeTab = ref<'history' | 'retry-queue' | 'drift'>('history')
 
-// Posters changed outside Simposter (backend/poster_drift.py)
-interface DriftItem {
-  server_id: string
-  rating_key: string
-  asset_type?: 'poster' | 'logo' | 'backdrop' | 'title_card'
-  title: string
-  is_tv: boolean
-  sent_at: string
-  drift_detected_at: string
-  drift_score: number | null
-  drift_action: string | null
-  library_id?: string | null
-}
-const driftItems = ref<DriftItem[]>([])
-const driftAction = ref('list')
-const driftTracked = ref(0)
-const driftLoading = ref(false)
-const driftBusy = ref<string | null>(null)
-const driftMessage = ref('')
-const DRIFT_ACTIONS: Array<{ value: string; label: string; hint: string }> = [
-  { value: 'off', label: "Don't check", hint: 'Scans never compare posters, logos or backdrops.' },
-  { value: 'list', label: 'Only list them here', hint: 'Changed posters, logos and backdrops show up in this tab.' },
-  { value: 'notify', label: 'List and notify', hint: 'Also one Discord/Apprise message per scan that finds changes.' },
-  { value: 'resend', label: "Put Simposter's version back", hint: "Re-sends what Simposter last sent (and notifies). If another tool keeps changing it, they'll take turns." },
-]
-const driftHint = computed(() => DRIFT_ACTIONS.find(a => a.value === driftAction.value)?.hint || '')
-
-const fetchDrift = async () => {
-  driftLoading.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/poster-drift`)
-    if (!res.ok) throw new Error(`Failed to load: ${res.status}`)
-    const data = await res.json()
-    driftItems.value = data.items || []
-    driftAction.value = data.action || 'list'
-    driftTracked.value = data.tracked || 0
-    // Drop selections whose title is no longer listed.
-    const keys = new Set(allDriftRows.value.map(r => r.key))
-    driftSelected.value = new Set([...driftSelected.value].filter(k => keys.has(k)))
-  } catch (e: any) {
-    console.error('[DRIFT] Error:', e)
-  } finally {
-    driftLoading.value = false
-  }
-}
-
-const switchToDrift = () => {
-  activeTab.value = 'drift'
-  fetchDrift()
-}
-
-const setDriftAction = async (action: string) => {
-  const res = await fetch(`${apiBase}/api/poster-drift/config`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
-  })
-  if (res.ok) driftAction.value = action
-}
-
-const driftAsset = (item: DriftItem) => item.asset_type || 'poster'
-const driftAssetWord = (item: DriftItem) => (DRIFT_ASSET_LABELS[driftAsset(item)] || driftAsset(item)).toLowerCase()
-const driftKey = (item: DriftItem) => `${item.server_id}:${item.rating_key}:${driftAsset(item)}`
-
-/** One Put back / Keep request. Throws with the server's reason on failure. */
-const driftPost = async (item: DriftItem, what: 'resend' | 'dismiss') => {
-  const res = await fetch(
-    `${apiBase}/api/poster-drift/${encodeURIComponent(item.server_id)}/${encodeURIComponent(item.rating_key)}/${what}?asset=${driftAsset(item)}`,
-    { method: 'POST' },
-  )
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    throw new Error(data.detail || `Failed: ${res.status}`)
-  }
-}
-
-const driftDo = async (item: DriftItem, what: 'resend' | 'dismiss') => {
-  driftBusy.value = `${what}:${driftKey(item)}`
-  driftMessage.value = ''
-  try {
-    await driftPost(item, what)
-    if (what === 'resend') driftMessage.value = `Re-sent Simposter's ${driftAssetWord(item)} for ${item.title}.`
-    await fetchDrift()
-  } catch (e: any) {
-    driftMessage.value = e.message || String(e)
-  } finally {
-    driftBusy.value = null
-  }
-}
-
-const driftSentUrl = (item: DriftItem) => {
-  const v = encodeURIComponent(item.sent_at || '')
-  if (driftAsset(item) !== 'poster') {
-    return `${apiBase}/api/poster-drift/${encodeURIComponent(item.server_id)}/${encodeURIComponent(item.rating_key)}/sent?asset=${driftAsset(item)}&v=${v}`
-  }
-  return `${apiBase}/api/render-cache/${encodeURIComponent(item.rating_key)}/preview?v=${v}`
-}
-const driftCurrentUrl = (item: DriftItem) => {
-  const key = encodeURIComponent(item.rating_key)
-  const v = encodeURIComponent(item.drift_detected_at || '')
-  if (driftAsset(item) === 'title_card') {
-    return `${apiBase}/api/title-cards/thumb?server_id=${encodeURIComponent(item.server_id)}&item_id=${key}&v=${v}`
-  }
-  if (driftAsset(item) === 'logo') return `${apiBase}/api/logo/${key}?raw=1&v=${v}`
-  if (driftAsset(item) === 'backdrop') return `${apiBase}/api/backdrop/${key}?raw=1&v=${v}`
-  const kind = item.is_tv && item.server_id !== 'plex-1' ? 'tv-show' : 'movie'
-  return `${apiBase}/api/${kind}/${key}/poster?raw=1&v=${v}`
-}
-const DRIFT_ASSET_LABELS: Record<string, string> = { poster: 'Poster', logo: 'Logo', backdrop: 'Backdrop', title_card: 'Title card' }
-const DRIFT_ASSET_ORDER = ['poster', 'logo', 'backdrop', 'title_card'] as const
-const DRIFT_ASSET_PLURAL: Record<string, string> = { poster: 'Posters', logo: 'Logos', backdrop: 'Backdrops', title_card: 'Title cards' }
-
-/** Changed items by library group (or library when it isn't in a group), then by type. */
-const driftGroups = computed(() => {
-  const groups = new Map<string, { key: string; name: string; count: number; types: Map<string, DriftItem[]> }>()
-  for (const item of driftItems.value) {
-    const lib = item.library_id ? String(item.library_id) : ''
-    const g = lib ? (settings.libraryGroups.value || []).find(gr => (gr.members || []).some(m => String(m.libraryId) === lib)) : undefined
-    const key = g ? `group:${g.id}` : (lib ? `lib:${lib}` : 'none')
-    const name = g ? (g.name || libraryLabel(lib)) : (lib ? libraryLabel(lib, 'Other') : 'Other')
-    if (!groups.has(key)) groups.set(key, { key, name, count: 0, types: new Map() })
-    const entry = groups.get(key)!
-    const type = driftAsset(item)
-    if (!entry.types.has(type)) entry.types.set(type, [])
-    entry.types.get(type)!.push(item)
-    entry.count += 1
-  }
-  return [...groups.values()]
-    .sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.name.localeCompare(b.name)))
-    .map(g => ({
-      ...g,
-      types: DRIFT_ASSET_ORDER.filter(t => g.types.has(t)).map(t => ({
-        type: t,
-        items: g.types.get(t)!,
-        rows: buildDriftRows(g.types.get(t)!, g.key),
-      })),
-    }))
-})
-
-// List view: one row per title, multi-select, bulk Put back / Keep.
-const DRIFT_VIEW_KEY = 'simposter-drift-view'
-const driftView = ref<'cards' | 'list'>((() => {
-  try { return localStorage.getItem(DRIFT_VIEW_KEY) === 'list' ? 'list' : 'cards' } catch { return 'cards' }
-})())
-const setDriftView = (v: 'cards' | 'list') => {
-  driftView.value = v
-  try { localStorage.setItem(DRIFT_VIEW_KEY, v) } catch { /* private window */ }
-}
-const driftSelected = ref<Set<string>>(new Set())
-const driftExpanded = ref<Set<string>>(new Set())
-const driftBulk = ref<{ what: 'resend' | 'dismiss'; done: number; total: number } | null>(null)
-const allDriftRows = computed(() => driftGroups.value.flatMap(g => g.types.flatMap(t => t.rows)))
-const selectedDriftRows = computed(() => allDriftRows.value.filter(r => driftSelected.value.has(r.key)))
-const selectedDriftCopies = computed(() => selectedDriftRows.value.reduce((n, r) => n + r.copies.length, 0))
-const driftLocked = computed(() => driftBusy.value !== null || driftBulk.value !== null)
-
-const toggleDriftKey = (which: 'selected' | 'expanded', key: string) => {
-  const set = which === 'selected' ? driftSelected : driftExpanded
-  const next = new Set(set.value)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  set.value = next
-}
-const allRowsSelected = (rows: DriftRow<DriftItem>[]) => rows.length > 0 && rows.every(r => driftSelected.value.has(r.key))
-const toggleDriftRows = (rows: DriftRow<DriftItem>[]) => {
-  const next = new Set(driftSelected.value)
-  if (allRowsSelected(rows)) rows.forEach(r => next.delete(r.key))
-  else rows.forEach(r => next.add(r.key))
-  driftSelected.value = next
-}
-const selectAllDrift = () => { driftSelected.value = new Set(allDriftRows.value.map(r => r.key)) }
-const clearDriftSelection = () => { driftSelected.value = new Set() }
-const driftServerName = (item: DriftItem) => mediaServerLabel(item.server_id, settings.mediaServers.value)
-const driftCopyBusy = (item: DriftItem) => {
-  const b = driftBusy.value
-  if (!b) return null
-  const [what, ...rest] = b.split(':')
-  return rest.join(':') === driftKey(item) ? what || null : null
-}
-
-const driftBulkRun = async (what: 'resend' | 'dismiss') => {
-  const rows = selectedDriftRows.value
-  const copies = rows.flatMap(r => r.copies)
-  if (!copies.length || driftLocked.value) return
-  const titles = `${rows.length} title${rows.length !== 1 ? 's' : ''}`
-  const servers = `${copies.length} server cop${copies.length !== 1 ? 'ies' : 'y'}`
-  if (what === 'resend' && !confirm(`Put Simposter's version back on ${servers} of ${titles}? This uploads to your servers.`)) return
-  driftMessage.value = ''
-  driftBulk.value = { what, done: 0, total: copies.length }
-  const results = await runLimited(copies, 3, item => driftPost(item, what), done => {
-    if (driftBulk.value) driftBulk.value.done = done
-  })
-  const failed = results.filter(r => r.error)
-  const ok = results.length - failed.length
-  let msg = `${ok} ${what === 'resend' ? 'put back' : 'kept'}`
-  if (failed.length) {
-    msg += `, ${failed.length} failed: ` + failed
-      .map(f => `${f.item.title} (${driftServerName(f.item)}): ${f.error}`)
-      .join('; ')
-  }
-  driftSelected.value = new Set()
-  await fetchDrift()
-  driftBulk.value = null
-  driftMessage.value = msg + '.'
-}
-
-// Retry queue state
-const retryItems = ref<RetryQueueItem[]>([])
-const retryLoading = ref(false)
-const retryCount = ref(0)
-const retryActionInProgress = ref<string | null>(null)
+// Posters changed outside Simposter (backend/poster_drift.py): composables/useHistoryDrift.ts
+const {
+  driftItems,
+  driftAction,
+  driftTracked,
+  driftLoading,
+  driftMessage,
+  DRIFT_ACTIONS,
+  driftHint,
+  fetchDrift,
+  switchToDrift,
+  setDriftAction,
+  driftAsset,
+  driftAssetWord,
+  driftKey,
+  driftDo,
+  driftSentUrl,
+  driftCurrentUrl,
+  DRIFT_ASSET_LABELS,
+  DRIFT_ASSET_PLURAL,
+  driftGroups,
+  driftView,
+  setDriftView,
+  driftSelected,
+  driftExpanded,
+  driftBulk,
+  selectedDriftRows,
+  selectedDriftCopies,
+  driftLocked,
+  toggleDriftKey,
+  allRowsSelected,
+  toggleDriftRows,
+  selectAllDrift,
+  clearDriftSelection,
+  driftServerName,
+  driftCopyBusy,
+  driftBulkRun,
+} = useHistoryDrift({ activeTab, apiBase, settings })
 
 // Preview popup state (shared between history and retry queue)
 const previewRecord = ref<HistoryRecord | null>(null)
@@ -540,91 +351,21 @@ const fetchHistory = async () => {
   }
 }
 
-const retryNextRun = ref<string | null>(null)
-
-// What each reason means for the user: what the item is waiting for.
-const getRetryReasonHelp = (reason: string | null): string => {
-  switch (reason) {
-    case 'no_logo': return 'Sent without a logo. Redone once TMDb/Fanart has one.'
-    case 'logo_fallback': return 'Sent with the fallback preset (no logo yet). Redone with this preset once a logo exists.'
-    case 'poster_fallback': return 'No poster matched the preset’s filter, so another was used. Redone once one matches.'
-    case 'no_logo_and_poster_fallback': return 'Missing both a matching poster and a logo. Redone once both exist.'
-    case 'manual_textless_pending': return 'Added by hand: redone once a textless poster exists.'
-    case 'mediux_creator': return 'Redone if a higher-ranked MediUX creator posts a set.'
-    default: return ''
-  }
-}
-
-const fetchRetryQueue = async () => {
-  retryLoading.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/retry-queue`)
-    if (!res.ok) throw new Error(`Failed to fetch retry queue: ${res.status}`)
-    const data = await res.json()
-    retryItems.value = data.items || []
-    retryCount.value = data.pending_count || 0
-    retryNextRun.value = data.next_run || null
-  } catch (e: any) {
-    console.error('[RETRY_QUEUE] Error:', e)
-  } finally {
-    retryLoading.value = false
-  }
-}
-
-const switchToRetry = () => {
-  activeTab.value = 'retry-queue'
-  fetchRetryQueue()
-}
-
-const retryNow = async (rating_key: string) => {
-  retryActionInProgress.value = rating_key
-  try {
-    const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}/retry-now`, { method: 'POST' })
-    if (!res.ok) throw new Error(`Retry failed: ${res.status}`)
-    await fetchRetryQueue()
-  } catch (e: any) {
-    console.error('[RETRY_QUEUE] Retry failed:', e)
-  } finally {
-    retryActionInProgress.value = null
-  }
-}
-
-const dismissItem = async (rating_key: string) => {
-  retryActionInProgress.value = `dismiss_${rating_key}`
-  try {
-    const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}`, { method: 'DELETE' })
-    if (!res.ok) throw new Error(`Dismiss failed: ${res.status}`)
-    await fetchRetryQueue()
-  } catch (e: any) {
-    console.error('[RETRY_QUEUE] Dismiss failed:', e)
-  } finally {
-    retryActionInProgress.value = null
-  }
-}
-
-const getRetryReasonLabel = (reason: string | null): string => {
-  switch (reason) {
-    case 'no_logo': return 'No logo found'
-    case 'logo_fallback': return 'Logo fallback used'
-    case 'poster_fallback': return 'No textless poster'
-    case 'no_logo_and_poster_fallback': return 'No logo + textless'
-    case 'manual_textless_pending': return 'Waiting for textless poster (manual)'
-    case 'mediux_creator': return 'Waiting for a better MediUX creator'
-    default: return reason || 'Unknown'
-  }
-}
-
-const getRetryReasonClass = (reason: string | null): string => {
-  switch (reason) {
-    case 'no_logo': return 'reason-logo'
-    case 'logo_fallback': return 'reason-logo'
-    case 'poster_fallback': return 'reason-poster'
-    case 'no_logo_and_poster_fallback': return 'reason-both'
-    case 'manual_textless_pending': return 'reason-poster'
-    case 'mediux_creator': return 'reason-poster'
-    default: return 'reason-unknown'
-  }
-}
+// Retry queue state and actions: composables/useRetryQueue.ts
+const {
+  retryItems,
+  retryLoading,
+  retryCount,
+  retryActionInProgress,
+  retryNextRun,
+  getRetryReasonHelp,
+  fetchRetryQueue,
+  switchToRetry,
+  retryNow,
+  dismissItem,
+  getRetryReasonLabel,
+  getRetryReasonClass,
+} = useRetryQueue({ activeTab, apiBase })
 
 const formatDate = computed(() => (timestamp: string) => {
   try {
