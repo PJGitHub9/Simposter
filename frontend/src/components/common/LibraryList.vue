@@ -136,7 +136,7 @@ function planOrigin(r: Row): string {
   const p = r.plan
   if (p.follows) return [p.follows.creator, p.follows.overlays ? 'with overlays' : ''].filter(Boolean).join(', ')
   if (p.manual) return 'set by hand'
-  if (p.rule) return `rule ${p.rule}`
+  if (p.rule) return `rule: ${ruleText(p.rule)}`
   if (p.library_default) return 'library default'
   return ''
 }
@@ -158,10 +158,16 @@ function arrow(k: SortKey): string {
   return sortKey.value === k ? (sortAsc.value ? ' ▲' : ' ▼') : ''
 }
 
-function ruleName(n: number): string {
+// A rule as it reads in Settings: where the label or tag lives and its name.
+function ruleText(n: number): string {
   const r = rules.value.find(x => x.n === n)
   if (!r) return `Rule ${n}`
-  return `Rule ${n}: ${r.source === 'arr_tag' ? 'tag' : 'label'} "${r.value}"`
+  const where = r.source === 'arr_tag' ? (props.isTv ? 'Sonarr tag' : 'Radarr tag') : 'Plex label'
+  return `${where} "${r.value}"`
+}
+
+function ruleName(n: number): string {
+  return `Rule ${n}: ${ruleText(n)}`
 }
 
 function sortValue(it: T, k: SortKey): string | number {
@@ -299,8 +305,10 @@ defineExpose({ reload: load })
                 <span v-else class="none">—</span>
               </td>
               <td>
-                <span v-for="n in r.rules" :key="n" class="rule-no" :title="ruleName(n)">{{ n }}</span>
-                <span v-if="!r.rules.length" class="none">—</span>
+                <div v-if="r.rules.length" class="rule-list">
+                  <span v-for="n in r.rules" :key="n" class="rule-chip" :title="ruleName(n)"><b class="rule-no">{{ n }}</b>{{ ruleText(n) }}</span>
+                </div>
+                <span v-else class="none">—</span>
               </td>
             </template>
             <td v-else :colspan="isTv ? 4 : 3" class="sub">{{ loading ? 'Loading…' : '' }}</td>
@@ -359,14 +367,15 @@ defineExpose({ reload: load })
 .list-row:focus-visible { outline: none; }
 .list-row:hover .title-text strong, .list-row:focus-visible .title-text strong { color: var(--accent); }
 
-.col-title { width: 30%; min-width: 220px; }
-.col-poster { width: 22%; }
-.col-plan { width: 26%; }
-.tv .col-title { width: 26%; }
-.tv .col-poster { width: 19%; }
-.tv .col-plan { width: 22%; }
-.tv .col-cards { width: 21%; }
-.col-rules { width: 70px; }
+.col-title { width: 26%; min-width: 220px; }
+.col-poster { width: 20%; }
+.col-plan { width: 27%; }
+.col-rules { width: 27%; }
+.tv .col-title { width: 22%; }
+.tv .col-poster { width: 17%; }
+.tv .col-plan { width: 23%; }
+.tv .col-cards { width: 18%; }
+.tv .col-rules { width: 20%; }
 
 .title-wrap { display: flex; align-items: center; gap: 10px; }
 .thumb { width: 32px; height: 48px; border-radius: 4px; object-fit: cover; flex: none; background: var(--surface-strong); border: 1px solid var(--border); }
@@ -401,13 +410,20 @@ defineExpose({ reload: load })
 .sort-btn:hover { color: var(--text-primary); }
 .sort-btn.active { color: var(--accent); }
 
+.rule-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.rule-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 2px 8px 2px 2px; border-radius: 6px;
+  font-size: var(--fs-meta); color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .rule-no {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 22px; height: 22px; margin-right: 4px; padding: 0 6px;
-  border-radius: 6px; font-size: var(--fs-meta); font-weight: 600;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 4px;
+  font-weight: 600; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .list-more { display: flex; justify-content: center; }
 /* Same look as the toolbar's More button. */
