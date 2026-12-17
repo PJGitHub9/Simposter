@@ -148,6 +148,57 @@ def test_design_titles_get_mediux_backdrops_and_upgrades():
     assert not mx.backdrop_titles()
 
 
+def test_rule_from_mediux_backdrop_and_thumb_art():
+    """pr-116 edits: a rule's Backdrop / Thumb art: From MediUX, for a design
+    title in a library whose backdrops are TMDb; the library's choice goes
+    out while no ranked creator has the piece."""
+    from backend import piece_plan
+    sets = [sset("t", "tallinex", backdrop=True)]
+    sets[0]["thumb"] = base.entry("tallinex-th")
+    setup(sets, mode="full", autoSendBackdrop=True, autoSendThumbArt=True)
+    mf._server_type = lambda sid: "jellyfin"
+    mx.is_on = lambda *a, **k: False
+    mx.time.sleep = lambda s: None
+    poster_mode.effective_for_item = lambda *a, **k: ("full", "")
+    calls = []
+    batch_art.send_extras = lambda rk, req, is_tv, opts: calls.append((req.send_backdrops, req.send_thumb_art)) or {}
+    with db.get_db() as c:
+        c.execute("INSERT OR IGNORE INTO tv_cache (rating_key, server_id, library_id, title, tmdb_id, tvdb_id) "
+                  "VALUES ('tv-p','plex-1','2','Ted Lasso',1399,383203)"); c.commit()
+    custom_posters.group_members = lambda s, l, m: (GID, [])
+    rule = {"on": True}
+    def ov(*a, **k):
+        out = {k2: None for k2 in ("backdrop", "thumb", "thumb_preset_id", "cards", "card_preset_id",
+                                   "card_overlay_preset_id", "backdrop_source", "thumb_source", "card_source")}
+        if rule["on"]:
+            out.update(backdrop=True, thumb=True, backdrop_source="mediux", thumb_source="mediux")
+        return out
+    keep = (piece_plan.extras, piece_plan.extras_for_key)
+    piece_plan.extras = piece_plan.extras_for_key = ov
+    try:
+        r = auto_extras.send_after("plex-1", "tv-p", "2", True, None, None, source="webhook")
+        assert r.get("mediux_backdrop") == "sent" and r.get("mediux_thumb") == "sent", r
+        assert sorted(ART) == [("backdrop", "https://img.mediux.io/tallinex-b.jpg"),
+                               ("thumb", "https://img.mediux.io/tallinex-th.jpg")], ART
+        assert calls == [] and follow_of("thumb") == {-1: "tallinex"}
+        assert len(mx.backdrop_titles()) == 1 and len(mx.thumb_titles()) == 1
+        # No ranked creator has them: the library's TMDb backdrop and its thumb art.
+        with db.get_db() as c:
+            auto_extras._ensure_table(c)
+            c.execute("DELETE FROM mediux_follows"); c.execute("DELETE FROM auto_extras_sent"); c.commit()
+        base.mediux_client._write_cache("show", 1399, [sset("w", "willtong93")])
+        ART.clear()
+        r = auto_extras.send_after("plex-1", "tv-p", "2", True, None, None, source="webhook")
+        assert r.get("mediux_backdrop") == "none" and r.get("mediux_thumb") == "none", r
+        assert calls == [(True, True)] and ART == [], (calls, ART)
+        # The rule is gone: the daily check forgets both titles.
+        rule["on"] = False
+        mx.check_all()
+        assert not mx.backdrop_titles() and not mx.thumb_titles()
+    finally:
+        piece_plan.extras, piece_plan.extras_for_key = keep
+
+
 def test_plan_round_trip():
     g = {"members": [], "mediaType": "tv", "posterModeDefault": "mediux", "mediuxSendBackdrop": True,
          "backdropSource": "mediux", "backdropWaiting": "server", "mediuxOneCreator": True}
@@ -168,4 +219,5 @@ def test_plan_round_trip():
 if __name__ == "__main__":
     _harness.run([test_backdrop_by_rank_then_upgrade, test_off_unless_the_plan_says_mediux, test_hand_change_is_kept,
                   test_users_example_mixed_and_one_creator, test_waiting_sends_tmdb_backdrop_or_nothing,
-                  test_design_titles_get_mediux_backdrops_and_upgrades, test_plan_round_trip])
+                  test_design_titles_get_mediux_backdrops_and_upgrades, test_rule_from_mediux_backdrop_and_thumb_art,
+                  test_plan_round_trip])

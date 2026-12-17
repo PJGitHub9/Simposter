@@ -107,11 +107,20 @@ function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'
   const p = rule.pieces?.[key]
   // v1.9.128: keep the server's title cards, with a title card preset's overlays
   if (key === 'titlecard' && p && !p.send && rule.pieces?.titlecard?.overlayPresetId) return 'overlays'
+  if (p?.send && p.source === 'mediux') return 'mediux'
   return p ? (p.send ? 'send' : 'off') : ''
 }
 function onSend(i: number, key: 'backdrop' | 'thumb' | 'titlecard', v: string) {
   if (!v) { setPiece(i, key, null); return }
-  const cur = (props.rules[i]?.pieces?.[key] || {}) as { presetId?: string | null; overlayPresetId?: string | null }
+  const cur = (props.rules[i]?.pieces?.[key] || {}) as { presetId?: string | null; overlayPresetId?: string | null;
+    mediuxOverlayPresetId?: string | null }
+  if (v === 'mediux') {
+    // v1.9.128: From MediUX; the library's choice while no ranked creator has it
+    setPiece(i, key, key === 'titlecard'
+      ? { send: true, source: 'mediux', mediuxOverlayPresetId: cur.mediuxOverlayPresetId || null }
+      : { send: true, source: 'mediux' })
+    return
+  }
   if (key === 'titlecard' && v === 'overlays') {
     setPiece(i, key, { send: false, overlayPresetId: cur.overlayPresetId || props.cardPresets?.[0]?.id || null })
     return
@@ -120,6 +129,9 @@ function onSend(i: number, key: 'backdrop' | 'thumb' | 'titlecard', v: string) {
 }
 function onPiecePreset(i: number, key: 'thumb' | 'titlecard', v: string) {
   setPiece(i, key, { send: true, presetId: v || null })
+}
+function onMediuxCardOverlays(i: number, v: string) {
+  setPiece(i, 'titlecard', { send: true, source: 'mediux', mediuxOverlayPresetId: v || null })
 }
 function onCardOverlayPreset(i: number, v: string) {
   setPiece(i, 'titlecard', v ? { send: false, overlayPresetId: v } : { send: false })
@@ -343,6 +355,7 @@ function inactiveNote(rule: PosterModeRule): string {
           <select :value="sendValue(rule, 'backdrop')" class="rule-select" aria-label="Backdrop for this rule" @change="onSend(i, 'backdrop', sel($event))">
             <option value="">Same as library</option>
             <option value="send">Send it</option>
+            <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
           </select>
         </div>
@@ -351,6 +364,7 @@ function inactiveNote(rule: PosterModeRule): string {
           <select :value="sendValue(rule, 'thumb')" class="rule-select" aria-label="Thumb art for this rule" @change="onSend(i, 'thumb', sel($event))">
             <option value="">Same as library</option>
             <option value="send">Send it</option>
+            <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
           </select>
           <select v-if="sendValue(rule, 'thumb') === 'send'" :value="rule.pieces?.thumb?.presetId || ''" class="rule-select" aria-label="Thumb art preset for this rule" @change="onPiecePreset(i, 'thumb', sel($event))">
@@ -364,8 +378,14 @@ function inactiveNote(rule: PosterModeRule): string {
             <select :value="sendValue(rule, 'titlecard')" class="rule-select" aria-label="Title cards for this rule" @change="onSend(i, 'titlecard', sel($event))">
               <option value="">Same as library</option>
               <option value="send">Send them</option>
+              <option value="mediux">From MediUX</option>
               <option value="off">Don't send</option>
               <option value="overlays" :disabled="!(cardPresets || []).length">Keep the server's, with overlays</option>
+            </select>
+            <select v-if="sendValue(rule, 'titlecard') === 'mediux'" :value="rule.pieces?.titlecard?.mediuxOverlayPresetId || ''" class="rule-select" aria-label="Overlays on this rule's MediUX title cards" @change="onMediuxCardOverlays(i, sel($event))">
+              <option value="">The library's MediUX card overlays</option>
+              <option value="none">No overlays</option>
+              <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
             </select>
             <select v-if="sendValue(rule, 'titlecard') === 'overlays'" :value="rule.pieces?.titlecard?.overlayPresetId || ''" class="rule-select" aria-label="Title card overlays for this rule" @change="onCardOverlayPreset(i, sel($event))">
               <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
@@ -376,7 +396,7 @@ function inactiveNote(rule: PosterModeRule): string {
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" uses the library's source (a MediUX title's title cards still come from MediUX first; the preset is used while no creator has one).</span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" uses the library's source (a MediUX title's title cards still come from MediUX first; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art goes to Jellyfin and Emby only.</span>
       </div>
     </div>
     <div v-if="tryChoices.length" class="rules-try">

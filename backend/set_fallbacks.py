@@ -270,6 +270,8 @@ def run_design_cards(tmdb_ids: Optional[Set[int]] = None) -> Dict[str, Any]:
             # v1.9.104: the show's rule can turn title cards on or off, with its own preset.
             from . import piece_plan
             ov = piece_plan.extras(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), True)
+            if ov.get("card_source") == "mediux":
+                continue  # the rule takes its title cards From MediUX (mediux_first.refresh_cards)
             if ov["cards"] is not None:
                 cfg = dict(cfg, cards=ov["cards"], card_preset_id=ov["card_preset_id"] or cfg["card_preset_id"])
             if not (cfg["cards"] and cfg["card_preset_id"]) or not card_preset(member[0], member[1], cfg["card_preset_id"]):

@@ -142,7 +142,8 @@ def test_one_rule_titles_work_as_before():
     assert (s["source"], s["preset_id"], s["from"]) == ("design", "rulep", "rule")
     assert season("21") == "design" and piece_plan.season("plex-1", "21", "2", True)["from"] == "library"
     assert extras("22") == {"backdrop": None, "thumb": None, "thumb_preset_id": None, "cards": None,
-                            "card_preset_id": None, "card_overlay_preset_id": None}
+                            "card_preset_id": None, "card_overlay_preset_id": None, "backdrop_source": None,
+                            "thumb_source": None, "card_source": None, "card_mediux_overlay_preset_id": None}
 
 
 def test_not_evaluated_yet_uses_the_poster_rule():

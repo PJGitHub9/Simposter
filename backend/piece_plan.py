@@ -22,11 +22,17 @@ poster plan. A title not evaluated since v1.9.121 uses the one rule that gave
 it its poster plan, as before.
 
   season     {source: series|design|server, templateId, presetId}
-  backdrop   {send: bool}
-  thumb      {send: bool, presetId}
-  titlecard  {send: bool, presetId, overlayPresetId}  (send false with an
-             overlayPresetId: keep the server's title cards and draw that title
-             card preset's overlays on them; pr-116 edits)
+  backdrop   {send: bool, source}
+  thumb      {send: bool, presetId, source}
+  titlecard  {send: bool, presetId, overlayPresetId, source, mediuxOverlayPresetId}
+             (send false with an overlayPresetId: keep the server's title cards
+             and draw that title card preset's overlays on them; pr-116 edits)
+
+From MediUX (pr-116 edits): send true with source "mediux" takes the piece
+from the best-ranked creator's set, followed and upgraded like MediUX first.
+When no ranked set has the piece, the title gets the library's choice for it.
+Title cards' mediuxOverlayPresetId: a title card preset whose overlays go on
+the MediUX cards, "none" for none, unset for the library's MediUX overlays.
 
 Manual sends (Batch Edit, the editor) are not affected. Never raises.
 """
@@ -165,6 +171,11 @@ def rule_piece(rule: Optional[Dict[str, Any]], piece: str) -> Optional[Dict[str,
     return p if isinstance(p, dict) and p else None
 
 
+def from_mediux(p: Optional[Dict[str, Any]]) -> bool:
+    """A rule piece set to From MediUX (pr-116 edits)."""
+    return bool(p and p.get("send") is True and p.get("source") == "mediux")
+
+
 def _preset_ok(template_id: Optional[str], preset_id: Optional[str]) -> bool:
     try:
         return bool(template_id and preset_id and db.get_preset(template_id, preset_id))
@@ -236,10 +247,14 @@ def extras(server_id: Optional[str], rating_key: str, library_id: Optional[str],
            tmdb_id=None, tvdb_id=None, rule: Any = _UNSET, strict: bool = False) -> Dict[str, Any]:
     """The title's rule overrides for backdrop, thumb art and title cards:
     {backdrop: bool|None, thumb: bool|None, thumb_preset_id, cards: bool|None,
-    card_preset_id, card_overlay_preset_id}. None = the library's choice.
+    card_preset_id, card_overlay_preset_id, backdrop_source, thumb_source,
+    card_source, card_mediux_overlay_preset_id}. None = the library's choice.
+    A *_source is "mediux" when the rule takes that piece From MediUX.
     strict: raise when the rule lookup fails."""
     out: Dict[str, Any] = {"backdrop": None, "thumb": None, "thumb_preset_id": None,
-                           "cards": None, "card_preset_id": None, "card_overlay_preset_id": None}
+                           "cards": None, "card_preset_id": None, "card_overlay_preset_id": None,
+                           "backdrop_source": None, "thumb_source": None, "card_source": None,
+                           "card_mediux_overlay_preset_id": None}
     if rule is _UNSET:
         rule = title_rule(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, strict=strict)
     if not rule:
@@ -247,15 +262,23 @@ def extras(server_id: Optional[str], rating_key: str, library_id: Optional[str],
     b = rule_piece(rule, "backdrop")
     if b and isinstance(b.get("send"), bool):
         out["backdrop"] = b["send"]
+        out["backdrop_source"] = "mediux" if from_mediux(b) else None
     t = rule_piece(rule, "thumb")
     if t and isinstance(t.get("send"), bool):
         out["thumb"] = t["send"]
-        out["thumb_preset_id"] = t.get("presetId") or None
+        if from_mediux(t):
+            out["thumb_source"] = "mediux"  # while no creator has it: the library's choice
+        else:
+            out["thumb_preset_id"] = t.get("presetId") or None
     if is_tv:
         c = rule_piece(rule, "titlecard")
         if c and isinstance(c.get("send"), bool):
             out["cards"] = c["send"]
-            out["card_preset_id"] = c.get("presetId") or None
+            if from_mediux(c):
+                out["card_source"] = "mediux"
+                out["card_mediux_overlay_preset_id"] = c.get("mediuxOverlayPresetId") or None
+            else:
+                out["card_preset_id"] = c.get("presetId") or None
             if c["send"] is False:
                 out["card_overlay_preset_id"] = c.get("overlayPresetId") or None
     return out
@@ -415,6 +438,10 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
         src = "TMDb"
         if cfg["backdrop_source"] == "mediux":
             src = "MediUX, else TMDb" if cfg["backdrop_waiting"] == "tmdb" else "MediUX"
+        if ov.get("backdrop_source") == "mediux":
+            # pr-116 edits: the rule's From MediUX, else the library's choice
+            lib_tmdb = lib_on("backdrop") and (cfg["backdrop_source"] != "mediux" or cfg["backdrop_waiting"] == "tmdb")
+            src = "MediUX, else TMDb" if lib_tmdb else "MediUX"
         note = ""
         if not on and ov["backdrop"] is None and mode == "leave_alone" and cfg["backdrop"]:
             note = "Not sent when the poster is kept untouched. A rule can turn it on."
@@ -424,10 +451,17 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
 
         on = ov["thumb"] if ov["thumb"] is not None else lib_on("thumb")
         tp = ov["thumb_preset_id"] or cfg["thumb_preset_id"]
-        rows.append({"piece": "thumb", "label": "Thumb art",
-                     "text": (f"Sent: {_pname('thumbart', tp)}" if tp else "Sent") if on else "Not sent",
+        text = (f"Sent: {_pname('thumbart', tp)}" if tp else "Sent") if on else "Not sent"
+        note = ""
+        if ov.get("thumb_source") == "mediux":
+            # pr-116 edits: the rule's From MediUX, else the library's choice
+            text = "From your MediUX creators"
+            if lib_on("thumb"):
+                text += f"; until then {_pname('thumbart', tp)}" if tp else "; until then Simposter's"
+            note = "MediUX thumb art goes to Jellyfin and Emby only."
+        rows.append({"piece": "thumb", "label": "Thumb art", "text": text,
                      "from": from_.get("thumb", "Library") if ov["thumb"] is not None else "Library",
-                     "note": ""})
+                     "note": note})
 
         # Title cards (TV)
         if is_tv:
@@ -446,6 +480,21 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                     mx = tco.mediux_card_preset(_group(sid, lib, "tv"), sid, str(rating_key), lib, tmdb_id, tvdb_id)
                     if mx:
                         from .title_cards import TITLECARD_TEMPLATE
+                        text += f", with overlays: {_pname(TITLECARD_TEMPLATE, mx)}"
+                except Exception as e:
+                    logger.debug("[PIECES] MediUX card overlays of %s: %s", rating_key, e)
+            elif ov["cards"] is True and ov.get("card_source") == "mediux":
+                # pr-116 edits: the rule's Title cards: From MediUX, with the
+                # library's choice while no creator has an episode's card
+                from .title_cards import TITLECARD_TEMPLATE
+                from . import mediux_first
+                pid = mediux_first._library_card_choice(sid, lib, mode)
+                text = "From your MediUX creators" + (
+                    f"; until then {_pname(TITLECARD_TEMPLATE, pid)}" if pid else "; until then the server's")
+                try:
+                    from . import title_card_overlays as tco
+                    mx = tco.mediux_card_preset(_group(sid, lib, "tv"), sid, str(rating_key), lib, tmdb_id, tvdb_id)
+                    if mx:
                         text += f", with overlays: {_pname(TITLECARD_TEMPLATE, mx)}"
                 except Exception as e:
                     logger.debug("[PIECES] MediUX card overlays of %s: %s", rating_key, e)

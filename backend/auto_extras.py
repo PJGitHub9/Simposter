@@ -79,15 +79,23 @@ def poster_on(server_id: Optional[str], library_id: Optional[str], is_tv: bool) 
 
 def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
                template_id: Optional[str], preset_id: Optional[str], source: str = "auto",
-               servers: Optional[List[str]] = None, mediux_backdrop: Optional[str] = None) -> Dict[str, Any]:
+               servers: Optional[List[str]] = None, mediux_backdrop: Optional[str] = None,
+               mediux_thumb: Optional[str] = None) -> Dict[str, Any]:
     """Send the group's backdrop / thumb art (and a new show's title cards)
-    for one new title. Never raises. `mediux_backdrop`: MediUX first's
-    backdrop result for this title, when it just looked (v1.9.94)."""
+    for one new title. Never raises. `mediux_backdrop` / `mediux_thumb`:
+    MediUX first's result for this title's backdrop / thumb art, when it
+    just looked (v1.9.94; thumb art from a rule, pr-116 edits)."""
     try:
         cfg = config_for(server_id, library_id, is_tv)
+        lib = dict(cfg)  # the library's own choices, before the title's rule
         # v1.9.104: the title's rule can turn each of these on or off (piece_plan.py).
         from . import piece_plan
         ov = piece_plan.extras(server_id, str(rating_key), library_id, is_tv)
+        rule_mx_backdrop = ov.get("backdrop_source") == "mediux"
+        rule_mx_thumb = ov.get("thumb_source") == "mediux"
+        rule_mx_cards = bool(is_tv and ov["cards"] is True and ov.get("card_source") == "mediux")
+        if rule_mx_backdrop:
+            cfg["backdrop_source"] = "mediux"
         if ov["backdrop"] is not None:
             cfg["backdrop"] = cfg["mediux_backdrop"] = ov["backdrop"]
         if ov["thumb"] is not None:
@@ -97,9 +105,11 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
             cfg["cards"] = ov["cards"]
             cfg["card_preset_id"] = ov["card_preset_id"] or cfg["card_preset_id"]
         # Title cards From MediUX (pr-116 edits): the ranked creators' cards,
-        # unless the title's rule picks its own title cards.
-        mediux_cards = bool(is_tv and cfg["cards"] and cfg["card_source"] == "mediux" and ov["cards"] is None)
-        want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"]) and \
+        # unless the title's rule picks its own title cards. A rule's From
+        # MediUX does the same for any poster choice but MediUX first.
+        mediux_cards = rule_mx_cards or bool(is_tv and cfg["cards"] and cfg["card_source"] == "mediux"
+                                             and ov["cards"] is None)
+        want_cards = bool(is_tv and cfg["cards"] and cfg["card_preset_id"]) and not rule_mx_cards and \
             (cfg["card_source"] != "mediux" or ov["cards"] is True)
         if not (cfg["backdrop"] or cfg["thumb"] or cfg["mediux_backdrop"] or cfg["mediux_thumb"] or want_cards
                 or mediux_cards):
@@ -109,7 +119,7 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         mode, _ = poster_mode.effective_for_item(server_id or "plex-1", str(rating_key), library_id, is_tv)
         result: Dict[str, Any] = {}
         server_poster = mode in ("leave_alone", "overlay_only")
-        if mediux_cards and mode == "full":
+        if mediux_cards and (mode == "full" or (rule_mx_cards and mode not in ("mediux", "mediux_overlay"))):
             from . import mediux_first
             result["title_cards"] = mediux_first.cards_for_new(sid, str(rating_key), library_id)
         elif want_cards and (mode == "full" or (server_poster and ov["cards"])):
@@ -122,7 +132,32 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
             backdrop, thumb = ov["backdrop"] is True, ov["thumb"] is True
         else:
             backdrop, thumb = cfg["backdrop"], cfg["thumb"]
+        # What the library would send for this title, for a rule's From MediUX
+        # while no ranked creator has the piece (pr-116 edits).
+        if mode in ("mediux", "mediux_overlay"):
+            lib_backdrop, lib_thumb = lib["mediux_backdrop"], lib["mediux_thumb"]
+        elif mode in SKIP_MODES:
+            lib_backdrop = lib_thumb = False
+        else:
+            lib_backdrop, lib_thumb = lib["backdrop"], lib["thumb"]
+        if rule_mx_backdrop:
+            if lib["backdrop_source"] == "mediux":
+                cfg["backdrop_waiting"] = lib["backdrop_waiting"] if lib_backdrop else "server"
+            else:
+                cfg["backdrop_waiting"] = "tmdb" if lib_backdrop else "server"
+        if rule_mx_thumb and thumb:
+            if mode in ("mediux", "mediux_overlay"):
+                tstate = mediux_thumb or "kept"  # MediUX first looks itself
+            else:
+                from . import mediux_first
+                tstate = mediux_first.thumb_for_new(sid, str(rating_key), library_id, is_tv)
+            result["mediux_thumb"] = tstate
+            thumb = tstate == "none" and lib_thumb
+            if tstate == "sent" and not backdrop:
+                mark_sent(sid, rating_key)
         if not (backdrop or thumb):
+            if result.get("mediux_thumb"):
+                return result
             if cfg["backdrop"] or cfg["thumb"]:
                 logger.debug("[AUTO_EXTRAS] %s: poster plan is %s, no backdrop or thumb art sent", rating_key, mode)
             return dict(result, skipped=mode)

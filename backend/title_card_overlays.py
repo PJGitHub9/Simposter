@@ -41,8 +41,9 @@ record here (forget(), called from title_cards._remember_sent).
 MediUX title cards with Simposter's overlays (pr-116 edits): a title card
 preset's overlays can be drawn on the cards Simposter takes from MediUX sets.
 Which preset (mediux_card_preset()): the one picked for the show in the title
-window's MediUX import, else the show's MediUX rule (cardOverlayPresetId),
-else the library's (mediuxCardOverlayPresetId, when its titles get their
+window's MediUX import, else the show's rule (a Title cards: From MediUX
+piece's mediuxOverlayPresetId, "none" for none; a MediUX rule's
+cardOverlayPresetId), else the library's (mediuxCardOverlayPresetId, when its titles get their
 posters from MediUX). Such a card is recorded like a designed card (template
 DESIGNED, the MediUX card as its clean copy), so Overlay Refresh keeps its
 overlays current, follows a change of preset, and puts the card back as
@@ -164,6 +165,10 @@ def mediux_presets(group: Dict[str, Any]) -> List[str]:
     for r in group.get("posterModeRules") or []:
         if isinstance(r, dict) and r.get("mode") in MEDIUX_MODES and r.get("cardOverlayPresetId"):
             out.append(str(r["cardOverlayPresetId"]))
+        tc = ((r.get("pieces") or {}).get("titlecard") if isinstance(r, dict) else None) or {}
+        if isinstance(tc, dict) and tc.get("source") == "mediux" and tc.get("mediuxOverlayPresetId") \
+                and tc.get("mediuxOverlayPresetId") != "none":
+            out.append(str(tc["mediuxOverlayPresetId"]))  # a rule's Title cards: From MediUX
     try:
         out += [str(r["preset_id"]) for r in _choice_rows(str(group.get("id") or "")) if r.get("preset_id")]
     except Exception as e:
@@ -184,6 +189,12 @@ def _rule_or_library(group: Dict[str, Any], server_id: str, rating_key: str, lib
                      tmdb_id=None, tvdb_id=None, strict: bool = False) -> Optional[str]:
     from . import piece_plan
     rule = piece_plan.title_rule(server_id, str(rating_key), library_id, True, tmdb_id, tvdb_id, strict=strict)
+    tc = piece_plan.rule_piece(rule, "titlecard")
+    if piece_plan.from_mediux(tc) and tc.get("mediuxOverlayPresetId"):
+        # A rule's Title cards: From MediUX with its own overlays, or "none"
+        # (pr-116 edits); unset falls through to the rule's or library's.
+        pid = tc["mediuxOverlayPresetId"]
+        return None if pid == "none" else str(pid)
     if rule and rule.get("mode") in MEDIUX_MODES and rule.get("cardOverlayPresetId"):
         return str(rule["cardOverlayPresetId"])
     return mediux_library_preset(group)

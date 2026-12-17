@@ -92,10 +92,13 @@ export type RulePieces = {
   // v1.9.105: a MediUX rule's "Until then" (no ranked creator has it yet)
   poster?: { waiting: 'server' | 'design'; templateId?: string | null; presetId?: string | null }
   season?: { source: 'series' | 'design' | 'server'; templateId?: string | null; presetId?: string | null }
-  backdrop?: { send: boolean }
-  thumb?: { send: boolean; presetId?: string | null }
-  // v1.9.128: overlayPresetId with send false: keep the server's title cards, with that preset's overlays
-  titlecard?: { send: boolean; presetId?: string | null; overlayPresetId?: string | null }
+  // v1.9.128: source 'mediux' with send true: From MediUX (the library's choice while no creator has it)
+  backdrop?: { send: boolean; source?: 'mediux' | null }
+  thumb?: { send: boolean; presetId?: string | null; source?: 'mediux' | null }
+  // v1.9.128: overlayPresetId with send false: keep the server's title cards, with that preset's overlays.
+  // mediuxOverlayPresetId with source 'mediux': overlays on the MediUX cards ('none'; unset = the library's)
+  titlecard?: { send: boolean; presetId?: string | null; overlayPresetId?: string | null; source?: 'mediux' | null;
+    mediuxOverlayPresetId?: string | null }
 }
 
 // v1.9.93: a library's artwork plan (backend/art_plan.py). A view of the

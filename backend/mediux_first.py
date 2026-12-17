@@ -394,16 +394,17 @@ def check_all() -> Dict[str, int]:
             continue
         out["titles"] += 1
         out["sent"] += len(res["sent"])
-    for group_id, media_type, ikey, tmdb, tvdb in backdrop_titles():
-        if is_on(group_id, media_type, tmdb, tvdb):
-            continue  # MediUX first does its backdrop itself
-        time.sleep(1.0)
-        with _run_lock:
-            res = refresh_backdrop(group_id, media_type, tmdb, tvdb, ask_mediux=True)
-        if res["state"] == "skipped" and not res["errors"]:
-            continue
-        out["titles"] += 1
-        out["sent"] += len(res["sent"])
+    for fn, rows in ((refresh_backdrop, backdrop_titles()), (refresh_thumb, thumb_titles())):
+        for group_id, media_type, ikey, tmdb, tvdb in rows:
+            if is_on(group_id, media_type, tmdb, tvdb):
+                continue  # MediUX first does its backdrop and thumb art itself
+            time.sleep(1.0)
+            with _run_lock:
+                res = fn(group_id, media_type, tmdb, tvdb, ask_mediux=True)
+            if res["state"] == "skipped" and not res["errors"]:
+                continue
+            out["titles"] += 1
+            out["sent"] += len(res["sent"])
     if out["titles"]:
         logger.info("[MEDIUX_FIRST] Daily check: %d title(s), %d upgrade(s) sent", out["titles"], out["sent"])
     flush_notifications()
@@ -612,7 +613,16 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     set_by_id: Dict[str, Dict[str, Any]] = {}
     need_template: List[int] = []
     plan = title_plan(member[0], member[1], media_type)
-    want_backdrop = plan["backdrop"]
+    # pr-116 edits: a rule can take the backdrop or thumb art From MediUX, or
+    # turn the backdrop off ("Send it" keeps the library's source).
+    _rule_ov = piece_plan.extras(None, "", None, is_tv, rule=_title_rule)
+    if _rule_ov.get("backdrop_source") == "mediux":
+        want_backdrop = True
+    elif _rule_ov["backdrop"] is not None:
+        want_backdrop = bool(_rule_ov["backdrop"] and plan["source_mediux"])
+    else:
+        want_backdrop = plan["backdrop"]
+    want_thumb = _rule_ov.get("thumb_source") == "mediux"
     # Keep pieces from one creator when possible (v1.9.94): the set with the
     # most pieces this title needs leads; the rest are filled by rank.
     preferred = (_preferred(ranked, [i for i in wanted if i < 0 or season_pick["source"] != "design"], want_backdrop, is_tv)
@@ -698,6 +708,9 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     backdrop_state = None
     if want_backdrop and still_on():
         backdrop_state = _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out)
+    thumb_state = None
+    if want_thumb and still_on():
+        thumb_state = _fill_thumb(group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out)
 
     # Backdrop / thumb art for MediUX titles, once (v1.9.92, Automatic sends).
     if still_on():
@@ -706,7 +719,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             c0 = copies[0]
             auto_extras.send_after(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
                                    (preset or {}).get("template_id"), (preset or {}).get("preset_id"), source=SOURCE,
-                                   mediux_backdrop=backdrop_state)
+                                   mediux_backdrop=backdrop_state, mediux_thumb=thumb_state)
         except Exception as e:
             logger.debug("[MEDIUX_FIRST] %s: extras failed: %s", title, e)
 
@@ -748,16 +761,24 @@ def _render_template(copy: Dict[str, Any], media_type: str, preset: Dict[str, An
         process_webhook_poster_generation(include_seasons=True, affected_seasons=seasons, **common)
 
 
+_LIBRARY = object()
+
+
 def _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on=None,
-                preferred: Optional[str] = None) -> None:
-    """Title cards: each episode on the servers from the best-ranked creator that has one."""
+                preferred: Optional[str] = None, fallback: Any = _LIBRARY) -> None:
+    """Title cards: each episode on the servers from the best-ranked creator
+    that has one. `fallback`: the preset for episodes no ranked creator has
+    (None: the server keeps its own); by default the library's (or the rule's)."""
     from . import mediux_follow as mf, mediux_ranking as mr, title_cards as tc, set_fallbacks
     # v1.9.104: the title's rule can turn title cards off or name its own preset.
     from . import piece_plan, poster_mode as _pm
     ov = piece_plan.extras_for_key(group_id, "tv", _pm.item_key("tv", tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
     if ov["cards"] is False:
         return
-    card_preset = set_fallbacks.card_preset(member[0], member[1], ov["card_preset_id"])  # v1.9.91
+    if fallback is _LIBRARY:
+        card_preset = set_fallbacks.card_preset(member[0], member[1], ov["card_preset_id"])  # v1.9.91
+    else:
+        card_preset = set_fallbacks.card_preset(member[0], member[1], fallback) if fallback else None
     if not card_preset and not any(s.get("title_cards") for s in ranked):
         return
     # Title cards picked by hand in the title window (v1.9.63) are the user's
@@ -822,7 +843,8 @@ def title_plan(server_id: str, library_id: Optional[str], media_type: str) -> Di
     except Exception:
         pass
     on = g.get("backdropSource") == "mediux"
-    return {"backdrop": on and bool(g.get("mediuxSendBackdrop")),
+    return {"source_mediux": on,
+            "backdrop": on and bool(g.get("mediuxSendBackdrop")),
             "backdrop_any": on and bool(g.get("autoSendBackdrop")),
             "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb",
             "one_creator": bool(g.get("mediuxOneCreator"))}
@@ -875,11 +897,25 @@ def _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, pref
     """The backdrop from the best-ranked creator that has one, followed.
     Returns "sent", "kept" (it follows the right one already), "held" (you
     changed it by hand), "none" (no ranked creator has one) or "failed"."""
+    return _fill_art("backdrop", group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out)
+
+
+def _fill_thumb(group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out) -> str:
+    """The thumb art from the best-ranked creator that has one, followed
+    (pr-116 edits). Like _fill_backdrop; "none" too when no server here takes
+    thumb art (Jellyfin and Emby only), so the library's choice goes out."""
     from . import mediux_follow as mf
-    row = follows.get(("backdrop", -1))
+    if not any(mf._server_type(c["server_id"]) in mf._PIECE_SERVERS["thumb"] for c in copies):
+        return "none"
+    return _fill_art("thumb", group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out)
+
+
+def _fill_art(piece, group_id, media_type, ikey, copies, ranked, rk, follows, preferred, title, out) -> str:
+    from . import mediux_follow as mf
+    row = follows.get((piece, -1))
     if _held_back(row):
         return "held"
-    best = _pick(ranked, preferred, lambda s: s.get("backdrop"))
+    best = _pick(ranked, preferred, lambda s: s.get(piece))
     if not best:
         return "kept" if row and row["status"] == "following" else "none"
     s, entry = best
@@ -889,12 +925,13 @@ def _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, pref
     sent: List[str] = []
     skipped: List[Dict[str, str]] = []
     errors: List[str] = []
-    ok = mf._import_art(group_id, media_type, ikey, copies, "backdrop", entry, sid, creator, title,
+    ok = mf._import_art(group_id, media_type, ikey, copies, piece, entry, sid, creator, title,
                         sent, skipped, errors)
     out["errors"].extend(errors)
     if ok:
         from . import mediux_ranking as mr
-        out["sent"].append(f"backdrop from {mr.creator_label(creator, rk) or creator}")
+        what = "thumb art" if piece == "thumb" else piece
+        out["sent"].append(f"{what} from {mr.creator_label(creator, rk) or creator}")
         return "sent"
     return "failed"
 
@@ -934,6 +971,25 @@ def backdrop_titles() -> List[Tuple[str, str, str, int, Optional[int]]]:
         return []
 
 
+def _rule_extras(group_id: str, media_type: str, tmdb_id, tvdb_id) -> Dict[str, Any]:
+    from . import piece_plan, poster_mode
+    return piece_plan.extras_for_key(group_id, media_type,
+                                     poster_mode.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
+
+
+def _backdrop_wanted(group_id: str, media_type: str, tmdb_id, tvdb_id, member) -> bool:
+    """A MediUX backdrop for this title: its rule's From MediUX, its rule's
+    "Send it" with a library whose backdrops are MediUX, or the library's
+    plan (pr-116 edits: rules)."""
+    ov = _rule_extras(group_id, media_type, tmdb_id, tvdb_id)
+    plan = title_plan(member[0], member[1], media_type)
+    if ov.get("backdrop_source") == "mediux":
+        return True
+    if ov["backdrop"] is not None:
+        return bool(ov["backdrop"] and plan["source_mediux"])
+    return plan["backdrop_any"]
+
+
 def refresh_backdrop(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
                      ask_mediux: bool = False) -> Dict[str, Any]:
     """The MediUX backdrop for a title whose poster isn't MediUX first: picked
@@ -949,7 +1005,7 @@ def refresh_backdrop(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
         member = mf._member_for_group(group_id, media_type, tmdb_id)
         if not ikey or not member:
             return out
-        if not title_plan(member[0], member[1], media_type)["backdrop_any"]:
+        if not _backdrop_wanted(group_id, media_type, tmdb_id, tvdb_id, member):
             _bd_remember(group_id, media_type, ikey, tmdb_id, tvdb_id, False)
             out["state"] = "off"
             return out
@@ -987,13 +1043,112 @@ def backdrop_for_new(server_id: str, rating_key: str, library_id: Optional[str],
         return "none"
 
 
+# --- MediUX thumb art from a rule (pr-116 edits) --------------------------------
+# A label or tag rule's Thumb art: From MediUX. The best-ranked creator's thumb
+# art goes out (Jellyfin and Emby take it), followed and upgraded by the daily
+# check. While no ranked creator has one, the library's choice goes out
+# (auto_extras.send_after). MediUX first titles get theirs in _refresh.
+
+_TH_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_thumb_titles (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+             "item_key TEXT NOT NULL, tmdb_id INTEGER NOT NULL, tvdb_id INTEGER, "
+             "PRIMARY KEY (group_id, media_type, item_key))")
+
+
+def _th_remember(group_id: str, media_type: str, ikey: str, tmdb_id: int, tvdb_id, on: bool) -> None:
+    with db.get_db() as conn:
+        conn.execute(_TH_TABLE)
+        if on:
+            conn.execute("INSERT OR REPLACE INTO mediux_thumb_titles VALUES (?,?,?,?,?)",
+                         (group_id, media_type, ikey, int(tmdb_id), int(tvdb_id) if tvdb_id else None))
+        else:
+            conn.execute("DELETE FROM mediux_thumb_titles WHERE group_id=? AND media_type=? AND item_key=?",
+                         (group_id, media_type, ikey))
+        conn.commit()
+    if on:
+        try:
+            from . import mediux_follow as mf
+            mf.schedule_check()
+        except Exception:
+            pass
+
+
+def thumb_titles() -> List[Tuple[str, str, str, int, Optional[int]]]:
+    try:
+        with db.get_db() as conn:
+            conn.execute(_TH_TABLE)
+            return [(r[0], r[1], r[2], int(r[3]), r[4]) for r in conn.execute(
+                "SELECT group_id, media_type, item_key, tmdb_id, tvdb_id FROM mediux_thumb_titles")]
+    except Exception:
+        return []
+
+
+def refresh_thumb(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
+                  ask_mediux: bool = False) -> Dict[str, Any]:
+    """The MediUX thumb art a title's rule asks for. Never raises.
+    {"state": sent | kept | held | none | failed | off | skipped, "sent", "errors"}."""
+    from . import custom_posters, mediux_ranking as mr, mediux_follow as mf
+    out: Dict[str, Any] = {"state": "skipped", "sent": [], "errors": []}
+    try:
+        is_tv = media_type == "tv"
+        if is_tv and not tvdb_id:
+            tvdb_id = _tvdb_for(tmdb_id)
+        ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        member = mf._member_for_group(group_id, media_type, tmdb_id)
+        if not ikey or not member:
+            return out
+        if _rule_extras(group_id, media_type, tmdb_id, tvdb_id).get("thumb_source") != "mediux":
+            _th_remember(group_id, media_type, ikey, tmdb_id, tvdb_id, False)
+            out["state"] = "off"
+            return out
+        _gid, copies = mf._copies(member[0], member[1], media_type, tmdb_id, tvdb_id)
+        if not copies:
+            return out
+        if not any(mf._server_type(c["server_id"]) in mf._PIECE_SERVERS["thumb"] for c in copies):
+            out["state"] = "none"  # no server here takes thumb art from MediUX
+            return out
+        sets = _sets(media_type, tmdb_id, ask_mediux)
+        if sets is None:
+            return out
+        rk = mr.ranking()
+        ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+        follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
+        title = copies[0].get("title") or ikey
+        out["state"] = _fill_thumb(group_id, media_type, ikey, copies, ranked, rk, follows, None, title, out)
+        _th_remember(group_id, media_type, ikey, tmdb_id, tvdb_id, out["state"] != "held")
+        if out["sent"]:
+            _note(title, {"sent": out["sent"], "template": [], "errors": []}, _library(group_id, copies[0]))
+            logger.info("[MEDIUX_FIRST] %s: sent %s", title, ", ".join(out["sent"]))
+    except Exception as e:
+        logger.warning("[MEDIUX_FIRST] Thumb art for %s tmdb %s failed: %s", media_type, tmdb_id, e)
+        out["errors"].append(str(e))
+    return out
+
+
+def thumb_for_new(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool) -> str:
+    """auto_extras: a new title's MediUX thumb art. Returns the state."""
+    from . import custom_posters
+    media_type = "tv" if is_tv else "movie"
+    try:
+        tmdb_id, tvdb_id = db.get_ids_for_rating_key(str(rating_key))
+        if not tmdb_id:
+            return "none"
+        gid, _m = custom_posters.group_members(server_id, str(library_id or ""), media_type)
+        return refresh_thumb(gid, media_type, int(tmdb_id), tvdb_id)["state"]
+    except Exception as e:
+        logger.debug("[MEDIUX_FIRST] Thumb art for %s failed: %s", rating_key, e)
+        return "none"
+
+
 # --- MediUX title cards for Simposter design shows (pr-116 edits) ---------------
 # A TV library's Title cards: From MediUX (titleCardSource "mediux") with a
 # poster plan that isn't MediUX: each show whose poster is Simposter design
 # gets its title cards from the best-ranked creator that has them, followed,
 # and upgraded by the daily check, like MediUX first's title cards. While no
 # ranked creator has an episode's card, the library's "Until then" preset
-# (cardFallbackPresetId) makes it, or the server keeps its own.
+# (cardFallbackPresetId) makes it, or the server keeps its own. A label or
+# tag rule's Title cards: From MediUX does the same for its shows with any
+# poster choice but MediUX first, with the library's choice for the episodes
+# no ranked creator has (_library_card_choice).
 
 _CARD_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_card_titles (group_id TEXT NOT NULL, item_key TEXT NOT NULL, "
                "tmdb_id INTEGER NOT NULL, tvdb_id INTEGER, PRIMARY KEY (group_id, item_key))")
@@ -1039,9 +1194,28 @@ def cards_plan(server_id: str, library_id: Optional[str]) -> Dict[str, Any]:
     return {"on": on, "auto": on and bool(g.get("autoSendTitleCards"))}
 
 
+def _library_card_choice(server_id: str, library_id: Optional[str], mode: str) -> Optional[str]:
+    """The title card preset the library would use for a show with this
+    poster choice, for a rule's From MediUX while no creator has a card:
+    the library's "Until then" when its title cards are MediUX, its design
+    preset when it sends title cards with a Simposter design poster, else
+    None (the server keeps its own)."""
+    g: Dict[str, Any] = {}
+    try:
+        from .config import get_library_group_for
+        g = get_library_group_for(server_id or "plex-1", str(library_id or ""), "tv") or {}
+    except Exception:
+        pass
+    if g.get("titleCardSource") == "mediux" or g.get("posterModeDefault") in MODES:
+        return g.get("cardFallbackPresetId") or None
+    if g.get("autoSendTitleCards") and mode == "full":
+        return g.get("cardFallbackPresetId") or None
+    return None
+
+
 def refresh_cards(group_id: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False) -> Dict[str, Any]:
-    """MediUX title cards for one Simposter design show (see above). Never
-    raises. {"state": done | off | skipped | not_design, "sent", "errors"}."""
+    """MediUX title cards for one Simposter design show, or a show whose rule
+    takes title cards From MediUX (see above). Never raises. {"state": done | off | skipped | not_design, "sent", "errors"}."""
     from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, piece_plan, poster_mode
     out: Dict[str, Any] = {"state": "skipped", "sent": [], "errors": []}
     try:
@@ -1051,7 +1225,9 @@ def refresh_cards(group_id: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = 
         member = mf._member_for_group(group_id, "tv", tmdb_id)
         if not ikey or not member:
             return out
-        if not cards_plan(member[0], member[1])["auto"]:
+        library_on = cards_plan(member[0], member[1])["auto"]
+        rule_on = _rule_extras(group_id, "tv", tmdb_id, tvdb_id).get("card_source") == "mediux"
+        if not (library_on or rule_on):
             _cards_remember(group_id, ikey, tmdb_id, tvdb_id, False)
             out["state"] = "off"
             return out
@@ -1059,13 +1235,23 @@ def refresh_cards(group_id: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = 
         if not copies:
             return out
         c = copies[0]
-        # Only shows whose poster is Simposter design: MediUX first shows get
-        # theirs from MediUX first, and a rule's own title card choice wins.
+        # The library's From MediUX: only shows whose poster is Simposter
+        # design, unless the show's rule picks its own title cards. A rule's
+        # From MediUX: any poster choice but MediUX first (which does its
+        # title cards itself), and the library's choice while no creator has
+        # an episode's card (pr-116 edits).
         mode, _r = poster_mode.effective_for_item(c["server_id"], str(c["rating_key"]), c.get("library_id"), True,
                                                   strict=True)
         ov = piece_plan.extras(c["server_id"], str(c["rating_key"]), c.get("library_id"), True, tmdb_id, tvdb_id,
                                strict=True)
-        if mode != "full" or ov["cards"] is not None:
+        fallback: Any = _LIBRARY
+        if mode in MODES:
+            ok = False
+        elif ov.get("card_source") == "mediux":
+            ok, fallback = True, _library_card_choice(member[0], member[1], mode)
+        else:
+            ok = library_on and mode == "full" and ov["cards"] is None
+        if not ok:
             _cards_remember(group_id, ikey, tmdb_id, tvdb_id, False)
             out["state"] = "not_design"
             return out
@@ -1077,7 +1263,7 @@ def refresh_cards(group_id: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = 
         follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, "tv", ikey)}
         _cards_remember(group_id, ikey, tmdb_id, tvdb_id, True)
         res: Dict[str, Any] = {"sent": [], "template": [], "errors": []}
-        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, res)
+        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, res, fallback=fallback)
         out.update(state="done", sent=res["sent"] + res["template"], errors=res["errors"])
         if out["sent"]:
             title = c.get("title") or ikey

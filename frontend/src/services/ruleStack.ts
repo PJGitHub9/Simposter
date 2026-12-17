@@ -40,6 +40,7 @@ export function ruleSets(r: PosterModeRule, piece: StackPiece): string | null {
   }
   const v = p[piece]
   if (!v || typeof v.send !== 'boolean') return null
+  if (v.send && (v as { source?: string | null }).source === 'mediux') return 'From MediUX'
   return v.send ? (piece === 'titlecard' ? 'Send them' : 'Send it') : "Don't send"
 }
 

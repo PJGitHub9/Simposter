@@ -6,6 +6,8 @@ from backend import piece_plan, poster_mode, design_preset, art_plan, auto_extra
 from backend.api import webhooks
 import backend.api.batch as batch
 
+EXTRAS = piece_plan.extras  # test_send_after_rule_override replaces it
+
 G = "gtv"
 
 
@@ -69,7 +71,8 @@ def test_rule_extras():
     set_rule_reason('sonarr tag "anime"', "full")
     ov = piece_plan.extras("jellyfin-1", "9", "L1", True)
     assert ov == {"backdrop": False, "thumb": True, "thumb_preset_id": "th", "cards": True, "card_preset_id": "tc",
-                  "card_overlay_preset_id": None}
+                  "card_overlay_preset_id": None, "backdrop_source": None, "thumb_source": None,
+                  "card_source": None, "card_mediux_overlay_preset_id": None}
     assert piece_plan.extras_for_key(G, "tv", ("tvdb", "5"))["cards"] is True
     set_rule_reason(None, None)
     assert piece_plan.extras("jellyfin-1", "9", "L1", True)["backdrop"] is None
@@ -178,7 +181,25 @@ def test_mediux_rule_until_then():
     assert design_preset.mediux_fallback("jellyfin-1", "L1", "tv", rule) is None
 
 
+def test_rule_from_mediux_pieces():
+    """pr-116 edits: From MediUX pieces, and stacking: Don't send still wins."""
+    rule = {"pieces": {"backdrop": {"send": True, "source": "mediux"},
+                       "thumb": {"send": True, "source": "mediux", "presetId": "old"},
+                       "titlecard": {"send": True, "source": "mediux", "mediuxOverlayPresetId": "ov"}}}
+    ov = EXTRAS(None, "", None, True, rule=rule)
+    assert (ov["backdrop"], ov["backdrop_source"], ov["thumb"], ov["thumb_source"], ov["thumb_preset_id"]) == \
+        (True, "mediux", True, "mediux", None)
+    assert (ov["cards"], ov["card_source"], ov["card_mediux_overlay_preset_id"], ov["card_preset_id"]) == \
+        (True, "mediux", "ov", None)
+    a = {"source": "plex_label", "value": "a", "pieces": {"backdrop": {"send": True, "source": "mediux"}}}
+    b = {"source": "plex_label", "value": "b", "pieces": {"backdrop": {"send": False}}}
+    c = {"source": "plex_label", "value": "c", "pieces": {"backdrop": {"send": True}}}
+    assert piece_plan.stack([a, b], None)["pieces"]["backdrop"] == {"send": False}
+    assert piece_plan.stack([a, c], None)["pieces"]["backdrop"]["source"] == "mediux"
+    assert piece_plan.stack([c, a], None)["pieces"]["backdrop"] == {"send": True}
+
+
 if __name__ == "__main__":
     _harness.run([test_season_choice_library_and_rule, test_rule_extras, test_art_plan_round_trip,
                   test_webhook_keeps_server_seasons, test_webhook_design_seasons, test_send_after_rule_override,
-                  test_mediux_rule_until_then])
+                  test_mediux_rule_until_then, test_rule_from_mediux_pieces])

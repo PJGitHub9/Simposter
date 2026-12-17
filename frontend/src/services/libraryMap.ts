@@ -114,7 +114,10 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
 
     // Backdrop (auto_extras.send_after)
     let backdrop: Cell
-    if (typeof pieces.backdrop?.send === 'boolean') {
+    if (pieces.backdrop?.send && pieces.backdrop.source === 'mediux') {
+      // v1.9.128: the rule's From MediUX; the library's choice while no creator has one
+      backdrop = { text: "MediUX creators; until then the library's choice", from: 'rule' }
+    } else if (typeof pieces.backdrop?.send === 'boolean') {
       backdrop = pieces.backdrop.send ? { text: `Sent (${backSrc})`, from: 'rule' } : { text: 'Not sent', from: 'rule' }
     } else {
       const on = mode === 'leave_alone' ? false
@@ -127,7 +130,9 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
     // Thumb art
     let thumb: Cell
     const thumbName = (id?: string | null) => (id ? nameOf(thumbPresets, id) : 'poster preset at 16:9')
-    if (typeof pieces.thumb?.send === 'boolean') {
+    if (pieces.thumb?.send && pieces.thumb.source === 'mediux') {
+      thumb = { text: "MediUX creators (Jellyfin and Emby); until then the library's choice", from: 'rule' }
+    } else if (typeof pieces.thumb?.send === 'boolean') {
       thumb = pieces.thumb.send ? { text: `Sent: ${thumbName(pieces.thumb.presetId || plan.thumb.presetId)}`, from: 'rule' }
         : { text: 'Not sent', from: 'rule' }
     } else {
@@ -148,6 +153,14 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       if (rc?.send === false && rc.overlayPresetId && mode !== 'leave_alone' && !mediux) {
         cards = { text: `Keep the server's, with overlays from ${nameOf(cardPresets, rc.overlayPresetId)}`, from: 'rule' }
       } else if (rc?.send === false) cards = { text: 'Not sent', from: 'rule' }
+      else if (rc?.send && rc.source === 'mediux') {
+        // v1.9.128: the rule's From MediUX, with any poster choice
+        const mxOv = rc.mediuxOverlayPresetId === 'none' ? null
+          : rc.mediuxOverlayPresetId || ((group.titleCardSource === 'mediux' || libMediux)
+            ? group.mediuxCardOverlayPresetId : null)
+        cards = { text: "MediUX creators; until then the library's choice"
+          + (mxOv ? `, with overlays from ${nameOf(cardPresets, mxOv)}` : ''), from: 'rule' }
+      }
       else if (mediux) {
         cards = { text: `MediUX creators; until then ${pName ? `make it with ${pName}` : "keep the server's"}`, from }
       } else if (mode === 'full' && rc?.send === undefined

@@ -220,9 +220,53 @@ def test_mediux_title_cards_for_a_simposter_design_show():
         mx.cards_plan, poster_mode.effective_for_item, piece_plan.extras = keep
 
 
+def test_rule_from_mediux_title_cards_with_any_poster():
+    """pr-116 edits: a rule's Title cards: From MediUX gives a show the
+    ranked creators' cards whatever its poster (but MediUX first), with the
+    library off; the library's choice (none here) for the rest."""
+    from backend import piece_plan, set_fallbacks
+    w = show_set("w", "willtong93", cards={1: {1: entry("w11")}})
+    setup([w], seasons=())
+    EPISODES.extend([{"key": "e1", "season": 1, "episode": 1}, {"key": "e2", "season": 1, "episode": 2}])
+    keep = (mx.cards_plan, poster_mode.effective_for_item, piece_plan.extras, piece_plan.extras_for_key,
+            set_fallbacks.make_cards)
+    state = {"mode": "leave_alone", "src": "mediux"}
+    made = []
+    try:
+        mx.cards_plan = lambda s, l: {"on": False, "auto": False}
+        poster_mode.effective_for_item = lambda *a, **k: (state["mode"], "")
+        ov = lambda *a, **k: {"cards": True if state["src"] else None, "card_preset_id": None,
+                              "card_source": state["src"]}
+        piece_plan.extras = ov
+        piece_plan.extras_for_key = ov
+        set_fallbacks.make_cards = lambda *a, **k: made.append(a)
+        r = mx.refresh_cards(GID, 1399, 383203, ask_mediux=True)
+        assert r["state"] == "done", r
+        assert CARDS == [("willtong93", [(1, 1)])], CARDS
+        assert made == []  # the library sends no title cards for this show: the server keeps E2's
+        assert [t[:3] for t in mx.card_titles()] == [(GID, "tmdb:1399", 1399)]
+        state["mode"] = "mediux"
+        assert mx.refresh_cards(GID, 1399, 383203)["state"] == "not_design"
+        state.update(mode="full", src=None)
+        assert mx.refresh_cards(GID, 1399, 383203)["state"] == "off" and mx.card_titles() == []
+        # The library's choice for a design show: its design preset.
+        import backend.config as cfg
+        keep_g = cfg.get_library_group_for
+        cfg.get_library_group_for = lambda *a: {"autoSendTitleCards": True, "cardFallbackPresetId": "tc1"}
+        try:
+            assert mx._library_card_choice("plex-1", "2", "full") == "tc1"
+            assert mx._library_card_choice("plex-1", "2", "overlay_only") is None
+        finally:
+            cfg.get_library_group_for = keep_g
+    finally:
+        (mx.cards_plan, poster_mode.effective_for_item, piece_plan.extras, piece_plan.extras_for_key,
+         set_fallbacks.make_cards) = keep
+
+
 if __name__ == "__main__":
     _harness.run([test_fill_from_ranked_creators_then_template, test_upgrade_when_better_creator_posts,
                   test_outage_never_falls_back_to_template, test_hand_change_is_kept,
                   test_leaving_the_mode_stops_following_what_it_sent, test_overlays_mode_and_gate,
                   test_title_cards_by_rank_per_episode, test_rules_accept_the_new_modes,
-                  test_mediux_title_cards_for_a_simposter_design_show])
+                  test_mediux_title_cards_for_a_simposter_design_show,
+                  test_rule_from_mediux_title_cards_with_any_poster])

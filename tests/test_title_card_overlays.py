@@ -833,5 +833,27 @@ def test_mediux_title_cards_with_a_simposter_design_poster():
     assert tco.mediux_library_preset(dict(after, **grp)) is None
 
 
+def test_rule_from_mediux_title_cards_pick_their_overlays():
+    """pr-116 edits: a rule's Title cards: From MediUX names the overlays for
+    the show's MediUX cards ("none" for none; unset: the library's)."""
+    keep = piece_plan.title_rule
+    g = {"id": "g", "mediaType": "tv", "posterModeDefault": "full", "titleCardSource": "mediux",
+         "mediuxCardOverlayPresetId": "lib",
+         "posterModeRules": [{"value": "x", "mode": "library",
+                              "pieces": {"titlecard": {"send": True, "source": "mediux",
+                                                       "mediuxOverlayPresetId": "rp"}}}]}
+    piece = {"send": True, "source": "mediux", "mediuxOverlayPresetId": "rp"}
+    try:
+        piece_plan.title_rule = lambda *a, **k: {"mode": "library", "pieces": {"titlecard": piece}}
+        assert tco._rule_or_library(g, "plex-1", "1", "2") == "rp"
+        piece["mediuxOverlayPresetId"] = "none"
+        assert tco._rule_or_library(g, "plex-1", "1", "2") is None
+        piece.pop("mediuxOverlayPresetId")
+        assert tco._rule_or_library(g, "plex-1", "1", "2") == "lib"
+        assert "rp" in tco.mediux_presets(g)
+    finally:
+        piece_plan.title_rule = keep
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])
