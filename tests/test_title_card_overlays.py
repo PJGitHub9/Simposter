@@ -255,8 +255,32 @@ def test_show_gone_from_the_library_drops_its_records():
     with db.get_db() as c:
         c.execute("DELETE FROM tv_cache")
         c.commit()
+    # The library cache is empty but the server still has the episodes with
+    # our cards: the records and clean copies stay, so the overlays are never
+    # drawn on top of themselves when the show is listed again
+    run()
+    assert set(tco._rows("jellyfin-1")) == {"e11", "e12"} and tco.clean_path("jellyfin-1", "e11") is not None
+    # Gone from the server too: forgotten
+    EPS["jellyfin-1"] = []
     run()
     assert not tco._rows("jellyfin-1") and tco.clean_path("jellyfin-1", "e11") is None
+
+
+def test_a_show_listed_again_doesnt_get_its_overlays_twice():
+    setup()
+    original = dict(ON_SERVER)
+    run()
+    with db.get_db() as c:
+        c.execute("UPDATE tv_cache SET library_id = '9'")   # briefly in another library
+        c.commit()
+    run()
+    with db.get_db() as c:
+        c.execute("UPDATE tv_cache SET library_id = '5'")
+        c.commit()
+    EPS["jellyfin-1"][0]["stamp"] += "x"                    # makes the run download it
+    UPLOADS.clear()
+    counts, _ = run("apply", force=True)
+    assert tco._read_clean("jellyfin-1", "e11") == original["e11"], counts   # still the server's own image
 
 
 def test_episode_gone_drops_its_record():
@@ -314,11 +338,14 @@ def test_artwork_plan_round_trip():
     plan["titlecard"].update(overlays=True, overlayPresetId=None)
     art_plan.apply(after, {}, plan)
     assert after["titleCardOverlayPresetId"] is None
-    # With MediUX posters, title cards come from MediUX: no overlays on them
+    # With MediUX posters, title cards come from MediUX: no overlays on them,
+    # and the stored choice is kept for a switch back
     plan = art_plan.from_legacy(dict(GROUP, posterModeDefault="mediux"), {})
-    after = {"id": "g-tv", "mediaType": "tv", "members": []}
+    after = {"id": "g-tv", "mediaType": "tv", "members": [], "titleCardOverlayPresetId": "cardp"}
     art_plan.apply(after, {}, plan)
-    assert after["titleCardOverlayPresetId"] is None
+    assert after["titleCardOverlayPresetId"] == "cardp" and tco.group_setting(after) is None
+    after["posterModeDefault"] = "overlay_only"
+    assert tco.group_setting(after) == ["cardp"]
 
 
 def test_preset_overlays_change_the_cards():
@@ -571,6 +598,58 @@ def test_the_designer_preview_uses_the_episodes_values():
     meta = tco.design_metadata(46952, 1, 2, "jellyfin-1")
     assert meta["episode_rating_key"] == "e12" and meta["episode_code"] == "S01E02", meta
     assert tco.design_metadata(46952, 9, 9) == {}
+
+
+
+# --- overnight review fixes -------------------------------------------------
+
+def test_a_failed_episode_fetch_keeps_maintainerrs_episode_collections():
+    from backend import maintainerr_client as mc, maintainerr_data as md
+    setup()
+    _maintainerr([("episode", "e12", 46952, 266189, "Episodes Leaving Plex", "2027-01-20T10:00:00.000Z")])
+
+    def fetch(type_id, *a, **k):
+        if type_id == "episode":
+            raise mc.MaintainerrError("timed out")
+        return []
+    mc.fetch_overlay_data = fetch
+    assert md.sync(force=True)
+    assert md.lookup_episode("e12", "jellyfin"), "the last episode rows are kept"
+
+
+def test_a_show_whose_mode_cant_be_read_is_left_alone():
+    from backend import poster_mode as pm
+    setup()
+
+    def broken(*a, strict=False, **k):
+        if strict:
+            raise RuntimeError("database locked")
+        return ("full", "")
+    pm.effective_for_item = broken
+    counts, items = run()
+    assert not UPLOADS and counts["failed"] == 1, counts
+    assert "artwork plan" in items[0]["reason"]
+
+
+def test_a_card_sent_with_unsaved_overlays_is_kept_as_sent():
+    setup(dict(GROUP, titleCardOverlayPresetId=None))
+    db.save_overlay_config("ov2", "Other", [dict(BADGE, position_x=0.5)])
+    ep = EPS["jellyfin-1"][0]
+    c = {"type": "jellyfin", "server_id": "jellyfin-1", "rating_key": "show-1", "title": "The Blacklist", "year": 2013}
+    tc._send_designed(c, ep, img((200, 200, 200)), {"overlay_config_ids": ["ov2"]}, "cardp", "g-tv",
+                      46952, 266189, {})
+    assert tco._rows("jellyfin-1")["e11"]["preset_id"] is None     # not the preset's saved list
+    sent = ON_SERVER["e11"]
+    UPLOADS.clear()
+    counts, _ = run()
+    assert not UPLOADS and ON_SERVER["e11"] == sent, counts       # a refresh doesn't swap its overlays
+
+
+def test_a_mediux_group_keeps_its_stored_title_card_overlay_choice():
+    g = dict(GROUP, posterModeDefault="mediux")
+    assert tco.library_preset(g) is None and tco.group_setting(g) is None
+    grp, _ = art_plan.to_legacy(art_plan.from_legacy(g, {}))
+    assert "titleCardOverlayPresetId" not in grp
 
 
 if __name__ == "__main__":

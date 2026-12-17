@@ -541,6 +541,10 @@ def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: 
     overlays drawn for that episode (pr-116 edits). Raises like _send."""
     from . import title_card_overlays as tco
     ids, below = tco.option_lists(options)
+    if preset_id and (ids, below) != tco.preset_lists(preset_id):
+        # Sent with overlays the preset doesn't have saved (the designer's
+        # unsaved edits): kept as sent, not redrawn from the preset later.
+        preset_id = None
     payload, record = base, None
     if ids:
         show = {"server_id": c["server_id"], "rating_key": str(c["rating_key"]), "title": c.get("title"),

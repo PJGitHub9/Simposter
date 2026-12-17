@@ -1325,7 +1325,7 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
             cards = title_card_overlays.run_for_group(
                 group, mode, force=force, report=card_item, only=card_only,
                 progress=lambda text: _update_status(group_id, {"current": text}))
-            if not cards.get("checked"):
+            if not any(cards.values()):  # failures count, even with nothing checked
                 cards = {}
 
         stats = {"checked": len(states), **counts}

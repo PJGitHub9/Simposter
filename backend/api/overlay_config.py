@@ -560,6 +560,10 @@ def api_overlay_preview_metadata(
                 base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type}
                 if episode_key:
                     base_meta["episode_rating_key"] = str(episode_key)
+                    try:  # its server's type, for its Maintainerr episode collections
+                        base_meta["media_server"] = db.get_server_id_for_rating_key(str(rating_key)) or "plex-1"
+                    except Exception:
+                        pass
                 ctx = overlay_engine.build_context(base_meta, elements=stand_in)
                 for f in wanted:
                     if ctx.get(f) not in (None, ""):

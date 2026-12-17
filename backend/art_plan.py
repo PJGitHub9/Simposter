@@ -151,8 +151,9 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "seasonPresetId": p["season"].get("presetId") or None if p["season"]["source"] == "design" else None,
     }
     card_preset = tc.get("overlayPresetId") or None
-    card_overlays = not mediux and tc["source"] == "server" and tc["overlays"] and card_preset
-    grp["titleCardOverlayPresetId"] = str(card_preset) if card_overlays else None
+    card_overlays = tc["source"] == "server" and tc["overlays"] and card_preset
+    if not mediux:  # MediUX posters: kept as stored, like autoSendTitleCards
+        grp["titleCardOverlayPresetId"] = str(card_preset) if card_overlays else None
     thumb_on = th["auto"] and th["source"] == "design"
     back_on = bd["auto"] and bd["source"] != "server"
     if mediux:

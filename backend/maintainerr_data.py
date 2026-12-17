@@ -109,10 +109,17 @@ def sync(force: bool = False) -> bool:
                 try:
                     rows.extend(_rows_from(type_id, mc.fetch_overlay_data(type_id)))
                 except mc.MaintainerrError as e:
-                    # An older Maintainerr may not take episodes: keep the rest.
+                    # An older Maintainerr may not take episodes, or the request
+                    # failed this time: keep the episode rows we have, so title
+                    # cards don't lose (and later regain) their leaving badges.
                     if type_id != "episode":
                         raise
-                    logger.info("[MAINTAINERR] Couldn't read the episode collections: %s", e)
+                    logger.info("[MAINTAINERR] Couldn't read the episode collections, keeping the last ones: %s", e)
+                    with db.get_db() as conn:
+                        rows.extend(tuple(r) for r in conn.execute(
+                            "SELECT media_type, media_server_id, tmdb_id, tvdb_id, collection_id, collection_name, "
+                            "arr_action, deletion_date, media_server_type FROM maintainerr_items "
+                            "WHERE media_type = 'episode'").fetchall())
         except mc.MaintainerrError as e:
             with db.get_db() as conn:
                 conn.execute("INSERT INTO maintainerr_sync (id, fetched_at, last_error, last_attempt_at) VALUES (1, "

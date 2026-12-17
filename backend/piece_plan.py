@@ -436,7 +436,9 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
             card_overlays = None  # pr-116 edits: overlays on the server's own title cards
             if ov["cards"] is False:
                 text = "Not sent"
-                card_overlays = ov.get("card_overlay_preset_id")
+                # Leave alone and MediUX shows never get them (title_card_overlays.show_preset)
+                if not mediux and mode != "leave_alone":
+                    card_overlays = ov.get("card_overlay_preset_id")
             elif mediux:
                 text = "From your MediUX creators"
             else:

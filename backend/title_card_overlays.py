@@ -85,6 +85,8 @@ def library_preset(group: Optional[Dict[str, Any]]) -> Optional[str]:
     g = group or {}
     if g.get("mediaType") == "movie":
         return None
+    if g.get("posterModeDefault") in ("mediux", "mediux_overlay"):
+        return None  # MediUX title cards: a stored choice waits for a switch back
     pid = g.get("titleCardOverlayPresetId")
     return str(pid) if pid else None
 
@@ -152,7 +154,15 @@ def prepare_states(group: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Stand-ins for overlay_refresh.prepare_data(), so a run fetches the
     Maintainerr/Seerr data and lists the title card overlays use."""
     out = []
-    for pid in group_setting(group) or []:
+    pids = list(group_setting(group) or [])
+    try:  # designed cards' own presets too
+        for r in group_rows(str(group.get("id") or "")):
+            pid = r.get("preset_id")
+            if r.get("template_id") == DESIGNED and pid and pid not in pids:
+                pids.append(str(pid))
+    except Exception as e:
+        logger.debug("%s Presets of the group's designed cards: %s", LOG, e)
+    for pid in pids:
         ids, below = preset_lists(pid)
         if ids:
             out.append({"template_id": TEMPLATE, "preset_id": None, "media_type": "tv",
@@ -521,7 +531,8 @@ def show_preset(show: Dict[str, Any], group: Dict[str, Any]) -> Optional[str]:
     cards or turns them off); SKIP for a Leave alone show (never touched).
     Raises when the plan can't be read: the caller leaves the show alone."""
     from . import piece_plan, poster_mode
-    mode, _reason = poster_mode.effective_for_item(show["server_id"], show["rating_key"], show["library_id"], True)
+    mode, _reason = poster_mode.effective_for_item(show["server_id"], show["rating_key"], show["library_id"], True,
+                                                   strict=True)
     if mode == "leave_alone":
         return SKIP
     if mode in ("mediux", "mediux_overlay"):
@@ -605,8 +616,9 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                 _designed_step(show, typ, ep, row, own[key], mode, force, counts, emit, seasons)
             continue
         if row and row.get("template_id") == DESIGNED:
-            _delete(server_id, key)  # no longer Simposter's card
-            row = None
+            # No longer recorded as Simposter's card: the card as designed is
+            # its clean copy, so any overlays are drawn on that, never on top.
+            row = {**row, "template_id": CARD_TEMPLATE}
         if row is None and not ids:
             continue  # nothing to draw, nothing to put back
         label = _label(show, ep)
@@ -855,9 +867,8 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
             if whole and mode != "check":
                 # Shows that left the library: forget their cards.
                 listed = {(sh["server_id"], sh["rating_key"]) for sh in shows}
-                for row in group_rows(group_id):
-                    if (row["server_id"], str(row.get("show_key") or "")) not in listed:
-                        _delete(row["server_id"], str(row["item_id"]))
+                _forget_unlisted([r for r in group_rows(group_id)
+                                  if (r["server_id"], str(r.get("show_key") or "")) not in listed])
             for show in shows:
                 if progress:
                     progress(f"Title cards: {show.get('title') or show['rating_key']}")
@@ -897,6 +908,30 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
     return total
 
 
+def _forget_unlisted(rows: List[Dict[str, Any]]) -> None:
+    """Records of shows the group no longer lists. A card that has our
+    overlays is only forgotten once the server no longer lists its episode:
+    forgetting it while it's still there (the library cache briefly empty, a
+    show moved to another group) would make its overlaid card the next clean
+    copy, and the overlays would be drawn on top of themselves."""
+    from . import title_cards as tc
+    listed: Dict[Tuple[str, str], Optional[Set[str]]] = {}
+    for r in rows:
+        server_id, key, show_key = r["server_id"], str(r["item_id"]), str(r.get("show_key") or "")
+        if not r.get("fingerprint"):
+            _delete(server_id, key)  # the server shows its own image (or the card as Simposter made it)
+            continue
+        if (server_id, show_key) not in listed:
+            try:
+                listed[(server_id, show_key)] = {str(e["key"]) for e in tc.episodes(server_id, show_key, refresh=True)}
+            except Exception as e:
+                logger.debug("%s Episodes of show %s on %s (kept its records): %s", LOG, show_key, server_id, e)
+                listed[(server_id, show_key)] = None
+        eps = listed[(server_id, show_key)]
+        if eps is not None and key not in eps:
+            _delete(server_id, key)
+
+
 def by_overlay(config_id: str) -> List[Dict[str, Any]]:
     """Title cards drawn with a preset that has this overlay, per library
     group: [{group_id, keys, items: [{title, server_id}]}] (one item per show
@@ -908,8 +943,7 @@ def by_overlay(config_id: str) -> List[Dict[str, Any]]:
     with db.get_db() as conn:
         _ensure(conn)
         rows = [dict(r) for r in conn.execute(
-            "SELECT server_id, item_id, group_id, show_key, label, preset_id FROM title_card_overlays "
-            "WHERE fingerprint IS NOT NULL OR template_id = ?", (DESIGNED,)).fetchall()]
+            "SELECT server_id, item_id, group_id, show_key, label, preset_id FROM title_card_overlays").fetchall()]
     for r in rows:
         if str(r.get("preset_id") or "") not in presets or not r.get("group_id"):
             continue
@@ -928,9 +962,8 @@ def by_preset(preset_id: str) -> List[Dict[str, Any]]:
     with db.get_db() as conn:
         _ensure(conn)
         rows = [dict(r) for r in conn.execute(
-            "SELECT server_id, item_id, group_id, show_key, label FROM title_card_overlays "
-            "WHERE (fingerprint IS NOT NULL OR template_id = ?) AND preset_id = ?",
-            (DESIGNED, str(preset_id))).fetchall()]
+            "SELECT server_id, item_id, group_id, show_key, label FROM title_card_overlays WHERE preset_id = ?",
+            (str(preset_id),)).fetchall()]
     for r in rows:
         if not r.get("group_id"):
             continue
