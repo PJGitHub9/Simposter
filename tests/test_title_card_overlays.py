@@ -410,7 +410,9 @@ def test_refresh_offers_after_an_overlay_or_preset_save():
     run()
     found = api.api_overlay_refresh_by_overlay("ov1")
     assert found["total_cards"] == 1 and len(found["groups"][0]["keys"]) == 2, found
-    assert found["groups"][0]["items"][0]["title"] == "The Blacklist (title cards)"
+    g = found["groups"][0]
+    assert g["items"][0]["title"] == "The Blacklist" and g["items"][0]["kind"] == "card", g
+    assert g["card_presets"] == ["Card overlays"] and g["group_name"] == "TV", g
     assert api.api_overlay_refresh_by_overlay("nope")["total"] == 0
     req = api.PresetRefreshRequest(template_id="titlecard", preset_id="cardp", old={})
     got = api.api_overlay_refresh_by_preset(req)
@@ -420,6 +422,27 @@ def test_refresh_offers_after_an_overlay_or_preset_save():
     save_overlay([dict(BADGE, position_x=0.5)])
     overlay_refresh.run_group("g-tv", apply=True, only_keys=found["groups"][0]["keys"])
     assert sorted(k for k, _ in UPLOADS) == ["e11", "e12"], UPLOADS
+
+
+def test_refresh_offer_never_shows_a_groups_internal_id():
+    from backend.api import overlay_refresh as api
+    setup(dict(GROUP, name="", members=[{"serverId": "jellyfin-1", "libraryId": "5", "libraryName": "TV Shows"}]))
+    run()
+    assert api.api_overlay_refresh_by_overlay("ov1")["groups"][0]["group_name"] == "TV Shows"
+    setup(dict(GROUP, name=""))
+    run()
+    assert api.api_overlay_refresh_by_overlay("ov1")["groups"][0]["group_name"] != "g-tv"
+
+
+def test_a_run_can_do_posters_or_title_cards_only():
+    setup()
+    run()
+    UPLOADS.clear()
+    stats = overlay_refresh.run_group("g-tv", apply=True, force=True, scope="posters")
+    assert not UPLOADS and "cards" not in stats and stats["scope"] == "posters", stats
+    stats = overlay_refresh.run_group("g-tv", apply=True, force=True, scope="cards")
+    assert sorted(k for k, _ in UPLOADS) == ["e11", "e12"] and stats["checked"] == 0, (UPLOADS, stats)
+    assert stats["cards"]["updated"] == 2 and stats["scope"] == "cards", stats
 
 
 def test_card_keys_are_read_back():

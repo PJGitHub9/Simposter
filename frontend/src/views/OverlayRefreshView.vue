@@ -16,7 +16,7 @@ type RefreshConfig = {
   scheduleCron?: string | null
   plexLabel?: string
   lastRunAt?: string | null
-  lastRunStats?: Record<string, number> | null
+  lastRunStats?: Record<string, unknown> | null
 }
 
 type Group = {
@@ -54,6 +54,7 @@ type RunStatus = {
   error?: string | null
   items?: RunItem[]
   finished_at?: string
+  scope?: 'all' | 'posters' | 'cards'
 }
 
 type TrackedOverlay = { id: string; name: string; missing: boolean }
@@ -96,6 +97,11 @@ const tracked = ref(0)
 const trackedCards = ref(0)
 const cardOverlays = ref(false)
 const canRun = computed(() => tracked.value > 0 || trackedCards.value > 0 || cardOverlays.value)
+// TV libraries that draw (or drew) overlays on title cards get a Title cards
+// part next to Posters; each runs on its own (scope "posters" / "cards").
+const showCards = computed(() => isTV.value && (cardOverlays.value || trackedCards.value > 0))
+type RunScope = 'all' | 'posters' | 'cards'
+const runScope = ref<RunScope>('all')
 const nextRun = ref<string | null>(null)
 
 const enabled = ref(false)
@@ -151,6 +157,20 @@ const resultRows = computed(() => {
 })
 // Title cards (keys "card:...") are refreshed by key too (pr-116 edits).
 const pendingKeys = computed(() => resultItems.value.filter(i => i.status === 'changed').map(i => i.key))
+const isCardKey = (key: string) => String(key || '').startsWith('card:')
+const posterRows = computed(() => resultRows.value.filter(i => !isCardKey(i.key)))
+const cardRows = computed(() => resultRows.value.filter(i => isCardKey(i.key)))
+const pendingPosterKeys = computed(() => pendingKeys.value.filter(k => !isCardKey(k)))
+const pendingCardKeys = computed(() => pendingKeys.value.filter(k => isCardKey(k)))
+// Which parts the last run covered (the status says, else what was started here).
+const lastScope = computed<RunScope>(() => (status.value.scope as RunScope) || runScope.value)
+const ranPosters = computed(() => lastScope.value !== 'cards')
+const ranCards = computed(() => lastScope.value !== 'posters' && !!status.value.cards)
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const lastStats = computed(() => group.value?.overlayRefresh?.lastRunStats || null)
+const lastNum = (k: string) => Number((lastStats.value || {})[k] || 0)
+const lastCards = computed(() => ((lastStats.value || {}).cards || null) as Record<string, number> | null)
+const lastCardNum = (k: string) => Number((lastCards.value || {})[k] || 0)
 
 // The same title is tracked once per server (Plex and Jellyfin each get their
 // own copy). Show one row per title with every server listed; actions on the
@@ -312,15 +332,22 @@ const saveConfig = async () => {
   }
 }
 
-const startRun = async (apply: boolean, keys?: string[], force = false, confirmed = false, remove = false) => {
+const startRun = async (apply: boolean, keys?: string[], force = false, confirmed = false, remove = false,
+  scope: RunScope = 'all') => {
   if (!group.value || running.value) return
-  if (force && !confirmed && !confirm(`Re-render and re-send all ${tracked.value} tracked poster(s), even unchanged ones?`)) return
+  if (force && !confirmed) {
+    const posters = tracked.value === 1 ? 'the 1 tracked poster' : `all ${tracked.value} tracked posters`
+    const cards = trackedCards.value === 1 ? 'the 1 title card with overlays' : `all ${trackedCards.value} title cards with overlays`
+    const what = scope === 'cards' ? cards : scope === 'posters' || !showCards.value ? posters : `${posters} and ${cards}`
+    if (!confirm(`Draw and re-send ${what}, even the ones that haven't changed?`)) return
+  }
+  runScope.value = keys ? 'all' : scope
   starting.value = true
   try {
     const res = await fetch(`${apiBase}/api/overlay-refresh/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ group_id: group.value.id, apply, keys: keys ?? null, force, remove }),
+      body: JSON.stringify({ group_id: group.value.id, apply, keys: keys ?? null, force, remove, scope: keys ? 'all' : scope }),
     })
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
@@ -408,7 +435,7 @@ onUnmounted(() => {
     </div>
 
     <div class="section-note">
-      Finds posters whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
+      Finds posters<template v-if="showCards"> and title cards</template> whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
     </div>
 
     <div v-if="loading && !group" class="state-msg">Loading...</div>
@@ -459,9 +486,10 @@ onUnmounted(() => {
           <button class="btn-primary" :disabled="saving" @click="saveConfig">{{ saving ? 'Saving...' : 'Save' }}</button>
           <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
           <span v-if="group.overlayRefresh?.lastRunAt" class="last-run">
-            Last refresh {{ formatDate(group.overlayRefresh.lastRunAt) }}<template v-if="group.overlayRefresh.lastRunStats">
-              — {{ group.overlayRefresh.lastRunStats.updated || 0 }} updated, {{ group.overlayRefresh.lastRunStats.failed || 0 }} failed,
-              {{ group.overlayRefresh.lastRunStats.checked || 0 }} checked<template v-if="group.overlayRefresh.lastRunStats.gone">, {{ group.overlayRefresh.lastRunStats.gone }} no longer in the library</template></template>
+            Last refresh {{ formatDate(group.overlayRefresh.lastRunAt) }}<template v-if="lastStats">
+              <template v-if="lastStats.scope !== 'cards'">
+                — posters: {{ lastNum('updated') }} updated, {{ lastNum('failed') }} failed, {{ lastNum('checked') }} checked<template v-if="lastNum('gone')">, {{ lastNum('gone') }} no longer in the library</template></template><template v-if="lastCards">
+                — title cards: {{ lastCardNum('updated') }} updated, {{ lastCardNum('failed') }} failed, {{ lastCardNum('checked') }} checked</template></template>
           </span>
         </div>
       </div>
@@ -469,7 +497,7 @@ onUnmounted(() => {
       <div class="section">
         <div class="section-header-inline">
           <h3>Run now</h3>
-          <span class="tracked-count">{{ tracked }} tracked poster{{ tracked === 1 ? '' : 's' }}<template v-if="cardOverlays || trackedCards">, {{ trackedCards }} title card{{ trackedCards === 1 ? '' : 's' }} with overlays</template></span>
+          <span v-if="!showCards" class="tracked-count">{{ plural(tracked, 'tracked poster', 'tracked posters') }}</span>
         </div>
 
         <div v-if="!canRun" class="state-msg small">
@@ -477,58 +505,99 @@ onUnmounted(() => {
           auto-generate), from now on.
         </div>
 
-        <div class="run-actions">
-          <button class="btn-secondary" :disabled="running || starting || !canRun" @click="startRun(false)">Check for changes</button>
-          <button class="btn-primary" :disabled="running || starting || !canRun" @click="startRun(true)">Refresh changed posters</button>
-          <button class="btn-link" :disabled="running || starting || !canRun" @click="startRun(true, undefined, true)">Re-send all</button>
+        <div class="run-kinds" :class="{ two: showCards }">
+          <div class="run-kind">
+            <div v-if="showCards" class="run-kind-head">
+              <h4>Posters</h4>
+              <span class="tracked-count">{{ plural(tracked, 'tracked poster', 'tracked posters') }}</span>
+            </div>
+            <div class="run-actions">
+              <button class="btn-secondary" :disabled="running || starting || !tracked" @click="startRun(false, undefined, false, false, false, 'posters')">Check for changes</button>
+              <button class="btn-primary" :disabled="running || starting || !tracked" @click="startRun(true, undefined, false, false, false, 'posters')">Refresh changed posters</button>
+              <button class="btn-link" :disabled="running || starting || !tracked" @click="startRun(true, undefined, true, false, false, 'posters')">Re-send all</button>
+            </div>
+          </div>
+
+          <div v-if="showCards" class="run-kind">
+            <div class="run-kind-head">
+              <h4>Title cards</h4>
+              <span class="tracked-count">{{ plural(trackedCards, 'title card with overlays', 'title cards with overlays') }}</span>
+            </div>
+            <span v-if="!cardOverlays" class="help-text">
+              This library doesn't draw overlays on title cards any more. A refresh puts the server's own images back.
+            </span>
+            <div class="run-actions">
+              <button class="btn-secondary" :disabled="running || starting" @click="startRun(false, undefined, false, false, false, 'cards')">Check for changes</button>
+              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'cards')">Refresh changed title cards</button>
+              <button class="btn-link" :disabled="running || starting || !trackedCards" @click="startRun(true, undefined, true, false, false, 'cards')">Re-send all</button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="showCards" class="run-both">
+          <span class="help-text">A scheduled refresh does both, posters first.</span>
+          <button class="btn-link" :disabled="running || starting" @click="startRun(true)">Refresh both now</button>
         </div>
 
         <div v-if="running" class="progress">
           <div class="progress-text">
-            {{ status.mode === 'remove' ? 'Removing overlays' : status.mode === 'apply' ? 'Refreshing' : 'Checking' }} {{ status.processed || 0 }} / {{ status.total || 0 }}
+            {{ status.mode === 'remove' ? 'Removing overlays' : status.mode === 'apply' ? 'Refreshing' : 'Checking' }}<template v-if="lastScope === 'cards'"> title cards</template><template v-else> {{ status.processed || 0 }} / {{ status.total || 0 }}</template>
             <span v-if="status.current" class="progress-current">— {{ status.current }}</span>
           </div>
-          <div class="progress-bar"><div class="progress-fill" :style="{ width: progressPct + '%' }"></div></div>
+          <div v-if="lastScope !== 'cards'" class="progress-bar"><div class="progress-fill" :style="{ width: progressPct + '%' }"></div></div>
         </div>
 
         <div v-if="status.state === 'error'" class="error-msg">{{ status.error }}</div>
 
         <div v-if="!running && (status.state === 'done') && status.mode" class="result-summary">
-          <template v-if="status.mode === 'check'">
-            {{ status.changed || 0 }} poster(s) would change, {{ status.unchanged || 0 }} unchanged.
-            <button v-if="pendingKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingKeys)">
-              Refresh these {{ pendingKeys.length }}
-            </button>
-          </template>
-          <template v-else-if="status.mode === 'remove'">
-            Overlays removed from {{ status.removed || 0 }} poster(s), {{ status.failed || 0 }} failed.
-          </template>
-          <template v-else>
-            {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
-          </template>
-          <div v-if="status.cards" class="cards-summary">
+          <div v-if="ranPosters" class="kind-summary">
+            <template v-if="showCards">Posters: </template>
+            <template v-if="status.mode === 'check'">
+              {{ plural(status.changed || 0, 'poster', 'posters') }} would change, {{ status.unchanged || 0 }} unchanged.
+              <button v-if="pendingPosterKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingPosterKeys)">
+                Refresh these {{ pendingPosterKeys.length }}
+              </button>
+            </template>
+            <template v-else-if="status.mode === 'remove'">
+              Overlays removed from {{ plural(status.removed || 0, 'poster', 'posters') }}, {{ status.failed || 0 }} failed.
+            </template>
+            <template v-else>
+              {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
+            </template>
+          </div>
+          <div v-if="ranCards && status.cards" class="kind-summary">
             Title cards:
-            <template v-if="status.mode === 'check'">{{ status.cards.changed || 0 }} would change, {{ status.cards.unchanged || 0 }} unchanged.</template>
+            <template v-if="status.mode === 'check'">
+              {{ status.cards.changed || 0 }} would change, {{ status.cards.unchanged || 0 }} unchanged.
+              <button v-if="pendingCardKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingCardKeys)">
+                Refresh these {{ pendingCardKeys.length }}
+              </button>
+            </template>
             <template v-else-if="status.mode === 'remove'">overlays removed from {{ status.cards.removed || 0 }}, {{ status.cards.failed || 0 }} failed.</template>
             <template v-else>{{ status.cards.updated || 0 }} updated<template v-if="status.cards.removed">, {{ status.cards.removed }} back to the server's own image</template>, {{ status.cards.failed || 0 }} failed, {{ status.cards.unchanged || 0 }} unchanged.</template>
           </div>
         </div>
 
-        <table v-if="resultItems.length" class="result-table">
-          <thead>
-            <tr><th>Item</th><th>What changed</th><th>Overlay now</th><th></th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in resultRows" :key="item.key">
-              <td>{{ item.title }} <span class="server-list">({{ item.servers.join(', ') }})</span></td>
-              <td>{{ item.reason }}</td>
-              <td class="overlay-cell">{{ (item.overlay || []).join(', ') || 'none' }}</td>
-              <td>
-                <span class="status-pill" :class="item.status">{{ item.status === 'changed' ? 'would change' : item.status }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <template v-for="part in [{ name: 'Posters', rows: posterRows }, { name: 'Title cards', rows: cardRows }]" :key="part.name">
+          <template v-if="part.rows.length">
+            <h4 v-if="showCards" class="result-heading">{{ part.name }}</h4>
+            <table class="result-table">
+              <thead>
+                <tr><th>{{ part.name === 'Title cards' ? 'Episode' : 'Item' }}</th><th>What changed</th><th>Overlay now</th><th></th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in part.rows" :key="item.key">
+                  <td>{{ item.title }} <span class="server-list">({{ item.servers.join(', ') }})</span></td>
+                  <td>{{ item.reason }}</td>
+                  <td class="overlay-cell">{{ (item.overlay || []).join(', ') || 'none' }}</td>
+                  <td>
+                    <span class="status-pill" :class="item.status">{{ item.status === 'changed' ? 'would change' : item.status }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+        </template>
       </div>
 
       <div class="section">
@@ -690,6 +759,51 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.run-kinds {
+  display: grid;
+  gap: 12px;
+}
+
+.run-kinds.two {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.run-kinds.two .run-kind {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.run-kind-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.run-kind-head h4,
+.result-heading {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary, #eef2ff);
+}
+
+.run-both {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kind-summary + .kind-summary {
+  margin-top: 6px;
 }
 
 .section h3 {

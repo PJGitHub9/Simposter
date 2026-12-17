@@ -381,10 +381,11 @@ A poster's overlay can change after it's been sent: a better rating, a new list 
 
 - **Check for changes** lists the posters that would change, with the reason: what changed in the item's data, then the layers, e.g. "now on list Trending: added Trending frame" or "Audience rating 8.4 → 8.7: added High score". Only data that crossed one of the overlay's rules is named, so a rating moving from 8.4 to 8.5 without crossing a threshold isn't a change. It doesn't send anything.
 - **Refresh changed posters** re-renders and sends those posters. **Re-send all** re-sends every tracked poster.
+- **Posters and Title cards**: a TV library that draws overlays on its title cards has a **Title cards** part next to **Posters**, each with its own Check, Refresh and Re-send all, and the results are listed apart. **Refresh both now** does both, as a scheduled run does.
 - **Schedule** runs it automatically (e.g. nightly). A scheduled run that changes nothing sends no notification.
 - **Plex label**: posters refreshed on Plex get this label (default `Simposter-Overlay`), like Kometa's `Overlay` label.
 - **Tracked posters** lists every poster Simposter is tracking, with the overlays each was sent with. Filter by an overlay to re-send just the posters that use it, or re-send one poster.
-- **After editing an overlay**: when you save a changed overlay in the Overlay Manager, Simposter lists the tracked posters sent with it, per library, and offers to refresh them. Only posters whose overlay now looks different are re-sent.
+- **After editing an overlay**: when you save a changed overlay in the Overlay Manager, Simposter lists the tracked posters sent with it, per library, and offers to refresh them. Only posters whose overlay now looks different are re-sent. A title card overlay lists the shows whose title cards use it and the title card preset they get it from.
 
 How it works and its limits:
 
@@ -392,7 +393,7 @@ How it works and its limits:
 - A poster keeps the overlays it was sent with. Turning an overlay on or off in a preset reaches already-sent posters the next time they're sent (use Re-send in Tracked posters).
 - New data (resolution, file name, date added, media server ratings) arrives with library scans; MDBList ratings and lists arrive from MDBList.
 - Runs are logged and send a summary notification (toggle "Overlay Refresh" in Settings → Notifications). A poster sent to several servers is listed once, with the servers.
-- A TV library that draws overlays on its title cards has them checked in the same run, after the posters (see [Overlays on title cards](#overlays-on-title-cards)).
+- A TV library that draws overlays on its title cards has them checked in the same scheduled run, after the posters (see [Overlays on title cards](#overlays-on-title-cards)).
 
 ---
 

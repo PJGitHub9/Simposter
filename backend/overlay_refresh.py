@@ -1156,17 +1156,21 @@ def start_data_refresh() -> bool:
 
 
 def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
-              force: bool = False, scheduled: bool = False, remove: bool = False) -> Dict[str, Any]:
+              force: bool = False, scheduled: bool = False, remove: bool = False,
+              scope: str = "all") -> Dict[str, Any]:
     """Check (apply=False) or check-and-refresh (apply=True) every tracked
     poster in one group, or with remove=True re-send them without overlays.
-    Progress goes to run_status[group_id]."""
+    scope (v1.9.128): "all", "posters" (no title cards) or "cards" (the
+    group's title cards only). Progress goes to run_status[group_id]."""
+    if scope not in ("all", "posters", "cards"):
+        scope = "all"
     run_id = uuid.uuid4().hex[:12]
     apply = apply or remove
     mode = "remove" if remove else ("apply" if apply else "check")
     _update_status(group_id, {
         "state": "running", "mode": mode, "run_id": run_id, "total": 0, "processed": 0,
         "current": "", "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0,
-        "error": None, "items": [], "cards": None, "started_at": datetime.now().isoformat(timespec="seconds"),
+        "error": None, "items": [], "cards": None, "scope": scope, "started_at": datetime.now().isoformat(timespec="seconds"),
     })
     group = None
     log_entries: List[Dict[str, Any]] = []
@@ -1174,14 +1178,16 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         group = find_group(group_id)
         if not group:
             raise ValueError("Library group not found")
-        prune_without_overlays(group_pairs(group))
-        restored = {} if remove else restore_parked(group_pairs(group))
-        if not remove:
-            try:
-                adopt_group_copies(group)
-            except Exception as e:
-                logger.warning("[OVERLAY_REFRESH] tracking other servers' copies failed: %s", e)
-        states = db.get_overlay_states(group_pairs(group))
+        restored = {}
+        if scope != "cards":
+            prune_without_overlays(group_pairs(group))
+            restored = {} if remove else restore_parked(group_pairs(group))
+            if not remove:
+                try:
+                    adopt_group_copies(group)
+                except Exception as e:
+                    logger.warning("[OVERLAY_REFRESH] tracking other servers' copies failed: %s", e)
+        states = db.get_overlay_states(group_pairs(group)) if scope != "cards" else []
         if only_keys is not None:
             wanted = set(only_keys)
             states = [s for s in states if state_key(s) in wanted]
@@ -1204,7 +1210,7 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         # episodes whose "card:" keys were picked.
         from . import title_card_overlays
         card_only = title_card_overlays.parse_keys(only_keys) if only_keys is not None else None
-        do_cards = only_keys is None or bool(card_only)
+        do_cards = scope != "posters" and (only_keys is None or bool(card_only))
         if not remove:
             _update_status(group_id, {"current": "Updating lists and ratings"})
             prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else []))
@@ -1329,6 +1335,8 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                 cards = {}
 
         stats = {"checked": len(states), **counts}
+        if scope != "all":
+            stats["scope"] = scope
         if cards:
             stats["cards"] = cards
         _update_status(group_id, {"state": "done", "processed": len(states), "current": "", **counts,
@@ -1352,13 +1360,14 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
 
 
 def start_run(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
-              force: bool = False, scheduled: bool = False, remove: bool = False) -> bool:
+              force: bool = False, scheduled: bool = False, remove: bool = False,
+              scope: str = "all") -> bool:
     """Start run_group() in a background thread. False if one is already running."""
     with run_status_lock:
         if (run_status.get(group_id) or {}).get("state") == "running":
             return False
         run_status.setdefault(group_id, {})["state"] = "running"
-    threading.Thread(target=run_group, args=(group_id, apply, only_keys, force, scheduled, remove), daemon=True).start()
+    threading.Thread(target=run_group, args=(group_id, apply, only_keys, force, scheduled, remove, scope), daemon=True).start()
     return True
 
 

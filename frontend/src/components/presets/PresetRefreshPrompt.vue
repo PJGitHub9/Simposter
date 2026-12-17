@@ -79,12 +79,14 @@ async function refreshNow() {
 
         <div v-else class="prp-body">
           <p v-if="isCard" class="hint">
-            This preset's overlays changed. {{ state.total_matching }} show(s) have title cards with its overlays.
-            Refreshing redraws only the title cards that end up looking different.
+            This preset's overlays changed.
+            {{ state.total_matching === 1 ? '1 show has' : `${state.total_matching} shows have` }} title cards drawn with them.
+            A refresh redraws only the title cards that come out different.
           </p>
           <p v-else class="hint">
-            This preset's overlays changed. {{ state.total_matching }} poster(s) sent with it still have its old
-            overlays. Refreshing gives them the new ones and only re-sends the posters that end up looking different.
+            This preset's overlays changed.
+            {{ state.total_matching === 1 ? '1 poster sent with it still has' : `${state.total_matching} posters sent with it still have` }}
+            the old overlays. A refresh gives them the new ones and only re-sends the posters that come out different.
           </p>
           <div v-for="g in state.groups" :key="g.group_id" class="prp-group">
             <label class="prp-group-head">

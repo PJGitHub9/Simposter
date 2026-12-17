@@ -10,9 +10,10 @@ interface PromptGroup {
   group_id: string
   group_name: string
   keys: string[]
-  items: Array<{ title: string; servers: string[] }>
+  items: Array<{ title: string; servers: string[]; kind?: 'poster' | 'card' }>
   running: boolean
   card_shows?: number  // v1.9.128: shows whose title cards have this overlay
+  card_presets?: string[]  // the title card presets those cards were drawn with
 }
 
 const props = defineProps<{ configId: string; configName: string; groups: PromptGroup[] }>()
@@ -28,6 +29,28 @@ const total = computed(() => props.groups.reduce((n, g) => n + g.items.length, 0
 const cardShows = computed(() => props.groups.reduce((n, g) => n + (g.card_shows || 0), 0))
 const posterCount = computed(() => total.value - cardShows.value)
 const what = computed(() => (cardShows.value && !posterCount.value ? 'title cards' : cardShows.value ? 'posters and title cards' : 'posters'))
+
+// "X", "X and Y", "X, Y and Z"
+const andList = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+const quoted = (names: string[]) => names.map(n => `"${n}"`)
+
+const posterLine = computed(() => {
+  const n = posterCount.value
+  if (!n) return ''
+  return n === 1 ? '1 poster was sent with this overlay.' : `${n} posters were sent with this overlay.`
+})
+const cardLine = computed(() => {
+  const n = cardShows.value
+  if (!n) return ''
+  const shows = props.groups.flatMap(g => g.items.filter(i => i.kind === 'card').map(i => i.title))
+  const presets = [...new Set(props.groups.flatMap(g => g.card_presets || []))]
+  const who = n === 1 && shows.length === 1 ? shows[0] : `${n} shows`
+  const verb = n === 1 ? 'uses' : 'use'
+  if (!presets.length) return `${who} ${verb} this overlay on their title cards.`
+  const via = presets.length === 1 ? `the title card preset ${quoted(presets)[0]}` : `the title card presets ${andList(quoted(presets))}`
+  return `${who} ${verb} this overlay on ${n === 1 ? 'its' : 'their'} title cards, through ${via}.`
+})
 
 function toggle(id: string) {
   const next = new Set(selected.value)
@@ -76,9 +99,9 @@ async function refreshNow() {
 
         <div v-else class="orp-body">
           <p class="hint">
-            <template v-if="posterCount">{{ posterCount }} poster(s) were sent with this overlay. </template>
-            <template v-if="cardShows">{{ cardShows }} show(s) have title cards with it, through their title card preset. </template>
-            Refreshing re-checks them and only re-renders and re-sends the ones whose overlay now looks different.
+            <template v-if="posterLine">{{ posterLine }} </template>
+            <template v-if="cardLine">{{ cardLine }} </template>
+            A refresh checks them again and only re-sends the ones that come out different.
           </p>
           <div v-for="g in groups" :key="g.group_id" class="orp-group">
             <label class="orp-group-head">
@@ -88,8 +111,10 @@ async function refreshNow() {
               <span v-if="g.running" class="warn">(a refresh is already running)</span>
             </label>
             <ul class="orp-items">
-              <li v-for="item in g.items" :key="item.title">
-                {{ item.title }} <span class="servers">{{ item.servers.join(', ') }}</span>
+              <li v-for="item in g.items" :key="(item.kind || 'poster') + item.title">
+                {{ item.title }}
+                <span v-if="item.kind === 'card' && posterCount" class="kind">title cards</span>
+                <span class="servers">{{ item.servers.join(', ') }}</span>
               </li>
             </ul>
           </div>
@@ -122,6 +147,7 @@ async function refreshNow() {
 .count { padding: 0.05rem 0.45rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .orp-items { margin: 0.5rem 0 0; padding: 0 0 0 1.6rem; max-height: 200px; overflow-y: auto; font-size: var(--fs-small); }
 .orp-items li { margin: 0.15rem 0; }
+.kind { padding: 0.05rem 0.4rem; margin-left: 0.3rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .servers { color: var(--text-secondary, #888); font-size: var(--fs-caption); margin-left: 0.3rem; }
 .orp-foot { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.25rem; }
 .btn { padding: 0.4rem 0.8rem; border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); }

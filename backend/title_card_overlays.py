@@ -947,13 +947,23 @@ def by_overlay(config_id: str) -> List[Dict[str, Any]]:
     for r in rows:
         if str(r.get("preset_id") or "") not in presets or not r.get("group_id"):
             continue
-        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}})
+        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}, "presets": []})
         g["keys"].append(item_key(r["server_id"], str(r.get("show_key") or ""), str(r["item_id"])))
         label = str(r.get("label") or "")
         title = label.rsplit(" S", 1)[0] if " S" in label else label
         g["shows"].setdefault((r["server_id"], str(r.get("show_key") or "")), title)
-    return [{"group_id": g["group_id"], "keys": g["keys"],
+        if str(r["preset_id"]) not in g["presets"]:
+            g["presets"].append(str(r["preset_id"]))
+    return [{"group_id": g["group_id"], "keys": g["keys"], "presets": [_preset_name(p) for p in g["presets"]],
              "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
+
+
+def _preset_name(preset_id: str) -> str:
+    """A title card preset's name, for the refresh offer (its id if it's gone)."""
+    try:
+        return str((db.get_preset(CARD_TEMPLATE, preset_id) or {}).get("name") or preset_id)
+    except Exception:
+        return preset_id
 
 
 def by_preset(preset_id: str) -> List[Dict[str, Any]]:

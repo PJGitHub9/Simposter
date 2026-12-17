@@ -12,6 +12,13 @@ from .. import overlay_refresh as refresh
 router = APIRouter(prefix="/overlay-refresh", tags=["overlay-refresh"])
 
 
+def _group_name(group: dict) -> str:
+    """The name a library group is shown under (its name, else its first
+    library's name), never its internal id."""
+    from ..notify_lines import library_name
+    return library_name(str(group.get("id") or "")) or "Unnamed library group"
+
+
 def _require_group(group_id: str) -> dict:
     group = refresh.find_group(group_id)
     if not group:
@@ -77,12 +84,15 @@ class RefreshRunRequest(BaseModel):
     keys: Optional[List[str]] = None  # limit to these "server:rating_key:season" keys
     force: bool = False          # re-render even when nothing changed
     remove: bool = False         # re-send without overlays and stop tracking
+    scope: str = "all"           # v1.9.128: "all", "posters" or "cards" (title cards)
 
 
 @router.post("/run")
 def api_overlay_refresh_run(req: RefreshRunRequest):
     _require_group(req.group_id)
-    if not refresh.start_run(req.group_id, req.apply, req.keys, req.force, remove=req.remove):
+    if req.scope not in ("all", "posters", "cards"):
+        raise HTTPException(400, "scope must be all, posters or cards")
+    if not refresh.start_run(req.group_id, req.apply, req.keys, req.force, remove=req.remove, scope=req.scope):
         raise HTTPException(409, "A check or refresh is already running for this group")
     return {"status": "started"}
 
@@ -105,7 +115,7 @@ def api_overlay_refresh_by_overlay(config_id: str):
             continue
         g = _with_cards({
             "group_id": group.get("id"),
-            "group_name": group.get("name") or group.get("id"),
+            "group_name": _group_name(group),
             "keys": [refresh.state_key(s) for s in mine],
             "items": _title_items(mine),
             "running": refresh.get_status(group.get("id")).get("state") == "running",
@@ -117,18 +127,20 @@ def api_overlay_refresh_by_overlay(config_id: str):
 
 def _with_cards(g: Dict[str, Any], card: Dict[str, Any]) -> Dict[str, Any]:
     """Add one group's title cards (title_card_overlays.by_overlay/by_preset)
-    to a refresh offer: their keys to "keys", one "(title cards)" item per show."""
+    to a refresh offer: their keys to "keys", one item per show (kind "card")."""
     from ..media_server import get_server_label
     g["keys"] = list(g["keys"]) + list(card.get("keys") or [])
     shows: Dict[str, Dict[str, Any]] = {}
     for it in card.get("items") or []:
-        name = f"{it.get('title') or 'Show'} (title cards)"
-        row = shows.setdefault(name, {"title": name, "servers": []})
+        name = str(it.get("title") or "Show")
+        row = shows.setdefault(name, {"title": name, "servers": [], "kind": "card"})
         label = get_server_label(it.get("server_id"))
         if label not in row["servers"]:
             row["servers"].append(label)
-    g["items"] = sorted(list(g["items"]) + list(shows.values()), key=lambda r: str(r["title"]).lower())
+    g["items"] = sorted(list(g["items"]) + list(shows.values()),
+                        key=lambda r: (r.get("kind") == "card", str(r["title"]).lower()))
     g["card_shows"] = len(shows)
+    g["card_presets"] = list(card.get("presets") or [])
     return g
 
 
@@ -167,7 +179,7 @@ def _title_items(states: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     titles: Dict[str, Dict[str, Any]] = {}
     for s in states:
         name = refresh._display_title(s)
-        row = titles.setdefault(name, {"title": name, "servers": []})
+        row = titles.setdefault(name, {"title": name, "servers": [], "kind": "poster"})
         label = get_server_label(s["server_id"])
         if label not in row["servers"]:
             row["servers"].append(label)
@@ -188,7 +200,7 @@ def _preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
                           "items": _title_items(mine)}
         if not part["matching"]["states"] and not part["different"]["states"]:
             continue
-        groups.append({"group_id": group.get("id"), "group_name": group.get("name") or group.get("id"), **part})
+        groups.append({"group_id": group.get("id"), "group_name": _group_name(group), **part})
     return groups
 
 
@@ -203,7 +215,7 @@ def _card_preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
         if not card:
             continue
         g = _with_cards({"keys": [], "items": []}, card)
-        groups.append({"group_id": group.get("id"), "group_name": group.get("name") or group.get("id"),
+        groups.append({"group_id": group.get("id"), "group_name": _group_name(group),
                        "matching": {"states": [], "keys": g["keys"], "items": g["items"]},
                        "different": {"states": [], "keys": [], "items": []}})
     return groups
