@@ -1,0 +1,1055 @@
+"""Overlays on the server's own title cards (v1.9.128).
+
+A TV library's artwork plan can keep the episodes' own images (the title cards
+the media server has) and draw overlays on them: Title cards, From "Keep the
+server's", Overlays from: a title card preset, whose overlay list (title card
+overlays, in drawing order) is drawn (LibraryGroup field
+titleCardOverlayPresetId). A rule can do the same for its shows (its Title
+cards piece {send: false, overlayPresetId}), or turn them off ({send: false}
+with no preset). They are drawn on a 16:9 canvas. Since the pr-116 edits the
+overlays come from a preset, like posters, instead of a list on the library.
+
+It works like Overlay only posters (overlay_only.py): the server's image is
+kept as a clean copy in config/cache/title_card_base/, and the overlays are
+always drawn on that copy, never on a card that already has them. The image on
+the server is only downloaded when it may have changed: its change stamp
+(title_cards.episodes(); Plex thumb path, Jellyfin/Emby ImageTags.Primary)
+differs from the one recorded after the last look or upload. A changed image is
+compared with the fingerprint of what Simposter last uploaded, so a server that
+only re-encoded it isn't taken for a new image.
+
+Values: an episode is checked like a poster of its season (the season's
+Maintainerr and Seerr data, the show's ids, ratings and media info), with
+poster_level "episode" and {episode_code} (S01E05), {episode_title} and
+{episode} for text layers. A card with no overlay that applies is left as the
+server has it.
+
+Shows that are Leave alone are skipped. A show whose plan draws no overlays any
+more (MediUX, a rule that turns them off or sends Simposter's own cards) gets
+the server's own images back. A show whose plan can't be read is left as it is
+and the run says so (it never draws overlays it isn't sure about).
+
+When: every Overlay Refresh run of the library group (overlay_refresh.run_group
+calls run_for_group; one episode listing per show and server), and a couple of
+minutes after Sonarr or Tautulli report new episodes (on_new_episodes). Turning
+the overlays off puts the clean copies back on the next run.
+
+Cards Simposter made itself (a MediUX set, a title card preset) are left alone:
+they are in title_card_sent. Sending one of those to an episode drops its
+record here (forget(), called from title_cards._remember_sent).
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+from . import database as db
+from .config import logger
+
+CANVAS = (2000, 1125)  # templates/canvas.py CANVAS_SIZES["thumb"]
+KEY_PREFIX = "card:"
+POSTER_LEVEL = "episode"
+TEMPLATE = "uniformlogo"  # the overlay engine's template when drawing
+CARD_TEMPLATE = "titlecard"  # title_cards.TITLECARD_TEMPLATE: where the presets live
+LOG = "[TITLE_CARD_OVERLAYS]"
+_FORMAT_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+_RETRY_SECONDS = 15 * 60
+
+_TABLE = (
+    "CREATE TABLE IF NOT EXISTS title_card_overlays ("
+    "server_id TEXT NOT NULL, item_id TEXT NOT NULL, group_id TEXT, show_key TEXT, tmdb_id INTEGER, "
+    "season INTEGER, episode INTEGER, label TEXT, template_id TEXT, preset_id TEXT, summary TEXT, "
+    "signature TEXT, fingerprint TEXT, stamp TEXT, updated_at TEXT, PRIMARY KEY (server_id, item_id))"
+)
+# fingerprint: of the card Simposter last uploaded to the episode (NULL: the
+# server shows its own image). stamp: the server's change stamp after that
+# upload, or when the image was last looked at.
+
+# One run at a time: an Overlay Refresh run and a new-episode run never
+# upload the same card side by side.
+_lock = threading.RLock()
+
+
+# --------------------------------------------------------------------------
+# Settings
+# --------------------------------------------------------------------------
+
+def library_preset(group: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The title card preset whose overlays the Library default draws on the
+    server's own title cards, or None."""
+    g = group or {}
+    if g.get("mediaType") == "movie":
+        return None
+    if g.get("posterModeDefault") in ("mediux", "mediux_overlay"):
+        return None  # MediUX title cards: a stored choice waits for a switch back
+    pid = g.get("titleCardOverlayPresetId")
+    return str(pid) if pid else None
+
+
+def _rule_presets(group: Dict[str, Any]) -> List[str]:
+    out: List[str] = []
+    for r in group.get("posterModeRules") or []:
+        c = ((r or {}).get("pieces") or {}).get("titlecard") if isinstance(r, dict) else None
+        if isinstance(c, dict) and c.get("send") is False and c.get("overlayPresetId"):
+            out.append(str(c["overlayPresetId"]))
+    return out
+
+
+def group_setting(group: Optional[Dict[str, Any]]) -> Optional[List[str]]:
+    """The title card presets whose overlays this TV group draws on the
+    server's own title cards (the Library default's and its rules'), or None."""
+    g = group or {}
+    if g.get("mediaType") == "movie":
+        return None
+    ids: List[str] = []
+    for pid in [library_preset(g)] + _rule_presets(g):
+        if pid and pid not in ids:
+            ids.append(pid)
+    return ids or None
+
+
+def preset_lists(preset_id: Optional[str]) -> Tuple[List[str], List[str]]:
+    """(ids, below) of a title card preset's overlay list; ([], []) for None
+    or a preset that's gone."""
+    if not preset_id:
+        return [], []
+    from .overlay_only import _overlay_lists
+    try:
+        return _overlay_lists(CARD_TEMPLATE, preset_id, None, None)
+    except Exception as e:
+        logger.debug("%s Overlays of title card preset %s: %s", LOG, preset_id, e)
+        return [], []
+
+
+def presets_using(config_id: str) -> List[str]:
+    """Title card presets whose overlay list has this overlay."""
+    out = []
+    try:
+        block = (db.get_all_presets() or {}).get(CARD_TEMPLATE) or {}
+    except Exception:
+        return out
+    for p in block.get("presets") or []:
+        if p.get("id") and config_id in preset_lists(str(p["id"]))[0]:
+            out.append(str(p["id"]))
+    return out
+
+
+def _groups() -> List[Dict[str, Any]]:
+    return list((db.get_ui_settings() or {}).get("libraryGroups") or [])
+
+
+def any_configured() -> bool:
+    try:
+        return any(group_setting(g) for g in _groups())
+    except Exception:
+        return False
+
+
+def prepare_states(group: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Stand-ins for overlay_refresh.prepare_data(), so a run fetches the
+    Maintainerr/Seerr data and lists the title card overlays use."""
+    out = []
+    pids = list(group_setting(group) or [])
+    try:  # designed cards' own presets too
+        for r in group_rows(str(group.get("id") or "")):
+            pid = r.get("preset_id")
+            if r.get("template_id") == DESIGNED and pid and pid not in pids:
+                pids.append(str(pid))
+    except Exception as e:
+        logger.debug("%s Presets of the group's designed cards: %s", LOG, e)
+    for pid in pids:
+        ids, below = preset_lists(pid)
+        if ids:
+            out.append({"template_id": TEMPLATE, "preset_id": None, "media_type": "tv",
+                        "options": {"overlay_config_ids": ids, "overlay_config_ids_below": below}})
+    return out
+
+
+# Keys of a run's result items: "card:{server}:{show}:{episode}".
+def item_key(server_id: str, show_key: str, item_id: str) -> str:
+    return f"{KEY_PREFIX}{server_id}:{show_key}:{item_id}"
+
+
+def parse_keys(keys: List[str]) -> Dict[Tuple[str, str], Set[str]]:
+    """{(server, show): {episode keys}} from result item keys (others ignored)."""
+    out: Dict[Tuple[str, str], Set[str]] = {}
+    for k in keys or []:
+        if not isinstance(k, str) or not k.startswith(KEY_PREFIX):
+            continue
+        parts = k[len(KEY_PREFIX):].split(":", 2)
+        if len(parts) == 3 and all(parts):
+            out.setdefault((parts[0], parts[1]), set()).add(parts[2])
+    return out
+
+
+# --------------------------------------------------------------------------
+# Records
+# --------------------------------------------------------------------------
+
+def _ensure(conn) -> None:
+    conn.execute(_TABLE)
+
+
+def _rows(server_id: str, show_key: Optional[str] = None, group_id: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
+    sql, args = "SELECT * FROM title_card_overlays WHERE server_id = ?", [server_id]
+    if show_key is not None:
+        sql += " AND show_key = ?"
+        args.append(str(show_key))
+    if group_id is not None:
+        sql += " AND group_id = ?"
+        args.append(group_id)
+    with db.get_db() as conn:
+        _ensure(conn)
+        out = {}
+        for r in conn.execute(sql, args).fetchall():
+            row = dict(r)
+            try:
+                row["summary"] = json.loads(row.get("summary") or "[]")
+            except (TypeError, ValueError):
+                row["summary"] = []
+            out[str(row["item_id"])] = row
+        return out
+
+
+def group_rows(group_id: str) -> List[Dict[str, Any]]:
+    with db.get_db() as conn:
+        _ensure(conn)
+        rows = [dict(r) for r in conn.execute(
+            "SELECT server_id, item_id, show_key, label, fingerprint, preset_id, template_id FROM title_card_overlays "
+            "WHERE group_id = ?",
+            (group_id,)).fetchall()]
+    return rows
+
+
+def count(group_id: str) -> int:
+    """Episodes of the group whose card has Simposter's overlays now."""
+    try:
+        with db.get_db() as conn:
+            _ensure(conn)
+            return int(conn.execute("SELECT COUNT(*) FROM title_card_overlays WHERE group_id = ? "
+                                    "AND fingerprint IS NOT NULL", (group_id,)).fetchone()[0])
+    except Exception:
+        return 0
+
+
+def _save(row: Dict[str, Any]) -> None:
+    with db.get_db() as conn:
+        _ensure(conn)
+        conn.execute(
+            "INSERT OR REPLACE INTO title_card_overlays (server_id, item_id, group_id, show_key, tmdb_id, season, "
+            "episode, label, template_id, preset_id, summary, signature, fingerprint, stamp, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+            (row["server_id"], str(row["item_id"]), row.get("group_id"), str(row.get("show_key") or ""),
+             row.get("tmdb_id"), row.get("season"), row.get("episode"), row.get("label"), row.get("template_id"),
+             row.get("preset_id"), json.dumps(row.get("summary") or []), row.get("signature"),
+             row.get("fingerprint"), row.get("stamp")))
+        conn.commit()
+
+
+def _set_stamp(server_id: str, item_id: str, stamp: Optional[str]) -> None:
+    with db.get_db() as conn:
+        _ensure(conn)
+        conn.execute("UPDATE title_card_overlays SET stamp = ? WHERE server_id = ? AND item_id = ?",
+                     (stamp, server_id, str(item_id)))
+        conn.commit()
+
+
+def _delete(server_id: str, item_id: str) -> None:
+    with db.get_db() as conn:
+        _ensure(conn)
+        conn.execute("DELETE FROM title_card_overlays WHERE server_id = ? AND item_id = ?", (server_id, str(item_id)))
+        conn.commit()
+    path = clean_path(server_id, item_id)
+    if path is not None:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def forget(server_id: str, item_id: str) -> None:
+    """Simposter sent a card of its own to this episode: stop drawing on it."""
+    _delete(server_id, item_id)
+
+
+def remove_server(server_id: str) -> int:
+    """A media server was removed: drop its records and clean copies."""
+    with db.get_db() as conn:
+        _ensure(conn)
+        n = conn.execute("DELETE FROM title_card_overlays WHERE server_id = ?", (server_id,)).rowcount
+        conn.commit()
+    prefix = f"{_safe(server_id)}__"
+    try:
+        for f in _clean_dir().iterdir():
+            if f.is_file() and f.name.startswith(prefix):
+                f.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return n
+
+
+# --------------------------------------------------------------------------
+# Clean copies
+# --------------------------------------------------------------------------
+
+def _clean_dir() -> Path:
+    from .config import settings
+    d = Path(settings.CONFIG_DIR) / "cache" / "title_card_base"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _safe(part: Any) -> str:
+    from .poster_drift import _safe as drift_safe
+    return drift_safe(str(part))
+
+
+def clean_path(server_id: str, item_id: str) -> Optional[Path]:
+    stem = f"{_safe(server_id)}__{_safe(item_id)}"
+    for ext in sorted(set(_FORMAT_EXT.values())):
+        p = _clean_dir() / f"{stem}.{ext}"
+        if p.is_file():
+            return p
+    return None
+
+
+def _save_clean(server_id: str, item_id: str, data: bytes) -> None:
+    from PIL import Image
+    try:
+        ext = _FORMAT_EXT.get(Image.open(io.BytesIO(data)).format or "", "jpg")
+    except Exception:
+        ext = "jpg"
+    old = clean_path(server_id, item_id)
+    path = _clean_dir() / f"{_safe(server_id)}__{_safe(item_id)}.{ext}"
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(bytes(data))
+    os.replace(tmp, path)
+    if old is not None and old != path:
+        old.unlink(missing_ok=True)
+
+
+def _read_clean(server_id: str, item_id: str) -> Optional[bytes]:
+    path = clean_path(server_id, item_id)
+    try:
+        return path.read_bytes() if path is not None else None
+    except OSError:
+        return None
+
+
+# --------------------------------------------------------------------------
+# Rendering
+# --------------------------------------------------------------------------
+
+def episode_options(show: Dict[str, Any], ep: Dict[str, Any], template_id: str, preset_id: Optional[str],
+                    ids: List[str], below: List[str], season_meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Render options for one episode's card: the season's metadata plus the
+    episode's own values."""
+    sn, en = int(ep["season"]), int(ep["episode"])
+    meta = dict(season_meta)
+    meta.update(media_server=show["server_id"], season_number=sn, poster_level=POSTER_LEVEL,
+                episode=en, episode_code=f"S{sn:02d}E{en:02d}", episode_title=ep.get("title") or "")
+    if ep.get("key"):
+        meta["episode_rating_key"] = str(ep["key"])  # its own Maintainerr collections
+    if show.get("title"):
+        meta.setdefault("movie_title", show["title"])
+    if show.get("year"):
+        meta.setdefault("movie_year", str(show["year"]))
+    if show.get("tvdb_id") and not meta.get("tvdb_id"):
+        meta["tvdb_id"] = show["tvdb_id"]
+    return {"overlay_config_ids": list(ids), "overlay_config_ids_below": list(below), "preset_id": preset_id,
+            "metadata": meta, "season_number": sn}
+
+
+def season_metadata(show: Dict[str, Any], season_key: Optional[str]) -> Dict[str, Any]:
+    """What a season poster of this season would be checked against (the
+    season's id for its Maintainerr data; the show's when the server doesn't
+    say which season an episode is in)."""
+    from .config import inject_plex_media_metadata
+    opts: Dict[str, Any] = {"metadata": {}}
+    try:
+        inject_plex_media_metadata(opts, season_key or show["rating_key"], tmdb_id=show.get("tmdb_id"), is_tv=True,
+                                   log_prefix=f"{LOG} ")
+    except Exception as e:
+        logger.debug("%s Metadata for %s failed: %s", LOG, show.get("title"), e)
+    meta = dict(opts.get("metadata") or {})
+    meta.setdefault("media_type", "tv")
+    if show.get("tmdb_id") and not meta.get("tmdb_id"):
+        meta["tmdb_id"] = show["tmdb_id"]
+    return meta
+
+
+def summarize(options: Dict[str, Any], template_id: str) -> Tuple[List[dict], str]:
+    from .overlay_refresh import _summary
+    from .templates.universal import overlay_signature
+    summary = _summary(options, template_id)
+    return summary, overlay_signature(summary)
+
+
+def render(base: bytes, options: Dict[str, Any], template_id: str) -> bytes:
+    """The card with the overlays drawn on it, as JPEG bytes."""
+    from .overlay_only import render_overlay_only
+    img = render_overlay_only(base, options, template_id=template_id, size=CANVAS)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=92, subsampling=0)
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------
+# Title cards Simposter designs (pr-116 edits)
+# --------------------------------------------------------------------------
+# A card made with a title card preset (title_cards.render_cards, send_one)
+# gets that preset's overlays, drawn for its episode. The card as designed is
+# kept as the clean copy and the record has template_id DESIGNED, so Overlay
+# Refresh redraws it from that copy when the overlay's result changes (an
+# episode joining a Maintainerr collection), with the preset's saved list.
+
+DESIGNED = "titlecard-design"
+
+
+def option_lists(options: Optional[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
+    """(ids, below) of a title card preset's options as the designer has them."""
+    from .overlay_only import _overlay_lists
+    o = options or {}
+    return _overlay_lists(CARD_TEMPLATE, None, None, {"ids": o.get("overlay_config_ids") or [],
+                                                     "below": o.get("overlay_config_ids_below") or []})
+
+
+def designed_card(show: Dict[str, Any], ep: Dict[str, Any], base: bytes, ids: List[str], below: List[str],
+                  preset_id: Optional[str], group_id: Optional[str],
+                  seasons: Optional[Dict[Any, Dict[str, Any]]] = None) -> Tuple[bytes, Optional[Dict[str, Any]]]:
+    """(card to send, record to keep) for a designed card: `base` with the
+    overlays `ids` drawn for this episode of this show copy. The record is
+    None when there are no overlays. `seasons` caches season metadata."""
+    if not ids:
+        return base, None
+    from . import poster_drift
+    season_key = ep.get("season_key") or None
+    cache = seasons if seasons is not None else {}
+    if season_key not in cache:
+        cache[season_key] = season_metadata(show, season_key)
+    opts = episode_options(show, ep, TEMPLATE, None, ids, below, cache[season_key])
+    summary, sig = summarize(opts, TEMPLATE)
+    payload = render(base, opts, TEMPLATE) if summary else base
+    record = {"server_id": show["server_id"], "item_id": str(ep["key"]), "group_id": group_id,
+              "show_key": str(show["rating_key"]), "tmdb_id": show.get("tmdb_id"), "season": int(ep["season"]),
+              "episode": int(ep["episode"]), "label": _label(show, ep), "template_id": DESIGNED,
+              "preset_id": preset_id or None, "summary": summary, "signature": sig,
+              "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None}
+    return payload, record
+
+
+def keep_designed(record: Optional[Dict[str, Any]], base: bytes) -> None:
+    """After the designed card was sent: keep its clean copy and record, so
+    Overlay Refresh keeps its overlays current. Call after title_cards._send
+    (which drops the episode's old record)."""
+    if not record:
+        return
+    try:
+        _save_clean(record["server_id"], record["item_id"], base)
+        _save(record)
+    except Exception as e:
+        logger.debug("%s Couldn't keep the designed card of %s: %s", LOG, record.get("label"), e)
+
+
+def design_metadata(tmdb_id: Any, season: int, episode: int, server_id: Optional[str] = None) -> Dict[str, Any]:
+    """What an overlay on this episode's designed card is checked against (as
+    when it's sent): the values of a copy of the show that has the episode,
+    `server_id`'s first. {} when no copy has it. For the designer's preview."""
+    from . import title_cards as tc
+    try:
+        tid = int(tmdb_id)
+    except (TypeError, ValueError):
+        return {}
+    with db.get_db() as conn:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT rating_key, title, year, tmdb_id, tvdb_id, COALESCE(server_id, 'plex-1') AS server_id, library_id "
+            "FROM tv_cache WHERE tmdb_id = ?", (tid,)).fetchall()]
+    rows.sort(key=lambda r: (r["server_id"] != server_id, r["server_id"] != "plex-1"))
+    for r in rows:
+        if _card_type(r["server_id"]) is None:
+            continue
+        try:
+            ep = next((e for e in tc.episodes(r["server_id"], str(r["rating_key"]))
+                       if int(e["season"]) == int(season) and int(e["episode"]) == int(episode)), None)
+        except Exception as e:
+            logger.debug("%s Episodes of %s on %s: %s", LOG, r.get("title"), r["server_id"], e)
+            continue
+        if not ep:
+            continue
+        show = {**r, "rating_key": str(r["rating_key"])}
+        meta = episode_options(show, ep, TEMPLATE, None, [], [], season_metadata(show, ep.get("season_key") or None))
+        return dict(meta["metadata"])
+    return {}
+
+
+# --------------------------------------------------------------------------
+# Shows
+# --------------------------------------------------------------------------
+
+def _card_type(server_id: str) -> Optional[str]:
+    """plex / jellyfin / emby / silo when the server takes title cards."""
+    from . import mediux_follow as mf, title_cards as tc
+    try:
+        typ = mf._server_type(server_id)
+    except Exception:
+        return None
+    if typ not in tc.SERVER_TYPES:
+        return None
+    if typ == "silo" and not tc._silo_takes_stills(server_id):
+        return None
+    return typ
+
+
+def group_shows(group: Dict[str, Any], tmdb_ids: Optional[Set[int]] = None) -> List[Dict[str, Any]]:
+    """Every show of the group, one entry per server copy."""
+    from .overlay_refresh import group_pairs
+    out: List[Dict[str, Any]] = []
+    with db.get_db() as conn:
+        for server_id, library_id in group_pairs(group):
+            for r in conn.execute(
+                    "SELECT rating_key, title, year, tmdb_id, tvdb_id FROM tv_cache "
+                    "WHERE COALESCE(server_id, 'plex-1') = ? AND library_id = ? ORDER BY title",
+                    (server_id, str(library_id))).fetchall():
+                if tmdb_ids is not None and (r["tmdb_id"] is None or int(r["tmdb_id"]) not in tmdb_ids):
+                    continue
+                out.append({"server_id": server_id, "library_id": str(library_id), "rating_key": str(r["rating_key"]),
+                            "title": r["title"], "year": r["year"], "tmdb_id": r["tmdb_id"], "tvdb_id": r["tvdb_id"]})
+    return out
+
+
+SKIP = "skip"
+
+
+def show_preset(show: Dict[str, Any], group: Dict[str, Any]) -> Optional[str]:
+    """The title card preset whose overlays go on this show's own title cards;
+    None when its plan draws none (MediUX, a rule that sends Simposter's own
+    cards or turns them off); SKIP for a Leave alone show (never touched).
+    Raises when the plan can't be read: the caller leaves the show alone."""
+    from . import piece_plan, poster_mode
+    mode, _reason = poster_mode.effective_for_item(show["server_id"], show["rating_key"], show["library_id"], True,
+                                                   strict=True)
+    if mode == "leave_alone":
+        return SKIP
+    if mode in ("mediux", "mediux_overlay"):
+        return None
+    ex = piece_plan.extras(show["server_id"], show["rating_key"], show["library_id"], True, strict=True)
+    if ex["cards"] is True:
+        return None
+    if ex["cards"] is False:
+        return ex.get("card_overlay_preset_id") or None
+    return library_preset(group)
+
+
+def _has_overlaid(show: Dict[str, Any]) -> bool:
+    """Cards with Simposter's overlays, or designed cards that may get them."""
+    return any(r.get("fingerprint") or r.get("template_id") == DESIGNED
+               for r in _rows(show["server_id"], str(show["rating_key"])).values())
+
+
+def _label(show: Dict[str, Any], ep: Dict[str, Any]) -> str:
+    return f"{show.get('title') or 'Show'} S{int(ep['season']):02d}E{int(ep['episode']):02d}"
+
+
+def _entry(show: Dict[str, Any], key: str, label: str, status: str, reason: str,
+           summary: Optional[List[dict]] = None) -> Dict[str, Any]:
+    return {"key": item_key(show["server_id"], str(show.get("rating_key") or ""), key),
+            "server_id": show["server_id"], "rating_key": key,
+            "season_index": None, "title": label, "status": status, "reason": reason,
+            "overlay": [e.get("label") + (f" = {e['value']}" if e.get("value") else "") for e in (summary or [])]}
+
+
+def _drifted(old_fp: Optional[str], data: bytes) -> bool:
+    """Is `data` a different image from the one with fingerprint `old_fp`?"""
+    from . import poster_drift
+    fp = poster_drift.fingerprint(data)
+    if not old_fp or not fp:
+        return True
+    try:
+        return bool(poster_drift.compare(old_fp, fp)["drift"])
+    except Exception:
+        return True
+
+
+def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], mode: str = "apply",
+                 force: bool = False, report: Optional[Callable[[Dict[str, Any]], None]] = None,
+                 only: Optional[Set[str]] = None) -> Dict[str, int]:
+    """Check (mode "check"), update ("apply") or take the overlays off
+    ("remove") every episode card of one show copy (or the episodes in
+    `only`), with the overlays of title card preset `preset_id` (None: none,
+    so cards with Simposter's overlays get the server's image back). Raises
+    when the server can't list the episodes. Returns counts."""
+    from . import poster_drift, title_cards as tc
+    from .overlay_refresh import _describe_change
+    counts = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
+    server_id, show_key = show["server_id"], str(show["rating_key"])
+    typ = _card_type(server_id)
+    if typ is None:
+        return counts
+    template_id = TEMPLATE
+    ids, below = preset_lists(preset_id)
+
+    def emit(entry: Dict[str, Any]) -> None:
+        if report:
+            report(entry)
+
+    eps = tc.episodes(server_id, show_key, refresh=True)
+    rows = _rows(server_id, show_key)
+    own = tc._sent_rows(server_id)
+    seasons: Dict[Any, Dict[str, Any]] = {}
+    uploaded: List[str] = []
+    seen: Set[str] = set()
+    for ep in sorted(eps, key=lambda e: (int(e["season"]), int(e["episode"]))):
+        key = str(ep["key"])
+        seen.add(key)
+        if only is not None and key not in only:
+            continue
+        row = rows.get(key)
+        if key in own:
+            # Simposter's own card (MediUX set or a title card preset); a
+            # designed card with its preset's overlays is redrawn from its copy.
+            if row and row.get("template_id") == DESIGNED:
+                _designed_step(show, typ, ep, row, own[key], mode, force, counts, emit, seasons)
+            continue
+        if row and row.get("template_id") == DESIGNED:
+            # No longer recorded as Simposter's card: the card as designed is
+            # its clean copy, so any overlays are drawn on that, never on top.
+            row = {**row, "template_id": CARD_TEMPLATE}
+        if row is None and not ids:
+            continue  # nothing to draw, nothing to put back
+        label = _label(show, ep)
+        counts["checked"] += 1
+        stamp = ep.get("stamp") or None
+        try:
+            if mode == "remove":
+                if row and row.get("fingerprint"):
+                    base = _read_clean(server_id, key)
+                    if base is None:
+                        counts["failed"] += 1
+                        emit(_entry(show, key, label, "failed", "the server's own image wasn't kept"))
+                        continue
+                    tc.upload(typ, server_id, key, base)
+                    counts["removed"] += 1
+                    emit(_entry(show, key, label, "removed", "overlays removed"))
+                if row:
+                    _delete(server_id, key)
+                continue
+
+            season_key = ep.get("season_key") or None
+            if season_key not in seasons:
+                seasons[season_key] = season_metadata(show, season_key)
+            opts = episode_options(show, ep, template_id, None, ids, below, seasons[season_key])
+            summary, sig = summarize(opts, template_id)
+            want = bool(summary)
+            ours = bool(row and row.get("fingerprint"))
+            same_stamp = bool(row and stamp and row.get("stamp") == stamp)
+
+            if mode == "check":
+                reason = ""
+                if row is None:
+                    reason = "new episode" if want else ""
+                elif not same_stamp and (want or ours):
+                    reason = "the image on the server changed"
+                elif (sig != row.get("signature") or force) and (want or ours):
+                    reason = _describe_change(row.get("summary") or [], summary) or "forced"
+                if reason:
+                    counts["changed"] += 1
+                    emit(_entry(show, key, label, "changed", reason, summary))
+                else:
+                    counts["unchanged"] += 1
+                continue
+
+            # apply: which image is the base, and does the server show ours?
+            base: Optional[bytes] = None
+            new_image = False
+            if same_stamp and clean_path(server_id, key) is not None:
+                base = _read_clean(server_id, key)
+            else:
+                data = tc.download(typ, server_id, key)
+                if not data:
+                    if row is None:
+                        logger.debug("%s %s on %s: no image yet", LOG, label, server_id)
+                    counts["unchanged"] += 1
+                    continue
+                if ours and not _drifted(row.get("fingerprint"), data):
+                    # Our card, re-encoded or re-stamped: draw on the clean copy
+                    # (without one, never on this card: the overlays would stack).
+                    base = _read_clean(server_id, key)
+                else:
+                    _save_clean(server_id, key, data)
+                    base, new_image, ours = data, row is not None, False
+            if base is None:
+                counts["failed"] += 1
+                emit(_entry(show, key, label, "failed", "the server's own image wasn't kept"))
+                continue
+            record = {"server_id": server_id, "item_id": key, "group_id": group_id, "show_key": show_key,
+                      "tmdb_id": show.get("tmdb_id"), "season": int(ep["season"]), "episode": int(ep["episode"]),
+                      "label": label, "template_id": CARD_TEMPLATE, "preset_id": preset_id,
+                      "summary": summary, "signature": sig, "fingerprint": row.get("fingerprint") if ours else None,
+                      "stamp": stamp}
+            if not want:
+                if ours:
+                    tc.upload(typ, server_id, key, base)  # put the server's own image back
+                    record.update(fingerprint=None, stamp=None)
+                    uploaded.append(key)
+                    counts["updated"] += 1
+                    emit(_entry(show, key, label, "updated", "no overlay applies any more"))
+                else:
+                    counts["unchanged"] += 1
+                _save(record)
+                continue
+            if ours and sig == row.get("signature") and not force:
+                counts["unchanged"] += 1
+                if row.get("stamp") != stamp:
+                    _set_stamp(server_id, key, stamp)
+                continue
+            payload = render(base, opts, template_id)
+            tc.upload(typ, server_id, key, payload)
+            record.update(fingerprint=poster_drift.fingerprint(payload), stamp=None)
+            _save(record)
+            uploaded.append(key)
+            if row is None:
+                reason = "overlays added"
+            elif new_image:
+                reason = "new image on the server"
+            elif not ours:
+                reason = "overlays added"
+            elif sig != row.get("signature"):
+                reason = _describe_change(row.get("summary") or [], summary) or "overlays changed"
+            else:
+                reason = "forced"
+            counts["updated"] += 1
+            emit(_entry(show, key, label, "updated", reason, summary))
+        except Exception as e:
+            counts["failed"] += 1
+            logger.warning("%s %s on %s failed: %s", LOG, label, server_id, e)
+            emit(_entry(show, key, label, "failed", str(getattr(e, "detail", None) or e)))
+
+    if mode != "check" and only is None:
+        for key in set(rows) - seen:
+            _delete(server_id, key)  # the episode left the server
+    if uploaded:
+        # The stamps the server reports now are those of our uploads.
+        try:
+            now = {str(e["key"]): e.get("stamp") for e in tc.episodes(server_id, show_key, refresh=True)}
+            for key in uploaded:
+                if now.get(key):
+                    _set_stamp(server_id, key, now[key])
+        except Exception as e:
+            logger.debug("%s Couldn't read the new stamps of %s on %s: %s", LOG, show.get("title"), server_id, e)
+    return counts
+
+
+def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict[str, Any], sent: Dict[str, Any],
+                   mode: str, force: bool, counts: Dict[str, int], emit: Callable[[Dict[str, Any]], None],
+                   seasons: Dict[Any, Dict[str, Any]]) -> None:
+    """One designed card in a run: redraw its preset's overlays on the card as
+    designed when what they show changed ("remove": the card as designed)."""
+    from . import poster_drift, title_cards as tc
+    from .overlay_refresh import _describe_change
+    server_id, key = show["server_id"], str(ep["key"])
+    if sent.get("changed_at"):
+        return  # replaced outside Simposter: left as it is
+    label = _label(show, ep)
+    counts["checked"] += 1
+    try:
+        if mode == "remove":
+            base = _read_clean(server_id, key)
+            if row.get("fingerprint") and base is not None:
+                tc.upload(typ, server_id, key, base)
+                tc._remember_sent(server_id, key, base, sent.get("origin") or "made")  # drops the record
+                counts["removed"] += 1
+                emit(_entry(show, key, label, "removed", "overlays removed"))
+            else:
+                _delete(server_id, key)
+            return
+        if not row.get("preset_id"):
+            counts["unchanged"] += 1  # sent from the designer without a saved preset: kept as sent
+            return
+        ids, below = preset_lists(row.get("preset_id"))
+        season_key = ep.get("season_key") or None
+        if season_key not in seasons:
+            seasons[season_key] = season_metadata(show, season_key)
+        opts = episode_options(show, ep, TEMPLATE, None, ids, below, seasons[season_key])
+        summary, sig = summarize(opts, TEMPLATE)
+        if sig == row.get("signature") and not force:
+            counts["unchanged"] += 1
+            return
+        reason = _describe_change(row.get("summary") or [], summary) or ("forced" if force else "overlays changed")
+        if mode == "check":
+            counts["changed"] += 1
+            emit(_entry(show, key, label, "changed", reason, summary))
+            return
+        base = _read_clean(server_id, key)
+        if base is None:
+            counts["failed"] += 1
+            emit(_entry(show, key, label, "failed", "the card as designed wasn't kept"))
+            return
+        payload = render(base, opts, TEMPLATE) if summary else base
+        tc.upload(typ, server_id, key, payload)
+        tc._remember_sent(server_id, key, payload, sent.get("origin") or "made", keep_overlays=True)
+        _save({**row, "summary": summary, "signature": sig,
+               "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None})
+        counts["updated"] += 1
+        emit(_entry(show, key, label, "updated", reason, summary))
+    except Exception as e:
+        counts["failed"] += 1
+        logger.warning("%s %s on %s failed: %s", LOG, label, server_id, e)
+        emit(_entry(show, key, label, "failed", str(getattr(e, "detail", None) or e)))
+
+
+def _restore_group(group_id: str, mode: str, report: Optional[Callable[[Dict[str, Any]], None]]) -> Dict[str, int]:
+    """The overlays were turned off: put the server's own images back."""
+    from . import title_cards as tc
+    counts = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
+    for row in group_rows(group_id):
+        if row.get("template_id") == DESIGNED:
+            continue  # a designed card's overlays come from its own preset
+        server_id, key = row["server_id"], str(row["item_id"])
+        show = {"server_id": server_id, "rating_key": str(row.get("show_key") or "")}
+        label = row.get("label") or key
+        if not row.get("fingerprint"):
+            if mode != "check":
+                _delete(server_id, key)
+            continue
+        counts["checked"] += 1
+        if mode == "check":
+            counts["changed"] += 1
+            if report:
+                report(_entry(show, key, label, "changed", "title card overlays are off for this library"))
+            continue
+        typ = _card_type(server_id)
+        base = _read_clean(server_id, key)
+        try:
+            if typ is None or base is None:
+                raise ValueError("the server's own image wasn't kept" if base is None else "server not available")
+            tc.upload(typ, server_id, key, base)
+            _delete(server_id, key)
+            counts["removed"] += 1
+            if report:
+                report(_entry(show, key, label, "removed", "title card overlays are off for this library"))
+        except Exception as e:
+            counts["failed"] += 1
+            logger.warning("%s Couldn't put the server's image back on %s: %s", LOG, label, e)
+            if report:
+                report(_entry(show, key, label, "failed", str(e)))
+    return counts
+
+
+def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = False,
+                  progress: Optional[Callable[[str], None]] = None,
+                  report: Optional[Callable[[Dict[str, Any]], None]] = None,
+                  tmdb_ids: Optional[Set[int]] = None,
+                  only: Optional[Dict[Tuple[str, str], Set[str]]] = None) -> Dict[str, int]:
+    """Every title card of the group (or of the shows in `tmdb_ids`, or only
+    the episodes in `only`, {(server, show): {episode keys}}). mode: "check",
+    "apply" or "remove". Never raises. Returns counts."""
+    total = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
+    group_id = str(group.get("id") or "")
+    setting = group_setting(group)
+    whole = tmdb_ids is None and only is None
+    with _lock:
+        try:
+            if not setting:
+                rows = group_rows(group_id)
+                if whole and any(r.get("template_id") != DESIGNED for r in rows):
+                    for k, v in _restore_group(group_id, mode, report).items():
+                        total[k] += v
+                if only is None and not any(r.get("template_id") == DESIGNED for r in rows):
+                    return total
+            shows = group_shows(group, tmdb_ids)
+            if only is not None:
+                shows = [sh for sh in shows if (sh["server_id"], sh["rating_key"]) in only]
+            if whole and mode != "check":
+                # Shows that left the library: forget their cards.
+                listed = {(sh["server_id"], sh["rating_key"]) for sh in shows}
+                _forget_unlisted([r for r in group_rows(group_id)
+                                  if (r["server_id"], str(r.get("show_key") or "")) not in listed])
+            for show in shows:
+                if progress:
+                    progress(f"Title cards: {show.get('title') or show['rating_key']}")
+                try:
+                    preset_id = show_preset(show, group)
+                except Exception as e:
+                    # Never draw overlays a show's plan may not want.
+                    total["failed"] += 1
+                    logger.warning("%s %s on %s: couldn't read its artwork plan, left as it is: %s", LOG,
+                                   show.get("title"), show["server_id"], e)
+                    if report:
+                        report(_entry(show, show["rating_key"], show.get("title") or show["rating_key"], "failed",
+                                      "couldn't read this show's artwork plan, so its title cards were left as they are"))
+                    continue
+                if preset_id == SKIP or (preset_id is None and not _has_overlaid(show)):
+                    continue
+                if mode == "remove":
+                    preset_id = None
+                try:
+                    counts = process_show(show, group_id, preset_id, mode=mode, force=force, report=report,
+                                          only=(only or {}).get((show["server_id"], show["rating_key"])))
+                except Exception as e:
+                    total["failed"] += 1
+                    logger.warning("%s %s on %s: couldn't list the episodes: %s", LOG, show.get("title"),
+                                   show["server_id"], e)
+                    if report:
+                        report(_entry(show, show["rating_key"], show.get("title") or show["rating_key"], "failed",
+                                      f"couldn't list the episodes: {e}"))
+                    continue
+                for k, v in counts.items():
+                    total[k] += v
+        except Exception as e:
+            total["failed"] += 1
+            logger.error("%s Run for group %s failed: %s", LOG, group.get("name") or group_id, e)
+    if total["updated"] or total["removed"] or total["failed"]:
+        logger.info("%s %s (%s): %s", LOG, group.get("name") or group_id, mode, total)
+    return total
+
+
+def _forget_unlisted(rows: List[Dict[str, Any]]) -> None:
+    """Records of shows the group no longer lists. A card that has our
+    overlays is only forgotten once the server no longer lists its episode:
+    forgetting it while it's still there (the library cache briefly empty, a
+    show moved to another group) would make its overlaid card the next clean
+    copy, and the overlays would be drawn on top of themselves."""
+    from . import title_cards as tc
+    listed: Dict[Tuple[str, str], Optional[Set[str]]] = {}
+    for r in rows:
+        server_id, key, show_key = r["server_id"], str(r["item_id"]), str(r.get("show_key") or "")
+        if not r.get("fingerprint"):
+            _delete(server_id, key)  # the server shows its own image (or the card as Simposter made it)
+            continue
+        if (server_id, show_key) not in listed:
+            try:
+                listed[(server_id, show_key)] = {str(e["key"]) for e in tc.episodes(server_id, show_key, refresh=True)}
+            except Exception as e:
+                logger.debug("%s Episodes of show %s on %s (kept its records): %s", LOG, show_key, server_id, e)
+                listed[(server_id, show_key)] = None
+        eps = listed[(server_id, show_key)]
+        if eps is not None and key not in eps:
+            _delete(server_id, key)
+
+
+def by_overlay(config_id: str) -> List[Dict[str, Any]]:
+    """Title cards drawn with a preset that has this overlay, per library
+    group: [{group_id, keys, items: [{title, server_id}]}] (one item per show
+    copy). Used to offer a refresh after the overlay is saved."""
+    presets = set(presets_using(config_id))
+    if not presets:
+        return []
+    out: Dict[str, Dict[str, Any]] = {}
+    with db.get_db() as conn:
+        _ensure(conn)
+        rows = [dict(r) for r in conn.execute(
+            "SELECT server_id, item_id, group_id, show_key, label, preset_id FROM title_card_overlays").fetchall()]
+    for r in rows:
+        if str(r.get("preset_id") or "") not in presets or not r.get("group_id"):
+            continue
+        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}})
+        g["keys"].append(item_key(r["server_id"], str(r.get("show_key") or ""), str(r["item_id"])))
+        label = str(r.get("label") or "")
+        title = label.rsplit(" S", 1)[0] if " S" in label else label
+        g["shows"].setdefault((r["server_id"], str(r.get("show_key") or "")), title)
+    return [{"group_id": g["group_id"], "keys": g["keys"],
+             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
+
+
+def by_preset(preset_id: str) -> List[Dict[str, Any]]:
+    """The same as by_overlay, for the title cards drawn with one preset."""
+    out: Dict[str, Dict[str, Any]] = {}
+    with db.get_db() as conn:
+        _ensure(conn)
+        rows = [dict(r) for r in conn.execute(
+            "SELECT server_id, item_id, group_id, show_key, label FROM title_card_overlays WHERE preset_id = ?",
+            (str(preset_id),)).fetchall()]
+    for r in rows:
+        if not r.get("group_id"):
+            continue
+        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}})
+        g["keys"].append(item_key(r["server_id"], str(r.get("show_key") or ""), str(r["item_id"])))
+        label = str(r.get("label") or "")
+        g["shows"].setdefault((r["server_id"], str(r.get("show_key") or "")), label.rsplit(" S", 1)[0])
+    return [{"group_id": g["group_id"], "keys": g["keys"],
+             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
+
+
+# --------------------------------------------------------------------------
+# New episodes (Sonarr import, Tautulli "added")
+# --------------------------------------------------------------------------
+
+_timers: Dict[int, threading.Timer] = {}
+_timers_lock = threading.Lock()
+
+
+def on_new_episodes(tmdb_ids: Set[int], delay: float = 120.0) -> None:
+    """Draw the overlays on a show's new episodes a couple of minutes after a
+    webhook, and once more 15 minutes later (the server may fetch the
+    episode's image after the file). Cheap when no library uses this."""
+    if not tmdb_ids or not any_configured():
+        return
+    for tmdb_id in tmdb_ids:
+        _schedule(int(tmdb_id), delay, retry=True)
+
+
+def _schedule(tmdb_id: int, delay: float, retry: bool) -> None:
+    with _timers_lock:
+        if tmdb_id in _timers:
+            return
+
+        def run() -> None:
+            with _timers_lock:
+                _timers.pop(tmdb_id, None)
+            run_for_shows({tmdb_id})
+            if retry:
+                _schedule(tmdb_id, _RETRY_SECONDS, retry=False)
+
+        t = threading.Timer(delay, run)
+        t.daemon = True
+        _timers[tmdb_id] = t
+    t.start()
+
+
+def run_for_shows(tmdb_ids: Set[int]) -> Dict[str, int]:
+    """Apply to these shows in every group that draws on title cards."""
+    total = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
+    for group in _groups():
+        if not group_setting(group):
+            continue
+        counts = run_for_group(group, "apply", tmdb_ids=set(tmdb_ids))
+        for k, v in counts.items():
+            total[k] += v
+    return total
+
+
+# --------------------------------------------------------------------------
+# The overlay editor's preview
+# --------------------------------------------------------------------------
+
+def preview_episodes(server_id: str, show_key: str) -> List[Dict[str, Any]]:
+    """A show's episodes, in order, for the editor's episode picker:
+    [{key, season, episode, title}]. Raises when the server can't list them."""
+    from . import title_cards as tc
+    if _card_type(server_id) is None:
+        raise ValueError("this server doesn't take title cards")
+    eps = tc.episodes(server_id, str(show_key))
+    out = [{"key": str(e["key"]), "season": int(e["season"]), "episode": int(e["episode"]),
+            "title": e.get("title") or ""} for e in eps]
+    return sorted(out, key=lambda e: (e["season"] == 0, e["season"], e["episode"]))
+
+
+def preview_image(server_id: str, item_id: str) -> Optional[bytes]:
+    """The episode's title card as the overlays would start from: the
+    server's own image kept before Simposter drew on it, else the image on
+    the server now. None when it has none."""
+    from . import title_cards as tc
+    typ = _card_type(server_id)
+    if typ is None:
+        return None
+    row = _rows(server_id).get(str(item_id))
+    if row and row.get("fingerprint"):
+        kept = _read_clean(server_id, str(item_id))
+        if kept:
+            return kept
+    return tc.download(typ, server_id, str(item_id))

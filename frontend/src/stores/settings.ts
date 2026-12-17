@@ -89,7 +89,8 @@ export type RulePieces = {
   season?: { source: 'series' | 'design' | 'server'; templateId?: string | null; presetId?: string | null }
   backdrop?: { send: boolean }
   thumb?: { send: boolean; presetId?: string | null }
-  titlecard?: { send: boolean; presetId?: string | null }
+  // v1.9.128: overlayPresetId with send false: keep the server's title cards, with that preset's overlays
+  titlecard?: { send: boolean; presetId?: string | null; overlayPresetId?: string | null }
 }
 
 // v1.9.93: a library's artwork plan (backend/art_plan.py). A view of the
@@ -142,6 +143,8 @@ export type LibraryGroup = {
   cardFallbackPresetId?: string | null  // v1.9.91: title card preset for missing cards (null: keep the server image)
   followFallbacks?: boolean  // v1.9.91: followed sets get fallback season posters and title cards
   autoSendTitleCards?: boolean  // v1.9.92: title cards for new Simposter design shows
+  // v1.9.128: the title card preset whose overlays go on the server's own title cards
+  titleCardOverlayPresetId?: string | null
   artPlan?: ArtPlan | null
   mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
   mediuxSendThumbArt?: boolean

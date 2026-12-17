@@ -74,6 +74,8 @@ interface OverlayConfig {
   streaming_region?: string
   /** Free-text notes / credits, e.g. who made the original overlay. */
   notes?: string
+  /** What it's made for: a poster (2:3) or a title card (16:9). The editor opens it in that shape. */
+  shape?: 'poster' | 'card'
   created_at?: string
   updated_at?: string
 }
@@ -169,6 +171,14 @@ const getValuesForField = (field: string): string[] => {
 // --- State ---
 
 const configs = ref<OverlayConfig[]>([])
+// pr-116 edits: poster overlays and title card overlays are two kinds, each in
+// its own list. An overlay's kind is its shape ("card": a 16:9 title card).
+type OverlayKind = 'poster' | 'card'
+const kindOf = (c: OverlayConfig): OverlayKind => (c.shape === 'card' ? 'card' : 'poster')
+const overlayKind = ref<OverlayKind>(localStorage.getItem('simposter.overlayKind') === 'card' ? 'card' : 'poster')
+watch(overlayKind, k => { try { localStorage.setItem('simposter.overlayKind', k) } catch { /* private mode */ } })
+const shownConfigs = computed(() => configs.value.filter(c => kindOf(c) === overlayKind.value))
+const kindCount = (k: OverlayKind) => configs.value.filter(c => kindOf(c) === k).length
 const assets = ref<OverlayAsset[]>([])
 const fonts = ref<string[]>([])
 const simposterAssetMap = ref<Record<string, string>>({})
@@ -180,8 +190,21 @@ const hoveredElementIdx = ref<number | null>(null)
 
 // Preview canvas
 const previewCanvas = ref<HTMLCanvasElement | null>(null)
-const PREVIEW_W = 380
-const PREVIEW_H = 570
+// A title card preview is 16:9 (the 2000x1125 card), a poster 2:3. Both keep
+// the render's proportions, so sizes and positions match what gets sent.
+// "Enlarge" pops the preview out over the page, as big as the window allows.
+const previewBig = ref(false)
+const winSize = ref({ w: window.innerWidth, h: window.innerHeight })
+const onWinResize = () => { winSize.value = { w: window.innerWidth, h: window.innerHeight } }
+const bigSize = computed(() => {
+  const availW = Math.max(320, winSize.value.w * 0.92)
+  const availH = Math.max(240, winSize.value.h - 140)
+  const ratio = previewCard.value ? 16 / 9 : 2 / 3
+  const w = Math.min(availW, availH * ratio)
+  return { w: Math.round(w), h: Math.round(w / ratio) }
+})
+const PREVIEW_W = computed(() => (previewBig.value ? bigSize.value.w : previewCard.value ? 416 : 380))
+const PREVIEW_H = computed(() => (previewBig.value ? bigSize.value.h : previewCard.value ? 234 : 570))
 const assetImageCache = ref<Record<string, HTMLImageElement>>({})
 const urlImageCache = ref<Record<string, HTMLImageElement>>({})
 
@@ -205,6 +228,8 @@ const posterLoading = ref(false)
 const previewLibraries = ref<Array<{key: string, title: string, type: string, server?: string}>>([])
 const previewLibrariesLoading = ref(false)
 const previewSelectedLibrary = ref<{key: string, title: string, type: string, server?: string} | null>(null)
+// The library the picked item came from (the picker forgets its library when reopened).
+const selectedItemLib = ref<{key: string, title: string, type: string, server?: string} | null>(null)
 
 // Preview mode: 'item' uses real Plex metadata, 'testing' uses manual dropdowns
 const previewMode = ref<'item' | 'testing'>('testing')
@@ -256,6 +281,39 @@ const previewRequestedBy = ref('Mom')
 const previewSeerrStatus = ref('available')
 const previewRequested4k = ref('no')
 const previewPosterLevel = ref('series')
+// "Title card" in the Poster test value previews on a 16:9 episode image.
+const previewCard = computed(() => previewPosterLevel.value === 'episode')
+// The episode a title card preview pretends to be.
+const EXAMPLE_EPISODE: Record<string, string> = Object.fromEntries(
+  TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example]),
+)
+// A title card overlay is previewed on a TV show's episode: only TV libraries are offered.
+const shownLibraries = computed(() =>
+  previewCard.value ? previewLibraries.value.filter(l => l.type === 'show') : previewLibraries.value)
+// The real show's episodes, to pick the one the preview draws on (its title card and values).
+interface PreviewEpisode { key: string; season: number; episode: number; title: string }
+const previewEpisodes = ref<PreviewEpisode[]>([])
+const previewEpisodesLoading = ref(false)
+const previewEpisodesNote = ref('')
+const previewEpisodeKey = ref('')
+let episodesFor = ''
+const previewEpisode = computed(() => previewEpisodes.value.find(e => e.key === previewEpisodeKey.value) || null)
+const episodeCode = (e: PreviewEpisode) => `S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}`
+const episodeSeasons = computed(() => {
+  const out: Array<{ season: number; episodes: PreviewEpisode[] }> = []
+  for (const e of previewEpisodes.value) {
+    const last = out[out.length - 1]
+    if (last && last.season === e.season) last.episodes.push(e)
+    else out.push({ season: e.season, episodes: [e] })
+  }
+  return out
+})
+/** The episode values ({episode_code}, {episode_title}, ...): the picked episode's, else the examples. */
+const episodeValues = computed<Record<string, string>>(() => {
+  const e = previewEpisode.value
+  if (!e) return EXAMPLE_EPISODE
+  return { ...EXAMPLE_EPISODE, season_number: String(e.season), episode: String(e.episode), episode_code: episodeCode(e), episode_title: e.title }
+})
 const previewRequestedSeasons = ref('S1–S3')
 const previewSeasonRequested = ref('yes')
 const previewDaysSinceRequest = ref('3')
@@ -548,7 +606,8 @@ let savedRenderSnapshot = ''
 const renderSnapshotOf = (c: OverlayConfig | null) => {
   if (!c) return ''
   const { name: _name, notes: _notes, ...rest } = c
-  return JSON.stringify({ ...rest, elements: (c.elements || []).map(({ name: _n, ...el }) => el) })
+  // The shape is only how the editor shows it (undefined drops it from the JSON).
+  return JSON.stringify({ ...rest, shape: undefined, elements: (c.elements || []).map(({ name: _n, ...el }) => el) })
 }
 const markSaved = (c: OverlayConfig | null) => {
   savedSnapshot = snapshotOf(c)
@@ -560,6 +619,7 @@ const closeEditor = () => {
   showEditor.value = false
 }
 const onEditorKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && previewBig.value) { previewBig.value = false; return }
   if (e.key === 'Escape' && showEditor.value && !showMovieSearch.value && !showAssetUpload.value) closeEditor()
 }
 
@@ -571,7 +631,10 @@ const createNewConfig = () => {
     name: 'New overlay',
     elements: [],
     streaming_region: 'US',
+    shape: overlayKind.value,
   }
+  if (overlayKind.value === 'card') previewPosterLevel.value = 'episode'
+  else if (previewCard.value) previewPosterLevel.value = 'series'
   markSaved(selectedConfig.value)
   showEditor.value = true
 }
@@ -592,6 +655,11 @@ const editConfig = (config: OverlayConfig) => {
   leftTab.value = 'layers'
   selectedConfig.value = JSON.parse(JSON.stringify(config))
   migrateLegacyLabels(selectedConfig.value?.elements || [])
+  // Open it in the shape it was made for.
+  const card = config.shape === 'card'
+  if (selectedConfig.value) selectedConfig.value.shape = card ? 'card' : 'poster'
+  if (card) previewPosterLevel.value = 'episode'
+  else if (previewCard.value) previewPosterLevel.value = 'series'
   elementFilter.value = ''
   // Small configs open fully expanded; big (e.g. imported) ones start collapsed.
   const els = selectedConfig.value?.elements || []
@@ -1022,6 +1090,25 @@ const layerWarnings = (el: OverlayElement): string[] => {
 }
 
 /** What a layer's Look tab is for, shown at its top. */
+/** Poster wording made right for a title card overlay ("Full-card image", "whole title card"). */
+const cardWords = (t: string): string => selectedConfig.value?.shape !== 'card' ? t
+  : t.replace('Full-poster image', 'Full-card image').replace(/whole poster/g, 'whole title card')
+// An image the shape of the whole card or poster (within 2%) is meant to cover it.
+const isFullShaped = (w?: number, h?: number): boolean => {
+  if (!w || !h) return false
+  const want = selectedConfig.value?.shape === 'card' ? 2000 / 1125 : 2000 / 3000
+  return Math.abs(w / h - want) / want < 0.02 && w >= (selectedConfig.value?.shape === 'card' ? 960 : 500)
+}
+const assetById = (id?: string) => (id ? assets.value.find(a => a.id === id) : undefined)
+const fullShapedAsset = (el: OverlayElement) => {
+  const a = assetById(el.asset_id)
+  return a && isFullShaped(a.width, a.height) ? a : undefined
+}
+/** Picking a full-size image for an Image layer makes it cover the whole card/poster. */
+const pickImageAsset = (el: OverlayElement, id: string) => {
+  el.asset_id = id || undefined
+  if (el.type === 'custom_image' && el.placement !== 'kometa' && fullShapedAsset(el)) el.type = 'full_cover_image'
+}
 const TYPE_HELP: Record<string, string> = {
   video_badge: 'Changes with each movie. Pick a field, then choose what to show for each value (an image, text, or nothing).',
   resolution_badge: 'Changes with each movie. Choose what to show for each resolution.',
@@ -1264,7 +1351,7 @@ const openMovieSearch = async () => {
   backToLibraries()
   showMovieSearch.value = true
   await loadPreviewLibraries()
-  if (tmdbMode.value) await setTmdbType('movie')
+  if (tmdbMode.value) await setTmdbType(previewCard.value ? 'tv' : 'movie')
 }
 
 const selectLibrary = async (lib: {key: string, title: string, type: string, server?: string}) => {
@@ -1326,6 +1413,8 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
     if (needs.lists.length) params.set('lists', needs.lists.join(','))
     if (needs.types.length) params.set('badge_types', needs.types.join(','))
     if (needs.fields.length) params.set('fields', needs.fields.join(','))
+    // A title card: the picked episode's own data (its Maintainerr collections).
+    if (previewCard.value && previewEpisodeKey.value) params.set('episode_key', previewEpisodeKey.value)
     const res = await fetch(`${apiBase}/api/overlay-preview-metadata?${params}`)
     if (!res.ok) return null
     const data = await res.json()
@@ -1339,13 +1428,74 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
 const posterUrlFor = (movie: SimpleMovie) =>
   movie.posterUrl || `${apiBase}/api/movie/${movie.key}/poster?raw=1`
 
-const loadPosterImage = (movie: SimpleMovie) => new Promise<HTMLImageElement | null>(resolve => {
+const loadImage = (url: string) => new Promise<HTMLImageElement | null>(resolve => {
   const img = new Image()
   img.crossOrigin = 'anonymous'
   img.onload = () => resolve(img)
   img.onerror = () => resolve(null)
-  img.src = posterUrlFor(movie)
+  img.src = url
 })
+const loadPosterImage = (movie: SimpleMovie) => loadImage(posterUrlFor(movie))
+// A title card preview sits on the item's backdrop (the poster, cropped, if it has none).
+const loadBackdropImage = (movie: SimpleMovie) => loadImage(`${apiBase}/api/backdrop/${encodeURIComponent(movie.key)}`)
+
+const cardBgImage = ref<HTMLImageElement | null>(null)
+let cardBgKey = ''
+const episodeImageUrl = (server: string, itemId: string) =>
+  `${apiBase}/api/overlay-preview/episode-image?server_id=${encodeURIComponent(server)}&item_id=${encodeURIComponent(itemId)}`
+const loadCardBg = async () => {
+  const movie = selectedMovie.value
+  if (!movie) {
+    cardBgImage.value = null
+    cardBgKey = ''
+    return
+  }
+  if (!previewCard.value) return
+  const ep = previewEpisode.value
+  const server = selectedItemLib.value?.server
+  const want = `${movie.key}|${ep && server ? ep.key : ''}`
+  if (cardBgKey === want) return
+  cardBgKey = want
+  cardBgImage.value = null
+  // The episode's title card as the server has it, else the show's backdrop.
+  let img = ep && server ? await loadImage(episodeImageUrl(server, ep.key)) : null
+  if (cardBgKey !== want) return
+  if (!img) img = await loadBackdropImage(movie)
+  if (cardBgKey !== want) return
+  cardBgImage.value = img
+  nextTick(renderPreview)
+}
+/** Lists the picked show's episodes (title card overlays only) and picks the first one. */
+const loadEpisodes = async () => {
+  const movie = selectedMovie.value
+  const lib = selectedItemLib.value
+  if (!previewCard.value || !movie || isTmdbKey(movie.key) || lib?.type !== 'show' || !lib.server) {
+    if (!movie) { previewEpisodes.value = []; previewEpisodeKey.value = ''; previewEpisodesNote.value = ''; episodesFor = '' }
+    return
+  }
+  const want = `${lib.server}|${movie.key}`
+  if (episodesFor === want) return
+  episodesFor = want
+  previewEpisodes.value = []
+  previewEpisodeKey.value = ''
+  previewEpisodesNote.value = ''
+  previewEpisodesLoading.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-preview/episodes?server_id=${encodeURIComponent(lib.server)}&rating_key=${encodeURIComponent(movie.key)}`)
+    if (episodesFor !== want) return
+    const data = res.ok ? await res.json() : null
+    const eps: PreviewEpisode[] = data?.episodes || []
+    previewEpisodes.value = eps
+    previewEpisodeKey.value = (eps.find(e => e.season > 0) || eps[0])?.key || ''
+    if (!res.ok) previewEpisodesNote.value = "Couldn't list this show's episodes, so the show's backdrop is used."
+    else if (!eps.length) previewEpisodesNote.value = 'This show has no episodes on the server yet.'
+  } catch {
+    if (episodesFor === want) previewEpisodesNote.value = "Couldn't list this show's episodes, so the show's backdrop is used."
+  } finally {
+    if (episodesFor === want) previewEpisodesLoading.value = false
+  }
+}
+const mainBg = () => (previewCard.value && cardBgImage.value) || posterBgImage.value
 
 const fetchItemMetadata = async (ratingKey: string) => {
   const d = await loadItemData(ratingKey, previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie')
@@ -1364,6 +1514,7 @@ const selectMovie = async (movie: SimpleMovie) => {
     return
   }
   selectedMovie.value = movie
+  selectedItemLib.value = previewSelectedLibrary.value
   previewItemMetadata.value = {}
   previewItemLabels.value = []
   previewItemFilePaths.value = []
@@ -1396,6 +1547,7 @@ const selectMovie = async (movie: SimpleMovie) => {
 
 const clearPoster = () => {
   selectedMovie.value = null
+  selectedItemLib.value = null
   previewMode.value = 'testing'
   posterBgImage.value = null
   previewItemMetadata.value = {}
@@ -1448,10 +1600,11 @@ const previewServerValues = (): string[] => {
   return [id, type]
 }
 
-const itemContext = (d: ItemData, mediaType: string, title?: string) => buildContext({
+const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
+  ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
 })
 
 /** Context from the example values, with some fields swapped (used by compare tiles). */
@@ -1503,6 +1656,8 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
     if (previewPosterLevel.value === 'season') meta.season_requested = previewSeasonRequested.value
   }
   meta.poster_level = previewPosterLevel.value
+  if (previewCard.value) Object.assign(meta, episodeValues.value)
+  else if (previewPosterLevel.value === 'season') meta.season_number = EXAMPLE_EPISODE.season_number
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
@@ -1521,6 +1676,7 @@ const previewContext = computed(() => {
       { metadata: { ...meta, ...previewItemMetadata.value }, labels: previewItemLabels.value, file_paths: previewItemFilePaths.value, lists: previewItemLists.value },
       previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie',
       selectedMovie.value?.title,
+      episodeValues.value,
     )
   }
   return exampleContext({}, selectedMovie.value?.title)
@@ -1596,12 +1752,12 @@ const getCanvasMousePos = (e: MouseEvent): { x: number; y: number } | null => {
 
 const hitTestElement = (normX: number, normY: number): number | null => {
   if (!selectedConfig.value) return null
-  const px = normX * PREVIEW_W, py = normY * PREVIEW_H
+  const px = normX * PREVIEW_W.value, py = normY * PREVIEW_H.value
   for (let i = selectedConfig.value.elements.length - 1; i >= 0; i--) {
     const b = kometaBoxes.get(i)
     if (b && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return i
   }
-  const hitRadius = 25 / PREVIEW_W // ~25px radius in canvas space
+  const hitRadius = 25 / PREVIEW_W.value // ~25px radius in canvas space
   // Iterate in reverse so topmost element (last drawn) is hit first
   for (let i = selectedConfig.value.elements.length - 1; i >= 0; i--) {
     const el = selectedConfig.value.elements[i]
@@ -1619,7 +1775,7 @@ const startDrag = (idx: number, pos: { x: number; y: number }) => {
   const grabbed = selectedConfig.value?.elements[idx]
   if (grabbed) { setTab(grabbed, 'position'); revealElement(grabbed) }
   const b = kometaBoxes.get(idx)
-  dragGrab = b ? { dx: pos.x * PREVIEW_W - b.x, dy: pos.y * PREVIEW_H - b.y } : { dx: 0, dy: 0 }
+  dragGrab = b ? { dx: pos.x * PREVIEW_W.value - b.x, dy: pos.y * PREVIEW_H.value - b.y } : { dx: 0, dy: 0 }
 }
 
 const moveDragged = (pos: { x: number; y: number }) => {
@@ -1628,9 +1784,9 @@ const moveDragged = (pos: { x: number; y: number }) => {
   if (!el) return
   const b = kometaBoxes.get(draggingIdx.value)
   if (isKometaPlaced(el) && b) {
-    const nx = pos.x * PREVIEW_W - dragGrab.dx
-    const ny = pos.y * PREVIEW_H - dragGrab.dy
-    const o = offsetsFromBox(el, PREVIEW_W, PREVIEW_H, b.w, b.h, nx, ny)
+    const nx = pos.x * PREVIEW_W.value - dragGrab.dx
+    const ny = pos.y * PREVIEW_H.value - dragGrab.dy
+    const o = offsetsFromBox(el, PREVIEW_W.value, PREVIEW_H.value, b.w, b.h, nx, ny)
     el.horizontal_offset = o.horizontal_offset
     el.vertical_offset = o.vertical_offset
     return
@@ -1827,7 +1983,7 @@ const renderPreview = () => {
   const canvas = previewCanvas.value
   if (canvas) {
     renderScene({
-      key: 'main', canvas, bg: posterBgImage.value, value: getPreviewValue, ctx: previewContext.value,
+      key: 'main', canvas, bg: mainBg(), value: getPreviewValue, ctx: previewContext.value,
       meta: previewItemMetadata.value, visible: visibleElements.value, interactive: true,
     })
   }
@@ -1849,8 +2005,8 @@ const renderScene = async (scene: Scene) => {
   if (!ctx) return
 
   const dpr = window.devicePixelRatio || 1
-  canvas.width = PREVIEW_W * dpr
-  canvas.height = PREVIEW_H * dpr
+  canvas.width = PREVIEW_W.value * dpr
+  canvas.height = PREVIEW_H.value * dpr
   ctx.scale(dpr, dpr)
 
   // Background: poster image or gradient
@@ -1858,7 +2014,7 @@ const renderScene = async (scene: Scene) => {
     const img = scene.bg
     // Cover-fill the canvas maintaining aspect ratio
     const imgAspect = img.width / img.height
-    const canvasAspect = PREVIEW_W / PREVIEW_H
+    const canvasAspect = PREVIEW_W.value / PREVIEW_H.value
     let sx = 0, sy = 0, sw = img.width, sh = img.height
     if (imgAspect > canvasAspect) {
       sw = img.height * canvasAspect
@@ -1867,54 +2023,79 @@ const renderScene = async (scene: Scene) => {
       sh = img.width / canvasAspect
       sy = (img.height - sh) / 2
     }
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, PREVIEW_W, PREVIEW_H)
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, PREVIEW_W.value, PREVIEW_H.value)
   } else {
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, PREVIEW_H)
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, PREVIEW_H.value)
     bgGrad.addColorStop(0, '#1a1a2e')
     bgGrad.addColorStop(0.5, '#16162a')
     bgGrad.addColorStop(1, '#0f0f1a')
     ctx.fillStyle = bgGrad
-    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H)
+    ctx.fillRect(0, 0, PREVIEW_W.value, PREVIEW_H.value)
   }
 
   // Kometa blur: blur what's drawn so far, like the backend does before the layers.
-  const blurPx = blurAmount(selectedConfig.value.elements, scene.visible) * Math.min(PREVIEW_W / KOMETA_W, PREVIEW_H / KOMETA_H)
+  const blurPx = blurAmount(selectedConfig.value.elements, scene.visible) * Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   if (blurPx > 0) {
-    const copy = document.createElement('canvas')
-    copy.width = ctx.canvas.width
-    copy.height = ctx.canvas.height
-    copy.getContext('2d')?.drawImage(ctx.canvas, 0, 0)
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.filter = `blur(${blurPx * (ctx.canvas.width / PREVIEW_W)}px)`
-    ctx.drawImage(copy, 0, 0)
-    ctx.restore()
+    // The canvas blur fades to see-through at the edges, which left the sharp
+    // image showing round the sides. The backend's blur repeats the edge
+    // pixels, so do the same: pad with the edge pixels, blur, crop back.
+    const W = ctx.canvas.width
+    const H = ctx.canvas.height
+    const r = blurPx * (W / PREVIEW_W.value)
+    const p = Math.ceil(r * 3) + 1
+    const padded = document.createElement('canvas')
+    padded.width = W + 2 * p
+    padded.height = H + 2 * p
+    const pc = padded.getContext('2d')
+    const blurred = document.createElement('canvas')
+    blurred.width = padded.width
+    blurred.height = padded.height
+    const bc = blurred.getContext('2d')
+    if (pc && bc) {
+      const src = ctx.canvas
+      pc.drawImage(src, p, p)
+      pc.drawImage(src, 0, 0, W, 1, p, 0, W, p)              // top
+      pc.drawImage(src, 0, H - 1, W, 1, p, H + p, W, p)      // bottom
+      pc.drawImage(src, 0, 0, 1, H, 0, p, p, H)              // left
+      pc.drawImage(src, W - 1, 0, 1, H, W + p, p, p, H)      // right
+      pc.drawImage(src, 0, 0, 1, 1, 0, 0, p, p)              // corners
+      pc.drawImage(src, W - 1, 0, 1, 1, W + p, 0, p, p)
+      pc.drawImage(src, 0, H - 1, 1, 1, 0, H + p, p, p)
+      pc.drawImage(src, W - 1, H - 1, 1, 1, W + p, H + p, p, p)
+      bc.filter = `blur(${r}px)`
+      bc.drawImage(padded, 0, 0)
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, W, H)
+      ctx.drawImage(blurred, p, p, W, H, 0, 0, W, H)
+      ctx.restore()
+    }
   }
 
   // Poster border
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
   ctx.lineWidth = 1
-  ctx.strokeRect(0.5, 0.5, PREVIEW_W - 1, PREVIEW_H - 1)
+  ctx.strokeRect(0.5, 0.5, PREVIEW_W.value - 1, PREVIEW_H.value - 1)
 
   // Grid guides (only without poster bg)
   if (!scene.bg) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)'
     ctx.setLineDash([4, 4])
     ctx.beginPath()
-    ctx.moveTo(PREVIEW_W / 2, 0)
-    ctx.lineTo(PREVIEW_W / 2, PREVIEW_H)
-    ctx.moveTo(0, PREVIEW_H / 2)
-    ctx.lineTo(PREVIEW_W, PREVIEW_H / 2)
+    ctx.moveTo(PREVIEW_W.value / 2, 0)
+    ctx.lineTo(PREVIEW_W.value / 2, PREVIEW_H.value)
+    ctx.moveTo(0, PREVIEW_H.value / 2)
+    ctx.lineTo(PREVIEW_W.value, PREVIEW_H.value / 2)
     ctx.stroke()
     ctx.setLineDash([])
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)'
     for (let i = 1; i < 4; i++) {
       ctx.beginPath()
-      ctx.moveTo(PREVIEW_W * (i / 4), 0)
-      ctx.lineTo(PREVIEW_W * (i / 4), PREVIEW_H)
-      ctx.moveTo(0, PREVIEW_H * (i / 4))
-      ctx.lineTo(PREVIEW_W, PREVIEW_H * (i / 4))
+      ctx.moveTo(PREVIEW_W.value * (i / 4), 0)
+      ctx.lineTo(PREVIEW_W.value * (i / 4), PREVIEW_H.value)
+      ctx.moveTo(0, PREVIEW_H.value * (i / 4))
+      ctx.lineTo(PREVIEW_W.value, PREVIEW_H.value * (i / 4))
       ctx.stroke()
     }
   }
@@ -1932,8 +2113,8 @@ const renderScene = async (scene: Scene) => {
     const slot = queued.get(idx)
     if (queued.has(idx) && slot === null) continue
     const el: OverlayElement = slot ? { ...raw, ...slot, placement: 'kometa' } : raw
-    const x = el.position_x * PREVIEW_W
-    const y = el.position_y * PREVIEW_H
+    const x = el.position_x * PREVIEW_W.value
+    const y = el.position_y * PREVIEW_H.value
     const isHovered = scene.interactive && (hoveredElementIdx.value === idx || draggingIdx.value === idx)
 
     ctx.save()
@@ -1956,7 +2137,7 @@ const renderScene = async (scene: Scene) => {
 const renderKometaPreview = async (
   ctx: CanvasRenderingContext2D, el: OverlayElement, idx: number, isHovered: boolean, ver: number, scene: Scene
 ) => {
-  const s = Math.min(PREVIEW_W / KOMETA_W, PREVIEW_H / KOMETA_H)
+  const s = Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   let cw = 0, ch = 0
   let drawContent: ((cx: number, cy: number) => void) | null = null
 
@@ -2060,9 +2241,9 @@ const renderKometaPreview = async (
   }
 
   const pad = (el.back_padding || 0) * s
-  const bw = el.back_width ? el.back_width * s : el.box_only ? PREVIEW_W : cw + pad * 2
-  const bh = el.back_height ? el.back_height * s : el.box_only ? PREVIEW_H : ch + pad * 2
-  const { x, y } = placeBox(el, PREVIEW_W, PREVIEW_H, bw, bh)
+  const bw = el.back_width ? el.back_width * s : el.box_only ? PREVIEW_W.value : cw + pad * 2
+  const bh = el.back_height ? el.back_height * s : el.box_only ? PREVIEW_H.value : ch + pad * 2
+  const { x, y } = placeBox(el, PREVIEW_W.value, PREVIEW_H.value, bw, bh)
   if (scene.interactive) kometaBoxes.set(idx, { x, y, w: bw, h: bh })
 
   const lineW = (el.back_line_width || 0) * s
@@ -2108,7 +2289,7 @@ const renderPreviewElement = async (
   ver: number,
   scene: Scene,
 ) => {
-  const scale = PREVIEW_W / 2000
+  const scale = PREVIEW_W.value / 2000
 
   // Badge type rendering config
   const badgeConfig: Record<string, { defaultField: string; defaultFontSize: number; accent: string; accentRgba: string }> = {
@@ -2229,18 +2410,18 @@ const renderPreviewElement = async (
       try {
         const img = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
         if (isStale(scene, ver)) return  // stale render
-        ctx.drawImage(img, 0, 0, PREVIEW_W, PREVIEW_H)
+        ctx.drawImage(img, 0, 0, PREVIEW_W.value, PREVIEW_H.value)
         if (isHovered) {
           ctx.strokeStyle = '#22d3ee'
           ctx.lineWidth = 2
-          ctx.strokeRect(1, 1, PREVIEW_W - 2, PREVIEW_H - 2)
+          ctx.strokeRect(1, 1, PREVIEW_W.value - 2, PREVIEW_H.value - 2)
         }
         drawElementIndex(ctx, 14, 14, idx)
         return
       } catch { /* fallback */ }
-      drawBadge(ctx, PREVIEW_W / 2, PREVIEW_H / 2, 'IMG?', 9, '#22d3ee', 'rgba(34, 211, 238, 0.2)', idx, isHovered)
+      drawBadge(ctx, PREVIEW_W.value / 2, PREVIEW_H.value / 2, 'IMG?', 9, '#22d3ee', 'rgba(34, 211, 238, 0.2)', idx, isHovered)
     } else {
-      drawBadge(ctx, PREVIEW_W / 2, PREVIEW_H / 2, 'FULL COVER', 9, '#22d3ee', 'rgba(34, 211, 238, 0.15)', idx, isHovered)
+      drawBadge(ctx, PREVIEW_W.value / 2, PREVIEW_H.value / 2, 'FULL COVER', 9, '#22d3ee', 'rgba(34, 211, 238, 0.15)', idx, isHovered)
     }
   } else if (el.type === 'text_label') {
     // Same as the real render: {variables} filled in; a missing value skips the layer
@@ -2304,13 +2485,13 @@ const drawAssetOnCanvas = (
   // (backend/templates/universal.py: badges are drawn at their own size x scale, uncapped).
   if (el.type === 'custom_image') {
     if (el.width && el.width > 0) {
-      const targetW = PREVIEW_W * el.width
+      const targetW = PREVIEW_W.value * el.width
       const r = targetW / drawW
       drawW = targetW
       drawH *= r
     }
     if (el.height && el.height > 0) {
-      const targetH = PREVIEW_H * el.height
+      const targetH = PREVIEW_H.value * el.height
       const r = targetH / drawH
       drawH = targetH
       drawW *= r
@@ -2424,6 +2605,20 @@ watch(previewStudio, () => { nextTick(renderPreview) })
 watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
+watch([previewCard, selectedMovie], async () => {
+  // A movie can't be a title card's background: drop it when the overlay is for title cards.
+  if (previewCard.value && selectedMovie.value && selectedItemLib.value && selectedItemLib.value.type !== 'show') {
+    clearPoster()
+    return
+  }
+  await loadEpisodes()
+  loadCardBg()
+})
+watch(previewEpisodeKey, async () => {
+  loadCardBg()
+  if (previewMode.value === 'item' && selectedMovie.value) await fetchItemMetadata(selectedMovie.value.key)
+  nextTick(renderPreview)
+})
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
 let needsTimer: ReturnType<typeof setTimeout> | undefined
 watch(itemNeedsKey, () => {
@@ -2631,6 +2826,8 @@ interface CompareTile {
   mediaType?: string
   data?: ItemData
   bg: HTMLImageElement | null
+  /** The item's backdrop, for the title card preview. */
+  cardBg?: HTMLImageElement | null
 }
 let nextTileId = 1
 const exampleTile = (label: string, values: Record<string, string>): CompareTile => ({ id: nextTileId++, label, values, bg: null })
@@ -2659,8 +2856,8 @@ const addCompareItem = async (movie: SimpleMovie) => {
   const mediaType = previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie'
   const tile: CompareTile = { id: nextTileId++, label: movie.title, movie, mediaType, bg: null }
   compareTiles.value = [...compareTiles.value, tile]
-  const [data, bg] = await Promise.all([loadItemData(movie.key, mediaType), loadPosterImage(movie)])
-  compareTiles.value = compareTiles.value.map(t => (t.id === tile.id ? { ...t, data: data || undefined, bg } : t))
+  const [data, bg, cardBg] = await Promise.all([loadItemData(movie.key, mediaType), loadPosterImage(movie), loadBackdropImage(movie)])
+  compareTiles.value = compareTiles.value.map(t => (t.id === tile.id ? { ...t, data: data || undefined, bg, cardBg } : t))
   nextTick(renderPreview)
 }
 const removeCompareTile = (id: number) => {
@@ -2671,12 +2868,12 @@ const tileScene = (tile: CompareTile, canvas: HTMLCanvasElement): Scene => {
   if (tile.movie) {
     const meta = tile.data?.metadata || {}
     const ctx = itemContext(tile.data || { metadata: {}, labels: [], file_paths: [], lists: [] }, tile.mediaType || 'movie', tile.movie.title)
-    return { key: `tile-${tile.id}`, canvas, bg: tile.bg, value: f => meta[f] || '', ctx, meta, visible: selectVisible(ctx), interactive: false }
+    return { key: `tile-${tile.id}`, canvas, bg: (previewCard.value && tile.cardBg) || tile.bg, value: f => meta[f] || '', ctx, meta, visible: selectVisible(ctx), interactive: false }
   }
   const values = tile.values || {}
   const ctx = exampleContext(values, selectedMovie.value?.title)
   return {
-    key: `tile-${tile.id}`, canvas, bg: posterBgImage.value,
+    key: `tile-${tile.id}`, canvas, bg: mainBg(),
     value: f => values[f] ?? previewMetadataValues[f]?.value ?? '',
     ctx, meta: {}, visible: selectVisible(ctx), interactive: false,
   }
@@ -2689,7 +2886,9 @@ const hasStudioBadge = computed(() =>
   selectedConfig.value?.elements.some(e => e.type === 'studio_badge') ?? false
 )
 
+watch([PREVIEW_W, PREVIEW_H], () => { nextTick(renderPreview) })
 watch(showEditor, (val) => {
+  if (!val) previewBig.value = false
   if (val) {
     nextTick(renderPreview)
   } else {
@@ -2697,13 +2896,18 @@ watch(showEditor, (val) => {
     dragEnabled.value = false
     draggingIdx.value = null
     selectedMovie.value = null
+    selectedItemLib.value = null
     posterBgImage.value = null
     showMovieSearch.value = false
   }
 })
 
-onUnmounted(() => window.removeEventListener('keydown', onEditorKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onEditorKeydown)
+  window.removeEventListener('resize', onWinResize)
+})
 onMounted(() => {
+  window.addEventListener('resize', onWinResize)
   window.addEventListener('keydown', onEditorKeydown)
   loadConfigs()
   loadAssets()
@@ -2730,7 +2934,15 @@ onMounted(() => {
          were two half-width boxes side by side, with Your images mostly empty). -->
     <div class="section-card">
       <div class="section-header">
-        <h2>Your overlays <span v-if="configs.length" class="elements-count">{{ configs.length }}</span></h2>
+        <h2>Your overlays</h2>
+        <div class="preview-mode-toggle kind-tabs" role="tablist" aria-label="Kind of overlay">
+          <button role="tab" :aria-selected="overlayKind === 'poster'" :class="['mode-btn', overlayKind === 'poster' && 'active']" @click="overlayKind = 'poster'">
+            Poster overlays <span class="elements-count">{{ kindCount('poster') }}</span>
+          </button>
+          <button role="tab" :aria-selected="overlayKind === 'card'" :class="['mode-btn', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
+            Title card overlays <span class="elements-count">{{ kindCount('card') }}</span>
+          </button>
+        </div>
         <div class="header-actions">
           <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2765,17 +2977,24 @@ onMounted(() => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            New overlay
+            {{ overlayKind === 'card' ? 'New title card overlay' : 'New poster overlay' }}
           </button>
         </div>
       </div>
 
+      <p v-if="overlayKind === 'card' && !loading" class="kind-help">
+        Title card overlays go on the server's own title cards. Add them to a title card preset in Presets, then pick that preset for the library's title cards (Keep the server's) or in a rule.
+      </p>
       <div v-if="loading" class="loading">Loading...</div>
       <div v-else-if="configs.length === 0" class="empty-state">
-        No overlays yet. Click <strong>New overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
+        No overlays yet. Click <strong>New poster overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
+      </div>
+      <div v-else-if="shownConfigs.length === 0" class="empty-state">
+        <template v-if="overlayKind === 'card'">No title card overlays yet. Click <strong>New title card overlay</strong> to build one.</template>
+        <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
       </div>
       <div v-else class="configs-list">
-        <div v-for="config in configs" :key="config.id" class="config-item">
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id }">
           <input
             type="checkbox"
             class="share-check"
@@ -2965,8 +3184,8 @@ onMounted(() => {
                         <div class="add-menu-title">{{ section.title }}</div>
                         <button v-for="item in section.items" :key="item.type" class="add-menu-item" @click="addElement(item.type)">
                           <span class="add-menu-dot" :style="{ background: elementTypeColor(item.type) }"></span>
-                          <span class="add-menu-label">{{ item.label }}</span>
-                          <span class="add-menu-hint" :title="needsServerHere(item.type) ? NEEDS_SERVER_TITLE : undefined">{{ needsServerHere(item.type) ? 'Needs a media server' : item.hint }}</span>
+                          <span class="add-menu-label">{{ cardWords(item.label) }}</span>
+                          <span class="add-menu-hint" :title="needsServerHere(item.type) ? NEEDS_SERVER_TITLE : undefined">{{ needsServerHere(item.type) ? 'Needs a media server' : cardWords(item.hint) }}</span>
                         </button>
                       </div>
                     </div>
@@ -3011,18 +3230,18 @@ onMounted(() => {
                           v-if="renamingKey === elementKey(element)"
                           v-model="renameDraft"
                           class="element-rename"
-                          :placeholder="elementNoun(element)"
+                          :placeholder="cardWords(elementNoun(element))"
                           @click.stop
                           @keyup.enter="commitRename(element)"
                           @keyup.esc.stop="renamingKey = null"
                           @blur="commitRename(element)"
                         />
                         <span v-else class="element-name" title="Double-click to rename" @dblclick.stop="startRename(element)">
-                          {{ element.name || elementNoun(element) }}
+                          {{ element.name || cardWords(elementNoun(element)) }}
                           <button type="button" class="rename-btn" title="Rename" @click.stop="startRename(element)">✎</button>
                         </span>
                         <span class="element-summary">
-                          {{ elementPlace(element) }} · {{ elementWhen(element) }}<template v-if="element.group"> · in set "{{ element.group }}"</template>
+                          {{ cardWords(elementPlace(element)) }} · {{ elementWhen(element) }}<template v-if="element.group"> · in set "{{ element.group }}"</template>
                         </span>
                       </div>
                       <span v-if="needsServerHere(element.type)" class="element-hidden" :title="NEEDS_SERVER_TITLE">needs a media server</span>
@@ -3067,7 +3286,7 @@ onMounted(() => {
 
                     <template v-else>
                     <p v-if="element.box_only" class="look-help">A plain box with no text or image (a Kometa "backdrop"). Set its color and size below; without a color or border it draws nothing.</p>
-                    <p v-else-if="TYPE_HELP[element.type]" class="look-help">{{ TYPE_HELP[element.type] }}</p>
+                    <p v-else-if="TYPE_HELP[element.type]" class="look-help">{{ cardWords(TYPE_HELP[element.type] || '') }}</p>
                     <!-- Video Badge (+ legacy resolution_badge) -->
                     <template v-if="element.type === 'video_badge' || element.type === 'resolution_badge'">
                       <div class="look-sec"><div class="look-sec-title">What it shows</div><div class="look-sec-grid">
@@ -3600,11 +3819,15 @@ onMounted(() => {
                       </label>
                       <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
-                        <select v-model="element.asset_id">
-                          <option :value="undefined">Pick an image...</option>
+                        <select :value="element.asset_id || ''" @change="pickImageAsset(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
+                      <p v-if="element.image_source !== 'seerr_avatar' && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
+                        This image is the size of a whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}, but here it's drawn at its own size, so it may not reach the edges.
+                        <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}</button>
+                      </p>
                       <label>
                         <span>Max Width (px)</span>
                         <input type="number" v-model.number="element.max_width" min="0" step="10" placeholder="none" />
@@ -3627,6 +3850,10 @@ onMounted(() => {
                     <!-- Full Cover Image -->
                     <template v-if="element.type === 'full_cover_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
+                      <p class="field-full look-help">
+                        Stretched over the whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}.
+                        <button type="button" class="btn-link" @click="element.type = 'custom_image'">Use it at its own size instead</button>
+                      </p>
                       <label class="field-full">
                         <span>Image</span>
                         <select v-model="element.asset_id">
@@ -3814,15 +4041,19 @@ onMounted(() => {
                   <span class="preview-as-label">Preview with</span>
                   <div class="preview-mode-toggle">
                     <button :class="['mode-btn', previewMode === 'testing' && 'active']" @click="previewMode = 'testing'">Example values</button>
-                    <button :class="['mode-btn', previewMode === 'item' && 'active']" @click="useRealItem">A real movie or show</button>
+                    <button :class="['mode-btn', previewMode === 'item' && 'active']" @click="useRealItem">{{ previewCard ? 'A real show' : 'A real movie or show' }}</button>
                   </div>
+                </div>
+                <div class="preview-as">
+                  <span class="preview-as-label">Made for</span>
+                  <span class="preview-kind">{{ selectedConfig?.shape === 'card' ? 'Title cards (16:9 episode images)' : 'Posters' }}</span>
                 </div>
                 <div class="poster-search-row">
                   <button class="btn-search" @click="openMovieSearch" :disabled="posterLoading">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
-                    {{ selectedMovie ? selectedMovie.title : (previewMode === 'item' ? 'Pick a movie or show...' : 'Use a real poster as the background...') }}
+                    {{ selectedMovie ? selectedMovie.title : previewCard ? (previewMode === 'item' ? 'Pick a show...' : 'Use a real episode as the background...') : (previewMode === 'item' ? 'Pick a movie or show...' : 'Use a real poster as the background...') }}
                   </button>
                   <button v-if="selectedMovie" class="btn-clear-poster" @click="clearPoster" title="Clear">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3830,6 +4061,17 @@ onMounted(() => {
                     </svg>
                   </button>
                 </div>
+
+                <label v-if="previewCard && selectedMovie && (previewEpisodes.length || previewEpisodesLoading || previewEpisodesNote)" class="preview-value-field preview-today preview-episode">
+                  <span>Episode</span>
+                  <span v-if="previewEpisodesLoading" class="item-val">Loading episodes...</span>
+                  <span v-else-if="previewEpisodesNote" class="item-val">{{ previewEpisodesNote }}</span>
+                  <select v-else v-model="previewEpisodeKey">
+                    <optgroup v-for="sg in episodeSeasons" :key="sg.season" :label="sg.season === 0 ? 'Specials' : `Season ${sg.season}`">
+                      <option v-for="ep in sg.episodes" :key="ep.key" :value="ep.key">{{ episodeCode(ep) }}{{ ep.title ? ` · ${ep.title}` : '' }}</option>
+                    </optgroup>
+                  </select>
+                </label>
 
                 <label v-if="usesToday" class="preview-value-field preview-today">
                   <span>Pretend today is</span>
@@ -3841,20 +4083,29 @@ onMounted(() => {
                   This overlay's own conditions don't match this preview, so nothing is drawn.
                   <button type="button" class="btn-link" @click="leftTab = 'when'">See conditions</button>
                 </p>
-                <div class="preview-frame">
-                  <canvas
-                    ref="previewCanvas"
-                    :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
-                    class="preview-canvas"
-                    @mousedown="onCanvasMouseDown"
-                    @mousemove="onCanvasMouseMove"
-                    @mouseup="onCanvasMouseUp"
-                    @mouseleave="onCanvasMouseUp"
-                    @touchstart="onCanvasTouchStart"
-                    @touchmove="onCanvasTouchMove"
-                    @touchend="onCanvasTouchEnd"
-                  ></canvas>
+                <Teleport to="body" :disabled="!previewBig">
+                <div :class="['preview-frame', previewBig && 'is-big']" @click.self="previewBig = false">
+                  <div class="preview-pop">
+                    <canvas
+                      ref="previewCanvas"
+                      :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
+                      :class="['preview-canvas', previewCard && 'is-card']"
+                      @mousedown="onCanvasMouseDown"
+                      @mousemove="onCanvasMouseMove"
+                      @mouseup="onCanvasMouseUp"
+                      @mouseleave="onCanvasMouseUp"
+                      @touchstart="onCanvasTouchStart"
+                      @touchmove="onCanvasTouchMove"
+                      @touchend="onCanvasTouchEnd"
+                    ></canvas>
+                    <button type="button" class="btn-preview-size" :title="previewBig ? 'Close the big preview (Esc)' : 'Enlarge the preview'" @click="previewBig = !previewBig">
+                      <svg v-if="!previewBig" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                      <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                  <p v-if="previewBig" class="preview-big-hint">{{ selectedConfig?.name }}<template v-if="previewCard && previewEpisode"> · {{ selectedMovie?.title }} {{ episodeCode(previewEpisode) }}</template><template v-else-if="selectedMovie"> · {{ selectedMovie.title }}</template>. Drag layers to move them. Esc or a click outside closes it.</p>
                 </div>
+                </Teleport>
 
                 <!-- Preview value switchers -->
                 <div v-if="previewMode === 'item' && selectedMovie" class="preview-values item-values">
@@ -3989,10 +4240,13 @@ onMounted(() => {
                     </label>
                     <label v-if="showTest('poster_level')" class="preview-value-field">
                       <span>Poster</span>
-                      <select v-model="previewPosterLevel">
-                        <option value="series">Series poster</option>
-                        <option value="season">Season poster</option>
-                        <option value="movie">Movie poster</option>
+                      <select v-model="previewPosterLevel" :disabled="selectedConfig?.shape === 'card'">
+                        <template v-if="selectedConfig?.shape !== 'card'">
+                          <option value="series">Series poster</option>
+                          <option value="season">Season poster</option>
+                          <option value="movie">Movie poster</option>
+                        </template>
+                        <option v-else value="episode">Title card</option>
                       </select>
                     </label>
                     <label v-if="showTest('poster_level') && previewPosterLevel === 'season'" class="preview-value-field">
@@ -4064,20 +4318,20 @@ onMounted(() => {
                   </label>
                   <div v-if="showCompare" class="compare-grid">
                     <div v-for="tile in compareTiles" :key="tile.id" class="compare-tile">
-                      <canvas :ref="el => setCompareCanvas(tile.id, el)" class="compare-canvas" :width="PREVIEW_W" :height="PREVIEW_H"></canvas>
+                      <canvas :ref="el => setCompareCanvas(tile.id, el)" :class="['compare-canvas', previewCard && 'is-card']" :width="PREVIEW_W" :height="PREVIEW_H"></canvas>
                       <div class="compare-label" :title="tile.label">
                         <span>{{ tile.label }}</span>
                         <button type="button" class="compare-x" title="Remove" @click="removeCompareTile(tile.id)">✕</button>
                       </div>
                     </div>
-                    <button type="button" class="compare-add" @click="pickCompareItem">+ Add a real movie or show</button>
+                    <button type="button" :class="['compare-add', previewCard && 'is-card']" @click="pickCompareItem">+ Add a real movie or show</button>
                   </div>
                   <p v-if="showCompare" class="compare-hint">Example posters use the example values above, with only resolution and audio changed.</p>
                 </div>
 
                 <div class="preview-info">
                   <span>{{ selectedConfig.elements.length }} layer{{ selectedConfig.elements.length !== 1 ? 's' : '' }}<template v-if="visibleElements.size !== selectedConfig.elements.length"> · {{ visibleElements.size }} drawn on this preview</template></span>
-                  <span>2000 x 3000</span>
+                  <span>{{ previewCard ? '2000 x 1125' : '2000 x 3000' }}</span>
                 </div>
               </div>
             </div>
@@ -4103,7 +4357,7 @@ onMounted(() => {
                 <polyline points="15 18 9 12 15 6"/>
               </svg>
             </button>
-            <h3>{{ previewSelectedLibrary ? previewSelectedLibrary.title : 'Select library' }}</h3>
+            <h3>{{ previewSelectedLibrary ? previewSelectedLibrary.title : (previewCard ? 'Select a TV library' : 'Select library') }}</h3>
           </div>
           <button class="btn-close" @click="showMovieSearch = false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -4116,9 +4370,10 @@ onMounted(() => {
           <template v-if="!previewSelectedLibrary">
             <div v-if="previewLibrariesLoading" class="search-empty">Loading libraries...</div>
             <div v-else-if="previewLibraries.length === 0" class="search-empty">No libraries found. Check your media servers in Settings.</div>
+            <div v-else-if="shownLibraries.length === 0" class="search-empty">No TV show libraries found. A title card overlay is previewed on a show's episode.</div>
             <div v-else class="library-list">
               <button
-                v-for="lib in previewLibraries"
+                v-for="lib in shownLibraries"
                 :key="`${lib.server || ''}:${lib.key}`"
                 class="library-btn"
                 @click="selectLibrary(lib)"
@@ -4132,7 +4387,7 @@ onMounted(() => {
           <!-- Step 2: item search -->
           <template v-else>
             <div v-if="tmdbMode" class="library-list" style="flex-direction: row; margin-bottom: 8px;">
-              <button class="library-btn" :style="previewSelectedLibrary.type !== 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('movie')"><span class="library-name">Movies (TMDb)</span></button>
+              <button v-if="!previewCard" class="library-btn" :style="previewSelectedLibrary.type !== 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('movie')"><span class="library-name">Movies (TMDb)</span></button>
               <button class="library-btn" :style="previewSelectedLibrary.type === 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('tv')"><span class="library-name">TV Shows (TMDb)</span></button>
             </div>
             <input
@@ -4241,6 +4496,9 @@ onMounted(() => {
 .menu-sep { height: 1px; background: var(--border, #2a2f3e); margin: 0.25rem 0; }
 .config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
+/* An open ... menu sits above the sections below it (a hover lift would
+   otherwise trap it under them). */
+.config-item.menu-open { position: relative; z-index: 45; transform: none !important; }
 .config-info { flex: 1; min-width: 0; }
 .share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
 .config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: var(--fs-body); }
@@ -4362,6 +4620,10 @@ onMounted(() => {
 .section-note { margin: 0.25rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .preview-as { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .preview-as-label { font-size: var(--fs-meta); color: var(--text-secondary, #888); }
+.preview-kind { font-size: var(--fs-meta); color: var(--text-primary, inherit); font-weight: 600; }
+.kind-tabs { margin-right: auto; margin-left: 0.75rem; }
+.kind-tabs .elements-count { margin-left: 0.3rem; }
+.kind-help { margin: 0 0 0.6rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .more-values { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-caption); }
 .el-tabs { grid-column: 1 / -1; display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); margin-bottom: 0.2rem; }
 .el-tabs button { padding: 0.35rem 0.7rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-secondary, #888); font-size: var(--fs-meta); cursor: pointer; }
@@ -4587,6 +4849,19 @@ onMounted(() => {
 
 .preview-frame { display: flex; justify-content: center; background: rgba(0, 0, 0, 0.3); border-radius: 6px; padding: 0.5rem; }
 .preview-canvas { border-radius: 4px; display: block; }
+.preview-pop { position: relative; }
+.btn-preview-size { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; opacity: 0.75; transition: opacity 0.15s, background-color 0.15s; }
+.btn-preview-size:hover { opacity: 1; background: rgba(0, 0, 0, 0.8); }
+.preview-frame.is-big { position: fixed; inset: 0; z-index: 1300; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem; border-radius: 0; background: rgba(5, 7, 12, 0.82); backdrop-filter: blur(6px); }
+.preview-frame.is-big .preview-canvas { border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+.preview-frame.is-big .btn-preview-size { top: 10px; right: 10px; width: 32px; height: 32px; opacity: 0.9; }
+.preview-big-hint { margin: 0; color: rgba(255, 255, 255, 0.7); font-size: var(--fs-caption); text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .preview-frame.is-big { animation: preview-dim 0.22s ease-out; }
+  :root[data-motion='on'] .preview-frame.is-big .preview-pop { animation: preview-zoom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes preview-dim { from { background-color: rgba(5, 7, 12, 0); backdrop-filter: blur(0); } }
+@keyframes preview-zoom { from { opacity: 0; transform: scale(0.9); } }
 
 /* Preview value switchers */
 .preview-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
@@ -4597,6 +4872,7 @@ onMounted(() => {
 .preview-value-field input[type='date'] { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); color-scheme: dark; }
 :root[data-theme='light'] .preview-value-field input[type='date'] { color-scheme: light; }
 .preview-today { flex-direction: row; align-items: center; gap: 0.4rem; margin: 0.35rem 0; }
+.preview-episode select { flex: 1; min-width: 0; }
 
 .element-warn { color: #fbbf24; font-size: var(--fs-body); cursor: help; flex-shrink: 0; }
 .warn-list { grid-column: 1 / -1; margin: 0; padding: 0.4rem 0.6rem; list-style: none; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); border-radius: 6px; color: #fbbf24; font-size: var(--fs-meta); line-height: 1.45; }
@@ -4604,6 +4880,7 @@ onMounted(() => {
 .compare-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .compare-tile { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .compare-canvas { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 4px; background: rgba(0, 0, 0, 0.3); display: block; }
+.compare-canvas.is-card, .compare-add.is-card { aspect-ratio: 16 / 9; }
 .compare-label { display: flex; align-items: center; gap: 0.2rem; font-size: var(--fs-caption); color: var(--text-secondary, #aaa); min-width: 0; }
 .compare-label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compare-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-caption); padding: 0 0.15rem; }
@@ -4692,6 +4969,7 @@ onMounted(() => {
   .preview-panel { max-height: none; overflow: visible; padding: 0.6rem; }
   .preview-top-row, .preview-toggles { flex-wrap: wrap; gap: 0.4rem; }
   .preview-canvas { width: auto !important; height: min(48vh, calc((100vw - 3.5rem) * 1.5)) !important; max-width: 100%; }
+  .preview-canvas.is-card { height: calc((100vw - 3.5rem) * 0.5625) !important; }
   .left-tabs { overflow-x: auto; }
   .left-tabs button { padding: 0.4rem 0.5rem; font-size: var(--fs-body); white-space: nowrap; }
   /* Layer cards: the name gets the first line, status pills and the

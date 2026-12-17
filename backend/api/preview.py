@@ -729,6 +729,29 @@ def api_preview(req: PreviewRequest):
             meta.setdefault("media_type", "tv" if (req.is_tv or is_tv_show) else "movie")
             render_options["metadata"] = meta
 
+        # A title card in the designer (pr-116 edits): its overlays are checked
+        # against the picked episode's values (its own Maintainerr collections,
+        # its season's data), as when the card is sent.
+        card_server = render_options.pop("card_server_id", None)
+        if template_id == "titlecard" and req.tmdb_id:
+            has_overlays = bool(render_options.get("overlay_config_ids"))
+            if not has_overlays and req.preset_id:
+                try:
+                    has_overlays = bool((db.get_preset("titlecard", req.preset_id) or {}).get("options", {})
+                                        .get("overlay_config_ids"))
+                except Exception:
+                    has_overlays = False
+            if has_overlays and render_options.get("season_number") not in (None, "") \
+                    and render_options.get("episode_number") not in (None, ""):
+                try:
+                    from .. import title_card_overlays as tco
+                    card_meta = tco.design_metadata(req.tmdb_id, int(render_options["season_number"]),
+                                                    int(render_options["episode_number"]), card_server)
+                    if card_meta:
+                        render_options["metadata"] = {**(render_options.get("metadata") or {}), **card_meta}
+                except Exception as e:
+                    logger.debug("[PREVIEW] Episode values for the title card overlays: %s", e)
+
         # Pass preset_id so the template renderer can look up linked overlay configs
         if req.preset_id:
             render_options["preset_id"] = req.preset_id

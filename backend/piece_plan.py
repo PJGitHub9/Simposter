@@ -24,7 +24,9 @@ it its poster plan, as before.
   season     {source: series|design|server, templateId, presetId}
   backdrop   {send: bool}
   thumb      {send: bool, presetId}
-  titlecard  {send: bool, presetId}
+  titlecard  {send: bool, presetId, overlayPresetId}  (send false with an
+             overlayPresetId: keep the server's title cards and draw that title
+             card preset's overlays on them; pr-116 edits)
 
 Manual sends (Batch Edit, the editor) are not affected. Never raises.
 """
@@ -142,7 +144,9 @@ def _rule_for_key(group_id: str, media_type: str, key: Tuple[str, str]) -> Optio
 
 
 def title_rule(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
-               tmdb_id=None, tvdb_id=None) -> Optional[Dict[str, Any]]:
+               tmdb_id=None, tvdb_id=None, strict: bool = False) -> Optional[Dict[str, Any]]:
+    """strict: raise when the lookup fails, instead of acting as if no rule
+    matched (title card overlays never draw on a guess)."""
     try:
         from . import poster_mode
         res = poster_mode._resolve(server_id or "plex-1", str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
@@ -150,6 +154,8 @@ def title_rule(server_id: Optional[str], rating_key: str, library_id: Optional[s
             return None
         return _rule_for_key(*res)
     except Exception as e:
+        if strict:
+            raise
         logger.debug("[PIECES] Rule lookup failed for %s: %s", rating_key, e)
         return None
 
@@ -227,14 +233,15 @@ def season_for_key(group_id: str, key: Tuple[str, str], server_id: str, library_
 
 
 def extras(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
-           tmdb_id=None, tvdb_id=None, rule: Any = _UNSET) -> Dict[str, Any]:
+           tmdb_id=None, tvdb_id=None, rule: Any = _UNSET, strict: bool = False) -> Dict[str, Any]:
     """The title's rule overrides for backdrop, thumb art and title cards:
     {backdrop: bool|None, thumb: bool|None, thumb_preset_id, cards: bool|None,
-    card_preset_id}. None = the library's choice."""
+    card_preset_id, card_overlay_preset_id}. None = the library's choice.
+    strict: raise when the rule lookup fails."""
     out: Dict[str, Any] = {"backdrop": None, "thumb": None, "thumb_preset_id": None,
-                           "cards": None, "card_preset_id": None}
+                           "cards": None, "card_preset_id": None, "card_overlay_preset_id": None}
     if rule is _UNSET:
-        rule = title_rule(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        rule = title_rule(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, strict=strict)
     if not rule:
         return out
     b = rule_piece(rule, "backdrop")
@@ -249,6 +256,8 @@ def extras(server_id: Optional[str], rating_key: str, library_id: Optional[str],
         if c and isinstance(c.get("send"), bool):
             out["cards"] = c["send"]
             out["card_preset_id"] = c.get("presetId") or None
+            if c["send"] is False:
+                out["card_overlay_preset_id"] = c.get("overlayPresetId") or None
     return out
 
 
@@ -424,8 +433,12 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
         if is_tv:
             note = ""
             who = from_.get("titlecard", "Library") if ov["cards"] is not None else "Library"
+            card_overlays = None  # pr-116 edits: overlays on the server's own title cards
             if ov["cards"] is False:
                 text = "Not sent"
+                # Leave alone and MediUX shows never get them (title_card_overlays.show_preset)
+                if not mediux and mode != "leave_alone":
+                    card_overlays = ov.get("card_overlay_preset_id")
             elif mediux:
                 text = "From your MediUX creators"
             else:
@@ -442,6 +455,12 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                     if want and server_poster:
                         note = ("The library's title cards go with a Simposter design poster. "
                                 "A rule can set Title cards to Send them.")
+            if ov["cards"] is None and text == "Not sent" and not mediux and mode != "leave_alone":
+                card_overlays = _group(sid, lib, "tv").get("titleCardOverlayPresetId") or None
+            if card_overlays:
+                from .title_cards import TITLECARD_TEMPLATE
+                text = f"Server's, with overlays: {_pname(TITLECARD_TEMPLATE, card_overlays)}"
+                note = ""
             rows.append({"piece": "titlecard", "label": "Title cards", "text": text, "from": who, "note": note})
         out["pieces"] = rows
     except Exception as e:

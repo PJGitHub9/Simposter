@@ -93,7 +93,12 @@ function onSeasonPreset(v: string) {
 
 const card = computed(() => plan.value.titlecard)
 function onCardSource(v: string) {
-  setPiece('titlecard', { source: v })
+  setPiece('titlecard', v === 'server' ? { source: v } : { source: v, overlays: false })
+}
+// v1.9.128: overlays on the server's own title cards come from a title card
+// preset (its overlays, set in Presets), like posters' overlay preset.
+function onCardOverlays(v: string) {
+  setPiece('titlecard', { overlays: !!v, overlayPresetId: v || null })
 }
 function onCardWaiting(v: string) {
   setPiece('titlecard', v ? { waiting: 'design', presetId: v } : { waiting: 'server' })
@@ -245,6 +250,13 @@ function onCardWaiting(v: string) {
               <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </template>
+          <template v-if="card.source === 'server'">
+            <span class="ap-label">Overlays</span>
+            <select :value="card.overlays ? (card.overlayPresetId || '') : ''" aria-label="Title card overlays from" @change="onCardOverlays(val($event))">
+              <option value="">None</option>
+              <option v-for="p in cardPresets" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
+            </select>
+          </template>
           <template v-if="card.source === 'mediux'">
             <span class="ap-label" title="While no ranked creator has one">Until then</span>
             <select :value="card.waiting === 'design' ? (card.presetId || '') : ''" aria-label="While no ranked creator has a title card" @change="onCardWaiting(val($event))">
@@ -254,6 +266,7 @@ function onCardWaiting(v: string) {
           </template>
         </div>
         <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a preset, or no cards are made.</span>
+        <span v-if="card.source === 'server' && card.overlays" class="ap-help">This preset's overlays are drawn on each episode's own image. Pick them in Presets, under the title card preset (from your Title card overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
       </section>
     </div>
 

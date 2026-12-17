@@ -12,6 +12,7 @@ interface PromptGroup {
   keys: string[]
   items: Array<{ title: string; servers: string[] }>
   running: boolean
+  card_shows?: number  // v1.9.128: shows whose title cards have this overlay
 }
 
 const props = defineProps<{ configId: string; configName: string; groups: PromptGroup[] }>()
@@ -24,6 +25,9 @@ const result = ref<{ started: string[]; busy: string[] } | null>(null)
 const error = ref('')
 
 const total = computed(() => props.groups.reduce((n, g) => n + g.items.length, 0))
+const cardShows = computed(() => props.groups.reduce((n, g) => n + (g.card_shows || 0), 0))
+const posterCount = computed(() => total.value - cardShows.value)
+const what = computed(() => (cardShows.value && !posterCount.value ? 'title cards' : cardShows.value ? 'posters and title cards' : 'posters'))
 
 function toggle(id: string) {
   const next = new Set(selected.value)
@@ -56,7 +60,7 @@ async function refreshNow() {
     <div class="orp-backdrop" @click.self="emit('close')">
       <div class="orp-modal">
         <div class="orp-head">
-          <h3>Refresh posters using "{{ configName }}"?</h3>
+          <h3>Refresh {{ what }} using "{{ configName }}"?</h3>
           <button class="orp-x" title="Close" @click="emit('close')">✕</button>
         </div>
 
@@ -72,8 +76,9 @@ async function refreshNow() {
 
         <div v-else class="orp-body">
           <p class="hint">
-            {{ total }} poster(s) were sent with this overlay. Refreshing re-checks them and only re-renders and
-            re-sends the ones whose overlay now looks different.
+            <template v-if="posterCount">{{ posterCount }} poster(s) were sent with this overlay. </template>
+            <template v-if="cardShows">{{ cardShows }} show(s) have title cards with it, through their title card preset. </template>
+            Refreshing re-checks them and only re-renders and re-sends the ones whose overlay now looks different.
           </p>
           <div v-for="g in groups" :key="g.group_id" class="orp-group">
             <label class="orp-group-head">
@@ -92,7 +97,7 @@ async function refreshNow() {
           <div class="orp-foot">
             <button class="btn" @click="emit('close')">Not now</button>
             <button class="btn primary" :disabled="busy || selected.size === 0" @click="refreshNow">
-              {{ busy ? 'Starting...' : 'Refresh posters' }}
+              {{ busy ? 'Starting...' : `Refresh ${what}` }}
             </button>
           </div>
         </div>

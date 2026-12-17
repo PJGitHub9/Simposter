@@ -29,7 +29,10 @@ const { success, error: notifyError } = useNotification()
 
 const fields = computed(() => fieldsFor(props.templateId))
 const hasSeason = computed(() => !['kometa', 'thumbart', 'titlecard'].includes(props.templateId))
-const hasOverlays = computed(() => !['kometa', 'thumbart', 'titlecard'].includes(props.templateId))
+const hasOverlays = computed(() => !['kometa', 'thumbart'].includes(props.templateId))
+// v1.9.128: a title card preset's overlays are drawn on the server's own title
+// cards, so it offers the Title card overlays; every other preset the poster ones.
+const isCard = computed(() => props.templateId === 'titlecard')
 const view = ref<'series' | 'season'>('series')
 const group = ref<(typeof FIELD_GROUPS)[number]['id'] | 'overlays'>('image')
 const saving = ref(false)
@@ -188,7 +191,9 @@ onMounted(async () => {
       hasOverlays.value ? fetch(`${apiBase}/api/overlay-configs`).then(r => r.json()) : Promise.resolve({ configs: [] }),
       fetch(`${apiBase}/api/fonts`).then(r => r.json()),
     ])
-    overlayConfigs.value = (oc.configs || []).map((c: any) => ({ id: c.id, name: c.name }))
+    overlayConfigs.value = (oc.configs || [])
+      .filter((c: any) => (c.shape === 'card') === isCard.value)
+      .map((c: any) => ({ id: c.id, name: c.name }))
     fonts.value = fo.fonts || []
   } catch {
     // dropdowns stay empty; typing still works
@@ -315,10 +320,12 @@ defineExpose({ dirty })
     </div>
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
+    <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
     <PresetOverlayList
       v-if="group === 'overlays'"
       :model-value="shownLists"
       :configs="overlayConfigs"
+      :no-below="isCard"
       :inherited="view === 'season' && !seasonOverride"
       @update:model-value="setLists"
       @override="overrideSeason"

@@ -289,9 +289,9 @@ class PlexClient(MediaServerClient):
         return get_media_folder_name(item_id, is_tv)
 
     def list_episodes(self, series_item_id: str) -> List[dict]:
-        """Every episode of a show: [{key, season, episode, title, stamp}] (v1.9.24,
-        title cards). One /allLeaves request; an episode's thumb is its title
-        card. Raises on a failed request."""
+        """Every episode of a show: [{key, season, episode, title, stamp,
+        season_key}] (v1.9.24, title cards). One /allLeaves request; an
+        episode's thumb is its title card. Raises on a failed request."""
         r = plex_session.get(f"{settings.PLEX_URL}/library/metadata/{series_item_id}/allLeaves",
                              headers={**plex_headers(), "Accept": "application/json"}, timeout=20)
         r.raise_for_status()
@@ -302,7 +302,8 @@ class PlexClient(MediaServerClient):
                 # timestamp moves when the image changes (the change stamp).
                 out.append({"key": str(m["ratingKey"]), "season": int(m.get("parentIndex")),
                             "episode": int(m.get("index")), "title": m.get("title") or "",
-                            "stamp": m.get("thumb") or None})
+                            "stamp": m.get("thumb") or None,
+                            "season_key": str(m["parentRatingKey"]) if m.get("parentRatingKey") else None})
             except (KeyError, TypeError, ValueError):
                 continue
         return out

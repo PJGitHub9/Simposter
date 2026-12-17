@@ -10,6 +10,15 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.128',
+    date: '2026-12-17',
+    sections: [
+      { title: 'Added', items: ['Title card overlays, first built by Xornop (pull 116). Thank you! Overlays on the server\'s own title cards. Overlays has two lists now, Poster overlays and Title card overlays. Put title card overlays in a title card preset (Presets, its Overlays tab), then pick that preset for a library (Settings, Libraries, Artwork, Title cards: Keep the server\'s, Overlays from) or in a label or tag rule (Title cards: Keep the server\'s, with overlays). Title cards Simposter designs with the preset get them too: add them on the title card designer\'s Extras tab, and its preview shows them on the episode you pick.', 'Overlay Refresh keeps them up to date, and new episodes get them shortly after Sonarr or Tautulli reports them. Saving a title card overlay or preset offers to refresh the shows that use it.', 'Maintainerr episode collections (like Episodes Leaving Plex) count now: an episode\'s title card is checked against its own collections first, then its season\'s and show\'s.', 'Text layers can use {episode_code}, {episode_title}, {episode} and {season_number}. A title card overlay previews on a TV show you pick, on the episode you pick, using that episode\'s own title card and its code and title.', 'For a frame or border over the whole title card, use a Full-card image layer. Picking a full-size image for an Image layer switches it to one, so it reaches every edge.'] },
+      { title: 'Changed', items: ['The overlay editor\'s preview has an Enlarge button in its corner. It opens the preview as big as your window allows, and you can still drag layers there. Esc or a click outside closes it.'] },
+      { title: 'Fixed', items: ['On the Overlays page, an overlay\'s ⋯ menu no longer opens behind the next section.', 'The blur preview in the overlay editor blurs right to the edges, like the poster that gets sent.'] },
+    ],
+  },
+  {
     version: 'v1.9.127',
     date: '2026-12-17',
     sections: [

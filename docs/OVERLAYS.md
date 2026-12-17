@@ -17,6 +17,7 @@ This guide covers building overlays, the rules that decide which posters get whi
 - [Scheduler](#scheduler)
 - [Overlay Refresh](#overlay-refresh)
 - [Posters from another app](#posters-from-another-app)
+- [Overlays on title cards](#overlays-on-title-cards)
 - [Live Kometa files](#live-kometa-files)
 - [Sharing overlays](#sharing-overlays)
 - [Reading the overlay log](#reading-the-overlay-log)
@@ -110,6 +111,9 @@ A ⚠ on a layer's header means something is incomplete, for example an image la
 
 - **Preview with: Example values** lets you set test values (resolution, codecs, ratings…) and see which layers appear. Only the fields your overlay uses are listed; **More values** shows the rest.
 - **Preview with: A real movie or show** uses a real item's data from your library, including its MDBList ratings.
+- A **title card overlay** is previewed on a TV show only. Pick the show, then the **Episode**: the preview uses that episode's own title card from your server (before Simposter's overlays) and its episode code, title and numbers.
+- **Enlarge** (the button on the preview's corner) opens the preview as big as your window allows. You can still drag layers there; Esc or a click outside closes it.
+- For a frame or border, use a **Full-poster image** layer (**Full-card image** on a title card overlay). An **Image** layer is drawn at its own size, so a full-size frame there may stop short of the edges; picking a full-size image for one switches it over.
 - **Compare on several posters** shows small previews for three example items plus any real items you add, so you can check a rule set at a glance.
 - Layers that won't be drawn for the current values show faded in the main preview.
 
@@ -388,6 +392,7 @@ How it works and its limits:
 - A poster keeps the overlays it was sent with. Turning an overlay on or off in a preset reaches already-sent posters the next time they're sent (use Re-send in Tracked posters).
 - New data (resolution, file name, date added, media server ratings) arrives with library scans; MDBList ratings and lists arrive from MDBList.
 - Runs are logged and send a summary notification (toggle "Overlay Refresh" in Settings → Notifications). A poster sent to several servers is listed once, with the servers.
+- A TV library that draws overlays on its title cards has them checked in the same run, after the posters (see [Overlays on title cards](#overlays-on-title-cards)).
 
 ---
 
@@ -422,6 +427,27 @@ Set a plan in **Batch Edit** (select titles, then **Set poster plan...**) or per
 **When the other app changes a poster**: a library scan notices the change (the poster no longer matches what Simposter sent), stores it as the new clean copy and sends the overlays again. For a title Simposter never sent, the first change the scan sees is taken as the other app's poster (assumed clean) and gets the overlays, using the library's preset as above. Season posters aren't checked by scans yet. The change is not listed under Changed Outside Simposter for a Server poster + overlays title.
 
 Overlay Refresh keeps Server poster + overlays posters up to date from the clean copy. If a preset has no overlays, the title is left as it is.
+
+---
+
+## Overlays on title cards
+
+A TV library can keep the title cards the media server already has (each episode's own image) and draw overlays on them, the way Maintainerr puts its leaving badge on episode images. It works like poster overlays: you make **title card overlays**, put them in a **title card preset**, and give shows that preset for their title cards, next to their poster preset.
+
+1. In **📐 Overlays**, open **Title card overlays** and click **New title card overlay**. It previews at 16:9 (the 2000x1125 card).
+2. In **Presets**, open a title card preset (or make one) and add the overlays on its **Overlays** tab. Only title card overlays are offered there, and only poster overlays in poster presets. The top of the list is drawn on top.
+3. In **Settings → Libraries**, edit the TV group, and in **Artwork** set **Title cards** to **From: Keep the server's** and **Overlays** to that preset. Or give it to some shows only with a label or tag rule: **Title cards: Keep the server's, with overlays** and the preset.
+
+Title cards Simposter designs with the preset get the same overlays. In the **title card designer** they're on the **Extras** tab (**Overlays**), and the preview draws them on the episode you pick, with that episode's values. Each card made with the preset is drawn for its own episode, and Overlay Refresh keeps it current (below).
+
+- **Values**: an episode's card is checked like a poster of its season: the show's ids, ratings and media info, its Maintainerr leaving date and its Seerr request. For Maintainerr, the episode's own collections come first (an **episode** collection such as "Episodes Leaving Plex"), then its season's and its show's. Text layers can also use `{episode_code}` (S01E05), `{episode_title}`, `{episode}` and `{season_number}` (Insert value → Episode). The **Poster** rule is **Title card** for a title card, so a layer with "Poster is Series poster" isn't drawn on cards, and "Poster is Title card" keeps a layer to cards only. A card where no layer applies is left as the server has it.
+- **Designing for a card**: a title card overlay previews at 16:9 (the 2000x1125 card) on a TV show you pick (only TV libraries are listed) and the **Episode** you pick: that episode's own title card as the server has it, with its code, title and values (its Maintainerr collections included). The show's backdrop stands in when the episodes can't be listed. **Enlarge** in the preview's corner shows it bigger. The Poster rule is Title card. Layers are placed as on the card that gets sent: Kometa-style layers keep to their edges and scale with the card's height, Simposter's own layers sit at the same fractions of the card with the same font sizes.
+- **When**: every [Overlay Refresh](#overlay-refresh) run of the library group goes through the title cards after the posters, and only uploads the cards whose overlay changed. Saving a title card overlay, or a title card preset's overlays, offers to refresh the shows that use it. New episodes get theirs a couple of minutes after Sonarr or Tautulli reports them (and once more 15 minutes later, in case the server fetches the episode's image after the file). Give the library group a scheduled Overlay Refresh, daily for `{leaving}`.
+- **The clean copy**: as with [Overlay only posters](#posters-from-another-app), the server's own image is kept in `config/cache/title_card_base/` and the overlays are always drawn on that copy, never on a card that already has them. A run only downloads an episode's image when the server says it changed. When it's a new image (the server fetched one, or another app changed it), it becomes the new clean copy and gets the overlays again; when it's the same card re-encoded, nothing happens.
+- **Designed cards**: a card Simposter designs with a title card preset keeps the card as designed as its clean copy. When what the preset's overlays show changes (the episode joins or leaves a Maintainerr collection, or the preset's overlays change), Overlay Refresh draws them again on that copy, and when none applies the card goes back to the design. Turning a library's overlays off doesn't touch designed cards.
+- **Left alone**: title cards from a MediUX set, and shows that are Leave alone or MediUX. A show whose artwork plan can't be read is left as it is and listed as failed.
+- **Turning it off**: set Overlays back to None (or a rule's Title cards to Don't send or Send them). The next Overlay Refresh run puts each episode's own image back.
+- The run's results list each card as "Show S01E05", and the Overlay Refresh page counts the title cards that have overlays. **Re-send all** draws every card again, and **Refresh these** after a check includes the title cards it found. Re-sending or removing selected posters leaves the title cards alone.
 
 ---
 
@@ -482,7 +508,8 @@ If a layer you expect isn't drawn, this is the first place to look.
 
 - **Labels and editions** come from Plex only. On Jellyfin/Emby, use file-name rules (edition tags are usually in the file name).
 - **HDR and Dolby Vision** are read from the file name, as in Kometa's default overlays.
-- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh only tracks posters. Collection (Kometa) presets don't support overlays.
+- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh tracks posters, and title cards when the library draws overlays on them; not square art or thumb art. Collection (Kometa) presets don't support overlays.
+- **Title card overlays** use the show's media info (best episode), not each episode's own file. They're their own kind of overlay, placed for the 16:9 card, so a layer made for a 2:3 poster needs its own title card overlay.
 - **Kometa builders** other than TMDb/TVDB ID lists and MDBList lists (Trakt, Plex searches, IMDb lists…) aren't supported; those layers import hidden.
 - **Overlay Refresh** only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.
 - **Preview**: the Overlay Manager preview draws a variable font at its default weight; the real render uses the weight you picked.

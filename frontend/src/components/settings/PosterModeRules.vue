@@ -97,15 +97,24 @@ const isMediux = (rule: PosterModeRule) => rule.mode === 'mediux' || rule.mode =
 
 function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'): string {
   const p = rule.pieces?.[key]
+  // v1.9.128: keep the server's title cards, with a title card preset's overlays
+  if (key === 'titlecard' && p && !p.send && rule.pieces?.titlecard?.overlayPresetId) return 'overlays'
   return p ? (p.send ? 'send' : 'off') : ''
 }
 function onSend(i: number, key: 'backdrop' | 'thumb' | 'titlecard', v: string) {
   if (!v) { setPiece(i, key, null); return }
-  const cur = (props.rules[i]?.pieces?.[key] || {}) as { presetId?: string | null }
+  const cur = (props.rules[i]?.pieces?.[key] || {}) as { presetId?: string | null; overlayPresetId?: string | null }
+  if (key === 'titlecard' && v === 'overlays') {
+    setPiece(i, key, { send: false, overlayPresetId: cur.overlayPresetId || props.cardPresets?.[0]?.id || null })
+    return
+  }
   setPiece(i, key, key === 'backdrop' ? { send: v === 'send' } : { send: v === 'send', presetId: v === 'send' ? cur.presetId || null : null })
 }
 function onPiecePreset(i: number, key: 'thumb' | 'titlecard', v: string) {
   setPiece(i, key, { send: true, presetId: v || null })
+}
+function onCardOverlayPreset(i: number, v: string) {
+  setPiece(i, 'titlecard', v ? { send: false, overlayPresetId: v } : { send: false })
 }
 
 const labelListId = computed(() => `pm-labels-${props.groupId}`)
@@ -326,6 +335,10 @@ function inactiveNote(rule: PosterModeRule): string {
               <option value="">Same as library</option>
               <option value="send">Send them</option>
               <option value="off">Don't send</option>
+              <option value="overlays" :disabled="!(cardPresets || []).length">Keep the server's, with overlays</option>
+            </select>
+            <select v-if="sendValue(rule, 'titlecard') === 'overlays'" :value="rule.pieces?.titlecard?.overlayPresetId || ''" class="rule-select" aria-label="Title card overlays for this rule" @change="onCardOverlayPreset(i, sel($event))">
+              <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
             </select>
             <select v-if="sendValue(rule, 'titlecard') === 'send'" :value="rule.pieces?.titlecard?.presetId || ''" class="rule-select" aria-label="Title card preset for this rule" @change="onPiecePreset(i, 'titlecard', sel($event))">
               <option value="">The library's title card preset</option>

@@ -7,12 +7,12 @@ Pieces and their sources:
   season    series (same as the poster) | design | server   (v1.9.104)
   thumb     design | server
   backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94)
-  titlecard design | mediux | server   (waiting for mediux)
+  titlecard design | mediux | server   (waiting for mediux; + overlays for server, v1.9.128)
 
 The plan is a view of the settings that already exist (posterModeDefault,
 autoGenerate*, mediuxOverlay*, mediuxFallback*, autoSend*, mediuxSend*,
 cardFallbackPresetId, followFallbacks; v1.9.94 adds backdropSource,
-backdropWaiting and mediuxOneCreator): from_legacy() builds it and
+backdropWaiting and mediuxOneCreator; v1.9.128 titleCardOverlayPresetId): from_legacy() builds it and
 to_legacy() writes it back. The plan itself is never stored, so every part of Simposter
 that reads those settings keeps working, and other pages that edit them (the
 poster setup guide) stay in step with it.
@@ -73,9 +73,15 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
         waiting, wt, wp = "design", g.get("mediuxFallbackTemplateId") or "uniformlogo", fb
 
     card = g.get("cardFallbackPresetId") or None
+    card_overlays = g.get("titleCardOverlayPresetId") or None
     if mediux:
         titlecard = {"auto": True, "source": "mediux", "presetId": card,
                      "waiting": "design" if card else "server"}
+    elif card_overlays:
+        # v1.9.128: the server's own title cards, with the overlays of a
+        # title card preset drawn on them.
+        titlecard = {"auto": False, "source": "server", "presetId": card, "waiting": "server",
+                     "overlays": True, "overlayPresetId": str(card_overlays)}
     else:
         titlecard = {"auto": bool(g.get("autoSendTitleCards")), "source": "design", "presetId": card,
                      "waiting": "server"}
@@ -144,6 +150,10 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         if p["season"]["source"] == "design" and p["season"].get("presetId") else None,
         "seasonPresetId": p["season"].get("presetId") or None if p["season"]["source"] == "design" else None,
     }
+    card_preset = tc.get("overlayPresetId") or None
+    card_overlays = tc["source"] == "server" and tc["overlays"] and card_preset
+    if not mediux:  # MediUX posters: kept as stored, like autoSendTitleCards
+        grp["titleCardOverlayPresetId"] = str(card_preset) if card_overlays else None
     thumb_on = th["auto"] and th["source"] == "design"
     back_on = bd["auto"] and bd["source"] != "server"
     if mediux:

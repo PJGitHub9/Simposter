@@ -126,8 +126,9 @@ def _resolve(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
 
 
 def effective_for_item(server_id: str, rating_key: str, library_id: Optional[str],
-                       is_tv: bool, tmdb_id=None, tvdb_id=None) -> Tuple[str, str]:
-    """Mode for a library item by its server key (see _resolve())."""
+                       is_tv: bool, tmdb_id=None, tvdb_id=None, strict: bool = False) -> Tuple[str, str]:
+    """Mode for a library item by its server key (see _resolve()). strict:
+    raise when the lookup fails, instead of treating the item as Full."""
     try:
         res = _resolve(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         if not res:
@@ -136,6 +137,8 @@ def effective_for_item(server_id: str, rating_key: str, library_id: Optional[str
         with db.get_db() as conn:
             return _eff_d(_row(conn, group_id, media_type, key), group_id)
     except Exception as e:
+        if strict:
+            raise
         logger.warning("[MODE] lookup failed for %s, treating it as Full: %s", rating_key, e)
         return ("full", "")
 
