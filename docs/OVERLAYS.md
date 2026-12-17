@@ -112,6 +112,8 @@ A ⚠ on a layer's header means something is incomplete, for example an image la
 - **Preview with: Example values** lets you set test values (resolution, codecs, ratings…) and see which layers appear. Only the fields your overlay uses are listed; **More values** shows the rest.
 - **Preview with: A real movie or show** uses a real item's data from your library, including its MDBList ratings.
 - A **title card overlay** is previewed on a TV show only. Pick the show, then the **Episode**: the preview uses that episode's own title card from your server (before Simposter's overlays) and its episode code, title and numbers.
+- **Enlarge** (the button on the preview's corner) opens the preview as big as your window allows. You can still drag layers there; Esc or a click outside closes it.
+- For a frame or border, use a **Full-poster image** layer (**Full-card image** on a title card overlay). An **Image** layer is drawn at its own size, so a full-size frame there may stop short of the edges; picking a full-size image for one switches it over.
 - **Compare on several posters** shows small previews for three example items plus any real items you add, so you can check a rule set at a glance.
 - Layers that won't be drawn for the current values show faded in the main preview.
 

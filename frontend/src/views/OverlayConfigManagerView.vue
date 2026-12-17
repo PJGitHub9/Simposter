@@ -192,8 +192,19 @@ const hoveredElementIdx = ref<number | null>(null)
 const previewCanvas = ref<HTMLCanvasElement | null>(null)
 // A title card preview is 16:9 (the 2000x1125 card), a poster 2:3. Both keep
 // the render's proportions, so sizes and positions match what gets sent.
-const PREVIEW_W = computed(() => (previewCard.value ? 416 : 380))
-const PREVIEW_H = computed(() => (previewCard.value ? 234 : 570))
+// "Enlarge" pops the preview out over the page, as big as the window allows.
+const previewBig = ref(false)
+const winSize = ref({ w: window.innerWidth, h: window.innerHeight })
+const onWinResize = () => { winSize.value = { w: window.innerWidth, h: window.innerHeight } }
+const bigSize = computed(() => {
+  const availW = Math.max(320, winSize.value.w * 0.92)
+  const availH = Math.max(240, winSize.value.h - 140)
+  const ratio = previewCard.value ? 16 / 9 : 2 / 3
+  const w = Math.min(availW, availH * ratio)
+  return { w: Math.round(w), h: Math.round(w / ratio) }
+})
+const PREVIEW_W = computed(() => (previewBig.value ? bigSize.value.w : previewCard.value ? 416 : 380))
+const PREVIEW_H = computed(() => (previewBig.value ? bigSize.value.h : previewCard.value ? 234 : 570))
 const assetImageCache = ref<Record<string, HTMLImageElement>>({})
 const urlImageCache = ref<Record<string, HTMLImageElement>>({})
 
@@ -608,6 +619,7 @@ const closeEditor = () => {
   showEditor.value = false
 }
 const onEditorKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && previewBig.value) { previewBig.value = false; return }
   if (e.key === 'Escape' && showEditor.value && !showMovieSearch.value && !showAssetUpload.value) closeEditor()
 }
 
@@ -1098,6 +1110,25 @@ const layerWarnings = (el: OverlayElement): string[] => {
 }
 
 /** What a layer's Look tab is for, shown at its top. */
+/** Poster wording made right for a title card overlay ("Full-card image", "whole title card"). */
+const cardWords = (t: string): string => selectedConfig.value?.shape !== 'card' ? t
+  : t.replace('Full-poster image', 'Full-card image').replace(/whole poster/g, 'whole title card')
+// An image the shape of the whole card or poster (within 2%) is meant to cover it.
+const isFullShaped = (w?: number, h?: number): boolean => {
+  if (!w || !h) return false
+  const want = selectedConfig.value?.shape === 'card' ? 2000 / 1125 : 2000 / 3000
+  return Math.abs(w / h - want) / want < 0.02 && w >= (selectedConfig.value?.shape === 'card' ? 960 : 500)
+}
+const assetById = (id?: string) => (id ? assets.value.find(a => a.id === id) : undefined)
+const fullShapedAsset = (el: OverlayElement) => {
+  const a = assetById(el.asset_id)
+  return a && isFullShaped(a.width, a.height) ? a : undefined
+}
+/** Picking a full-size image for an Image layer makes it cover the whole card/poster. */
+const pickImageAsset = (el: OverlayElement, id: string) => {
+  el.asset_id = id || undefined
+  if (el.type === 'custom_image' && el.placement !== 'kometa' && fullShapedAsset(el)) el.type = 'full_cover_image'
+}
 const TYPE_HELP: Record<string, string> = {
   video_badge: 'Changes with each movie. Pick a field, then choose what to show for each value (an image, text, or nothing).',
   resolution_badge: 'Changes with each movie. Choose what to show for each resolution.',
@@ -2869,7 +2900,9 @@ const hasStudioBadge = computed(() =>
   selectedConfig.value?.elements.some(e => e.type === 'studio_badge') ?? false
 )
 
+watch([PREVIEW_W, PREVIEW_H], () => { nextTick(renderPreview) })
 watch(showEditor, (val) => {
+  if (!val) previewBig.value = false
   if (val) {
     nextTick(renderPreview)
   } else {
@@ -2883,8 +2916,12 @@ watch(showEditor, (val) => {
   }
 })
 
-onUnmounted(() => window.removeEventListener('keydown', onEditorKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onEditorKeydown)
+  window.removeEventListener('resize', onWinResize)
+})
 onMounted(() => {
+  window.addEventListener('resize', onWinResize)
   window.addEventListener('keydown', onEditorKeydown)
   loadConfigs()
   loadAssets()
@@ -3162,8 +3199,8 @@ onMounted(() => {
                         <div class="add-menu-title">{{ section.title }}</div>
                         <button v-for="item in section.items" :key="item.type" class="add-menu-item" @click="addElement(item.type)">
                           <span class="add-menu-dot" :style="{ background: elementTypeColor(item.type) }"></span>
-                          <span class="add-menu-label">{{ item.label }}</span>
-                          <span class="add-menu-hint" :title="needsServerHere(item.type) ? NEEDS_SERVER_TITLE : undefined">{{ needsServerHere(item.type) ? 'Needs a media server' : item.hint }}</span>
+                          <span class="add-menu-label">{{ cardWords(item.label) }}</span>
+                          <span class="add-menu-hint" :title="needsServerHere(item.type) ? NEEDS_SERVER_TITLE : undefined">{{ needsServerHere(item.type) ? 'Needs a media server' : cardWords(item.hint) }}</span>
                         </button>
                       </div>
                     </div>
@@ -3208,18 +3245,18 @@ onMounted(() => {
                           v-if="renamingKey === elementKey(element)"
                           v-model="renameDraft"
                           class="element-rename"
-                          :placeholder="elementNoun(element)"
+                          :placeholder="cardWords(elementNoun(element))"
                           @click.stop
                           @keyup.enter="commitRename(element)"
                           @keyup.esc.stop="renamingKey = null"
                           @blur="commitRename(element)"
                         />
                         <span v-else class="element-name" title="Double-click to rename" @dblclick.stop="startRename(element)">
-                          {{ element.name || elementNoun(element) }}
+                          {{ element.name || cardWords(elementNoun(element)) }}
                           <button type="button" class="rename-btn" title="Rename" @click.stop="startRename(element)">✎</button>
                         </span>
                         <span class="element-summary">
-                          {{ elementPlace(element) }} · {{ elementWhen(element) }}<template v-if="element.group"> · in set "{{ element.group }}"</template>
+                          {{ cardWords(elementPlace(element)) }} · {{ elementWhen(element) }}<template v-if="element.group"> · in set "{{ element.group }}"</template>
                         </span>
                       </div>
                       <span v-if="needsServerHere(element.type)" class="element-hidden" :title="NEEDS_SERVER_TITLE">needs a media server</span>
@@ -3264,7 +3301,7 @@ onMounted(() => {
 
                     <template v-else>
                     <p v-if="element.box_only" class="look-help">A plain box with no text or image (a Kometa "backdrop"). Set its color and size below; without a color or border it draws nothing.</p>
-                    <p v-else-if="TYPE_HELP[element.type]" class="look-help">{{ TYPE_HELP[element.type] }}</p>
+                    <p v-else-if="TYPE_HELP[element.type]" class="look-help">{{ cardWords(TYPE_HELP[element.type] || '') }}</p>
                     <!-- Video Badge (+ legacy resolution_badge) -->
                     <template v-if="element.type === 'video_badge' || element.type === 'resolution_badge'">
                       <div class="look-sec"><div class="look-sec-title">What it shows</div><div class="look-sec-grid">
@@ -3797,11 +3834,15 @@ onMounted(() => {
                       </label>
                       <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
-                        <select v-model="element.asset_id">
-                          <option :value="undefined">Pick an image...</option>
+                        <select :value="element.asset_id || ''" @change="pickImageAsset(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
+                      <p v-if="element.image_source !== 'seerr_avatar' && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
+                        This image is the size of a whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}, but here it's drawn at its own size, so it may not reach the edges.
+                        <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}</button>
+                      </p>
                       <label>
                         <span>Max Width (px)</span>
                         <input type="number" v-model.number="element.max_width" min="0" step="10" placeholder="none" />
@@ -3824,6 +3865,10 @@ onMounted(() => {
                     <!-- Full Cover Image -->
                     <template v-if="element.type === 'full_cover_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
+                      <p class="field-full look-help">
+                        Stretched over the whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}.
+                        <button type="button" class="btn-link" @click="element.type = 'custom_image'">Use it at its own size instead</button>
+                      </p>
                       <label class="field-full">
                         <span>Image</span>
                         <select v-model="element.asset_id">
@@ -4053,20 +4098,29 @@ onMounted(() => {
                   This overlay's own conditions don't match this preview, so nothing is drawn.
                   <button type="button" class="btn-link" @click="leftTab = 'when'">See conditions</button>
                 </p>
-                <div class="preview-frame">
-                  <canvas
-                    ref="previewCanvas"
-                    :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
-                    :class="['preview-canvas', previewCard && 'is-card']"
-                    @mousedown="onCanvasMouseDown"
-                    @mousemove="onCanvasMouseMove"
-                    @mouseup="onCanvasMouseUp"
-                    @mouseleave="onCanvasMouseUp"
-                    @touchstart="onCanvasTouchStart"
-                    @touchmove="onCanvasTouchMove"
-                    @touchend="onCanvasTouchEnd"
-                  ></canvas>
+                <Teleport to="body" :disabled="!previewBig">
+                <div :class="['preview-frame', previewBig && 'is-big']" @click.self="previewBig = false">
+                  <div class="preview-pop">
+                    <canvas
+                      ref="previewCanvas"
+                      :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
+                      :class="['preview-canvas', previewCard && 'is-card']"
+                      @mousedown="onCanvasMouseDown"
+                      @mousemove="onCanvasMouseMove"
+                      @mouseup="onCanvasMouseUp"
+                      @mouseleave="onCanvasMouseUp"
+                      @touchstart="onCanvasTouchStart"
+                      @touchmove="onCanvasTouchMove"
+                      @touchend="onCanvasTouchEnd"
+                    ></canvas>
+                    <button type="button" class="btn-preview-size" :title="previewBig ? 'Close the big preview (Esc)' : 'Enlarge the preview'" @click="previewBig = !previewBig">
+                      <svg v-if="!previewBig" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                      <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                  <p v-if="previewBig" class="preview-big-hint">{{ selectedConfig?.name }}<template v-if="previewCard && previewEpisode"> · {{ selectedMovie?.title }} {{ episodeCode(previewEpisode) }}</template><template v-else-if="selectedMovie"> · {{ selectedMovie.title }}</template>. Drag layers to move them. Esc or a click outside closes it.</p>
                 </div>
+                </Teleport>
 
                 <!-- Preview value switchers -->
                 <div v-if="previewMode === 'item' && selectedMovie" class="preview-values item-values">
@@ -4807,6 +4861,19 @@ onMounted(() => {
 
 .preview-frame { display: flex; justify-content: center; background: rgba(0, 0, 0, 0.3); border-radius: 6px; padding: 0.5rem; }
 .preview-canvas { border-radius: 4px; display: block; }
+.preview-pop { position: relative; }
+.btn-preview-size { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; opacity: 0.75; transition: opacity 0.15s, background-color 0.15s; }
+.btn-preview-size:hover { opacity: 1; background: rgba(0, 0, 0, 0.8); }
+.preview-frame.is-big { position: fixed; inset: 0; z-index: 1300; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem; border-radius: 0; background: rgba(5, 7, 12, 0.82); backdrop-filter: blur(6px); }
+.preview-frame.is-big .preview-canvas { border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+.preview-frame.is-big .btn-preview-size { top: 10px; right: 10px; width: 32px; height: 32px; opacity: 0.9; }
+.preview-big-hint { margin: 0; color: rgba(255, 255, 255, 0.7); font-size: var(--fs-caption); text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .preview-frame.is-big { animation: preview-dim 0.22s ease-out; }
+  :root[data-motion='on'] .preview-frame.is-big .preview-pop { animation: preview-zoom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes preview-dim { from { background-color: rgba(5, 7, 12, 0); backdrop-filter: blur(0); } }
+@keyframes preview-zoom { from { opacity: 0; transform: scale(0.9); } }
 
 /* Preview value switchers */
 .preview-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }

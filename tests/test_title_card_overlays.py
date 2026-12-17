@@ -450,5 +450,26 @@ def test_the_editor_previews_on_a_real_episode():
         assert e.status_code == 502
 
 
+def test_a_full_size_frame_covers_the_whole_card():
+    from pathlib import Path
+    from backend.config import settings
+    setup()
+    frame = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    for box in ((0, 0, 1920, 20), (0, 1060, 1920, 1080), (0, 0, 20, 1080), (1900, 0, 1920, 1080)):
+        frame.paste((240, 0, 0, 255), box)
+    folder = Path(settings.CONFIG_DIR) / "assets"
+    folder.mkdir(parents=True, exist_ok=True)
+    frame.save(folder / "frame.png")
+    db.save_overlay_asset("frame", "Frame", "assets/frame.png", "png", 1920, 1080)
+    save_overlay([{"type": "full_cover_image", "asset_id": "frame"}])
+    card = tco.render(img((20, 60, 120)), {"overlay_config_ids": ["ov1"], "overlay_config_ids_below": [], "metadata": {}},
+                      tco.TEMPLATE)
+    w, h = Image.open(io.BytesIO(card)).size
+    for xy in ((2, 2), (w - 3, h - 3), (w // 2, 3), (3, h // 2), (w - 3, h // 2), (w // 2, h - 3)):
+        r, g, b = pixel(card, xy)
+        assert r > 200 and g < 40 and b < 40, (xy, (r, g, b))   # the frame reaches every edge
+    assert pixel(card, (w // 2, h // 2))[2] > 100                 # the middle stays see-through
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])
