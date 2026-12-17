@@ -78,8 +78,17 @@ const replaceBlocked = computed(() => {
   if (!fillFound.value && !fillNoSet.value) return 'Tick one of the fills above to use this.'
   return ''
 })
-const replaceOn = computed(() => source.value === 'ranking' && replaceUnranked.value && !replaceBlocked.value)
 const fillOn = computed(() => fillFound.value || fillNoSet.value)
+// Start over with these choices (pr-116 edits): what was sent before is
+// ignored and every title gets this run's choices. Needs a fill; it covers
+// Skip them and the replace option, so those two are greyed while it's on.
+const startOver = ref(false)
+const START_OVER_HELP = "Each title gets its set and the fill above as if nothing was sent before. Pieces that follow "
+  + "another set, earlier fillers and title cards Simposter made are replaced, and the fillers wait for the creator. "
+  + "Only title cards you picked by hand in a title's window are kept."
+const startOverOn = computed(() => startOver.value && fillOn.value)
+const replaceOn = computed(() => source.value === 'ranking' && replaceUnranked.value && !replaceBlocked.value
+  && !startOverOn.value)
 const hasOverlays = computed(() => pieces.value.has('poster') || (props.mediaType === 'tv' && pieces.value.has('title_card')))
 const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop')
   || (props.mediaType === 'tv' && pieces.value.has('title_card')))
@@ -96,6 +105,7 @@ const total = ref(0)
 interface BatchResult {
   title: string; status?: string; creator?: string; sent?: string[]; detail?: string; no_set?: boolean
   filled?: string[]; waiting?: string[]; kept?: string[]; errors?: string[]; skipped?: string[]; replaced?: string[]
+  reset?: string[]
 }
 const results = ref<BatchResult[]>([])
 const pieceNames = (ps: string[]) => ps.map(p => PIECE_LABELS[p as ApplyPiece]?.toLowerCase() || p).join(', ')
@@ -151,7 +161,7 @@ async function run() {
     creator: source.value === 'creator' ? creator.value.trim() : '',
     source: source.value,
     fallback_popular: fallbackPopular.value,
-    skip_following: skipFollowing.value,
+    skip_following: skipFollowing.value && !startOverOn.value,
     with_overlays: withOverlays.value && pieces.value.has('poster') && !!chosenOverlay.value,
     ...(withOverlays.value && chosenOverlay.value
       ? { overlay_template_id: chosenOverlay.value.template_id, overlay_preset_id: chosenOverlay.value.preset_id } : {}),
@@ -161,6 +171,7 @@ async function run() {
     fill_found: fillFound.value,
     fill_no_set: fillNoSet.value,
     replace_unranked: replaceOn.value,
+    reset: startOverOn.value,
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -273,19 +284,26 @@ onBeforeUnmount(() => window.clearInterval(timer))
     </fieldset>
 
     <fieldset class="mba-group" :disabled="running">
-      <legend>Titles that already follow a set</legend>
-      <label class="mba-radio">
-        <input v-model="skipFollowing" type="checkbox" />
+      <legend>What Simposter sent before</legend>
+      <label class="mba-radio" :class="{ 'mba-off': startOverOn }">
+        <input v-model="skipFollowing" type="checkbox" :disabled="startOverOn" />
         <span>
-          Skip them
-          <span class="mba-sub">{{ skipFollowing ? 'Titles that follow a set are left as they are.' : 'The new set replaces their followed pieces where it has them.' }}</span>
+          Skip titles that already follow a set
+          <span class="mba-sub">{{ startOverOn ? 'Not used while Start over is on.' : skipFollowing ? 'Titles that follow a set are left as they are.' : 'The new set replaces their followed pieces where it has them.' }}</span>
         </span>
       </label>
-      <label v-if="source === 'ranking'" class="mba-radio" :class="{ 'mba-off': !!replaceBlocked }">
-        <input v-model="replaceUnranked" type="checkbox" :disabled="!!replaceBlocked" />
+      <label v-if="source === 'ranking'" class="mba-radio" :class="{ 'mba-off': !!replaceBlocked || startOverOn }">
+        <input v-model="replaceUnranked" type="checkbox" :disabled="!!replaceBlocked || startOverOn" />
         <span>
           Replace pieces from creators not in your ranking
-          <span class="mba-sub">{{ replaceBlocked || "They get the fill above, then wait for your creators. Title cards you picked by hand are kept." }}</span>
+          <span class="mba-sub">{{ startOverOn ? 'Start over already does this, for every creator.' : replaceBlocked || "They get the fill above, then wait for your creators. Title cards you picked by hand are kept." }}</span>
+        </span>
+      </label>
+      <label class="mba-radio" :class="{ 'mba-off': !fillOn }">
+        <input v-model="startOver" type="checkbox" :disabled="!fillOn" />
+        <span>
+          Start over with these choices
+          <span class="mba-sub">{{ fillOn ? START_OVER_HELP : 'Tick one of the fills above to use this.' }}</span>
         </span>
       </label>
     </fieldset>
@@ -321,12 +339,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <p v-if="error" class="mba-note mba-error">{{ error }}</p>
     <p v-if="summary" class="mba-note">{{ summary }}</p>
     <ul v-if="results.length" class="mba-results">
-      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length }">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length && !r.reset?.length }">
         <strong>{{ r.title }}</strong>
         <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
         <template v-if="hasLists(r)">
           <span v-if="r.no_set">No set yet: filled with presets, waiting for a creator</span>
           <span v-if="r.replaced?.length">Replaced: {{ r.replaced.join('; ') }}</span>
+          <span v-if="r.reset?.length">Started over: {{ r.reset.join('; ') }}</span>
           <span v-if="r.filled?.length">Filled: {{ r.filled.join('; ') }}</span>
           <span v-if="r.waiting?.length">{{ r.no_set ? 'Waiting for a set' : `Waiting for ${r.creator || 'the creator'}` }}: {{ pieceNames(r.waiting) }}</span>
           <span v-if="r.kept?.length">Left as is: {{ r.kept.join('; ') }}</span>

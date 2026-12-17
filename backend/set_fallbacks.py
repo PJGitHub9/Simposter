@@ -103,16 +103,19 @@ def make_cards(group_id: str, server_id: str, library_id: str, tmdb_id: int, tvd
                piece: str = CARD, replacing: Optional[Set[Tuple[int, int]]] = None) -> int:
     """Make fallback cards for `pairs` not made before and never carded by
     Simposter. `replacing`: episodes whose card is being replaced on purpose
-    (Batch Edit's replace option), made even though Simposter carded them.
+    (Batch Edit's replace option or a start over), made even though Simposter
+    carded or filled them. The pairs made are added to out["pairs"].
     Returns how many were sent."""
     from . import title_cards as tc
-    done = {tc.split_index(i) for i in _made(group_id, item_key, piece)}
-    todo = set(pairs) - done - (_carded_before(able, eps_by_copy) - set(replacing or ()))
+    rep = set(replacing or ())
+    done = {tc.split_index(i) for i in _made(group_id, item_key, piece)} - rep
+    todo = set(pairs) - done - (_carded_before(able, eps_by_copy) - rep)
     if not todo:
         return 0
     res = tc.render_cards(server_id, library_id, tmdb_id, tvdb_id, preset_id, only=todo, source=source)
     made = res.get("pairs") or []
     _mark(group_id, item_key, piece, [tc.follow_index(s, e) for s, e in made], preset_id)
+    out.setdefault("pairs", []).extend(tuple(x) for x in made)
     if made:
         out.setdefault("sent", []).append(f"{len(made)} fallback title card{'s' if len(made) != 1 else ''} ({why})")
         logger.info("[FALLBACK] tmdb %s: made %d title card(s) with %s (%s)", tmdb_id, len(made), preset_id, why)

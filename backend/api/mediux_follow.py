@@ -294,6 +294,11 @@ class BatchRequest(BaseModel):
     # Replace pieces that follow a creator not in the ranking (pr-116 edits):
     # they get the fill and wait for a ranked creator. Ranking source only.
     replace_unranked: bool = False
+    # Start over with these choices (pr-116 edits): ignore what was sent
+    # before (other sets' follows, earlier fillers and Simposter title cards)
+    # and apply this run's choices; title cards picked by hand stay. Needs a
+    # fill; skip_following and replace_unranked are then ignored.
+    reset: bool = False
 
 
 def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
@@ -342,7 +347,9 @@ def api_batch(req: BatchRequest):
     _check_fill_gaps(req.fill_gaps)
     if req.fill_no_set and req.fill_gaps is None:
         raise HTTPException(400, "Fill titles with no set needs the Fill gaps choices")
-    if req.replace_unranked:
+    if req.reset and (req.fill_gaps is None or not (req.fill_found or req.fill_no_set)):
+        raise HTTPException(400, "Start over needs one of the fills ticked")
+    if req.replace_unranked and not req.reset:
         if req.source != "ranking":
             raise HTTPException(400, "Replacing pieces from creators not in your ranking needs Your creator order")
         if req.fill_gaps is None or not (req.fill_found or req.fill_no_set):
@@ -358,9 +365,10 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
     choice = _overlay_choice(req.overlay_template_id, req.overlay_preset_id) if req.with_overlays else None
     extra = {"overlay_preset": choice} if choice else {}
     src = getattr(req, "source", "creator")
-    if src != "creator" or getattr(req, "skip_following", False):
-        extra.update(source=src, fallback_popular=getattr(req, "fallback_popular", True),
-                     skip_following=getattr(req, "skip_following", False))
+    reset = bool(getattr(req, "reset", False) and getattr(req, "fill_gaps", None) is not None)
+    skip = bool(getattr(req, "skip_following", False)) and not reset
+    if src != "creator" or skip:
+        extra.update(source=src, fallback_popular=getattr(req, "fallback_popular", True), skip_following=skip)
     if getattr(req, "card_overlay_preset_id", None) is not None and TITLE_CARD_PIECE in (req.pieces or []):
         extra["card_overlays"] = req.card_overlay_preset_id
     if getattr(req, "fill_gaps", None) is not None:
@@ -371,7 +379,9 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
             extra["fill_gaps"] = dict(req.fill_gaps)
         if getattr(req, "fill_no_set", False):
             extra["fill_no_set"] = dict(req.fill_gaps)
-        if getattr(req, "replace_unranked", False):
+        if reset:
+            extra["reset"] = True
+        elif getattr(req, "replace_unranked", False):
             extra["replace_unranked"] = True
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")

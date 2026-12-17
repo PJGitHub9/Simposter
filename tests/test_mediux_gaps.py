@@ -87,7 +87,7 @@ def test_backdrop_from_tmdb_or_kept():
     calls.clear()
     out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(backdrop=entry("b")), ["backdrop"],
                            {"backdrop": "tmdb"})
-    assert out == {"filled": [], "kept": [], "replaced": [], "errors": []} and not calls
+    assert out == {"filled": [], "kept": [], "replaced": [], "reset": [], "errors": []} and not calls
     # Library: automatic backdrops off -> the server's.
     auto_extras.config_for = lambda *a: {"backdrop": False, "backdrop_source": "tmdb", "backdrop_waiting": "server",
                                          "mediux_backdrop": False, "servers": []}

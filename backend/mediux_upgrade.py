@@ -144,7 +144,8 @@ def _stopped(r: Dict[str, Any]) -> bool:
     """Stopped by a change made by hand. A piece the creator removed, or one
     Batch Edit's replace option freed for a filler, may take the new set's."""
     from . import mediux_gaps
-    return r["status"] == "dropped" and (r.get("status_reason") or "") != mediux_gaps.REPLACED_REASON
+    return r["status"] == "dropped" and (r.get("status_reason") or "") not in (mediux_gaps.REPLACED_REASON,
+                                                                               mediux_gaps.RESET_REASON)
 
 
 def _plan(rows: List[Dict[str, Any]], wanted: List[Dict[str, Any]]):

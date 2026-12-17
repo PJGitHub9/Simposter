@@ -17,6 +17,10 @@ unless `replace_unranked` is on: then a gap that follows a creator not in the
 user's ranking (Settings → Sources), say one a "most popular set" pick left
 behind, stops following it and gets the fill like any other gap. Pieces
 picked by hand in the title window are never replaced.
+`reset` (Batch Edit's "Start over with these choices", pr-116 edits) goes
+further: every gap that follows another set stops following it, and title
+cards Simposter made or sent before (earlier fillers, earlier presets) are
+made again with this run's choice. Title cards picked by hand stay.
 A filler never creates a follow row, and the set stays followed, so the
 creator's piece replaces it when added: season posters and the show poster by
 mediux_follow.send_new_seasons() (made posters are marked in
@@ -92,20 +96,24 @@ def _render(copy: Dict[str, Any], is_tv: bool, preset: Dict[str, str], idxs: Lis
 
 
 REPLACED_REASON = "Replaced: creator not in your ranking"
+# A follow a Batch Edit "Start over" replaced (not a change made by hand).
+RESET_REASON = "Replaced: Batch Edit started over"
 
 
 def fill(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, s: Dict[str, Any],
          pieces: List[str], choices: Optional[Dict[str, str]], seasons: bool = True,
-         wait: bool = True, replace_unranked: bool = False, new_only: bool = False) -> Dict[str, Any]:
+         wait: bool = True, replace_unranked: bool = False, new_only: bool = False,
+         reset: bool = False) -> Dict[str, Any]:
     """Find the set's gaps for the ticked pieces and fill them as `choices`
     says (missing keys: keep the server's). Run after the set was imported.
     `new_only`: only gaps not filled or kept before (new seasons and
-    episodes); the backdrop is left alone. Returns {filled: [...],
-    kept: [...], replaced: [...], errors: [...]}, all plain text."""
-    out: Dict[str, Any] = {"filled": [], "kept": [], "replaced": [], "errors": []}
+    episodes); the backdrop is left alone. `reset`: start over (see the
+    module notes). Returns {filled: [...], kept: [...], replaced: [...],
+    reset: [...], errors: [...]}, all plain text."""
+    out: Dict[str, Any] = {"filled": [], "kept": [], "replaced": [], "reset": [], "errors": []}
     try:
         _fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, s, pieces, choices or {}, seasons,
-              wait, out, replace_unranked, new_only)
+              wait, out, replace_unranked, new_only and not reset, reset)
     except Exception as e:
         logger.warning("[MEDIUX_GAPS] tmdb %s: %s", tmdb_id, e)
         out["errors"].append(f"gaps: {e}")
@@ -124,19 +132,33 @@ def replaceable(rows: Dict[Tuple[str, int], Dict[str, Any]], set_id: Optional[st
             and not (set_id and str(r.get("set_id") or "") == str(set_id))}
 
 
-def _release(gid, media_type, ikey, keys: List[Tuple[str, int]], replace, label: str, out) -> None:
-    """Stop following these pieces (an unranked creator's) so they get the fill."""
+def resettable(rows: Dict[Tuple[str, int], Dict[str, Any]], set_id: Optional[str]) -> Dict[Tuple[str, int], Dict[str, Any]]:
+    """The following rows a Batch Edit "Start over" replaces: any set but the
+    one just imported, except title cards picked by hand."""
+    from . import mediux_follow as mf
+    return {k: r for k, r in rows.items()
+            if (r.get("status_reason") or "") != mf.BY_HAND
+            and not (set_id and str(r.get("set_id") or "") == str(set_id))}
+
+
+def _release(gid, media_type, ikey, keys: List[Tuple[str, int]], replace, label: str, out,
+             reset: bool = False) -> None:
+    """Stop following these pieces (an unranked creator's, or any other set's
+    on a start over) so they get the fill."""
     from . import mediux_follow as mf
     if not keys:
         return
     for piece, idx in keys:
-        mf.drop(gid, media_type, ikey, piece, idx, reason=REPLACED_REASON)
+        mf.drop(gid, media_type, ikey, piece, idx, reason=RESET_REASON if reset else REPLACED_REASON)
     who = sorted({replace[k].get("creator") or "a creator" for k in keys})
-    out["replaced"].append(f"{label}: was {', '.join(who)}")
+    if reset:
+        out["reset"].append(f"{label}: stopped following {', '.join(who)}")
+    else:
+        out["replaced"].append(f"{label}: was {', '.join(who)}")
 
 
 def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choices, seasons, wait, out,
-          replace_unranked=False, new_only=False) -> None:
+          replace_unranked=False, new_only=False, reset=False) -> None:
     from . import custom_posters, mediux_follow as mf, poster_mode, piece_plan
     is_tv = media_type == "tv"
     gid, copies = mf._copies(server_id, str(library_id), media_type, tmdb_id, tvdb_id)
@@ -146,7 +168,10 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
     key = poster_mode.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id))
     following = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(gid, media_type, ikey)
                  if r["status"] == "following"}
-    replace = replaceable(following, s.get("set_id")) if replace_unranked else {}
+    if reset:
+        replace = resettable(following, s.get("set_id"))
+    else:
+        replace = replaceable(following, s.get("set_id")) if replace_unranked else {}
     if replace:
         following = {k: r for k, r in following.items() if k not in replace}
     try:
@@ -156,19 +181,20 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
 
     if "poster" in pieces:
         _posters(server_id, library_id, media_type, tmdb_id, s, choices.get("poster") or "server", seasons, wait,
-                 gid, ikey, key, copies, following, rule, out, replace, new_only)
+                 gid, ikey, key, copies, following, rule, out, replace, new_only, reset)
     if "backdrop" in pieces and not new_only and not s.get("backdrop") and ("backdrop", -1) not in following:
-        _release(gid, media_type, ikey, [k for k in [("backdrop", -1)] if k in replace], replace, "backdrop", out)
+        _release(gid, media_type, ikey, [k for k in [("backdrop", -1)] if k in replace], replace, "backdrop", out,
+                 reset)
         _backdrop(server_id, library_id, is_tv, choices.get("backdrop") or "server", gid, key, copies, out)
     if is_tv and mf.TITLE_CARD in pieces:
         _cards(server_id, library_id, tmdb_id, tvdb_id, s, choices.get("title_card") or "server", gid, ikey, key,
-               following, out, replace)
+               following, out, replace, reset)
 
 
 # --- Posters -----------------------------------------------------------------
 
 def _posters(server_id, library_id, media_type, tmdb_id, s, choice, seasons, wait, gid, ikey, key, copies,
-             following, rule, out, replace=None, new_only=False) -> None:
+             following, rule, out, replace=None, new_only=False, reset=False) -> None:
     from . import design_preset, piece_plan, set_fallbacks
     is_tv = media_type == "tv"
     gaps = _poster_gaps(s, is_tv and seasons, copies, out)
@@ -181,7 +207,7 @@ def _posters(server_id, library_id, media_type, tmdb_id, s, choice, seasons, wai
         out["kept"].append(f"{_labels(held)}: still follows {', '.join(who)}")
     gaps = [i for i in gaps if i not in held]
     freed = [i for i in gaps if ("poster", i) in (replace or {})]
-    _release(gid, media_type, ikey, [("poster", i) for i in freed], replace, _labels(freed), out)
+    _release(gid, media_type, ikey, [("poster", i) for i in freed], replace, _labels(freed), out, reset)
     if not gaps:
         return
 
@@ -292,7 +318,7 @@ def _backdrop(server_id, library_id, is_tv, choice, gid, key, copies, out) -> No
 # --- Title cards -------------------------------------------------------------
 
 def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, following, out,
-           replace=None) -> None:
+           replace=None, reset=False) -> None:
     from . import mediux_follow as mf, piece_plan, set_fallbacks, title_cards as tc
     _g, _c, able = tc._able_copies(server_id, library_id, tmdb_id, tvdb_id)
     if not able:
@@ -304,10 +330,10 @@ def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, f
     gaps = on_server - in_set
     still = gaps & held
     gaps -= held
-    if still:
+    if still and not reset:  # on a start over these are the hand picks, counted by import_set
         out["kept"].append(f"{_count(len(still))}: still follow another set")
     freed = sorted((p, i) for (p, i) in (replace or {}) if p == mf.TITLE_CARD and tc.split_index(i) in gaps)
-    _release(gid, "tv", ikey, freed, replace, _count(len(freed)), out)
+    _release(gid, "tv", ikey, freed, replace, _count(len(freed)), out, reset)
     if not gaps:
         return
     preset: Optional[str] = None
@@ -327,12 +353,21 @@ def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, f
         out["kept"].append(f"{_count(len(gaps))}: kept the server's" + (f" ({why})" if why else ""))
         return
     res: Dict[str, Any] = {"sent": [], "errors": []}
+    replacing = {tc.split_index(i) for _p, i in freed}
+    before: Set[Tuple[int, int]] = set()
+    if reset:
+        # Start over: earlier fillers and cards Simposter sent are made again.
+        before = ({tc.split_index(i) for i in set_fallbacks._made(gid, ikey, set_fallbacks.CARD)}
+                  | set_fallbacks._carded_before(able, eps)) & gaps
+        replacing |= gaps
     n = set_fallbacks.make_cards(gid, server_id, library_id, tmdb_id, tvdb_id, ikey, preset, gaps, able, eps,
-                                 res, "the set has none", SOURCE,
-                                 replacing={tc.split_index(i) for _p, i in freed})
+                                 res, "the set has none", SOURCE, replacing=replacing)
     name = _preset_name(tc.TITLECARD_TEMPLATE, preset)
     if n:
         out["filled"].append(f"{_count(n)} made with {name}")
+    redone = before & set(res.get("pairs") or [])
+    if redone:
+        out["reset"].append(f"{_count(len(redone))}: replaced what Simposter sent before")
     if len(gaps) > n:
         out["kept"].append(f"{_count(len(gaps) - n)}: kept (Simposter sent a card there before, or it couldn't "
                            "be made)")

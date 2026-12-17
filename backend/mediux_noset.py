@@ -123,13 +123,15 @@ def _touch(r: Dict[str, Any]) -> None:
 def fill(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, title: str,
          pieces: List[str], choices: Dict[str, str], source: str, creator: str, fallback_popular: bool,
          with_overlays: bool, overlay_preset: Optional[Dict[str, str]], card_overlays: Any,
-         replace_unranked: bool = False) -> Dict[str, Any]:
+         replace_unranked: bool = False, reset: bool = False) -> Dict[str, Any]:
     """Fill every ticked piece of a title no set fits, and watch it for a set.
     `replace_unranked`: pieces following a creator not in the ranking are
-    filled too. Returns {filled, kept, replaced, errors, waiting}."""
+    filled too; `reset`: pieces following any set, and cards Simposter sent
+    before, are (Batch Edit's start over). Returns {filled, kept, replaced,
+    reset, errors, waiting}."""
     from . import custom_posters, mediux_follow as mf, mediux_gaps
     out = mediux_gaps.fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, {}, list(pieces), choices,
-                           seasons=True, wait=True, replace_unranked=replace_unranked)
+                           seasons=True, wait=True, replace_unranked=replace_unranked, reset=reset)
     try:
         gid, copies = mf._copies(server_id, str(library_id), media_type, tmdb_id, tvdb_id)
         ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
