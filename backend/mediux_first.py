@@ -654,7 +654,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
                             copies[0].get("rating_key"), tmdb_id)
         if not ov:
-            out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (MediUX first "
+            out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (the auto pick "
                                  "note) or set an auto-generate preset in Settings, Libraries")
             send = {}
     # A run takes a while (downloads, overlays, cards). If the title stops

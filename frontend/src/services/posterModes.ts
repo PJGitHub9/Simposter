@@ -22,7 +22,7 @@ export const MODE_HELP: Record<PosterMode, string> = {
   full: "Simposter makes the poster with the library's design preset.",
   overlay_only: "Keeps the server's poster and adds overlays from the preset last used on the title, else the library's MediUX overlay preset, else its design preset.",
   leave_alone: "Keeps the server's poster. Automatic sends skip it; a poster you send from the editor still replaces it.",
-  mediux: "Uses the poster from your highest-ranked MediUX creator. If none has one, Simposter makes it with the library's design preset, so the library needs one.",
+  mediux: "Uses the poster from your highest-ranked MediUX creator, and moves up when a better one posts it. While none has one, the title gets the rule's or library's Until then choice.",
   mediux_overlay: 'Like MediUX (auto pick), with your preset\'s overlays on top.',
 }
 

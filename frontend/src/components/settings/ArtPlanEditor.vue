@@ -123,7 +123,7 @@ function onCardWaiting(v: string) {
           <span class="ap-label">From</span>
           <select :value="poster.source" aria-label="Poster from" @change="onPosterSource(val($event))">
             <option value="design">Simposter design</option>
-            <option value="mediux">MediUX (ranked creators)</option>
+            <option value="mediux">MediUX (auto pick)</option>
             <option value="server">Keep the server's</option>
           </select>
           <template v-if="poster.source === 'design'">
@@ -155,6 +155,7 @@ function onCardWaiting(v: string) {
             </select>
           </template>
         </div>
+        <span v-if="mediuxPoster" class="ap-help">Auto pick: each piece comes from your best-ranked creator that has it, and moves up when a better one posts it. To keep one creator's set for a title instead, import it in the title's window or with Batch Edit; that title then follows the set.</span>
       </section>
 
       <!-- Season posters (TV) -->
@@ -193,7 +194,7 @@ function onCardWaiting(v: string) {
           <span class="ap-label">From</span>
           <select :value="plan.backdrop.source" aria-label="Backdrop from" @change="setPiece('backdrop', { source: val($event) })">
             <option value="tmdb">TMDb (first textless)</option>
-            <option value="mediux">MediUX (ranked creators)</option>
+            <option value="mediux">MediUX (auto pick)</option>
             <option value="server">Keep the server's</option>
           </select>
           <template v-if="plan.backdrop.source === 'mediux'">
@@ -243,7 +244,7 @@ function onCardWaiting(v: string) {
           <span class="ap-label">From</span>
           <select :value="card.source" aria-label="Title cards from" :disabled="mediuxPoster" :title="mediuxPoster ? 'With MediUX posters, title cards come from MediUX too' : ''" @change="onCardSource(val($event))">
             <option value="design">Simposter design</option>
-            <option value="mediux">MediUX (ranked creators)</option>
+            <option value="mediux">MediUX (auto pick)</option>
             <option value="server">Keep the server's</option>
           </select>
           <template v-if="card.source === 'design'">
@@ -292,10 +293,12 @@ function onCardWaiting(v: string) {
         <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: chk($event) })" />
         MediUX: keep pieces from one creator when possible
       </label>
-      <label v-if="isTv" class="ap-check"
-             title="A new season or episode a followed set doesn't have yet is made with the design preset and title card preset, until the creator adds theirs.">
+      <label v-if="isTv" class="ap-check">
         <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
-        Fill gaps in followed MediUX sets
+        <span>
+          Fill gaps in followed MediUX sets
+          <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. MediUX (auto pick) shows use the Until then choice above.</span>
+        </span>
       </label>
     </div>
   </div>
@@ -311,14 +314,16 @@ function onCardWaiting(v: string) {
 .ap-auto { display: flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
 .ap-auto.off { opacity: 0.5; cursor: default; }
 .ap-auto input, .ap-check input { width: auto; margin: 0; }
+.ap-check input { margin-top: 3px; }
 .ap-fields { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 6px 10px; }
 .ap-label { font-size: var(--fs-caption); color: var(--text-secondary); white-space: nowrap; }
 .ap-label[title], .ap-title[title], .ap-check[title] { cursor: help; }
 .ap-fields select { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
 .ap-help { font-size: var(--fs-caption); color: var(--text-muted); line-height: 1.35; }
+.ap-block { display: block; margin-top: 2px; }
 .ap-warn { color: #fbbf24; }
 .ap-options { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 0; }
-.ap-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); }
+.ap-check { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); }
 /* Phones: a little less padding, and the label column narrower. */
 @media (max-width: 600px) {
   .ap-piece { padding: 8px 10px; }

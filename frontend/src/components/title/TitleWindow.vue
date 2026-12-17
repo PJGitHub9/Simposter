@@ -682,7 +682,7 @@ watch(() => props.movie.key, async () => {
             </p>
             <p v-else class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
             <p v-if="mediuxFirstHere" class="tw-note tw-msg" role="status">
-              MediUX first is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your ranked creators now. It shows here when it's done.
+              MediUX (auto pick) is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your ranked creators now. It shows here when it's done.
               Importing a set by hand switches the {{ isTv ? 'show' : 'movie' }} to that set instead.
             </p>
             <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>

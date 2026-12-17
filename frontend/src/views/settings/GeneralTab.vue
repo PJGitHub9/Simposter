@@ -645,18 +645,18 @@ const timezones = computed(() => {
             <input v-model="switchToRanked" type="checkbox" />
             <span>
               Switch followed sets to a higher-ranked creator
-              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX first titles already work this way.</span>
+              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX (auto pick) titles already work this way.</span>
             </span>
           </label>
           <label class="mdx-unranked mdx-switch mdx-switch-sub" :class="{ 'mdx-off': !switchToRanked }">
             <input v-model="switchHandPicked" type="checkbox" :disabled="!switchToRanked" />
             <span>
-              Sets I imported by hand too
-              <span class="help-text">Off: a set you import in a title's window stays. Simposter knows a set was imported by hand only from this version on.</span>
+              Sets I picked myself too
+              <span class="help-text">Off: a set you import in a title's window, or with Batch Edit's One creator, stays. Simposter knows a set was picked this way only from this version on.</span>
             </span>
           </label>
           <div class="input-with-button mdx-check">
-            <span class="help-text">Followed sets and MediUX-first titles are checked every night around 4 AM.</span>
+            <span class="help-text">Followed sets and MediUX (auto pick) titles are checked every night around 4 AM.</span>
             <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
               {{ mdxChecking ? 'Starting...' : 'Check now' }}
             </button>

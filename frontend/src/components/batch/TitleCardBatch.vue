@@ -153,6 +153,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
           Leave cards that follow a MediUX set alone
         </label>
         <p v-if="!skipFollowed" class="tcb-sub tcb-warn">Cards that follow a MediUX set are replaced and stop following, so the creator's updates no longer come in for those episodes.</p>
+        <p class="tcb-sub">On a show that follows a MediUX title card set, a card made here for an episode the set doesn't have yet is a placeholder: the creator's card replaces it once they add one. To swap a whole show's cards for new placeholders, use Import from MediUX with a title card fill and Start over with these choices.</p>
       </div>
 
       <label class="tcb-radio">

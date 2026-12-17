@@ -299,6 +299,13 @@ class BatchRequest(BaseModel):
     # and apply this run's choices; title cards picked by hand stay. Needs a
     # fill; skip_following and replace_unranked are then ignored.
     reset: bool = False
+    # pr-116 edits: titles whose poster plan is MediUX (auto pick) are left
+    # alone unless this is on (auto pick already sends each piece from the
+    # best-ranked creator and upgrades it).
+    include_auto_pick: bool = False
+    # pr-116 edits, Your creator order: pieces the picked set lacks come from
+    # your other ranked creators' sets first; only what none has gets a fill.
+    fill_others: bool = False
 
 
 def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
@@ -338,6 +345,8 @@ def api_batch(req: BatchRequest):
         raise HTTPException(400, "MediUX is off. Switch it on in Settings")
     if req.source not in ("creator", "ranking", "popular"):
         raise HTTPException(400, "source must be creator, ranking or popular")
+    if req.fill_others and req.source != "ranking":
+        raise HTTPException(400, "Filling from your other creators needs Your creator order")
     if req.with_overlays:
         _overlay_choice(req.overlay_template_id, req.overlay_preset_id)
     if req.card_overlay_preset_id:
@@ -369,6 +378,11 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
     skip = bool(getattr(req, "skip_following", False)) and not reset
     if src != "creator" or skip:
         extra.update(source=src, fallback_popular=getattr(req, "fallback_popular", True), skip_following=skip)
+    if not getattr(req, "include_auto_pick", True):
+        extra["include_auto_pick"] = False
+    if getattr(req, "fill_others", False) and src == "ranking":
+        extra.update(source=src, fallback_popular=getattr(req, "fallback_popular", True), skip_following=skip,
+                     fill_others=True)
     if getattr(req, "card_overlay_preset_id", None) is not None and TITLE_CARD_PIECE in (req.pieces or []):
         extra["card_overlays"] = req.card_overlay_preset_id
     if getattr(req, "fill_gaps", None) is not None:
@@ -995,7 +1009,7 @@ def api_mediux_first_overlay_preset(req: MediuxFirstOverlay):
         raise HTTPException(400, "That preset has no overlays. Tick some and save the preset first.")
     if not mx.choose_overlay_preset(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
                                     req.template_id, req.preset_id):
-        raise HTTPException(409, "This title isn't set to MediUX first with overlays")
+        raise HTTPException(409, "This title isn't set to MediUX (auto pick) + overlays")
     return {"status": "queued"}
 
 
@@ -1005,7 +1019,7 @@ def api_mediux_first_apply(req: _Title):
     if not req.tmdb_id:
         raise HTTPException(400, "This title has no TMDb id")
     if not mx.apply_now(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id):
-        raise HTTPException(409, "This title isn't set to MediUX first")
+        raise HTTPException(409, "This title isn't set to MediUX (auto pick)")
     return {"status": "queued"}
 
 

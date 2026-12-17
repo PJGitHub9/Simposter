@@ -334,7 +334,8 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                wait_missing: bool = False, card_overlays: Any = None,
                fill_gaps: Optional[Dict[str, str]] = None, replace_unranked: bool = False,
                fill_new_only: bool = False, skip_seasons: Optional[Set[int]] = None,
-               skip_cards: Optional[Set[Tuple[int, int]]] = None, reset: bool = False) -> Dict[str, Any]:
+               skip_cards: Optional[Set[Tuple[int, int]]] = None, reset: bool = False,
+               keep_stopped: bool = False, others: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. `fill_gaps` (pr-116 edits,
@@ -347,7 +348,12 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     (mediux_upgrade) keeps what was stopped or picked by hand. `reset`
     (Batch Edit's "Start over with these choices"): gaps that follow another
     set and cards Simposter sent before get the fill too (mediux_gaps), and
-    title cards picked by hand are left as they are. Never raises."""
+    title cards picked by hand are left as they are. `keep_stopped` (pr-116
+    edits, Batch Edit without a start over): pieces you stopped or replaced
+    by hand (mediux_gaps.stopped_by_hand) are left as they are. `others`
+    (pr-116 edits): other ranked creators' sets, best first; pieces this set
+    lacks come from the first of them that has each, before any fill.
+    Never raises."""
     from . import custom_posters, poster_mode
     sent: List[str] = []
     skipped: List[Dict[str, str]] = []
@@ -373,6 +379,23 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                 and (r.get("status_reason") or "") == BY_HAND}
         if hand:
             skip_cards = set(skip_cards or ()) | hand
+    stopped_art: Set[str] = set()
+    n_stopped = 0
+    if keep_stopped and not reset and item_key:
+        from . import mediux_gaps as _mg
+        from . import title_cards as _tc
+        rows = [r for r in list_for_item(gid, media_type, item_key) if _mg.stopped_by_hand(r)]
+        st_seasons = {int(r["season_index"]) for r in rows if r["piece"] == "poster"}
+        st_cards = {_tc.split_index(int(r["season_index"])) for r in rows if r["piece"] == TITLE_CARD}
+        stopped_art = {r["piece"] for r in rows if r["piece"] not in ("poster", TITLE_CARD)}
+        in_set = ({-1} if s.get("poster") else set()) | {int(n) for n in (s.get("season_posters") or {})}
+        set_cards = {(int(n), int(e)) for n, eps in (s.get("title_cards") or {}).items() for e in (eps or {})}
+        n_stopped = (len(st_seasons & in_set) + len(st_cards & set_cards)
+                     + len({p for p in stopped_art if s.get(p)}))
+        if st_seasons:
+            skip_seasons = set(skip_seasons or ()) | st_seasons
+        if st_cards:
+            skip_cards = set(skip_cards or ()) | st_cards
 
     for piece in dict.fromkeys(pieces):
         if piece == TITLE_CARD:
@@ -424,13 +447,25 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
         if not entry:
             skipped.append({"piece": piece, "reason": "Not in this set"})
             continue
+        if piece in stopped_art:
+            skipped.append({"piece": piece, "reason": "Left as it is (you stopped it by hand)"})
+            continue
         _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator, title,
                     sent, skipped, errors)
+
+    from_others: List[str] = []
+    filled_set = s
+    if others:
+        filled_set = _from_others(server_id, library_id, media_type, tmdb_id, tvdb_id, gid, item_key, copies, s,
+                                  others, pieces, seasons, with_overlays, overlay_preset, card_overlays, title, year,
+                                  sent, skipped, errors, skip_seasons, skip_cards, stopped_art, reset,
+                                  replace_unranked, from_others)
 
     gaps: Dict[str, List[str]] = {"filled": [], "kept": [], "replaced": [], "reset": []}
     if fill_gaps is not None:
         from . import mediux_gaps
-        g = mediux_gaps.fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, s, list(pieces), fill_gaps,
+        g = mediux_gaps.fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, filled_set, list(pieces),
+                             fill_gaps,
                              seasons=seasons, wait=wait_missing, replace_unranked=replace_unranked,
                              new_only=fill_new_only, reset=reset)
         gaps = {"filled": g["filled"], "kept": g["kept"], "replaced": g.get("replaced") or [],
@@ -438,6 +473,9 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
         errors.extend(g["errors"])
     if hand:
         gaps["kept"].append(f"{len(hand)} title card{'s' if len(hand) != 1 else ''}: kept (picked by hand)")
+    if n_stopped:
+        from . import mediux_gaps as _mg2
+        gaps["kept"].append(f"{n_stopped} piece{'s' if n_stopped != 1 else ''} from this set: {_mg2.STOPPED_LINE}")
 
     # A piece now sent from a set replaces any wait for it.
     for piece in sent:
@@ -463,7 +501,111 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                 set_id, creator or "?", title or item_key, sent or "nothing",
                 [x["piece"] for x in skipped] or "nothing", len(errors))
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors, "waiting": waiting,
-            "filled": gaps["filled"], "kept": gaps["kept"], "replaced": gaps["replaced"], "reset": gaps["reset"]}
+            "filled": gaps["filled"], "kept": gaps["kept"], "replaced": gaps["replaced"], "reset": gaps["reset"],
+            "others": from_others}
+
+
+def _from_others(server_id, library_id, media_type, tmdb_id, tvdb_id, gid, item_key, copies, s, others, pieces,
+                 seasons, with_overlays, overlay_preset, card_overlays, title, year, sent, skipped, errors,
+                 skip_seasons, skip_cards, stopped_art, reset, replace_unranked, lines) -> Dict[str, Any]:
+    """Pieces the set `s` lacks, from your other ranked creators' sets (best
+    first), each followed to the set it came from (pr-116 edits). Only gaps
+    the fill would also take: not following another set (unless a start over
+    or the replace option frees it), not stopped by hand. Returns `s` with
+    what was sent added, so the fill that follows sees no gap there."""
+    from . import mediux_gaps, title_cards
+    is_tv = media_type == "tv"
+    merged: Dict[str, Any] = dict(s)
+    merged["season_posters"] = dict(s.get("season_posters") or {})
+    merged["title_cards"] = {k: dict(v or {}) for k, v in (s.get("title_cards") or {}).items()}
+    following = {(r["piece"], int(r["season_index"])): r for r in list_for_item(gid, media_type, item_key)
+                 if r["status"] == "following"}
+    if reset:
+        free = mediux_gaps.resettable(following, s.get("set_id"))
+    else:
+        free = mediux_gaps.replaceable(following, s.get("set_id")) if replace_unranked else {}
+    taken = {k for k in following if k not in free}
+
+    def label(creator: str) -> str:
+        return creator or "a creator"
+
+    if "poster" in pieces:
+        gaps = [i for i in mediux_gaps._poster_gaps(s, is_tv and seasons, copies, {"errors": errors})
+                if i not in set(skip_seasons or ()) and ("poster", i) not in taken]
+        for o in others:
+            if not gaps:
+                break
+            entries: Dict[int, Dict[str, Any]] = {}
+            keys: Dict[int, Any] = {}
+            sp = o.get("season_posters") or {}
+            for i in gaps:
+                if i < 0 and o.get("poster"):
+                    entries[i] = o["poster"]
+                elif i >= 0:
+                    k = next((k for k in sp if str(k) == str(i) and sp[k]), None)
+                    if k is not None:
+                        entries[i], keys[i] = sp[k], k
+            if not entries:
+                continue
+            done: Set[int] = set()
+            _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, str(o.get("set_id")),
+                            o.get("creator") or "", with_overlays, title, year, sent, errors,
+                            set_mode="poster" not in sent, overlay_preset=overlay_preset, done_out=done)
+            for i in done:
+                if i < 0:
+                    merged["poster"] = entries[i]
+                else:
+                    merged["season_posters"][keys[i]] = entries[i]
+            if done:
+                lines.append(f"{mediux_gaps._labels(sorted(done))} from {label(o.get('creator') or '')}")
+                gaps = [i for i in gaps if i not in done]
+        if "poster" in sent:
+            skipped[:] = [x for x in skipped if not (x["piece"] == "poster" and x["reason"] == "Not in this set")]
+
+    for piece in [p for p in dict.fromkeys(pieces) if p in PIECES and p != "poster"]:
+        if s.get(piece) or piece in stopped_art or (piece, -1) in taken:
+            continue
+        for o in others:
+            entry = o.get(piece)
+            if not entry:
+                continue
+            got: List[Dict[str, str]] = []
+            if _import_art(gid, media_type, item_key, copies, piece, entry, str(o.get("set_id")),
+                           o.get("creator") or "", title, sent, got, errors):
+                merged[piece] = entry
+                lines.append(f"{piece.replace('_', ' ')} from {label(o.get('creator') or '')}")
+                skipped[:] = [x for x in skipped if not (x["piece"] == piece and x["reason"] == "Not in this set")]
+                break
+
+    if is_tv and TITLE_CARD in pieces:
+        have = {(int(n), int(e)) for n, eps in (s.get("title_cards") or {}).items() for e in (eps or {})}
+        held = {title_cards.split_index(i) for (p, i) in taken if p == TITLE_CARD}
+        skip = have | set(skip_cards or ()) | held
+        for o in others:
+            cards = {(int(n), int(e)): (n, e, c) for n, eps in (o.get("title_cards") or {}).items()
+                     for e, c in (eps or {}).items()}
+            only = set(cards) - skip
+            if not only:
+                continue
+            tc = title_cards.import_cards(server_id, library_id, int(tmdb_id), tvdb_id, str(o.get("set_id")),
+                                          set_entry=o, only=only,
+                                          **({"card_overlays": card_overlays} if card_overlays is not None else {}))
+            errors.extend(f"title cards: {e}" for e in (tc.get("errors") or [])[:5])
+            got = {(int(a), int(b)) for a, b in tc.get("pairs") or []}
+            for p in got:
+                n, e, c = cards[p]
+                merged["title_cards"].setdefault(n, {})[e] = c
+            if got:
+                skip |= got
+                if TITLE_CARD not in sent:
+                    sent.append(TITLE_CARD)
+                lines.append(f"{len(got)} title card{'s' if len(got) != 1 else ''} from "
+                             f"{label(o.get('creator') or '')}")
+        if TITLE_CARD in sent:
+            skipped[:] = [x for x in skipped if not (x["piece"] == TITLE_CARD and x["reason"] in
+                                                     ("Not in this set",
+                                                      "None of the set's episodes are on your servers"))]
+    return merged
 
 
 def refollow(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
@@ -593,7 +735,7 @@ def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator
 
 def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
                     with_overlays, title, year, sent, errors, set_mode: bool = True,
-                    overlay_preset: Optional[Dict[str, str]] = None) -> None:
+                    overlay_preset: Optional[Dict[str, str]] = None, done_out: Optional[Set[int]] = None) -> None:
     """Send the show/movie poster (-1) and season posters in `entries`, then
     follow each one that went out. `set_mode` False (the follow job) leaves
     the title's poster mode as the user has it.
@@ -672,7 +814,9 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
     for idx in sorted(done):
         follow(gid, media_type, item_key, "poster", idx, set_id, creator, entries[idx].get("image_id"),
                with_overlays, title)
-    if done:
+    if done_out is not None:
+        done_out |= set(done)
+    if done and "poster" not in sent:
         sent.append("poster")
 
 
@@ -1415,6 +1559,30 @@ def _remember_fill(server_id, library_id, media_type, tmdb_id, tvdb_id, title, p
         logger.debug("[MEDIUX_FOLLOW] Couldn't keep the fill choice for tmdb %s: %s", tmdb_id, e)
 
 
+AUTO_PICK_LEFT = "Uses MediUX (auto pick); left as is"
+
+
+def _auto_pick(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id) -> bool:
+    """Is this title's poster plan MediUX (auto pick) (by hand, a rule or the
+    library default)? Never raises."""
+    try:
+        from . import mediux_first
+        gid, copies = _copies(server_id, str(library_id), media_type, tmdb_id, tvdb_id)
+        return bool(copies) and mediux_first.is_on(gid, media_type, tmdb_id, tvdb_id)
+    except Exception:
+        return False
+
+
+def other_ranked(sets: List[Dict[str, Any]], ranking: List[str], skip_id: str) -> List[Dict[str, Any]]:
+    """Sets by ranked creators other than `skip_id`, best-ranked first (then
+    the most popular of one creator's sets)."""
+    from . import mediux_ranking
+    out = [s for s in sets if str(s.get("set_id")) != str(skip_id)
+           and mediux_ranking.rank_of(s.get("creator") or "", ranking) != mediux_ranking.UNRANKED]
+    return sorted(out, key=lambda s: (mediux_ranking.rank_of(s.get("creator") or "", ranking),
+                                      -float(s.get("popularity") or 0)))
+
+
 def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: List[Dict[str, Any]],
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
                     progress=None, overlay_preset: Optional[Dict[str, str]] = None,
@@ -1422,7 +1590,8 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                     skip_following: bool = False, card_overlays: Any = None,
                     fill_gaps: Optional[Dict[str, str]] = None, wait_missing: bool = False,
                     fill_no_set: Optional[Dict[str, str]] = None,
-                    replace_unranked: bool = False, reset: bool = False) -> Dict[str, Any]:
+                    replace_unranked: bool = False, reset: bool = False,
+                    include_auto_pick: bool = True, fill_others: bool = False) -> Dict[str, Any]:
     """Apply a set to each title and follow it. `fill_gaps` / `wait_missing`
     (pr-116 edits): see import_set; each result then also lists what was
     filled, what waits for the creator and what kept the server's. `source`: "creator" (the named
@@ -1435,6 +1604,12 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
     `reset` (pr-116 edits, "Start over with these choices", with a fill):
     every title gets this run's choices whatever was sent before; titles
     that follow a set aren't skipped, and the replace option is part of it.
+    `include_auto_pick` (pr-116 edits): False leaves titles whose poster plan
+    is MediUX (auto pick) alone, since auto pick already sends each piece from
+    the best-ranked creator. `fill_others` (pr-116 edits, ranking source):
+    pieces the picked set lacks come from your other ranked creators' sets
+    first, best first; only what none of them has gets the fill. A set from
+    "One creator" counts as picked by hand for the higher-rank switch.
     `titles` items: {tmdb_id, tvdb_id?, title?}. Never raises; one result
     per title."""
     reset = bool(reset and (fill_gaps is not None or fill_no_set is not None))
@@ -1445,6 +1620,8 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
     from . import mediux_client, mediux_ranking
     fetch = mediux_client.get_show_sets if media_type == "tv" else mediux_client.get_movie_sets
     rk = mediux_ranking.ranking() if source == "ranking" else []
+    fill_others = bool(fill_others and source == "ranking" and rk)
+    one_creator = bool(source == "creator" and creator)
     results: List[Dict[str, Any]] = []
     for i, t in enumerate(titles):
         name = t.get("title") or str(t.get("tmdb_id") or "")
@@ -1456,14 +1633,21 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                          if tmdb and skip_following and not t.get("set_id") else None)
             if not tmdb:
                 r.update(status="skipped", detail="No TMDb id")
+            elif not include_auto_pick and not t.get("set_id") and _auto_pick(server_id, library_id, media_type,
+                                                                              int(tmdb), t.get("tvdb_id")):
+                r.update(status="skipped", detail=AUTO_PICK_LEFT)
             elif following:
                 r.update(status="skipped", detail=f"Already following {following}")
             else:
                 # A boxset names the set for each title; otherwise pick one.
+                others: List[Dict[str, Any]] = []
                 if t.get("set_id"):
                     s = {"set_id": t["set_id"], "creator": t.get("creator") or ""}
                 elif source == "ranking":
-                    s = pick_ranked(fetch(int(tmdb)) or [], rk, pieces, fallback_popular)
+                    all_sets = fetch(int(tmdb)) or []
+                    s = pick_ranked(all_sets, rk, pieces, fallback_popular)
+                    if s and fill_others:
+                        others = other_ranked(all_sets, rk, str(s.get("set_id")))
                 else:
                     s = pick_set(fetch(int(tmdb)) or [], "" if source == "popular" else creator, pieces)
                 if not s:
@@ -1499,7 +1683,8 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                                      **({"fill_gaps": fill_gaps} if fill_gaps is not None else {}),
                                      **({"wait_missing": True} if wait_missing else {}),
                                      **({"replace_unranked": True} if replace_unranked else {}),
-                                     **({"reset": True} if reset else {}))
+                                     **({"reset": True} if reset else {} if t.get("set_id") else {"keep_stopped": True}),
+                                     **({"others": others} if others else {}))
                     skipped = [f"{x['piece']}: {x['reason']}" for x in out.get("skipped") or []]
                     errs = list(out.get("errors") or [])
                     if out.get("sent") or out.get("waiting"):
@@ -1508,11 +1693,12 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                                        pieces, fill_gaps)
                         from . import mediux_upgrade
                         mediux_upgrade.mark_picked(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
-                                                   by_hand=False)
+                                                   by_hand=one_creator)
                     r.update(status=out.get("status"), creator=s.get("creator") or "", set_id=str(s.get("set_id")),
                              sent=out.get("sent", []), filled=out.get("filled") or [],
                              waiting=out.get("waiting") or [], kept=out.get("kept") or [],
-                             replaced=out.get("replaced") or [], reset=out.get("reset") or [], errors=errs,
+                             replaced=out.get("replaced") or [], reset=out.get("reset") or [],
+                             others=out.get("others") or [], errors=errs,
                              skipped=skipped, detail="; ".join(errs + skipped))
         except Exception as e:  # one title never stops the batch
             r.update(status="error", detail=str(e))

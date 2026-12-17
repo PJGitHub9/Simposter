@@ -65,11 +65,11 @@ const POSTER_TIPS: Tip[] = [
 ]
 interface Example { name: string; want: string; guide: string[]; settings: string; note?: string }
 const EXAMPLES: Example[] = [
-  { name: 'MediUX first, your design as the fallback',
+  { name: 'MediUX (auto pick), your design as the fallback',
     want: 'Every title gets a MediUX poster from your favourite creators. A title none of them has gets your design until one of them posts it.',
     guide: ['Automatic posters: tick the library and pick your preset (this is the fallback)',
       'Use MediUX: Yes, and list your creators, best first',
-      'Priority: MediUX first'],
+      'Priority: MediUX (auto pick)'],
     settings: 'Settings → Libraries: Poster plan set to MediUX (auto pick), Design preset set to your preset. Creators in Settings → Sources → MediUX.',
     note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
   { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
@@ -84,7 +84,7 @@ const EXAMPLES: Example[] = [
     want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',
     guide: ['Automatic posters: leave the TV library unticked',
       'Use MediUX: Yes, and list your creators',
-      'Priority: MediUX first',
+      'Priority: MediUX (auto pick)',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
     settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX (auto pick), Also auto-send when a library scan finds a new title unticked.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },

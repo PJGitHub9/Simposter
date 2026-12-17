@@ -36,6 +36,7 @@ type Movie = {
   tvdb_id?: number | string | null
   poster_mode?: string | null
   poster_mode_reason?: string | null
+  poster_following?: { creator: string; overlays: boolean } | null
 }
 
 
@@ -165,6 +166,9 @@ const selectedModeItems = computed(() => {
 })
 const selectedOverlayOnlyCount = computed(() => selectedModeItems.value.filter(m => m.poster_mode === 'overlay_only').length)
 const selectedLeaveAloneCount = computed(() => selectedModeItems.value.filter(m => ['leave_alone', 'mediux', 'mediux_overlay'].includes(m.poster_mode || '')).length)
+// Of those, the titles that follow a MediUX set (pr-116 edits): they read as
+// following the set, not as Keep server poster.
+const selectedFollowingCount = computed(() => selectedModeItems.value.filter(m => !!m.poster_following && ['leave_alone', 'overlay_only'].includes(m.poster_mode || '')).length)
 async function onModeChanged(_mode: PosterMode | null, updated: number) {
   if (updated > 0) await fetchMovies(true)
 }
@@ -958,6 +962,7 @@ onMounted(async () => {
         <p class="bc-sub">
           <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
           <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+          <template v-if="selectedFollowingCount > 0">{{ selectedFollowingCount }} selected title{{ selectedFollowingCount === 1 ? ' follows' : 's follow' }} a MediUX set for the poster (counted above by the plan the set gave {{ selectedFollowingCount === 1 ? 'it' : 'them' }}).</template>
         </p>
       </fieldset>
 

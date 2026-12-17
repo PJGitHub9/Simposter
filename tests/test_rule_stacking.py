@@ -209,7 +209,7 @@ def test_plan_list_explains_library_title_cards_for_a_server_poster():
     poster_mode.evaluate_group(G)
     plan = {"mode": "overlay_only", "reason": 'plex label "Aura-poster"', "origin": "rule"}
     by = {p["piece"]: p for p in piece_plan.title_pieces("plex-1", "27", "2", True, plan)["pieces"]}
-    assert by["titlecard"]["text"] == "Not sent" and "Send them" in by["titlecard"]["note"]
+    assert by["titlecard"]["text"] == "Not sent" and "Make them with a preset" in by["titlecard"]["note"]
     # auto_extras agrees: no cards for a server poster unless a rule says so.
     assert auto_extras.SKIP_MODES == ("leave_alone", "mediux", "mediux_overlay")
 

@@ -224,7 +224,7 @@ def _get_source_label(source: str) -> str:
         "auto_generate": "Auto-Generate",
         "media_mirror": "Media Mirror",
         "overlay_refresh": "Overlay Refresh",
-        "mediux_first": "MediUX First",
+        "mediux_first": "MediUX (auto pick)",
     }.get(source, source)
 
 
@@ -977,7 +977,7 @@ def send_mediux_first_notification(sent: List[str], templated: List[str], errors
         parts.append(f"{len(sent)} from MediUX")
     if templated:
         parts.append(f"{len(templated)} with your preset")
-    _send_summary("mediux_follow", "\U0001F3C6 MediUX First", ", ".join(parts), fields, bool(errors))
+    _send_summary("mediux_follow", "\U0001F3C6 MediUX (auto pick)", ", ".join(parts), fields, bool(errors))
 
 
 def _send_summary(toggle: str, title: str, description: str, fields: List[tuple], warn: bool) -> None:

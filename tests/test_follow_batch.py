@@ -23,7 +23,7 @@ def test_pick_set():
 def test_apply_to_titles_per_title_results():
     mediux_client.get_movie_sets = lambda t: SETS if t == 603 else []
     calls = []
-    def fake_import(sid, lib, mt, tmdb, tvdb, set_id, pieces, ov):
+    def fake_import(sid, lib, mt, tmdb, tvdb, set_id, pieces, ov, **kw):
         calls.append((tmdb, set_id, tuple(pieces), ov))
         if tmdb == 13:
             raise RuntimeError("boom")

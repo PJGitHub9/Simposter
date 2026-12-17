@@ -96,6 +96,8 @@ type Plan = {
   on_change_custom?: boolean
   on_change_from?: 'library' | 'history'
   paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
+  // pr-116 edits: the poster follows no set, but other pieces do.
+  set_pieces?: { creators: string[]; pieces: string[] } | null
   // A fallback in use, or a wait for something better (v1.9.43).
   now?: { kind: string; text: string } | null
   // v1.9.121: each piece, what it gets and which rule (or the library) decided it.
@@ -431,6 +433,7 @@ watch(() => props.movie.key, () => {
       <span v-if="saveMsg" class="pp-msg">{{ saveMsg }}</span>
     </div>
 
+    <p v-if="posterChoice !== 'set' && plan?.set_pieces" class="pm-note">Follows {{ plan.set_pieces.creators.length ? plan.set_pieces.creators.join(' and ') + "'s" : 'a' }} MediUX set for its {{ plan.set_pieces.pieces.join(', ') }}. This poster isn't in the set, so it gets the plan above.</p>
     <p v-if="posterChoice === 'set'" class="pm-note">Following {{ followingCreator }}'s MediUX set{{ overlaysOn ? ', with overlays' : '' }}: the set's updates are sent. Pick another source above to stop following it.</p>
     <template v-else-if="mode === 'overlay_only'">
       <p v-if="ooText && !canPickOverlays" class="pm-note">{{ ooText }}</p>

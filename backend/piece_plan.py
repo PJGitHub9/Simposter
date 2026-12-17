@@ -528,7 +528,7 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                     text = "Not sent"
                     if want and server_poster:
                         note = ("The library's title cards go with a Simposter design poster. "
-                                "A rule can set Title cards to Send them.")
+                                "A rule can set Title cards to Make them with a preset.")
             if ov["cards"] is None and text == "Not sent" and not mediux and mode != "leave_alone":
                 card_overlays = _group(sid, lib, "tv").get("titleCardOverlayPresetId") or None
             if card_overlays:

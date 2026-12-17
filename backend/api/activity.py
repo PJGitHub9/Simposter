@@ -150,7 +150,7 @@ def _jobs() -> List[Dict[str, Any]]:
     def mediux_first():
         from .. import mediux_first as mx
         title = getattr(mx, "current_title", "")
-        return _job("mediux-first", "mediux", "MediUX first", bool(title), current=title or "")
+        return _job("mediux-first", "mediux", "MediUX (auto pick)", bool(title), current=title or "")
 
     def library_scan():
         # The library scan (Plex and Jellyfin/Emby share one status, movies.scan_status).

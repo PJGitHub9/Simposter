@@ -16,7 +16,8 @@ Gaps that follow a set already (another creator's piece) are left alone,
 unless `replace_unranked` is on: then a gap that follows a creator not in the
 user's ranking (Settings → Sources), say one a "most popular set" pick left
 behind, stops following it and gets the fill like any other gap. Pieces
-picked by hand in the title window are never replaced.
+picked by hand in the title window are never replaced, and pieces you
+stopped or replaced by hand (stopped_by_hand) keep what they have.
 `reset` (Batch Edit's "Start over with these choices", pr-116 edits) goes
 further: every gap that follows another set stops following it, and title
 cards Simposter made or sent before (earlier fillers, earlier presets) are
@@ -98,6 +99,16 @@ def _render(copy: Dict[str, Any], is_tv: bool, preset: Dict[str, str], idxs: Lis
 REPLACED_REASON = "Replaced: creator not in your ranking"
 # A follow a Batch Edit "Start over" replaced (not a change made by hand).
 RESET_REASON = "Replaced: Batch Edit started over"
+# Follows stopped by something done by hand to that one piece: Stop following
+# in the title window or a boxset, art sent by hand, a title card made in
+# Simposter (pr-116 edits). Batch Edit leaves these as they are unless it
+# starts over.
+HAND_REASONS = ("Stopped by you", "Changed by hand", "Replaced by a Simposter title card")
+STOPPED_LINE = "kept (you stopped or replaced it by hand)"
+
+
+def stopped_by_hand(r: Dict[str, Any]) -> bool:
+    return r.get("status") == "dropped" and (r.get("status_reason") or "") in HAND_REASONS
 
 
 def fill(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, s: Dict[str, Any],
@@ -174,6 +185,10 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
         replace = replaceable(following, s.get("set_id")) if replace_unranked else {}
     if replace:
         following = {k: r for k, r in following.items() if k not in replace}
+    stopped: Set[Tuple[str, int]] = set()
+    if not reset:
+        stopped = {(r["piece"], int(r["season_index"])) for r in mf.list_for_item(gid, media_type, ikey)
+                   if stopped_by_hand(r)}
     try:
         rule = piece_plan._rule_for_key(gid, media_type, key)
     except Exception:
@@ -181,26 +196,33 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
 
     if "poster" in pieces:
         _posters(server_id, library_id, media_type, tmdb_id, s, choices.get("poster") or "server", seasons, wait,
-                 gid, ikey, key, copies, following, rule, out, replace, new_only, reset)
-    if "backdrop" in pieces and not new_only and not s.get("backdrop") and ("backdrop", -1) not in following:
+                 gid, ikey, key, copies, following, rule, out, replace, new_only, reset, stopped)
+    if ("backdrop" in pieces and not new_only and not s.get("backdrop") and ("backdrop", -1) not in following
+            and ("backdrop", -1) in stopped):
+        out["kept"].append(f"backdrop: {STOPPED_LINE}")
+    elif "backdrop" in pieces and not new_only and not s.get("backdrop") and ("backdrop", -1) not in following:
         _release(gid, media_type, ikey, [k for k in [("backdrop", -1)] if k in replace], replace, "backdrop", out,
                  reset)
         _backdrop(server_id, library_id, is_tv, choices.get("backdrop") or "server", gid, key, copies, out)
     if is_tv and mf.TITLE_CARD in pieces:
         _cards(server_id, library_id, tmdb_id, tvdb_id, s, choices.get("title_card") or "server", gid, ikey, key,
-               following, out, replace, reset)
+               following, out, replace, reset, stopped)
 
 
 # --- Posters -----------------------------------------------------------------
 
 def _posters(server_id, library_id, media_type, tmdb_id, s, choice, seasons, wait, gid, ikey, key, copies,
-             following, rule, out, replace=None, new_only=False, reset=False) -> None:
+             following, rule, out, replace=None, new_only=False, reset=False, stopped=None) -> None:
     from . import design_preset, piece_plan, set_fallbacks
     is_tv = media_type == "tv"
     gaps = _poster_gaps(s, is_tv and seasons, copies, out)
     if new_only:
         done = set_fallbacks._made(gid, ikey, set_fallbacks.SEASON)
         gaps = [i for i in gaps if i not in done]
+    mine = [i for i in gaps if ("poster", i) in (stopped or ())]
+    if mine:
+        out["kept"].append(f"{_labels(mine)}: {STOPPED_LINE}")
+        gaps = [i for i in gaps if i not in mine]
     held = [i for i in gaps if ("poster", i) in following]
     if held:
         who = sorted({following[("poster", i)].get("creator") or "a creator" for i in held})
@@ -318,7 +340,7 @@ def _backdrop(server_id, library_id, is_tv, choice, gid, key, copies, out) -> No
 # --- Title cards -------------------------------------------------------------
 
 def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, following, out,
-           replace=None, reset=False) -> None:
+           replace=None, reset=False, stopped=None) -> None:
     from . import mediux_follow as mf, piece_plan, set_fallbacks, title_cards as tc
     _g, _c, able = tc._able_copies(server_id, library_id, tmdb_id, tvdb_id)
     if not able:
@@ -328,6 +350,10 @@ def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, f
     in_set = {(int(n), int(e)) for n, lst in (s.get("title_cards") or {}).items() for e in (lst or {})}
     held = {tc.split_index(i) for (p, i) in following if p == mf.TITLE_CARD}
     gaps = on_server - in_set
+    mine = gaps & {tc.split_index(i) for (p, i) in (stopped or ()) if p == mf.TITLE_CARD}
+    if mine:
+        out["kept"].append(f"{_count(len(mine))}: {STOPPED_LINE}")
+        gaps -= mine
     still = gaps & held
     gaps -= held
     if still and not reset:  # on a start over these are the hand picks, counted by import_set

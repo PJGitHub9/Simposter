@@ -23,7 +23,7 @@ def test_summary_lists_mediux_and_template_pieces():
     mx.flush_notifications()
     assert len(POSTS) == 1
     e = POSTS[0]["embeds"][0]
-    assert e["title"].endswith("MediUX First") and e["description"] == "1 from MediUX, 1 with your preset"
+    assert e["title"].endswith("MediUX (auto pick)") and e["description"] == "1 from MediUX, 1 with your preset"
     assert "Ted Lasso season 4 from pejamas" in e["fields"][0]["value"]
     assert "Ted Lasso season 5" in e["fields"][1]["value"]
     mx.flush_notifications()   # nothing left

@@ -21,7 +21,7 @@ they agree). `to_mode()` is the way back, for setting a plan. Rendering and
 sending stay where they are (see reconcile()).
 """
 import logging
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import database as db
 
@@ -76,6 +76,27 @@ def _follow_row(group_id: str, media_type: str, item_key: str) -> Optional[Dict[
     except Exception as e:
         logger.debug("[PLAN] Follow lookup failed: %s", e)
     return None
+
+
+def other_follows(group_id: str, media_type: str, item_key: str) -> Optional[Dict[str, Any]]:
+    """When the show/movie poster follows no set but other pieces do (the set
+    had no show poster, say): {creators, pieces} so the Poster plan can say the
+    title follows a set (pr-116 edits). None otherwise. Never raises."""
+    try:
+        from . import mediux_follow as mf
+        rows = [r for r in mf.list_for_item(group_id, media_type, item_key) if r["status"] == "following"]
+    except Exception:
+        return None
+    if not rows or any(r["piece"] == "poster" and int(r["season_index"]) == -1 for r in rows):
+        return None
+    names = {"poster": "season posters", mf.TITLE_CARD: "title cards"}
+    pieces: List[str] = []
+    for r in rows:
+        n = names.get(r["piece"]) or r["piece"].replace("_", " ")
+        if n not in pieces:
+            pieces.append(n)
+    creators = sorted({r.get("creator") or "" for r in rows} - {""})
+    return {"creators": creators, "pieces": pieces}
 
 
 def on_change_options(plan: Dict[str, Any]) -> list:
@@ -225,6 +246,8 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
         plan["on_change_from"] = "library" if drift else "history"
         plan.update(group_id=group_id, media_type=media_type, item_key=ikey)
         plan["paused"] = _paused(plan, group_id, media_type, ikey) if group_id and ikey else None
+        plan["set_pieces"] = (other_follows(group_id, media_type, ikey)
+                              if group_id and ikey and plan.get("origin") != "following" else None)
         if with_presets:
             lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
             _presets(plan, server_id, lib, media_type, group_id, ikey, str(rating_key), tmdb_id)

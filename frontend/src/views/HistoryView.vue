@@ -469,7 +469,7 @@ const getSourceLabel = (source: string | null) => {
     case 'overlay_refresh':
       return 'Refresh (manual)'
     case 'mediux_first':
-      return 'MediUX first'
+      return 'MediUX (auto pick)'
     case 'mediux_follow':
       return 'MediUX follow'
     default:
@@ -801,7 +801,7 @@ onMounted(async () => {
             <option value="batch">Batch</option>
             <option value="webhook">Webhook</option>
             <option value="auto">Auto</option>
-            <option value="mediux_first">MediUX first</option>
+            <option value="mediux_first">MediUX (auto pick)</option>
             <option value="mediux_follow">MediUX follow</option>
           </select>
         </label>

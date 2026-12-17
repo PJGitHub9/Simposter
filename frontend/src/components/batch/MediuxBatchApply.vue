@@ -84,9 +84,19 @@ const fillOn = computed(() => fillFound.value || fillNoSet.value)
 // Skip them and the replace option, so those two are greyed while it's on.
 const startOver = ref(false)
 const START_OVER_HELP = "Each title gets its set and the fill above as if nothing was sent before. Pieces that follow "
-  + "another set, earlier fillers and title cards Simposter made are replaced, and the fillers wait for the creator. "
+  + "another set, pieces you stopped or replaced by hand, earlier fillers and title cards Simposter made are replaced, "
+  + "and the fillers wait for the creator. "
   + "Only title cards you picked by hand in a title's window are kept."
 const startOverOn = computed(() => startOver.value && fillOn.value)
+// pr-116 edits: titles on MediUX (auto pick) are left alone unless ticked,
+// and with your creator order, gaps can come from your other creators first.
+const includeAutoPick = ref(false)
+const fillOthers = ref(false)
+const fillOthersOn = computed(() => source.value === 'ranking' && fillOthers.value)
+// One creator's sets count as picked by hand, so the higher-rank switch
+// leaves them unless "Sets I picked myself too" is on.
+const switchWarn = computed(() => source.value === 'creator' && !!settings.mediux.value?.switchToRanked
+  && !settings.mediux.value?.switchHandPicked)
 const replaceOn = computed(() => source.value === 'ranking' && replaceUnranked.value && !replaceBlocked.value
   && !startOverOn.value)
 const hasOverlays = computed(() => pieces.value.has('poster') || (props.mediaType === 'tv' && pieces.value.has('title_card')))
@@ -105,7 +115,7 @@ const total = ref(0)
 interface BatchResult {
   title: string; status?: string; creator?: string; sent?: string[]; detail?: string; no_set?: boolean
   filled?: string[]; waiting?: string[]; kept?: string[]; errors?: string[]; skipped?: string[]; replaced?: string[]
-  reset?: string[]
+  reset?: string[]; others?: string[]
 }
 const results = ref<BatchResult[]>([])
 const pieceNames = (ps: string[]) => ps.map(p => PIECE_LABELS[p as ApplyPiece]?.toLowerCase() || p).join(', ')
@@ -172,6 +182,8 @@ async function run() {
     fill_no_set: fillNoSet.value,
     replace_unranked: replaceOn.value,
     reset: startOverOn.value,
+    include_auto_pick: includeAutoPick.value,
+    fill_others: fillOthersOn.value,
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -200,6 +212,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
       Sends a MediUX set to each selected title and follows it, so the creator's changes come in.
       The artwork goes as it is; overlays are optional.
     </p>
+    <p class="mba-note mba-small">
+      Following keeps one set per title. To have each piece come from your best-ranked creator that has it, and move up
+      when a better one posts it, set the library's or the title's poster plan to MediUX (auto pick) instead.
+    </p>
 
     <fieldset class="mba-group" :disabled="running">
       <legend>Whose sets</legend>
@@ -220,6 +236,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <span>One creator</span>
       </label>
       <input v-if="source === 'creator'" v-model="creator" type="text" class="mba-input mba-indent" placeholder="MediUX username" aria-label="Creator" />
+      <p v-if="switchWarn" class="mba-sub mba-indent">These count as sets you picked yourself, so "Switch followed sets to a higher-ranked creator" leaves them as they are (Settings → Sources).</p>
       <label class="mba-radio">
         <input v-model="source" type="radio" value="popular" />
         <span>Each title's most popular set</span>
@@ -239,6 +256,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
     <fieldset class="mba-group" :disabled="running">
       <legend>Gaps and titles with no set</legend>
+      <label v-if="source === 'ranking'" class="mba-radio">
+        <input v-model="fillOthers" type="checkbox" />
+        <span>
+          Fill gaps from your other creators first
+          <span class="mba-sub">A piece the picked set lacks comes from the next creator in your order that has it, and follows that creator's set. Only what none of them has gets the fill below.</span>
+        </span>
+      </label>
       <label class="mba-radio">
         <input v-model="fillFound" type="checkbox" />
         <span>
@@ -285,11 +309,18 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
     <fieldset class="mba-group" :disabled="running">
       <legend>What Simposter sent before</legend>
+      <label class="mba-radio">
+        <input v-model="includeAutoPick" type="checkbox" />
+        <span>
+          Include titles on MediUX (auto pick)
+          <span class="mba-sub">{{ includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left as they are: auto pick already sends each piece from your best-ranked creator.' }}</span>
+        </span>
+      </label>
       <label class="mba-radio" :class="{ 'mba-off': startOverOn }">
         <input v-model="skipFollowing" type="checkbox" :disabled="startOverOn" />
         <span>
           Skip titles that already follow a set
-          <span class="mba-sub">{{ startOverOn ? 'Not used while Start over is on.' : skipFollowing ? 'Titles that follow a set are left as they are.' : 'The new set replaces their followed pieces where it has them.' }}</span>
+          <span class="mba-sub">{{ startOverOn ? 'Not used while Start over is on.' : skipFollowing ? 'Titles that follow a set are left as they are.' : 'The new set replaces their followed pieces where it has them. Pieces you stopped or replaced by hand stay as they are.' }}</span>
         </span>
       </label>
       <label v-if="source === 'ranking'" class="mba-radio" :class="{ 'mba-off': !!replaceBlocked || startOverOn }">
@@ -339,14 +370,15 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <p v-if="error" class="mba-note mba-error">{{ error }}</p>
     <p v-if="summary" class="mba-note">{{ summary }}</p>
     <ul v-if="results.length" class="mba-results">
-      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length && !r.reset?.length }">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length && !r.reset?.length && !r.others?.length }">
         <strong>{{ r.title }}</strong>
         <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
         <template v-if="hasLists(r)">
           <span v-if="r.no_set">No set yet: filled with presets, waiting for a creator</span>
           <span v-if="r.replaced?.length">Replaced: {{ r.replaced.join('; ') }}</span>
           <span v-if="r.reset?.length">Started over: {{ r.reset.join('; ') }}</span>
-          <span v-if="r.filled?.length">Filled: {{ r.filled.join('; ') }}</span>
+          <span v-if="r.others?.length">From your other creators: {{ r.others.join('; ') }}</span>
+          <span v-if="r.filled?.length">Filled for now: {{ r.filled.join('; ') }}</span>
           <span v-if="r.waiting?.length">{{ r.no_set ? 'Waiting for a set' : `Waiting for ${r.creator || 'the creator'}` }}: {{ pieceNames(r.waiting) }}</span>
           <span v-if="r.kept?.length">Left as is: {{ r.kept.join('; ') }}</span>
           <span v-if="r.skipped?.length">Skipped: {{ r.skipped.join('; ') }}</span>
@@ -363,6 +395,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .mba { display: flex; flex-direction: column; gap: 14px; }
 .mba-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
 .mba-error { color: #ff6b6b; }
+.mba-small { font-size: var(--fs-small); }
 .mba-group {
   margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
   display: flex; flex-direction: column; gap: 8px; min-width: 0;

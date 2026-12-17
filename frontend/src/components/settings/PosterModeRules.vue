@@ -354,7 +354,7 @@ function inactiveNote(rule: PosterModeRule): string {
         <div class="rp-fields">
           <select :value="sendValue(rule, 'backdrop')" class="rule-select" aria-label="Backdrop for this rule" @change="onSend(i, 'backdrop', sel($event))">
             <option value="">Same as library</option>
-            <option value="send">Send it</option>
+            <option value="send">Send it (the library's source)</option>
             <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
           </select>
@@ -363,7 +363,7 @@ function inactiveNote(rule: PosterModeRule): string {
         <div class="rp-fields">
           <select :value="sendValue(rule, 'thumb')" class="rule-select" aria-label="Thumb art for this rule" @change="onSend(i, 'thumb', sel($event))">
             <option value="">Same as library</option>
-            <option value="send">Send it</option>
+            <option value="send">Make it with a preset</option>
             <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
           </select>
@@ -377,7 +377,7 @@ function inactiveNote(rule: PosterModeRule): string {
           <div class="rp-fields">
             <select :value="sendValue(rule, 'titlecard')" class="rule-select" aria-label="Title cards for this rule" @change="onSend(i, 'titlecard', sel($event))">
               <option value="">Same as library</option>
-              <option value="send">Send them</option>
+              <option value="send">Make them with a preset</option>
               <option value="mediux">From MediUX</option>
               <option value="off">Don't send</option>
               <option value="overlays" :disabled="!(cardPresets || []).length">Keep the server's, with overlays</option>
@@ -396,7 +396,7 @@ function inactiveNote(rule: PosterModeRule): string {
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" uses the library's source (a MediUX title's title cards still come from MediUX first; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art goes to Jellyfin and Emby only.</span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX (auto pick) title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art goes to Jellyfin and Emby only.</span>
       </div>
     </div>
     <div v-if="tryChoices.length" class="rules-try">
