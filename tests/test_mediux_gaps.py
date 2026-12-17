@@ -87,7 +87,7 @@ def test_backdrop_from_tmdb_or_kept():
     calls.clear()
     out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(backdrop=entry("b")), ["backdrop"],
                            {"backdrop": "tmdb"})
-    assert out == {"filled": [], "kept": [], "errors": []} and not calls
+    assert out == {"filled": [], "kept": [], "replaced": [], "errors": []} and not calls
     # Library: automatic backdrops off -> the server's.
     auto_extras.config_for = lambda *a: {"backdrop": False, "backdrop_source": "tmdb", "backdrop_waiting": "server",
                                          "mediux_backdrop": False, "servers": []}
@@ -117,7 +117,7 @@ def test_title_card_gaps_made_with_a_preset():
 def _cards_body():
     made = []
 
-    def mk(gid, sid, lib, tmdb, tvdb, ikey, preset, pairs, able, e, out, why, source):
+    def mk(gid, sid, lib, tmdb, tvdb, ikey, preset, pairs, able, e, out, why, source, **kw):
         made.append((preset, sorted(pairs), source))
         return len(pairs) - 1  # one already had Simposter's card
     set_fallbacks.make_cards = mk

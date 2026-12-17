@@ -69,6 +69,18 @@ const fillBackdrop = ref('server')
 const fillCards = ref('server')
 const posterPresets = ref<PosterPreset[]>([])
 onMounted(async () => { try { posterPresets.value = await getPosterPresets() } catch { posterPresets.value = [] } })
+// Replace pieces that follow a creator not in the ranking (pr-116 edits):
+// with your creator order and a fill only, and not while the most popular
+// fallback is on (it could pick those creators again).
+const replaceUnranked = ref(false)
+const replaceBlocked = computed(() => {
+  if (fallbackPopular.value) return 'Untick "use its most popular set" above to use this, or it can pick those creators again.'
+  if (!fillFound.value && !fillNoSet.value) return 'Tick one of the fills above to use this.'
+  return ''
+})
+const replaceOn = computed(() => source.value === 'ranking' && replaceUnranked.value && !replaceBlocked.value)
+const fillOn = computed(() => fillFound.value || fillNoSet.value)
+const hasOverlays = computed(() => pieces.value.has('poster') || (props.mediaType === 'tv' && pieces.value.has('title_card')))
 const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop')
   || (props.mediaType === 'tv' && pieces.value.has('title_card')))
 function fillGaps(): Record<string, string> {
@@ -83,7 +95,7 @@ const done = ref(0)
 const total = ref(0)
 interface BatchResult {
   title: string; status?: string; creator?: string; sent?: string[]; detail?: string; no_set?: boolean
-  filled?: string[]; waiting?: string[]; kept?: string[]; errors?: string[]; skipped?: string[]
+  filled?: string[]; waiting?: string[]; kept?: string[]; errors?: string[]; skipped?: string[]; replaced?: string[]
 }
 const results = ref<BatchResult[]>([])
 const pieceNames = (ps: string[]) => ps.map(p => PIECE_LABELS[p as ApplyPiece]?.toLowerCase() || p).join(', ')
@@ -148,6 +160,7 @@ async function run() {
     fill_gaps: fillGaps(),
     fill_found: fillFound.value,
     fill_no_set: fillNoSet.value,
+    replace_unranked: replaceOn.value,
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -173,8 +186,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
 <template>
   <section class="mba" aria-label="Import from MediUX">
     <p class="mba-note">
-      Sends a MediUX set to each selected title and follows it, so it updates when the creator changes it.
-      Nothing is rendered: the creator's artwork goes as it is (overlays optional).
+      Sends a MediUX set to each selected title and follows it, so the creator's changes come in.
+      The artwork goes as it is; overlays are optional.
     </p>
 
     <fieldset class="mba-group" :disabled="running">
@@ -210,66 +223,88 @@ onBeforeUnmount(() => window.clearInterval(timer))
           {{ PIECE_LABELS[p] }}
         </label>
       </div>
-      <p class="mba-sub">A title gets the pieces its set has. {{ mediaType === 'tv' ? 'The poster brings the season posters too. Title cards go to every episode on your servers that the set has one for (Plex, Jellyfin, Emby).' : '' }}</p>
+      <p class="mba-sub">Each title gets the pieces its set has.{{ mediaType === 'tv' ? ' Poster includes the season posters.' : '' }}</p>
     </fieldset>
 
     <fieldset class="mba-group" :disabled="running">
-      <legend>Options</legend>
-      <label class="mba-check">
-        <input v-model="skipFollowing" type="checkbox" />
-        Skip titles that already follow a MediUX set
+      <legend>Gaps and titles with no set</legend>
+      <label class="mba-radio">
+        <input v-model="fillFound" type="checkbox" />
+        <span>
+          Fill what a set lacks
+          <span class="mba-sub">Missing pieces, seasons or episodes. The creator's piece replaces the filler once they add it.</span>
+        </span>
       </label>
-      <div class="mba-overlays">
-        <label class="mba-check">
-          <input v-model="withOverlays" type="checkbox" :disabled="!pieces.has('poster') || !chosenOverlay" />
-          Draw overlays on the poster from
+      <label class="mba-radio">
+        <input v-model="fillNoSet" type="checkbox" />
+        <span>
+          Fill titles with no set yet
+          <span class="mba-sub">Simposter looks again each day, and the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</span>
+        </span>
+      </label>
+      <div class="mba-fill" :class="{ 'mba-off': !fillOn }">
+        <span class="mba-fill-head">Fill with</span>
+        <p v-if="!showChoices" class="mba-sub">Tick Poster, Backdrop{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Other pieces keep the server's.</p>
+        <label v-if="pieces.has('poster')" class="mba-row">
+          <span>{{ mediaType === 'tv' ? 'Posters and season posters' : 'Poster' }}</span>
+          <select v-model="fillPoster" class="mba-select" :disabled="!fillOn" aria-label="Fill missing posters with">
+            <option value="server">Keep the server's</option>
+            <option value="library">The rule's or library's choice</option>
+            <option v-for="p in posterPresets" :key="`${p.template_id}:${p.preset_id}`" :value="`preset:${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
+          </select>
         </label>
-        <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="!pieces.has('poster')" />
+        <label v-if="pieces.has('backdrop')" class="mba-row">
+          <span>Backdrop</span>
+          <select v-model="fillBackdrop" class="mba-select" :disabled="!fillOn" aria-label="Fill a missing backdrop with">
+            <option value="server">Keep the server's</option>
+            <option value="library">The rule's or library's choice</option>
+            <option value="tmdb">TMDb (textless)</option>
+          </select>
+        </label>
+        <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="mba-row">
+          <span>Title cards</span>
+          <select v-model="fillCards" class="mba-select" :disabled="!fillOn" aria-label="Fill missing title cards with">
+            <option value="server">Keep the server's</option>
+            <option value="library">The rule's or library's choice</option>
+            <option v-for="p in cardPresets" :key="p.id" :value="`preset:${p.id}`">{{ p.name }}</option>
+          </select>
+        </label>
       </div>
-      <label v-if="mediaType === 'tv'" class="mba-check mba-card-ov">
-        Title card overlays
-        <select v-model="cardOverlay" class="mba-select" :disabled="!pieces.has('title_card')" aria-label="Title card overlays">
+    </fieldset>
+
+    <fieldset class="mba-group" :disabled="running">
+      <legend>Titles that already follow a set</legend>
+      <label class="mba-radio">
+        <input v-model="skipFollowing" type="checkbox" />
+        <span>
+          Skip them
+          <span class="mba-sub">{{ skipFollowing ? 'Titles that follow a set are left as they are.' : 'The new set replaces their followed pieces where it has them.' }}</span>
+        </span>
+      </label>
+      <label v-if="source === 'ranking'" class="mba-radio" :class="{ 'mba-off': !!replaceBlocked }">
+        <input v-model="replaceUnranked" type="checkbox" :disabled="!!replaceBlocked" />
+        <span>
+          Replace pieces from creators not in your ranking
+          <span class="mba-sub">{{ replaceBlocked || "They get the fill above, then wait for your creators. Title cards you picked by hand are kept." }}</span>
+        </span>
+      </label>
+    </fieldset>
+
+    <fieldset v-if="hasOverlays" class="mba-group" :disabled="running">
+      <legend>Overlays</legend>
+      <div v-if="pieces.has('poster')" class="mba-row">
+        <label class="mba-check">
+          <input v-model="withOverlays" type="checkbox" :disabled="!chosenOverlay" />
+          Posters: draw overlays from
+        </label>
+        <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" />
+      </div>
+      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="mba-row">
+        <span>Title cards</span>
+        <select v-model="cardOverlay" class="mba-select" aria-label="Title card overlays">
           <option value="show">Each show's own (its rule or library)</option>
           <option value="">None</option>
           <option v-for="p in cardOverlayPresets" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
-      </label>
-    </fieldset>
-
-    <fieldset class="mba-group" :disabled="running">
-      <legend>Fill gaps</legend>
-      <label class="mba-check">
-        <input v-model="fillFound" type="checkbox" />
-        Fill gaps when a set is found (it has some pieces, seasons or title cards but not all)
-      </label>
-      <label class="mba-check">
-        <input v-model="fillNoSet" type="checkbox" />
-        Fill titles when no set is found yet
-      </label>
-      <p class="mba-sub">With a set: the pieces, seasons and episodes it lacks get the choice below, and the set stays followed, so the creator's piece replaces the filler once they add it. With no set: every ticked piece gets the choice below, and Simposter keeps looking each day; the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</p>
-      <p v-if="!showChoices" class="mba-sub">Tick Poster, Backdrop{{ mediaType === 'tv' ? ' or Title cards' : '' }} to pick what fills them. Other pieces keep the server's.</p>
-      <label v-if="pieces.has('poster')" class="mba-check mba-card-ov">
-        {{ mediaType === 'tv' ? 'Poster and season posters' : 'Poster' }}
-        <select v-model="fillPoster" class="mba-select" aria-label="Fill missing posters with">
-          <option value="server">Keep the server's</option>
-          <option value="library">The rule's or library's choice</option>
-          <option v-for="p in posterPresets" :key="`${p.template_id}:${p.preset_id}`" :value="`preset:${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
-        </select>
-      </label>
-      <label v-if="pieces.has('backdrop')" class="mba-check mba-card-ov">
-        Backdrop
-        <select v-model="fillBackdrop" class="mba-select" aria-label="Fill a missing backdrop with">
-          <option value="server">Keep the server's</option>
-          <option value="library">The rule's or library's choice</option>
-          <option value="tmdb">TMDb (textless)</option>
-        </select>
-      </label>
-      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="mba-check mba-card-ov">
-        Title cards
-        <select v-model="fillCards" class="mba-select" aria-label="Fill missing title cards with">
-          <option value="server">Keep the server's</option>
-          <option value="library">The rule's or library's choice</option>
-          <option v-for="p in cardPresets" :key="p.id" :value="`preset:${p.id}`">{{ p.name }}</option>
         </select>
       </label>
     </fieldset>
@@ -286,11 +321,12 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <p v-if="error" class="mba-note mba-error">{{ error }}</p>
     <p v-if="summary" class="mba-note">{{ summary }}</p>
     <ul v-if="results.length" class="mba-results">
-      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set }">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length }">
         <strong>{{ r.title }}</strong>
         <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
         <template v-if="hasLists(r)">
           <span v-if="r.no_set">No set yet: filled with presets, waiting for a creator</span>
+          <span v-if="r.replaced?.length">Replaced: {{ r.replaced.join('; ') }}</span>
           <span v-if="r.filled?.length">Filled: {{ r.filled.join('; ') }}</span>
           <span v-if="r.waiting?.length">{{ r.no_set ? 'Waiting for a set' : `Waiting for ${r.creator || 'the creator'}` }}: {{ pieceNames(r.waiting) }}</span>
           <span v-if="r.kept?.length">Left as is: {{ r.kept.join('; ') }}</span>
@@ -326,8 +362,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
   background: var(--surface-soft); color: var(--text-primary); font: inherit;
 }
 .mba-pieces { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.mba-overlays { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.mba-card-ov { gap: 10px; cursor: default; }
+.mba-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-body); }
+.mba-row > span:first-child { min-width: 190px; }
+.mba-fill {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding: 10px 12px;
+  border-radius: 6px; background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+}
+.mba-fill-head { font-size: var(--fs-small); font-weight: 600; color: var(--text-secondary); }
+.mba-off { opacity: 0.55; }
 .mba-select {
   height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border);
   background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-small);

@@ -100,12 +100,14 @@ def _carded_before(able: List[Dict[str, Any]], eps_by_copy: Dict[str, List[dict]
 def make_cards(group_id: str, server_id: str, library_id: str, tmdb_id: int, tvdb_id, item_key: str,
                preset_id: str, pairs: Set[Tuple[int, int]], able: List[Dict[str, Any]],
                eps_by_copy: Dict[str, List[dict]], out: Dict[str, Any], why: str, source: str,
-               piece: str = CARD) -> int:
+               piece: str = CARD, replacing: Optional[Set[Tuple[int, int]]] = None) -> int:
     """Make fallback cards for `pairs` not made before and never carded by
-    Simposter. Returns how many were sent."""
+    Simposter. `replacing`: episodes whose card is being replaced on purpose
+    (Batch Edit's replace option), made even though Simposter carded them.
+    Returns how many were sent."""
     from . import title_cards as tc
     done = {tc.split_index(i) for i in _made(group_id, item_key, piece)}
-    todo = set(pairs) - done - _carded_before(able, eps_by_copy)
+    todo = set(pairs) - done - (_carded_before(able, eps_by_copy) - set(replacing or ()))
     if not todo:
         return 0
     res = tc.render_cards(server_id, library_id, tmdb_id, tvdb_id, preset_id, only=todo, source=source)

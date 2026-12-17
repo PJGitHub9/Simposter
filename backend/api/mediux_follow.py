@@ -284,6 +284,9 @@ class BatchRequest(BaseModel):
     # watched until a set turns up, mediux_noset).
     fill_found: bool = True
     fill_no_set: bool = False
+    # Replace pieces that follow a creator not in the ranking (pr-116 edits):
+    # they get the fill and wait for a ranked creator. Ranking source only.
+    replace_unranked: bool = False
 
 
 def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
@@ -332,6 +335,14 @@ def api_batch(req: BatchRequest):
     _check_fill_gaps(req.fill_gaps)
     if req.fill_no_set and req.fill_gaps is None:
         raise HTTPException(400, "Fill titles with no set needs the Fill gaps choices")
+    if req.replace_unranked:
+        if req.source != "ranking":
+            raise HTTPException(400, "Replacing pieces from creators not in your ranking needs Your creator order")
+        if req.fill_gaps is None or not (req.fill_found or req.fill_no_set):
+            raise HTTPException(400, "Replacing pieces from creators not in your ranking needs a fill")
+        if req.fallback_popular:
+            raise HTTPException(400, "Untick the most popular set fallback to replace pieces from creators "
+                                     "not in your ranking")
     return _start_batch(req)
 
 
@@ -353,6 +364,8 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
             extra["fill_gaps"] = dict(req.fill_gaps)
         if getattr(req, "fill_no_set", False):
             extra["fill_no_set"] = dict(req.fill_gaps)
+        if getattr(req, "replace_unranked", False):
+            extra["replace_unranked"] = True
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None,

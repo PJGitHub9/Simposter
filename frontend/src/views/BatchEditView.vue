@@ -882,115 +882,93 @@ onMounted(async () => {
       </div>
 
       <template v-if="batchMode === 'create'">
+      <div class="bc">
+      <p class="bc-note">Makes posters with a preset for the selected movies and sends them to your servers.</p>
 
-      <!-- Template & Preset Selection -->
-      <div class="selection-row template-row">
-        <div class="form-group">
-          <label>Preset</label>
-          <select aria-label="Preset" v-model="selectedPreset" class="form-control">
-            <option value="">Select a preset...</option>
-            <option
-              v-for="preset in filteredPresets"
-              :key="preset.id"
-              :value="preset.id"
-            >
-              {{ preset.name }}
-            </option>
-          </select>
-        </div>
-      </div>
+      <fieldset class="bc-group" :disabled="processing">
+        <legend>Preset</legend>
+        <select aria-label="Preset" v-model="selectedPreset" class="form-control bc-select">
+          <option value="">Select a preset...</option>
+          <option v-for="preset in filteredPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
+        </select>
+      </fieldset>
 
-      <!-- Actions -->
-      <div class="actions-row">
-        <!-- "Send to:" -- Plex and any linked Jellyfin/Emby server all render as
-             peer checkboxes in one row, so sending to either or both is a single,
-             consistent choice rather than "Send to Plex" plus a bolted-on
-             secondary picker. Only shows non-Plex options once this library is
-             actually linked via a Library Group (Quirk #62/#64). -->
-        <div class="send-targets-group">
-          <span class="targets-label">Send to:</span>
+      <fieldset class="bc-group" :disabled="processing">
+        <legend>Send to</legend>
+        <!-- Plex and any linked Jellyfin/Emby server are peer checkboxes; non-Plex
+             options show once this library is linked via a Library Group (Quirk #62/#64). -->
+        <div class="bc-row">
           <label class="checkbox-label">
             <input type="checkbox" v-model="sendToPlex" />
             Plex
           </label>
-          <label
-            v-for="opt in otherServerOptions"
-            :key="opt.id"
-            class="checkbox-label"
-          >
-            <input
-              type="checkbox"
-              :checked="selectedTargets.has(opt.id)"
-              @change="toggleTarget(opt.id)"
-            />
+          <label v-for="opt in otherServerOptions" :key="opt.id" class="checkbox-label">
+            <input type="checkbox" :checked="selectedTargets.has(opt.id)" @change="toggleTarget(opt.id)" />
             {{ opt.label }}
           </label>
-        </div>
-
-        <div class="checkboxes">
-          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }">
-            <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
-            Send logos
-          </label>
-          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }"
-            title="The first textless backdrop from your image sources, sent to the same servers">
-            <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
-            Send backdrops
-          </label>
-          <label class="checkbox-label" :class="{ 'disabled-label': selectedTargets.size === 0 }"
-            title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
-            <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
-            Send thumb art
-          </label>
-          <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="thumb-preset-select"
-            aria-label="Thumb art preset" title="Which look the thumb art uses">
-            <option value="">Thumb art: this poster preset, fitted to 16:9</option>
-            <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
-          </select>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />
             Save to disk
           </label>
         </div>
+      </fieldset>
 
-        <!-- Label Removal Selector -->
-        <div v-if="sendToPlex && allLabels.length > 0" class="label-selector">
-          <label class="label-selector-title">Select labels to remove:</label>
-          <div class="label-options">
-            <label
-              v-for="label in allLabels"
-              :key="label"
-              class="checkbox-label small"
-            >
-              <input
-                type="checkbox"
-                :checked="labelsToRemove.has(label)"
-                @change="toggleLabelToRemove(label)"
-              />
-              {{ label }}
-            </label>
-          </div>
-        </div>
-
-        <div v-if="selectedLeaveAloneCount > 0" class="checkboxes">
-          <label class="checkbox-label">
-            <input type="checkbox" v-model="includeLeaveAlone" />
-            Include titles kept as the server's poster or from MediUX
+      <fieldset class="bc-group" :disabled="processing">
+        <legend>What to make</legend>
+        <div class="bc-row">
+          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }">
+            <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
+            Logos
+          </label>
+          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }"
+            title="The first textless backdrop from your image sources, sent to the same servers">
+            <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
+            Backdrops
+          </label>
+          <label class="checkbox-label" :class="{ 'disabled-label': selectedTargets.size === 0 }"
+            title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
+            <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
+            Thumb art
           </label>
         </div>
-        <p v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="mode-note">
-          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the selected preset's overlays are drawn on their current poster, and no new poster is made. </template>
+        <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="thumb-preset-select bc-select"
+          aria-label="Thumb art preset" title="Which look the thumb art uses">
+          <option value="">Thumb art: this poster preset, fitted to 16:9</option>
+          <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
+        </select>
+        <p v-if="!hasAnySendTarget" class="bc-sub">Logos and backdrops need a server to send to. Thumb art is for Jellyfin and Emby.</p>
+      </fieldset>
+
+      <fieldset v-if="sendToPlex && allLabels.length > 0" class="bc-group" :disabled="processing">
+        <legend>Plex labels to remove</legend>
+        <div class="label-options">
+          <label v-for="label in allLabels" :key="label" class="checkbox-label small">
+            <input type="checkbox" :checked="labelsToRemove.has(label)" @change="toggleLabelToRemove(label)" />
+            {{ label }}
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="bc-group" :disabled="processing">
+        <legend>Titles with another poster plan</legend>
+        <label v-if="selectedLeaveAloneCount > 0" class="checkbox-label">
+          <input type="checkbox" v-model="includeLeaveAlone" />
+          Include titles kept as the server's poster or from MediUX
+        </label>
+        <p class="bc-sub">
+          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
           <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
         </p>
+      </fieldset>
 
-        <button
-          class="btn-process"
-          @click="processBatch"
-          :disabled="selectedMovies.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing"
-        >
-          <span v-if="!processing">Process {{ selectedMovies.size }} Movies</span>
-          <span v-else>Processing {{ currentIndex }} / {{ selectedMovies.size }}...</span>
-        </button>
+      <button
+        class="btn-process"
+        @click="processBatch"
+        :disabled="selectedMovies.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing"
+      >
+        <span v-if="!processing">Make posters for {{ selectedMovies.size }} movie{{ selectedMovies.size === 1 ? '' : 's' }}</span>
+        <span v-else>Processing {{ currentIndex }} / {{ selectedMovies.size }}...</span>
+      </button>
       </div>
       </template>
       <MediuxBatchApply v-else :titles="selectedMoviesList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="movie" />
@@ -2403,4 +2381,19 @@ onMounted(async () => {
 :root[data-theme='light'] .pill-saved { color: color-mix(in srgb, #ffe28a 55%, black); }
 :root[data-theme='light'] .pill-unsaved { color: var(--text-primary); }
 :root[data-theme='light'] .movie-list-item.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>
+
+<style scoped>
+/* Create posters tab laid out like the other Batch Edit tabs (pr-116 edits). */
+.bc { display: flex; flex-direction: column; gap: 14px; }
+.bc-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
+.bc-group {
+  margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.bc-group legend { padding: 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--text-primary); }
+.bc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.bc-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-small); }
+.bc-select { max-width: 420px; }
+.bc .btn-process { align-self: stretch; }
 </style>
