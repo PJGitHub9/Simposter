@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.125 (2026-12-17)
+
+`simposter-v2` branch (cloud agent).
+
+### Changed
+Docs only; no app changes.
+- **Guides match the app as it is now.** README, User Guide, Getting Started, Collections & Posters, Overlays, Media Servers, Poster API and Webhooks: poster plans (Simposter design, Server poster + overlays, Keep server poster, MediUX) and how rules stack replace the old poster mode wording; Collection type (Kometa or Simposter); Presets Import and Export; Follow again; Plex label to add; Radarr/Sonarr Add webhook and Tag the titles Simposter manages; Settings pages as they are now; the setup wizard's Your existing titles step.
+- **Env vars documented:** ALLOWED_ORIGINS, WEBHOOK_SECRET, MDBLIST_API_KEY and PLEX_MOVIE_LIBRARY_NAMES.
+- **Tidied:** a repeated Presets line and collections paragraph removed, and a dead link fixed.
+
 ## v1.9.124 (2026-12-16)
 
 `simposter-v2` branch (cloud agent).

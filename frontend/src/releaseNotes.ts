@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.125',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Docs: the guides now match the app, with poster plans and how rules stack, Collection type, Presets import and export, Follow again, the setup wizard\'s Your existing titles step, and new env vars (ALLOWED_ORIGINS, WEBHOOK_SECRET, MDBLIST_API_KEY).',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.124',
     date: '2026-12-16',
     sections: [
