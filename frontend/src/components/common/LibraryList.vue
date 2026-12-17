@@ -223,7 +223,7 @@ defineExpose({ reload: load })
       </label>
       <span class="list-count">{{ visible.length }} of {{ items.length }} titles</span>
       <span v-if="loading" class="list-count">Loading…</span>
-      <button type="button" class="list-reload" :disabled="loading" @click="load">Reload</button>
+      <button type="button" class="list-btn list-reload" :disabled="loading" @click="load">Reload</button>
     </div>
     <div v-if="error" class="callout error">{{ error }}</div>
     <div class="table-wrap">
@@ -272,7 +272,7 @@ defineExpose({ reload: load })
       </table>
     </div>
     <div v-if="visible.length > shown.length" class="list-more">
-      <button type="button" @click="limit += 200">Show {{ Math.min(200, visible.length - shown.length) }} more</button>
+      <button type="button" class="list-btn" @click="limit += 200">Show {{ Math.min(200, visible.length - shown.length) }} more</button>
     </div>
     <p v-if="!visible.length && !loading" class="muted">No titles match.</p>
   </div>
@@ -327,4 +327,13 @@ defineExpose({ reload: load })
   background: rgba(255, 255, 255, 0.08);
 }
 .list-more { display: flex; justify-content: center; }
+/* Same look as the toolbar's More button. */
+.list-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer;
+}
+.list-btn:hover:not(:disabled) { color: var(--text-primary); }
+.list-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>
