@@ -60,12 +60,16 @@ onMounted(loadCardPresets)
 // Fill gaps with (pr-116 edits): what a piece the set lacks gets now, per
 // piece: the server's, the title's rule or library choice, or a preset. The
 // set stays followed, so the creator's piece replaces it when it's added.
+// Two tick boxes (both can be on): gaps in a set that was found, and titles
+// no set fits yet (filled now, then watched until a set turns up).
+const fillFound = ref(true)
+const fillNoSet = ref(false)
 const fillPoster = ref('server')
 const fillBackdrop = ref('server')
 const fillCards = ref('server')
 const posterPresets = ref<PosterPreset[]>([])
 onMounted(async () => { try { posterPresets.value = await getPosterPresets() } catch { posterPresets.value = [] } })
-const showFill = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop')
+const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop')
   || (props.mediaType === 'tv' && pieces.value.has('title_card')))
 function fillGaps(): Record<string, string> {
   const out: Record<string, string> = {}
@@ -78,7 +82,7 @@ const running = ref(false)
 const done = ref(0)
 const total = ref(0)
 interface BatchResult {
-  title: string; status?: string; creator?: string; sent?: string[]; detail?: string
+  title: string; status?: string; creator?: string; sent?: string[]; detail?: string; no_set?: boolean
   filled?: string[]; waiting?: string[]; kept?: string[]; errors?: string[]; skipped?: string[]
 }
 const results = ref<BatchResult[]>([])
@@ -111,7 +115,7 @@ async function poll() {
       running.value = false
       window.clearInterval(timer)
       if (st.summary?.error) error.value = `The batch stopped: ${st.summary.error}`
-      else if (st.summary) summary.value = `Applied to ${st.summary.applied} of ${st.total}. ${st.summary.skipped ? `${st.summary.skipped} skipped, see below.` : ''}`
+      else if (st.summary) summary.value = `Applied to ${st.summary.applied} of ${st.total}. ${st.summary.no_set ? `${st.summary.no_set} with no set yet filled and waiting for one. ` : ''}${st.summary.skipped ? `${st.summary.skipped} skipped, see below.` : ''}`
       emit('done')
     }
   } catch { /* try again next tick */ }
@@ -142,6 +146,8 @@ async function run() {
     ...(props.mediaType === 'tv' && pieces.value.has('title_card') && cardOverlay.value !== 'show'
       ? { card_overlay_preset_id: cardOverlay.value } : {}),
     fill_gaps: fillGaps(),
+    fill_found: fillFound.value,
+    fill_no_set: fillNoSet.value,
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {
@@ -230,9 +236,18 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </label>
     </fieldset>
 
-    <fieldset v-if="showFill" class="mba-group" :disabled="running">
-      <legend>Fill gaps with</legend>
-      <p class="mba-sub">When a title's set lacks a piece, or some seasons or episodes, this is what they get now. The set stays followed, so the creator's piece replaces it once they add it.</p>
+    <fieldset class="mba-group" :disabled="running">
+      <legend>Fill gaps</legend>
+      <label class="mba-check">
+        <input v-model="fillFound" type="checkbox" />
+        Fill gaps when a set is found (it has some pieces, seasons or title cards but not all)
+      </label>
+      <label class="mba-check">
+        <input v-model="fillNoSet" type="checkbox" />
+        Fill titles when no set is found yet
+      </label>
+      <p class="mba-sub">With a set: the pieces, seasons and episodes it lacks get the choice below, and the set stays followed, so the creator's piece replaces the filler once they add it. With no set: every ticked piece gets the choice below, and Simposter keeps looking each day; the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</p>
+      <p v-if="!showChoices" class="mba-sub">Tick Poster, Backdrop{{ mediaType === 'tv' ? ' or Title cards' : '' }} to pick what fills them. Other pieces keep the server's.</p>
       <label v-if="pieces.has('poster')" class="mba-check mba-card-ov">
         {{ mediaType === 'tv' ? 'Poster and season posters' : 'Poster' }}
         <select v-model="fillPoster" class="mba-select" aria-label="Fill missing posters with">
@@ -271,12 +286,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <p v-if="error" class="mba-note mba-error">{{ error }}</p>
     <p v-if="summary" class="mba-note">{{ summary }}</p>
     <ul v-if="results.length" class="mba-results">
-      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length }">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set }">
         <strong>{{ r.title }}</strong>
         <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
         <template v-if="hasLists(r)">
+          <span v-if="r.no_set">No set yet: filled with presets, waiting for a creator</span>
           <span v-if="r.filled?.length">Filled: {{ r.filled.join('; ') }}</span>
-          <span v-if="r.waiting?.length">Waiting for {{ r.creator || 'the creator' }}: {{ pieceNames(r.waiting) }}</span>
+          <span v-if="r.waiting?.length">{{ r.no_set ? 'Waiting for a set' : `Waiting for ${r.creator || 'the creator'}` }}: {{ pieceNames(r.waiting) }}</span>
           <span v-if="r.kept?.length">Left as is: {{ r.kept.join('; ') }}</span>
           <span v-if="r.skipped?.length">Skipped: {{ r.skipped.join('; ') }}</span>
           <span v-for="(e, j) in r.errors || []" :key="`e${j}`" class="mba-err">{{ e }}</span>

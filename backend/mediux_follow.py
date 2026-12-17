@@ -409,6 +409,9 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     # A piece now sent from a set replaces any wait for it.
     for piece in sent:
         _clear_wanted(gid, media_type, item_key, piece)
+    if sent and item_key:
+        from . import mediux_noset
+        mediux_noset.remove(gid, media_type, item_key)  # no longer waiting for a set
     waiting: List[str] = []
     if wait_missing and item_key:
         for x in list(skipped):
@@ -746,6 +749,9 @@ def on_history(rating_key: str, server_id: str, action: str, source: str, piece:
         gid = poster_mode.group_id_for(server_id or "plex-1", str(lib), media_type)
         if piece == "poster" and season is not None:
             mediux_first.on_manual(gid, media_type, item_key, season)  # a template-filled poster too
+        if piece == "poster" and season == -1:
+            from . import mediux_noset
+            mediux_noset.remove(gid, media_type, item_key)  # changed by hand: stop looking for a set
         if season is None:
             # A season we couldn't place: stop following every season (never
             # the show poster), rather than overwrite the user's change later.
@@ -1145,6 +1151,15 @@ def _run_check_locked(full: bool) -> Dict[str, Any]:
         except Exception as e:
             logger.warning("[MEDIUX_FIRST] Daily check failed: %s", e)
         try:
+            from . import mediux_noset
+            if mediux_noset.any_waiting():
+                ns = mediux_noset.check(full)
+                if ns["updated"]:
+                    from .api.notifications import send_mediux_follow_notification
+                    send_mediux_follow_notification(ns["updated"], [], ns["errors"], full=full)
+        except Exception as e:
+            logger.warning("[MEDIUX_NOSET] Check failed: %s", e)
+        try:
             from . import mediux_boxset
             if mediux_boxset.any_followed():
                 mediux_boxset.apply_new(refresh=True)  # sets the creator added, titles added since
@@ -1331,12 +1346,21 @@ def _following_creator(server_id: str, library_id: str, media_type: str, tmdb_id
     return None
 
 
+def _noset_waiting(server_id: str, library_id: str, media_type: str, tmdb_id, tvdb_id) -> bool:
+    """Batch Edit filled this title while no set fit it, and still looks for one."""
+    from . import custom_posters, mediux_noset
+    gid, copies = _copies(server_id, library_id, media_type, tmdb_id, tvdb_id)
+    key = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+    return bool(copies and key and mediux_noset.is_waiting(gid, media_type, key))
+
+
 def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: List[Dict[str, Any]],
                     pieces: List[str], creator: str = "", with_overlays: bool = False,
                     progress=None, overlay_preset: Optional[Dict[str, str]] = None,
                     source: str = "creator", fallback_popular: bool = True,
                     skip_following: bool = False, card_overlays: Any = None,
-                    fill_gaps: Optional[Dict[str, str]] = None, wait_missing: bool = False) -> Dict[str, Any]:
+                    fill_gaps: Optional[Dict[str, str]] = None, wait_missing: bool = False,
+                    fill_no_set: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Apply a set to each title and follow it. `fill_gaps` / `wait_missing`
     (pr-116 edits): see import_set; each result then also lists what was
     filled, what waits for the creator and what kept the server's. `source`: "creator" (the named
@@ -1373,7 +1397,21 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
                         detail = "None of your creators has a set" if rk else "No MediUX sets"
                     else:
                         detail = f"No set by {creator}" if creator and source == "creator" else "No MediUX sets"
-                    r.update(status="skipped", detail=detail)
+                    if (fill_no_set is not None and skip_following
+                            and _noset_waiting(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"))):
+                        r.update(status="skipped", detail=f"{detail}. Already filled, waiting for a creator")
+                    elif fill_no_set is not None and not t.get("set_id"):
+                        from . import mediux_noset
+                        f = mediux_noset.fill(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"), name,
+                                              pieces, fill_no_set, source, creator, fallback_popular, with_overlays,
+                                              overlay_preset, card_overlays)
+                        errs = list(f["errors"])
+                        r.update(status=("partial" if errs else "ok") if f.get("waiting") else "error",
+                                 no_set=True, creator="", sent=[], filled=f["filled"], waiting=f.get("waiting") or [],
+                                 kept=f["kept"], errors=errs, skipped=[],
+                                 detail="; ".join([f"{detail}. {mediux_noset.RESULT_LINE}"] + errs))
+                    else:
+                        r.update(status="skipped", detail=detail)
                 else:
                     out = import_set(server_id, library_id, media_type, int(tmdb), t.get("tvdb_id"),
                                      str(s.get("set_id")), pieces, with_overlays,
@@ -1392,6 +1430,8 @@ def apply_to_titles(server_id: str, library_id: str, media_type: str, titles: Li
         results.append(r)
         if progress:
             progress(i + 1, len(titles), r)
+    no_set = sum(1 for r in results if r.get("no_set") and r.get("waiting"))
     return {"results": results,
             "applied": sum(1 for r in results if r.get("sent")),
-            "skipped": sum(1 for r in results if not r.get("sent"))}
+            "skipped": sum(1 for r in results if not r.get("sent")) - no_set,
+            "no_set": no_set}

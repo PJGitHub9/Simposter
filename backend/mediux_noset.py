@@ -1,0 +1,213 @@
+"""Titles Batch Edit filled while no MediUX set fit them (pr-116 edits).
+
+Batch Edit's Import from MediUX with "Fill when there's no set yet" ticked:
+a title with no set from the chosen source gets the Fill gaps choice for each
+ticked piece now (mediux_gaps.fill with an empty set), and is kept here. The
+follow check looks again for each title (the same source: your creator
+order, one creator, or the most popular set); the first set found is
+imported and followed in place of the fillers, and the title leaves this
+list. A title also leaves it when a set is imported for it another way, or
+when its poster is changed by hand. MediUX first titles are left to MediUX
+first. Never raises.
+"""
+import json
+import logging
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from . import database as db
+
+logger = logging.getLogger(__name__)
+
+_TABLE = """
+    CREATE TABLE IF NOT EXISTS mediux_follow_noset (
+        group_id TEXT NOT NULL,
+        media_type TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        server_id TEXT NOT NULL,
+        library_id TEXT NOT NULL,
+        tmdb_id INTEGER NOT NULL,
+        tvdb_id INTEGER,
+        title TEXT,
+        pieces TEXT NOT NULL,
+        source TEXT NOT NULL,
+        creator TEXT,
+        fallback_popular INTEGER DEFAULT 1,
+        with_overlays INTEGER DEFAULT 0,
+        overlay_template_id TEXT,
+        overlay_preset_id TEXT,
+        card_overlays TEXT,
+        card_overlays_set INTEGER DEFAULT 0,
+        created_at TEXT,
+        checked_at TEXT,
+        PRIMARY KEY (group_id, media_type, item_key)
+    )"""
+
+# Titles looked at per daily check (oldest look first); the weekly full check
+# looks at all of them. One title a second, like the full follow check.
+_DAILY_LIMIT = 100
+_GAP = 1.0
+
+RESULT_LINE = "No set yet: filled with presets, waiting for a creator"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _ensure(conn) -> None:
+    conn.execute(_TABLE)
+
+
+def any_waiting() -> bool:
+    try:
+        with db.get_db() as conn:
+            _ensure(conn)
+            return conn.execute("SELECT 1 FROM mediux_follow_noset LIMIT 1").fetchone() is not None
+    except Exception:
+        return False
+
+
+def is_waiting(group_id: str, media_type: str, item_key: str) -> bool:
+    with db.get_db() as conn:
+        _ensure(conn)
+        return conn.execute("SELECT 1 FROM mediux_follow_noset WHERE group_id=? AND media_type=? AND item_key=?",
+                            (group_id, media_type, item_key)).fetchone() is not None
+
+
+def rows() -> List[Dict[str, Any]]:
+    with db.get_db() as conn:
+        _ensure(conn)
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM mediux_follow_noset ORDER BY COALESCE(checked_at, '') ASC, created_at ASC").fetchall()]
+
+
+def add(group_id: str, media_type: str, item_key: str, server_id: str, library_id: str, tmdb_id: int, tvdb_id,
+        title: str, pieces: List[str], source: str, creator: str, fallback_popular: bool, with_overlays: bool,
+        overlay_preset: Optional[Dict[str, str]], card_overlays: Any) -> None:
+    with db.get_db() as conn:
+        _ensure(conn)
+        conn.execute(
+            "INSERT OR REPLACE INTO mediux_follow_noset (group_id, media_type, item_key, server_id, library_id, "
+            "tmdb_id, tvdb_id, title, pieces, source, creator, fallback_popular, with_overlays, "
+            "overlay_template_id, overlay_preset_id, card_overlays, card_overlays_set, created_at, checked_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (group_id, media_type, item_key, server_id, str(library_id), int(tmdb_id),
+             int(tvdb_id) if tvdb_id else None, title, json.dumps(list(pieces)), source, creator or "",
+             1 if fallback_popular else 0, 1 if with_overlays else 0, (overlay_preset or {}).get("template_id"),
+             (overlay_preset or {}).get("preset_id"), card_overlays if card_overlays is not None else None,
+             0 if card_overlays is None else 1, _now(), _now()))
+        conn.commit()
+
+
+def remove(group_id: str, media_type: str, item_key: str) -> int:
+    try:
+        with db.get_db() as conn:
+            _ensure(conn)
+            n = conn.execute("DELETE FROM mediux_follow_noset WHERE group_id=? AND media_type=? AND item_key=?",
+                             (group_id, media_type, item_key)).rowcount
+            conn.commit()
+            return n
+    except Exception as e:
+        logger.debug("[MEDIUX_NOSET] remove failed: %s", e)
+        return 0
+
+
+def _touch(r: Dict[str, Any]) -> None:
+    with db.get_db() as conn:
+        conn.execute("UPDATE mediux_follow_noset SET checked_at=? WHERE group_id=? AND media_type=? AND item_key=?",
+                     (_now(), r["group_id"], r["media_type"], r["item_key"]))
+        conn.commit()
+
+
+def fill(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, title: str,
+         pieces: List[str], choices: Dict[str, str], source: str, creator: str, fallback_popular: bool,
+         with_overlays: bool, overlay_preset: Optional[Dict[str, str]], card_overlays: Any) -> Dict[str, Any]:
+    """Fill every ticked piece of a title no set fits, and watch it for a set.
+    Returns {filled, kept, errors, waiting}."""
+    from . import custom_posters, mediux_follow as mf, mediux_gaps
+    out = mediux_gaps.fill(server_id, library_id, media_type, int(tmdb_id), tvdb_id, {}, list(pieces), choices,
+                           seasons=True, wait=True)
+    try:
+        gid, copies = mf._copies(server_id, str(library_id), media_type, tmdb_id, tvdb_id)
+        ikey = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        if copies and ikey:
+            add(gid, media_type, ikey, server_id, library_id, int(tmdb_id), tvdb_id,
+                copies[0].get("title") or title, pieces, source, creator, fallback_popular, with_overlays,
+                overlay_preset, card_overlays)
+            out["waiting"] = list(pieces)
+            mf.schedule_check()
+        else:
+            out["errors"].append("Title not found in this library group")
+            out["waiting"] = []
+    except Exception as e:
+        out["errors"].append(f"watch: {e}")
+        out["waiting"] = []
+    return out
+
+
+def check(full: bool = False) -> Dict[str, Any]:
+    """Look for a set for each waiting title; import the first one found.
+    Returns {checked, updated, errors, skipped_outage}. Never raises."""
+    import time
+    from . import mediux_client, mediux_first, mediux_follow as mf, mediux_ranking
+    result: Dict[str, Any] = {"checked": 0, "updated": [], "errors": [], "skipped_outage": False}
+    try:
+        todo = rows()
+    except Exception as e:
+        result["errors"].append(str(e))
+        return result
+    if not full:
+        todo = todo[:_DAILY_LIMIT]
+    rk = None
+    for n, r in enumerate(todo):
+        try:
+            mt, tmdb_id = r["media_type"], int(r["tmdb_id"])
+            if mediux_first.is_on(r["group_id"], mt, tmdb_id):
+                continue  # MediUX first looks for sets itself
+            if n:
+                time.sleep(_GAP)
+            sets = mediux_client.fetch_sets_now(mt, tmdb_id)
+            if sets is None:
+                result["skipped_outage"] = True
+                break
+            result["checked"] += 1
+            _touch(r)
+            pieces = json.loads(r["pieces"] or "[]")
+            if r["source"] == "ranking":
+                if rk is None:
+                    rk = mediux_ranking.ranking()
+                s = mf.pick_ranked(sets or [], rk, pieces, bool(r["fallback_popular"]))
+            else:
+                s = mf.pick_set(sets or [], "" if r["source"] == "popular" else (r["creator"] or ""), pieces)
+            if not s:
+                continue
+            ov = ({"template_id": r["overlay_template_id"], "preset_id": r["overlay_preset_id"]}
+                  if r.get("overlay_template_id") and r.get("overlay_preset_id") else None)
+            extra: Dict[str, Any] = {}
+            if ov:
+                extra["overlay_preset"] = ov
+            if r.get("card_overlays_set"):
+                extra["card_overlays"] = r.get("card_overlays") or ""
+            # The fillers stay marked as gaps, so pieces this set lacks still
+            # come from the creator when added; nothing is drawn again now.
+            gaps = {p: "server" for p in ("poster", "backdrop", "title_card") if p in pieces}
+            out = mf.import_set(r["server_id"], r["library_id"], mt, tmdb_id, r.get("tvdb_id"), str(s.get("set_id")),
+                                pieces, bool(r["with_overlays"]), wait_missing=True, fill_gaps=gaps, **extra)
+            title = r.get("title") or r["item_key"]
+            if out.get("sent") or out.get("waiting"):
+                remove(r["group_id"], mt, r["item_key"])
+                from .notify_lines import Line, library_name
+                lib = library_name(group_id=r["group_id"], library_id=r["library_id"], server_id=r["server_id"])
+                who = mediux_ranking.creator_label(s.get("creator")) or "a creator"
+                names = ", ".join(("title cards" if p == mf.TITLE_CARD else p.replace("_", " "))
+                                  for p in out.get("sent") or [])
+                result["updated"].append(Line(f"{title}: {who} has a set now"
+                                              + (f", {names} sent in place of the fillers" if names else ""), lib))
+            result["errors"].extend(f"{title}: {e}" for e in (out.get("errors") or [])[:3])
+        except Exception as e:
+            result["errors"].append(f"{r.get('title') or r.get('item_key')}: {e}")
+    if result["checked"] or result["updated"]:
+        logger.info("[MEDIUX_NOSET] Looked for sets for %d title(s); %d found", result["checked"],
+                    len(result["updated"]))
+    return result

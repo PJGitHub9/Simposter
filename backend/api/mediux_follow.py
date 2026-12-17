@@ -279,6 +279,11 @@ class BatchRequest(BaseModel):
     # "backdrop": "server"|"library"|"tmdb", "title_card": "server"|
     # "library"|"preset:<id>"}. None: as before (no fill, no waiting).
     fill_gaps: Optional[Dict[str, str]] = None
+    # Which titles get the fill (pr-116 edits, two tick boxes, both may be on):
+    # gaps in a set that was found, and titles no set fits yet (filled and
+    # watched until a set turns up, mediux_noset).
+    fill_found: bool = True
+    fill_no_set: bool = False
 
 
 def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
@@ -325,6 +330,8 @@ def api_batch(req: BatchRequest):
         if not tco.preset_lists(req.card_overlay_preset_id)[0]:
             raise HTTPException(400, "That title card preset has no overlays. Pick some in Presets first.")
     _check_fill_gaps(req.fill_gaps)
+    if req.fill_no_set and req.fill_gaps is None:
+        raise HTTPException(400, "Fill titles with no set needs the Fill gaps choices")
     return _start_batch(req)
 
 
@@ -341,7 +348,11 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
     if getattr(req, "fill_gaps", None) is not None:
         # Batch Edit always waits for pieces the set lacks, so the creator's
         # piece replaces the filler when it's added.
-        extra.update(fill_gaps=dict(req.fill_gaps), wait_missing=True)
+        extra["wait_missing"] = True
+        if getattr(req, "fill_found", True):
+            extra["fill_gaps"] = dict(req.fill_gaps)
+        if getattr(req, "fill_no_set", False):
+            extra["fill_no_set"] = dict(req.fill_gaps)
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
     _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None,
@@ -356,7 +367,8 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
             out = mf.apply_to_titles(req.server_id, req.library_id, req.media_type,
                                      [t.model_dump() if hasattr(t, "model_dump") else t.dict() for t in req.titles],
                                      req.pieces, req.creator, req.with_overlays, progress=prog, **extra)
-            _batch_state["summary"] = {"applied": out["applied"], "skipped": out["skipped"]}
+            _batch_state["summary"] = {"applied": out["applied"], "skipped": out["skipped"],
+                                       **({"no_set": out["no_set"]} if out.get("no_set") else {})}
             if on_done:
                 on_done(out)
             mf.schedule_check()
