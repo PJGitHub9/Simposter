@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.104 (2026-12-17)
+
+### Security
+- **Vite 8.3.5 → 8.3.7** (GitHub advisory GHSA-p4f5-76q4-ffq7, CVE-2026-140097): the Vite dev server could run code sent to it when exposed to the network with `--host` or `server.host`. Only `npm run dev` was affected; the Docker image only uses Vite to build the frontend, so it was not. Lockfile now has rolldown 1.2.19. No app changes.
+
 ## v1.8.103 (2026-12-01)
 
 ### Improvements

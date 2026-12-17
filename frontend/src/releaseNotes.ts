@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.104',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Security',
+        items: [
+          "Vite updated to 8.3.7 to fix a dev server security flaw (GHSA-p4f5-76q4-ffq7). Only the frontend dev server was affected; the Docker image only uses Vite to build, so it was not.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.103',
     date: '2026-12-01',
     sections: [
