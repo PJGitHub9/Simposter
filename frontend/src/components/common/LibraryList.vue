@@ -17,7 +17,8 @@ type Row = {
 }
 type Rule = { n: number; source: string; value: string; mode: string }
 
-const props = defineProps<{ items: T[]; isTv: boolean; serverId?: string; libraryId?: string }>()
+// show: one of listShowOptions' values, picked in the page's Filter menu.
+const props = defineProps<{ items: T[]; isTv: boolean; serverId?: string; libraryId?: string; show?: string }>()
 const emit = defineEmits<{ (e: 'select', item: T): void }>()
 
 const apiBase = getApiBase()
@@ -29,31 +30,8 @@ const error = ref<string | null>(null)
 type SortKey = 'title' | 'poster' | 'plan' | 'cards' | 'rules'
 const sortKey = ref<SortKey>('title')
 const sortAsc = ref(true)
-const show = ref('')
 const limit = ref(200)
 
-const FILTERS = computed(() => {
-  const base = [
-    { value: '', label: 'All titles' },
-    { value: 'mediux_overlay', label: 'MediUX + overlays' },
-    { value: 'mediux', label: 'MediUX, no overlays' },
-    { value: 'overlay_only', label: 'Server poster + overlays' },
-    { value: 'server', label: 'Server poster, no overlays' },
-    { value: 'design', label: 'Simposter design' },
-    { value: 'by_hand', label: 'Sent by hand' },
-    { value: 'following', label: 'Following a MediUX set' },
-    { value: 'manual_plan', label: 'Plan set by hand' },
-  ]
-  if (props.isTv) {
-    base.push(
-      { value: 'cards_mediux', label: 'Title cards from MediUX' },
-      { value: 'cards_simposter', label: 'Title cards made in Simposter' },
-      { value: 'cards_overlays', label: 'Title cards with overlays' },
-      { value: 'cards_none', label: 'No title cards sent' },
-    )
-  }
-  return base
-})
 
 const isMediux = (r: Row) => r.poster.source === 'mediux' || r.poster.source === 'mediux_set'
 
@@ -182,7 +160,7 @@ function sortValue(it: T, k: SortKey): string | number {
 }
 
 const visible = computed(() => {
-  const list = props.items.filter(it => matches(rows.value[it.key], show.value))
+  const list = props.items.filter(it => matches(rows.value[it.key], props.show || ''))
   const k = sortKey.value
   const dir = sortAsc.value ? 1 : -1
   return list.sort((a, b) => {
@@ -237,7 +215,7 @@ watch([itemKeys, () => props.libraryId, () => props.serverId], () => {
   if (timer) clearTimeout(timer)
   timer = setTimeout(load, 150)
 }, { immediate: true })
-watch(show, () => { limit.value = 200 })
+watch(() => props.show, () => { limit.value = 200 })
 onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
 
 defineExpose({ reload: load })
@@ -246,12 +224,6 @@ defineExpose({ reload: load })
 <template>
   <div class="library-list">
     <div class="list-bar">
-      <label class="list-filter">
-        <span>Show</span>
-        <select v-model="show" class="control-select">
-          <option v-for="f in FILTERS" :key="f.value" :value="f.value">{{ f.label }}</option>
-        </select>
-      </label>
       <span class="list-count">{{ visible.length }} of {{ items.length }} titles</span>
       <span v-if="loading" class="list-count">Loading…</span>
       <div class="legend" aria-label="Colour key">
@@ -326,8 +298,6 @@ defineExpose({ reload: load })
 <style scoped>
 .library-list { display: flex; flex-direction: column; gap: 10px; }
 .list-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.list-filter { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); }
-.list-filter span { color: var(--text-secondary); }
 .list-count { font-size: var(--fs-small); color: var(--text-secondary); }
 .list-reload { margin-left: auto; }
 

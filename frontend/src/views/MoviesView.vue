@@ -5,6 +5,7 @@ import MovieGrid from '../components/movies/MovieGrid.vue'
 import LoadingTiles from '../components/common/LoadingTiles.vue'
 import MoreMenu from '../components/common/MoreMenu.vue'
 import LibraryList from '../components/common/LibraryList.vue'
+import { listShowOptions } from '../components/common/libraryListTypes'
 import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useMovies } from '../composables/useMovies'
@@ -366,6 +367,19 @@ const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / pa
 
 // The List view gets every filtered title, with a poster thumbnail only where
 // one is already cached (it fetches none itself, so big libraries stay fast).
+// List view: one Filter menu holds the poster plans (filterMode, as in the
+// grid) and the list's own filters on what Simposter last sent (listShow).
+const LIST_SHOW = listShowOptions(false)
+const listShow = ref('')
+const listFilter = computed({
+  get: () => (listShow.value ? `list:${listShow.value}` : filterMode.value),
+  set: (v: string) => {
+    if (v.startsWith('list:')) { listShow.value = v.slice(5); filterMode.value = '' }
+    else { listShow.value = ''; filterMode.value = v }
+  },
+})
+watch(viewMode, (v) => { if (v === 'grid') listShow.value = '' })
+
 const listItems = computed(() => filtered.value.map((m) => ({ ...m, poster: posterCache.value[m.key] ?? m.poster ?? null })))
 
 const paged = computed(() => {
@@ -649,8 +663,20 @@ onMounted(async () => {
           </select>
         </div>
         <div class="control-group">
-          <label for="mode-select">Mode</label>
-          <select id="mode-select" v-model="filterMode" class="control-select">
+          <label for="mode-select">{{ viewMode === 'list' ? 'Filter' : 'Mode' }}</label>
+          <select v-if="viewMode === 'list'" id="mode-select" v-model="listFilter" class="control-select">
+            <option value="">All titles</option>
+            <optgroup label="Poster plan">
+              <option v-for="opt in MODE_FILTER_OPTIONS.filter(o => o.value)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </optgroup>
+            <optgroup label="Poster on record">
+              <option v-for="opt in LIST_SHOW.filter(o => o.group === 'poster')" :key="opt.value" :value="`list:${opt.value}`">{{ opt.label }}</option>
+            </optgroup>
+            <optgroup v-if="LIST_SHOW.some(o => o.group === 'cards')" label="Title cards">
+              <option v-for="opt in LIST_SHOW.filter(o => o.group === 'cards')" :key="opt.value" :value="`list:${opt.value}`">{{ opt.label }}</option>
+            </optgroup>
+          </select>
+          <select v-else id="mode-select" v-model="filterMode" class="control-select">
             <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
         </div>
@@ -695,7 +721,7 @@ onMounted(async () => {
       <LoadingTiles />
     </div>
     <MovieGrid v-else-if="viewMode === 'grid'" heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
-    <LibraryList v-else ref="libraryList" :items="listItems" :isTv="false" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
+    <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="false" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
     <TitleWindow v-if="windowMovie" :movie="windowMovie" @close="windowMovie = null" @changed="onWindowChanged" />
     <div v-if="viewMode === 'grid'" class="toolbar pagination">
       <div class="pager">
