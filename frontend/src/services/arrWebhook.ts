@@ -69,9 +69,15 @@ export async function removeArrWebhooks(instanceId: string, hooks: { id: number;
 
 type ArrLike = { id: string; type: string; name?: string; url?: string; enabled?: boolean }
 
-/** host:port of a Radarr/Sonarr address, so two of them can be told apart (v1.9.145). */
+/** host:port of a Radarr/Sonarr address, so two of them can be told apart
+ *  (v1.9.145), with its path when it has one (behind a reverse proxy, v1.9.146). */
 export function arrHost(url?: string): string {
-  try { return url ? new URL(url).host : '' } catch { return url || '' }
+  try {
+    if (!url) return ''
+    const u = new URL(url)
+    const path = u.pathname.replace(/\/+$/, '')
+    return u.host + path
+  } catch { return url || '' }
 }
 
 /** "Radarr 4K (192.168.1.10:7878)": its name and address, as shown in lists (v1.9.145). */

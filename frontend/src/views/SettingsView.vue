@@ -5,6 +5,9 @@ import { useMovies } from '../composables/useMovies'
 import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
 import { reevaluatePosterModes, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
+import { libraryArrId } from '@/services/arrWebhook'
+import { syncLibraryWebhooks } from '@/services/arrSync'
+import { useNotification } from '@/composables/useNotification'
 import { useScanStore } from '@/stores/scan'
 import { useServerless } from '@/composables/useServerless'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -43,6 +46,7 @@ interface Movie {
   year?: number
 }
 
+const notify = useNotification()
 const settings = useSettingsStore()
 const { serverless } = useServerless()
 const saved = ref('')
@@ -876,7 +880,30 @@ const saveSettings = async () => {
     .filter(g => rulesOf(g) !== rulesOf(savedGroupById.get(String(g.id))))
     .map(g => String(g.id))
 
+  // Each library's one Radarr/Sonarr before this save (v1.9.146): when it
+  // changes, its webhook moves with it after the save.
+  const arrBefore = (() => {
+    let inst: any[] = []
+    try { inst = JSON.parse(initialSettingsSnapshot.value).arrInstances || [] } catch { /* none */ }
+    return new Map<string, string>((initialLibraryGroups.value || []).map((g: any) => [String(g.id), libraryArrId(g, inst)]))
+  })()
+
   await settings.save({ allowEmptyMediaServers: pendingServerCachePurge.value.size > 0 })
+  if (!settings.error.value) {
+    const moved = new Set<string>()
+    for (const g of settings.libraryGroups.value) {
+      if (g.members.length && libraryArrId(g, settings.arrInstances.value) !== (arrBefore.get(String(g.id)) || '')) {
+        moved.add(g.mediaType === 'tv' ? 'sonarr' : 'radarr')
+      }
+    }
+    // Only where Simposter webhooks are already in use; in the background.
+    if (moved.size) {
+      void syncLibraryWebhooks(settings.arrInstances.value, { types: [...moved], onlyWhereInUse: true }).then(r => {
+        for (const e of r.errors) notify.error(e, 12000)
+        if (r.added) notify.success(`Moved the library webhooks in Radarr/Sonarr (${r.added} added)`)
+      })
+    }
+  }
   // The save drops a masked Plex token whose address changed; the field follows.
   if (!settings.error.value && localPlexToken.value !== settings.plex.value.token) {
     localPlexToken.value = settings.plex.value.token

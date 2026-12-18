@@ -9,7 +9,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
-import { arrHost, checkArrWebhook, wrongAppWebhookText } from '@/services/arrWebhook'
+import { arrHost, checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
 
 type ArrType = 'radarr' | 'sonarr'
 type Result = { ok: boolean; message: string }
@@ -25,6 +25,9 @@ const label = (t: ArrType) => (t === 'radarr' ? 'Radarr' : 'Sonarr')
 const forType = (t: ArrType) => settings.arrInstances.value.filter(i => i.type === t)
 
 const simposterUrl = ref(window.location.origin)
+// Edited by the person: then every webhook uses it. Until then it shows the
+// address the existing webhooks use, which they keep (v1.9.146).
+const urlEdited = ref(false)
 // Add a webhook for each library after the next step (on by default).
 const addHooks = ref(true)
 const drafts = reactive<Record<ArrType, { name: string; url: string; apiKey: string; open: boolean; testing: boolean; result: Result | null }>>({
@@ -42,8 +45,17 @@ const dropOlder = reactive<Record<string, boolean>>({})
 const checkHook = async (inst: ArrInstance) => {
   const r = await checkArrWebhook(inst.id)
   if (r?.status === 'wrong_app') problems[inst.id] = wrongAppWebhookText(r, label(inst.type as ArrType))
+  // "On Import" switched off in Radarr/Sonarr: its webhooks never fire.
+  else if (r && r.status !== 'error' && r.name && !r.on_import) problems[inst.id] = existingWebhookText(r, label(inst.type as ArrType))
   else delete problems[inst.id]
   older[inst.id] = r?.older || []
+  if (!urlEdited.value) {
+    try {
+      const d = await (await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhooks`)).json()
+      const addr = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address
+      if (addr && !urlEdited.value) simposterUrl.value = addr
+    } catch { /* keep the browser's address */ }
+  }
 }
 onMounted(() => { for (const i of settings.arrInstances.value) void checkHook(i) })
 // Set when an instance is added here.
@@ -112,7 +124,8 @@ defineExpose({
   hooked: () => ({
     types: addHooks.value ? TYPES.filter(t => forType(t).some(i => i.enabled !== false)) : [],
     url: simposterUrl.value.trim(),
-    removeOlder: Object.fromEntries(Object.entries(older).filter(([id, l]) => dropOlder[id] && l.length)),
+    urlEdited: urlEdited.value,
+    removeOlder: addHooks.value ? Object.fromEntries(Object.entries(older).filter(([id, l]) => dropOlder[id] && l.length)) : {},
   }),
 })
 </script>
@@ -140,7 +153,7 @@ defineExpose({
             <input type="checkbox" :checked="!!inst.tagTitles" @change="setTagTitles(inst, ($event.target as HTMLInputElement).checked)" />
             Tag the titles Simposter manages
           </label>
-          <label v-if="older[inst.id]?.length && inst.enabled !== false" class="arr-opt" :title="older[inst.id]!.map(h => h.name).join(', ')">
+          <label v-if="addHooks && older[inst.id]?.length && inst.enabled !== false" class="arr-opt" :title="older[inst.id]!.map(h => h.name).join(', ')">
             <input v-model="dropOlder[inst.id]" type="checkbox" />
             Remove its {{ older[inst.id]!.length === 1 ? 'older Simposter webhook' : `${older[inst.id]!.length} older Simposter webhooks` }} once the new ones are in
           </label>
@@ -168,7 +181,7 @@ defineExpose({
       </label>
       <template v-if="addHooks">
         <label class="ob-label">Simposter address, as Radarr and Sonarr see it</label>
-        <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" />
+        <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" @input="urlEdited = true" />
         <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. On the next step you pick which one each library uses.</p>
       </template>
     </div>

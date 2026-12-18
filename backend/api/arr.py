@@ -305,6 +305,12 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
         raise HTTPException(status_code=404, detail="Unknown library (save Settings first)")
     if group.get("mediaType") != want:
         raise HTTPException(status_code=400, detail=f"{instance.get('type', '').capitalize()} sends {'movies' if want == 'movie' else 'shows'}; pick a {'movie' if want == 'movie' else 'TV'} library")
+    # One Radarr/Sonarr per library (v1.9.146): only the one it uses.
+    insts = [i for i in ui.get("arrInstances") or [] if isinstance(i, dict)]
+    uses = arr_client.library_arr_id(group, insts)
+    if uses and uses != str(instance.get("id")):
+        other = next((i for i in insts if str(i.get("id")) == uses), {})
+        raise HTTPException(status_code=400, detail=f"{group.get('name') or 'This library'} uses {other.get('name') or other.get('type') or 'another one'}: each library has one {'Radarr' if want == 'movie' else 'Sonarr'}, picked in Settings -> Libraries")
     url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id,
                                        secret, group_id=str(req.group_id))
     return arr_client.add_library_webhook(instance, url, _hook_name(group), str(req.group_id))

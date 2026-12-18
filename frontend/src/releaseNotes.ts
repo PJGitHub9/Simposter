@@ -10,6 +10,23 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.146',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "The wizard checks older webhooks again before removing them, so a library you moved never ends up without one",
+          'Unticking "Add a webhook for each library" now adds none',
+          'The wizard shows the address your webhooks already use, and uses yours if you change it',
+          'The "On Import is off" warning is back in the wizard',
+          "Changing a library's Radarr/Sonarr in Settings moves its webhook when you save",
+          "A library's webhook can only go in the Radarr/Sonarr it uses; addresses show their path too",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.145',
     date: '2026-12-18',
     sections: [

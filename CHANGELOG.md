@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.146 (2026-12-18)
+
+### Fixed
+- **Wizard older webhooks:** older ones ticked for removal are checked again after the new ones go in, so a webhook that became a library's own (after you moved that library) is kept and no library is left without one.
+- **"Add a webhook for each library" off now adds nothing**, also when Radarr/Sonarr already has Simposter webhooks.
+- **Simposter address:** the wizard shows the address your existing webhooks use; if you change it, every new webhook uses yours.
+- **"On Import" warning** is back on the wizard's Radarr/Sonarr cards.
+- **Settings moves a library's webhook:** changing a library's Radarr/Sonarr (or adding a library) and saving adds its webhook to the new one and removes it from the old one, where Simposter webhooks are in use.
+- **One per library, also in the API:** a library's webhook can only be added to the Radarr/Sonarr it uses.
+- **Addresses** show their path too, so two behind one reverse proxy can be told apart.
+
 ## v1.9.145 (2026-12-18)
 
 ### Changed

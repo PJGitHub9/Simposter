@@ -305,6 +305,9 @@ def test_one_arr_per_library():
     assert c.post("/api/ui-settings", json=ui).status_code == 200
     saved = {g["id"]: g.get("arrInstanceId") for g in db.get_ui_settings()["libraryGroups"]}
     assert saved == {"gA": "r1", "gB": "r2", "gC": "r1", "gT": None}, saved
+    # v1.9.146: a library's webhook can only go in the one it uses.
+    r = c.post("/api/arr/r3/webhooks", json={"simposter_url": "http://simposter:8003", "group_id": "gB"})
+    assert r.status_code == 400 and "uses Radarr 4K" in r.json()["detail"], r.text
 
 
 if __name__ == "__main__":

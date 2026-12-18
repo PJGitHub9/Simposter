@@ -198,7 +198,7 @@
               <select :value="arrLinkedId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
                 <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ arrDisplayName(inst) }}</option>
               </select>
-              <span class="help-text">Each library uses one {{ arrLabel }}. It sends this library's webhook, and rules can use its tags. Simposter only reads tags.</span>
+              <span class="help-text">Each library uses one {{ arrLabel }}. It sends this library's webhook (changing it moves the webhook when you save), and rules can use its tags. Simposter only reads tags.</span>
             </label>
           </div>
           <PosterModeRules
