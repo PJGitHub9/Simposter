@@ -365,6 +365,8 @@ export type UISettings = {
 const onboardingCompleted = ref(false)
 // v1.9.99: the v2 walkthrough for upgraded installs was finished or skipped.
 const v2TourCompleted = ref(false)
+// v1.9.139: newest version whose What's new was seen (server-side; set with markVersionSeen).
+const lastSeenVersion = ref<string | null>(null)
 const theme = ref<Theme>('neon')
 const uiAnimations = ref(false)
 const posterDensity = ref(20)
@@ -554,6 +556,7 @@ async function doLoadSettings() {
     loaded.value = true
     onboardingCompleted.value = data.onboarding_completed ?? false
     v2TourCompleted.value = data.v2_tour_completed ?? false
+    lastSeenVersion.value = (data as any).last_seen_version || null
     saveLocation.value = data.saveLocation ?? "/output"
     // New separate save locations with backwards compatibility
     movieSaveLocation.value = data.movieSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title} ({year}).jpg"
@@ -798,6 +801,7 @@ export function useSettingsStore() {
     notifications,
     onboardingCompleted,
     v2TourCompleted,
+    lastSeenVersion,
     loading,
     error,
     loaded,

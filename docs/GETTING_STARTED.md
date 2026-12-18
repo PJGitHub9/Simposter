@@ -140,7 +140,7 @@ The first time you open Simposter, a setup wizard walks you through everything. 
 - a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); a **TVDB key** if you have TV libraries, and optionally a **Fanart.tv key**
 - optionally, your Radarr/Sonarr address and API key
 
-Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page closes it without changing anything.
+Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter presets and closes it without changing anything else.
 
 ### 1. Welcome and servers
 
@@ -154,7 +154,7 @@ Or pick **No media server — use Simposter as a poster provider**. The wizard t
 
 <img src="images/wizard-connect.png" alt="Connect your servers" width="420">
 
-Enter each server's URL and its token or API key, then **Test connection**. Use the address Simposter can reach (in Docker, often the server's LAN IP, not `localhost`). At least one server has to connect.
+Enter each server's URL and its token or API key, then **Test connection**. For Silo, tick **Send thumb art as the backdrop** if you want thumb art shown there (Silo shows the backdrop where Jellyfin and Emby show thumb art). Use the address Simposter can reach (in Docker, often the server's LAN IP, not `localhost`). At least one server has to connect.
 
 ### 3. Libraries
 
@@ -172,13 +172,13 @@ Libraries with the same name on different servers are put in one **library group
 
 <img src="images/wizard-api-keys.png" alt="API keys" width="420">
 
-**TMDb** is required. **TVDB** is required if you picked a TV library. **Fanart.tv** is optional but is the only source of collection logos ([why](COLLECTIONS_AND_POSTERS.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets.
+**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](COLLECTIONS_AND_POSTERS.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets.
 
 ### 6. Your poster look
 
 <img src="images/wizard-look.png" alt="Your poster look" width="420">
 
-Pick the **default preset** new posters use (each is shown on a sample poster), and tick any **starter overlays** you want on them (resolution/audio badges, audience rating...). You can change both later.
+Pick the **default preset** new posters use (each is shown on a sample poster), and tick any **starter overlays** you want on them (resolution/audio badges, audience rating...). Under **Also for new titles** you can also tick **Title cards** for new episodes (TV), **Thumb art** (Jellyfin/Emby) and **Backdrops**; all are off unless you tick them. You can change all of these later.
 
 ### 7. Radarr & Sonarr (optional)
 
@@ -190,7 +190,7 @@ Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its web
 
 <img src="images/wizard-group-rules.png" alt="Group settings" width="420">
 
-For each library group, set its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, posters only. Then, optionally, pick its Radarr or Sonarr and add **poster plan rules**: titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server poster + overlays** (keep another app's poster, add your overlays) or **Keep server poster**. Skip this if no other app manages your posters; the rules are explained in [Poster plans](USER_GUIDE.md#poster-plans). See [Posters from another app](OVERLAYS.md#posters-from-another-app).
+Each library group is one line that sums up its plan. **Walk me through it** opens a short guide for that library, and **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, plus whatever you ticked under Also for new titles. If any group uses MediUX, a **MediUX creators** box lets you rank up to 5 creators; with none ranked, each title gets its most popular MediUX set. Then, optionally, pick its Radarr or Sonarr and add **poster plan rules**: titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server poster + overlays** (keep another app's poster, add your overlays) or **Keep server poster**. Skip this if no other app manages your posters; the rules are explained in [Poster plans](USER_GUIDE.md#poster-plans). See [Posters from another app](OVERLAYS.md#posters-from-another-app).
 
 ### 9. Extras (optional)
 
@@ -220,11 +220,11 @@ Optionally turn on notifications to be told when posters are made. The wizard us
 
 ### 13. Your existing titles
 
-Shown when you picked a default preset and have library groups. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished.
+Shown when you picked a default preset and have library groups. Each group uses its own preset from the group settings step. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished.
 
 ### 14. Finish
 
-The last page shows what was set up and starts a scan of your libraries in the background.
+The last page shows what was set up, lists what else Simposter 2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and starts a scan of your libraries in the background.
 
 <img src="images/wizard-finish.png" alt="Finished" width="420">
 

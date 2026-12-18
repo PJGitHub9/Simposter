@@ -417,4 +417,17 @@ export const majorReleases: MajorRelease[] = [
       },
     ],
   },
+  {
+    version: 'v1.9.0',
+    title: 'Simposter 2',
+    intro: "Simposter 2 brings a lot at once, so here's the short version instead of a long list. Your settings, libraries and posters carried over. The full changelog is one click away below.",
+    highlights: [
+      { icon: '🗂️', title: 'An artwork plan per library', description: 'Settings → Libraries: where each piece comes from (poster, season poster, backdrop, thumb art, title cards) and what is sent on its own, with a Walk me through it guide.' },
+      { icon: '⭐', title: 'MediUX (auto pick) and sets', description: 'Posters, backdrops and title cards from your favourite MediUX creators, followed and upgraded when a better one appears. Batch Edit → Import from MediUX brings in whole sets.' },
+      { icon: '🎞️', title: 'Title cards', description: 'Episode title cards from MediUX or your own title card presets, with overlays, for Plex, Jellyfin, Emby and Silo. Batch Edit has a Title cards tab.' },
+      { icon: '🖼️', title: 'Thumb art', description: 'A 16:9 thumb art designer with overlays, for Jellyfin and Emby (and Silo as its backdrop).' },
+      { icon: '🔔', title: 'One webhook per Radarr and Sonarr', description: "Each title is drawn with its library's design preset, or a rule's preset for a Plex label or Radarr/Sonarr tag." },
+      { icon: '🕒', title: 'Schedules', description: 'With a Timezone set in Settings → General, scheduled jobs run on it, and a cron weekday of 0 means Sunday.' },
+    ],
+  },
 ]

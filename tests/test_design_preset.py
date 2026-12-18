@@ -1,6 +1,7 @@
 """v1.9.89: one webhook per Radarr/Sonarr. A title is drawn with a matching
-"Simposter design" rule's preset, else its library's design preset (set even
-with auto-generate off), else the preset in the webhook URL."""
+"Simposter design" rule's preset, else (v1.9.139) the preset in the webhook
+URL when it still exists, else its library's design preset (set even with
+auto-generate off)."""
 import _harness
 from _harness import db
 from fastapi.testclient import TestClient
@@ -20,10 +21,15 @@ def setup(lib_preset="libp", rules=None, enabled=False):
     design_preset._exists = lambda t, p: p in ("libp", "rulep", "urlp")
 
 
-def test_library_preset_beats_url_even_with_auto_generate_off():
+def test_url_preset_beats_library_and_library_works_with_auto_generate_off():
     setup()
     assert design_preset.library_preset("jellyfin-1", "L1", "movie") == {"template_id": "uniformlogo", "preset_id": "libp"}
-    assert design_preset.resolve("jellyfin-1", "9", "L1", False, "uniformlogo", "urlp") == ("uniformlogo", "libp")
+    # v1.9.139: an old one-preset webhook keeps its preset.
+    assert design_preset.resolve("jellyfin-1", "9", "L1", False, "uniformlogo", "urlp") == ("uniformlogo", "urlp")
+    # The all-libraries webhook (no preset in the URL) uses the library's.
+    assert design_preset.resolve("jellyfin-1", "9", "L1", False, "", "") == ("uniformlogo", "libp")
+    # A URL preset that was deleted: the library's.
+    assert design_preset.resolve("jellyfin-1", "9", "L1", False, "uniformlogo", "gonep") == ("uniformlogo", "libp")
     # MediUX fallbacks still need "make posters for new titles" on (unchanged).
     assert overlay_only._group_auto_generate("jellyfin-1", "L1", "movie") is None
     setup(enabled=True)
@@ -107,6 +113,6 @@ def test_preset_free_routes():
 
 
 if __name__ == "__main__":
-    _harness.run([test_library_preset_beats_url_even_with_auto_generate_off, test_url_preset_when_library_has_none,
+    _harness.run([test_url_preset_beats_library_and_library_works_with_auto_generate_off, test_url_preset_when_library_has_none,
                   test_rule_preset_wins, test_full_rule_loses_to_other_rules_and_isnt_a_default,
                   test_hook_recognition_and_url, test_one_webhook_per_instance, test_preset_free_routes])

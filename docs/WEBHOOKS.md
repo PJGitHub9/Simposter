@@ -65,7 +65,7 @@ Without a group, a webhook searches all your libraries: Plex's when Plex is conf
 ```
 http://your-server:8003/api/webhook/radarr/{template_id}/{preset_id}
 ```
-Template and preset are part of the URL path, not query params — e.g. `.../api/webhook/radarr/uniformlogo/default`. Both are optional: without them (`.../api/webhook/radarr`) each title uses its library's design preset. With them, the library's design preset (or a rule's) still wins; the URL's preset is only used for a library that has none.
+Template and preset are part of the URL path, not query params — e.g. `.../api/webhook/radarr/uniformlogo/default`. Both are optional: without them (`.../api/webhook/radarr`) each title uses its library's design preset. With them, the URL's preset is used instead of the library's (a matching rule's preset still wins), so an older one-preset webhook keeps its look. If that preset was deleted, the library's is used.
 
 **Radarr setup:** Settings → Connect → add a Webhook connection.
 - **Trigger on:** On Import, On Upgrade

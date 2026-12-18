@@ -27,9 +27,9 @@ const SERVERLESS_FEATURES = [
   },
   {
     icon: '📐',
-    name: 'Overlay Manager',
+    name: 'Overlays',
     desc: 'Add badges and overlays on top of posters, like ratings, studios and streaming services.',
-    nav: 'Overlay Manager',
+    nav: 'Overlays',
   },
   {
     icon: '💾',
@@ -40,7 +40,7 @@ const SERVERLESS_FEATURES = [
   {
     icon: '🖥️',
     name: 'Add a media server later',
-    desc: 'Connect Plex, Jellyfin or Emby any time to unlock libraries, Batch Edit and sending posters to your server.',
+    desc: 'Connect Plex, Jellyfin, Emby or Silo any time to unlock libraries, Batch Edit and sending posters to your server.',
     nav: 'Settings → Media Servers',
   },
 ] as const
@@ -55,7 +55,7 @@ const SERVER_FEATURES = [
   {
     icon: '✏️',
     name: 'Batch Edit',
-    desc: 'Generate posters for your entire library at once using a single preset. Great for a fresh start.',
+    desc: 'Make posters or title cards for a whole library at once, or import whole sets from MediUX creators.',
     nav: 'Batch Edit',
   },
   {
@@ -66,9 +66,9 @@ const SERVER_FEATURES = [
   },
   {
     icon: '📐',
-    name: 'Overlay Manager',
+    name: 'Overlays',
     desc: 'Add metadata badges on top of posters: resolution, codec, audio format, edition, and more.',
-    nav: 'Overlay Manager',
+    nav: 'Overlays',
   },
   {
     icon: '🗂️',
@@ -80,7 +80,7 @@ const SERVER_FEATURES = [
     icon: '💾',
     name: 'Backup & Restore',
     desc: 'Export your presets and settings to a JSON file so you can restore or share them easily.',
-    nav: 'Settings → Backup',
+    nav: 'Settings → Advanced',
   },
 ] as const
 

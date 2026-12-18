@@ -1244,8 +1244,10 @@ def radarr_webhook(
                 "message": "Test mode - no poster generated"
             }
 
-        # Cooldown check - prevent duplicate poster generation
-        cooldown_key = f"radarr:{tmdb_id}:{template_id}:{preset_id}"
+        # Cooldown check - prevent duplicate poster generation. v1.9.139: keyed
+        # on the movie alone, so two Simposter webhooks in one Radarr (an old
+        # one-preset one and the all-libraries one) never draw it twice.
+        cooldown_key = f"radarr:{tmdb_id}"
         if _check_webhook_cooldown(cooldown_key):
             return {
                 "status": "skipped",
@@ -1510,7 +1512,8 @@ def sonarr_webhook(
         # Cooldown check - prevent duplicate poster generation when multiple
         # episodes for the same season arrive in quick succession
         seasons_key = ",".join(str(s) for s in sorted(affected_seasons)) if affected_seasons else "all"
-        cooldown_key = f"sonarr:{tvdb_id}:{template_id}:{preset_id}:{seasons_key}"
+        # v1.9.139: not keyed on the preset (two webhooks in one Sonarr).
+        cooldown_key = f"sonarr:{tvdb_id}:{seasons_key}"
 
         if _check_webhook_cooldown(cooldown_key):
             return {

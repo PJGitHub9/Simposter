@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Setup wizard step: connect Radarr/Sonarr and create Simposter's webhook in
 // them. A connection is saved as soon as it tests fine (like Settings →
-// Media Servers), so the webhook button can use the stored key. Linking to
-// library groups happens at Finish (the groups don't exist yet here).
+// Media Servers), so the webhook button can use the stored key. Each library
+// is linked to its Radarr/Sonarr on the Group settings step (GroupRulesStep).
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'

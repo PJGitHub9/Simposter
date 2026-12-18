@@ -75,11 +75,41 @@ def _template_of(preset_id: str) -> Optional[str]:
     return None
 
 
+def _group_design(group: dict, fallback: Optional[str]) -> Dict[str, Any]:
+    """v1.9.139: the group's own poster plan decides the first run. A library
+    on Simposter design uses its own preset (the wizard's Look preset only when
+    it has none); a library that keeps the server's posters or uses MediUX gets
+    nothing made now."""
+    from . import art_plan
+    try:
+        po = art_plan.normalize(art_plan.from_legacy(group, db.get_ui_settings() or {}))["poster"]
+    except Exception:
+        po = {"source": "design"}
+    source = po.get("source") or "design"
+    preset = None
+    modes = ["new_only"]
+    if source == "design":
+        pid = po.get("presetId")
+        if pid and _template_of(pid):
+            preset = pid
+        elif fallback and _template_of(fallback):
+            preset = fallback
+        if preset:
+            modes = ["new_only", "full", "overlay_only"]
+    elif source == "server" and po.get("overlays") and po.get("overlayPresetId") and _template_of(po["overlayPresetId"]):
+        # Keep the server's posters, with overlays: the first run can draw them now.
+        preset = po["overlayPresetId"]
+        modes = ["new_only", "overlay_only"]
+    return {"source": source, "preset_id": preset, "modes": modes}
+
+
 def plan(group_id: str, preset_id: Optional[str] = None) -> Dict[str, Any]:
     """What a first run of this group would touch."""
     group = _find_group(group_id)
     if not group:
         return {"found": False}
+    design = _group_design(group, preset_id)
+    preset_id = design["preset_id"]
     from .media_server import get_server_label
     items = _titles(group)
     servers = []
@@ -96,7 +126,16 @@ def plan(group_id: str, preset_id: Optional[str] = None) -> Dict[str, Any]:
         "titles": len(items),
         "servers": servers,
         "preset_overlays": _preset_overlay_count(template_id, preset_id) if template_id else 0,
+        "poster_source": design["source"],
+        "modes": design["modes"],
+        "preset_id": preset_id,
+        "preset_name": _preset_name(template_id, preset_id) if template_id else "",
     }
+
+
+def _preset_name(template_id: str, preset_id: str) -> str:
+    p = db.get_preset(template_id, preset_id) if template_id and preset_id else None
+    return (p or {}).get("name") or preset_id or ""
 
 
 def _wait_idle(what: str) -> bool:
@@ -205,8 +244,15 @@ def start(choices: List[dict]) -> bool:
     """Run the chosen groups in the background. False if a run is going."""
     clean = []
     for c in choices:
-        if c.get("mode") in MODES and c.get("mode") != "new_only" and c.get("group_id") and c.get("preset_id"):
-            clean.append({"group_id": c["group_id"], "mode": c["mode"], "preset_id": c["preset_id"]})
+        if c.get("mode") not in MODES or c.get("mode") == "new_only" or not c.get("group_id"):
+            continue
+        group = _find_group(c["group_id"])
+        if not group:
+            continue
+        design = _group_design(group, c.get("preset_id"))
+        preset = design["preset_id"]
+        if preset and c["mode"] in design["modes"]:
+            clean.append({"group_id": c["group_id"], "mode": c["mode"], "preset_id": preset})
     if not clean:
         return False
     with _lock:

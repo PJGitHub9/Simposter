@@ -626,6 +626,9 @@ class UISettings(BaseModel):
     # v1.9.99: the "What's new in v2" walkthrough was finished or skipped.
     # Installs set up with the v2 wizard set it when the wizard ends.
     v2_tour_completed: bool = False
+    # v1.9.139: the newest version whose What's new was seen, kept on the
+    # server so every browser agrees (set by POST /api/ui-settings/last-seen-version).
+    last_seen_version: Optional[str] = None
     mediaServers: List[MediaServerEntry] = Field(default_factory=list)
     libraryGroups: List[LibraryGroup] = Field(default_factory=list)
     arrInstances: List[ArrInstance] = Field(default_factory=list)

@@ -10,6 +10,40 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.139',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "The setup wizard's look step can turn on title cards for new episodes, thumb art and backdrops.",
+          'The wizard can rank MediUX creators when a library uses MediUX, and has a Silo switch to send thumb art as the backdrop.',
+          'After adding one webhook for every library, Radarr/Sonarr setup offers to remove your older webhooks.',
+          "What's new remembers the last version you saw on the server, so it doesn't show again in another browser.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          "The wizard's group settings show one line per library, with Walk me through it and Edit.",
+          'TVDB is optional in the wizard. Skip setup still imports the starter presets.',
+          'MediUX (auto pick) with no creators ranked takes the most popular set.',
+          "A preset named in a webhook address now wins over the library's preset.",
+          'The v2 tour names the two scheduling changes and only ticks starter presets for Simposter-design libraries.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Re-running the wizard no longer overwrites starter presets you changed.',
+          'The poster setup guide no longer pops up right after the wizard.',
+          'Upgrading from v1 no longer changes where TV posters are saved.',
+          'Radarr and Sonarr webhooks for the same id no longer share a cooldown.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.138',
     date: '2026-12-18',
     sections: [

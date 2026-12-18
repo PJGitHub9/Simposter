@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.9.139 (2026-12-18)
+
+`pr-116-test` branch. Setup wizard and v2 tour fixes from the new-user and dev-to-v2 walkthroughs.
+
+### Added
+- **More choices on the wizard's look step:** "Also for new titles" ticks for title cards on new episodes (TV), thumb art (Jellyfin/Emby) and backdrops, all off unless ticked. They carry into each library's plan.
+- **MediUX creators in the wizard:** when a library uses MediUX, the group settings step can rank up to 5 creators.
+- **Silo switch on the Connect step:** "Send thumb art as the backdrop".
+- **"Also in Simposter v2" on the wizard's last page:** title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries.
+- **Older webhooks:** after adding one webhook for every library, Radarr/Sonarr setup lists the older per-library or per-preset webhooks and offers to remove them.
+- **Simposter 2 in What's new**, and the last version you saw is kept on the server, so What's new doesn't show again on another browser.
+
+### Changed
+- **Group settings step:** one line per library with "Walk me through it" and Edit. The guide now opens on top of the wizard.
+- **TVDB is optional** in the wizard; TMDb covers shows without it.
+- **First run on existing titles** uses each library's own preset, not only the default.
+- **MediUX (auto pick) with no creators ranked** takes each title's most popular MediUX set instead of nothing.
+- **Webhook preset:** a preset named in the webhook address now wins over the library's preset (a label or tag rule's preset still wins over both). If that preset was deleted, the library's is used.
+- **v2 tour:** says plainly that it only changes what you change, and names the two scheduling changes (Timezone setting, cron weekday 0 = Sunday). Only Simposter-design libraries get starter presets ticked. Libraries use the same one-line view as the wizard.
+- **Skip setup** still imports the starter presets.
+- Quick start guide wording: Overlays page name, Backup under Settings → Advanced, Silo listed with the other servers, Batch Edit mentions title cards and MediUX.
+
+### Fixed
+- Re-running the wizard no longer overwrites starter presets you changed.
+- The poster setup guide no longer pops up right after the wizard.
+- The Plex label field for Overlay Refresh only shows when Plex is connected.
+- Upgrading from v1 with the old default save path no longer changes where TV posters are saved.
+- Radarr and Sonarr webhooks for the same id no longer share a cooldown.
+
 ## v1.9.138 (2026-12-18)
 
 `pr-116-test` branch. Import from MediUX: a shorter summary, movie wording, and thumb art in Fill with.

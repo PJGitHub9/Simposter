@@ -77,7 +77,7 @@ const visibleSteps = computed<Step[]>(() =>
     : STEPS.filter(s => s !== 'posterapi'
       && (s !== 'groups' || groupDraft.value.length > 0)
       && (s !== 'grouprules' || showGroupRules.value)
-      && (s !== 'firstrun' || (!!defaultPresetId.value && settings.libraryGroups.value.some(g => g.members.length > 0)))))
+      && (s !== 'firstrun' || settings.libraryGroups.value.some(g => g.members.length > 0))))
 const stepIndex = computed(() => visibleSteps.value.indexOf(step.value))
 
 // ── Plex step ──────────────────────────────────────────────────────────────
@@ -145,6 +145,8 @@ const testingSilo = ref(false)
 const siloError = ref('')
 const siloOk = ref(false)
 const addedSiloServer = ref<MediaServerEntry | null>(null)
+// v1.9.139: Silo shows the backdrop where others show thumb art; send thumb art there.
+const siloThumbAsBackdrop = ref(false)
 
 // On a re-run: the saved Jellyfin/Emby server. Its key comes back masked; a
 // test sends the server's id so Simposter uses the saved key, which only
@@ -276,8 +278,8 @@ const tvdbApiKey = ref('')
 const fanartApiKey = ref('')
 
 const tmdbMissing = computed(() => step.value === 'apikeys' && !tmdbApiKey.value.trim())
-const tvdbMissing = computed(() => step.value === 'apikeys' && hasTvLibs.value && !tvdbApiKey.value.trim())
-const canAdvanceApiKeys = computed(() => !!tmdbApiKey.value.trim() && (!hasTvLibs.value || !!tvdbApiKey.value.trim()))
+// v1.9.139: the TVDb key is optional (TMDb covers shows without it).
+const canAdvanceApiKeys = computed(() => !!tmdbApiKey.value.trim())
 
 type KeyStatus = 'idle' | 'testing' | 'ok' | 'error'
 const tmdbStatus = ref<KeyStatus>('idle')
@@ -422,6 +424,8 @@ const lookRef = ref<InstanceType<typeof LookStep> | null>(null)
 const defaultPresetId = ref('')
 const initialDefaultPresetId = ref('')
 const lookOverlayIds = ref<string[]>([])
+// v1.9.139: Look step ticks for new titles (all off to start).
+const lookExtras = ref({ titlecards: false, thumb: false, backdrop: false })
 const installedOverlayConfigIds = ref<string[]>([])
 const lookWarned = ref(false)
 const lookInstallFailed = ref(false)
@@ -706,7 +710,8 @@ const importDefaultPreset = async () => {
     const res = await fetch(`${apiBase}/api/presets/default-template?refresh=true`)
     if (!res.ok) throw new Error('Failed to fetch default preset')
     const data = await res.json()
-    const importRes = await fetch(`${apiBase}/api/presets/import`, {
+    // keep_existing (v1.9.139): a re-run doesn't reset starter presets you edited.
+    const importRes = await fetch(`${apiBase}/api/presets/import?keep_existing=1`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -940,7 +945,7 @@ const goNextInner = async () => {
     const toAdd = [
       jellyfinOk.value ? addedJellyfinServer.value : null,
       embyOk.value ? addedEmbyServer.value : null,
-      siloOk.value ? addedSiloServer.value : null,
+      siloOk.value && addedSiloServer.value ? { ...addedSiloServer.value, thumbArtAsBackdrop: siloThumbAsBackdrop.value } : null,
     ].filter((s): s is MediaServerEntry => !!s)
     if (toAdd.length) {
       const addIds = new Set(toAdd.map(s => s.id))
@@ -989,7 +994,9 @@ const goNextInner = async () => {
         : [],
     }
     await settings.save()
-    importDefaultPreset()  // fire-and-forget; finish step shows progress passively
+    // v1.9.139: only if the API keys step's import failed. A second import
+    // overwrote the starter preset, wiping the overlays added on Performance.
+    if (!presetImported.value) void importDefaultPreset()
   }
   let nextIdx = STEPS.indexOf(step.value) + 1
   while (nextIdx < STEPS.length && !visibleSteps.value.includes(STEPS[nextIdx]!)) nextIdx++
@@ -1043,8 +1050,9 @@ const startFirstRun = async () => {
   const preset = defaultPresetId.value
   const choices = Object.entries(firstRunChoices.value)
     .filter(([id, mode]) => mode !== 'new_only' && settings.libraryGroups.value.some(g => g.id === id))
-    .map(([group_id, mode]) => ({ group_id, mode, preset_id: preset }))
-  if (!preset || !choices.length) return
+    .map(([group_id, mode]) => ({ group_id, mode, preset_id: preset || null }))
+  // v1.9.139: each library's own preset is used; the Look preset only fills in.
+  if (!choices.length) return
   try {
     await fetch(`${getApiBase()}/api/first-run/start`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices }),
@@ -1094,6 +1102,8 @@ const goToBatchEdit = async () => {
 }
 
 const skip = async () => {
+  // v1.9.139: Skip setup still gets the starter presets (kept if you edited them).
+  if (!presetImported.value && !importingPreset.value) await importDefaultPreset()
   await markOnboardingDone(false)
   await settings.load()
   emit('done')
@@ -1165,6 +1175,7 @@ onMounted(() => {
     savedSilo.value = { id: existingSilo.id, url: existingSilo.url }
     if (existingSilo.apiKey) siloApiKey.value = existingSilo.apiKey  // masked
     if (existingSilo.pin) siloPin.value = existingSilo.pin  // masked
+    siloThumbAsBackdrop.value = !!existingSilo.thumbArtAsBackdrop
   }
 })
 </script>
@@ -1312,6 +1323,13 @@ onMounted(() => {
             <input v-model="siloPin" class="ob-input" type="password" autocomplete="off" placeholder="Only if Silo's main profile has a PIN" @keyup.enter="testSilo" @input="siloOk = false" />
             <div v-if="siloError" class="ob-error">{{ siloError }}</div>
             <div v-if="siloOk" class="ob-success">Connected!</div>
+            <label class="ob-lib-row" :class="{ selected: siloThumbAsBackdrop }" style="margin-top: 8px;" @click.prevent="siloThumbAsBackdrop = !siloThumbAsBackdrop">
+              <span class="ob-checkbox" :class="{ checked: siloThumbAsBackdrop }"><svg v-if="siloThumbAsBackdrop" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="ob-row-body">
+                <span class="ob-row-title">Send thumb art as the backdrop</span>
+                <span class="ob-row-desc" style="display: block;">Silo shows the backdrop where Jellyfin and Emby show thumb art, so thumb art goes there.</span>
+              </span>
+            </label>
             <div class="ob-actions ob-server-actions">
               <button class="ob-btn-secondary" :disabled="testingSilo || !siloUrl || !siloApiKey" @click="testSilo">
                 <span v-if="testingSilo" class="ob-spinner" />
@@ -1420,14 +1438,11 @@ onMounted(() => {
             </div>
             <div class="ob-key-row">
               <div class="ob-key-header">
-                <label class="ob-label">TVDb API key
-                  <span v-if="hasTvLibs" class="ob-required">required for TV</span>
-                  <span v-else class="ob-optional">optional</span>
-                </label>
+                <label class="ob-label">TVDb API key <span class="ob-optional">optional</span></label>
                 <a class="ob-key-link" href="https://thetvdb.com/api-information" target="_blank" rel="noopener">Get key →</a>
               </div>
               <div class="ob-key-input-row">
-                <input v-model="tvdbApiKey" class="ob-input" :class="{ 'ob-input-error': tvdbMissing }" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" @input="tvdbStatus = 'idle'" />
+                <input v-model="tvdbApiKey" class="ob-input" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" @input="tvdbStatus = 'idle'" />
                 <button class="ob-btn-test" :disabled="!tvdbApiKey.trim() || tvdbStatus === 'testing'" @click="testTvdb">
                   <span v-if="tvdbStatus === 'testing'" class="ob-spinner" />
                   <span v-else>Test</span>
@@ -1435,6 +1450,7 @@ onMounted(() => {
               </div>
               <div v-if="tvdbStatus === 'ok'" class="ob-key-status ok">✓ {{ tvdbStatusMsg }}</div>
               <div v-else-if="tvdbStatus === 'error'" class="ob-key-status error">✗ {{ tvdbStatusMsg }}</div>
+              <div v-else class="ob-hint-text" style="margin-top: 4px;">Adds TheTVDB's artwork as another source for shows. TMDb covers shows without it.</div>
             </div>
             <div class="ob-key-row">
               <div class="ob-key-header">
@@ -1472,6 +1488,9 @@ onMounted(() => {
             ref="lookRef"
             v-model:preset-id="defaultPresetId"
             v-model:overlay-ids="lookOverlayIds"
+            v-model:extras="lookExtras"
+            :has-tv="hasTvLibs"
+            :has-thumb-server="(wantsJellyfinServer && jellyfinOk) || (wantsEmbyServer && embyOk)"
             :presets-ready="presetImported || !!presetError"
           />
           <div v-if="lookWarned && lookInstallFailed" class="ob-error">
@@ -1503,7 +1522,7 @@ onMounted(() => {
           <div class="ob-icon">🧩</div>
           <h2 class="ob-title">Group settings</h2>
           <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
-          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" :preset-id="defaultPresetId" />
+          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" />
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance || advancing" @click="goNext">
@@ -1654,9 +1673,11 @@ onMounted(() => {
                 <select v-model.number="orHour" class="ob-input ob-select">
                   <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ String(h - 1).padStart(2, '0') }}:00</option>
                 </select>
-                <label class="ob-label">Plex label for posters with overlays</label>
-                <input v-model="orLabel" class="ob-input" type="text" placeholder="Simposter-Overlay" />
-                <div class="ob-hint-text">Plex only. Leave empty for no label. Separate from the label above, which goes on every poster Simposter sends.</div>
+                <template v-if="wantsPlex && plexOk">
+                  <label class="ob-label">Plex label for posters with overlays</label>
+                  <input v-model="orLabel" class="ob-input" type="text" placeholder="Simposter-Overlay" />
+                  <div class="ob-hint-text">Leave empty for no label. Separate from the label above, which goes on every poster Simposter sends.</div>
+                </template>
               </div>
             </template>
 
@@ -1825,6 +1846,15 @@ onMounted(() => {
             <button class="ob-link-btn" @click="goToBatchEdit">Open Batch Edit →</button>
           </div>
 
+          <div v-if="!noServer" class="ob-info-box">
+            <div><strong>Also in Simposter v2</strong></div>
+            <ul class="ob-finish-list">
+              <li>Title cards for episodes: Batch Edit → Title cards, or a show's window.</li>
+              <li>Whole sets from MediUX creators: Batch Edit → Import from MediUX.</li>
+              <li>Thumb art and backdrops, and per-library rules by Plex label or Radarr/Sonarr tag: Settings → Libraries.</li>
+            </ul>
+          </div>
+
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" @click="close">{{ noServer ? 'Go to Poster API' : 'Go to Simposter' }}</button>
@@ -1836,6 +1866,8 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ob-finish-list { margin: 6px 0 0; padding-left: 18px; }
+.ob-finish-list li { margin: 2px 0; }
 .ob-backdrop {
   position: fixed;
   inset: 0;

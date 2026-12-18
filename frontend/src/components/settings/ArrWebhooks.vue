@@ -22,6 +22,9 @@ const loading = ref(false)
 const busy = ref(false)
 const adding = ref(false)
 const message = ref<{ ok: boolean; text: string } | null>(null)
+// v1.9.139: after an all-libraries webhook is added, the older Simposter
+// webhooks in the same app (one library or one preset), offered for removal.
+const older = ref<Hook[]>([])
 
 const ADDRESS_KEY = 'simposter-webhook-address'
 const address = ref(localStorage.getItem(ADDRESS_KEY) || window.location.origin)
@@ -85,7 +88,10 @@ async function add() {
     if (data.status === 'created') message.value = { ok: true, text: `Added "${data.name}" to ${app.value}` }
     else if (data.status === 'exists') message.value = { ok: true, text: `${app.value} already has this webhook ("${data.name}"), left as is` }
     else message.value = { ok: false, text: data.error || 'Could not add the webhook' }
+    const allLibraries = !groupId.value && !presetId.value
     await load(true)
+    if (allLibraries && (data.status === 'created' || data.status === 'exists'))
+      older.value = hooks.value.filter(h => h.name !== data.name && (h.preset_id || h.group_id || h.library_id))
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not add the webhook' }
   } finally {
@@ -109,6 +115,25 @@ async function remove(h: Hook) {
   } finally {
     busy.value = false
   }
+}
+
+async function removeOlder() {
+  const list = older.value
+  older.value = []
+  busy.value = true
+  const failed: string[] = []
+  for (const h of list) {
+    try {
+      const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhooks/${h.id}`, { method: 'DELETE' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || data.status !== 'removed') failed.push(h.name)
+    } catch { failed.push(h.name) }
+  }
+  busy.value = false
+  message.value = failed.length
+    ? { ok: false, text: `Couldn't remove ${failed.map(n => `"${n}"`).join(', ')}` }
+    : { ok: true, text: `Removed ${list.length} older webhook${list.length === 1 ? '' : 's'}` }
+  await load(true)
 }
 
 onMounted(() => { loadPresets(); load() })
@@ -140,9 +165,17 @@ watch(() => props.unsaved, u => { if (!u) load() })
         </select>
         <select v-model="presetId" aria-label="Poster preset for the new webhook">
           <option value="">Each library's design preset</option>
-          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }} (only for libraries without one)</option>
+          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }} (instead of the library's)</option>
         </select>
         <button type="button" class="secondary" :disabled="!canAdd" @click="add">{{ busy ? 'Working…' : 'Add webhook' }}</button>
+      </div>
+      <div v-if="older.length" class="arr-hook-older">
+        <span>{{ app }} still has {{ older.length === 1 ? 'an older Simposter webhook' : `${older.length} older Simposter webhooks` }}:
+          {{ older.map(h => `"${h.name}"`).join(', ') }}. The new one covers every library, so these can go.</span>
+        <div class="arr-hook-older-btns">
+          <button type="button" class="secondary" :disabled="busy" @click="removeOlder">Remove {{ older.length === 1 ? 'it' : 'them' }}</button>
+          <button type="button" class="remove-btn-text keep" :disabled="busy" @click="older = []">Keep</button>
+        </div>
       </div>
       <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
       <p class="scan-hint">One webhook is enough. Each title gets its library's design preset (Settings → Libraries), or a rule's preset when its tag matches.</p>
@@ -160,6 +193,9 @@ watch(() => props.unsaved, u => { if (!u) load() })
 </template>
 
 <style scoped>
+.arr-hook-older { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 6px; font-size: var(--fs-small); color: var(--text-primary); }
+.arr-hook-older-btns { display: flex; gap: 8px; align-items: center; }
+.remove-btn-text.keep { color: var(--text-secondary); }
 .arr-hook-msg { display: flex; align-items: flex-start; gap: 10px; }
 .arr-hook-msg > span { flex: 1 1 auto; }
 .arr-hooks { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; gap: 8px; }

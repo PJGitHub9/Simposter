@@ -2758,6 +2758,8 @@ def replace_all_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
                 options = preset.get("options") or {}
                 if not pid:
                     continue
+                if keep_existing and cursor.execute("SELECT 1 FROM presets WHERE id = ?", (pid,)).fetchone():
+                    continue
                 options_json = json.dumps(options)
                 season_options_json = json.dumps(diff_season_options(options, preset.get("season_options") or {}))
                 cursor.execute("""
@@ -2772,7 +2774,7 @@ def _slugify(text: str) -> str:
     return re.sub(r'[^a-z0-9]+', '_', text.lower()).strip('_') or 'preset'
 
 
-def merge_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
+def merge_presets(preset_data: Dict[str, Dict[str, Any]], keep_existing: bool = False) -> None:
     """
     Merge imported presets with existing presets.
     Expected shape: { template_id: { presets: [ {name,options} OR {id,name,options} ] } }
@@ -2800,6 +2802,8 @@ def merge_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
                         pid = f"{base}_{suffix}"
                         suffix += 1
 
+                if keep_existing and cursor.execute("SELECT 1 FROM presets WHERE id = ?", (pid,)).fetchone():
+                    continue
                 options_json = json.dumps(options)
                 season_options_json = json.dumps(diff_season_options(options, preset.get("season_options") or {}))
                 cursor.execute("""

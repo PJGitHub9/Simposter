@@ -18,9 +18,19 @@ interface Starter {
 }
 type InstallState = 'idle' | 'installing' | 'ok' | 'error'
 
-const props = defineProps<{ presetsReady: boolean }>()
+const props = defineProps<{ presetsReady: boolean; hasTv?: boolean; hasThumbServer?: boolean }>()
 const presetId = defineModel<string>('presetId', { required: true })
 const overlayIds = defineModel<string[]>('overlayIds', { required: true })
+// v1.9.139: what new titles get besides the poster (all off to start). Used in
+// each new library's plan on the Group settings step.
+type Extras = { titlecards: boolean; thumb: boolean; backdrop: boolean }
+const extras = defineModel<Extras>('extras', { default: () => ({ titlecards: false, thumb: false, backdrop: false }) })
+const EXTRA_ROWS: { key: keyof Extras; title: string; desc: string; show: () => boolean }[] = [
+  { key: 'titlecards', title: 'Title cards for new episodes', desc: 'Each new episode gets a title card made with the Title card template.', show: () => !!props.hasTv },
+  { key: 'thumb', title: 'Thumb art', desc: 'The wide picture Jellyfin and Emby show in rows. Made with the Thumb art template.', show: () => !!props.hasThumbServer },
+  { key: 'backdrop', title: 'Backdrops', desc: 'The background picture, taken from TMDb.', show: () => true },
+]
+const toggleExtra = (k: keyof Extras) => { extras.value = { ...extras.value, [k]: !extras.value[k] } }
 
 const apiBase = getApiBase()
 const presets = ref<PresetRow[]>([])
@@ -211,6 +221,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           Images are downloaded from their creators' repos when added.
         </p>
       </template>
+    </div>
+    <div class="ob-lib-section">
+      <div class="ob-lib-heading">Also for new titles <span class="ob-optional">optional</span></div>
+      <template v-for="r in EXTRA_ROWS" :key="r.key">
+        <label v-if="r.show()" class="ob-lib-row" :class="{ selected: extras[r.key] }" @click.prevent="toggleExtra(r.key)">
+          <span class="ob-checkbox" :class="{ checked: extras[r.key] }">
+            <svg v-if="extras[r.key]" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </span>
+          <span class="ob-row-body">
+            <span class="ob-row-title">{{ r.title }}</span>
+            <span class="ob-row-desc" style="display: block;">{{ r.desc }}</span>
+          </span>
+        </label>
+      </template>
+      <p class="ob-hint-text">You can change these per library on the next steps, or later in Settings → Libraries.</p>
     </div>
     <Teleport to="body">
       <div v-if="lightbox" class="ob-lightbox" @click="lightbox = null">

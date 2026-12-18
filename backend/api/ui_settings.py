@@ -207,6 +207,9 @@ def _normalize_plex_payload(data: dict) -> dict:
     return data
 
 
+_OLD_LEGACY_DEFAULT = "/config/output/{library}/{title}.jpg"
+
+
 def _migrate_legacy_save_location(merged: dict) -> dict:
     """One-time, idempotent migration for the pre-consolidation `saveLocation` field:
     if a user customized only that legacy field and never touched the newer
@@ -219,6 +222,10 @@ def _migrate_legacy_save_location(merged: dict) -> dict:
         return merged
     if merged.get("movieSaveLocation") == DEFAULT_MOVIE_SAVE_LOCATION:
         merged["movieSaveLocation"] = legacy
+    # v1.9.139: the old untouched default ("{title}.jpg", which every
+    # webui-overhaul-dev install stores) is the movie path only: TV keeps its own.
+    if legacy == _OLD_LEGACY_DEFAULT:
+        return merged
     if merged.get("tvShowSaveLocation") == DEFAULT_TV_SAVE_LOCATION:
         merged["tvShowSaveLocation"] = legacy
     return merged
@@ -480,6 +487,27 @@ def api_ping():
     }
 
 
+def _version_tuple(v) -> tuple:
+    try:
+        return tuple(int(x) for x in str(v).lstrip("vV").split("."))
+    except (TypeError, ValueError):
+        return ()
+
+
+@router.post("/ui-settings/last-seen-version")
+def set_last_seen_version(payload: dict):
+    """v1.9.139: remember the newest version whose What's new this install has
+    seen, on the server, so every browser agrees. Never moves backwards."""
+    version = str((payload or {}).get("version") or "").strip()
+    if not _version_tuple(version):
+        raise HTTPException(400, "version must look like v1.2.3")
+    data = db.get_ui_settings() or {}
+    if _version_tuple(data.get("last_seen_version")) < _version_tuple(version):
+        data["last_seen_version"] = version
+        db.save_ui_settings(data)
+    return {"last_seen_version": data.get("last_seen_version")}
+
+
 @router.post("/ui-settings")
 def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bool = False):
     # Silo rating keys carry no server part (CLAUDE.md Quirk #240), so only one
@@ -533,6 +561,12 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         # v1.9.99: a page from before v2 doesn't send the tour flag; keep the stored one.
         if "v2_tour_completed" not in payload.model_fields_set:
             merged["v2_tour_completed"] = bool(current.get("v2_tour_completed"))
+        # v1.9.139: only its own endpoint moves the last seen version.
+        _seen = current.get("last_seen_version")
+        if _seen and _version_tuple(_seen):
+            merged["last_seen_version"] = _seen
+        else:
+            merged.pop("last_seen_version", None)
         for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {
                 **defaults.get(nested_key, {}),

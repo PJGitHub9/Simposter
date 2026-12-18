@@ -8,6 +8,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { APP_VERSION } from '@/version'
+import { markVersionSeen } from '@/services/lastSeenVersion'
 import { reevaluatePosterModes } from '@/services/posterModes'
 import { notifyOnboardingSaved } from '@/composables/useOnboardingLauncher'
 import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
@@ -72,9 +73,11 @@ const loadStarters = async () => {
       if (items.length) groups.push({ templateId: t, label: KIND_LABEL[t] || t, items })
     }
     starterGroups.value = groups
-    // The ones this install doesn't have yet start ticked; presets only add
-    // choices, nothing uses them until picked.
-    picked.value = new Set(groups.flatMap(g => g.items.map(p => key(g.templateId, p.id)).filter(k => !have.has(k))))
+    // Presets only add choices, nothing uses them until picked.
+    // v1.9.139: only poster presets start ticked; title card, thumb art and
+    // collection (Kometa) ones are left for you to pick.
+    picked.value = new Set(groups.filter(g => g.templateId === 'uniformlogo')
+      .flatMap(g => g.items.map(p => key(g.templateId, p.id)).filter(k => !have.has(k))))
   } catch {
     presetsError.value = "Couldn't load the starter presets. Presets has the same import later."
   } finally {
@@ -204,7 +207,7 @@ const finish = async (finished: boolean) => {
     await settings.load()
     settings.v2TourCompleted.value = true
     await settings.save()
-    try { localStorage.setItem('simposter-last-seen-version', APP_VERSION) } catch { /* ignore */ }
+    await markVersionSeen(APP_VERSION)
     notifyOnboardingSaved()
   } catch { /* shown again next time */ }
   busy.value = false
@@ -231,7 +234,8 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
         <template v-if="step === 'welcome'">
           <div class="ob-icon">✨</div>
           <h2 class="ob-title">Welcome to Simposter 2</h2>
-          <p class="ob-sub">A lot is new since your last update. This short tour shows the big parts and lets you turn on what you want. Your settings stay as they are unless you change them here.</p>
+          <p class="ob-sub">A lot is new since your last update. This short tour shows the big parts and lets you turn on what you want. Your settings, libraries and posters carried over, and the tour only changes what you change here.</p>
+          <p class="ob-hint-text tour-changed">Two things work differently: when Settings → General → Timezone is set (to anything but UTC), scheduled jobs run on that time instead of the container's clock, and in a cron schedule's weekday field 0 now means Sunday, as in standard cron.</p>
           <div class="tour-cards">
             <div v-for="h in HIGHLIGHTS" :key="h.title" class="tour-card">
               <span class="tour-card-icon">{{ h.icon }}</span>
@@ -305,7 +309,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
                 <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="!(`arr:${inst.id}` in settings.savedServerUrls.value)" />
               </div>
             </div>
-            <p class="ob-hint-text">An older webhook made for one preset still works. Replace it with an "All libraries" one to use each library's design preset.</p>
+            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add an "All libraries" one to use each library's design preset instead; Simposter then offers to remove the older ones.</p>
           </template>
           <ArrStep v-else ref="arrRef" preset-id="" preset-free />
           <div class="ob-actions">
@@ -380,7 +384,8 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
   </Teleport>
 </template>
 
-<style scoped src="./onboarding/onboardingForm.css"></style>
+<style scoped src="./onboarding/onboardingForm.css">.tour-changed { margin-top: 0; }
+</style>
 <style scoped>
 .ob-backdrop {
   position: fixed; inset: 0; z-index: 9000;

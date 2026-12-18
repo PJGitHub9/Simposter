@@ -887,7 +887,7 @@ def _generate_overlay_caches_async(payload: dict) -> None:
 # Plain def (not async): FastAPI runs it in a worker thread, so file writes in
 # restore_bundle()/merge_presets() never block other requests.
 @router.post("/presets/import")
-def api_presets_import(payload: dict = Body(...)):
+def api_presets_import(payload: dict = Body(...), keep_existing: bool = False):
     """
     Import presets from JSON (merges with existing presets).
     Expected shape matches /presets: { template_id: { presets: [{id,name,options}, ...] } }
@@ -920,7 +920,9 @@ def api_presets_import(payload: dict = Body(...)):
         if compact_version is not None:
             payload = expand_payload(payload, compact_version)
 
-        db.merge_presets(payload)
+        # keep_existing (v1.9.139): presets that already exist are left as they are
+        # (the setup wizard and the v2 tour, so your edits to a starter preset stay).
+        db.merge_presets(payload, keep_existing=keep_existing)
         logger.info("[PRESETS] Imported and merged presets from JSON")
         _prefetch_preset_fonts(payload, extra_fonts, all_asset_fonts)
 

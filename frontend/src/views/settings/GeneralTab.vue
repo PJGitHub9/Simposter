@@ -633,7 +633,7 @@ const timezones = computed(() => {
             <input v-model="newCreator" type="text" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
             <button type="button" class="secondary" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
           </div>
-          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first.</span>
+          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX (auto pick) takes each title's most popular set.</span>
           <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">MediUX has to come before the other sources for these to be used (Advanced → API Source Priority).</span>
           <label class="mdx-unranked">
             <input v-model="retryUnranked" type="checkbox" />

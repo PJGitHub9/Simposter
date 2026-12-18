@@ -73,6 +73,18 @@ def order_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> Li
     return sorted(sets, key=lambda s: rank_of(s.get("creator"), rk))
 
 
+def auto_pick_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> List[dict]:
+    """The sets MediUX (auto pick) may take pieces from: your ranked creators'
+    sets in rank order. With no creators ranked (v1.9.139), the title's most
+    popular set only, so a library set to MediUX still gets MediUX artwork
+    before you rank anyone."""
+    rk = ranking() if rk is None else rk
+    sets = list(sets or [])
+    if not rk:
+        return sets[:1]
+    return [s for s in order_sets(sets, rk) if rank_of(s.get("creator"), rk) < UNRANKED]
+
+
 def ranked_entries(sets: Optional[List[dict]], key: str, details: dict,
                    language_pref: str) -> List[dict]:
     """The ``key`` entries ("poster"/"backdrop") of ``sets`` in rank order, with the

@@ -9,11 +9,15 @@ import { useSettingsStore, type PosterModeRule, type RulePosterMode, type ArtPla
 import { getApiBase } from '@/services/apiBase'
 import PosterModeRules from '@/components/settings/PosterModeRules.vue'
 import ArtPlanEditor from '@/components/settings/ArtPlanEditor.vue'
+import LibraryArtGuide from '@/components/settings/LibraryArtGuide.vue'
 import { loadThumbPresets, loadCardPresets, loadPosterPresets, type ThumbPresetRef } from '@/services/thumbPresets'
 
 // keepLinks (v2 tour): start from each group's saved Radarr/Sonarr link, even
 // when it has none, so stepping through changes nothing.
-const props = defineProps<{ defaults: { radarr: string | null; sonarr: string | null }; presetId?: string; keepLinks?: boolean }>()
+// extras (v1.9.139): the Look step's ticks for title cards, thumb art and
+// backdrops, used in the plan of a group made in this wizard.
+type Extras = { titlecards: boolean; thumb: boolean; backdrop: boolean }
+const props = defineProps<{ defaults: { radarr: string | null; sonarr: string | null }; presetId?: string; keepLinks?: boolean; extras?: Extras }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -26,16 +30,25 @@ const cardPresets = ref<ThumbPresetRef[]>([])
 // A group made in this wizard has no plan from the server yet: the one
 // Settings would show for it (Simposter design with the wizard's preset,
 // posters sent automatically, also after scans).
+// Thumb art is used by Jellyfin and Emby only.
+const hasThumbServer = (g: LibraryGroup) => g.members.some(m =>
+  ['jellyfin', 'emby'].includes(settings.mediaServers.value.find(x => x.id === m.serverId)?.type || ''))
+const extrasFor = (g: LibraryGroup) => ({
+  titlecard: g.mediaType === 'tv' && !!props.extras?.titlecards,
+  thumb: hasThumbServer(g) && !!props.extras?.thumb,
+  backdrop: !!props.extras?.backdrop,
+})
 const startPlan = (g: LibraryGroup): ArtPlan => {
   if (g.artPlan) return JSON.parse(JSON.stringify(g.artPlan))
   const preset = props.presetId || null
+  const x = extrasFor(g)
   return {
     scan: true, fillFollowedGaps: false, oneCreator: false,
     poster: { auto: true, source: 'design', templateId: preset ? 'uniformlogo' : null, presetId: preset, overlays: false, waiting: 'server' },
     season: { source: 'series' },
-    thumb: { auto: false, source: 'design', presetId: null },
-    backdrop: { auto: false, source: 'tmdb', waiting: 'tmdb' },
-    titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server' },
+    thumb: { auto: x.thumb, source: 'design', presetId: null },
+    backdrop: { auto: x.backdrop, source: 'tmdb', waiting: 'tmdb' },
+    titlecard: { auto: x.titlecard, source: 'design', presetId: null, waiting: 'server' },
   }
 }
 const local = reactive<Record<string, Local>>({})
@@ -63,8 +76,10 @@ const loadLabels = async (groupId: string, libraryId: string, type: 'movie' | 't
 
 onMounted(() => {
   for (const g of groups.value) {
+    // A new group with a Look step extra ticked keeps that plan even if it isn't opened here.
+    const x = extrasFor(g)
     local[g.id] = { link: startLink(g), rules: JSON.parse(JSON.stringify(g.posterModeRules || [])), labels: [],
-                    plan: startPlan(g), planTouched: false }
+                    plan: startPlan(g), planTouched: !g.artPlan && (x.titlecard || x.thumb || x.backdrop) }
     const plex = plexMember(g.id)
     if (plex) void loadLabels(g.id, plex.libraryId, g.mediaType)
   }
@@ -86,12 +101,58 @@ const modeOf = (plan: ArtPlan): RulePosterMode | null => {
     : po.source === 'server' ? (po.overlays ? 'overlay_only' : 'leave_alone') : null) as RulePosterMode | null
 }
 
+// One line per library (v1.9.139): what it gets, with Walk me through it and
+// Edit for the full editor and rules.
+const editing = ref<Record<string, boolean>>({})
+const guideFor = ref<string | null>(null)
+const guideGroup = computed(() => groups.value.find(g => g.id === guideFor.value) || null)
+const presetName = (list: ThumbPresetRef[], t?: string | null, id?: string | null) => {
+  if (!id) return ''
+  const key = t ? `${t}:${id}` : id
+  return list.find(x => x.id === key || x.id === id)?.name || id
+}
+const summary = (g: LibraryGroup): string[] => {
+  const pl = local[g.id]?.plan
+  if (!pl) return []
+  const po = pl.poster
+  const ov = po.overlays ? ' + overlays' : ''
+  const out = [po.source === 'mediux' ? `Posters: MediUX${ov}`
+    : po.source === 'server' ? (po.overlays ? "Posters: the server's + overlays" : "Posters: the server's")
+    : `Posters: ${presetName(posterPresets.value, po.templateId, po.presetId) || 'Simposter design'}`]
+  if (g.mediaType === 'tv' && pl.titlecard.auto) out.push(pl.titlecard.source === 'mediux' ? 'Title cards: MediUX' : 'Title cards')
+  if (pl.thumb.auto && hasThumbServer(g)) out.push('Thumb art')
+  if (pl.backdrop.auto) out.push(pl.backdrop.source === 'mediux' ? 'Backdrops: MediUX' : 'Backdrops')
+  const n = local[g.id]?.rules.length || 0
+  if (n) out.push(`${n} rule${n === 1 ? '' : 's'}`)
+  return out
+}
+const onGuide = (plan: ArtPlan) => {
+  if (guideFor.value) onPlan(guideFor.value, plan)
+  guideFor.value = null
+}
+
+// MediUX (v1.9.139): a library that uses it switches MediUX on, with up to 5
+// creators. None is fine: each title then takes its most popular set.
+const usesMediux = (pl?: ArtPlan) => !!pl && (pl.poster.source === 'mediux' || pl.backdrop.source === 'mediux'
+  || pl.titlecard.source === 'mediux' || pl.thumb.source === 'mediux')
+const anyMediux = computed(() => groups.value.some(g => usesMediux(local[g.id]?.plan)))
+const creators = ref<string[]>([...(settings.mediux.value?.creatorRanking || [])])
+const newCreator = ref('')
+const addCreator = () => {
+  const name = newCreator.value.trim()
+  newCreator.value = ''
+  if (!name || creators.value.length >= 5 || creators.value.some(c => c.toLowerCase() === name.toLowerCase())) return
+  creators.value = [...creators.value, name]
+}
+const mediuxChanged = () => anyMediux.value && (!settings.mediux.value?.enabled
+  || JSON.stringify(creators.value) !== JSON.stringify(settings.mediux.value?.creatorRanking || []))
+
 const linkChanged = (g: { id: string; arrInstanceId?: string | null }) =>
   (local[g.id]?.link || null) !== (g.arrInstanceId || null)
 const rulesChanged = (g: { id: string; posterModeRules?: PosterModeRule[] }) =>
   JSON.stringify(local[g.id]?.rules || []) !== JSON.stringify(g.posterModeRules || [])
 
-const changed = () => groups.value.some(g => local[g.id] && (linkChanged(g) || rulesChanged(g) || local[g.id]!.planTouched))
+const changed = () => mediuxChanged() || groups.value.some(g => local[g.id] && (linkChanged(g) || rulesChanged(g) || local[g.id]!.planTouched))
 /** Groups whose artwork plan was edited here (the wizard's own auto-generate
  *  defaults leave them alone). */
 const planGroupIds = (): string[] => groups.value.filter(g => local[g.id]?.planTouched).map(g => g.id)
@@ -100,6 +161,7 @@ const planGroupIds = (): string[] => groups.value.filter(g => local[g.id]?.planT
  *  whose rules changed (to re-check which titles they match). */
 const apply = (): string[] => {
   const ruleIds: string[] = []
+  if (mediuxChanged()) settings.mediux.value = { ...settings.mediux.value, enabled: true, creatorRanking: [...creators.value] }
   settings.libraryGroups.value = settings.libraryGroups.value.map(g => {
     const l = local[g.id]
     if (!l) return g
@@ -124,14 +186,24 @@ defineExpose({ apply, changed, planGroupIds })
 <template>
   <div class="ob-form">
     <p class="ob-hint-text" style="margin-top: 0;">
-      Rules (optional) let another app keep some posters, matched by a Plex label or a Radarr or
-      Sonarr tag. You can change all of this later in Settings → Libraries.
+      Each library starts with the look you picked. Walk me through it asks one question at a time,
+      and Edit shows every setting and the rules. You can change all of this later in Settings → Libraries.
     </p>
     <div v-for="g in groups" :key="g.id" class="ob-server-form">
-      <div class="ob-server-heading" style="cursor: default;">
-        {{ g.name }} <span class="ob-optional">{{ g.mediaType === 'tv' ? 'TV' : 'Movies' }}</span>
+      <div class="gr-row">
+        <div class="gr-text">
+          <div class="ob-server-heading" style="cursor: default;">
+            {{ g.name }} <span class="ob-optional">{{ g.mediaType === 'tv' ? 'TV' : 'Movies' }}</span>
+          </div>
+          <div class="gr-sum">{{ summary(g).join(' · ') }}</div>
+        </div>
+        <div class="gr-btns">
+          <button type="button" class="ob-btn-ghost gr-btn" @click="guideFor = g.id">Walk me through it</button>
+          <button type="button" class="ob-btn-ghost gr-btn" :aria-expanded="!!editing[g.id]"
+                  @click="editing = { ...editing, [g.id]: !editing[g.id] }">{{ editing[g.id] ? 'Done' : 'Edit' }}</button>
+        </div>
       </div>
-      <template v-if="local[g.id]">
+      <template v-if="local[g.id] && editing[g.id]">
         <div class="ob-sub-head">Artwork</div>
         <ArtPlanEditor
           :model-value="local[g.id]!.plan"
@@ -160,11 +232,50 @@ defineExpose({ apply, changed, planGroupIds })
         />
       </template>
     </div>
+
+    <div v-if="anyMediux" class="ob-server-form">
+      <div class="ob-server-heading" style="cursor: default;">MediUX creators <span class="ob-optional">optional</span></div>
+      <p class="ob-hint-text" style="margin-top: 4px;">
+        A library above uses MediUX, so MediUX is switched on. Add up to 5 creators you like, best first.
+        With none, each title takes its most popular MediUX set.
+      </p>
+      <div v-if="creators.length" class="gr-chips">
+        <span v-for="(c, i) in creators" :key="c" class="gr-chip">{{ i + 1 }}. {{ c }}
+          <button type="button" class="gr-chip-x" :aria-label="`Remove ${c}`" @click="creators = creators.filter((_, j) => j !== i)">×</button>
+        </span>
+      </div>
+      <div v-if="creators.length < 5" class="ob-key-row">
+        <input v-model="newCreator" class="ob-input" placeholder="MediUX user name" @keydown.enter.prevent="addCreator" />
+        <button type="button" class="ob-btn-ghost gr-btn" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
+      </div>
+    </div>
+
+    <LibraryArtGuide
+      v-if="guideGroup && local[guideGroup.id]"
+      :model-value="local[guideGroup.id]!.plan"
+      :is-tv="guideGroup.mediaType === 'tv'"
+      :library-name="guideGroup.name"
+      :poster-presets="posterPresets"
+      :thumb-presets="thumbPresets"
+      :card-presets="cardPresets"
+      :rule-count="local[guideGroup.id]!.rules.length"
+      @close="guideFor = null"
+      @apply="onGuide"
+    />
   </div>
 </template>
 
 <style scoped src="./onboardingForm.css"></style>
 <style scoped>
 select.ob-input { appearance: auto; }
+.gr-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gr-text { flex: 1; min-width: 180px; }
+.gr-sum { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.gr-btns { display: flex; gap: 6px; flex-shrink: 0; }
+.gr-btn { padding: 5px 10px; font-size: 12px; }
+.gr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.gr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 12px;
+  background: color-mix(in srgb, var(--accent, #6366f1) 14%, transparent); color: var(--text-primary); }
+.gr-chip-x { background: none; border: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
 .ob-sub-head { margin: 10px 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, var(--text-secondary)); }
 </style>

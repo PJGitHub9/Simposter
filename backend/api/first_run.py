@@ -12,7 +12,7 @@ router = APIRouter()
 class FirstRunChoice(BaseModel):
     group_id: str
     mode: str  # new_only | full | overlay_only
-    preset_id: str
+    preset_id: Optional[str] = None
 
 
 class FirstRunStart(BaseModel):

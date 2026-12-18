@@ -4,11 +4,12 @@ One answer for webhooks, auto-generate and the overlay paths:
 
 1. A poster plan rule that matched the title (a Plex label or a Radarr/Sonarr
    tag) and says "Simposter design" with its own preset.
-2. The library's design preset (Settings -> Libraries, the "Library default"
+2. For a webhook, the preset named in an old webhook URL
+   (/webhook/radarr/{template}/{preset}), when that preset still exists
+   (v1.9.139: a webhook made for one preset keeps drawing with it).
+3. The library's design preset (Settings -> Libraries, the "Library default"
    block; stored as the group's auto-generate template/preset, read whether or
    not "make posters for new titles a scan finds" is on).
-3. The preset named in an old webhook URL (/webhook/radarr/{template}/{preset}),
-   only when the library has none.
 
 Never raises: on an error the caller's fallback is returned.
 """
@@ -99,17 +100,24 @@ def for_title(server_id: Optional[str], rating_key: str, library_id: Optional[st
 def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
             url_template: Optional[str], url_preset: Optional[str], tmdb_id=None, tvdb_id=None,
             log_tag: str = "[WEBHOOK]") -> Tuple[Optional[str], Optional[str]]:
-    """(template_id, preset_id) a webhook or scan draws this title with: the
-    rule's or the library's preset, else the one from the URL (may be None)."""
+    """(template_id, preset_id) a webhook or scan draws this title with: a
+    matching rule's preset, else the one in the webhook URL (v1.9.139: the
+    URL's preset beats the library's, so an old one-preset webhook keeps its
+    look), else the library's (may be None)."""
     found = for_title(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
-    if found:
-        if url_preset and (found["preset_id"], found["template_id"]) != (url_preset, url_template or "uniformlogo"):
-            logger.info("%s %s: using the %s preset %s (the URL's %s is only used when the library has none)",
-                        log_tag, rating_key, "rule's" if found["source"] == "rule" else "library's",
-                        found["preset_id"], url_preset)
+    url_t = url_template or "uniformlogo"
+    if found and found["source"] == "rule":
+        if url_preset and (found["preset_id"], found["template_id"]) != (url_preset, url_t):
+            logger.info("%s %s: using the rule's preset %s over the URL's %s",
+                        log_tag, rating_key, found["preset_id"], url_preset)
         return found["template_id"], found["preset_id"]
-    if url_preset:
-        return url_template or "uniformlogo", url_preset
+    if url_preset and (_exists(url_t, url_preset) or not found):
+        return url_t, url_preset
+    if found:
+        if url_preset:
+            logger.info("%s %s: the URL's preset %s no longer exists; using the library's %s",
+                        log_tag, rating_key, url_preset, found["preset_id"])
+        return found["template_id"], found["preset_id"]
     return None, None
 
 

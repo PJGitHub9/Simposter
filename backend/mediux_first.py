@@ -592,7 +592,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     current_title = title
     year = copies[0].get("year")
     rk = mr.ranking()
-    ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+    ranked = mr.auto_pick_sets(sets, rk)
     follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
     sources = _pieces(group_id, media_type, ikey)
 
@@ -1014,7 +1014,7 @@ def refresh_backdrop(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
         if sets is None:
             return out
         rk = mr.ranking()
-        ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+        ranked = mr.auto_pick_sets(sets, rk)
         follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
         title = copies[0].get("title") or ikey
         out["state"] = _fill_backdrop(group_id, media_type, ikey, copies, ranked, rk, follows, None, title, out)
@@ -1110,7 +1110,7 @@ def refresh_thumb(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None,
         if sets is None:
             return out
         rk = mr.ranking()
-        ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+        ranked = mr.auto_pick_sets(sets, rk)
         follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
         title = copies[0].get("title") or ikey
         out["state"] = _fill_thumb(group_id, media_type, ikey, copies, ranked, rk, follows, None, title, out)
@@ -1313,11 +1313,11 @@ def best_poster(media_type: str, tmdb_id: int, idx: int, ask_mediux: bool = Fals
     if sets is None:
         return {"status": "unavailable"}
     rk = mr.ranking()
-    ranked = [s for s in mr.order_sets(sets, rk) if mr.rank_of(s.get("creator"), rk) < mr.UNRANKED]
+    ranked = mr.auto_pick_sets(sets, rk)
     for s in ranked:
         e = _poster_entry(s, idx)
         if e and e.get("url"):
-            return {"status": "mediux", "creator": s.get("creator") or "", "rank": mr.rank_of(s.get("creator"), rk) + 1,
+            return {"status": "mediux", "creator": s.get("creator") or "", "rank": (mr.rank_of(s.get("creator"), rk) + 1) if rk else 0,
                     "set_id": str(s.get("set_id") or ""), "set_title": s.get("title") or "",
                     "url": e["url"]}
     return {"status": "template", "ranked_creators": len(rk or [])}

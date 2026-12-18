@@ -3,8 +3,7 @@ import { ref, onMounted } from 'vue'
 import { APP_VERSION } from '../version'
 import { releaseNotes, type ReleaseNote } from '../releaseNotes'
 import { majorReleases, type MajorRelease } from '../majorReleases'
-
-const STORAGE_KEY = 'simposter-last-seen-version'
+import { compareVersions, lastSeenVersion, markVersionSeen } from '@/services/lastSeenVersion'
 
 const emit = defineEmits<{
   (e: 'view-full-changelog'): void
@@ -15,19 +14,8 @@ const missedNotes = ref<ReleaseNote[]>([])
 // Milestones crossed since the last visit, newest first (at most two).
 const activeMajorReleases = ref<MajorRelease[]>([])
 
-// Compares two 'vX.Y.Z'-style version strings. Returns <0 if a<b, 0 if equal, >0 if a>b.
-function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => v.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
-  const [pa, pb] = [parts(a), parts(b)]
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const diff = (pa[i] || 0) - (pb[i] || 0)
-    if (diff !== 0) return diff
-  }
-  return 0
-}
-
 onMounted(() => {
-  const lastSeen = localStorage.getItem(STORAGE_KEY)
+  const lastSeen = lastSeenVersion()
   if (lastSeen === APP_VERSION) return
 
   // A returning user (has a lastSeen) whose last visit predates a curated major-
@@ -72,7 +60,7 @@ onMounted(() => {
 })
 
 function dismiss() {
-  localStorage.setItem(STORAGE_KEY, APP_VERSION)
+  void markVersionSeen(APP_VERSION)
   visible.value = false
 }
 

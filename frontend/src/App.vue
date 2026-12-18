@@ -10,6 +10,7 @@ import KometaCreatorPane from './components/editor/KometaCreatorPane.vue'
 import ActivityTray from './components/layout/ActivityTray.vue'
 import NotificationContainer from './components/NotificationContainer.vue'
 import UpdateAnnouncementModal from './components/UpdateAnnouncementModal.vue'
+import { markVersionSeen } from '@/services/lastSeenVersion'
 import ChangelogModal from './components/ChangelogModal.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
 import PosterSetupGuide from './components/settings/PosterSetupGuide.vue'
@@ -211,12 +212,12 @@ function onV2TourClose() {
 const POSTER_GUIDE_PENDING = 'simposter-poster-guide-pending'
 function onOnboardingDone() {
   // The wizard was the introduction; don't follow it with this version's notes.
-  try { localStorage.setItem('simposter-last-seen-version', APP_VERSION) } catch { /* ignore */ }
+  void markVersionSeen(APP_VERSION)
   showOnboarding.value = false
   showQuickGuide.value = true
-  // The poster setup guide follows the quick guide; remembered so a reload in
-  // between still shows it once (v1.9.53).
-  try { localStorage.setItem(POSTER_GUIDE_PENDING, '1') } catch { /* ignore */ }
+  // v1.9.139: the poster setup guide no longer follows the wizard (it covers the
+  // same ground); it stays in Settings → Libraries and Help.
+  try { localStorage.removeItem(POSTER_GUIDE_PENDING) } catch { /* ignore */ }
   notifyOnboardingSaved()
 }
 
@@ -281,9 +282,6 @@ const checkPendingPosterGuide = () => {
 }
 const handleQuickGuideDone = () => {
   showQuickGuide.value = false
-  if (posterGuideReady()) {
-    showPosterGuide.value = true
-  }
   const firstLib = settings.plex.value.libraryMappings?.[0]
   if (firstLib?.id) {
     router.push({ name: 'movies', query: { library: firstLib.id } })
