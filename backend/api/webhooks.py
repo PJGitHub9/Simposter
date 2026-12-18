@@ -1188,7 +1188,7 @@ def radarr_webhook(
     if _target_kind == "media_server":
         is_plex_webhook = False
         server_id, library_id = _resolved_server, _resolved_library
-    elif _target_kind == "plex" and (group_id or group):
+    elif _target_kind == "plex" and ((group_id or group) or webhook_candidates):
         # Group webhook with a Plex member: look up in that Plex library, with
         # the group's Jellyfin/Emby libraries as the fallback.
         library_id = _resolved_library
@@ -1459,7 +1459,7 @@ def sonarr_webhook(
     if _target_kind == "media_server":
         is_plex_webhook = False
         server_id, library_id = _resolved_server, _resolved_library
-    elif _target_kind == "plex" and (group_id or group):
+    elif _target_kind == "plex" and ((group_id or group) or webhook_candidates):
         # Group webhook with a Plex member: look up in that Plex library, with
         # the group's Jellyfin/Emby libraries as the fallback.
         library_id = _resolved_library

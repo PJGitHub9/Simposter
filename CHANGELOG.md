@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.144 (2026-12-18)
+
+### Fixed
+- **Older webhooks reach Jellyfin/Emby libraries:** a webhook with no library in its address (or one for a removed library) now searches Plex first, then the Jellyfin/Emby libraries in your library groups, so a title in a Jellyfin-only library still gets its poster.
+- **Older webhook held for a later download:** a title found by a library's webhook earlier no longer stops the older webhook on the next download, when every library's webhook misses.
+- **No second drawing:** once the older webhook has run for a title, a library webhook that arrives late for it is skipped.
+- **Wizard webhooks with a switched-off Radarr/Sonarr:** the wizard now reads the webhooks of switched-off ones too, so a library that isn't linked still gets its webhook in the next one.
+- **Webhook docs:** "first Radarr" now says first enabled; the debugging section uses the per-library address with `&test=true`, and a wrong secret is listed as 401.
+
 ## v1.9.143 (2026-12-18)
 
 ### Fixed

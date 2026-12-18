@@ -251,10 +251,49 @@ def test_prune_moved_and_group_name_hook():
     assert c.get("/api/arr/r1/webhook").json()["status"] == "exists"
 
 
+def test_new_event_and_late_library_webhook():
+    """v1.9.144: an earlier event's find doesn't drop a later older webhook,
+    and a library webhook arriving after the older one ran is skipped."""
+    setup()
+    wh._deferred_older.clear(); wh._scoped_runs.clear()
+    ran = []
+    wh.scoped_started("radarr::11"); wh.scoped_finished("radarr::11", True)
+    # Later event: every library webhook misses, the older one still runs.
+    wh.scoped_started("radarr::11")
+    wh.defer_older("radarr", "11", lambda **kw: ran.append("older11"), {})
+    wh.scoped_finished("radarr::11", False)
+    assert ran == ["older11"]
+    # The older one ran: a library webhook arriving now is skipped.
+    assert wh._check_scoped_cooldown("radarr", "gB", "11", "movie") == "self"
+    # Older one queued after every library missed: same.
+    wh.scoped_started("radarr::12"); wh.scoped_finished("radarr::12", False)
+    assert wh.defer_older("radarr", "12", lambda **kw: None, {}) == "run"
+    assert wh._check_scoped_cooldown("radarr", "gB", "12", "movie") == "self"
+
+
+def test_older_webhook_also_searches_jellyfin_libraries():
+    """v1.9.144: with Plex set up, a webhook with no library searches Plex
+    first, then the library groups' Jellyfin/Emby libraries."""
+    setup()
+    from backend.api import webhook_lookup as wl
+    from backend.config import settings
+    old = (settings.PLEX_URL, settings.PLEX_TOKEN)
+    settings.PLEX_URL, settings.PLEX_TOKEN = "http://plex", "t"
+    try:
+        kind, sid, lid, cands = wl._resolve_webhook_target(None, None, "movie")
+        assert (kind, sid, lid) == ("plex", "plex-1", None), (kind, sid, lid)
+        assert ("jellyfin-1", "L1") in (cands or []) and ("jellyfin-1", "L2") in cands, cands
+        # A Plex library id still searches that library only.
+        assert wl._resolve_webhook_target(None, "7", "movie")[3] is None
+    finally:
+        settings.PLEX_URL, settings.PLEX_TOKEN = old
+
+
 if __name__ == "__main__":
     _harness.run([test_older_and_per_library_hooks_never_both_draw, test_cooldown_scope_by_name_and_library_id,
                   test_title_held_by_another_library_stops_at_once, test_target_groups,
                   test_older_webhook_runs_only_when_every_library_misses, test_library_in_no_group,
                   test_not_linked_again_and_sync_only, test_disabled_first_radarr, test_library_id_hooks_and_filtered_status,
                   test_prune_on_a_radarr_left_with_no_library,
-                  test_prune_moved_and_group_name_hook])
+                  test_prune_moved_and_group_name_hook, test_new_event_and_late_library_webhook,
+                  test_older_webhook_also_searches_jellyfin_libraries])

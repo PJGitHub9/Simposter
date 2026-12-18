@@ -199,7 +199,7 @@
                 <option value="">Not linked</option>
                 <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ inst.name || inst.url }}{{ inst.enabled === false ? ' (disabled)' : '' }}</option>
               </select>
-              <span class="help-text">Sends this library's webhook (not linked: the first {{ arrLabel }}) and lets a rule use a {{ arrLabel }} tag. Simposter only reads tags.</span>
+              <span class="help-text">Sends this library's webhook (not linked: the first enabled {{ arrLabel }}) and lets a rule use a {{ arrLabel }} tag. Simposter only reads tags.</span>
             </label>
           </div>
           <PosterModeRules

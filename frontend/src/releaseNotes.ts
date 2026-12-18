@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.144',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Older webhooks (no library in the address) search Plex first, then your Jellyfin/Emby libraries, so Jellyfin-only titles get their poster',
+          "A title found earlier no longer stops the older webhook on a later download when every library's webhook misses",
+          'A library webhook that arrives after the older one already ran for a title is skipped, so nothing is drawn twice',
+          'The setup wizard reads switched-off Radarr/Sonarr webhooks too, so unlinked libraries keep their webhook',
+          'Webhook docs and hints: "first enabled" Radarr/Sonarr, per-library test address, 401 for a wrong secret',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.143',
     date: '2026-12-18',
     sections: [

@@ -33,7 +33,7 @@ http://your-server:8003/api/webhook/radarr?group_id=<library id>
 http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<library id>
 ```
 
-Which libraries a Radarr or Sonarr serves comes from the library's **Radarr/Sonarr** link in Settings → Libraries. A library that isn't linked counts for the first Radarr (movies) or Sonarr (TV) in Settings → Media Servers. When one Radarr serves two libraries it gets a webhook for each: each looks the title up in its own library, so only the library that has it gets a poster, and the other webhook stops quietly (at once when Simposter already knows the title is in the other library). The setup wizard updates the webhooks after its library step, including on a re-run: it first adds the webhooks each Radarr now needs, then removes the ones for libraries another Radarr serves now. If adding fails, the old ones are kept and a note says so. If you change a link later, **Each movie/TV library** in Settings → Media Servers adds the missing webhooks, and the webhook left in the other Radarr is listed with the older ones to remove.
+Which libraries a Radarr or Sonarr serves comes from the library's **Radarr/Sonarr** link in Settings → Libraries. A library that isn't linked counts for the first enabled Radarr (movies) or Sonarr (TV) in Settings → Media Servers. When one Radarr serves two libraries it gets a webhook for each: each looks the title up in its own library, so only the library that has it gets a poster, and the other webhook stops quietly (at once when Simposter already knows the title is in the other library). The setup wizard updates the webhooks after its library step, including on a re-run: it first adds the webhooks each Radarr now needs, then removes the ones for libraries another Radarr serves now. If adding fails, the old ones are kept and a note says so. If you change a link later, **Each movie/TV library** in Settings → Media Servers adds the missing webhooks, and the webhook left in the other Radarr is listed with the older ones to remove.
 
 Settings → Automation's **Make a webhook URL** builds the same per-library address (`?group_id=`), and needs a library to build one. An older address with `?group=<library name>` or `?library_id=<Plex library id>` still works and is treated as that library's webhook. If the name or id no longer matches a library, it acts as an older webhook (below).
 
@@ -61,7 +61,7 @@ http://your-server:8003/api/webhook/radarr?group_id=<group id>
 - If a Jellyfin/Emby server in the group hasn't imported the file yet when the webhook arrives (common with upgrades, which can get a new item there), Simposter looks for it again over the next ~40 minutes and sends the poster as soon as it shows up, with its own notification. That server's next library scan also delivers it, so nothing is lost after a restart.
 - Older addresses with `?group=<name>` (matched ignoring upper/lower case) or `?library_id=<Plex library id>` still work and count as that library's webhook. Renaming the library breaks a `?group=` address, so the id is the safer choice.
 
-A webhook with no library in its address is the older kind (see **Older webhooks** above): it still works and searches all your libraries, but new ones are always per library.
+A webhook with no library in its address is the older kind (see **Older webhooks** above): it still works and searches Plex first, then the Jellyfin/Emby libraries in your library groups, but new ones are always per library.
 
 ---
 
@@ -162,10 +162,10 @@ This is a general troubleshooting checklist — two of the steps below use test 
 1. **`GET /api/webhook/test`** — a plain, generic connectivity check, unrelated to Radarr/Sonarr/Tautulli specifically. Hit it directly in a browser (`http://your-server:8003/api/webhook/test`) to confirm the Simposter server itself is reachable at all, before troubleshooting anything webhook-specific.
 2. **`test=true`** — a dry-run flag for one *specific* webhook call. It's not something you configure inside Radarr/Sonarr/Tautulli or set anywhere in Simposter's Settings — you add it yourself, by hand, as an extra query param on the exact same webhook URL you already set up (the one from the Radarr/Sonarr/Tautulli sections above), then paste that into a browser or `curl` it directly. It logs what Simposter received and parsed out of the payload without touching Plex or generating anything, e.g.:
    ```
-   http://your-server:8003/api/webhook/radarr/uniformlogo/default?test=true
+   http://your-server:8003/api/webhook/radarr?group_id=<library id>&test=true
    ```
-   Use `?test=true` if it's the first query param on the URL, or `&test=true` if you're already passing `secret`/`include_seasons`/`template_id` — see each section above for the exact join character for that source.
+   Copy the library's address from Settings and add `&test=true` to the end (use `?test=true` only if the address has no `?` yet).
 3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR_WEBHOOK]`/`[SONARR_WEBHOOK]`/`[TAUTULLI_WEBHOOK]` prefixes), so you can confirm it arrived even without appending `test=true`.
 4. Confirm the item isn't set to Keep server poster (a rule on its library group, or set by hand).
 5. Check the log line about where Simposter searched — if it says there was nowhere to look, check that your library group is saved in Settings → Libraries and the server is enabled in Settings → Media Servers.
-6. If you've set a webhook secret, double check it's actually being sent — a mismatched or missing secret is a silent rejection (403), not an error dialog.
+6. If you've set a webhook secret, double check it's actually being sent — a mismatched or missing secret is rejected with 401, not an error dialog.

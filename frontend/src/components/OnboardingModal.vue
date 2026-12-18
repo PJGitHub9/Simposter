@@ -533,7 +533,10 @@ const { error: notifyError } = useNotification()
 const syncArrWebhooks = () => {
   const { types, url } = arrHooked.value
   const typed = /^https?:\/\//i.test(url) ? url : ''
-  const list = settings.arrInstances.value.filter(i => i.enabled !== false && i.url)
+  // Switched-off ones are read too: their webhooks show the kind is in use
+  // and give the address, though only enabled ones are updated (v1.9.144).
+  const all = settings.arrInstances.value.filter(i => i.url)
+  const list = all.filter(i => i.enabled !== false)
   const enc = (id: string) => encodeURIComponent(id)
   const appName = (inst: ArrInstance) => inst.name || (inst.type === 'radarr' ? 'Radarr' : 'Sonarr')
   const post = async (inst: ArrInstance, base: string, prune: boolean) => {
@@ -549,7 +552,7 @@ const syncArrWebhooks = () => {
   void (async () => {
     // Each one's own Simposter address, from its existing webhooks.
     const own: Record<string, string> = {}
-    await Promise.all(list.map(async inst => {
+    await Promise.all(all.map(async inst => {
       try {
         const r = await fetch(`${apiBase}/api/arr/${enc(inst.id)}/webhooks`)
         const d = await r.json().catch(() => ({}))
@@ -557,10 +560,10 @@ const syncArrWebhooks = () => {
       } catch { own[inst.id] = '' }
     }))
     // Kinds in use: set up here, or with a webhook in any of that kind.
-    const inUse = new Set([...types, ...list.filter(i => own[i.id]).map(i => i.type)])
+    const inUse = new Set([...types, ...all.filter(i => own[i.id]).map(i => i.type)])
     const baseFor = (inst: ArrInstance) => own[inst.id]
       || (types.includes(inst.type) ? typed : '')
-      || list.map(i => own[i.id]).find(Boolean) || typed
+      || all.map(i => own[i.id]).find(Boolean) || typed
     const todo = list.filter(i => inUse.has(i.type)).map(i => ({ inst: i, base: baseFor(i) })).filter(x => x.base)
     // First add the missing ones everywhere; only then remove moved ones.
     const added = await Promise.allSettled(todo.map(x => post(x.inst, x.base, false)))

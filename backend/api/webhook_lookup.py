@@ -323,7 +323,10 @@ def _resolve_webhook_target(server_id: Optional[str], library_id: Optional[str],
         if owner:
             return ("media_server", owner, library_id, None)
     if settings.PLEX_URL and settings.PLEX_TOKEN:
-        return ("plex", "plex-1", library_id, None)
+        # A webhook with no library (the older kind) searches Plex first, then
+        # the Jellyfin/Emby libraries in the library groups, so a title in a
+        # Jellyfin-only library still gets its poster (v1.9.144).
+        return ("plex", "plex-1", library_id, (members or None) if not library_id else None)
     if members:
         return ("media_server", None, None, members)
     server_libs = _nonplex_server_libraries(media_type)

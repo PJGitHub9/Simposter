@@ -115,7 +115,10 @@ def scoped_started(key: str) -> None:
     with _webhook_cooldown_lock:
         now = time.time()
         _tidy(now)
-        st = _scoped_runs.setdefault(key, {"t": now, "pending": 0, "found": False})
+        st = _scoped_runs.get(key)
+        if st is None or st["pending"] == 0:
+            # A new event for this title: an earlier one's result doesn't count (v1.9.144).
+            st = _scoped_runs[key] = {"t": now, "pending": 0, "found": False}
         st["pending"] += 1
         st["t"] = now
 
@@ -137,6 +140,9 @@ def scoped_finished(key: str, found: bool) -> None:
             item = _deferred_older.pop(key, None)
             if item and not st["found"]:
                 run = item
+                # Taken now: a library webhook arriving late for this title is
+                # skipped, so it's never drawn twice (v1.9.144).
+                _webhook_cooldowns[key] = time.time()
     if run:
         _t, func, kwargs = run
         logger.info("[WEBHOOK] No library's webhook found the title; running the older webhook for every library")
@@ -156,6 +162,8 @@ def defer_older(prefix: str, suffix: str, func, kwargs: dict) -> str:
         _tidy(now)
         st = _scoped_runs.get(key)
         if st and st["pending"] == 0:
+            if not st["found"]:
+                _webhook_cooldowns[key] = now
             return "drop" if st["found"] else "run"
         _deferred_older[key] = (now, func, kwargs)
     return "held"
