@@ -187,7 +187,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <div v-if="running && action === 'design'" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * (total - left) / total)}%` : '0%' }" /></div>
     <p v-if="current" class="bt-sub">{{ current }}</p>
     <p v-if="error" class="bt-note bt-error">{{ error }}</p>
-    <p v-if="summary" class="bt-note">{{ summary }}</p>
+    <p v-if="summary" class="bt-note bt-done">{{ summary }}</p>
     <ul v-if="results.length" class="bt-results">
       <li v-for="r in results" :key="r.title" :class="{ 'bt-miss': r.miss }">
         <strong>{{ r.title }}</strong>

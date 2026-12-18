@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.9.134 (2026-12-18)
+
+`pr-116-test` branch. More animations and small touches across the app. All of them only play with **Settings → Advanced → UI animations** on, and none on systems set to reduce motion. Nothing works differently.
+
+### Changed
+- **Buttons** give a little under a press (Batch Edit's bar, the app's accent and outline buttons, small buttons and chips).
+- **Batch Edit:**
+  - The three mode cards lift under the pointer and the picked one glows; the options below rise in when you switch.
+  - The bar at the bottom slides up when you pick titles, and the "selected" count pops when it changes.
+  - While an import or batch runs, a light sweeps across the bar's button and the progress bar. The button now keeps the longer progress line from v1.9.133 to one line (the full line shows when you point at it), with or without animations.
+  - Each title's result slides in as it finishes; the closing "Done: …" line rises in with a glow, and an error gives a small shake. A finished step's tick pops in the Import steps.
+- **Unsaved changes:** the Unsaved marks pop in (Settings header, a library's card, the dots in a library's side menu), the amber edge draws down a changed section of a library's window, and Settings sections ease into their amber look.
+- **Settings:** the accent bar beside the open section grows in (sideways on phones), sections fade in when you switch, the Saved line rises in with a glow, and a save error shakes.
+- **Side menu:** the accent bar beside the open page grows in.
+- **List view:** rows fade in a few at a time and ease their highlight.
+- **Title cards** on a show's page pop in like poster cards and lift under the pointer.
+- **Toasts and the Activity panel:** the success tick draws itself in toasts and on the Activity pill when a job finishes, and a toast's cross draws in.
+
 ## v1.9.133 (2026-12-18)
 
 `pr-116-test` branch. Clearer MediUX import progress, and plainer wording for what happens when a new show or movie is added.

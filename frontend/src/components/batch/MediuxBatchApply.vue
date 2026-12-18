@@ -489,7 +489,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
     <p v-if="running" class="bt-note">{{ nowLine || `Starting the import of ${total} ${mediaType === 'tv' ? 'shows' : 'movies'}…` }} <span class="mba-small">({{ done }} of {{ total }} finished)</span></p>
     <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * done / total)}%` : '0%' }" /></div>
     <p v-if="error" class="bt-note bt-error">{{ error }}</p>
-    <p v-if="summary" class="bt-note">{{ summary }}</p>
+    <p v-if="summary" class="bt-note bt-done">{{ summary }}</p>
     <ul v-if="results.length" class="bt-results">
       <li v-for="(r, i) in results" :key="i" :class="{ 'bt-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length && !r.reset?.length && !r.others?.length }">
         <strong>{{ r.title }}</strong>

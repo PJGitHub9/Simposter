@@ -549,7 +549,95 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .tile-move { transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
   /* Dragging files over Your images: the box breathes until they're dropped. */
   :root[data-motion='on'] .images-card.dragging { animation: sp-breathe 1.2s ease-in-out infinite; }
+
+  /* v1.9.134. */
+  /* Buttons give a little under a press. */
+  :root[data-motion='on'] :is(.btn-plex, .btn-save, .bb-primary, .bb-ghost, .bt-btn-sm, .tc-chip, .chip, .section-tab, .batch-mode button) {
+    transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  }
+  :root[data-motion='on'] :is(.btn-plex, .btn-save, .bb-primary, .bb-ghost, .bt-btn-sm, .tc-chip, .chip):active:not(:disabled) { transform: scale(0.97); }
+
+  /* Batch Edit: the three mode cards lift under the pointer, the picked one
+     glows, and the options below rise in when you switch. */
+  :root[data-motion='on'] .batch-mode button:hover:not(.on) { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); }
+  :root[data-motion='on'] .batch-mode button.on { box-shadow: 0 0 0 1px var(--accent), 0 6px 22px color-mix(in srgb, var(--accent) 22%, transparent); }
+  :root[data-motion='on'] .controls-panel > .bt,
+  :root[data-motion='on'] .controls-panel > section.bt { animation: sp-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* The bar at the bottom slides up when you pick titles; the count pops. */
+  :root[data-motion='on'] .batch-bar { animation: sp-bar-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* A running import or batch: a light sweeps across the button and the bar. */
+  :root[data-motion='on'] .bb-primary.busy::after,
+  :root[data-motion='on'] .bt-bar span::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+    animation: sp-sheen 1.6s ease-in-out infinite;
+  }
+  :root[data-motion='on'] .bt-bar span { position: relative; overflow: hidden; }
+  /* Each title's result slides in as it finishes; the closing line rises in
+     with a glow, an error with a small shake. */
+  :root[data-motion='on'] .bt-results > li { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .bt-done { animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), sp-glow-text 1.4s ease-out; }
+  :root[data-motion='on'] .bt-error { animation: sp-nudge 0.4s ease; }
+  :root[data-motion='on'] .bt-warn { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Walkthrough steps at the top of Import: a finished step's tick pops. */
+  :root[data-motion='on'] .mba-steps li.done::before { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+
+  /* Unsaved changes: the marks pop in and the amber edge draws down the
+     section, so you see the moment something changes. */
+  :root[data-motion='on'] :is(.unsaved-dot, .unsaved-badge, .lp-nav-unsaved) { display: inline-block; animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  :root[data-motion='on'] .lp-sec-unsaved > .lp-panel { animation: sp-edge 0.45s ease-out; }
+  :root[data-motion='on'] .section-unsaved { transition: border-color 0.3s ease, background-color 0.3s ease; }
+
+  /* List view: rows fade in a few at a time and ease their highlight. */
+  :root[data-motion='on'] .list-row { animation: sp-fade 0.3s ease backwards; }
+  :root[data-motion='on'] .list-row:nth-child(2) { animation-delay: 0.02s; }
+  :root[data-motion='on'] .list-row:nth-child(3) { animation-delay: 0.04s; }
+  :root[data-motion='on'] .list-row:nth-child(4) { animation-delay: 0.06s; }
+  :root[data-motion='on'] .list-row:nth-child(5) { animation-delay: 0.08s; }
+  :root[data-motion='on'] .list-row:nth-child(6) { animation-delay: 0.1s; }
+  :root[data-motion='on'] .list-row:nth-child(7) { animation-delay: 0.12s; }
+  :root[data-motion='on'] .list-row:nth-child(8) { animation-delay: 0.14s; }
+  :root[data-motion='on'] .list-row:nth-child(n+9) { animation-delay: 0.16s; }
+  :root[data-motion='on'] .list-row td { transition: background-color 0.15s ease; }
+
+  /* Title cards on a show's page pop in like poster cards and lift under the pointer. */
+  :root[data-motion='on'] .tc-grid > .tc-item { animation: sp-pop 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(2) { animation-delay: 0.03s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(3) { animation-delay: 0.06s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(4) { animation-delay: 0.09s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(5) { animation-delay: 0.12s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(n+6) { animation-delay: 0.15s; }
+  :root[data-motion='on'] .tc-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  :root[data-motion='on'] .tc-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
+
+  /* Toasts and the Activity panel: the tick draws itself, a cross draws in. */
+  :root[data-motion='on'] .notification .sp-tick { stroke-dasharray: 20; animation: sp-draw20 0.4s ease-out 0.15s backwards; }
+  :root[data-motion='on'] .notification .sp-x { stroke-dasharray: 9; animation: sp-draw9 0.25s ease-out 0.15s backwards; }
+  :root[data-motion='on'] .act-ring .ok path { stroke-dasharray: 24; animation: sp-draw 0.35s ease-out backwards; }
+
+  /* Side menu and Settings sections: the accent bar by the open page grows
+     in; a Settings section fades in when you switch to it. Fade only, as the
+     sections hold windows that a moving parent would shift. */
+  :root[data-motion='on'] :is(.nav-btn, .submenu-btn).active::before,
+  :root[data-motion='on'] .tabs-container .tab.active::before { animation: sp-bar-grow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .tabs-container .tab { transition: background-color 0.18s ease, color 0.18s ease; }
+  @media (max-width: 900px) {
+    :root[data-motion='on'] .tabs-container .tab.active::before { animation-name: sp-bar-grow-x; }
+  }
+  :root[data-motion='on'] .tab-content-wrapper > * { animation: sp-fade 0.22s ease; }
+  /* The Saved line at the top of Settings rises in; a save error shakes. */
+  :root[data-motion='on'] .save-status.success { display: inline-block; animation: sp-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), sp-glow-text 1.4s ease-out; }
+  :root[data-motion='on'] .save-status.error { display: inline-block; animation: sp-nudge 0.4s ease; }
 }
+@keyframes sp-bar-grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes sp-bar-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes sp-bar-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes sp-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes sp-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@keyframes sp-edge { from { box-shadow: inset 0 0 0 #fbbf24; } 40% { box-shadow: inset 6px 0 0 #fbbf24; } to { box-shadow: inset 3px 0 0 #fbbf24; } }
+@keyframes sp-glow-text { 0% { text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); } 100% { text-shadow: none; } }
+@keyframes sp-draw20 { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+@keyframes sp-draw9 { from { stroke-dashoffset: 9; } to { stroke-dashoffset: 0; } }
 @keyframes sp-menu { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes sp-breathe {
   0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }

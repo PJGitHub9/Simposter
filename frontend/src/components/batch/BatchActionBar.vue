@@ -27,14 +27,14 @@ const emit = defineEmits<{
 
 <template>
   <div v-if="count > 0 || processing" class="batch-bar" role="region" aria-label="Selected titles">
-    <strong class="bb-count">{{ count }} selected</strong>
+    <strong class="bb-count" v-flash:pop="count">{{ count }} selected</strong>
     <button v-if="count < total" type="button" class="bb-link" @click="emit('select-all')">Select all {{ total }}</button>
     <button type="button" class="bb-link muted" @click="emit('clear')">Clear</button>
     <span class="bb-sep" aria-hidden="true"></span>
     <template v-if="mode === 'create'">
       <span class="bb-preset">Preset: <b>{{ presetName || 'none picked' }}</b></span>
       <button type="button" class="bb-ghost" @click="emit('settings')">Change settings</button>
-      <button type="button" class="bb-primary" :disabled="!canProcess" @click="emit('process')">
+      <button type="button" class="bb-primary" :class="{ busy: processing }" :disabled="!canProcess" :title="processing ? progress : undefined" @click="emit('process')">
         {{ processing ? (progress || 'Processing…') : `Process ${count} ${noun}` }}
       </button>
     </template>
@@ -46,7 +46,7 @@ const emit = defineEmits<{
       <span class="bb-preset bb-choices" :title="importSummary">{{ importSummary }}</span>
       <button type="button" class="bb-ghost" :disabled="processing" @click="emit('guide')">Walk me through it</button>
       <button v-if="hasResults && !processing" type="button" class="bb-ghost" @click="emit('settings')">See results</button>
-      <button type="button" class="bb-primary" :disabled="!canImport || processing" @click="emit('process')">
+      <button type="button" class="bb-primary" :class="{ busy: processing }" :disabled="!canImport || processing" :title="processing ? progress : undefined" @click="emit('process')">
         {{ processing ? (progress || 'Importing…') : `Import for ${count} ${noun}` }}
       </button>
     </template>
@@ -69,7 +69,7 @@ const emit = defineEmits<{
   border: 1px solid rgba(61, 214, 183, 0.4);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
 }
-.bb-count { font-size: var(--fs-body); }
+.bb-count { display: inline-block; font-size: var(--fs-body); }
 .bb-link { padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--fs-small); cursor: pointer; }
 .bb-link.muted { color: var(--text-secondary); }
 .bb-sep { width: 1px; height: 22px; background: var(--border); }
@@ -81,6 +81,9 @@ const emit = defineEmits<{
 .bb-choices { min-width: 0; flex: 1 1 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-primary { margin-left: auto; padding: 9px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #0b0f17; font-size: var(--fs-small); font-weight: 700; cursor: pointer; }
 .bb-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+/* v1.9.134: while it runs, the button shows the progress line, so keep it to one line. */
+.bb-primary.busy { position: relative; overflow: hidden; max-width: min(460px, 100%); white-space: nowrap; text-overflow: ellipsis; }
+.bb-primary.busy:disabled { opacity: 0.85; cursor: progress; }
 /* Below 1200px the preview becomes a sheet fixed to the bottom; the bar sits
    fixed under it (the views move the sheet up). */
 @media (max-width: 1200px) {

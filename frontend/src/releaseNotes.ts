@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.134',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'More animations, with Settings > Advanced > UI animations on: buttons give under a press, Batch Edit\'s mode cards lift, its bottom bar slides up and its count pops, and a light sweeps across a running import.',
+          'Batch results slide in as each title finishes, the closing line glows, and errors give a small shake.',
+          'Unsaved marks pop in and a changed library section\'s amber edge draws in; the Saved line in Settings rises in with a glow.',
+          'Settings sections fade in, the accent bar beside the open page grows in, list rows and title cards appear a few at a time, and success ticks draw themselves.',
+          'Batch Edit\'s Import button keeps its progress line to one line while it runs.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.133',
     date: '2026-12-18',
     sections: [
