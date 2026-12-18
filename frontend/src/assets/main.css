@@ -528,6 +528,10 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .preset-card-body,
   :root[data-motion='on'] .new-form,
   :root[data-motion='on'] .images-body { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Walkthroughs (Poster setup, a library's Artwork, Batch Edit's import): each
+     step rises in and the progress bar slides along. */
+  :root[data-motion='on'] .gs-step { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .gs-progress-fill { transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
   /* Jump bar chips and the In preview tag. */
   :root[data-motion='on'] .jump-chip { transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease; }
   :root[data-motion='on'] .jump-chip:hover { transform: translateY(-1px); }

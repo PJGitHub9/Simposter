@@ -244,7 +244,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
   <section class="mba" aria-label="Import from MediUX">
     <div class="mba-guide">
       <span>New to this? Answer a few questions and the form below is filled in for you.</span>
-      <button type="button" class="mba-guide-btn" :disabled="running" @click="showGuide = true">Walk me through it</button>
+      <button type="button" class="btn-save mba-guide-btn" :disabled="running" @click="showGuide = true">Walk me through it</button>
     </div>
     <MediuxBatchGuide
       v-if="showGuide"
@@ -443,8 +443,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
 <style scoped>
 .mba { display: flex; flex-direction: column; gap: 14px; }
 .mba-guide { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: var(--fs-small); color: var(--text-secondary); }
-.mba-guide-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
-.mba-guide-btn:disabled { opacity: 0.5; cursor: default; }
+.mba-guide-btn { padding: 6px 12px; font-size: var(--fs-meta); }
+.mba-guide-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .mba-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
 .mba-error { color: #ff6b6b; }
 .mba-small { font-size: var(--fs-small); }

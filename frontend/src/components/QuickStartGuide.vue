@@ -89,7 +89,7 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
 
 <template>
   <Teleport to="body">
-    <div class="qs-backdrop">
+    <div class="modal-overlay qs-backdrop">
       <div class="qs-modal">
         <div class="qs-header">
           <div class="qs-icon">🗺️</div>
@@ -109,7 +109,7 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
         </div>
 
         <div class="qs-actions">
-          <button class="qs-btn-primary" @click="emit('done')">Let's go!</button>
+          <button type="button" class="btn-plex qs-btn-primary" @click="emit('done')">Let's go!</button>
         </div>
       </div>
     </div>
@@ -130,8 +130,8 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
 }
 
 .qs-modal {
-  background: #12141f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 16px;
   padding: 28px 28px 22px;
   width: 100%;
@@ -151,8 +151,8 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
 }
 
 .qs-icon { font-size: 32px; flex-shrink: 0; }
-.qs-title { margin: 0 0 2px; font-size: var(--fs-heading); font-weight: 700; color: #eef2ff; }
-.qs-sub { margin: 0; font-size: var(--fs-small); color: #8892aa; }
+.qs-title { margin: 0 0 2px; font-size: var(--fs-heading); font-weight: 700; color: var(--text-primary); }
+.qs-sub { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); }
 
 .qs-grid {
   display: grid;
@@ -161,8 +161,8 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
 }
 
 .qs-card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 10px;
   padding: 14px;
   display: flex;
@@ -171,16 +171,16 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   transition: border-color 0.15s, background 0.15s;
 }
 .qs-card:hover {
-  border-color: rgba(61, 214, 183, 0.25);
-  background: rgba(61, 214, 183, 0.04);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 
 .qs-card-icon { font-size: var(--fs-heading); line-height: 1; }
-.qs-card-name { font-size: var(--fs-small); font-weight: 700; color: #eef2ff; }
-.qs-card-desc { font-size: var(--fs-meta); color: #8892aa; line-height: 1.45; flex: 1; }
+.qs-card-name { font-size: var(--fs-small); font-weight: 700; color: var(--text-primary); }
+.qs-card-desc { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.45; flex: 1; }
 .qs-card-nav {
   font-size: var(--fs-caption); font-weight: 600;
-  color: var(--accent, #3dd6b7);
+  color: var(--accent);
   margin-top: 4px;
 }
 
@@ -188,13 +188,13 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   display: flex;
   justify-content: flex-end;
   padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 .qs-btn-primary {
   padding: 9px 28px;
-  background: var(--accent, #3dd6b7);
-  color: #0b0d14;
+  background: var(--accent);
+  color: var(--accent-contrast);
   border: none;
   border-radius: 8px;
   font-size: var(--fs-body);

@@ -166,5 +166,5 @@ defineExpose({ apply, changed, planGroupIds })
 <style scoped src="./onboardingForm.css"></style>
 <style scoped>
 select.ob-input { appearance: auto; }
-.ob-sub-head { margin: 10px 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, #94a3b8); }
+.ob-sub-head { margin: 10px 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, var(--text-secondary)); }
 </style>

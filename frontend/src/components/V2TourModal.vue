@@ -221,7 +221,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
 
 <template>
   <Teleport to="body">
-    <div class="ob-backdrop">
+    <div class="modal-overlay ob-backdrop">
       <div class="ob-modal" :class="{ wide: step === 'libraries' || step === 'arr' }">
         <div class="ob-dots">
           <span v-for="(s, i) in visibleSteps" :key="s" class="ob-dot" :class="{ active: i === stepIndex, done: i < stepIndex }" />
@@ -388,34 +388,34 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .ob-modal {
-  background: #12141f; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px;
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent); border-radius: 16px;
   padding: 32px 28px 24px; width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 16px;
 }
 .ob-modal.wide { max-width: 860px; }
 .ob-dots { display: flex; gap: 6px; justify-content: center; }
-.ob-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); transition: background-color 0.2s; }
-.ob-dot.active { background: var(--accent, #3dd6b7); width: 20px; border-radius: 4px; }
-.ob-dot.done { background: rgba(61, 214, 183, 0.4); }
+.ob-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 15%, transparent); transition: background-color 0.2s; }
+.ob-dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
+.ob-dot.done { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 .ob-icon { font-size: 34px; text-align: center; line-height: 1; }
-.ob-title { margin: 0; font-size: var(--fs-heading); font-weight: 700; color: #eef2ff; text-align: center; }
-.ob-sub { margin: 0; font-size: var(--fs-small); color: #8892aa; text-align: center; line-height: 1.5; }
+.ob-title { margin: 0; font-size: var(--fs-heading); font-weight: 700; color: var(--text-primary); text-align: center; }
+.ob-sub { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); text-align: center; line-height: 1.5; }
 .ob-actions {
   display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
-  margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 4px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 .ob-btn-primary {
-  padding: 9px 22px; background: var(--accent, #3dd6b7); color: #0b0d14; border: none; border-radius: 8px;
+  padding: 9px 22px; background: var(--accent); color: var(--accent-contrast); border: none; border-radius: 8px;
   font-size: var(--fs-body); font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px;
 }
 .ob-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .ob-btn-ghost {
-  padding: 9px 14px; background: transparent; color: #8892aa; border: none; border-radius: 8px;
+  padding: 9px 14px; background: transparent; color: var(--text-secondary); border: none; border-radius: 8px;
   font-size: var(--fs-body); cursor: pointer;
 }
-.ob-btn-ghost:hover { color: #dbe4ff; }
+.ob-btn-ghost:hover { color: var(--text-primary); }
 .ob-spinner {
-  display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255, 255, 255, 0.25);
+  display: inline-block; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--text-primary) 25%, transparent);
   border-top-color: currentColor; border-radius: 50%; animation: ob-spin 0.8s linear infinite;
 }
 @keyframes ob-spin { to { transform: rotate(360deg); } }
@@ -423,17 +423,17 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
 .tour-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
 .tour-card {
   display: flex; gap: 10px; padding: 12px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent); border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
 .tour-card-icon { font-size: 20px; line-height: 1.2; }
-.tour-card-title { font-size: var(--fs-body); font-weight: 600; color: #eef2ff; }
-.tour-card-text { font-size: var(--fs-meta); color: #8892aa; line-height: 1.45; margin-top: 2px; }
-.tour-sub-head { margin: 6px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; }
+.tour-card-title { font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.tour-card-text { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.45; margin-top: 2px; }
+.tour-sub-head { margin: 6px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
 .tour-preset-group { display: flex; flex-direction: column; gap: 6px; }
 .tour-preview { width: 34px; height: 51px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
 .tour-preview.wide { width: 72px; height: 40.5px; }
 .tour-hooks :deep(select) { max-width: 100%; }
-.tour-summary { margin: 0; padding-left: 20px; color: #dbe4ff; font-size: var(--fs-body); line-height: 1.6; }
+.tour-summary { margin: 0; padding-left: 20px; color: var(--text-primary); font-size: var(--fs-body); line-height: 1.6; }
 
 @media (max-width: 520px) {
   .ob-modal { padding: 22px 16px 18px; }

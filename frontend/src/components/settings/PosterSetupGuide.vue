@@ -10,6 +10,7 @@ import { useSettingsStore, type LibraryGroup, type RulePosterMode } from '@/stor
 import { getApiBase } from '@/services/apiBase'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { reevaluatePosterModes } from '@/services/posterModes'
+import GuideShell from '@/components/common/GuideShell.vue'
 
 const emit = defineEmits<{ (e: 'close', saved: boolean): void }>()
 const settings = useSettingsStore()
@@ -280,169 +281,138 @@ async function save() {
 </script>
 
 <template>
-  <div class="psg-overlay" @click.self="emit('close', false)">
-    <div class="psg" role="dialog" aria-label="Poster setup guide">
-      <div class="psg-head">
-        <span class="psg-title">Poster setup</span>
-        <span class="psg-count">{{ idx + 1 }} of {{ steps.length }}</span>
-        <button type="button" class="psg-x" aria-label="Close" @click="emit('close', false)">×</button>
+  <GuideShell title="Poster setup" :index="idx" :count="steps.length" :busy="saving" :can-next="!loading && groups.length > 0"
+              :finish-label="saving ? 'Saving…' : 'Save'" @close="emit('close', false)" @back="back" @next="next" @finish="save">
+    <p v-if="loading">Loading…</p>
+    <p v-else-if="!groups.length">Add a library in Settings → Libraries first. Each library is set up on its own here.</p>
+
+    <template v-else-if="step === 'intro'">
+      <h3>How should your libraries get posters?</h3>
+      <p>A few questions, answered per library ({{ groups.map(g => g.name || kind(g)).join(', ') }}). Movies and shows can work differently.</p>
+      <p class="g-note">Everything here is also in Settings, so you can change it later or run this guide again. A title you set by hand in the editor keeps its own plan.</p>
+    </template>
+
+    <template v-else-if="step === 'new'">
+      <h3>Make a poster for new titles automatically?</h3>
+      <p>When a title is added to your library, Simposter makes its poster with the preset you pick.</p>
+      <div class="g-block">
+        <div v-for="g in groups" :key="g.id" class="g-line psg-lib">
+          <label class="g-check"><input v-model="answers[g.id]!.auto" type="checkbox" /> {{ g.name || kind(g) }}</label>
+          <select v-model="answers[g.id]!.preset" :aria-label="`Preset for ${g.name}`">
+            <option v-for="p in presetList" :key="p.key" :value="p.key">{{ p.name }}</option>
+          </select>
+        </div>
       </div>
+      <p class="g-note">If a library will use MediUX (auto pick), this preset is its fallback when your creators have nothing. That only works with the box ticked.</p>
+    </template>
 
-      <div v-if="loading" class="psg-body">Loading…</div>
-      <div v-else-if="!groups.length" class="psg-body">
-        <p>Add a library in Settings → Libraries first. Each library is set up on its own here.</p>
+    <template v-else-if="step === 'webhooks'">
+      <h3>Posters the moment a title arrives?</h3>
+      <p>Radarr and Sonarr can tell Simposter as soon as they import a title, instead of waiting for the next library scan.</p>
+      <template v-if="arrs.length">
+        <label class="g-label" for="psg-url">Address Radarr and Sonarr use to reach Simposter</label>
+        <input id="psg-url" v-model="simposterUrl" class="g-input" placeholder="http://simposter:8003" />
+        <div class="g-block">
+          <div v-for="i in arrs" :key="i.id" class="g-line psg-lib">
+            <span>{{ i.name || i.type }} ({{ i.type === 'sonarr' ? 'shows' : 'movies' }})</span>
+            <button v-if="!hook[i.id]?.exists" type="button" class="btn-save psg-small" :disabled="hook[i.id]?.busy || !presetForArr(i.type)" @click="setUpWebhook(i)">
+              {{ hook[i.id]?.busy ? 'Setting up…' : 'Set up webhook' }}
+            </button>
+            <span v-if="hook[i.id]?.text" :class="hook[i.id]!.ok ? 'g-ok' : 'g-err'">{{ hook[i.id]!.text }}</span>
+          </div>
+        </div>
+        <p class="g-note">Skip this if you don't want it; library scans still find new titles.</p>
+      </template>
+      <p v-else class="g-note">No Radarr or Sonarr is connected. Add them in Settings → Media Servers, then run this guide again. Library scans still find new titles.</p>
+    </template>
+
+    <template v-else-if="step === 'mediux'">
+      <h3>Use MediUX posters?</h3>
+      <p>MediUX has posters made by the community. Simposter can use the creators you like best.</p>
+      <div class="psg-choice">
+        <label class="g-opt"><input v-model="mediuxOn" type="radio" :value="true" /> <span>Yes</span></label>
+        <label class="g-opt"><input v-model="mediuxOn" type="radio" :value="false" /> <span>No</span></label>
       </div>
-      <div v-else class="psg-body">
-        <template v-if="step === 'intro'">
-          <h3>How should your libraries get posters?</h3>
-          <p>A few questions, answered per library ({{ groups.map(g => g.name || kind(g)).join(', ') }}). Movies and shows can work differently.</p>
-          <p class="psg-note">Everything here is also in Settings, so you can change it later or run this guide again. A title you set by hand in the editor keeps its own plan.</p>
-        </template>
+      <template v-if="mediuxOn">
+        <span class="g-label">Your favourite creators, best first (up to 5, their MediUX user names)</span>
+        <div class="psg-creators">
+          <input v-for="(_c, i) in creators" :key="i" v-model="creators[i]" class="g-input" :placeholder="`#${i + 1}`" :aria-label="`Creator ${i + 1}`" />
+        </div>
+        <p class="g-note">Only these creators are used. A title moves to a better-ranked creator's poster when one posts it.</p>
+      </template>
+    </template>
 
-        <template v-else-if="step === 'new'">
-          <h3>Make a poster for new titles automatically?</h3>
-          <p>When a title is added to your library, Simposter makes its poster with the preset you pick.</p>
-          <div v-for="g in groups" :key="g.id" class="psg-row">
-            <label class="psg-check"><input v-model="answers[g.id]!.auto" type="checkbox" /> {{ g.name || kind(g) }}</label>
-            <select v-model="answers[g.id]!.preset" class="psg-select" :aria-label="`Preset for ${g.name}`">
-              <option v-for="p in presetList" :key="p.key" :value="p.key">{{ p.name }}</option>
-            </select>
-          </div>
-          <p class="psg-note">If a library will use MediUX (auto pick), this preset is its fallback when your creators have nothing. That only works with the box ticked.</p>
-        </template>
-
-        <template v-else-if="step === 'webhooks'">
-          <h3>Posters the moment a title arrives?</h3>
-          <p>Radarr and Sonarr can tell Simposter as soon as they import a title, instead of waiting for the next library scan.</p>
-          <template v-if="arrs.length">
-            <label class="psg-label">Address Radarr and Sonarr use to reach Simposter</label>
-            <input v-model="simposterUrl" class="psg-input" placeholder="http://simposter:8003" />
-            <div v-for="i in arrs" :key="i.id" class="psg-row">
-              <span>{{ i.name || i.type }} ({{ i.type === 'sonarr' ? 'shows' : 'movies' }})</span>
-              <button v-if="!hook[i.id]?.exists" type="button" class="psg-btn" :disabled="hook[i.id]?.busy || !presetForArr(i.type)" @click="setUpWebhook(i)">
-                {{ hook[i.id]?.busy ? 'Setting up…' : 'Set up webhook' }}
-              </button>
-              <span v-if="hook[i.id]?.text" :class="hook[i.id]!.ok ? 'psg-ok' : 'psg-err'">{{ hook[i.id]!.text }}</span>
-            </div>
-            <p class="psg-note">Skip this if you don't want it; library scans still find new titles.</p>
-          </template>
-          <p v-else class="psg-note">No Radarr or Sonarr is connected. Add them in Settings → Media Servers, then run this guide again. Library scans still find new titles.</p>
-        </template>
-
-        <template v-else-if="step === 'mediux'">
-          <h3>Use MediUX posters?</h3>
-          <p>MediUX has posters made by the community. Simposter can use the creators you like best.</p>
-          <div class="psg-choice">
-            <label><input v-model="mediuxOn" type="radio" :value="true" /> Yes</label>
-            <label><input v-model="mediuxOn" type="radio" :value="false" /> No</label>
-          </div>
-          <template v-if="mediuxOn">
-            <label class="psg-label">Your favourite creators, best first (up to 5, their MediUX user names)</label>
-            <div class="psg-creators">
-              <input v-for="(_c, i) in creators" :key="i" v-model="creators[i]" class="psg-input" :placeholder="`#${i + 1}`" />
-            </div>
-            <p class="psg-note">Only these creators are used. A title moves to a better-ranked creator's poster when one posts it.</p>
-          </template>
-        </template>
-
-        <template v-else-if="step === 'priority'">
-          <h3>MediUX (auto pick), or your own design first?</h3>
-          <div v-for="g in groups" :key="g.id" class="psg-block">
-            <strong>{{ g.name || kind(g) }}</strong>
-            <label class="psg-radio"><input v-model="answers[g.id]!.first" type="radio" value="mediux" />
-              MediUX (auto pick): your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</label>
-            <p v-if="answers[g.id]!.first === 'mediux' && !answers[g.id]!.auto" class="psg-warn">
-              With automatic posters off, a title none of your creators has keeps its current poster.
-              <button type="button" class="psg-link" @click="answers[g.id]!.auto = true">Use {{ nameOf(answers[g.id]!.preset) }} for those</button>
-            </p>
-            <label class="psg-radio"><input v-model="answers[g.id]!.first" type="radio" value="design" />
-              {{ nameOf(answers[g.id]!.preset) }} first</label>
-          </div>
-          <label v-if="groups.some(g => answers[g.id]?.first === 'design')" class="psg-check psg-gap">
-            <input v-model="preferMediuxArt" type="checkbox" />
-            For your own design, take the artwork from your MediUX creators first (then TMDb and the others)
-          </label>
-        </template>
-
-        <template v-else-if="step === 'fallback'">
-          <h3>When your preset can't be made yet</h3>
-          <p>A preset that needs a textless poster or a logo can't be made until one exists. Meanwhile:</p>
-          <div v-for="k in designPresets" :key="k" class="psg-block">
-            <strong>{{ nameOf(k) }}</strong>
-            <label class="psg-radio"><input v-model="fallback[k]!.action" type="radio" value="continue" /> Use a poster with text</label>
-            <label class="psg-radio"><input v-model="fallback[k]!.action" type="radio" value="template" /> Use another preset
-              <select v-model="fallback[k]!.preset" class="psg-select" :disabled="fallback[k]!.action !== 'template'" aria-label="Fallback preset">
-                <option value="">Pick one</option>
-                <option v-for="p in presets.filter(x => `${x.template_id}:${x.preset_id}` !== k)" :key="p.template_id + p.preset_id" :value="`${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
-              </select>
-            </label>
-            <label class="psg-radio"><input v-model="fallback[k]!.action" type="radio" value="skip" /> Leave the current poster</label>
-          </div>
-          <p class="psg-note">With another preset or Leave, Simposter keeps trying and switches to your preset once it can be made.</p>
-        </template>
-
-        <template v-else-if="step === 'overlays'">
-          <h3>Overlays on MediUX posters?</h3>
-          <div v-for="g in mediuxGroups" :key="g.id" class="psg-row">
-            <label class="psg-check"><input v-model="answers[g.id]!.ovOn" type="checkbox" /> {{ g.name || kind(g) }}</label>
-            <select v-model="answers[g.id]!.ovPreset" class="psg-select" :disabled="!answers[g.id]!.ovOn" aria-label="Overlays from">
-              <option value="">Overlays from {{ nameOf(answers[g.id]!.preset) }}</option>
-              <option v-for="p in presets.filter(x => x.has_overlays)" :key="p.template_id + p.preset_id" :value="`${p.template_id}:${p.preset_id}`">Overlays from {{ p.preset_name }}</option>
-            </select>
-          </div>
-          <p class="psg-note">The overlays saved in that preset (ratings, resolution and so on) are drawn on the creator's poster. A title can use other overlays from its editor.</p>
-        </template>
-
-        <template v-else-if="step === 'summary'">
-          <h3>Here's what will happen</h3>
-          <ul class="psg-summary">
-            <li v-for="g in groups" :key="g.id"><strong>{{ g.name || kind(g) }}:</strong> {{ sentence(g) }}</li>
-          </ul>
-          <p class="psg-note">Titles with a plan set by hand, or matched by a label or tag rule, keep theirs.</p>
-          <p v-if="error" class="psg-err">{{ error }}</p>
-        </template>
+    <template v-else-if="step === 'priority'">
+      <h3>MediUX (auto pick), or your own design first?</h3>
+      <div v-for="g in groups" :key="g.id" class="g-block">
+        <strong>{{ g.name || kind(g) }}</strong>
+        <label class="g-opt"><input v-model="answers[g.id]!.first" type="radio" value="mediux" />
+          <span>MediUX (auto pick): your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</span></label>
+        <p v-if="answers[g.id]!.first === 'mediux' && !answers[g.id]!.auto" class="g-warn">
+          With automatic posters off, a title none of your creators has keeps its current poster.
+          <button type="button" class="g-link" @click="answers[g.id]!.auto = true">Use {{ nameOf(answers[g.id]!.preset) }} for those</button>
+        </p>
+        <label class="g-opt"><input v-model="answers[g.id]!.first" type="radio" value="design" />
+          <span>{{ nameOf(answers[g.id]!.preset) }} first</span></label>
       </div>
+      <label v-if="groups.some(g => answers[g.id]?.first === 'design')" class="g-opt">
+        <input v-model="preferMediuxArt" type="checkbox" />
+        <span>For your own design, take the artwork from your MediUX creators first (then TMDb and the others)</span>
+      </label>
+    </template>
 
-      <div class="psg-foot">
-        <button v-if="idx > 0" type="button" class="psg-btn" :disabled="saving" @click="back">Back</button>
-        <span class="psg-spacer" />
-        <button v-if="step !== 'summary'" type="button" class="psg-btn psg-primary" :disabled="loading || !groups.length" @click="next">Next</button>
-        <button v-else type="button" class="psg-btn psg-primary" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save' }}</button>
+    <template v-else-if="step === 'fallback'">
+      <h3>When your preset can't be made yet</h3>
+      <p>A preset that needs a textless poster or a logo can't be made until one exists. Meanwhile:</p>
+      <div v-for="k in designPresets" :key="k" class="g-block">
+        <strong>{{ nameOf(k) }}</strong>
+        <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="continue" /> <span>Use a poster with text</span></label>
+        <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="template" /> <span>Use another preset</span></label>
+        <div v-if="fallback[k]!.action === 'template'" class="g-row">
+          <span>Preset</span>
+          <select v-model="fallback[k]!.preset" aria-label="Fallback preset">
+            <option value="">Pick one</option>
+            <option v-for="p in presets.filter(x => `${x.template_id}:${x.preset_id}` !== k)" :key="p.template_id + p.preset_id" :value="`${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
+          </select>
+        </div>
+        <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="skip" /> <span>Leave the current poster</span></label>
       </div>
-    </div>
-  </div>
+      <p class="g-note">With another preset or Leave, Simposter keeps trying and switches to your preset once it can be made.</p>
+    </template>
+
+    <template v-else-if="step === 'overlays'">
+      <h3>Overlays on MediUX posters?</h3>
+      <div class="g-block">
+        <div v-for="g in mediuxGroups" :key="g.id" class="g-line psg-lib">
+          <label class="g-check"><input v-model="answers[g.id]!.ovOn" type="checkbox" /> {{ g.name || kind(g) }}</label>
+          <select v-model="answers[g.id]!.ovPreset" :disabled="!answers[g.id]!.ovOn" aria-label="Overlays from">
+            <option value="">Overlays from {{ nameOf(answers[g.id]!.preset) }}</option>
+            <option v-for="p in presets.filter(x => x.has_overlays)" :key="p.template_id + p.preset_id" :value="`${p.template_id}:${p.preset_id}`">Overlays from {{ p.preset_name }}</option>
+          </select>
+        </div>
+      </div>
+      <p class="g-note">The overlays saved in that preset (ratings, resolution and so on) are drawn on the creator's poster. A title can use other overlays from its editor.</p>
+    </template>
+
+    <template v-else-if="step === 'summary'">
+      <h3>Here's what will happen</h3>
+      <ul class="g-summary">
+        <li v-for="g in groups" :key="g.id"><strong>{{ g.name || kind(g) }}:</strong> {{ sentence(g) }}</li>
+      </ul>
+      <p class="g-note">Titles with a plan set by hand, or matched by a label or tag rule, keep theirs.</p>
+      <p v-if="error" class="g-err">{{ error }}</p>
+    </template>
+  </GuideShell>
 </template>
 
 <style scoped>
-.psg-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); }
-.psg { width: min(620px, 94vw); max-height: 88vh; display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--border); background: var(--surface, #12161f); color: var(--text-primary); }
-.psg-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
-.psg-title { font-weight: 600; }
-.psg-count { font-size: var(--fs-caption); color: var(--text-tertiary); }
-.psg-x { margin-left: auto; background: none; border: none; color: var(--text-secondary); font-size: 20px; cursor: pointer; }
-.psg-body { padding: 16px 18px; overflow: auto; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-small); }
-.psg-body h3 { margin: 0; font-size: 1.05rem; }
-.psg-body p { margin: 0; color: var(--text-secondary); line-height: 1.4; }
-.psg-note { font-size: var(--fs-caption); color: var(--text-tertiary) !important; }
-.psg-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.psg-block { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
-.psg-check, .psg-radio { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.psg input[type='radio'], .psg input[type='checkbox'] { width: auto; flex: none; margin: 0; }
-.psg-choice label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.psg-check { min-width: 160px; }
-.psg-gap { margin-top: 4px; }
-.psg-choice { display: flex; gap: 18px; }
-.psg-label { font-size: var(--fs-caption); color: var(--text-secondary); }
-.psg-input, .psg-select { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg, rgba(255, 255, 255, 0.04)); color: inherit; font-size: var(--fs-small); }
-.psg-creators { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
-.psg-summary { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; line-height: 1.4; }
-.psg-ok { color: var(--accent); font-size: var(--fs-caption); }
-.psg-err { color: #f87171; font-size: var(--fs-caption); }
-.psg-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
-.psg-spacer { flex: 1; }
-.psg-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-primary); cursor: pointer; font-size: var(--fs-small); }
-.psg-btn:disabled { opacity: 0.5; cursor: default; }
-.psg-primary { background: var(--accent); border-color: var(--accent); color: #0b1220; font-weight: 600; }
-.psg-warn { margin: 4px 0 0 24px; font-size: 0.85em; color: var(--warning, #e0a83b); }
-.psg-link { background: none; border: 0; padding: 0; margin-left: 4px; color: var(--accent, #3ddbb0); cursor: pointer; text-decoration: underline; font: inherit; }
+/* The frame and the shared pieces (g-*) come from GuideShell, so this guide
+   looks like the library and Batch Edit walkthroughs. */
+.psg-lib { justify-content: space-between; }
+.psg-lib > :first-child { min-width: 160px; }
+.psg-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.psg-creators { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.psg-creators input.g-input { min-width: 0; width: 100%; box-sizing: border-box; }
+.psg-small { padding: 6px 12px; font-size: var(--fs-meta); }
+.psg-small:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>

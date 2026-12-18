@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.130',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Every walkthrough now looks like the rest of Simposter: the Poster setup guide, a library\'s Artwork walkthrough and Batch Edit\'s Import from MediUX walkthrough share one frame with the app\'s buttons, a step count with a progress bar, and choices that light up in your theme colour when picked.',
+          'With UI animations on (Settings, Advanced), walkthroughs fade in, each step rises in and the progress bar slides along.',
+          'First-run setup, What\'s new in Simposter 2 and Tour of the pages now follow your theme instead of fixed dark colours.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.129',
     date: '2026-12-17',
     sections: [

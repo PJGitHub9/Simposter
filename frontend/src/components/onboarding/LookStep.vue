@@ -229,7 +229,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border-radius: 4px;
   flex-shrink: 0;
   cursor: zoom-in;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 .ob-lightbox {
   position: fixed;

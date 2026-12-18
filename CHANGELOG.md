@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.130 (2026-12-17)
+
+`pr-116-test` branch. Every walkthrough and guide now looks like the rest of Simposter.
+
+### Changed
+- **Walkthroughs share one frame** (`components/common/GuideShell.vue`): the Poster setup guide now uses the same frame as the library Artwork and Batch Edit walkthroughs. The frame uses the app's own pieces: the theme's surface and border, the main **Next** and **Use these choices** buttons in the accent style of Send to Media Server, **Back** and **Cancel** in the quiet outline style, a "Step 2 of 6" line with a progress bar, choices as selectable rows (the picked one is outlined in the accent colour, like the Send to Media Server list), grouped choices in quiet cards, warnings in the app's amber, and a summary box on the last step. Escape closes it.
+- **UI animations** (Settings → Advanced): with them on, a walkthrough fades in like the app's other windows, each step rises in, and the progress bar slides along. With them off, or with reduced motion set on your system, nothing moves.
+- **First-run setup, What's new in Simposter 2 and Tour of the pages** used fixed dark colours, so they ignored the theme. They now take their colours from the theme (Neon, Slate, Dracula, Nord, OLED and Light), and fade in like the other windows with UI animations on. Layout and wording are unchanged.
+- Batch Edit's **Walk me through it** button uses the app's outline button style.
+
 ## v1.9.129 (2026-12-17)
 
 `pr-116-test` branch. Guided walkthroughs for a library's Artwork and for Batch Edit's Import from MediUX, in the style of the Poster setup guide.
