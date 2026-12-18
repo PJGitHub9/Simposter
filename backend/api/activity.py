@@ -75,16 +75,12 @@ def _jobs() -> List[Dict[str, Any]]:
                     s.get("error") or ("" if s.get("state") != "error" else "failed"))
 
     def mediux_batch():
-        from .mediux_follow import _batch_state
+        from .mediux_follow import _batch_state, batch_finish_line, batch_now_line
         s = dict(_batch_state)
         summary = s.get("summary") or {}
-        last = (s.get("results") or [{}])[-1] if s.get("results") else {}
-        text = ""
-        if summary and "applied" in summary:
-            text = f"{summary['applied']} applied, {summary['skipped']} skipped"
         return _job("mediux-batch", "mediux", s.get("label") or "MediUX import", bool(s.get("running")),
-                    s.get("done"), s.get("total"), (last or {}).get("title") or "", text,
-                    summary.get("error") or "")
+                    s.get("done"), s.get("total"), batch_now_line(s, position=False) if s.get("running") else "",
+                    batch_finish_line(s), summary.get("error") or "")
 
     def title_cards():
         from .. import title_cards as tc

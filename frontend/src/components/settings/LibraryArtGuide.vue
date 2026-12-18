@@ -26,6 +26,8 @@ const mediuxReady = computed(() => !!settings.mediux.value?.enabled && ranking.v
 const plan = ref<ArtPlan>(JSON.parse(JSON.stringify(props.modelValue)))
 const p = computed(() => plan.value)
 const kind = computed(() => (props.isTv ? 'shows' : 'movies'))
+const one = computed(() => (props.isTv ? 'show' : 'movie'))
+const arr = computed(() => (props.isTv ? 'Sonarr' : 'Radarr'))
 const nameOf = (list: Ref[], id?: string | null) => (id ? list.find(x => x.id === id)?.name || id : '')
 const posterPreset = computed(() => joinPreset(p.value.poster.templateId, p.value.poster.presetId))
 const anyMediux = computed(() => p.value.poster.source === 'mediux' || p.value.backdrop.source === 'mediux'
@@ -93,7 +95,7 @@ const lines = computed<string[]>(() => {
   const k = kind.value
   const design = nameOf(props.posterPresets, posterPreset.value)
   if (po.source === 'design') {
-    out.push(`Posters: made with ${design || 'your preset'}${po.auto !== false ? `, sent for new ${k} on their own` : ', only when you send them'}.`)
+    out.push(`Posters: made with ${design || 'your preset'}${po.auto !== false ? `, made automatically for new ${k}` : ', only when you make them'}.`)
   } else if (po.source === 'mediux') {
     const until = waitingValue.value === 'server' ? 'the poster on the server stays'
       : `${nameOf(props.posterPresets, waitingValue.value)} makes one`
@@ -123,8 +125,8 @@ const lines = computed<string[]>(() => {
   const th = p.value.thumb
   out.push(th.source === 'server' || !th.auto ? 'Thumb art: left as the server has it.'
     : `Thumb art (Jellyfin, Emby): made with ${nameOf(props.thumbPresets, th.presetId) || 'the poster preset at 16:9'}.`)
-  out.push(p.value.scan ? `New ${k} get their artwork from Radarr or Sonarr's webhook and from library scans.`
-    : `New ${k} get their artwork when Radarr or Sonarr tells Simposter (library scans don't send).`)
+  out.push(p.value.scan ? `New ${k} get their artwork as soon as ${arr.value} adds them, and when a library scan finds them.`
+    : `New ${k} get their artwork as soon as ${arr.value} adds them (library scans don't look for new ${k}).`)
   if (props.isTv) out.push(p.value.fillFollowedGaps ? 'Shows that follow a MediUX set: a new season or episode the set lacks gets your presets until the creator adds theirs.'
     : 'Shows that follow a MediUX set: a new season or episode the set lacks keeps the server\'s until the creator adds theirs.')
   return out
@@ -217,7 +219,7 @@ const lines = computed<string[]>(() => {
         </div>
         <label v-if="p.titlecard.source === 'design'" class="g-opt g-row">
           <input type="checkbox" :checked="!!p.titlecard.auto" @change="plan = withPiece(plan, 'titlecard', { auto: chk($event) })" />
-          <span>Make them for new shows and episodes on their own</span></label>
+          <span>Make them automatically for new shows and episodes</span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'mediux'" @change="setCards('mediux')" />
           <span>MediUX (auto pick)<span class="g-sub">Each episode gets your best-ranked creator's card, checked daily.</span></span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'server'" @change="setCards('server')" />
@@ -285,11 +287,13 @@ const lines = computed<string[]>(() => {
     </template>
 
     <template v-else-if="step === 'when'">
-      <h3>When should new {{ kind }} get their artwork?</h3>
-      <label class="g-opt"><input type="checkbox" :checked="p.poster.auto !== false" @change="plan = withPiece(plan, 'poster', { auto: chk($event) })" />
-        <span>Send posters for new {{ kind }} on their own<span class="g-sub">Off: posters are only sent when you send them from the editor or Batch Edit.</span></span></label>
+      <h3>What happens when a new {{ one }} is added?</h3>
+      <p>When {{ arr }} adds a {{ one }}, its webhook tells Simposter straight away, and Simposter sends the artwork you picked on the earlier steps: the poster, and any other pieces set to go out automatically.</p>
+      <label v-if="p.poster.source === 'design'" class="g-opt"><input type="checkbox" :checked="p.poster.auto !== false" @change="plan = withPiece(plan, 'poster', { auto: chk($event) })" />
+        <span>Make the poster for each new {{ one }} automatically<span class="g-sub">Made with {{ nameOf(posterPresets, posterPreset) || 'your preset' }}{{ isTv ? ', season posters included' : '' }}. Off: new {{ kind }} keep the server's poster until you make one in the editor or Batch Edit. Backdrops, thumb art{{ isTv ? ' and title cards' : '' }} have their own switches on the earlier steps.</span></span></label>
+      <p v-else class="g-note">{{ p.poster.source === 'mediux' ? `New ${kind} get a MediUX poster automatically, from your best-ranked creator that has one.` : p.poster.overlays ? `New ${kind} keep the server's poster, and your overlays are drawn on it automatically.` : `New ${kind} keep the server's poster.` }}</p>
       <label class="g-opt"><input type="checkbox" :checked="p.scan" @change="plan = { ...plan, scan: chk($event) }" />
-        <span>Also when a library scan finds a new {{ kind.slice(0, -1) }}<span class="g-sub">Radarr's and Sonarr's webhook already tells Simposter the moment a title is imported. Tick this if you don't use them, or as a backup.</span></span></label>
+        <span>Also check for new {{ kind }} when a library scan runs<span class="g-sub">For a library {{ arr }} doesn't manage, or as a backup if a webhook is missed. A new {{ one }} found by a scan gets the same artwork.</span></span></label>
     </template>
 
     <template v-else-if="step === 'followed'">

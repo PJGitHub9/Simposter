@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.9.133 (2026-12-18)
+
+`pr-116-test` branch. Clearer MediUX import progress, and plainer wording for what happens when a new show or movie is added.
+
+### Changed
+- **The MediUX import says what it's doing.** The Activity panel, the pill and Batch Edit's bottom bar used to show only "Importing MediUX sets (1 title)" and "0 of 1". Now:
+  - The job is called **Importing MediUX sets for 3 shows** (or movies).
+  - While it runs, the line shows the title and its step, e.g. **Fallout (1 of 3): Sending 24 title cards · 6 pieces sent so far**. Steps: looking for a set (from your creators, a named creator or the most popular), using a creator's set, sending the poster and season posters, title cards, logo, backdrop, square art or thumb art, looking at your other creators' sets for missing pieces, filling pieces the set doesn't have, and filling a title that has no set.
+  - When it ends: **Done: 2 shows got a set, 1 filled while waiting for a set, 1 skipped · 9 pieces sent, 2 filled with a preset**, plus how many titles had errors. Batch Edit says the skipped ones are listed below with the reason.
+  - The Activity panel's line wraps to two lines instead of being cut off, and its count reads "0 of 3 done".
+  - Behind it: `mediux_follow.import_set` and `apply_to_titles` report steps through a new `on_step` callback; `/api/mediux-follow/batch` adds `current`, `step`, `index`, `sent`, `filled`, `now_line` and `finish_line`. Test: `tests/test_import_progress.py`.
+- **"When should new shows get their artwork?" is now "What happens when a new show is added?"** (step 6 of a library's walkthrough). It explains that when Sonarr or Radarr adds a title, its webhook tells Simposter straight away and Simposter sends the artwork picked on the earlier steps.
+  - "Send posters for new shows on their own" is now **Make the poster for each new show automatically**, shown only when the poster is a Simposter design, since a MediUX or server poster is always sent for new titles. Its help says that off means new titles keep the server's poster until you make one, and that backdrops, thumb art and title cards have their own switches.
+  - "Also when a library scan finds a new show" is now **Also check for new shows when a library scan runs**, for a library Sonarr or Radarr doesn't manage or as a backup if a webhook is missed.
+  - The same wording in a library's Artwork settings: the poster's **Auto-send** is greyed out and ticked for MediUX and server posters, with a tooltip saying why; the scan option and the other Auto-send tooltips say "when Radarr or Sonarr adds a new title". Same in the library map, Help and the docs (`MEDIA_SERVERS.md`, `USER_GUIDE.md`).
+
 ## v1.9.132 (2026-12-18)
 
 `pr-116-test` branch. A design pass on Batch Edit so its three tabs look alike. Looks and wording only; nothing works differently.

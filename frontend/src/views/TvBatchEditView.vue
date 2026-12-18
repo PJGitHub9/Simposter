@@ -519,7 +519,7 @@ const scrollToControls = () => controlsPanelRef.value?.scrollIntoView({ behavior
 const mediuxRef = ref<InstanceType<typeof MediuxBatchApply> | null>(null)
 const barProcessing = computed(() => batchMode.value === 'mediux' ? !!mediuxRef.value?.running : processing.value)
 const barProgress = computed(() => batchMode.value === 'mediux'
-  ? `Importing ${mediuxRef.value?.done ?? 0} of ${mediuxRef.value?.total ?? 0}…`
+  ? (mediuxRef.value?.nowLine || `Importing ${mediuxRef.value?.done ?? 0} of ${mediuxRef.value?.total ?? 0}…`)
   : `Processing ${currentIndex.value} / ${selectedShows.value.size}…`)
 function onBarProcess() {
   if (batchMode.value === 'mediux') mediuxRef.value?.run()

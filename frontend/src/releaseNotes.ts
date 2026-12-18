@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.133',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The MediUX import now shows which title it\'s on and what it\'s doing (finding a set, sending the poster, title cards and so on), and ends with what it did: how many got a set, were filled or skipped, and how many pieces were sent.',
+          'A library\'s walkthrough step "When should new shows get their artwork?" is now "What happens when a new show is added?", with plainer options. The poster switch only shows for Simposter design posters, since MediUX and server posters are always sent for new titles.',
+          'The same wording is used in a library\'s Artwork settings, the library map, Help and the docs.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.132',
     date: '2026-12-18',
     sections: [

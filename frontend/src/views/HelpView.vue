@@ -86,7 +86,7 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators',
       'Priority: MediUX (auto pick)',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
-    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX (auto pick), Also auto-send when a library scan finds a new title unticked.',
+    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX (auto pick), Also check for new titles when a library scan runs unticked.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
 ]
 

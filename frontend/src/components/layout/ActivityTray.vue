@@ -44,7 +44,7 @@ function detail(j: ActivityJob): string {
   if (j.state === 'error') return j.error || 'Failed'
   if (j.state === 'done') return j.summary || 'Done'
   const parts = []
-  if (j.total > 0) parts.push(`${Math.min(j.done, j.total)} of ${j.total}`)
+  if (j.total > 0) parts.push(`${Math.min(j.done, j.total)} of ${j.total} done`)
   if (j.current) parts.push(j.current)
   return parts.join(' · ') || 'Working...'
 }
@@ -201,8 +201,8 @@ watch(() => shown.value.filter(j => j.state !== 'running').map(j => `${j.id}:${j
 }
 .act-body { flex: 1; min-width: 0; }
 .act-label { font-weight: 600; font-size: var(--fs-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.act-detail { color: var(--muted); font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
-.is-error .act-detail { color: #ff9b9b; white-space: normal; }
+.act-detail { color: var(--muted); font-size: var(--fs-meta); overflow: hidden; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2; overflow-wrap: anywhere; }
+.is-error .act-detail { color: #ff9b9b; -webkit-line-clamp: 4; line-clamp: 4; }
 .act-bar { position: relative; height: 4px; margin-top: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .act-bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.4s ease; }
 .act-bar.indeterminate span { position: absolute; width: 35%; animation: act-slide 1.2s ease-in-out infinite; }

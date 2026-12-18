@@ -32,8 +32,8 @@ function cell(r: (typeof rows.value)[number], key: string): Cell | null {
   return (r as unknown as Record<string, Cell | null>)[key] ?? null
 }
 const scanNote = computed(() => props.plan.scan
-  ? 'Sent for new titles from Radarr/Sonarr webhooks and library scans.'
-  : 'Sent for new titles from Radarr/Sonarr webhooks only (library scans are off).')
+  ? 'Sent automatically when Radarr or Sonarr adds a new title, and when a library scan finds one.'
+  : 'Sent automatically when Radarr or Sonarr adds a new title (library scans don\'t look for new titles).')
 </script>
 
 <template>

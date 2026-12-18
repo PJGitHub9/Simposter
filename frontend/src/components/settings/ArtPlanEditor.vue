@@ -104,8 +104,11 @@ function onCardWaiting(v: string) {
       <section class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Poster</span>
-          <label class="ap-auto" title="Send it automatically for new titles">
-            <input type="checkbox" :checked="poster.auto !== false" @change="setPiece('poster', { auto: chk($event) })" /> Auto-send
+          <label class="ap-auto" :class="{ off: poster.source !== 'design' }"
+                 :title="poster.source === 'design'
+                   ? 'Make and send the poster as soon as Radarr or Sonarr adds a new title. Off: new titles keep the server\'s poster until you make one in the editor or Batch Edit.'
+                   : 'New titles get their poster from this choice automatically. This switch is only for Simposter design posters.'">
+            <input type="checkbox" :checked="poster.source !== 'design' || poster.auto !== false" :disabled="poster.source !== 'design'" @change="setPiece('poster', { auto: chk($event) })" /> Auto-send
           </label>
         </header>
         <div class="ap-fields">
@@ -167,7 +170,7 @@ function onCardWaiting(v: string) {
             </select>
           </template>
         </div>
-        <span v-if="season.source === 'design'" class="ap-help">Uses the preset's season settings. Sent with the poster's Auto-send, whatever the poster comes from.</span>
+        <span v-if="season.source === 'design'" class="ap-help">Uses the preset's season settings, and new shows get them along with the poster.</span>
         <span v-else-if="season.source === 'server'" class="ap-help">Automatic sends leave season posters alone. Batch Edit still sends them when you ask.</span>
       </section>
 
@@ -175,7 +178,7 @@ function onCardWaiting(v: string) {
       <section class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Backdrop</span>
-          <label class="ap-auto" title="Send it automatically for new titles" :class="{ off: plan.backdrop.source === 'server' }">
+          <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.backdrop.source === 'server' }">
             <input type="checkbox" :checked="!!plan.backdrop.auto" :disabled="plan.backdrop.source === 'server'" @change="setPiece('backdrop', { auto: chk($event) })" /> Auto-send
           </label>
         </header>
@@ -201,7 +204,7 @@ function onCardWaiting(v: string) {
       <section class="ap-piece">
         <header class="ap-head">
           <span class="ap-title" title="Jellyfin and Emby; Silo too when it takes thumb art as its backdrop (Settings → Media Servers)">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
-          <label class="ap-auto" title="Send it automatically for new titles" :class="{ off: plan.thumb.source === 'server' }">
+          <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">
             <input type="checkbox" :checked="!!plan.thumb.auto" :disabled="plan.thumb.source === 'server'" @change="setPiece('thumb', { auto: chk($event) })" /> Auto-send
           </label>
         </header>
@@ -225,7 +228,7 @@ function onCardWaiting(v: string) {
       <section v-if="isTv" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Title cards</span>
-          <label class="ap-auto" title="Send them automatically for new shows and episodes" :class="{ off: card.source === 'server' || mediuxPoster }">
+          <label class="ap-auto" title="Send them automatically when Sonarr adds a new show or episode" :class="{ off: card.source === 'server' || mediuxPoster }">
             <input type="checkbox" :checked="!!card.auto" :disabled="card.source === 'server' || mediuxPoster" @change="setPiece('titlecard', { auto: chk($event) })" /> Auto-send
           </label>
         </header>
@@ -273,9 +276,9 @@ function onCardWaiting(v: string) {
 
     <!-- Options -->
     <div class="ap-options">
-      <label class="ap-check" title="Not only when Radarr or Sonarr tells Simposter about a new title">
+      <label class="ap-check" title="Radarr's and Sonarr's webhook tells Simposter about a new title straight away. Tick this for a library they don't manage, or as a backup if a webhook is missed.">
         <input type="checkbox" :checked="plan.scan" @change="set({ scan: chk($event) })" />
-        Also auto-send when a library scan finds a new title
+        Also check for new titles when a library scan runs
       </label>
       <label v-if="mediuxPoster || plan.backdrop.source === 'mediux' || card.source === 'mediux'" class="ap-check"
              title="Off: each piece comes from the best-ranked creator that has it. On: the creator with the most pieces for the title is used first, and the rest are filled by rank.">

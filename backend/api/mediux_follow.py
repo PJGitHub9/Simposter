@@ -399,18 +399,28 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
             extra["replace_unranked"] = True
     if not _batch_lock.acquire(blocking=False):
         raise HTTPException(409, "A batch is already running")
-    _batch_state.update(running=True, done=0, total=len(req.titles), results=[], summary=None,
-                        label=label or f"Importing MediUX sets ({len(req.titles)} title{'s' if len(req.titles) != 1 else ''})")
+    n = len(req.titles)
+    noun = ("show" if req.media_type == "tv" else "movie") + ("s" if n != 1 else "")
+    _batch_state.update(running=True, done=0, total=n, results=[], summary=None, current="", step="",
+                        index=0, noun=noun, sent=0, filled=0,
+                        label=label or f"Importing MediUX sets for {n} {noun}")
 
     def prog(done, total, r):
         _batch_state["done"] = done
         _batch_state["results"].append(r)
+        _batch_state["sent"] += len(r.get("sent") or [])
+        _batch_state["filled"] += len(r.get("filled") or [])
+
+    def on_step(i, title, text):
+        # v1.9.133: which title and what it's doing, for the Activity panel.
+        _batch_state.update(current=title, step=text, index=i)
 
     def _run():
         try:
             out = mf.apply_to_titles(req.server_id, req.library_id, req.media_type,
                                      [t.model_dump() if hasattr(t, "model_dump") else t.dict() for t in req.titles],
-                                     req.pieces, req.creator, req.with_overlays, progress=prog, **extra)
+                                     req.pieces, req.creator, req.with_overlays, progress=prog, on_step=on_step,
+                                     **extra)
             _batch_state["summary"] = {"applied": out["applied"], "skipped": out["skipped"],
                                        **({"no_set": out["no_set"]} if out.get("no_set") else {})}
             if on_done:
@@ -420,15 +430,65 @@ def _start_batch(req: "BatchRequest", on_done=None, label: str = ""):
             logger.warning("[MEDIUX_FOLLOW] Batch failed: %s", e)
             _batch_state["summary"] = {"error": str(e)}
         finally:
-            _batch_state["running"] = False
+            _batch_state.update(running=False, current="", step="")
             _batch_lock.release()
     threading.Thread(target=_run, daemon=True, name="mediux-follow-batch").start()
     return {"started": True, "total": len(req.titles)}
 
 
+def _plural(n: int, one: str, many: str = "") -> str:
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def batch_now_line(s: dict, position: bool = True) -> str:
+    """v1.9.133: "Fallout (2 of 5): Sending 24 title card(s) · 6 pieces sent so far".
+    The Activity panel shows its own count, so it asks for no position."""
+    name = s.get("current") or ""
+    if not name:
+        return ""
+    line = f"{name} ({int(s.get('index') or 0) + 1} of {s.get('total') or 0})" if position else name
+    if s.get("step"):
+        line += f": {s['step']}"
+    if s.get("sent"):
+        line += f" · {_plural(int(s['sent']), 'piece')} sent so far"
+    return line
+
+
+def batch_finish_line(s: dict) -> str:
+    """v1.9.133: what a finished batch did, in one line."""
+    summary = s.get("summary") or {}
+    if s.get("running") or not summary or summary.get("error"):
+        return ""
+    noun = (s.get("noun") or "titles").rstrip("s")
+    results = s.get("results") or []
+    got = int(summary.get("applied") or 0)
+    waiting = int(summary.get("no_set") or 0)
+    skipped = int(summary.get("skipped") or 0)
+    errors = sum(1 for r in results if r.get("status") == "error" or r.get("errors"))
+    parts = [f"{_plural(got, noun)} got a set"]
+    if waiting:
+        parts.append(f"{waiting} filled while waiting for a set")
+    if skipped:
+        parts.append(f"{skipped} skipped")
+    line = "Done: " + ", ".join(parts)
+    pieces = []
+    if s.get("sent"):
+        pieces.append(f"{_plural(int(s['sent']), 'piece')} sent")
+    if s.get("filled"):
+        pieces.append(f"{int(s['filled'])} filled with a preset")
+    if pieces:
+        line += " · " + ", ".join(pieces)
+    if errors:
+        line += f" · {_plural(errors, 'title')} had errors"
+    return line
+
+
 @router.get("/mediux-follow/batch")
 def api_batch_status():
-    return dict(_batch_state)
+    s = dict(_batch_state)
+    s["now_line"] = batch_now_line(s) if s.get("running") else ""
+    s["finish_line"] = batch_finish_line(s)
+    return s
 
 
 @router.post("/mediux-follow/drop")

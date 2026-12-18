@@ -190,6 +190,8 @@ const pieceNames = (ps: string[]) => ps.map(p => PIECE_LABELS[p as ApplyPiece]?.
 const hasLists = (r: BatchResult) => Array.isArray(r.errors) || Array.isArray(r.filled)
 const error = ref('')
 const summary = ref('')
+// v1.9.133: which title and step the import is on, e.g. "Fallout (1 of 3): Sending 24 title card(s)".
+const nowLine = ref('')
 let timer: number | undefined
 
 const withId = computed(() => props.titles.filter(t => t.tmdb_id))
@@ -210,11 +212,13 @@ async function poll() {
     done.value = st.done
     total.value = st.total
     results.value = st.results || []
+    nowLine.value = st.now_line || ''
     if (!st.running) {
+      nowLine.value = ''
       running.value = false
       window.clearInterval(timer)
       if (st.summary?.error) error.value = `The batch stopped: ${st.summary.error}`
-      else if (st.summary) summary.value = `Applied to ${st.summary.applied} of ${st.total}. ${st.summary.no_set ? `${st.summary.no_set} with no set yet filled and waiting for one. ` : ''}${st.summary.skipped ? `${st.summary.skipped} skipped, see below.` : ''}`
+      else if (st.summary) summary.value = `${st.finish_line || `Done: ${st.summary.applied} of ${st.total} got a set`}.${st.summary.skipped ? ' The skipped ones are listed below with the reason.' : ''}`
       emit('done')
     }
   } catch { /* try again next tick */ }
@@ -224,6 +228,7 @@ async function run() {
   if (!canRun.value) return
   error.value = ''
   summary.value = ''
+  nowLine.value = ''
   results.value = []
   const body = {
     server_id: props.serverId || 'plex-1',
@@ -275,7 +280,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 // v1.9.131: Import, the walkthrough and progress live in the bar at the
 // bottom of Batch Edit, next to the titles you picked.
 const hasResults = computed(() => results.value.length > 0 || !!summary.value || !!error.value)
-defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResults })
+defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine, hasResults })
 </script>
 
 <template>
@@ -481,7 +486,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
     <p v-if="titles.length > withId.length" class="bt-note">
       {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
     </p>
-    <p v-if="running" class="bt-note">Importing {{ done }} of {{ total }}…</p>
+    <p v-if="running" class="bt-note">{{ nowLine || `Starting the import of ${total} ${mediaType === 'tv' ? 'shows' : 'movies'}…` }} <span class="mba-small">({{ done }} of {{ total }} finished)</span></p>
     <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * done / total)}%` : '0%' }" /></div>
     <p v-if="error" class="bt-note bt-error">{{ error }}</p>
     <p v-if="summary" class="bt-note">{{ summary }}</p>
