@@ -61,6 +61,13 @@ class ArrWebhookRequest(BaseModel):
     # v1.9.143 (wizard sync): a Radarr/Sonarr that serves no library answers
     # status "none" instead of an error.
     sync_only: bool = False
+    # v1.9.148 (wizard and Settings sync): when set, a library webhook is not
+    # added beside a webhook with no library (the older all-libraries kind)
+    # unless that one's id is listed here (it is about to be removed), so a
+    # title is never sent twice. Absent: the old behaviour.
+    replacing_ids: Optional[List[int]] = None
+    # v1.9.148: also point this one's library webhooks at simposter_url.
+    update_address: bool = False
 
 
 def _media_for(instance: dict) -> str:
@@ -171,6 +178,11 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     ui = db.get_ui_settings() or {}
     groups = ui.get("libraryGroups") or []
     targets = _target_groups(instance, ui, req.group_ids)
+    if req.group_ids:
+        # Only libraries that use this one (v1.9.148: Settings syncs just the
+        # libraries whose Radarr/Sonarr changed, on every one of that kind).
+        served = {str(g.get("id")) for g in _target_groups(instance, ui, None)}
+        targets = [g for g in targets if str(g.get("id")) in served]
     if not targets and not (req.prune_moved or req.sync_only):
         kind = "movie" if _media_for(instance) == "movie" else "TV"
         if any(g.get("mediaType") == _media_for(instance) and g.get("members") for g in groups if isinstance(g, dict)):
@@ -181,7 +193,21 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     created, exists, errors = [], [], []
     before = arr_client.list_webhooks(instance)
     by_group = {_hook_group(w, groups): w for w in before["webhooks"]} if not before["error"] else {}
-    for g in targets:
+    covered_by = []
+    if req.replacing_ids is not None and not before["error"]:
+        keep = {str(x) for x in req.replacing_ids}
+        covered_by = [w["name"] for w in before["webhooks"] if not _hook_group(w, groups) and str(w["id"]) not in keep]
+    updated = []
+    if req.update_address and not before["error"]:
+        base = str(req.simposter_url).strip().rstrip("/")
+        stale = [w["id"] for g in targets for w in [by_group.get(str(g.get("id")))]
+                 if w and str(w.get("address") or "").rstrip("/") != base]
+        if stale:
+            res = arr_client.update_webhook_address(instance, stale, base)
+            updated = res["updated"]
+            if res["error"]:
+                errors.append(f"address: {res['error']}")
+    for g in ([] if covered_by else targets):
         have = by_group.get(str(g.get("id")))
         if have:  # e.g. one made with the Automation URL maker's ?group=<name>
             exists.append(have.get("name") or _hook_name(g))
@@ -198,6 +224,8 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     status = "created" if created else ("exists" if exists and not errors else "error")
     if created and errors:
         status = "partial"
+    if covered_by and not errors:
+        status = "covered"
     if not targets:  # prune_moved/sync_only on a Radarr/Sonarr with no library (v1.9.142)
         status = "none"
     listed = arr_client.list_webhooks(instance)
@@ -220,7 +248,8 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
             listed = arr_client.list_webhooks(instance)
     older = [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"], groups, tids)] if not listed["error"] else []
     return {"status": status, "name": ", ".join(created + exists), "created": created, "exists": exists,
-            "errors": errors, "error": "; ".join(errors), "older": older, "moved": moved}
+            "errors": errors, "error": "; ".join(errors), "older": older, "moved": moved,
+            "covered_by": covered_by, "updated": updated}
 
 
 class ArrLibraryWebhookRequest(BaseModel):

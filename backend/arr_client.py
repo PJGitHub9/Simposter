@@ -417,6 +417,47 @@ def update_webhook_secrets(instance: Dict[str, Any], secret: str) -> Dict[str, A
     return {"updated": updated, "failed": failed, "error": last}
 
 
+def _with_address(value: str, base: str, type_: str) -> str:
+    """The webhook URL with everything before /api/webhook/ replaced by base
+    (the Simposter address, with any reverse-proxy path)."""
+    marker = "/api/webhook/"
+    value = str(value or "")
+    if marker not in value:
+        return value
+    return str(base or "").rstrip("/") + marker + value.split(marker, 1)[1]
+
+
+def update_webhook_address(instance: Dict[str, Any], ids: List[Any], base: str) -> Dict[str, Any]:
+    """Point these Simposter webhooks at another Simposter address (v1.9.148).
+    Only the part before /api/webhook/ changes; library, secret and events stay."""
+    type_ = str(instance.get("type") or "")
+    want = {str(i) for i in ids}
+    try:
+        existing = _get(instance.get("url"), instance.get("apiKey"), "/api/v3/notification", 15)
+    except ArrError as e:
+        return {"updated": [], "error": str(e)}
+    updated, last = [], ""
+    for n in existing if isinstance(existing, list) else []:
+        if not isinstance(n, dict) or str(n.get("id")) not in want or n.get("implementation") != "Webhook":
+            continue
+        value = str((_field(n, "url") or {}).get("value") or "")
+        if not is_simposter_hook(value, type_):
+            continue
+        body = dict(n)
+        body["fields"] = [dict(f, value=_with_address(str(f.get("value") or ""), base, type_)) if f.get("name") == "url" else dict(f)
+                          for f in n.get("fields") or []]
+        try:
+            status, _ = _send("PUT", instance.get("url"), instance.get("apiKey"), f"/api/v3/notification/{int(n.get('id'))}", body)
+        except (ArrError, TypeError, ValueError) as e:
+            last = str(e)
+            continue
+        if 200 <= status < 300:
+            updated.append(str(n.get("name") or ""))
+        else:
+            last = f"{instance.get('name') or 'Radarr/Sonarr'} answered {status}"
+    return {"updated": updated, "error": last}
+
+
 def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, group_id: str) -> Dict[str, Any]:
     """A Simposter webhook for one library group (v1.9.82). Several can sit in one
     Radarr/Sonarr (one per library); one already pointing at this group is left

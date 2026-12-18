@@ -310,6 +310,48 @@ def test_one_arr_per_library():
     assert r.status_code == 400 and "uses Radarr 4K" in r.json()["detail"], r.text
 
 
+def test_sync_never_beside_older_and_moves_address():
+    """v1.9.148: a sync adds no library webhook beside an older one for every
+    library unless that one is being replaced; group_ids only touches
+    libraries that use this Radarr; update_address repoints library webhooks."""
+    setup()
+    notes = [_hook(1, "Simposter", "x=1"), _hook(2, "Simposter (Movies A)", "group_id=gA")]
+    calls = []
+    _fake_arr(notes, calls)
+    base_send = arr_client._send
+
+    def send(method, url, key, path, body=None, timeout=30):
+        if method == "PUT":
+            nid = int(path.rsplit("/", 1)[1])
+            notes[:] = [dict(body, id=nid) if n["id"] == nid else n for n in notes]
+            calls.append((method, path, body))
+            return 202, body
+        return base_send(method, url, key, path, body, timeout)
+    arr_client._send = send
+    from backend.main import app
+    c = TestClient(app)
+    url = "http://simposter:8003"
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": url, "sync_only": True, "replacing_ids": []}).json()
+    assert r["status"] == "covered" and r["covered_by"] == ["Simposter"] and r["created"] == [], r
+    assert len(notes) == 2
+    # Being replaced (ticked in the wizard): the library webhooks go in.
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": url, "sync_only": True, "replacing_ids": [1]}).json()
+    assert r["created"] == ["Simposter (Movies C)"] and r["covered_by"] == [], r
+    # group_ids: only libraries this Radarr serves (gB uses Radarr 4K).
+    notes[:] = [n for n in notes if n["id"] != 1]
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": url, "sync_only": True, "group_ids": ["gB"], "replacing_ids": []}).json()
+    assert r["status"] == "none" and r["created"] == [], r
+    # update_address: the library webhooks point at the new address, secret kept.
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": "http://new:9000/", "sync_only": True,
+                                             "replacing_ids": [], "update_address": True}).json()
+    assert sorted(r["updated"]) == ["Simposter (Movies A)", "Simposter (Movies C)"], r
+    hooks = arr_client.list_webhooks(R1)["webhooks"]
+    assert {h["address"] for h in hooks} == {"http://new:9000"}, hooks
+    assert all("secret=s3" in n["fields"][0]["value"] for n in notes), notes
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": "http://new:9000", "sync_only": True, "update_address": True}).json()
+    assert r["updated"] == [], r
+
+
 if __name__ == "__main__":
     _harness.run([test_older_and_per_library_hooks_never_both_draw, test_cooldown_scope_by_name_and_library_id,
                   test_title_held_by_another_library_stops_at_once, test_target_groups,
@@ -317,4 +359,5 @@ if __name__ == "__main__":
                   test_not_linked_again_and_sync_only, test_disabled_first_radarr, test_library_id_hooks_and_filtered_status,
                   test_prune_on_a_radarr_left_with_no_library,
                   test_prune_moved_and_group_name_hook, test_new_event_and_late_library_webhook,
-                  test_older_webhook_also_searches_jellyfin_libraries, test_one_arr_per_library])
+                  test_older_webhook_also_searches_jellyfin_libraries, test_one_arr_per_library,
+                  test_sync_never_beside_older_and_moves_address])

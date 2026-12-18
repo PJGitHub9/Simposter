@@ -6,7 +6,7 @@ import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
 import { reevaluatePosterModes, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
 import { libraryArrId } from '@/services/arrWebhook'
-import { syncLibraryWebhooks } from '@/services/arrSync'
+import { coveredText, syncLibraryWebhooks, syncResultText } from '@/services/arrSync'
 import { useNotification } from '@/composables/useNotification'
 import { useScanStore } from '@/stores/scan'
 import { useServerless } from '@/composables/useServerless'
@@ -891,16 +891,22 @@ const saveSettings = async () => {
   await settings.save({ allowEmptyMediaServers: pendingServerCachePurge.value.size > 0 })
   if (!settings.error.value) {
     const moved = new Set<string>()
+    const changedIds: string[] = []
     for (const g of settings.libraryGroups.value) {
       if (g.members.length && libraryArrId(g, settings.arrInstances.value) !== (arrBefore.get(String(g.id)) || '')) {
         moved.add(g.mediaType === 'tv' ? 'sonarr' : 'radarr')
+        changedIds.push(String(g.id))
       }
     }
-    // Only where Simposter webhooks are already in use; in the background.
+    // Only where Simposter webhooks are already in use, and only for the
+    // libraries that changed (v1.9.148); in the background.
     if (moved.size) {
-      void syncLibraryWebhooks(settings.arrInstances.value, { types: [...moved], onlyWhereInUse: true }).then(r => {
+      void syncLibraryWebhooks(settings.arrInstances.value, { types: [...moved], onlyWhereInUse: true, groupIds: changedIds }).then(r => {
         for (const e of r.errors) notify.error(e, 12000)
-        if (r.added) notify.success(`Moved the library webhooks in Radarr/Sonarr (${r.added} added)`)
+        const done = syncResultText(r)
+        if (done) notify.success(done)
+        const covered = coveredText(r)
+        if (covered) notify.info(covered, 12000)
       })
     }
   }

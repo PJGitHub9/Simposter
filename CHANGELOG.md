@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.148 (2026-12-18)
+
+### Fixed
+- Radarr/Sonarr webhooks: the setup wizard and a Settings save no longer add library webhooks to a Radarr/Sonarr that still has an older webhook for every library (each title would have been sent twice). A note says which one and how to switch it.
+- Settings: changing a library's Radarr/Sonarr only touches that library's webhook, not every library of that kind.
+- Setup wizard: with "Add a webhook for each library" off, a library moved to another Radarr/Sonarr on the Group settings step still takes its existing webhook with it.
+- Setup wizard: an edited Simposter address now also updates the existing Simposter webhooks; an address typed without http:// gets it added, and one that isn't an address shows an error instead of being skipped.
+- Setup wizard: the address field shows the first Radarr/Sonarr's webhook address, not whichever answered last, and says when they use different ones.
+- The note after a sync says what happened: added, moved, readdressed or removed.
+
 ## v1.9.147 (2026-12-18)
 
 ### Fixed

@@ -10,6 +10,23 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.148',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Radarr/Sonarr webhooks are never added next to an older webhook for every library, so a title is never sent twice. A note says how to switch that Radarr/Sonarr to one webhook per library.',
+          "Changing a library's Radarr/Sonarr in Settings only moves that library's webhook.",
+          'Setup wizard: a library moved to another Radarr/Sonarr takes its webhook with it, even with the webhook tick off.',
+          'Setup wizard: a changed Simposter address also updates your existing webhooks, and http:// is added if you leave it out.',
+          'Setup wizard: the address field no longer depends on which Radarr/Sonarr answered last, and says when they use different addresses.',
+          'The note after a webhook change says exactly what was added, moved or removed.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.147',
     date: '2026-12-18',
     sections: [

@@ -44,7 +44,7 @@ Each title is drawn with, in order:
 
 With none of these, the title gets no poster and the log says to set a design preset. Settings → Media Servers → **Add webhook** makes this kind of webhook by default (**Each movie/TV library**, or pick one library).
 
-**Older webhooks.** A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working. The setup wizard and Settings → Media Servers list them as older webhooks and offer to remove them. Kept, it never draws a title twice next to the per-library ones: whichever arrives first makes the poster and the other is skipped. When it comes first the title gets the older webhook's preset. When a library's webhook comes first, the older one waits: it runs only if no library's webhook finds the title, so the title still gets a poster and is never drawn twice.
+**Older webhooks.** A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working. The setup wizard and Settings → Media Servers list them as older webhooks and offer to remove them. While one is kept, the wizard and a Settings save add no library webhooks to that Radarr/Sonarr (they would send each title twice); remove it to switch that Radarr/Sonarr to one webhook per library. Kept, it never draws a title twice next to the per-library ones: whichever arrives first makes the poster and the other is skipped. When it comes first the title gets the older webhook's preset. When a library's webhook comes first, the older one waits: it runs only if no library's webhook finds the title, so the title still gets a poster and is never drawn twice.
 
 ---
 

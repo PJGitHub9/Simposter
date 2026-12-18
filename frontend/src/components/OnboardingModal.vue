@@ -16,7 +16,8 @@ import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
-import { syncLibraryWebhooks, syncResultText } from '@/services/arrSync'
+import { coveredText, syncLibraryWebhooks, syncResultText } from '@/services/arrSync'
+import { libraryArrId } from '@/services/arrWebhook'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
 const emit = defineEmits<{ (e: 'done'): void }>()
@@ -534,17 +535,34 @@ const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr:
 // edited, and the older webhooks ticked for removal. services/arrSync.ts does
 // the work, in the background, with a note when it's done or fails.
 const arrHooked = ref<{ types: string[]; url: string; urlEdited?: boolean; removeOlder?: Record<string, { id: number; name: string }[]> }>({ types: [], url: '' })
-const { error: notifyError, success: notifySuccess } = useNotification()
-const syncArrWebhooks = () => {
+const { error: notifyError, success: notifySuccess, info: notifyInfo } = useNotification()
+// Each library's Radarr/Sonarr before the Group settings step saved.
+const arrLinksNow = () => new Map(settings.libraryGroups.value
+  .filter(g => g.members.length)
+  .map(g => [String(g.id), libraryArrId(g, settings.arrInstances.value)] as [string, string]))
+const syncArrWebhooks = (before: Map<string, string>) => {
   const h = arrHooked.value
-  if (!h.types.length) return
+  let opts: Parameters<typeof syncLibraryWebhooks>[1]
+  if (h.types.length) {
+    opts = { types: h.types, url: h.url, urlEdited: h.urlEdited, removeOlder: h.removeOlder }
+  } else {
+    // Tick off (v1.9.148): add nothing new, but a library moved to another
+    // Radarr/Sonarr takes its existing webhook with it, as in Settings.
+    const changed = settings.libraryGroups.value.filter(g => g.members.length
+      && before.has(String(g.id)) && libraryArrId(g, settings.arrInstances.value) !== before.get(String(g.id)))
+    if (!changed.length) return
+    opts = {
+      types: [...new Set(changed.map(g => (g.mediaType === 'tv' ? 'sonarr' : 'radarr')))],
+      onlyWhereInUse: true, groupIds: changed.map(g => String(g.id)),
+    }
+  }
   void (async () => {
-    const r = await syncLibraryWebhooks(settings.arrInstances.value, {
-      types: h.types, url: h.url, urlEdited: h.urlEdited, removeOlder: h.removeOlder,
-    })
+    const r = await syncLibraryWebhooks(settings.arrInstances.value, opts)
     for (const e of r.errors) notifyError(e, 12000)
     const text = syncResultText(r)
     if (text) notifySuccess(text)
+    const covered = coveredText(r)
+    if (covered) notifyInfo(covered, 12000)
   })()
 }
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
@@ -968,8 +986,9 @@ const goNextInner = async () => {
     arrHooked.value = arrRef.value.hooked()
   }
   if (step.value === 'grouprules') {
+    const linksBefore = arrLinksNow()
     await saveGroupRules()
-    syncArrWebhooks()
+    syncArrWebhooks(linksBefore)
   }
   if (step.value === 'extras' && extrasRef.value?.changed()) {
     extrasRef.value.apply()

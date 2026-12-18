@@ -5,11 +5,12 @@
 // step has no per-library lists, webhook buttons or "use for all" choice.
 // A connection is saved as soon as it tests fine (like Settings → Media
 // Servers), so the webhook calls after the next step can use the stored key.
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { arrHost, checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
+import { normalizeAddress } from '@/services/arrSync'
 
 type ArrType = 'radarr' | 'sonarr'
 type Result = { ok: boolean; message: string }
@@ -49,14 +50,20 @@ const checkHook = async (inst: ArrInstance) => {
   else if (r && r.status !== 'error' && r.name && !r.on_import) problems[inst.id] = existingWebhookText(r, label(inst.type as ArrType))
   else delete problems[inst.id]
   older[inst.id] = r?.older || []
-  if (!urlEdited.value) {
-    try {
-      const d = await (await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhooks`)).json()
-      const addr = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address
-      if (addr && !urlEdited.value) simposterUrl.value = addr
-    } catch { /* keep the browser's address */ }
-  }
+  try {
+    const d = await (await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhooks`)).json()
+    hookAddr[inst.id] = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address || ''
+  } catch { hookAddr[inst.id] = '' }
 }
+// The address each one's Simposter webhooks use. The field shows the first
+// one's in list order (not whichever answered last), v1.9.148.
+const hookAddr = reactive<Record<string, string>>({})
+const shownAddr = computed(() => settings.arrInstances.value.map(i => hookAddr[i.id]).find(Boolean) || '')
+const mixedAddr = computed(() => new Set(Object.values(hookAddr).filter(Boolean).map(a => a.replace(/\/+$/, ''))).size > 1)
+watch(shownAddr, a => { if (a && !urlEdited.value) simposterUrl.value = a })
+// An edited address that isn't one (http:// is added when it's missing).
+const urlProblem = computed(() => urlEdited.value && simposterUrl.value.trim() && !normalizeAddress(simposterUrl.value)
+  ? "That isn't an address yet. Type it like http://192.168.1.5:8003." : '')
 onMounted(() => { for (const i of settings.arrInstances.value) void checkHook(i) })
 // Set when an instance is added here.
 const touched = ref(false)
@@ -123,7 +130,7 @@ defineExpose({
   // older webhooks to remove once the new ones are in.
   hooked: () => ({
     types: addHooks.value ? TYPES.filter(t => forType(t).some(i => i.enabled !== false)) : [],
-    url: simposterUrl.value.trim(),
+    url: normalizeAddress(simposterUrl.value) || simposterUrl.value.trim(),
     urlEdited: urlEdited.value,
     removeOlder: addHooks.value ? Object.fromEntries(Object.entries(older).filter(([id, l]) => dropOlder[id] && l.length)) : {},
   }),
@@ -182,6 +189,9 @@ defineExpose({
       <template v-if="addHooks">
         <label class="ob-label">Simposter address, as Radarr and Sonarr see it</label>
         <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" @input="urlEdited = true" />
+        <div v-if="urlProblem" class="ob-key-status error">✗ {{ urlProblem }}</div>
+        <p v-if="urlEdited && !urlProblem && Object.values(hookAddr).some(Boolean)" class="ob-hint-text">Your existing Simposter webhooks will be changed to this address too.</p>
+        <p v-else-if="!urlEdited && mixedAddr" class="ob-hint-text">Your Radarr/Sonarr webhooks use different addresses. Each keeps its own unless you change this one, which then applies to all.</p>
         <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. On the next step you pick which one each library uses.</p>
       </template>
     </div>

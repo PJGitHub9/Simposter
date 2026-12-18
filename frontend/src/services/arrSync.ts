@@ -26,21 +26,53 @@ export interface ArrSyncOptions {
   /** Older webhooks ticked for removal, by instance id. Removed at the end,
    *  only those still listed as older then. */
   removeOlder?: Record<string, Hook[]>
+  /** Only these libraries (v1.9.148: Settings and the wizard with the tick
+   *  off sync just the libraries whose Radarr/Sonarr changed). */
+  groupIds?: string[]
 }
 
-export interface ArrSyncResult { added: number; removed: number; errors: string[] }
+export interface ArrSyncResult {
+  added: number
+  /** Older webhooks removed (ticked in the wizard). */
+  removed: number
+  /** Webhooks removed from a Radarr/Sonarr a library no longer uses. */
+  moved: number
+  /** Webhooks pointed at the edited address. */
+  updated: number
+  /** Radarr/Sonarr names where nothing was added because an older webhook for
+   *  every library is still there (adding would send each title twice). */
+  covered: string[]
+  errors: string[]
+}
+
+/** The Simposter address as typed, with http:// added when it has no scheme
+ *  ("192.168.1.5:8003" works); "" when it isn't an address (v1.9.148). */
+export function normalizeAddress(raw: string): string {
+  const t = String(raw || '').trim()
+  if (!t) return ''
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `http://${t}`
+  try {
+    const u = new URL(withScheme)
+    if (!/^https?:$/.test(u.protocol) || !u.hostname) return ''
+    return withScheme.replace(/\/+$/, '')
+  } catch { return '' }
+}
 
 export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyncOptions): Promise<ArrSyncResult> {
   const apiBase = getApiBase()
   const enc = (id: string) => encodeURIComponent(id)
   const appName = (inst: ArrInstance) => inst.name || (inst.type === 'radarr' ? 'Radarr' : 'Sonarr')
-  const typed = /^https?:\/\//i.test(opts.url || '') ? opts.url!.trim() : ''
+  const typed = normalizeAddress(opts.url || '')
   // Switched-off ones are read too (their webhooks give the address), but only
   // enabled ones are changed.
   const all = instances.filter(i => i.url && opts.types.includes(i.type))
   const list = all.filter(i => i.enabled !== false)
-  const out: ArrSyncResult = { added: 0, removed: 0, errors: [] }
+  const out: ArrSyncResult = { added: 0, removed: 0, moved: 0, updated: 0, covered: [], errors: [] }
   if (!list.length) return out
+  if (opts.url?.trim() && !typed) {
+    out.errors.push(`"${opts.url.trim()}" isn't a Simposter address (like http://192.168.1.5:8003), so no webhooks were added.`)
+    return out
+  }
 
   const own: Record<string, string> = {}
   await Promise.all(all.map(async inst => {
@@ -51,21 +83,31 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     } catch { own[inst.id] = '' }
   }))
   const inUse = (type: string) => !opts.onlyWhereInUse || all.some(i => i.type === type && own[i.id])
+  // Edited: the typed address everywhere. Otherwise its own, then its kind's,
+  // then the address shown in the field, then any other one (v1.9.148).
   const baseFor = (inst: ArrInstance) => (opts.urlEdited && typed)
     || own[inst.id] || all.filter(i => i.type === inst.type).map(i => own[i.id]).find(Boolean)
-    || Object.values(own).find(Boolean) || typed
+    || typed || Object.values(own).find(Boolean) || ''
   const todo = list.filter(i => inUse(i.type)).map(i => ({ inst: i, base: baseFor(i) })).filter(x => x.base)
 
   const post = async (inst: ArrInstance, base: string, prune: boolean) => {
     const r = await fetch(`${apiBase}/api/arr/${enc(inst.id)}/webhook`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ simposter_url: base, sync_only: true, prune_moved: prune }),
+      body: JSON.stringify({
+        simposter_url: base, sync_only: true, prune_moved: prune,
+        ...(opts.groupIds ? { group_ids: opts.groupIds } : {}),
+        // Never beside an older all-libraries webhook unless it's being removed.
+        replacing_ids: (opts.removeOlder?.[inst.id] || []).map(h => h.id),
+        update_address: !prune && !!(opts.urlEdited && typed),
+      }),
     })
     const d = await r.json().catch(() => ({}))
     if (!r.ok || d.status === 'error' || d.status === 'partial') {
       throw new Error(`${appName(inst)}: ${d.detail || d.error || `failed (${r.status})`}`)
     }
-    return ((d.created || []) as string[]).length
+    if (!prune && (d.covered_by || []).length) out.covered.push(appName(inst))
+    if (!prune) out.updated += ((d.updated || []) as string[]).length
+    return ((prune ? d.moved : d.created) || []).length as number
   }
   const added = await Promise.allSettled(todo.map(x => post(x.inst, x.base, false)))
   out.added = added.reduce((n, x) => n + (x.status === 'fulfilled' ? (x.value || 0) : 0), 0)
@@ -75,6 +117,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     return out
   }
   const pruned = await Promise.allSettled(todo.map(x => post(x.inst, x.base, true)))
+  out.moved = pruned.reduce((n, x) => n + (x.status === 'fulfilled' ? (x.value || 0) : 0), 0)
   const failed2 = pruned.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
   if (failed2.length) out.errors.push(`Couldn't remove the moved webhooks (${failed2.join('; ')}). Settings → Media Servers lists them as older.`)
 
@@ -93,8 +136,25 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   return out
 }
 
-/** One line for a notification after a sync, or "" when nothing changed. */
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** One line for a notification after a sync, or "" when nothing changed (v1.9.148:
+ *  says what happened, added, moved away, updated or removed). */
 export function syncResultText(r: ArrSyncResult): string {
-  return [r.added ? `Added ${r.added} library webhook${r.added === 1 ? '' : 's'} to Radarr/Sonarr` : '',
-    r.removed ? `removed ${r.removed} older one${r.removed === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')
+  const parts = [
+    r.added ? `added ${plural(r.added, 'library webhook', 'library webhooks')}` : '',
+    r.moved ? `removed ${plural(r.moved, 'webhook', 'webhooks')} for libraries that moved` : '',
+    r.updated ? `pointed ${plural(r.updated, 'webhook', 'webhooks')} at the new address` : '',
+    r.removed ? `removed ${plural(r.removed, 'older webhook', 'older webhooks')}` : '',
+  ].filter(Boolean)
+  if (!parts.length) return ''
+  const text = `Radarr/Sonarr: ${parts.join(', ')}`
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The note for Radarr/Sonarr that kept an older webhook for every library. */
+export function coveredText(r: ArrSyncResult): string {
+  if (!r.covered.length) return ''
+  const names = [...new Set(r.covered)].join(' and ')
+  return `${names} still ${r.covered.length === 1 ? 'has' : 'have'} an older webhook for every library, so no library webhooks were added next to it (each title would be sent twice). Settings → Media Servers can replace it with one per library.`
 }
