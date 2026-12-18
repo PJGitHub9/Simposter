@@ -193,17 +193,11 @@ const webhookPresets = computed((): Preset[] => {
 
 const generatedWebhookUrl = computed(() => {
   const baseUrl = window.location.origin.replace(':5173', ':8003') // Replace frontend port with API port
-  // Readable ?group=<name> when the name is unique for this media type
-  // (the backend matches it case-insensitively); the long internal id only
-  // when two groups share a name. Note: renaming the group changes the URL.
+  // ?group_id=<id> (v1.9.141), the same address Settings -> Media Servers
+  // makes, so Simposter recognises it there and renaming the library keeps it.
   let extraSuffix = ''
   const g = selectedWebhookGroup.value
-  if (g) {
-    const sameName = webhookGroupOptions.value.filter(o => o.label.trim().toLowerCase() === g.label.trim().toLowerCase())
-    extraSuffix = sameName.length === 1
-      ? `group=${encodeURIComponent(g.label.trim())}`
-      : `group_id=${encodeURIComponent(g.id)}`
-  }
+  if (g) extraSuffix = `group_id=${encodeURIComponent(g.id)}`
 
   const path = webhookPreset.value ? `/${webhookTemplate.value}/${webhookPreset.value}` : ''
   if (webhookType.value === 'radarr') {
@@ -337,12 +331,12 @@ const webhookInstructions = computed(() => {
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one
                webhook, so a single group picker doesn't map to it. -->
           <label v-if="webhookType === 'radarr' || webhookType === 'sonarr'">
-            <span class="label-text">Library group</span>
+            <span class="label-text">Library</span>
             <select v-model="webhookGroupId">
               <option v-if="!webhookGroupOptions.length" value="">All libraries (no library groups yet)</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
-            <span class="help-text" title="Groups are managed in Settings → Libraries. Renaming a group changes this URL, so update it in Radarr/Sonarr afterwards.">Posters go to every library in the group.</span>
+            <span class="help-text" title="Libraries are managed in Settings → Libraries.">Posters go to every server in this library.</span>
           </label>
 
           <div v-if="(webhookType === 'radarr' || webhookType === 'sonarr') && selectedWebhookGroup" class="webhook-cross-server-note">

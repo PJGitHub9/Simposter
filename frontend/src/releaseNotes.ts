@@ -10,6 +10,23 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.141',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'An older Simposter webhook kept next to the per-library ones no longer draws a title twice.',
+          "Libraries not linked to a Radarr or Sonarr get a webhook from the first one, and the wizard moves webhooks to match the links you set.",
+          "With one Radarr for two libraries, the other library's webhook stops quietly instead of logging an error.",
+          "Settings, Automation's webhook address uses the library's id, and older addresses by name are recognised.",
+          'MediUX title cards with no creators ranked also work for shows whose poster is from MediUX.',
+          "Wizard re-runs keep each library's Radarr/Sonarr link; Set up webhooks no longer needs a default preset.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.140',
     date: '2026-12-18',
     sections: [

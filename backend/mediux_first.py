@@ -702,7 +702,10 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         out["template"] = (out.get("template") or []) + [_label(i) for i in design_seasons]
 
     if is_tv and still_on():
-        _fill_cards(group_id, member, tmdb_id, tvdb_id, ranked, rk, follows, out, still_on, preferred)
+        # With no creators ranked, title cards come from the most popular set
+        # that has them, not only the poster's set (v1.9.141).
+        card_sets = ranked if rk else mr.auto_pick_card_sets(sets, rk)
+        _fill_cards(group_id, member, tmdb_id, tvdb_id, card_sets, rk, follows, out, still_on, preferred)
 
     # The backdrop from MediUX (v1.9.94), when the library's plan says so.
     backdrop_state = None

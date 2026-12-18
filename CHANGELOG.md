@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.9.141 (2026-12-18)
+
+`pr-116-test` branch. Fixes from the third run of the new-user and dev-to-v2 wizard walkthroughs.
+
+### Fixed
+- **No double drawing with an older webhook:** an older Simposter webhook with no library, kept next to the per-library ones, no longer draws and sends a title a second time. Whichever arrives first makes the poster.
+- **Unlinked libraries get a webhook:** a library not linked to any Radarr/Sonarr belongs to the first one of its kind (as the wizard shows), and to any Radarr/Sonarr nothing is linked to, also once another library is linked to it.
+- **Wizard webhooks follow the library links:** after the group step, the wizard adds the webhooks for libraries now linked to a Radarr/Sonarr and removes the ones left in the first Radarr. In Settings, a webhook for a library linked to another Radarr is listed with the older ones.
+- **One Radarr, two libraries:** the other library's webhook stops at once when Simposter already knows the title is in another library, and otherwise logs a quiet note instead of an error after its retries.
+- **Settings → Automation's webhook address** uses the library's id, and an older `?group=<name>` address counts as that library's webhook everywhere (setup check, older list, duplicates).
+- **MediUX title cards with no creators ranked** also come from the most popular set with title cards for shows whose poster is from MediUX.
+- **Wizard re-run:** the group step keeps each library's Radarr/Sonarr link and says each library keeps its plan; the last page no longer waits on a scan it didn't start.
+- **Set up webhooks** in the wizard no longer needs a default preset.
+- **Finish page:** "2 thumb art presets", with poster presets first.
+- Docs: which libraries a Radarr/Sonarr serves, older webhooks, and the URL maker.
+
 ## v1.9.140 (2026-12-18)
 
 `pr-116-test` branch. Fixes from the second run of the new-user and dev-to-v2 wizard walkthroughs.

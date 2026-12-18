@@ -106,7 +106,10 @@ async function add() {
     else if (data.status === 'exists') message.value = { ok: true, text: `${app.value} already has this webhook ("${data.name}"), left as is` }
     else message.value = { ok: false, text: data.error || 'Could not add the webhook' }
     await load(true)
-    if (data.status !== 'error') older.value = hooks.value.filter(h => !(h.group_id || h.group)).map(h => ({ id: h.id, name: h.name }))
+    if (data.status !== 'error') {
+      older.value = each ? ((data as ArrWebhookAdd).older || [])
+        : hooks.value.filter(h => !(h.group_id || h.group)).map(h => ({ id: h.id, name: h.name }))
+    }
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not add the webhook' }
   } finally {
@@ -179,7 +182,7 @@ watch(() => props.unsaved, u => { if (!u) load() })
       </div>
       <div v-if="older.length" class="arr-hook-older">
         <span>{{ app }} still has {{ older.length === 1 ? 'an older Simposter webhook' : `${older.length} older Simposter webhooks` }}:
-          {{ older.map(h => `"${h.name}"`).join(', ') }}, not made for one library. With a webhook for each library they can go; kept, a title can be drawn twice.</span>
+          {{ older.map(h => `"${h.name}"`).join(', ') }}, not for one of its libraries. With a webhook for each library {{ older.length === 1 ? "it isn't" : "they aren't" }} needed; kept, {{ older.length === 1 ? 'it' : 'they' }} can still make a title's poster with an older preset.</span>
         <div class="arr-hook-older-btns">
           <button type="button" class="secondary" :disabled="busy" @click="removeOlder">Remove {{ older.length === 1 ? 'it' : 'them' }}</button>
           <button type="button" class="remove-btn-text keep" :disabled="busy" @click="older = []">Keep</button>

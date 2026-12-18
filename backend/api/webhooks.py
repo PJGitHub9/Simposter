@@ -36,6 +36,10 @@ from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-expo
     _webhook_cooldown_lock,
     WEBHOOK_COOLDOWN_SECONDS,
     _check_webhook_cooldown,
+    _cooldown_scope,
+    _check_scoped_cooldown,
+    _held_by_other_library,
+    _other_library_groups,
     _update_movie_cache,
     _update_tv_cache,
     _fetch_item_labels,
@@ -112,6 +116,7 @@ def process_radarr_webhook_with_retry(
     library_id: Optional[str] = None,
     fallback_candidates: Optional[List[tuple]] = None,
     reason: Optional[str] = None,
+    quiet_miss: bool = False,
 ):
     """
     Background task for Radarr webhooks that waits for Plex import, then generates poster.
@@ -144,8 +149,12 @@ def process_radarr_webhook_with_retry(
             process_media_server_webhook_with_retry(
                 server_id=None, media_type="movie", tmdb_id=tmdb_id, tvdb_id=None, title=title, year=year,
                 template_id=template_id, preset_id=preset_id, auto_send=auto_send, library_id=None,
-                candidates=fallback_candidates, initial_delay=0,
+                candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss,
             )
+            return
+        if quiet_miss:
+            logger.info(f"[RADARR_WEBHOOK] {title} (TMDb ID: {tmdb_id}) isn't in this webhook's library; "
+                        "if it's in another library, that library's webhook makes its poster")
             return
         logger.error(f"[RADARR_WEBHOOK] Could not find movie in Plex after retries: {title} (TMDb ID: {tmdb_id})")
         return
@@ -213,6 +222,7 @@ def process_sonarr_webhook_with_retry(
     library_id: Optional[str] = None,
     fallback_candidates: Optional[List[tuple]] = None,
     reason: Optional[str] = None,
+    quiet_miss: bool = False,
 ):
     """
     Background task for Sonarr webhooks that waits for Plex import, then generates poster.
@@ -244,8 +254,12 @@ def process_sonarr_webhook_with_retry(
                 server_id=None, media_type="tv", tmdb_id=None, tvdb_id=tvdb_id, title=title, year=year,
                 template_id=template_id, preset_id=preset_id, auto_send=auto_send, library_id=None,
                 include_seasons=include_seasons, affected_seasons=affected_seasons,
-                candidates=fallback_candidates, initial_delay=0,
+                candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss,
             )
+            return
+        if quiet_miss:
+            logger.info(f"[SONARR_WEBHOOK] {title} (TVDb ID: {tvdb_id}) isn't in this webhook's library; "
+                        "if it's in another library, that library's webhook makes its poster")
             return
         logger.error(f"[SONARR_WEBHOOK] Could not find TV show in Plex after retries: {title} (TVDb ID: {tvdb_id})")
         return
@@ -319,6 +333,7 @@ def process_media_server_webhook_with_retry(
     candidates: Optional[List[tuple]] = None,
     initial_delay: int = 30,
     reason: Optional[str] = None,
+    quiet_miss: bool = False,
 ):
     """Phase 8b -- non-Plex counterpart to process_radarr_webhook_with_retry()/
     process_sonarr_webhook_with_retry() above, for a webhook URL that
@@ -376,6 +391,11 @@ def process_media_server_webhook_with_retry(
     )
 
     if not result:
+        if quiet_miss:
+            logger.info("[MEDIA_SERVER_WEBHOOK:%s] %s isn't in this webhook's library (tmdb=%s tvdb=%s); "
+                        "if it's in another library, that library's webhook makes its poster",
+                        server_id, title, tmdb_id, tvdb_id)
+            return
         logger.error("[MEDIA_SERVER_WEBHOOK:%s] Could not find %s after retries: %s (tmdb=%s tvdb=%s)",
                       server_id, media_type, title, tmdb_id, tvdb_id)
         return
@@ -1086,9 +1106,9 @@ def _process_webhook_poster_generation(
 # RADARR WEBHOOKS - Movie poster generation
 # ============================================================================
 
-# v1.9.89: one webhook per Radarr for every library. The poster is drawn with
-# the library's design preset (or a matching rule's); a preset in an older URL
-# is only used for a library that has none.
+# Since v1.9.140 Simposter makes one webhook per library (?group_id=). The
+# poster is drawn with a matching rule's preset, else an older URL's preset
+# (when it still exists), else the library's design preset (v1.9.139).
 @router.post("/webhook/radarr", dependencies=[Depends(verify_webhook_secret)])
 @router.post("/webhook/radarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret)])
 def radarr_webhook(
@@ -1247,10 +1267,18 @@ def radarr_webhook(
         # Cooldown check - prevent duplicate poster generation. Keyed on the
         # movie and the library the webhook is for (v1.9.140): two webhooks for
         # one library never draw it twice, while one Radarr with a webhook per
-        # library still reaches the library the movie is in.
-        _scope = str(group_id or (group or "").strip().lower() or library_id or "")
-        cooldown_key = f"radarr:{_scope}:{tmdb_id}"
-        if _check_webhook_cooldown(cooldown_key):
+        # library still reaches the library the movie is in. An older webhook
+        # with no library blocks, and is blocked by, every library (v1.9.141).
+        _scope = _cooldown_scope("movie", group_id, group, library_id)
+        # A per-library webhook for a movie another library already holds (one
+        # Radarr serving two libraries) stops here, quietly (v1.9.141).
+        _elsewhere = _held_by_other_library("movie", _scope, tmdb_id)
+        if _elsewhere:
+            logger.info(f"[RADARR_WEBHOOK] {title} is in the library {_elsewhere}, not this webhook's; that library's webhook makes its poster")
+            return {"status": "ignored", "reason": f"In the library {_elsewhere}, not this webhook's library",
+                    "event_type": event_type, "title": title, "tmdb_id": tmdb_id}
+        _quiet = _other_library_groups("movie", _scope) > 0
+        if _check_scoped_cooldown("radarr", _scope, str(tmdb_id), "movie"):
             return {
                 "status": "skipped",
                 "reason": "Duplicate webhook within cooldown period",
@@ -1277,6 +1305,7 @@ def radarr_webhook(
                 library_id=library_id,
                 fallback_candidates=plex_fallback,
                 reason=_why,
+                quiet_miss=_quiet,
             )
         else:
             background_tasks.add_task(
@@ -1293,6 +1322,7 @@ def radarr_webhook(
                 auto_send=auto_send,
                 library_id=library_id,
                 reason=_why,
+                quiet_miss=_quiet,
             )
 
         return {
@@ -1317,9 +1347,9 @@ def radarr_webhook(
 # SONARR WEBHOOKS - TV show poster generation with season control
 # ============================================================================
 
-# v1.9.89: one webhook per Sonarr for every library. The poster is drawn with
-# the library's design preset (or a matching rule's); a preset in an older URL
-# is only used for a library that has none.
+# Since v1.9.140 Simposter makes one webhook per library (?group_id=). The
+# poster is drawn with a matching rule's preset, else an older URL's preset
+# (when it still exists), else the library's design preset (v1.9.139).
 @router.post("/webhook/sonarr", dependencies=[Depends(verify_webhook_secret)])
 @router.post("/webhook/sonarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret)])
 def sonarr_webhook(
@@ -1514,11 +1544,17 @@ def sonarr_webhook(
         # Cooldown check - prevent duplicate poster generation when multiple
         # episodes for the same season arrive in quick succession
         seasons_key = ",".join(str(s) for s in sorted(affected_seasons)) if affected_seasons else "all"
-        # v1.9.140: keyed on the library the webhook is for, not the preset.
-        _scope = str(group_id or (group or "").strip().lower() or library_id or "")
-        cooldown_key = f"sonarr:{_scope}:{tvdb_id}:{seasons_key}"
+        # v1.9.140: keyed on the library the webhook is for, not the preset;
+        # an older webhook with no library covers every library (v1.9.141).
+        _scope = _cooldown_scope("tv", group_id, group, library_id)
+        _elsewhere = _held_by_other_library("tv", _scope, tvdb_id)
+        if _elsewhere:
+            logger.info(f"[SONARR_WEBHOOK] {title} is in the library {_elsewhere}, not this webhook's; that library's webhook makes its poster")
+            return {"status": "ignored", "reason": f"In the library {_elsewhere}, not this webhook's library",
+                    "event_type": event_type, "title": title, "tvdb_id": tvdb_id}
+        _quiet = _other_library_groups("tv", _scope) > 0
 
-        if _check_webhook_cooldown(cooldown_key):
+        if _check_scoped_cooldown("sonarr", _scope, f"{tvdb_id}:{seasons_key}", "tv"):
             return {
                 "status": "skipped",
                 "reason": "Duplicate webhook within cooldown period",
@@ -1548,6 +1584,7 @@ def sonarr_webhook(
                 library_id=library_id,
                 fallback_candidates=plex_fallback,
                 reason=_why,
+                quiet_miss=_quiet,
             )
         else:
             background_tasks.add_task(
@@ -1566,6 +1603,7 @@ def sonarr_webhook(
                 include_seasons=include_seasons,
                 affected_seasons=list(affected_seasons) if affected_seasons else None,
                 reason=_why,
+                quiet_miss=_quiet,
             )
 
         return {

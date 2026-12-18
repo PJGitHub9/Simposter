@@ -122,6 +122,9 @@ const testAndAdd = async (type: ArrType) => {
   Object.assign(d, { name: '', url: '', apiKey: '', open: false, result: null })
 }
 
+// Radarr/Sonarr kinds whose webhooks were set up in this run (v1.9.141): the
+// wizard checks them again after the group step, where libraries get linked.
+const hookedTypes = new Set<string>()
 const setUpWebhook = async (inst: ArrInstance) => {
   hookBusy[inst.id] = true
   try {
@@ -137,6 +140,7 @@ const setUpWebhook = async (inst: ArrInstance) => {
     else {
       hookResults[inst.id] = { ok: data.status !== 'error', message: addResultText(data) }
       if (data.status === 'created' || data.status === 'exists') hookExists[inst.id] = true
+      if (data.status !== 'error') hookedTypes.add(inst.type)
       older[inst.id] = data.older || []
     }
   } catch {
@@ -156,7 +160,9 @@ const removeOlder = async (inst: ArrInstance) => {
     : { ok: true, message: `Removed ${list.length} older webhook${list.length === 1 ? '' : 's'}` }
 }
 
-const canHook = computed(() => (!!props.presetId || !!props.presetFree) && /^https?:\/\//i.test(simposterUrl.value.trim()))
+// v1.9.141: no preset needed; each library's webhook draws with that library's
+// design preset, which the group step sets.
+const canHook = computed(() => /^https?:\/\//i.test(simposterUrl.value.trim()))
 
 // Simposter's own tags in Radarr/Sonarr (v1.9.70), saved right away like the connection.
 const OUR_TAGS: Record<ArrType, string> = {
@@ -179,7 +185,8 @@ const defaultLinks = (): Record<ArrType, string | null> => {
   return { radarr: pick('radarr'), sonarr: pick('sonarr') }
 }
 
-defineExpose({ defaultLinks, touched: () => touched.value })
+defineExpose({ defaultLinks, touched: () => touched.value,
+  hooked: () => ({ types: [...hookedTypes], url: simposterUrl.value.trim() }) })
 </script>
 
 <template>
@@ -221,8 +228,8 @@ defineExpose({ defaultLinks, touched: () => touched.value })
         </div>
         <div v-if="older[inst.id]?.length" class="ob-older-hooks">
           <span>{{ inst.name || label(t) }} also has {{ older[inst.id]!.length === 1 ? 'an older Simposter webhook' : `${older[inst.id]!.length} older Simposter webhooks` }}
-            not made for one library: {{ older[inst.id]!.map(h => `"${h.name}"`).join(', ') }}.
-            With a webhook for each library, {{ older[inst.id]!.length === 1 ? 'it' : 'they' }} can go; kept, a title can be drawn twice.</span>
+            that isn't for one of its libraries: {{ older[inst.id]!.map(h => `"${h.name}"`).join(', ') }}.
+            With a webhook for each library, {{ older[inst.id]!.length === 1 ? "it isn't" : "they aren't" }} needed; kept, {{ older[inst.id]!.length === 1 ? 'it' : 'they' }} can still make a title's poster with an older preset.</span>
           <div class="ob-older-btns">
             <button class="ob-small-btn" :disabled="hookBusy[inst.id]" @click="removeOlder(inst)">Remove {{ older[inst.id]!.length === 1 ? 'it' : 'them' }}</button>
             <button class="ob-small-btn" :disabled="hookBusy[inst.id]" @click="older[inst.id] = []">Keep</button>
@@ -263,7 +270,7 @@ defineExpose({ defaultLinks, touched: () => touched.value })
       Simposter reads tags from Radarr and Sonarr (for poster mode rules), and each library's webhook tells
       Simposter when a movie or episode is imported so its poster is made right away.
     </p>
-    <p v-if="!presetId && !presetFree" class="ob-hint-text">Pick a default preset on the previous step to set up webhooks.</p>
+    <p v-if="!presetId && !presetFree" class="ob-hint-text">Each library's webhook uses the design preset you give that library on the next step.</p>
   </div>
 </template>
 

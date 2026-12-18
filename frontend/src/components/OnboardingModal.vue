@@ -519,6 +519,23 @@ const extrasRef = ref<InstanceType<typeof ExtrasStep> | null>(null)
 // The Radarr/Sonarr picked on the arr step: the starting choice per group on
 // the group rules step.
 const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
+// v1.9.141: webhooks are set up on the Radarr/Sonarr step, but libraries are
+// linked to a Radarr/Sonarr on the group step after it. Once that's saved,
+// each Radarr/Sonarr of a kind set up here gets the webhooks for the libraries
+// now linked to it, and loses the ones for libraries linked to another.
+const arrHooked = ref<{ types: string[]; url: string }>({ types: [], url: '' })
+const syncArrWebhooks = async () => {
+  const { types, url } = arrHooked.value
+  if (!types.length || !/^https?:\/\//i.test(url)) return
+  for (const inst of settings.arrInstances.value.filter(i => types.includes(i.type))) {
+    try {
+      await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ simposter_url: url, prune_moved: true }),
+      })
+    } catch { /* Settings -> Media Servers can add them later */ }
+  }
+}
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
 // First run: what to do with the titles already in each library group (started after Finish).
 const firstRunChoices = ref<Record<string, FirstRunMode>>({})
@@ -729,6 +746,7 @@ const importDefaultPreset = async () => {
 const TEMPLATE_KIND: Record<string, string> = {
   uniformlogo: 'poster', titlecard: 'title card', thumbart: 'thumb art', kometa: 'collection',
 }
+const KIND_ORDER = ['poster', 'title card', 'thumb art', 'collection', 'other']
 const finishPresetGroups = ref<{ kind: string; names: string[] }[]>([])
 const defaultPresetName = ref('')
 const loadFinishPresets = async () => {
@@ -743,7 +761,9 @@ const loadFinishPresets = async () => {
         if (tid === 'uniformlogo' && String(p?.id) === defaultPresetId.value) defaultPresetName.value = String(p?.name || p?.id)
       }
     }
-    finishPresetGroups.value = Object.entries(groups).map(([kind, names]) => ({ kind, names: names.filter(Boolean) }))
+    finishPresetGroups.value = Object.entries(groups)
+      .map(([kind, names]) => ({ kind, names: names.filter(Boolean) }))
+      .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
   } catch { finishPresetGroups.value = [] }
 }
 
@@ -934,8 +954,12 @@ const goNextInner = async () => {
   }
   if (step.value === 'arr' && arrRef.value) {
     arrLinks.value = arrRef.value.defaultLinks()
+    arrHooked.value = arrRef.value.hooked()
   }
-  if (step.value === 'grouprules') await saveGroupRules()
+  if (step.value === 'grouprules') {
+    await saveGroupRules()
+    await syncArrWebhooks()
+  }
   if (step.value === 'extras' && extrasRef.value?.changed()) {
     extrasRef.value.apply()
     try { await settings.save() } catch { /* the save at Finish sends it too */ }
@@ -1546,7 +1570,7 @@ onMounted(() => {
           <div class="ob-icon">🧩</div>
           <h2 class="ob-title">Group settings</h2>
           <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
-          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" />
+          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" />
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance || advancing" @click="goNext">
@@ -1846,7 +1870,7 @@ onMounted(() => {
                 <span v-if="importingPreset">Importing...</span>
                 <span v-else-if="presetError" class="ob-preset-card-err">{{ presetError }}</span>
                 <template v-else-if="finishPresetGroups.length">
-                  <span v-for="(g, i) in finishPresetGroups" :key="g.kind">{{ i ? ' · ' : (presetImported ? 'In Presets now: ' : '') }}{{ g.names.length }} {{ g.kind }}{{ g.names.length === 1 ? '' : 's' }} ({{ g.names.slice(0, 4).join(', ') }}{{ g.names.length > 4 ? ', …' : '' }})</span>
+                  <span v-for="(g, i) in finishPresetGroups" :key="g.kind">{{ i ? ' · ' : (presetImported ? 'In Presets now: ' : '') }}{{ g.names.length }} {{ g.kind }} preset{{ g.names.length === 1 ? '' : 's' }} ({{ g.names.slice(0, 4).join(', ') }}{{ g.names.length > 4 ? ', …' : '' }})</span>
                 </template>
                 <span v-else-if="presetImported">Imported. You'll find them in Presets.</span>
                 <span v-else>Poster, title card, thumb art and collection presets you can start from.</span>
@@ -1867,7 +1891,8 @@ onMounted(() => {
           </div>
 
           <div v-if="!noServer && Object.values(firstRunChoices).some(m => m !== 'new_only')" class="ob-info-box">
-            Your existing titles will be processed in the background once the library scan finishes. Progress shows in the corner; you can keep using Simposter.
+            <template v-if="isRerun">Your existing titles will be processed in the background. Progress shows in the corner; you can keep using Simposter.</template>
+            <template v-else>Your existing titles will be processed in the background once the library scan finishes. Progress shows in the corner; you can keep using Simposter.</template>
           </div>
           <div v-else-if="!noServer" class="ob-info-box">
             For your existing posters to be made and managed by Simposter, run a Batch Edit.

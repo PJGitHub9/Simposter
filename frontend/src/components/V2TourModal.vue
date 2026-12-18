@@ -313,7 +313,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
                 <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="!(`arr:${inst.id}` in settings.savedServerUrls.value)" />
               </div>
             </div>
-            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add one for each library ("Each movie library" or "Each TV library") to use each library's design preset instead; Simposter then offers to remove the older ones, so a title isn't drawn twice.</p>
+            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add one for each library ("Each movie library" or "Each TV library") to use each library's design preset instead; Simposter then offers to remove the older ones, so every title uses its library's preset.</p>
           </template>
           <ArrStep v-else ref="arrRef" preset-id="" preset-free />
           <div class="ob-actions">

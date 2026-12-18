@@ -35,6 +35,98 @@ _webhook_cooldown_lock = threading.Lock()
 WEBHOOK_COOLDOWN_SECONDS = 300  # 5 minutes
 
 
+def _cooldown_scope(media_type: str, group_id=None, group=None, library_id=None) -> str:
+    """The library group a Radarr/Sonarr webhook is for, as its cooldown scope
+    (v1.9.141): group_id as is; a group name (the URL maker's ?group=) or a
+    library id is turned into its group's id, so the same library always gets
+    the same scope. "" for a webhook with no library (the older kind)."""
+    if group_id:
+        return str(group_id)
+    groups = [g for g in ((db.get_ui_settings() or {}).get("libraryGroups") or [])
+              if isinstance(g, dict) and g.get("mediaType") == media_type]
+    name = str(group or "").strip().lower()
+    if name:
+        for g in groups:
+            if str(g.get("name") or "").strip().lower() == name:
+                return str(g.get("id"))
+        return "name:" + name
+    if library_id:
+        for g in groups:
+            if any(str(m.get("libraryId")) == str(library_id) for m in g.get("members") or []):
+                return str(g.get("id"))
+        return "lib:" + str(library_id)
+    return ""
+
+
+def _check_scoped_cooldown(prefix: str, scope: str, suffix: str, media_type: str) -> bool:
+    """Cooldown for a Radarr/Sonarr webhook (v1.9.141). True means skip.
+
+    A per-library webhook is skipped when its own library, or a webhook with no
+    library, handled the title within the cooldown. A webhook with no library
+    (the older kind, kept next to the new ones) is skipped when any library
+    handled it, and blocks them all: so keeping an old webhook never draws a
+    title twice, and one Radarr with a webhook per library still reaches the
+    library the title is in."""
+    if scope:
+        keys = [f"{prefix}:{scope}:{suffix}", f"{prefix}::{suffix}"]
+        mark = keys[:1]
+    else:
+        groups = [g for g in ((db.get_ui_settings() or {}).get("libraryGroups") or [])
+                  if isinstance(g, dict) and g.get("mediaType") == media_type]
+        keys = [f"{prefix}::{suffix}"] + [f"{prefix}:{g.get('id')}:{suffix}" for g in groups]
+        mark = keys
+    with _webhook_cooldown_lock:
+        now = time.time()
+        for k in keys:
+            last = _webhook_cooldowns.get(k)
+            if last and (now - last) < WEBHOOK_COOLDOWN_SECONDS:
+                logger.info(f"[WEBHOOK] Cooldown active for key '{k}' - skipping duplicate (last processed {int(now - last)}s ago)")
+                return True
+        for k in mark:
+            _webhook_cooldowns[k] = now
+    return False
+
+
+def _held_by_other_library(media_type: str, scope: str, ext_id) -> Optional[str]:
+    """For a per-library webhook (v1.9.141): the name of another library group
+    that already holds this title when this one doesn't, from the library
+    cache, so the webhook can stop at once instead of retrying. None when this
+    library holds it, nobody does yet (a new import), or it can't tell."""
+    if not scope or not ext_id:
+        return None
+    try:
+        groups = [g for g in ((db.get_ui_settings() or {}).get("libraryGroups") or [])
+                  if isinstance(g, dict) and g.get("mediaType") == media_type]
+        if not any(str(g.get("id")) == scope for g in groups):
+            return None
+        table, col = ("movie_cache", "tmdb_id") if media_type == "movie" else ("tv_cache", "tvdb_id")
+        with db.get_db() as conn:
+            rows = conn.execute(f"SELECT library_id, server_id FROM {table} WHERE {col} = ?", (int(ext_id),)).fetchall()
+        held = {(str(r[1] or "plex-1"), str(r[0])) for r in rows}
+        if not held:
+            return None
+
+        def holds(g):
+            return any((str(m.get("serverId") or "plex-1"), str(m.get("libraryId"))) in held for m in g.get("members") or [])
+        mine = next(g for g in groups if str(g.get("id")) == scope)
+        if holds(mine):
+            return None
+        other = next((g for g in groups if str(g.get("id")) != scope and holds(g)), None)
+        return (other.get("name") or other.get("id")) if other else None
+    except Exception as e:
+        logger.debug("[WEBHOOK] Library check skipped: %s", e)
+        return None
+
+
+def _other_library_groups(media_type: str, scope: str) -> int:
+    """How many other library groups of this media type there are (v1.9.141)."""
+    if not scope:
+        return 0
+    groups = (db.get_ui_settings() or {}).get("libraryGroups") or []
+    return sum(1 for g in groups if isinstance(g, dict) and g.get("mediaType") == media_type
+               and str(g.get("id")) != scope and g.get("members"))
+
+
 def _check_webhook_cooldown(key: str) -> bool:
     """
     Check if a webhook with this key was recently processed.

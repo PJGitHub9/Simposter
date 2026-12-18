@@ -55,6 +55,9 @@ class ArrWebhookRequest(BaseModel):
     # The library groups to add a webhook for; empty: the groups linked to this
     # Radarr/Sonarr, or every movie (Radarr) / TV (Sonarr) group if none is.
     group_ids: Optional[List[str]] = None
+    # v1.9.141 (setup wizard, after the group step): also remove this app's
+    # per-library webhooks for libraries now linked to another Radarr/Sonarr.
+    prune_moved: bool = False
 
 
 def _media_for(instance: dict) -> str:
@@ -68,23 +71,50 @@ def _target_groups(instance: dict, ui: dict, group_ids: Optional[List[str]]) -> 
     if group_ids:
         ids = {str(x) for x in group_ids}
         return [g for g in groups if str(g.get("id")) in ids]
-    linked = [g for g in groups if str(g.get("arrInstanceId") or "") == str(instance.get("id"))]
-    if linked:
-        return linked
-    # Nothing linked to this one: the groups not linked to another Radarr/Sonarr
-    # (a link to an instance that was removed counts as no link).
-    known = {str(i.get("id")) for i in ui.get("arrInstances") or [] if isinstance(i, dict)}
-    return [g for g in groups if str(g.get("arrInstanceId") or "") not in known]
+    me = str(instance.get("id"))
+    linked = [g for g in groups if str(g.get("arrInstanceId") or "") == me]
+    # Groups not linked to a Radarr/Sonarr (a link to one that was removed
+    # counts as no link) belong to the first one of that kind, as the wizard
+    # shows it (v1.9.141), or to this one when nothing is linked to it.
+    insts = [i for i in ui.get("arrInstances") or [] if isinstance(i, dict)]
+    known = {str(i.get("id")) for i in insts}
+    same_type = [str(i.get("id")) for i in insts if i.get("type") == instance.get("type")]
+    unlinked = [g for g in groups if str(g.get("arrInstanceId") or "") not in known]
+    if not linked or (same_type and same_type[0] == me):
+        return linked + unlinked
+    return linked
 
 
 def _hook_name(group: dict) -> str:
     return f"Simposter ({group.get('name') or group.get('id')})"[:100]
 
 
-def _older(hooks: list) -> list:
-    """Simposter webhooks not made for one library group: the old one-preset or
-    all-libraries ones, and ones scoped by a Plex library id."""
-    return [w for w in hooks if not (w.get("group_id") or w.get("group"))]
+def _hook_group(w: dict, groups: list) -> str:
+    """The library group id a Simposter webhook is for: its group_id, or the
+    group its ?group=<name> names (the Automation URL maker's older form)."""
+    if w.get("group_id"):
+        return str(w["group_id"])
+    name = str(w.get("group") or "").strip().lower()
+    if name:
+        g = next((g for g in groups if str(g.get("name") or "").strip().lower() == name), None)
+        return str(g.get("id")) if g else "name:" + name
+    return ""
+
+
+def _older(hooks: list, groups: Optional[list] = None, targets: Optional[set] = None) -> list:
+    """Simposter webhooks to offer for removal: ones not made for one library
+    group (the old one-preset or all-libraries ones, ones scoped by a Plex
+    library id), and (v1.9.141) ones for a library this Radarr/Sonarr no longer
+    serves: linked to another one, or removed (targets: the ids it serves)."""
+    groups = [g for g in groups or [] if isinstance(g, dict)]
+    out = []
+    for w in hooks:
+        gid = _hook_group(w, groups)
+        if not gid:
+            out.append(w)
+        elif targets is not None and gid not in targets:
+            out.append(w)
+    return out
 
 
 @router.get("/arr/{instance_id}/webhook")
@@ -105,15 +135,18 @@ def api_arr_webhook_status(instance_id: str, group_ids: str = ""):
     if listed["error"]:
         return {**base, "libraries": [], "older": []}
     ids = [x for x in group_ids.split(",") if x.strip()] or None
-    targets = _target_groups(instance, db.get_ui_settings() or {}, ids)
-    hooked = {str(w.get("group_id")) for w in listed["webhooks"] if w.get("group_id")}
+    ui = db.get_ui_settings() or {}
+    groups = ui.get("libraryGroups") or []
+    targets = _target_groups(instance, ui, ids)
+    tids = {str(g.get("id")) for g in targets}
+    hooked = {_hook_group(w, groups) for w in listed["webhooks"]}
     libs = [{"id": str(g.get("id")), "name": g.get("name") or str(g.get("id")), "has_hook": str(g.get("id")) in hooked}
             for g in targets]
-    mine = [w for w in listed["webhooks"] if str(w.get("group_id") or "") in {x["id"] for x in libs}]
+    mine = [w for w in listed["webhooks"] if _hook_group(w, groups) in tids]
     status = "exists" if libs and all(x["has_hook"] for x in libs) else "missing"
     on_import = all(w.get("on_import") for w in mine) if mine else base["on_import"]
     return {"status": status, "name": ", ".join(w["name"] for w in mine) or base["name"], "on_import": on_import,
-            "error": "", "libraries": libs, "older": [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"])]}
+            "error": "", "libraries": libs, "older": [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"], groups, tids)]}
 
 
 @router.post("/arr/{instance_id}/webhook")
@@ -128,13 +161,21 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
         raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
     if not str(req.simposter_url or "").strip().lower().startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="The Simposter address must start with http:// or https://")
-    targets = _target_groups(instance, db.get_ui_settings() or {}, req.group_ids)
+    ui = db.get_ui_settings() or {}
+    groups = ui.get("libraryGroups") or []
+    targets = _target_groups(instance, ui, req.group_ids)
     if not targets:
         kind = "movie" if _media_for(instance) == "movie" else "TV"
         raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Libraries first)")
     secret = _current_secret()
     created, exists, errors = [], [], []
+    before = arr_client.list_webhooks(instance)
+    by_group = {_hook_group(w, groups): w for w in before["webhooks"]} if not before["error"] else {}
     for g in targets:
+        have = by_group.get(str(g.get("id")))
+        if have:  # e.g. one made with the Automation URL maker's ?group=<name>
+            exists.append(have.get("name") or _hook_name(g))
+            continue
         url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, None, None,
                                            secret, group_id=str(g.get("id")))
         r = arr_client.add_library_webhook(instance, url, _hook_name(g), str(g.get("id")))
@@ -148,9 +189,22 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     if created and errors:
         status = "partial"
     listed = arr_client.list_webhooks(instance)
-    older = [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"])] if not listed["error"] else []
+    tids = {str(g.get("id")) for g in targets}
+    moved = []
+    if req.prune_moved and not listed["error"]:
+        known = {str(i.get("id")) for i in ui.get("arrInstances") or [] if isinstance(i, dict)}
+        elsewhere = {str(g.get("id")) for g in groups if isinstance(g, dict)
+                     and str(g.get("arrInstanceId") or "") in known and str(g.get("arrInstanceId")) != str(instance.get("id"))}
+        for w in listed["webhooks"]:
+            gid = _hook_group(w, groups)
+            if gid in elsewhere and gid not in tids:
+                if arr_client.delete_webhook(instance, w["id"]).get("status") == "removed":
+                    moved.append(w["name"])
+        if moved:
+            listed = arr_client.list_webhooks(instance)
+    older = [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"], groups, tids)] if not listed["error"] else []
     return {"status": status, "name": ", ".join(created + exists), "created": created, "exists": exists,
-            "errors": errors, "error": "; ".join(errors), "older": older}
+            "errors": errors, "error": "; ".join(errors), "older": older, "moved": moved}
 
 
 class ArrLibraryWebhookRequest(BaseModel):
