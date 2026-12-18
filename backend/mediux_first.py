@@ -1259,7 +1259,8 @@ def refresh_cards(group_id: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = 
         if sets is None:
             return out
         rk = mr.ranking()
-        ranked = [x for x in mr.order_sets(sets, rk) if mr.rank_of(x.get("creator"), rk) < mr.UNRANKED]
+        # v1.9.140: with no creators ranked, the most popular set with title cards.
+        ranked = mr.auto_pick_card_sets(sets, rk)
         follows = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, "tv", ikey)}
         _cards_remember(group_id, ikey, tmdb_id, tvdb_id, True)
         res: Dict[str, Any] = {"sent": [], "template": [], "errors": []}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { copyToClipboard } from '@/services/clipboard'
 import { getApiBase } from '@/services/apiBase'
@@ -724,6 +724,30 @@ const importDefaultPreset = async () => {
     importingPreset.value = false
   }
 }
+
+// Finish page (v1.9.140): what's really in Presets now, by kind, instead of a fixed list.
+const TEMPLATE_KIND: Record<string, string> = {
+  uniformlogo: 'poster', titlecard: 'title card', thumbart: 'thumb art', kometa: 'collection',
+}
+const finishPresetGroups = ref<{ kind: string; names: string[] }[]>([])
+const defaultPresetName = ref('')
+const loadFinishPresets = async () => {
+  try {
+    const d = await (await fetch(`${apiBase}/api/presets?include_thumb=1`)).json()
+    const groups: Record<string, string[]> = {}
+    for (const [tid, t] of Object.entries<any>(d || {})) {
+      if (tid.startsWith('_') || !Array.isArray(t?.presets)) continue
+      const kind = TEMPLATE_KIND[tid] || 'other'
+      for (const p of t.presets) {
+        ;(groups[kind] ||= []).push(String(p?.name || p?.id || ''))
+        if (tid === 'uniformlogo' && String(p?.id) === defaultPresetId.value) defaultPresetName.value = String(p?.name || p?.id)
+      }
+    }
+    finishPresetGroups.value = Object.entries(groups).map(([kind, names]) => ({ kind, names: names.filter(Boolean) }))
+  } catch { finishPresetGroups.value = [] }
+}
+
+watch(() => step.value, (st) => { if (st === 'finish') void loadFinishPresets() })
 
 // ── Save Plex settings early (before full saveSettings) ───────────────────
 const savePlexEarly = async () => {
@@ -1490,7 +1514,7 @@ onMounted(() => {
             v-model:overlay-ids="lookOverlayIds"
             v-model:extras="lookExtras"
             :has-tv="hasTvLibs"
-            :has-thumb-server="(wantsJellyfinServer && jellyfinOk) || (wantsEmbyServer && embyOk)"
+            :has-thumb-server="(wantsJellyfinServer && jellyfinOk) || (wantsEmbyServer && embyOk) || (wantsSiloServer && siloOk && siloThumbAsBackdrop)"
             :presets-ready="presetImported || !!presetError"
           />
           <div v-if="lookWarned && lookInstallFailed" class="ob-error">
@@ -1811,6 +1835,7 @@ onMounted(() => {
           <div class="ob-icon">🎉</div>
           <h2 class="ob-title">You're all set!</h2>
           <p v-if="noServer" class="ob-sub">The Poster API is configured. A set of starter presets is ready to go.</p>
+          <p v-else-if="isRerun" class="ob-sub">Your changes are saved.</p>
           <p v-else class="ob-sub">Simposter is configured and your library scan has started. A set of starter presets is ready to go.</p>
 
           <div class="ob-preset-card" :class="{ imported: presetImported }">
@@ -1819,9 +1844,12 @@ onMounted(() => {
               <div class="ob-preset-card-name">Starter presets</div>
               <div class="ob-preset-card-desc">
                 <span v-if="importingPreset">Importing...</span>
-                <span v-else-if="presetImported">Imported — simposter-main, budget-daps, textless-border, stock-poster (posters) + Plex-Requests, LEAVING-SOON (collection art)</span>
                 <span v-else-if="presetError" class="ob-preset-card-err">{{ presetError }}</span>
-                <span v-else>4 poster presets + 2 collection (Kometa) presets</span>
+                <template v-else-if="finishPresetGroups.length">
+                  <span v-for="(g, i) in finishPresetGroups" :key="g.kind">{{ i ? ' · ' : (presetImported ? 'In Presets now: ' : '') }}{{ g.names.length }} {{ g.kind }}{{ g.names.length === 1 ? '' : 's' }} ({{ g.names.slice(0, 4).join(', ') }}{{ g.names.length > 4 ? ', …' : '' }})</span>
+                </template>
+                <span v-else-if="presetImported">Imported. You'll find them in Presets.</span>
+                <span v-else>Poster, title card, thumb art and collection presets you can start from.</span>
               </div>
             </div>
             <div class="ob-preset-card-action">
@@ -1831,11 +1859,11 @@ onMounted(() => {
           </div>
 
           <div v-if="defaultPresetId" class="ob-info-box">
-            <div>Default preset: <strong>{{ defaultPresetId }}</strong></div>
+            <div>Default poster preset: <strong>{{ defaultPresetName || defaultPresetId }}</strong></div>
             <div v-if="installedOverlayConfigIds.length">
               Overlays added to it: {{ installedOverlayConfigIds.length }} (movies and shows, not season posters)
             </div>
-            <div v-if="!noServer">New movies and shows get their poster automatically.</div>
+            <div v-if="!noServer">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
           </div>
 
           <div v-if="!noServer && Object.values(firstRunChoices).some(m => m !== 'new_only')" class="ob-info-box">

@@ -30,9 +30,12 @@ const cardPresets = ref<ThumbPresetRef[]>([])
 // A group made in this wizard has no plan from the server yet: the one
 // Settings would show for it (Simposter design with the wizard's preset,
 // posters sent automatically, also after scans).
-// Thumb art is used by Jellyfin and Emby only.
-const hasThumbServer = (g: LibraryGroup) => g.members.some(m =>
-  ['jellyfin', 'emby'].includes(settings.mediaServers.value.find(x => x.id === m.serverId)?.type || ''))
+// Thumb art is used by Jellyfin and Emby, and by Silo when it takes thumb art
+// as its backdrop (v1.9.140).
+const hasThumbServer = (g: LibraryGroup) => g.members.some(m => {
+  const srv = settings.mediaServers.value.find(x => x.id === m.serverId) as { type?: string; thumbArtAsBackdrop?: boolean } | undefined
+  return ['jellyfin', 'emby'].includes(srv?.type || '') || (srv?.type === 'silo' && !!srv.thumbArtAsBackdrop)
+})
 const extrasFor = (g: LibraryGroup) => ({
   titlecard: g.mediaType === 'tv' && !!props.extras?.titlecards,
   thumb: hasThumbServer(g) && !!props.extras?.thumb,
@@ -84,9 +87,30 @@ onMounted(() => {
     if (plex) void loadLabels(g.id, plex.libraryId, g.mediaType)
   }
   void loadPosterPresets().then(l => { posterPresets.value = l })
-  void loadThumbPresets().then(l => { thumbPresets.value = l })
-  void loadCardPresets().then(l => { cardPresets.value = l })
+  void loadExtraPresets()
 })
+
+// v1.9.140: a fresh read (the wizard imported presets moments ago, and the
+// shared lists may have been read before that). A new group with title cards
+// or thumb art ticked gets the first such preset; with none, that piece is off.
+const loadExtraPresets = async () => {
+  try {
+    const d = await (await fetch(`${apiBase}/api/presets?include_thumb=1`)).json()
+    cardPresets.value = d?.titlecard?.presets || []
+    thumbPresets.value = d?.thumbart?.presets || []
+  } catch {
+    cardPresets.value = await loadCardPresets()
+    thumbPresets.value = await loadThumbPresets()
+  }
+  for (const g of groups.value) {
+    const l = local[g.id]
+    if (!l || g.artPlan) continue
+    const tc = l.plan.titlecard
+    if (tc.auto && !tc.presetId) l.plan.titlecard = cardPresets.value[0] ? { ...tc, presetId: cardPresets.value[0].id } : { ...tc, auto: false }
+    const th = l.plan.thumb
+    if (th.auto && !th.presetId) l.plan.thumb = thumbPresets.value[0] ? { ...th, presetId: thumbPresets.value[0].id } : { ...th, auto: false }
+  }
+}
 
 const onPlan = (id: string, plan: ArtPlan) => {
   const l = local[id]
@@ -186,7 +210,8 @@ defineExpose({ apply, changed, planGroupIds })
 <template>
   <div class="ob-form">
     <p class="ob-hint-text" style="margin-top: 0;">
-      Each library starts with the look you picked. Walk me through it asks one question at a time,
+      <template v-if="keepLinks">Each library keeps its current plan until you change it here.</template>
+      <template v-else>Each library starts with the look you picked.</template> Walk me through it asks one question at a time,
       and Edit shows every setting and the rules. You can change all of this later in Settings → Libraries.
     </p>
     <div v-for="g in groups" :key="g.id" class="ob-server-form">

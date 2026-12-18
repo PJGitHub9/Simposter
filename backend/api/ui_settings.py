@@ -827,6 +827,21 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         except Exception as cleanup_sched_err:
             logger.debug("[UI_SETTINGS] Failed to apply cleanup scheduler: %s", cleanup_sched_err)
 
+        # Apply the library scan schedule when it changed (v1.9.140): the setup
+        # wizard saves it with the rest of the settings, and until now it only
+        # took effect after a restart.
+        try:
+            from ..scheduler import schedule_library_scan, cancel_library_scan, scan_library_ids
+            old_s, new_s = current.get("scheduler") or {}, merged.get("scheduler") or {}
+            key = lambda sc: (bool(sc.get("enabled")), str(sc.get("cronExpression") or ""), scan_library_ids(sc))
+            if key(old_s) != key(new_s):
+                if new_s.get("enabled"):
+                    schedule_library_scan(str(new_s.get("cronExpression") or "0 1 * * *"), scan_library_ids(new_s))
+                else:
+                    cancel_library_scan()
+        except Exception as scan_sched_err:
+            logger.debug("[UI_SETTINGS] Failed to apply the library scan schedule: %s", scan_sched_err)
+
         # Schedules follow the Timezone setting, so re-time them when it changes.
         if str(current.get("timezone") or "") != str(merged.get("timezone") or ""):
             try:

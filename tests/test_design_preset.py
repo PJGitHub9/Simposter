@@ -76,10 +76,22 @@ def test_hook_recognition_and_url():
     assert arr_client.build_webhook_url("sonarr", "http://s", None, None, "") == "http://s/api/webhook/sonarr?include_seasons=true"
 
 
-def test_one_webhook_per_instance():
+def test_one_webhook_per_library():
+    """v1.9.140: one webhook per library group, no all-libraries one; older
+    hooks without a library are listed for removal."""
     notes, calls = [], []
+    older = {"id": 3, "name": "Simposter", "implementation": "Webhook",
+             "fields": [{"name": "url", "value": "http://simposter:8003/api/webhook/radarr?secret=s3"}, {"name": "method", "value": 1}]}
+    notes.append(older)
     ui = db.get_ui_settings() or {}
-    ui.update(arrInstances=[RADARR], automation={"webhookSecret": "s3"})
+    member = {"serverId": "plex", "libraryId": "1", "libraryName": "Movies"}
+    ui.update(arrInstances=[RADARR], automation={"webhookSecret": "s3"}, libraryGroups=[
+        {"id": "gA", "name": "Movies A", "mediaType": "movie", "members": [member]},
+        {"id": "gB", "name": "Movies B", "mediaType": "movie", "members": [dict(member, libraryId="2")], "arrInstanceId": "gone"},
+        {"id": "gC", "name": "Other Radarr", "mediaType": "movie", "members": [dict(member, libraryId="3")], "arrInstanceId": "r2"},
+        {"id": "gT", "name": "TV", "mediaType": "tv", "members": [dict(member, libraryId="4")]},
+    ])
+    ui["arrInstances"] = [RADARR, dict(RADARR, id="r2")]
     db.save_ui_settings(ui)
     arr_client.get_instance = lambda i: RADARR if i == "r1" else None
 
@@ -95,13 +107,22 @@ def test_one_webhook_per_instance():
     arr_client._get, arr_client._send = get, send
     from backend.main import app
     c = TestClient(app)
-    r = c.post("/api/arr/r1/webhooks", json={"simposter_url": "http://simposter:8003"}).json()
-    assert r["status"] == "created" and r["name"] == "Simposter", r
-    url = next(f["value"] for f in calls[-1]["fields"] if f["name"] == "url")
-    assert url == "http://simposter:8003/api/webhook/radarr?secret=s3"
-    hooks = c.get("/api/arr/r1/webhooks").json()["webhooks"]
-    assert len(hooks) == 1 and hooks[0]["preset_id"] == "" and hooks[0]["group_id"] == ""
-    assert c.post("/api/arr/r1/webhooks", json={"simposter_url": "http://simposter:8003"}).json()["status"] == "exists"
+    st = c.get("/api/arr/r1/webhook").json()
+    assert st["status"] != "exists", st
+    assert [o["id"] for o in st["older"]] == [3], st
+    # No library: refused, no all-libraries webhook.
+    r = c.post("/api/arr/r1/webhooks", json={"simposter_url": "http://simposter:8003"})
+    assert r.status_code == 400, r.text
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": "http://simposter:8003"}).json()
+    assert r["status"] == "created", r
+    names = sorted(b["name"] for b in calls)
+    assert names == ["Simposter (Movies A)", "Simposter (Movies B)"], names
+    urls = sorted(next(f["value"] for f in b["fields"] if f["name"] == "url") for b in calls)
+    assert urls == ["http://simposter:8003/api/webhook/radarr?group_id=gA&secret=s3",
+                    "http://simposter:8003/api/webhook/radarr?group_id=gB&secret=s3"], urls
+    st = c.get("/api/arr/r1/webhook").json()
+    assert st["status"] == "exists" and [o["id"] for o in st["older"]] == [3], st
+    assert c.post("/api/arr/r1/webhook", json={"simposter_url": "http://simposter:8003"}).json()["status"] == "exists"
 
 
 def test_preset_free_routes():
@@ -115,4 +136,4 @@ def test_preset_free_routes():
 if __name__ == "__main__":
     _harness.run([test_url_preset_beats_library_and_library_works_with_auto_generate_off, test_url_preset_when_library_has_none,
                   test_rule_preset_wins, test_full_rule_loses_to_other_rules_and_isnt_a_default,
-                  test_hook_recognition_and_url, test_one_webhook_per_instance, test_preset_free_routes])
+                  test_hook_recognition_and_url, test_one_webhook_per_library, test_preset_free_routes])

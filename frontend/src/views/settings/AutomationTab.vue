@@ -163,7 +163,13 @@ const selectedWebhookGroup = computed(() =>
   webhookGroupOptions.value.find(o => o.id === webhookGroupId.value)
 )
 // A group picked for Radarr doesn't exist under Sonarr (and vice versa).
-watch(webhookType, () => { webhookGroupId.value = '' })
+// v1.9.140: a webhook is for one library, so the first library is picked
+// (no "All libraries" choice while there are libraries).
+watch([webhookType, webhookGroupOptions], () => {
+  if (!webhookGroupOptions.value.some(o => o.id === webhookGroupId.value)) {
+    webhookGroupId.value = webhookGroupOptions.value[0]?.id || ''
+  }
+}, { immediate: true })
 
 
 const webhookTemplates = computed(() => {
@@ -325,7 +331,7 @@ const webhookInstructions = computed(() => {
                 {{ preset.name }} (only for libraries without one)
               </option>
             </select>
-            <span class="help-text">Each title is drawn with its library's design preset (Settings → Libraries), or a rule's preset for its label or tag. One webhook per Radarr or Sonarr is enough.</span>
+            <span class="help-text">Each title is drawn with its library's design preset (Settings → Libraries), or a rule's preset for its label or tag. Make one webhook for each library.</span>
           </label>
 
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one
@@ -333,7 +339,7 @@ const webhookInstructions = computed(() => {
           <label v-if="webhookType === 'radarr' || webhookType === 'sonarr'">
             <span class="label-text">Library group</span>
             <select v-model="webhookGroupId">
-              <option value="">All libraries (recommended)</option>
+              <option v-if="!webhookGroupOptions.length" value="">All libraries (no library groups yet)</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
             <span class="help-text" title="Groups are managed in Settings → Libraries. Renaming a group changes this URL, so update it in Radarr/Sonarr afterwards.">Posters go to every library in the group.</span>

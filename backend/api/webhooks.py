@@ -152,7 +152,7 @@ def process_radarr_webhook_with_retry(
 
     rating_key, library_id = result
 
-    # v1.9.89: the rule's or the library's design preset; the URL's only as a fallback.
+    # The rule's preset, else the URL's (when it still exists), else the library's (v1.9.139).
     from .. import design_preset
     template_id, preset_id = design_preset.resolve("plex-1", rating_key, library_id, False, template_id, preset_id,
                                                    tmdb_id=tmdb_id, log_tag="[RADARR_WEBHOOK]")
@@ -252,7 +252,7 @@ def process_sonarr_webhook_with_retry(
 
     rating_key, library_id = result
 
-    # v1.9.89: the rule's or the library's design preset; the URL's only as a fallback.
+    # The rule's preset, else the URL's (when it still exists), else the library's (v1.9.139).
     from .. import design_preset
     template_id, preset_id = design_preset.resolve("plex-1", rating_key, library_id, True, template_id, preset_id,
                                                    tvdb_id=tvdb_id, log_tag="[SONARR_WEBHOOK]")
@@ -406,7 +406,7 @@ def process_media_server_webhook_with_retry(
     except Exception as e:
         logger.warning("[MEDIA_SERVER_WEBHOOK:%s] Failed to pre-seed cache for %s [%s]: %s -- continuing anyway", server_id, item_id, title, e)
 
-    # v1.9.89: the rule's or the library's design preset; the URL's only as a fallback.
+    # The rule's preset, else the URL's (when it still exists), else the library's (v1.9.139).
     from .. import design_preset
     template_id, preset_id = design_preset.resolve(server_id, item_id, library_id, media_type == "tv", template_id, preset_id,
                                                    tmdb_id=tmdb_id, tvdb_id=tvdb_id, log_tag="[MEDIA_SERVER_WEBHOOK]")
@@ -1244,10 +1244,12 @@ def radarr_webhook(
                 "message": "Test mode - no poster generated"
             }
 
-        # Cooldown check - prevent duplicate poster generation. v1.9.139: keyed
-        # on the movie alone, so two Simposter webhooks in one Radarr (an old
-        # one-preset one and the all-libraries one) never draw it twice.
-        cooldown_key = f"radarr:{tmdb_id}"
+        # Cooldown check - prevent duplicate poster generation. Keyed on the
+        # movie and the library the webhook is for (v1.9.140): two webhooks for
+        # one library never draw it twice, while one Radarr with a webhook per
+        # library still reaches the library the movie is in.
+        _scope = str(group_id or (group or "").strip().lower() or library_id or "")
+        cooldown_key = f"radarr:{_scope}:{tmdb_id}"
         if _check_webhook_cooldown(cooldown_key):
             return {
                 "status": "skipped",
@@ -1512,8 +1514,9 @@ def sonarr_webhook(
         # Cooldown check - prevent duplicate poster generation when multiple
         # episodes for the same season arrive in quick succession
         seasons_key = ",".join(str(s) for s in sorted(affected_seasons)) if affected_seasons else "all"
-        # v1.9.139: not keyed on the preset (two webhooks in one Sonarr).
-        cooldown_key = f"sonarr:{tvdb_id}:{seasons_key}"
+        # v1.9.140: keyed on the library the webhook is for, not the preset.
+        _scope = str(group_id or (group or "").strip().lower() or library_id or "")
+        cooldown_key = f"sonarr:{_scope}:{tvdb_id}:{seasons_key}"
 
         if _check_webhook_cooldown(cooldown_key):
             return {

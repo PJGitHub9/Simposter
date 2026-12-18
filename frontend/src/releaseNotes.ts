@@ -10,6 +10,28 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.140',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Radarr and Sonarr get a webhook for each library, named after it. There's no all-libraries webhook any more; older ones keep working and are offered for removal.",
+          "The wizard's last page lists the presets you really have and names your default poster preset.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          "The wizard's title card and thumb art ticks name the preset they use, and stay off without one. Silo shows the thumb art tick when it sends thumb art as the backdrop.",
+          'MediUX title cards with no creators ranked take the most popular set that has title cards.',
+          "What's new no longer pops up right after the v2 tour, and the tour's preset import keeps starter presets you edited.",
+          'Saving the scan schedule starts or stops it right away, and it keeps running after a restart.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.139',
     date: '2026-12-18',
     sections: [

@@ -34,8 +34,8 @@ const HIGHLIGHTS = [
   { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings → Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
   { icon: '⭐', title: 'MediUX (auto pick)', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
   { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card presets, sent to Plex, Jellyfin, Emby and Silo.' },
-  { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter.' },
-  { icon: '🔔', title: 'One webhook per Radarr and Sonarr', text: 'Each title is drawn with its library\'s design preset. Simposter can also tag the titles it manages.' },
+  { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter. Thumb art is shown by Jellyfin and Emby (and by Silo as its backdrop, if you turn that on); Plex has none.' },
+  { icon: '🔔', title: 'A webhook for each library', text: 'Radarr and Sonarr get one Simposter webhook per library, and each title is drawn with its library\'s design preset. Simposter can also tag the titles it manages.' },
   { icon: '🪟', title: 'Title window and Boxsets', text: 'Click a title to see what is on your server next to the MediUX sets for it.' },
 ]
 
@@ -104,7 +104,9 @@ const importPicked = async (): Promise<boolean> => {
   }
   if (!n) return true
   try {
-    const res = await fetch(`${apiBase}/api/presets/import`, {
+    // keep_existing (v1.9.140): never replaces a preset you already have, even
+    // if reading your presets failed above.
+    const res = await fetch(`${apiBase}/api/presets/import?keep_existing=1`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     })
     if (!res.ok) throw new Error()
@@ -205,9 +207,11 @@ const finish = async (finished: boolean) => {
   try {
     // Reload first: the store may be older than what other pages saved since.
     await settings.load()
+    // v1.9.140: mark this version seen before the tour is marked done, which
+    // closes it: What's new would otherwise open straight after.
+    await markVersionSeen(APP_VERSION)
     settings.v2TourCompleted.value = true
     await settings.save()
-    await markVersionSeen(APP_VERSION)
     notifyOnboardingSaved()
   } catch { /* shown again next time */ }
   busy.value = false
@@ -290,7 +294,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
           <div class="ob-icon">🔔</div>
           <h2 class="ob-title">Radarr and Sonarr</h2>
           <p class="ob-sub">
-            One webhook per Radarr or Sonarr now covers every library: each new title is drawn with its
+            Each library now gets its own webhook in Radarr or Sonarr, and each new title is drawn with its
             library's design preset. Simposter can also tag the titles it manages.
           </p>
           <template v-if="arrInstances.length">
@@ -309,7 +313,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
                 <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="!(`arr:${inst.id}` in settings.savedServerUrls.value)" />
               </div>
             </div>
-            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add an "All libraries" one to use each library's design preset instead; Simposter then offers to remove the older ones.</p>
+            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add one for each library ("Each movie library" or "Each TV library") to use each library's design preset instead; Simposter then offers to remove the older ones, so a title isn't drawn twice.</p>
           </template>
           <ArrStep v-else ref="arrRef" preset-id="" preset-free />
           <div class="ob-actions">
@@ -384,9 +388,9 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
   </Teleport>
 </template>
 
-<style scoped src="./onboarding/onboardingForm.css">.tour-changed { margin-top: 0; }
-</style>
+<style scoped src="./onboarding/onboardingForm.css"></style>
 <style scoped>
+.tour-changed { margin-top: 0; }
 .ob-backdrop {
   position: fixed; inset: 0; z-index: 9000;
   background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(6px);

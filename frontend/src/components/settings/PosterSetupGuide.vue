@@ -5,7 +5,7 @@
 // its creator ranking, a preset's "can't be made" fallback, the Arr webhook),
 // so Settings shows the result and it can be run again at any time.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
+import { checkArrWebhook, existingWebhookText, wrongAppWebhookText, addResultText, type ArrWebhookAdd } from '@/services/arrWebhook'
 import { useSettingsStore, type LibraryGroup, type RulePosterMode } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
@@ -152,20 +152,18 @@ function presetForArr(type: string): string {
     || mediuxGroups.value.find(x => x.mediaType === mt)
   return g ? answers[g.id]!.preset : ''
 }
+// v1.9.140: one webhook per library, with no preset (each library's design
+// preset, set in this guide, draws its titles).
 async function setUpWebhook(inst: { id: string; type: string }) {
-  const p = presetForArr(inst.type)
   hook[inst.id] = { busy: true, text: '', ok: false }
   try {
-    const { template_id, preset_id } = split(p)
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ simposter_url: simposterUrl.value.trim(), template_id, preset_id }),
+      body: JSON.stringify({ simposter_url: simposterUrl.value.trim() }),
     })
-    const data = await res.json().catch(() => ({}))
+    const data = await res.json().catch(() => ({})) as ArrWebhookAdd & { detail?: string }
     if (!res.ok) hook[inst.id] = { busy: false, ok: false, text: data.detail || `Failed (${res.status})` }
-    else if (data.status === 'created') hook[inst.id] = { busy: false, ok: true, text: 'Webhook created' }
-    else if (data.status === 'exists') hook[inst.id] = { busy: false, ok: true, exists: true, text: `Already set up${data.name ? ` ("${data.name}")` : ''}` }
-    else hook[inst.id] = { busy: false, ok: false, text: data.error || 'Failed' }
+    else hook[inst.id] = { busy: false, ok: data.status !== 'error', exists: data.status === 'exists', text: addResultText(data) }
   } catch {
     hook[inst.id] = { busy: false, ok: false, text: 'Failed' }
   }

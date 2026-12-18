@@ -137,7 +137,7 @@ npm run dev
 The first time you open Simposter, a setup wizard walks you through everything. It takes about five minutes. Have these ready:
 
 - your media server's address and credentials: a **Plex token** (or use **Sign in with Plex** in the wizard; [how to find a token by hand](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)) and/or a **Jellyfin/Emby API key** (Dashboard → API Keys)
-- a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); a **TVDB key** if you have TV libraries, and optionally a **Fanart.tv key**
+- a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); and optionally a **TVDB key** (extra show artwork) and a **Fanart.tv key**
 - optionally, your Radarr/Sonarr address and API key
 
 Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter presets and closes it without changing anything else.
@@ -184,7 +184,7 @@ Pick the **default preset** new posters use (each is shown on a sample poster), 
 
 <img src="images/wizard-arr.png" alt="Radarr and Sonarr" width="420">
 
-Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. It's one webhook for every library: each title is drawn with its library's design preset. Tick **Tag the titles Simposter manages** to have Simposter add its own tags (like `simposter`) to the titles it manages; your other tags are never changed. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster plan rules. More in [Webhooks](WEBHOOKS.md).
+Add Radarr and/or Sonarr and click **Set up webhook**: Simposter creates its webhook in Radarr/Sonarr (on import and upgrade), so new movies and episodes get their poster as soon as they arrive. It adds one webhook for each library that Radarr or Sonarr serves (named after the library), and each title is drawn with its library's design preset. If an older Simposter webhook is already there, the wizard offers to remove it so a title isn't drawn twice. Tick **Tag the titles Simposter manages** to have Simposter add its own tags (like `simposter`) to the titles it manages; your other tags are never changed. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. Simposter also reads their tags for poster plan rules. More in [Webhooks](WEBHOOKS.md).
 
 ### 8. Group settings
 
@@ -212,7 +212,7 @@ Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (r
 
 <img src="images/wizard-performance.png" alt="Performance" width="420">
 
-What to do when an item already has a Simposter poster (**Regenerate** or **Resend** the saved one), how many posters to render at once, and the file format for posters saved to disk.
+What to do when an item already has a Simposter poster (**Make it again** or **Send the saved copy**), how many posters to render at once, and the file format for posters saved to disk.
 
 ### 12. Notifications
 
@@ -220,11 +220,11 @@ Optionally turn on notifications to be told when posters are made. The wizard us
 
 ### 13. Your existing titles
 
-Shown when you picked a default preset and have library groups. Each group uses its own preset from the group settings step. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished.
+Shown when you have library groups. Each group uses its own preset from the group settings step, so no default preset is needed here. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished.
 
 ### 14. Finish
 
-The last page shows what was set up, lists what else Simposter 2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and starts a scan of your libraries in the background.
+The last page shows what was set up, lists what else Simposter 2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and lists the presets now in Presets. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
 
 <img src="images/wizard-finish.png" alt="Finished" width="420">
 
@@ -232,7 +232,7 @@ To do more titles later, use [Batch Edit](USER_GUIDE.md#batch-edit). If you skip
 
 ### Upgrading from v1 (main or webui-overhaul-dev)
 
-An install set up before v2 skips the wizard and gets a short **Welcome to Simposter 2** tour once instead: add the new starter presets (ones you have are left alone), turn on Radarr/Sonarr tags and webhooks, and check each library's artwork plan. Nothing changes unless you change it there. **Skip tour** or **Not now** close it; **Settings → Advanced → Run the v2 tour** opens it again.
+An install set up before v2 skips the wizard and gets a short **Welcome to Simposter 2** tour once instead: add the new starter presets (ones you have are left alone), turn on Radarr/Sonarr tags and webhooks, and check each library's artwork plan. Nothing changes unless you change it there. **Don't show again** or **Remind me later** close it. The tour also points out two schedule changes: with a timezone set in Settings → General, scheduled jobs run on that time, and in a cron weekday field 0 now means Sunday. **Settings → Advanced → Run the v2 tour** opens it again.
 
 ---
 

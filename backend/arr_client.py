@@ -134,9 +134,9 @@ def is_simposter_hook(value: str, type_: str) -> bool:
 
 def build_webhook_url(type: str, simposter_url: str, template_id: Optional[str], preset_id: Optional[str], secret: str,
                       group_id: Optional[str] = None) -> str:
-    """The Simposter webhook URL Radarr/Sonarr should call. Without a preset
-    (v1.9.89) it's the one webhook for every library: each title is drawn with
-    its library's design preset."""
+    """The Simposter webhook URL Radarr/Sonarr should call. Without a preset each
+    title is drawn with its library's design preset. Since v1.9.140 Simposter
+    makes one per library group (group_id); older URLs without one still work."""
     from urllib.parse import quote, urlencode
     base = str(simposter_url or "").strip().rstrip("/")
     url = f"{base}/api/webhook/{type}"
@@ -414,7 +414,7 @@ def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, g
         return {"status": "error", "name": "", "error": listed["error"]}
     if group_id:
         same = next((w for w in listed["webhooks"] if w["group_id"] == str(group_id)), None)
-    else:  # the one webhook for every library (v1.9.89)
+    else:  # v1.9.89-v1.9.139: the one webhook for every library (none are made since v1.9.140)
         same = next((w for w in listed["webhooks"] if not (w["group_id"] or w["group"] or w["library_id"])
                      and not w["preset_id"]), None)
     if same:

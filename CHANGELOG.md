@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.9.140 (2026-12-18)
+
+`pr-116-test` branch. Fixes from the second run of the new-user and dev-to-v2 wizard walkthroughs.
+
+### Changed
+- **A webhook for each library:** the setup wizard, the v2 tour and Settings → Media Servers add one Radarr/Sonarr webhook per library, named after it (e.g. "Simposter (Movies)"). There's no longer an all-libraries webhook. A Radarr serving two libraries gets one for each, and each finds the title only in its own library. Older webhooks with no library (the earlier all-libraries kind, or one with a preset) keep working and are offered for removal so a title isn't drawn twice. Settings → Automation's URL maker picks a library too.
+- **Wizard's last page** lists the presets that are really in Presets now, shows the default poster preset by name, says MediUX and server-poster libraries keep their own posters, and on a re-run doesn't say a scan started.
+- **Group settings step intro** on a re-run says each library keeps its plan until you change it.
+
+### Fixed
+- **Title card and thumb art ticks** in the wizard name the preset they'll use, stay off when no such preset was imported, and carry that preset into each library's plan.
+- **Thumb art tick for Silo** shows when Silo sends thumb art as the backdrop.
+- **MediUX title cards with no creators ranked** take the most popular set that has title cards.
+- **What's new** no longer pops up right after finishing the v2 tour.
+- **The v2 tour's preset import** no longer resets starter presets you edited.
+- **Scheduled scan:** saving the schedule in Settings starts or stops it right away, and an empty library pick saved as "None" no longer stops it after a restart.
+- Docs: per-library webhooks, TVDB optional, wizard button names, when the scan starts, and MediUX with no ranked creators.
+
 ## v1.9.139 (2026-12-18)
 
 `pr-116-test` branch. Setup wizard and v2 tour fixes from the new-user and dev-to-v2 walkthroughs.

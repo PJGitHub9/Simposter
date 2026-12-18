@@ -42,11 +42,7 @@ def init_scheduler(restore_from_settings: bool = True):
                        scheduler_settings.get("cronExpression", "not set"))
 
             if scheduler_settings.get("enabled", False):
-                # Support both legacy libraryId and new libraryIds
-                library_ids = scheduler_settings.get("libraryIds", [])
-                if not library_ids:
-                    library_id = scheduler_settings.get("libraryId")
-                    library_ids = [library_id] if library_id else []
+                library_ids = scan_library_ids(scheduler_settings)
 
                 cron_expr = scheduler_settings.get("cronExpression", "0 1 * * *")
                 success = schedule_library_scan(cron_expr, library_ids)
@@ -381,6 +377,20 @@ def apply_schedule_timezone() -> int:
     if moved:
         logger.info("[SCHEDULER] %d schedule(s) now follow the %s timezone", moved, tz)
     return moved
+
+
+def scan_library_ids(scheduler_settings: Optional[dict]) -> List[str]:
+    """The libraries the scheduled scan covers (empty = all), from the saved
+    scheduler block: libraryIds, else the legacy libraryId. v1.9.140: a missing
+    library is saved as the text "None", which used to make the scan look for a
+    library called None instead of scanning them all."""
+    sch = scheduler_settings or {}
+    bad = ("", "none", "null")
+    ids = [str(x) for x in (sch.get("libraryIds") or []) if x is not None and str(x).strip().lower() not in bad]
+    if ids:
+        return ids
+    one = sch.get("libraryId")
+    return [str(one)] if one is not None and str(one).strip().lower() not in bad else []
 
 
 def schedule_library_scan(cron_expression: str, library_ids: Optional[List[str]] = None):

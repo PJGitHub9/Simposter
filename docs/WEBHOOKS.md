@@ -24,21 +24,25 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 ---
 
-## One webhook for every library (v1.9.89)
+## One webhook for each library (v1.9.140)
 
-The simplest setup is one webhook per Radarr or Sonarr, with no preset in the address:
+Simposter adds one webhook for each library a Radarr or Sonarr serves, named after the library (e.g. **Simposter (Movies)**), with no preset in the address:
 
 ```
-http://your-server:8003/api/webhook/radarr
-http://your-server:8003/api/webhook/sonarr?include_seasons=true
+http://your-server:8003/api/webhook/radarr?group_id=<library id>
+http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<library id>
 ```
+
+Which libraries a Radarr or Sonarr serves comes from the library's **Radarr/Sonarr** link in Settings → Libraries; a library with no link counts for the first Radarr (movies) or Sonarr (TV). When one Radarr serves two libraries it gets a webhook for each: each looks the title up in its own library, so only the library that has it gets a poster. If you later link a library to another Radarr, remove its webhook from the first one (Settings → Media Servers → the instance's **Webhooks**) and add it to the new one.
 
 Each title is drawn with, in order:
 1. the preset of a **Simposter design** rule that matches its Radarr/Sonarr tag or Plex label (Settings → Libraries, the group's **Poster plan rules**),
 2. its library's **Design preset** (the group's **Library default**),
 3. the preset in the webhook address, for addresses that have one (below).
 
-With none of these, the title gets no poster and the log says to set a design preset. Settings → Media Servers → **Add webhook** makes this kind of webhook by default.
+With none of these, the title gets no poster and the log says to set a design preset. Settings → Media Servers → **Add webhook** makes this kind of webhook by default (**Each movie/TV library**, or pick one library).
+
+**Older webhooks.** A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working. The setup wizard and Settings → Media Servers list them as older webhooks and offer to remove them, because keeping one next to the per-library webhooks can draw a title twice.
 
 ---
 

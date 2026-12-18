@@ -4,7 +4,7 @@ remove Simposter's own webhooks in it (v1.9.82).
 Otherwise read only (see backend/arr_client.py). The connections themselves are saved
 with the rest of the settings (UISettings.arrInstances).
 """
-from typing import Optional
+from typing import List, Optional
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, HTTPException
@@ -48,41 +48,115 @@ def api_arr_test(req: ArrTestRequest):
 
 class ArrWebhookRequest(BaseModel):
     simposter_url: str
+    # v1.9.140: ignored. Webhooks are made per library and carry no preset, so
+    # each title is drawn with its library's design preset.
     template_id: str = "uniformlogo"
-    preset_id: str = ""  # v1.9.89: empty = the one webhook, drawn with each library's preset
+    preset_id: str = ""
+    # The library groups to add a webhook for; empty: the groups linked to this
+    # Radarr/Sonarr, or every movie (Radarr) / TV (Sonarr) group if none is.
+    group_ids: Optional[List[str]] = None
+
+
+def _media_for(instance: dict) -> str:
+    return "movie" if instance.get("type") == "radarr" else "tv"
+
+
+def _target_groups(instance: dict, ui: dict, group_ids: Optional[List[str]]) -> list:
+    """The library groups this Radarr/Sonarr gets a webhook for (v1.9.140)."""
+    want = _media_for(instance)
+    groups = [g for g in ui.get("libraryGroups") or [] if g.get("mediaType") == want and g.get("members")]
+    if group_ids:
+        ids = {str(x) for x in group_ids}
+        return [g for g in groups if str(g.get("id")) in ids]
+    linked = [g for g in groups if str(g.get("arrInstanceId") or "") == str(instance.get("id"))]
+    if linked:
+        return linked
+    # Nothing linked to this one: the groups not linked to another Radarr/Sonarr
+    # (a link to an instance that was removed counts as no link).
+    known = {str(i.get("id")) for i in ui.get("arrInstances") or [] if isinstance(i, dict)}
+    return [g for g in groups if str(g.get("arrInstanceId") or "") not in known]
+
+
+def _hook_name(group: dict) -> str:
+    return f"Simposter ({group.get('name') or group.get('id')})"[:100]
+
+
+def _older(hooks: list) -> list:
+    """Simposter webhooks not made for one library group: the old one-preset or
+    all-libraries ones, and ones scoped by a Plex library id."""
+    return [w for w in hooks if not (w.get("group_id") or w.get("group"))]
 
 
 @router.get("/arr/{instance_id}/webhook")
-def api_arr_webhook_status(instance_id: str):
-    """Read only: does this Radarr/Sonarr already have a Simposter webhook?"""
+def api_arr_webhook_status(instance_id: str, group_ids: str = ""):
+    """Read only: does this Radarr/Sonarr already have Simposter's webhooks?
+    Since v1.9.140 there is one per library: status is "exists" only when every
+    library it serves (group_ids, comma separated, or as _target_groups picks)
+    has its own; libraries lists each with has_hook, older the webhooks not
+    made for one library."""
+    from .. import database as db
     instance = arr_client.get_instance(instance_id)
     if not instance:
         raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
-    return arr_client.webhook_status(instance)
+    base = arr_client.webhook_status(instance)
+    if base["status"] not in ("exists", "missing"):
+        return {**base, "libraries": [], "older": []}
+    listed = arr_client.list_webhooks(instance)
+    if listed["error"]:
+        return {**base, "libraries": [], "older": []}
+    ids = [x for x in group_ids.split(",") if x.strip()] or None
+    targets = _target_groups(instance, db.get_ui_settings() or {}, ids)
+    hooked = {str(w.get("group_id")) for w in listed["webhooks"] if w.get("group_id")}
+    libs = [{"id": str(g.get("id")), "name": g.get("name") or str(g.get("id")), "has_hook": str(g.get("id")) in hooked}
+            for g in targets]
+    mine = [w for w in listed["webhooks"] if str(w.get("group_id") or "") in {x["id"] for x in libs}]
+    status = "exists" if libs and all(x["has_hook"] for x in libs) else "missing"
+    on_import = all(w.get("on_import") for w in mine) if mine else base["on_import"]
+    return {"status": status, "name": ", ".join(w["name"] for w in mine) or base["name"], "on_import": on_import,
+            "error": "", "libraries": libs, "older": [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"])]}
 
 
 @router.post("/arr/{instance_id}/webhook")
 def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
-    """Create the Simposter webhook inside a saved Radarr/Sonarr instance
-    (setup wizard). The instance's stored key is used."""
+    """Add Simposter's webhooks to a saved Radarr/Sonarr (setup wizard, poster
+    setup guide): one per library group (v1.9.140; there is no webhook for
+    every library any more). Libraries that already have theirs are left as
+    they are. The instance's stored key is used."""
     from .. import database as db
     instance = arr_client.get_instance(instance_id)
     if not instance:
         raise HTTPException(status_code=404, detail="Unknown Radarr/Sonarr instance (save it first)")
     if not str(req.simposter_url or "").strip().lower().startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="The Simposter address must start with http:// or https://")
+    targets = _target_groups(instance, db.get_ui_settings() or {}, req.group_ids)
+    if not targets:
+        kind = "movie" if _media_for(instance) == "movie" else "TV"
+        raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Libraries first)")
     secret = _current_secret()
-    url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id, secret)
-    result = arr_client.create_webhook(instance, url)
-    # The page never sees the webhook secret (it's masked in Settings).
-    from ..config import redact_secrets
-    return {**result, "url": redact_secrets(url)}
+    created, exists, errors = [], [], []
+    for g in targets:
+        url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, None, None,
+                                           secret, group_id=str(g.get("id")))
+        r = arr_client.add_library_webhook(instance, url, _hook_name(g), str(g.get("id")))
+        if r.get("status") == "created":
+            created.append(r.get("name") or _hook_name(g))
+        elif r.get("status") == "exists":
+            exists.append(r.get("name") or _hook_name(g))
+        else:
+            errors.append(f"{g.get('name') or g.get('id')}: {r.get('error') or 'failed'}")
+    status = "created" if created else ("exists" if exists and not errors else "error")
+    if created and errors:
+        status = "partial"
+    listed = arr_client.list_webhooks(instance)
+    older = [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"])] if not listed["error"] else []
+    return {"status": status, "name": ", ".join(created + exists), "created": created, "exists": exists,
+            "errors": errors, "error": "; ".join(errors), "older": older}
 
 
 class ArrLibraryWebhookRequest(BaseModel):
     simposter_url: str
-    # v1.9.89: both optional. No group: the one webhook for every library of
-    # this Radarr/Sonarr; no preset: each library's design preset draws it.
+    # No preset: each library's design preset draws it. A library is needed
+    # since v1.9.140 (no webhook for every library any more).
     template_id: str = "uniformlogo"
     preset_id: str = ""
     group_id: str = ""
@@ -155,8 +229,7 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
     want = "movie" if instance.get("type") == "radarr" else "tv"
     secret = _current_secret()
     if not req.group_id:
-        url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id, secret)
-        return arr_client.add_library_webhook(instance, url, "Simposter", "")
+        raise HTTPException(status_code=400, detail="Pick the library this webhook is for")
     group = next((g for g in ui.get("libraryGroups") or [] if str(g.get("id")) == str(req.group_id)), None)
     if not group:
         raise HTTPException(status_code=404, detail="Unknown library (save Settings first)")
@@ -164,8 +237,7 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
         raise HTTPException(status_code=400, detail=f"{instance.get('type', '').capitalize()} sends {'movies' if want == 'movie' else 'shows'}; pick a {'movie' if want == 'movie' else 'TV'} library")
     url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id,
                                        secret, group_id=str(req.group_id))
-    name = f"Simposter ({group.get('name') or req.group_id})"[:100]
-    return arr_client.add_library_webhook(instance, url, name, str(req.group_id))
+    return arr_client.add_library_webhook(instance, url, _hook_name(group), str(req.group_id))
 
 
 @router.delete("/arr/{instance_id}/webhooks/{notification_id}")

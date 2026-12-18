@@ -31,7 +31,7 @@ The setup wizard asks which servers you use up front (any combination) and conne
 Simposter uses them for three things:
 
 - **Tags for rules**: pick an instance on a library group in Settings → Libraries (one Radarr per movie group, one Sonarr per TV group), and its tags can be used in [poster plan rules](OVERLAYS.md#posters-from-another-app). For this Simposter only reads tags.
-- **Webhooks**: **Add webhook** under an instance's **Webhooks** creates Simposter's webhook in Radarr or Sonarr (one covers every library), and **Remove** takes it off again. See [Webhooks](WEBHOOKS.md).
+- **Webhooks**: **Add webhook** under an instance's **Webhooks** creates Simposter's webhooks in Radarr or Sonarr (one for each library, or one library you pick), and **Remove** takes it off again. See [Webhooks](WEBHOOKS.md).
 - **Simposter's own tags** (optional): **Tag the titles Simposter manages** adds tags such as `simposter` to the titles whose posters Simposter manages, so you can filter on them in other tools. Your other tags are never changed. See [Let another app own the poster](USER_GUIDE.md#let-another-app-own-the-poster).
 
 Removing an instance unlinks it from its groups.

@@ -85,6 +85,16 @@ def auto_pick_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -
     return [s for s in order_sets(sets, rk) if rank_of(s.get("creator"), rk) < UNRANKED]
 
 
+def auto_pick_card_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> List[dict]:
+    """Like auto_pick_sets, for title cards (v1.9.140): with no creators ranked,
+    the most popular set that has title cards (sets come most popular first)."""
+    rk = ranking() if rk is None else rk
+    if rk:
+        return auto_pick_sets(sets, rk)
+    with_cards = [s for s in (sets or []) if s.get("title_cards")]
+    return with_cards[:1]
+
+
 def ranked_entries(sets: Optional[List[dict]], key: str, details: dict,
                    language_pref: str) -> List[dict]:
     """The ``key`` entries ("poster"/"backdrop") of ``sets`` in rank order, with the

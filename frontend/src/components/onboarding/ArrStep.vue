@@ -1,19 +1,19 @@
 <script setup lang="ts">
-// Setup wizard step: connect Radarr/Sonarr and create Simposter's webhook in
-// them. A connection is saved as soon as it tests fine (like Settings →
+// Setup wizard step: connect Radarr/Sonarr and create Simposter's webhooks in
+// them, one per library (v1.9.140). A connection is saved as soon as it tests fine (like Settings →
 // Media Servers), so the webhook button can use the stored key. Each library
 // is linked to its Radarr/Sonarr on the Group settings step (GroupRulesStep).
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
-import { checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
+import { checkArrWebhook, existingWebhookText, wrongAppWebhookText, addResultText, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
 
 type ArrType = 'radarr' | 'sonarr'
 type Result = { ok: boolean; message: string }
 
-// presetFree (v1.9.99): no preset needed; the webhook is always the one for
-// every library (each title drawn with its library's design preset).
+// presetFree (v1.9.99): no preset needed; each library's webhook draws its
+// titles with that library's design preset.
 const props = defineProps<{ presetId: string; presetFree?: boolean }>()
 
 const settings = useSettingsStore()
@@ -33,17 +33,25 @@ const hookBusy = reactive<Record<string, boolean>>({})
 // The webhook endpoint reads the saved instance, so its button waits for the save.
 const saving = reactive<Record<string, boolean>>({})
 const hookResults = reactive<Record<string, Result>>({})
-// Instances that already have a Simposter webhook: no button, just a note.
+// Instances whose libraries all have their Simposter webhook: no button, just a note.
 const hookExists = reactive<Record<string, boolean>>({})
+// Older Simposter webhooks (one preset, or every library) offered for removal.
+const older = reactive<Record<string, { id: number; name: string }[]>>({})
 const checkHook = async (inst: ArrInstance) => {
-  const r = await checkArrWebhook(inst.id)
+  const ids = libsFor(inst).map(g => g.id)
+  const r = await checkArrWebhook(inst.id, ids)
   if (r?.status === 'wrong_app') {
     hookResults[inst.id] = { ok: false, message: wrongAppWebhookText(r, label(inst.type)) }
     return
   }
-  if (r?.status !== 'exists') return
-  hookExists[inst.id] = true
-  hookResults[inst.id] = { ok: r.on_import, message: existingWebhookText(r, label(inst.type)) }
+  older[inst.id] = r?.older || []
+  hookExists[inst.id] = r?.status === 'exists'
+  if (r?.status === 'exists') hookResults[inst.id] = { ok: r.on_import, message: existingWebhookText(r, label(inst.type)) }
+  else {
+    const have = (r?.libraries || []).filter(l => l.has_hook).map(l => l.name)
+    if (have.length) hookResults[inst.id] = { ok: true, message: `Already set up for ${have.join(', ')}` }
+    else delete hookResults[inst.id]
+  }
 }
 onMounted(() => { for (const i of settings.arrInstances.value) void checkHook(i) })
 // With several of one type: which one every movie (Radarr) / TV (Sonarr) library uses.
@@ -60,6 +68,15 @@ const fillChosen = () => {
 }
 fillChosen()
 watch(() => settings.arrInstances.value.length, fillChosen)
+// The library groups an instance gets a webhook for (v1.9.140): those linked
+// to it, and the unlinked ones of its kind when it's the one picked for them.
+const libsFor = (inst: ArrInstance) => {
+  const t = inst.type as ArrType
+  const media = t === 'radarr' ? 'movie' : 'tv'
+  return settings.libraryGroups.value.filter(g => g.mediaType === media && g.members.length > 0
+    && (g.arrInstanceId ? g.arrInstanceId === inst.id : (chosen[t] || forType(t)[0]?.id) === inst.id))
+}
+watch(() => [chosen.radarr, chosen.sonarr], () => { for (const i of settings.arrInstances.value) void checkHook(i) })
 // Set when an instance is added or the "use for all" choice is changed here;
 // a wizard re-run only links library groups then.
 const touched = ref(false)
@@ -111,23 +128,32 @@ const setUpWebhook = async (inst: ArrInstance) => {
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // One webhook for every library (v1.9.89): each title is drawn with its
+      // One webhook per library (v1.9.140): each draws its titles with that
       // library's design preset, which the wizard sets to the preset picked here.
-      body: JSON.stringify({ simposter_url: simposterUrl.value.trim(), template_id: 'uniformlogo', preset_id: '' }),
+      body: JSON.stringify({ simposter_url: simposterUrl.value.trim(), group_ids: libsFor(inst).map(g => g.id) }),
     })
-    const data = await res.json()
+    const data = await res.json().catch(() => ({})) as ArrWebhookAdd & { detail?: string }
     if (!res.ok) hookResults[inst.id] = { ok: false, message: data.detail || `Failed (${res.status})` }
-    else if (data.status === 'created') hookResults[inst.id] = { ok: true, message: 'Webhook created' }
-    else if (data.status === 'exists') {
-      hookExists[inst.id] = true
-      hookResults[inst.id] = { ok: true, message: `Already set up (${data.name || 'existing webhook'}), left as is` }
+    else {
+      hookResults[inst.id] = { ok: data.status !== 'error', message: addResultText(data) }
+      if (data.status === 'created' || data.status === 'exists') hookExists[inst.id] = true
+      older[inst.id] = data.older || []
     }
-    else hookResults[inst.id] = { ok: false, message: data.error || 'Failed' }
   } catch {
     hookResults[inst.id] = { ok: false, message: 'Failed' }
   } finally {
     hookBusy[inst.id] = false
   }
+}
+const removeOlder = async (inst: ArrInstance) => {
+  const list = older[inst.id] || []
+  older[inst.id] = []
+  hookBusy[inst.id] = true
+  const failed = await removeArrWebhooks(inst.id, list)
+  hookBusy[inst.id] = false
+  hookResults[inst.id] = failed.length
+    ? { ok: false, message: `Couldn't remove ${failed.map(n => `"${n}"`).join(', ')}` }
+    : { ok: true, message: `Removed ${list.length} older webhook${list.length === 1 ? '' : 's'}` }
 }
 
 const canHook = computed(() => (!!props.presetId || !!props.presetFree) && /^https?:\/\//i.test(simposterUrl.value.trim()))
@@ -179,15 +205,28 @@ defineExpose({ defaultLinks, touched: () => touched.value })
           <button class="ob-small-btn" :disabled="testing[inst.id]" @click="testExisting(inst)">
             <span v-if="testing[inst.id]" class="ob-spinner" /> Test
           </button>
-          <button v-if="!hookExists[inst.id]" class="ob-small-btn" :disabled="!canHook || hookBusy[inst.id] || saving[inst.id]" @click="setUpWebhook(inst)">
-            <span v-if="hookBusy[inst.id] || saving[inst.id]" class="ob-spinner" /> Set up webhook
+          <button v-if="!hookExists[inst.id]" class="ob-small-btn" :disabled="!canHook || !libsFor(inst).length || hookBusy[inst.id] || saving[inst.id]" @click="setUpWebhook(inst)">
+            <span v-if="hookBusy[inst.id] || saving[inst.id]" class="ob-spinner" /> Set up {{ libsFor(inst).length === 1 ? 'webhook' : 'webhooks' }}
           </button>
         </div>
+        <p class="ob-hint-text">
+          <template v-if="libsFor(inst).length">One webhook for each {{ t === 'radarr' ? 'movie' : 'TV' }} library it serves: {{ libsFor(inst).map(g => g.name).join(', ') }}.</template>
+          <template v-else>No {{ t === 'radarr' ? 'movie' : 'TV' }} library uses {{ inst.name || label(t) }}, so it gets no webhook.</template>
+        </p>
         <div v-if="testResults[inst.id]" class="ob-key-status" :class="testResults[inst.id]!.ok ? 'ok' : 'error'">
           {{ testResults[inst.id]!.ok ? '✓' : '✗' }} {{ testResults[inst.id]!.message }}
         </div>
         <div v-if="hookResults[inst.id]" class="ob-key-status" :class="hookResults[inst.id]!.ok ? 'ok' : 'error'">
           {{ hookResults[inst.id]!.ok ? '✓' : '✗' }} {{ hookResults[inst.id]!.message }}
+        </div>
+        <div v-if="older[inst.id]?.length" class="ob-older-hooks">
+          <span>{{ inst.name || label(t) }} also has {{ older[inst.id]!.length === 1 ? 'an older Simposter webhook' : `${older[inst.id]!.length} older Simposter webhooks` }}
+            not made for one library: {{ older[inst.id]!.map(h => `"${h.name}"`).join(', ') }}.
+            With a webhook for each library, {{ older[inst.id]!.length === 1 ? 'it' : 'they' }} can go; kept, a title can be drawn twice.</span>
+          <div class="ob-older-btns">
+            <button class="ob-small-btn" :disabled="hookBusy[inst.id]" @click="removeOlder(inst)">Remove {{ older[inst.id]!.length === 1 ? 'it' : 'them' }}</button>
+            <button class="ob-small-btn" :disabled="hookBusy[inst.id]" @click="older[inst.id] = []">Keep</button>
+          </div>
         </div>
         <label class="ob-lib-row" :class="{ selected: !!inst.tagTitles }" @click.prevent="setTagTitles(inst, !inst.tagTitles)">
           <span class="ob-checkbox" :class="{ checked: !!inst.tagTitles }"><svg v-if="!!inst.tagTitles" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -203,7 +242,7 @@ defineExpose({ defaultLinks, touched: () => touched.value })
         <select v-model="chosen[t]" class="ob-input" @change="touched = true">
           <option v-for="inst in forType(t)" :key="inst.id" :value="inst.id">{{ inst.name || inst.url }}</option>
         </select>
-        <p class="ob-hint-text">You can pick a different one per library group on the next step.</p>
+        <p class="ob-hint-text">You can pick a different one per library group on the next step. Webhooks are added here for the libraries listed under each one.</p>
       </div>
 
       <template v-if="drafts[t].open">
@@ -221,7 +260,7 @@ defineExpose({ defaultLinks, touched: () => touched.value })
     </div>
 
     <p class="ob-hint-text">
-      Simposter reads tags from Radarr and Sonarr (for poster mode rules), and the webhook tells
+      Simposter reads tags from Radarr and Sonarr (for poster mode rules), and each library's webhook tells
       Simposter when a movie or episode is imported so its poster is made right away.
     </p>
     <p v-if="!presetId && !presetFree" class="ob-hint-text">Pick a default preset on the previous step to set up webhooks.</p>
@@ -231,5 +270,7 @@ defineExpose({ defaultLinks, touched: () => touched.value })
 <style scoped src="./onboardingForm.css"></style>
 <style scoped>
 .ob-input-mono { font-family: var(--font-mono); }
+.ob-older-hooks { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 6px; font-size: var(--fs-small); }
+.ob-older-btns { display: flex; gap: 8px; }
 select.ob-input { appearance: auto; }
 </style>

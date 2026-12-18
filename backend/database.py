@@ -2758,8 +2758,6 @@ def replace_all_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
                 options = preset.get("options") or {}
                 if not pid:
                     continue
-                if keep_existing and cursor.execute("SELECT 1 FROM presets WHERE id = ?", (pid,)).fetchone():
-                    continue
                 options_json = json.dumps(options)
                 season_options_json = json.dumps(diff_season_options(options, preset.get("season_options") or {}))
                 cursor.execute("""
