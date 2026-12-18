@@ -5,7 +5,7 @@
 import { computed, reactive, ref } from 'vue'
 import GuideShell from '@/components/common/GuideShell.vue'
 import { APPLY_LABELS, type ApplyPiece, type PosterPreset } from '@/services/titleWindow'
-import type { BatchChoices } from '@/services/batchGuide'
+import { describeChoices, type BatchChoices } from '@/services/batchGuide'
 
 
 const props = defineProps<{
@@ -60,49 +60,15 @@ function fillName(v: string, piece: 'poster' | 'backdrop' | 'card'): string {
 }
 const pieceList = computed(() => allPieces.value.filter(has).map(p =>
   p === 'poster' && isTv.value ? 'poster and season posters' : APPLY_LABELS[p].toLowerCase()).join(', '))
-const fillText = computed(() => {
-  const out: string[] = []
-  if (has('poster')) out.push(`${isTv.value ? 'posters' : 'the poster'}: ${fillName(c.fillPoster, 'poster')}`)
-  if (has('backdrop')) out.push(`backdrop: ${fillName(c.fillBackdrop, 'backdrop')}`)
-  if (isTv.value && has('title_card')) out.push(`title cards: ${fillName(c.fillCards, 'card')}`)
-  return out.join('; ')
-})
-
-const lines = computed<string[]>(() => {
-  const out: string[] = []
-  const k = kind.value
-  if (c.source === 'ranking') {
-    out.push(`Each of the ${props.titleCount} ${k} gets the set from your best-ranked creator that has a piece you ticked (${props.ranking.join(', ')})${c.fallbackPopular ? ', or else its most popular set' : '; if none of them has one, it\'s treated as having no set'}.`)
-  } else if (c.source === 'creator') {
-    out.push(`Each of the ${props.titleCount} ${k} gets ${c.creator.trim() || 'the creator'}'s set, if they have one for it. These count as sets you picked yourself.`)
-  } else {
-    out.push(`Each of the ${props.titleCount} ${k} gets its most popular set.`)
-  }
-  out.push(`Pieces: ${pieceList.value}. Each title follows its set, so the creator's changes come in on their own.`)
-  if (c.source === 'ranking' && c.fillOthers) out.push('A piece the set lacks comes from your next creator that has it first.')
-  out.push(c.fillFound && fillPieces.value ? `What a set still lacks is filled for now (${fillText.value}), and the creator's piece replaces it once they add it.`
-    : 'What a set lacks stays as the server has it.')
-  out.push(c.fillNoSet && fillPieces.value ? `${k[0]!.toUpperCase() + k.slice(1)} with no set get ${fillText.value} now, and Simposter looks for a set each day.`
-    : `${k[0]!.toUpperCase() + k.slice(1)} with no set are skipped.`)
-  if (c.before === 'startover') out.push('Start over: every title gets these choices as if nothing was sent before. Only title cards you picked by hand in a title\'s window are kept.')
-  else {
-    out.push(c.before === 'skip' ? `${k[0]!.toUpperCase() + k.slice(1)} that already follow a set are left as they are.`
-      : `${k[0]!.toUpperCase() + k.slice(1)} that already follow a set get the new set's pieces where it has them.`)
-    out.push('Pieces you stopped or replaced by hand stay as they are.')
-  }
-  out.push(c.includeAutoPick ? `${k[0]!.toUpperCase() + k.slice(1)} on MediUX (auto pick) follow this set from now on.`
-    : `${k[0]!.toUpperCase() + k.slice(1)} on MediUX (auto pick) are left alone.`)
-  if (has('poster')) {
-    const ov = overlayPresets.value.find(p => `${p.template_id}:${p.preset_id}` === c.posterOverlay)
-    out.push(ov ? `Posters get ${ov.preset_name}'s overlays.` : 'Posters are sent as the creator made them, with no overlays.')
-  }
-  if (isTv.value && has('title_card')) {
-    out.push(c.cardOverlay === 'show' ? 'Title cards get each show\'s own overlay choice.'
-      : c.cardOverlay ? `Title cards get ${cardOverlayPresets.value.find(p => p.id === c.cardOverlay)?.name || 'that preset'}'s overlays.`
-        : 'Title cards get no overlays.')
-  }
-  return out
-})
+const lines = computed<string[]>(() => describeChoices(c, {
+  isTv: isTv.value,
+  titleCount: props.titleCount,
+  ranking: props.ranking,
+  pieceNames: pieceList.value,
+  fillName,
+  posterOverlayName: overlayPresets.value.find(p => `${p.template_id}:${p.preset_id}` === c.posterOverlay)?.preset_name || '',
+  cardOverlayName: cardOverlayPresets.value.find(p => p.id === c.cardOverlay)?.name || '',
+}))
 </script>
 
 <template>
@@ -110,6 +76,7 @@ const lines = computed<string[]>(() => {
               finish-label="Use these choices" @close="emit('close')" @back="back" @next="next" @finish="emit('apply', { ...c, creator: c.creator.trim() })">
     <template v-if="step === 'intro'">
       <h3>Give {{ titleCount }} {{ kind }} a MediUX set</h3>
+      <p v-if="!titleCount" class="g-warn">No {{ kind }} are selected yet. Close this, tick the {{ kind }} in the list, then walk through it again.</p>
       <p>Each selected title gets a creator's set and follows it, so their changes come in on their own. A few questions set up the import; you can check the form before pressing Import.</p>
       <p class="g-note">Following keeps one set per title. If you'd rather have each piece from whichever of your ranked creators has it, and move up when a better one posts it, use Set poster plan… → MediUX (auto pick) instead. Nothing to import then.</p>
     </template>
@@ -117,7 +84,7 @@ const lines = computed<string[]>(() => {
     <template v-else-if="step === 'whose'">
       <h3>Whose sets?</h3>
       <label class="g-opt" :class="{ off: !ranking.length }"><input v-model="c.source" type="radio" value="ranking" :disabled="!ranking.length" />
-        <span>Your creator order<span class="g-sub">{{ ranking.length ? ranking.map((x, i) => `${i + 1}. ${x}`).join('  ') : 'No creators ranked yet (Settings → Sources).' }}</span></span></label>
+        <span>Your creator order<span class="g-sub">Only your ranked creators, unless you tick the box below. {{ ranking.length ? ranking.map((x, i) => `${i + 1}. ${x}`).join('  ') : 'No creators ranked yet (Settings → Sources).' }}</span></span></label>
       <label v-if="c.source === 'ranking'" class="g-opt g-row"><input v-model="c.fallbackPopular" type="checkbox" />
         <span>If none of them has a set for a title, use its most popular set</span></label>
       <label class="g-opt"><input v-model="c.source" type="radio" value="creator" />
@@ -143,6 +110,7 @@ const lines = computed<string[]>(() => {
         <span>Fill it for now<span class="g-sub">You pick what fills it in a moment. The creator's piece replaces it once they add it.{{ isTv ? ' New seasons and episodes get the same fill when they arrive.' : '' }}</span></span></label>
       <label class="g-opt"><input v-model="c.fillFound" type="radio" :value="false" />
         <span>Leave it as the server has it</span></label>
+      <p class="g-warn">Filling, or trying your other creators, can mix and match: a show could end up with some title cards from the creator and the rest from a preset or another creator, so they won't all look alike. If you'd rather every piece match, choose Leave it as the server has it.</p>
     </template>
 
     <template v-else-if="step === 'noset'">

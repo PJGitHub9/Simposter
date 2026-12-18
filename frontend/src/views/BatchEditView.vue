@@ -512,6 +512,16 @@ const toggleMovie = (key: string) => {
 // v1.9.110: the bottom bar's "Change settings" scrolls back to the top panel.
 const controlsPanelRef = ref<HTMLElement | null>(null)
 const scrollToControls = () => controlsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+// v1.9.131: Import from MediUX runs from the bar at the bottom.
+const mediuxRef = ref<InstanceType<typeof MediuxBatchApply> | null>(null)
+const barProcessing = computed(() => batchMode.value === 'mediux' ? !!mediuxRef.value?.running : processing.value)
+const barProgress = computed(() => batchMode.value === 'mediux'
+  ? `Importing ${mediuxRef.value?.done ?? 0} of ${mediuxRef.value?.total ?? 0}…`
+  : `Processing ${currentIndex.value} / ${selectedMovies.value.size}…`)
+function onBarProcess() {
+  if (batchMode.value === 'mediux') mediuxRef.value?.run()
+  else processBatch()
+}
 const barPresetName = computed(() => filteredPresets.value.find((p: { id: string; name?: string }) => p.id === selectedPreset.value)?.name || '')
 
 const selectAll = () => {
@@ -976,7 +986,7 @@ onMounted(async () => {
       </button>
       </div>
       </template>
-      <MediuxBatchApply v-else :titles="selectedMoviesList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="movie" />
+      <MediuxBatchApply v-else ref="mediuxRef" :titles="selectedMoviesList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="movie" />
 
       <!-- Progress Bar -->
       <div v-if="processing" class="progress-bar">
@@ -1235,9 +1245,13 @@ onMounted(async () => {
       :mode="batchMode"
       :preset-name="barPresetName"
       :can-process="!(selectedMovies.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing)"
-      :processing="processing"
-      :progress="`Processing ${currentIndex} / ${selectedMovies.size}…`"
-      @process="processBatch"
+      :processing="barProcessing"
+      :progress="barProgress"
+      :import-summary="mediuxRef?.shortLine"
+      :can-import="!!mediuxRef?.canRun"
+      :has-results="!!mediuxRef?.hasResults"
+      @process="onBarProcess"
+      @guide="mediuxRef?.openGuide()"
       @select-all="selectAll"
       @clear="deselectAll"
       @settings="scrollToControls"

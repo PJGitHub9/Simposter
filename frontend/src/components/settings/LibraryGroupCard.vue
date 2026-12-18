@@ -5,12 +5,13 @@
     <div class="group-heading-row">
       <h4 class="group-heading">{{ group.name || 'New Group' }}</h4>
       <span class="editing-chip">Editing</span>
-      <button type="button" class="edit-toggle" @click="expanded = false">Close</button>
+      <span v-if="anyDirty" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+      <button type="button" class="edit-toggle" @click="requestClose">Close</button>
     </div>
   </div>
   <Teleport to="body" :disabled="!expanded">
-  <div :class="expanded ? 'lib-pop-overlay' : 'lib-pop-off'" @mousedown.self="expanded = false">
-  <div ref="popRef" class="group-card" :class="{ 'lib-pop': expanded }" @scroll.passive="onPopScroll" :role="expanded ? 'dialog' : undefined"
+  <div :class="expanded ? 'lib-pop-overlay' : 'lib-pop-off'" @mousedown.self="requestClose">
+  <div ref="popRef" class="group-card" :class="{ 'lib-pop': expanded, 'group-card-unsaved': anyDirty }" @scroll.passive="onPopScroll" :role="expanded ? 'dialog' : undefined"
        :aria-modal="expanded ? 'true' : undefined" :aria-label="expanded ? `Edit ${group.name || 'library group'}` : undefined">
     <!-- The group's own name -- a plain heading with a pencil button to edit it,
          not an always-editable textbox (matches this app's already-established
@@ -37,7 +38,8 @@
           </svg>
         </button>
       </template>
-      <button type="button" class="edit-toggle" :aria-expanded="expanded" @click="expanded = !expanded">
+      <span v-if="anyDirty && !expanded" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+      <button type="button" class="edit-toggle" :aria-expanded="expanded" @click="expanded ? requestClose() : (expanded = true)">
         {{ expanded ? 'Done' : 'Edit' }}
       </button>
     </div>
@@ -71,15 +73,15 @@
     <div class="lp-body">
       <nav class="lp-nav" aria-label="Sections">
         <button v-for="(s, i) in navSections" :key="s.id" type="button" class="lp-nav-item" :class="{ on: activeSec === s.id }" :aria-current="activeSec === s.id ? 'true' : undefined" @click="goSec(s.id)">
-          <span class="lp-nav-n">{{ i + 1 }}</span>{{ s.label }}<span v-if="s.id === 'lp-rules' && ruleCount" class="lp-nav-count">{{ ruleCount }}</span>
+          <span class="lp-nav-n">{{ i + 1 }}</span>{{ s.label }}<span v-if="s.id === 'lp-rules' && ruleCount" class="lp-nav-count">{{ ruleCount }}</span><span v-if="secDirty[s.id]" class="lp-nav-unsaved" title="Changed, not saved yet">●</span>
         </button>
         <p class="lp-nav-note">Everything here saves with Save Changes below.</p>
       </nav>
       <div class="lp-content">
-        <section id="lp-linked" :ref="el => setSec('lp-linked', el)" class="lp-sec">
+        <section id="lp-linked" :ref="el => setSec('lp-linked', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-linked'] }">
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
-              <h3>Linked libraries</h3>
+              <h3>Linked libraries<span v-if="secDirty['lp-linked']" class="lp-sec-chip">Not saved yet</span></h3>
               <p>The same library on each of your servers. Picking one adds it; Save Changes keeps it.</p>
             </div>
           </header>
@@ -132,10 +134,10 @@
           </div>
         </section>
 <template v-if="hasAnyMember">
-        <section id="lp-art" :ref="el => setSec('lp-art', el)" class="lp-sec">
+        <section id="lp-art" :ref="el => setSec('lp-art', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-art'] }">
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
-              <h3>Artwork</h3>
+              <h3>Artwork<span v-if="secDirty['lp-art']" class="lp-sec-chip">Not saved yet</span></h3>
               <p>What each title gets. Rules and choices made by hand win over this.</p>
             </div>
             <div class="lp-head-btns">
@@ -182,10 +184,10 @@
           </div>
           </div>
         </section>
-        <section id="lp-rules" :ref="el => setSec('lp-rules', el)" class="lp-sec">
+        <section id="lp-rules" :ref="el => setSec('lp-rules', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-rules'] }">
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
-              <h3>Rules</h3>
+              <h3>Rules<span v-if="secDirty['lp-rules']" class="lp-sec-chip">Not saved yet</span></h3>
               <p>A Plex label or a {{ arrLabel }} tag gives a title a different plan.</p>
             </div>
           </header>
@@ -219,10 +221,10 @@
           <p v-if="!(plexMember || group.arrInstanceId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or pick a {{ arrLabel }} above, to add rules.</p>
           </div>
         </section>
-        <section id="lp-server" :ref="el => setSec('lp-server', el)" class="lp-sec">
+        <section id="lp-server" :ref="el => setSec('lp-server', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-server'] }">
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
-              <h3>Server changes</h3>
+              <h3>Server changes<span v-if="secDirty['lp-server']" class="lp-sec-chip">Not saved yet</span></h3>
               <p>What happens when a poster changes on the server, and labels removed on send.</p>
             </div>
           </header>
@@ -332,11 +334,23 @@
     <p v-if="scanError" class="scan-error">{{ scanError }}</p>
     </template>
     <div v-if="expanded" class="lib-pop-footer">
-      <span class="lib-pop-note">{{ canSave ? 'You have unsaved changes on this page.' : 'Everything is saved.' }}</span>
-      <button type="button" class="edit-toggle" @click="expanded = false">Done</button>
-      <button type="button" class="primary lib-pop-save" :disabled="!canSave" @click="emit('save')">
-        {{ canSave ? 'Save Changes' : 'No Changes' }}
+      <span class="lib-pop-note" :class="{ 'lib-pop-note-warn': anyDirty || canSave }">{{ footerNote }}</span>
+      <button type="button" class="edit-toggle" @click="requestClose">Done</button>
+      <button type="button" class="primary lib-pop-save" :disabled="!(canSave || anyDirty)" @click="saveNow">
+        {{ canSave || anyDirty ? 'Save Changes' : 'No Changes' }}
       </button>
+    </div>
+  </div>
+  <!-- pr-116 edits: closing with changes not saved asks first. -->
+  <div v-if="expanded && askClose" class="lib-ask-overlay" @mousedown.self="askClose = false">
+    <div class="lib-ask" role="alertdialog" aria-modal="true" aria-labelledby="lib-ask-title">
+      <h3 id="lib-ask-title">Save your changes to {{ group.name || 'this library' }}?</h3>
+      <p>You changed {{ dirtyNames }}. They aren't saved yet.</p>
+      <div class="lib-ask-btns">
+        <button v-if="baselineGroup" type="button" class="btn-save" @click="discardAndClose">Discard changes</button>
+        <button type="button" class="btn-save" @click="askClose = false">Keep editing</button>
+        <button type="button" class="btn-plex" @click="saveNow(); closeNow()">Save changes</button>
+      </div>
     </div>
   </div>
   </div>
@@ -452,7 +466,84 @@ const groupSaved = computed(() => !!props.initialGroup)
 const expanded = ref(!props.group.members.length)
 // v1.9.108: the pop-out locks the page behind it and closes with Escape.
 function onPopKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && expanded.value && !(e.target as HTMLElement)?.closest?.('select')) expanded.value = false
+  if (e.key !== 'Escape' || !expanded.value || (e.target as HTMLElement)?.closest?.('select')) return
+  if (askClose.value) { askClose.value = false; return }
+  requestClose()
+}
+
+// pr-116 edits: this group's own unsaved changes, section by section, so the
+// pop-out shows what changed (the page's yellow outline sits behind it) and
+// closing asks to save. Compared with the last saved copy of the group; a
+// group the page has no saved copy of yet is compared with how it looked
+// when the pop-out opened.
+const openedAs = ref<LibraryGroup | null>(null)
+watch(expanded, open => {
+  if (open) openedAs.value = JSON.parse(JSON.stringify(props.group))
+}, { immediate: true })
+const baselineGroup = computed<LibraryGroup | null>(() => (props.initialGroup as LibraryGroup | null) || openedAs.value)
+// Key order and null-vs-missing don't count as changes.
+function norm(v: unknown): string {
+  const walk = (x: any): any => {
+    if (Array.isArray(x)) return x.map(walk)
+    if (x && typeof x === 'object') {
+      const out: Record<string, any> = {}
+      for (const k of Object.keys(x).sort()) if (x[k] !== null && x[k] !== undefined) out[k] = walk(x[k])
+      return out
+    }
+    return x
+  }
+  return JSON.stringify(walk(v ?? null))
+}
+const SECTION_FIELDS: Record<string, (keyof LibraryGroup)[]> = {
+  'lp-linked': ['name', 'members', 'mergeItems'],
+  'lp-art': ['artPlan', 'posterModeDefault'],
+  'lp-rules': ['posterModeRules', 'arrInstanceId'],
+  'lp-server': ['onServerChange'],
+}
+const secDirty = computed<Record<string, boolean>>(() => {
+  const base = baselineGroup.value as any
+  const cur = props.group as any
+  const out: Record<string, boolean> = {}
+  if (!base) return out
+  for (const [sec, fields] of Object.entries(SECTION_FIELDS)) {
+    out[sec] = fields.some(f => {
+      // Merge items is on unless set off.
+      if (f === 'mergeItems') return (cur.mergeItems !== false) !== (base.mergeItems !== false)
+      // The plan a group with no plan shows is the default one.
+      if (f === 'artPlan') return norm(cur.artPlan || defaultArtPlan()) !== norm(base.artPlan || defaultArtPlan())
+      return norm(cur[f]) !== norm(base[f])
+    })
+  }
+  return out
+})
+const SECTION_NAMES: Record<string, string> = {
+  'lp-linked': 'the linked libraries', 'lp-art': 'the artwork', 'lp-rules': 'the rules', 'lp-server': 'the server changes',
+}
+const anyDirty = computed(() => Object.values(secDirty.value).some(Boolean))
+const dirtyNames = computed(() => {
+  const names = Object.keys(SECTION_NAMES).filter(k => secDirty.value[k]).map(k => SECTION_NAMES[k])
+  if (names.length <= 1) return names[0] || 'this library'
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+})
+const footerNote = computed(() => anyDirty.value
+  ? `You changed ${dirtyNames.value}. Save Changes keeps it.`
+  : props.canSave ? 'Other settings on this page aren\'t saved yet.' : 'Everything is saved.')
+const askClose = ref(false)
+function closeNow() { askClose.value = false; expanded.value = false }
+function requestClose() {
+  if (anyDirty.value) { askClose.value = true; return }
+  closeNow()
+}
+function saveNow() { emit('save') }
+// Puts the group back as it was saved (or as it was when the pop-out opened).
+function discardAndClose() {
+  const base = baselineGroup.value
+  if (base) {
+    const copy = JSON.parse(JSON.stringify(base)) as LibraryGroup
+    groups.value = groups.value.map(g => g.id === props.group.id ? copy : g)
+    if (plexMember.value && (copy.name || '') !== (props.mapping?.displayName || '')) emit('update:mapping', { displayName: copy.name || '' })
+  }
+  closeNow()
 }
 watch(expanded, open => {
   document.body.style.overflow = open ? 'hidden' : ''
@@ -947,6 +1038,21 @@ function removeGroup() {
 .lib-pop-footer { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 14px -20px 0; padding: 12px 20px; background: inherit; border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0 0 8px 8px; }
 .lib-pop-note { margin-right: auto; font-size: var(--fs-caption); color: var(--text-muted); }
 .lib-pop-footer .edit-toggle { margin-left: 0; }
+/* pr-116 edits: this group's unsaved changes. */
+.group-card-unsaved:not(.lib-pop) { box-shadow: inset 3px 0 0 #fbbf24; }
+.lib-pop-note-warn { color: #fbbf24; font-weight: 600; }
+.lp-nav-unsaved { margin-left: auto; color: #fbbf24; font-size: 10px; line-height: 1; }
+.lp-nav-count + .lp-nav-unsaved { margin-left: 6px; }
+.lp-sec-unsaved > .lp-panel { box-shadow: inset 3px 0 0 #fbbf24; }
+.lp-sec-chip { display: inline-block; margin-left: 10px; padding: 1px 8px; border-radius: 10px; vertical-align: middle; background: color-mix(in srgb, #fbbf24 16%, transparent); color: #fbbf24; font-size: var(--fs-caption); font-weight: 600; }
+.lib-ask-overlay { position: fixed; inset: 0; z-index: 1250; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.5); }
+.lib-ask { width: min(440px, 100%); padding: 20px 22px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); color: var(--text-primary); }
+.lib-ask h3 { margin: 0 0 6px; font-size: var(--fs-lead); }
+.lib-ask p { margin: 0 0 16px; font-size: var(--fs-small); color: var(--text-secondary); }
+.lib-ask-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:root[data-theme='light'] .lib-pop-note-warn,
+:root[data-theme='light'] .lp-nav-unsaved,
+:root[data-theme='light'] .lp-sec-chip { color: color-mix(in srgb, #fbbf24 55%, black); }
 .lib-pop-save { padding: 6px 16px; }
 .group-card-placeholder { border-style: dashed; }
 .editing-chip { padding: 1px 8px; border-radius: 10px; background: rgba(61, 214, 183, 0.14); color: var(--accent); font-size: var(--fs-caption); }

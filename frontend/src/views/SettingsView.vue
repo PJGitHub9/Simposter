@@ -490,6 +490,9 @@ const captureSettingsSnapshot = () => {
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
   hasUnsavedChanges.value = false
+  // Each library's pop-out compares against this (pr-116 edits). It was only
+  // filled on the first change, so a pop-out had no saved copy to compare with.
+  initialLibraryGroups.value = JSON.parse(JSON.stringify(settings.libraryGroups.value || []))
 
   sectionsWithChanges.value.appearance = false
   sectionsWithChanges.value.output = false

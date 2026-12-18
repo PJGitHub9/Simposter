@@ -11,12 +11,17 @@ defineProps<{
   canProcess: boolean
   processing: boolean
   progress?: string
+  // v1.9.131: Import from MediUX runs from here (MediuxBatchApply's choices).
+  importSummary?: string
+  canImport?: boolean
+  hasResults?: boolean
 }>()
 const emit = defineEmits<{
   (e: 'process'): void
   (e: 'select-all'): void
   (e: 'clear'): void
   (e: 'settings'): void
+  (e: 'guide'): void
 }>()
 </script>
 
@@ -38,8 +43,12 @@ const emit = defineEmits<{
       <button type="button" class="bb-primary" @click="emit('settings')">Go to title cards</button>
     </template>
     <template v-else>
-      <span class="bb-preset">Pick the creator and pieces at the top.</span>
-      <button type="button" class="bb-primary" @click="emit('settings')">Go to import</button>
+      <span class="bb-preset bb-choices" :title="importSummary">{{ importSummary }}</span>
+      <button type="button" class="bb-ghost" :disabled="processing" @click="emit('guide')">Walk me through it</button>
+      <button v-if="hasResults && !processing" type="button" class="bb-ghost" @click="emit('settings')">See results</button>
+      <button type="button" class="bb-primary" :disabled="!canImport || processing" @click="emit('process')">
+        {{ processing ? (progress || 'Importing…') : `Import for ${count} ${noun}` }}
+      </button>
     </template>
   </div>
 </template>
@@ -67,7 +76,9 @@ const emit = defineEmits<{
 .bb-preset { font-size: var(--fs-small); color: var(--text-secondary); }
 .bb-preset b { color: var(--text-primary); font-weight: 600; }
 .bb-ghost { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: none; color: var(--text-primary); font-size: var(--fs-small); cursor: pointer; }
-.bb-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.bb-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.bb-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+.bb-choices { min-width: 0; flex: 1 1 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-primary { margin-left: auto; padding: 9px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #0b0f17; font-size: var(--fs-small); font-weight: 700; cursor: pointer; }
 .bb-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Below 1200px the preview becomes a sheet fixed to the bottom; the bar sits

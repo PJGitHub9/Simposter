@@ -13,11 +13,15 @@ const box = ref<HTMLElement | null>(null)
 const pct = computed(() => props.count > 0 ? Math.round(((props.index + 1) / props.count) * 100) : 0)
 const last = computed(() => props.index >= props.count - 1)
 
+// Capture phase, and stop it there: a guide opened from a library's settings
+// window must close only itself, not the window behind it.
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && !props.busy) { e.stopPropagation(); emit('close') }
+  if (e.key !== 'Escape') return
+  e.stopImmediatePropagation()
+  if (!props.busy) emit('close')
 }
-onMounted(() => { window.addEventListener('keydown', onKey); box.value?.focus() })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onMounted(() => { window.addEventListener('keydown', onKey, true); box.value?.focus() })
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 </script>
 
 <template>
@@ -52,7 +56,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </template>
 
 <style scoped>
-.gs-overlay { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.6); }
+.gs-overlay { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.6); }
 .gs {
   width: min(640px, 100%); max-height: min(88vh, 820px); display: flex; flex-direction: column;
   background: var(--surface); color: var(--text-primary);

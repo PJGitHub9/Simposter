@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.9.131 (2026-12-18)
+
+`pr-116-test` branch. Fixes from pj's test of v1.9.130: a library's walkthrough and unsaved changes, and a simpler Batch Edit Import from MediUX.
+
+### Fixed
+- **A library's Walk me through it opened behind the library's window** (Settings → Libraries, **Edit**). Walkthroughs now open in front of it (`GuideShell.vue`, z-index 1300 over the window's 1200), and Escape in a walkthrough closes only the walkthrough, not the window behind it (a capture listener that stops the key there).
+- **Changes in a library's window didn't show as unsaved.** The page's yellow outline sat behind the window and the footer line was plain grey. Now each changed section (Linked libraries, Artwork, Rules, Server changes) is marked **Not saved yet** with an amber edge, the side menu shows a dot beside it, the footer says what changed in amber, and the group's card says **Unsaved** once the window is closed. **Done**, the Close button, Escape or a click outside asks to **Save changes**, **Keep editing** or **Discard changes** (puts the group back as it was saved). The window compares the group with its last saved copy, which the Settings page now keeps from the moment it loads (`initialLibraryGroups` was only filled after the first change, so the window had nothing to compare with). Plex labels to remove aren't part of that check yet.
+
+### Changed
+- **Batch Edit, Import from MediUX** is simpler:
+  - The tab opens with three steps (pick the titles, check the choices, press Import) and **What the import will do**, the choices in plain sentences. Every option is folded under **All options**, numbered in the walkthrough's order: whose sets, pieces, when a set is missing a piece, when no set is found, fill with, titles that already have MediUX artwork, overlays. The three tick boxes for titles Simposter sent to before are now one choice (start over, give them the new set, or leave them).
+  - **Walk me through it** waits until titles are picked, since it asks about them, and is also in the bar at the bottom.
+  - **Import** moved to the bar at the bottom, next to the titles you picked; it was at the top and the bar's **Go to import** only scrolled there. The bar shows a one-line summary of the choices, progress while it runs, and **See results** afterwards.
+  - The choices start on: your creator order only (no most popular fallback; most popular sets when no creators are ranked), every piece, gaps filled for now, titles with no set filled and watched, **The rule's or library's choice** as the fill, and **Start over with these choices** (`defaultChoices` in `services/batchGuide.ts`).
+  - The walkthrough's step on gaps, and the form, now say that filling or trying your other creators can mix and match, so a show's title cards may not all look alike.
+  - The walkthrough's summary and the tab's summary come from one function (`describeChoices`).
+
 ## v1.9.130 (2026-12-17)
 
 `pr-116-test` branch. Every walkthrough and guide now looks like the rest of Simposter.

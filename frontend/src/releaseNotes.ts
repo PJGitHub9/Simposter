@@ -10,6 +10,28 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.131',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A library\'s Walk me through it now opens in front of the library\'s window, and Escape closes only the walkthrough.',
+          'Changes in a library\'s window now show as unsaved: each changed section is marked Not saved yet, and Done, Escape or a click outside asks to save, keep editing or discard.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Batch Edit, Import from MediUX: pick the titles, check What the import will do, then press Import in the bar at the bottom. Every option is folded under All options, in the walkthrough\'s order.',
+          'The walkthrough waits until titles are picked, and is also in the bottom bar.',
+          'New starting choices: your creator order only, every piece, gaps and titles with no set filled with the rule\'s or library\'s choice, and Start over.',
+          'The walkthrough and form now warn that filling gaps can mix title cards from different creators and presets.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.130',
     date: '2026-12-17',
     sections: [
