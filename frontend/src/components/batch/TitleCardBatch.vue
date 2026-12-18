@@ -3,7 +3,7 @@
 // once. Make them with a title card preset (its overlays included), or check
 // the overlays on the server's own cards. MediUX title cards stay in Import
 // from MediUX (its Title cards piece and Title card overlays).
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
@@ -11,7 +11,11 @@ type Preset = { id: string; name: string; overlays: boolean }
 type Result = { sent?: number; total?: number; followed?: number; missing?: number; errors?: string[] }
 
 const props = defineProps<{ titles: Title[]; serverId: string; libraryId: string }>()
-const emit = defineEmits<{ (e: 'mediux'): void }>()
+const emit = defineEmits<{
+  (e: 'mediux'): void
+  // What the page's preview shows (v1.9.136): the picked preset's card, or nothing to make.
+  (e: 'choice', v: { action: 'design' | 'overlays'; presetId: string }): void
+}>()
 
 const apiBase = getApiBase()
 const action = ref<'design' | 'overlays'>('design')
@@ -41,6 +45,8 @@ onMounted(async () => {
     if (!presetId.value && presets.value.length) presetId.value = presets.value[0]!.id
   } catch { presets.value = [] }
 })
+
+watch([action, presetId], () => emit('choice', { action: action.value, presetId: presetId.value }), { immediate: true })
 
 function plural(n: number, word: string) { return `${n} ${word}${n === 1 ? '' : 's'}` }
 

@@ -459,6 +459,19 @@ Title cards Simposter designs with the preset get the same overlays. In the **ti
 
 ---
 
+## Overlays on thumb art
+
+Thumb art (the 16:9 image Jellyfin and Emby show for a movie or show) can carry overlays too, made the same way:
+
+1. In **📐 Overlays**, open **Thumb art overlays** and click **New thumb art overlay**. It previews at 16:9 (2000x1125) on the backdrop of the title you pick.
+2. In **Presets**, open a thumb art preset (or make one) and add the overlays on its **Overlays** tab, or in the **thumb art designer** on the **Extras** tab. Only thumb art overlays are offered there. The top of the list is drawn on top.
+
+They're drawn on all thumb art Simposter makes with the preset (the designer, a title's Thumb art window, Batch Edit and auto-send), on top of the design, with the title's own values for each server copy, as a poster's overlays are. In Batch Edit and the designer, a poster preset fitted to 16:9 draws no overlays, since its overlays are made for posters.
+
+Not built yet: keeping the server's own thumb art and drawing overlays on it, and Overlay Refresh for thumb art. Thumb art made with a preset that has overlays is drawn again only when you send it again.
+
+---
+
 ## Live Kometa files
 
 Some tools rewrite their Kometa overlay files every day (UMTK and TSSK update their item lists). **📐 Overlays → Advanced → Live Kometa files** (beta) keeps an overlay in step with such a file:

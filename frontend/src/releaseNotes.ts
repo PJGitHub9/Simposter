@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.136',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Thumb art overlays: make them in Overlays, under Thumb art overlays, with a 16:9 preview. Pick them for a thumb art preset on the Presets page or in the thumb art designer (Extras). They go on all thumb art made with the preset, with each title\'s own values.',
+          'With UI animations on, History rows slide in when the page opens.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['The UI animations setting is now in Settings > Performance.'],
+      },
+      {
+        title: 'Fixed',
+        items: ['Batch Edit > Title cards: the preview shows the show\'s first episode card made with the picked preset, instead of the poster.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.135',
     date: '2026-12-18',
     sections: [

@@ -75,8 +75,11 @@ const loaded = ref<Record<string, unknown>>({}) // as loaded, so only changed fi
 const baseline = ref('')
 const saving = ref(false)
 
-// Title card overlays (pr-116 edits): the preset's overlay list, set on the
-// Extras tab. They go on every card made with the preset, designed ones too.
+// Title card and thumb art overlays: the preset's overlay list, set on the
+// Extras tab. They go on every card or thumb art made with the preset. A poster
+// preset fitted to 16:9 has no list here (its overlays are poster ones).
+const OVERLAY_SHAPE = isCard ? 'card' : 'thumb'
+const hasOverlayList = computed(() => isCard || !isPoster.value)
 const cardOverlays = ref<OverlayLists>({ ids: [], below: [] })
 const overlayBaseline = ref('')
 const cardConfigs = ref<{ id: string; name: string }[]>([])
@@ -88,10 +91,10 @@ function loadValues() {
   values.value = v
   loaded.value = { ...v }
   baseline.value = JSON.stringify(v)
-  cardOverlays.value = isCard ? presetOverlayLists(o).series : { ids: [], below: [] }
+  cardOverlays.value = hasOverlayList.value ? presetOverlayLists(o).series : { ids: [], below: [] }
   overlayBaseline.value = JSON.stringify(cardOverlays.value)
 }
-const overlaysDirty = computed(() => isCard && JSON.stringify(cardOverlays.value) !== overlayBaseline.value)
+const overlaysDirty = computed(() => hasOverlayList.value && JSON.stringify(cardOverlays.value) !== overlayBaseline.value)
 const dirty = computed(() => baseline.value !== '' && (JSON.stringify(values.value) !== baseline.value || overlaysDirty.value))
 
 async function loadPresets(selectId?: string) {
@@ -130,15 +133,21 @@ async function choosePreset(id: string, select?: HTMLSelectElement) {
 // The preset as saved, with only the fields changed here on top. Untouched
 // fields are never written, so keys the preset doesn't have stay unset and the
 // renderer keeps its own defaults for them.
-const editedOptions = computed<Record<string, unknown>>(() => ({
-  ...(current.value?.options || {}),
-  ...changedFieldPayload(fields, loaded.value, values.value),
-  ...(overlaysDirty.value ? { overlay_config_ids: [...cardOverlays.value.ids], overlay_config_ids_below: [] } : {}),
-}))
+const editedOptions = computed<Record<string, unknown>>(() => {
+  const out: Record<string, unknown> = {
+    ...(current.value?.options || {}),
+    ...changedFieldPayload(fields, loaded.value, values.value),
+    ...(overlaysDirty.value ? { overlay_config_ids: [...cardOverlays.value.ids], overlay_config_ids_below: [] } : {}),
+  }
+  // A poster preset's overlays are made for posters: thumb art never draws them,
+  // so the preview leaves them off and Save as new doesn't copy them.
+  if (isPoster.value) for (const k of ['overlay_config_ids', 'overlay_config_ids_below', 'overlay_config_id']) delete out[k]
+  return out
+})
 
 // ---- Tabs and fields ----
-// Title cards always show Extras, for the overlay list.
-const tabs = FIELD_GROUPS.filter(g => fields.some(f => f.group === g.id) || (isCard && g.id === 'extras'))
+// Title cards and thumb art always show Extras, for the overlay list.
+const tabs = FIELD_GROUPS.filter(g => fields.some(f => f.group === g.id) || g.id === 'extras')
 const tab = ref(tabs[0]?.id || 'image')
 const shownValueOf = (key: string) => values.value[key]
 const sections = computed(() => {
@@ -526,11 +535,10 @@ const fonts = ref<string[]>([])
 const { prompt: refreshPrompt, offer: offerRefresh, close: closeRefreshPrompt } = usePresetRefreshPrompt()
 
 async function loadCardConfigs() {
-  if (!isCard) return
   try {
     const d = await fetch(`${apiBase}/api/overlay-configs`).then(r => r.json())
     cardConfigs.value = (d?.configs || [])
-      .filter((c: any) => c.shape === 'card')
+      .filter((c: any) => c.shape === OVERLAY_SHAPE)
       .map((c: any) => ({ id: String(c.id), name: String(c.name || c.id) }))
   } catch {
     cardConfigs.value = []
@@ -720,11 +728,15 @@ defineExpose({ dirty })
             </button>
           </div>
           <div class="tad-sections">
-            <section v-if="isCard && tab === 'extras'" class="tad-section">
+            <section v-if="tab === 'extras' && hasOverlayList" class="tad-section">
               <h5>Overlays</h5>
               <PresetOverlayList v-model="cardOverlays" :configs="cardConfigs" no-below />
-              <p v-if="!cardConfigs.length" class="tad-help">No title card overlays yet. Make one in Overlays, under Title card overlays.</p>
-              <p class="tad-help">These go on every card made with this preset, on top of the design. Save the preset to keep them.</p>
+              <p v-if="!cardConfigs.length" class="tad-help">No {{ KIND_NAME }} overlays yet. Make one in Overlays, under {{ isCard ? 'Title card overlays' : 'Thumb art overlays' }}.</p>
+              <p class="tad-help">These go on every {{ isCard ? 'card' : 'thumb art' }} made with this preset, on top of the design, with each title's own values. Save the preset to keep them.</p>
+            </section>
+            <section v-else-if="tab === 'extras'" class="tad-section">
+              <h5>Overlays</h5>
+              <p class="tad-help">Poster presets carry poster overlays, which thumb art doesn't use. Save as new to make a thumb art preset, then pick thumb art overlays here.</p>
             </section>
             <section v-for="sec in sections" :key="sec.title" class="tad-section">
               <h5 v-if="sec.title">{{ sec.title }}</h5>

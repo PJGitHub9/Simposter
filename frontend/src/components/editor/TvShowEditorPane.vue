@@ -3481,7 +3481,7 @@ const loadOverlayConfigs = async () => {
       // v1.9.128: title card overlays aren't for posters (one already picked stays listed).
       const picked = new Set<string>([...(options.value.overlayConfigIds || []), ...((options.value as any).overlayConfigIdsBelow || [])])
       overlayConfigs.value = (data.configs || [])
-        .filter((c: any) => c.shape !== 'card' || picked.has(c.id))
+        .filter((c: any) => (c.shape !== 'card' && c.shape !== 'thumb') || picked.has(c.id))
         .map((c: any) => ({ id: c.id, name: c.name }))
     }
   } catch (e) {

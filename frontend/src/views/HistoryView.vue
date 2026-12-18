@@ -857,7 +857,7 @@ onMounted(async () => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="record in displayRows" :key="record.id" :class="{ 'row-failed': record.action === 'failed' }">
+          <tr v-for="(record, i) in displayRows" :key="record.id" :class="{ 'row-failed': record.action === 'failed' }" :style="{ '--row-i': Math.min(i, 14) }">
             <td class="preview-cell">
               <button
                 v-if="canPreview(record) && !brokenThumbs.has(record.id)"
@@ -958,7 +958,7 @@ onMounted(async () => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in retryItems" :key="item.id">
+            <tr v-for="(item, i) in retryItems" :key="item.id" :style="{ '--row-i': Math.min(i, 14) }">
               <td class="preview-cell">
                 <button
                   class="btn-preview"

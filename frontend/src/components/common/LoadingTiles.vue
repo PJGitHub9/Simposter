@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Placeholder poster tiles while a library loads (v1.9.122). Shown only with
-// Settings > Advanced > UI animations on; otherwise the page's own
+// Settings > Performance > UI animations on; otherwise the page's own
 // "Loading…" line is all there is. The shimmer stops for reduced motion.
 withDefaults(defineProps<{ count?: number }>(), { count: 12 })
 </script>

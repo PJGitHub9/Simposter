@@ -3,7 +3,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { flash } from '@/directives/flash'
 
 // UI animations (v1.9.111, saved with the other settings since v1.9.112):
-// off by default, Settings → Advanced. main.css styles everything under
+// off by default, Settings → Performance (Advanced before v1.9.136). main.css styles everything under
 // :root[data-motion='on'], and reduced-motion systems still get none.
 function apply(on: boolean) {
   if (on) document.documentElement.dataset.motion = 'on'

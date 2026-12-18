@@ -259,9 +259,9 @@ The [User Guide](USER_GUIDE.md) explains every part of the editor and the other 
 | **Media Servers** | Add, name, test and remove Plex, Jellyfin, Emby and Silo servers (removing one purges its cached data on save); Radarr and Sonarr (their tags for poster plan rules, **Add webhook**, and **Tag the titles Simposter manages**) |
 | **Output** | Save-location path templates (with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names) for movies, TV shows, and collections; batch subfolder option; image format/quality |
 | **Automation** | **Webhooks** (auto-send to your media servers, season posters, the webhook secret and **Make a webhook URL**); **Items that already have a poster** (regenerate or resend, and **Reuse a recent poster for (days)**, which protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID); the **Retry queue**; **When sending** (send logos with posters by default, and an optional Plex label added after a poster is sent) |
-| **Performance** | Concurrent renders (up to 10 — see the tip below), overlay cache, API rate limits, cache management |
+| **Performance** | Concurrent renders (up to 10 — see the tip below), overlay cache, **UI animations**, API rate limits, cache management |
 | **Notifications** | Discord webhook and Apprise URLs, per-event toggles (batch / manual / webhook / auto-generate / Media Mirror / Overlay Refresh / app updates), which library groups to notify for |
-| **Advanced** | API source priority order (used for every poster Simposter picks), **Settings backup** (export and restore), **UI animations**, **Run setup wizard** and **Run the v2 tour** |
+| **Advanced** | API source priority order (used for every poster Simposter picks), **Settings backup** (export and restore), **Run setup wizard** and **Run the v2 tour** |
 | **Cleanup** | Find and clear Simposter's own stale cache (reversible), compact Simposter's database, scheduled cleanup, and **Media Server Maintenance** for each of your servers |
 
 | Output | Notifications |

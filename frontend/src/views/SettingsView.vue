@@ -1593,7 +1593,7 @@ const PAGE_INFO: Record<string, { title: string; what: string }> = {
   output: { title: 'Output', what: 'Image quality, and how saved files are named.' },
   automation: { title: 'Automation', what: 'What Simposter does on its own when Radarr, Sonarr or a scan finds a title.' },
   notifications: { title: 'Notifications', what: 'Where Simposter tells you about its work.' },
-  performance: { title: 'Performance', what: 'Rendering speed, rate limits and caches.' },
+  performance: { title: 'Performance', what: 'Rendering speed, UI animations, rate limits and caches.' },
   advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
   cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
 }
@@ -1955,6 +1955,8 @@ onMounted(() => {
         :memoryLimit="localMemoryLimit"
         :trustedProxies="localTrustedProxies"
         :performanceChanged="sectionsWithChanges.performance"
+        :uiAnimations="localUiAnimations"
+        @update:uiAnimations="localUiAnimations = $event"
         @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
@@ -2059,8 +2061,6 @@ onMounted(() => {
         :apiOrder="apiOrder"
         :unsavedChanges="hasUnsavedChanges"
         :dbExportIncludeSecrets="dbExportIncludeSecrets"
-        :uiAnimations="localUiAnimations"
-        @update:uiAnimations="localUiAnimations = $event"
         @update:showDbImportModal="showDbImportModal = $event"
         @update:dbImportText="dbImportText = $event"
         @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"

@@ -180,7 +180,7 @@ def _normalize_overlays(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
             "name": str(c.get("name") if c.get("name") not in (None, "") else cid),
             "streaming_region": str(c.get("streaming_region") or "US"),
             "notes": c["notes"] if isinstance(c.get("notes"), str) else "",
-            "shape": "card" if c.get("shape") == "card" else "poster",
+            "shape": c.get("shape") if c.get("shape") in ("card", "thumb") else "poster",
             "conditions": conditions,
             "elements": elements,
         })

@@ -680,6 +680,45 @@ const currentPreviewMovie = computed(() => {
   return selectedShowsList.value[previewIndex.value] || selectedShowsList.value[0]
 })
 
+// Title cards mode (v1.9.136): the preview shows the show's first episode card
+// made with the picked title card preset, overlays included, not the poster.
+const cardChoice = ref<{ action: 'design' | 'overlays'; presetId: string }>({ action: 'design', presetId: '' })
+const cardPreview = ref<{ image: string | null; label: string; error: string; loading: boolean }>({ image: null, label: '', error: '', loading: false })
+const cardPreviewCache = new Map<string, { image: string | null; label: string; error: string }>()
+let cardPreviewSeq = 0
+async function loadCardPreview() {
+  const show = currentPreviewMovie.value
+  const { action, presetId } = cardChoice.value
+  if (batchMode.value !== 'cards' || action !== 'design' || !show || !presetId) return
+  const seq = ++cardPreviewSeq
+  if (!show.tmdb_id) {
+    cardPreview.value = { image: null, label: '', error: 'This show has no TMDb id, so it gets no title cards.', loading: false }
+    return
+  }
+  const key = `${currentLibrary.value}|${show.key}|${presetId}`
+  const hit = cardPreviewCache.get(key)
+  if (hit) { cardPreview.value = { ...hit, loading: false }; return }
+  cardPreview.value = { image: null, label: '', error: '', loading: true }
+  try {
+    const res = await fetch(`${apiBase}/api/title-cards/batch-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: currentServer.value || 'plex-1', library_id: currentLibrary.value,
+        tmdb_id: Number(show.tmdb_id), tvdb_id: show.tvdb_id ? Number(show.tvdb_id) : null, preset_id: presetId }),
+    })
+    const d = await res.json().catch(() => ({}))
+    if (seq !== cardPreviewSeq) return
+    const out = res.ok && d.image_base64
+      ? { image: `data:image/jpeg;base64,${d.image_base64}`, label: String(d.label || ''), error: '' }
+      : { image: null, label: '', error: String(d.error || (typeof d.detail === 'string' ? d.detail : '') || 'The preview failed.') }
+    if (out.image) cardPreviewCache.set(key, out)
+    cardPreview.value = { ...out, loading: false }
+  } catch (e) {
+    if (seq === cardPreviewSeq) cardPreview.value = { image: null, label: '', error: `The preview failed: ${(e as Error).message}`, loading: false }
+  }
+}
+watch([batchMode, cardChoice, () => currentPreviewMovie.value?.key, currentLibrary], loadCardPreview)
+
 const nextPreview = () => {
   if (previewIndex.value < selectedShowsList.value.length - 1) {
     previewIndex.value++
@@ -1446,7 +1485,7 @@ onMounted(async () => {
       </button>
       </div>
       </template>
-      <TitleCardBatch v-else-if="batchMode === 'cards'" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" @mediux="setBatchMode('mediux')" />
+      <TitleCardBatch v-else-if="batchMode === 'cards'" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" @mediux="setBatchMode('mediux')" @choice="cardChoice = $event" />
       <MediuxBatchApply v-else ref="mediuxRef" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="tv" />
 
       <!-- Progress Bar -->
@@ -1629,6 +1668,21 @@ onMounted(async () => {
           <p class="preview-year">{{ currentPreviewMovie.year }}</p>
         </div>
 
+        <!-- Title cards mode (v1.9.136): the first episode's card, not the poster -->
+        <template v-if="batchMode === 'cards'">
+          <template v-if="cardChoice.action === 'design'">
+            <div class="preview-thumb tc-preview">
+              <div v-if="cardPreview.loading" class="preview-loading">Rendering...</div>
+              <img v-else-if="cardPreview.image" :src="cardPreview.image" :alt="`${currentPreviewMovie.title} title card`" />
+              <div v-else-if="!cardChoice.presetId" class="preview-loading tc-msg">Pick a title card preset to preview</div>
+              <div v-else-if="cardPreview.error" class="preview-loading tc-msg">{{ cardPreview.error }}</div>
+            </div>
+            <p v-if="cardPreview.label && !cardPreview.loading" class="preview-thumb-label tc-label">{{ cardPreview.label }}, as it would be made. Every episode gets its own still and values.</p>
+          </template>
+          <p v-else class="preview-hint">Checking overlays works on the cards already on your server, so there's nothing to preview here.</p>
+        </template>
+
+        <template v-else>
         <!-- Preview Poster -->
         <div class="preview-poster">
           <div v-if="previewLoading" class="preview-loading">Rendering...</div>
@@ -1677,6 +1731,7 @@ onMounted(async () => {
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
           <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the poster defaults and a textless poster where there is one</p>
         </div>
+        </template>
 
         <!-- Show Navigation -->
         <div v-if="selectedShowsList.length > 1" class="preview-nav-section">
@@ -2097,6 +2152,15 @@ onMounted(async () => {
   background: var(--surface-alt, #242933);
   border-radius: 6px;
   position: relative;
+}
+
+.tc-msg {
+  width: 85%;
+  text-align: center;
+}
+
+.tc-label {
+  margin-top: 0.4rem;
 }
 
 .preview-thumb img {

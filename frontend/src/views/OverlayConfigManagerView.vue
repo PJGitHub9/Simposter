@@ -75,7 +75,7 @@ interface OverlayConfig {
   /** Free-text notes / credits, e.g. who made the original overlay. */
   notes?: string
   /** What it's made for: a poster (2:3) or a title card (16:9). The editor opens it in that shape. */
-  shape?: 'poster' | 'card'
+  shape?: 'poster' | 'card' | 'thumb'
   created_at?: string
   updated_at?: string
 }
@@ -173,9 +173,11 @@ const getValuesForField = (field: string): string[] => {
 const configs = ref<OverlayConfig[]>([])
 // pr-116 edits: poster overlays and title card overlays are two kinds, each in
 // its own list. An overlay's kind is its shape ("card": a 16:9 title card).
-type OverlayKind = 'poster' | 'card'
-const kindOf = (c: OverlayConfig): OverlayKind => (c.shape === 'card' ? 'card' : 'poster')
-const overlayKind = ref<OverlayKind>(localStorage.getItem('simposter.overlayKind') === 'card' ? 'card' : 'poster')
+// v1.9.136: "thumb" is thumb art (a 16:9 landscape image of the whole movie or show).
+type OverlayKind = 'poster' | 'card' | 'thumb'
+const kindOf = (c: OverlayConfig): OverlayKind => (c.shape === 'card' ? 'card' : c.shape === 'thumb' ? 'thumb' : 'poster')
+const storedKind = localStorage.getItem('simposter.overlayKind')
+const overlayKind = ref<OverlayKind>(storedKind === 'card' || storedKind === 'thumb' ? storedKind : 'poster')
 watch(overlayKind, k => { try { localStorage.setItem('simposter.overlayKind', k) } catch { /* private mode */ } })
 const shownConfigs = computed(() => configs.value.filter(c => kindOf(c) === overlayKind.value))
 const kindCount = (k: OverlayKind) => configs.value.filter(c => kindOf(c) === k).length
@@ -199,12 +201,12 @@ const onWinResize = () => { winSize.value = { w: window.innerWidth, h: window.in
 const bigSize = computed(() => {
   const availW = Math.max(320, winSize.value.w * 0.92)
   const availH = Math.max(240, winSize.value.h - 140)
-  const ratio = previewCard.value ? 16 / 9 : 2 / 3
+  const ratio = previewWide.value ? 16 / 9 : 2 / 3
   const w = Math.min(availW, availH * ratio)
   return { w: Math.round(w), h: Math.round(w / ratio) }
 })
-const PREVIEW_W = computed(() => (previewBig.value ? bigSize.value.w : previewCard.value ? 416 : 380))
-const PREVIEW_H = computed(() => (previewBig.value ? bigSize.value.h : previewCard.value ? 234 : 570))
+const PREVIEW_W = computed(() => (previewBig.value ? bigSize.value.w : previewWide.value ? 416 : 380))
+const PREVIEW_H = computed(() => (previewBig.value ? bigSize.value.h : previewWide.value ? 234 : 570))
 const assetImageCache = ref<Record<string, HTMLImageElement>>({})
 const urlImageCache = ref<Record<string, HTMLImageElement>>({})
 
@@ -283,6 +285,10 @@ const previewRequested4k = ref('no')
 const previewPosterLevel = ref('series')
 // "Title card" in the Poster test value previews on a 16:9 episode image.
 const previewCard = computed(() => previewPosterLevel.value === 'episode')
+// A thumb art overlay (v1.9.136) previews on a 16:9 canvas too, over the
+// movie's or show's own backdrop, with the title's values (not an episode's).
+const previewThumb = computed(() => !previewCard.value && selectedConfig.value?.shape === 'thumb')
+const previewWide = computed(() => previewCard.value || previewThumb.value)
 // The episode a title card preview pretends to be.
 const EXAMPLE_EPISODE: Record<string, string> = Object.fromEntries(
   TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example]),
@@ -634,7 +640,7 @@ const createNewConfig = () => {
     shape: overlayKind.value,
   }
   if (overlayKind.value === 'card') previewPosterLevel.value = 'episode'
-  else if (previewCard.value) previewPosterLevel.value = 'series'
+  else if (previewCard.value || (overlayKind.value === 'thumb' && previewPosterLevel.value === 'season')) previewPosterLevel.value = 'series'
   markSaved(selectedConfig.value)
   showEditor.value = true
 }
@@ -657,9 +663,10 @@ const editConfig = (config: OverlayConfig) => {
   migrateLegacyLabels(selectedConfig.value?.elements || [])
   // Open it in the shape it was made for.
   const card = config.shape === 'card'
-  if (selectedConfig.value) selectedConfig.value.shape = card ? 'card' : 'poster'
+  const thumb = config.shape === 'thumb'
+  if (selectedConfig.value) selectedConfig.value.shape = card ? 'card' : thumb ? 'thumb' : 'poster'
   if (card) previewPosterLevel.value = 'episode'
-  else if (previewCard.value) previewPosterLevel.value = 'series'
+  else if (previewCard.value || (thumb && previewPosterLevel.value === 'season')) previewPosterLevel.value = 'series'
   elementFilter.value = ''
   // Small configs open fully expanded; big (e.g. imported) ones start collapsed.
   const els = selectedConfig.value?.elements || []
@@ -1091,13 +1098,19 @@ const layerWarnings = (el: OverlayElement): string[] => {
 
 /** What a layer's Look tab is for, shown at its top. */
 /** Poster wording made right for a title card overlay ("Full-card image", "whole title card"). */
-const cardWords = (t: string): string => selectedConfig.value?.shape !== 'card' ? t
-  : t.replace('Full-poster image', 'Full-card image').replace(/whole poster/g, 'whole title card')
+const cardWords = (t: string): string => selectedConfig.value?.shape === 'thumb'
+  ? t.replace('Full-poster image', 'Full-image').replace(/whole poster/g, 'whole thumb art')
+  : selectedConfig.value?.shape !== 'card' ? t
+    : t.replace('Full-poster image', 'Full-card image').replace(/whole poster/g, 'whole title card')
+/** What the overlay is drawn on, in words: "title card", "thumb art" or "poster". */
+const shapeNoun = computed(() => selectedConfig.value?.shape === 'card' ? 'title card'
+  : selectedConfig.value?.shape === 'thumb' ? 'thumb art' : 'poster')
 // An image the shape of the whole card or poster (within 2%) is meant to cover it.
 const isFullShaped = (w?: number, h?: number): boolean => {
   if (!w || !h) return false
-  const want = selectedConfig.value?.shape === 'card' ? 2000 / 1125 : 2000 / 3000
-  return Math.abs(w / h - want) / want < 0.02 && w >= (selectedConfig.value?.shape === 'card' ? 960 : 500)
+  const wide = selectedConfig.value?.shape === 'card' || selectedConfig.value?.shape === 'thumb'
+  const want = wide ? 2000 / 1125 : 2000 / 3000
+  return Math.abs(w / h - want) / want < 0.02 && w >= (wide ? 960 : 500)
 }
 const assetById = (id?: string) => (id ? assets.value.find(a => a.id === id) : undefined)
 const fullShapedAsset = (el: OverlayElement) => {
@@ -1450,8 +1463,8 @@ const loadCardBg = async () => {
     cardBgKey = ''
     return
   }
-  if (!previewCard.value) return
-  const ep = previewEpisode.value
+  if (!previewWide.value) return
+  const ep = previewCard.value ? previewEpisode.value : null
   const server = selectedItemLib.value?.server
   const want = `${movie.key}|${ep && server ? ep.key : ''}`
   if (cardBgKey === want) return
@@ -1495,7 +1508,7 @@ const loadEpisodes = async () => {
     if (episodesFor === want) previewEpisodesLoading.value = false
   }
 }
-const mainBg = () => (previewCard.value && cardBgImage.value) || posterBgImage.value
+const mainBg = () => (previewWide.value && cardBgImage.value) || posterBgImage.value
 
 const fetchItemMetadata = async (ratingKey: string) => {
   const d = await loadItemData(ratingKey, previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie')
@@ -2605,7 +2618,7 @@ watch(previewStudio, () => { nextTick(renderPreview) })
 watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
-watch([previewCard, selectedMovie], async () => {
+watch([previewCard, previewThumb, selectedMovie], async () => {
   // A movie can't be a title card's background: drop it when the overlay is for title cards.
   if (previewCard.value && selectedMovie.value && selectedItemLib.value && selectedItemLib.value.type !== 'show') {
     clearPoster()
@@ -2868,7 +2881,7 @@ const tileScene = (tile: CompareTile, canvas: HTMLCanvasElement): Scene => {
   if (tile.movie) {
     const meta = tile.data?.metadata || {}
     const ctx = itemContext(tile.data || { metadata: {}, labels: [], file_paths: [], lists: [] }, tile.mediaType || 'movie', tile.movie.title)
-    return { key: `tile-${tile.id}`, canvas, bg: (previewCard.value && tile.cardBg) || tile.bg, value: f => meta[f] || '', ctx, meta, visible: selectVisible(ctx), interactive: false }
+    return { key: `tile-${tile.id}`, canvas, bg: (previewWide.value && tile.cardBg) || tile.bg, value: f => meta[f] || '', ctx, meta, visible: selectVisible(ctx), interactive: false }
   }
   const values = tile.values || {}
   const ctx = exampleContext(values, selectedMovie.value?.title)
@@ -2942,6 +2955,9 @@ onMounted(() => {
           <button role="tab" :aria-selected="overlayKind === 'card'" :class="['mode-btn', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
             Title card overlays <span class="elements-count">{{ kindCount('card') }}</span>
           </button>
+          <button role="tab" :aria-selected="overlayKind === 'thumb'" :class="['mode-btn', overlayKind === 'thumb' && 'active']" title="Drawn on thumb art (16:9 images of the whole movie or show), through a thumb art preset" @click="overlayKind = 'thumb'">
+            Thumb art overlays <span class="elements-count">{{ kindCount('thumb') }}</span>
+          </button>
         </div>
         <div class="header-actions">
           <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
@@ -2977,7 +2993,7 @@ onMounted(() => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            {{ overlayKind === 'card' ? 'New title card overlay' : 'New poster overlay' }}
+            {{ overlayKind === 'card' ? 'New title card overlay' : overlayKind === 'thumb' ? 'New thumb art overlay' : 'New poster overlay' }}
           </button>
         </div>
       </div>
@@ -2985,12 +3001,16 @@ onMounted(() => {
       <p v-if="overlayKind === 'card' && !loading" class="kind-help">
         Title card overlays go on the server's own title cards. Add them to a title card preset in Presets, then pick that preset for the library's title cards (Keep the server's) or in a rule.
       </p>
+      <p v-if="overlayKind === 'thumb' && !loading" class="kind-help">
+        Thumb art overlays go on the thumb art Simposter makes. Add them to a thumb art preset (Presets, or Extras in the thumb art designer). Every thumb art made with that preset gets them, checked against that movie's or show's values.
+      </p>
       <div v-if="loading" class="loading">Loading...</div>
       <div v-else-if="configs.length === 0" class="empty-state">
         No overlays yet. Click <strong>New poster overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
       </div>
       <div v-else-if="shownConfigs.length === 0" class="empty-state">
         <template v-if="overlayKind === 'card'">No title card overlays yet. Click <strong>New title card overlay</strong> to build one.</template>
+        <template v-else-if="overlayKind === 'thumb'">No thumb art overlays yet. Click <strong>New thumb art overlay</strong> to build one.</template>
         <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
       </div>
       <div v-else class="configs-list">
@@ -3825,8 +3845,8 @@ onMounted(() => {
                         </select>
                       </label>
                       <p v-if="element.image_source !== 'seerr_avatar' && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
-                        This image is the size of a whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}, but here it's drawn at its own size, so it may not reach the edges.
-                        <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}</button>
+                        This image is the size of a whole {{ shapeNoun }}, but here it's drawn at its own size, so it may not reach the edges.
+                        <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ shapeNoun }}</button>
                       </p>
                       <label>
                         <span>Max Width (px)</span>
@@ -3851,7 +3871,7 @@ onMounted(() => {
                     <template v-if="element.type === 'full_cover_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
                       <p class="field-full look-help">
-                        Stretched over the whole {{ selectedConfig?.shape === 'card' ? 'title card' : 'poster' }}.
+                        Stretched over the whole {{ shapeNoun }}.
                         <button type="button" class="btn-link" @click="element.type = 'custom_image'">Use it at its own size instead</button>
                       </p>
                       <label class="field-full">
@@ -4046,7 +4066,7 @@ onMounted(() => {
                 </div>
                 <div class="preview-as">
                   <span class="preview-as-label">Made for</span>
-                  <span class="preview-kind">{{ selectedConfig?.shape === 'card' ? 'Title cards (16:9 episode images)' : 'Posters' }}</span>
+                  <span class="preview-kind">{{ selectedConfig?.shape === 'card' ? 'Title cards (16:9 episode images)' : selectedConfig?.shape === 'thumb' ? 'Thumb art (16:9 images of the movie or show)' : 'Posters' }}</span>
                 </div>
                 <div class="poster-search-row">
                   <button class="btn-search" @click="openMovieSearch" :disabled="posterLoading">
@@ -4089,7 +4109,7 @@ onMounted(() => {
                     <canvas
                       ref="previewCanvas"
                       :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
-                      :class="['preview-canvas', previewCard && 'is-card']"
+                      :class="['preview-canvas', previewWide && 'is-card']"
                       @mousedown="onCanvasMouseDown"
                       @mousemove="onCanvasMouseMove"
                       @mouseup="onCanvasMouseUp"
@@ -4241,7 +4261,11 @@ onMounted(() => {
                     <label v-if="showTest('poster_level')" class="preview-value-field">
                       <span>Poster</span>
                       <select v-model="previewPosterLevel" :disabled="selectedConfig?.shape === 'card'">
-                        <template v-if="selectedConfig?.shape !== 'card'">
+                        <template v-if="selectedConfig?.shape === 'thumb'">
+                          <option value="series">Show's thumb art</option>
+                          <option value="movie">Movie's thumb art</option>
+                        </template>
+                        <template v-else-if="selectedConfig?.shape !== 'card'">
                           <option value="series">Series poster</option>
                           <option value="season">Season poster</option>
                           <option value="movie">Movie poster</option>
@@ -4318,20 +4342,20 @@ onMounted(() => {
                   </label>
                   <div v-if="showCompare" class="compare-grid">
                     <div v-for="tile in compareTiles" :key="tile.id" class="compare-tile">
-                      <canvas :ref="el => setCompareCanvas(tile.id, el)" :class="['compare-canvas', previewCard && 'is-card']" :width="PREVIEW_W" :height="PREVIEW_H"></canvas>
+                      <canvas :ref="el => setCompareCanvas(tile.id, el)" :class="['compare-canvas', previewWide && 'is-card']" :width="PREVIEW_W" :height="PREVIEW_H"></canvas>
                       <div class="compare-label" :title="tile.label">
                         <span>{{ tile.label }}</span>
                         <button type="button" class="compare-x" title="Remove" @click="removeCompareTile(tile.id)">✕</button>
                       </div>
                     </div>
-                    <button type="button" :class="['compare-add', previewCard && 'is-card']" @click="pickCompareItem">+ Add a real movie or show</button>
+                    <button type="button" :class="['compare-add', previewWide && 'is-card']" @click="pickCompareItem">+ Add a real movie or show</button>
                   </div>
                   <p v-if="showCompare" class="compare-hint">Example posters use the example values above, with only resolution and audio changed.</p>
                 </div>
 
                 <div class="preview-info">
                   <span>{{ selectedConfig.elements.length }} layer{{ selectedConfig.elements.length !== 1 ? 's' : '' }}<template v-if="visibleElements.size !== selectedConfig.elements.length"> · {{ visibleElements.size }} drawn on this preview</template></span>
-                  <span>{{ previewCard ? '2000 x 1125' : '2000 x 3000' }}</span>
+                  <span>{{ previewWide ? '2000 x 1125' : '2000 x 3000' }}</span>
                 </div>
               </div>
             </div>

@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.9.136 (2026-12-18)
+
+`pr-116-test` branch. Thumb art overlays, like poster and title card overlays, plus three changes from testing.
+
+### Added
+- **Thumb art overlays:** a Thumb art overlays tab in Overlays, with a 16:9 preview on the picked title's backdrop. A thumb art preset gets an Overlays list on the Presets page and in the thumb art designer (Extras). The overlays are drawn with each title's own values (per server copy) on all thumb art Simposter makes with the preset: the designer, the Thumb art window, Batch Edit and auto-send. In Batch Edit and the designer, a poster preset fitted to 16:9 still draws no overlays (its overlays are made for posters), and Save as new from one no longer copies them.
+- **History:** with UI animations on, the rows slide in one after another when the page opens.
+
+### Changed
+- **UI animations** moved from Settings > Advanced to Settings > Performance.
+
+### Fixed
+- **Batch Edit > Title cards:** the preview showed the show's poster. It now shows the show's first episode card made with the picked preset, overlays included (nothing is sent). With Check overlays picked, it says there's nothing to preview.
+
+Not built yet: keeping the server's own thumb art with overlays drawn on it, and Overlay Refresh for thumb art.
+
 ## v1.9.135 (2026-12-18)
 
 `pr-116-test` branch. Thumb art and title cards now work without a TMDb API key. Before, a Jellyfin, Emby or Plex user with no TMDb key saw "Couldn't load images (error 400)" in the thumb art designer, because its backdrops and logos came only from TMDb.

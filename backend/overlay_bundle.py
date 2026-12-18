@@ -220,7 +220,7 @@ def restore_config(c: Dict[str, Any], mode: str = "copy", copy_suffix: str = "")
         notes = ""  # replacing takes their version, credits included
     db.save_overlay_config(new_id, name, elements, c.get("streaming_region") or "US",
                            conditions=c.get("conditions") if isinstance(c.get("conditions"), list) else [],
-                           notes=notes, shape="card" if c.get("shape") == "card" else "poster")
+                           notes=notes, shape=db.overlay_shape(c.get("shape")))
     return new_id, outcome
 
 

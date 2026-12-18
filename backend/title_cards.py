@@ -954,6 +954,52 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
     return out
 
 
+def preview_card(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int],
+                 preset_id: str) -> Dict[str, Any]:
+    """Batch Edit's Title cards preview (v1.9.136): the show's first episode's
+    card as render_cards would make it, overlays included (drawn with that
+    episode's values on the first copy that takes title cards). Sends nothing.
+    Returns {"image": bytes, "label": "S01E01 · Pilot"} or {"error": text}."""
+    from . import batch_art, database as db
+    from .tmdb_render import load_preset_context
+    if not db.get_preset(TITLECARD_TEMPLATE, preset_id):
+        return {"error": "Title card preset not found"}
+    preset_opts = dict(load_preset_context(TITLECARD_TEMPLATE, preset_id, {}, log_label="[TITLE_CARDS]").options)
+    gid, copies, able = _able_copies(server_id, library_id, tmdb_id, tvdb_id)
+    if not copies:
+        return {"error": "Show not found in this library"}
+    if not able:
+        return {"error": "Title cards go to Plex, Jellyfin, Emby and Silo (with episode stills); none of them has this show"}
+    c = able[0]
+    try:
+        eps = episodes(c["server_id"], c["rating_key"])
+    except Exception as e:
+        return {"error": f"Couldn't list the episodes: {e}"}
+    if not eps:
+        return {"error": "No episodes on your server yet"}
+    ep = sorted(eps, key=lambda e: (int(e["season"]) == 0, int(e["season"]), int(e["episode"])))[0]
+    sn, en = int(ep["season"]), int(ep["episode"])
+    info = _season_episodes(int(tmdb_id), sn).get(en) or {}
+    title = copies[0].get("title") or ""
+    images = batch_art.title_images(str(copies[0].get("rating_key") or ""), int(tmdb_id), True)
+    bg = info.get("still") or batch_art._pick(images.get("backdrops") or [])
+    if not bg:
+        return {"error": "No episode still on TMDb and no backdrop on TMDb or your media server"}
+    ep_title = info.get("name") or ep.get("title") or f"Episode {en}"
+    data = design_card(preset_opts, bg, batch_art.pick_logo_url(images, preset_opts), title, copies[0].get("year"),
+                       sn, en, ep_title)
+    from . import title_card_overlays as tco
+    ids, below = tco.option_lists(preset_opts)
+    if ids:
+        show = {"server_id": c["server_id"], "rating_key": str(c["rating_key"]), "title": c.get("title"),
+                "year": c.get("year"), "tmdb_id": tmdb_id, "tvdb_id": tvdb_id}
+        try:
+            data, _record = tco.designed_card(show, ep, data, ids, below, preset_id, gid, {})
+        except Exception as e:
+            logger.debug("[TITLE_CARDS] Preview overlays for %s: %s", title, e)
+    return {"image": data, "label": f"S{sn:02d}E{en:02d} · {ep_title}"}
+
+
 def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[int], preset_id: str,
                  only: Optional[Set[Tuple[int, int]]] = None, progress=None,
                  source: str = "manual", skip_followed: bool = False) -> Dict[str, Any]:

@@ -1023,6 +1023,30 @@ def api_title_card_batch(req: TitleCardBatchRequest):
     raise HTTPException(400, "action must be design or overlays")
 
 
+class TitleCardBatchPreviewRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: str = Field(..., min_length=1)
+    tmdb_id: int
+    tvdb_id: Optional[int] = None
+    preset_id: str = Field(..., min_length=1, max_length=256)
+
+
+@router.post("/title-cards/batch-preview")
+def api_title_card_batch_preview(req: TitleCardBatchPreviewRequest):
+    """Batch Edit's Title cards preview (v1.9.136): one show's first episode
+    card made with the preset, as the batch would make it. Sends nothing."""
+    import base64
+    from .. import title_cards
+    try:
+        out = title_cards.preview_card(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.preset_id)
+    except Exception as e:
+        logger.warning("[TITLE_CARDS] Batch preview for %s failed: %s", req.tmdb_id, e)
+        return {"error": "The preview failed"}
+    if out.get("error"):
+        return {"error": out["error"]}
+    return {"image_base64": base64.b64encode(out["image"]).decode(), "label": out["label"]}
+
+
 @router.get("/title-cards/batch")
 def api_title_card_batch_status():
     return dict(_card_batch)

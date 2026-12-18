@@ -13,6 +13,7 @@ const props = defineProps<{
   memoryLimit: number
   trustedProxies: string
   performanceChanged?: boolean
+  uiAnimations?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,10 +23,16 @@ const emit = defineEmits<{
   'update:tvdbRateLimit': [value: number]
   'update:memoryLimit': [value: number]
   'update:trustedProxies': [value: string]
+  'update:uiAnimations': [value: boolean]
   'clear-frontend-cache': []
   'clear-backend-cache': []
   'save': []
 }>()
+
+const localUiAnimations = computed({
+  get: () => !!props.uiAnimations,
+  set: (val) => emit('update:uiAnimations', val)
+})
 
 const localConcurrentRenders = computed({
   get: () => props.concurrentRenders,
@@ -97,6 +104,16 @@ const localTrustedProxies = computed({
         />
         <span class="help-text">For batches.</span>
       </label>
+    </div>
+
+    <!-- UI animations (moved here from Advanced in v1.9.136) -->
+    <div :class="['section', { 'section-unsaved': changed?.animations }]">
+      <h3>Animations</h3>
+      <label class="checkbox-label">
+        <input type="checkbox" v-model="localUiAnimations" />
+        <span>UI animations</span>
+      </label>
+      <span class="help-text checkbox-help">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Things that change show it: a poster that was just replaced glows, a poster plan badge pops when it changes, a new editor preview fades in, and the Try a title table lights up the rows your ticks changed. Background jobs slide in and out of the activity tray, which pulses when one finishes (red if it failed). Messages slide away when they go and show how long they'll stay. Libraries show placeholder posters while they load. Applies to every browser once you save. Stays off if your computer is set to reduce motion.</span>
     </div>
 
     <!-- API rate limits + trusted proxies (merged, v1.9.10) -->

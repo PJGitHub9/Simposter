@@ -2562,8 +2562,9 @@ def get_overlay_config(config_id: str) -> Optional[Dict[str, Any]]:
 
 
 def overlay_shape(value: Any) -> str:
-    """An overlay's shape: "card" (made for a 16:9 title card) or "poster"."""
-    return "card" if value == "card" else "poster"
+    """An overlay's shape: "card" (made for a 16:9 title card), "thumb" (made
+    for 16:9 thumb art, v1.9.136) or "poster"."""
+    return value if value in ("card", "thumb") else "poster"
 
 
 def save_overlay_config(config_id: str, name: str, elements: List[Dict[str, Any]], streaming_region: str = "US",

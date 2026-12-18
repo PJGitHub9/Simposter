@@ -267,11 +267,80 @@ def thumb_render_setup(template_id: str, thumb_preset_id: Optional[str],
     return template_id, dict(base_options or {})
 
 
-def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_options: Dict[str, Any]) -> bytes:
-    """The batch's thumb art as JPEG bytes: the template on the 16:9 canvas, no overlays,
+THUMB_CANVAS = (2000, 1125)  # templates/canvas.py CANVAS_SIZES["thumb"]
+
+
+def thumb_overlay_lists(template_id: str, options: Optional[Dict[str, Any]]) -> List[str]:
+    """The thumb art overlays (v1.9.136) a thumb art preset draws, in order.
+    A poster preset fitted to 16:9 draws none (its overlays are poster ones)."""
+    if template_id != THUMB_TEMPLATE:
+        return []
+    return thumb_shaped([str(i) for i in (options or {}).get("overlay_config_ids") or [] if i])
+
+
+def thumb_shaped(ids: List[str]) -> List[str]:
+    """Only the thumb art overlays among `ids`. A thumb art preset saved from a
+    poster preset before v1.9.136 can still list poster overlays, which were
+    never drawn on thumb art and still aren't."""
+    out = []
+    for i in ids:
+        try:
+            cfg = db.get_overlay_config(i)
+        except Exception:
+            cfg = None
+        if cfg and db.overlay_shape(cfg.get("shape")) == "thumb":
+            out.append(i)
+    return out
+
+
+def thumb_overlay_metadata(rating_key: Optional[str], server_id: Optional[str], is_tv: bool,
+                           tmdb_id: Optional[int] = None, title: Optional[str] = None,
+                           year: Any = None) -> Dict[str, Any]:
+    """What a title's thumb art overlays are checked against: the same values
+    as its poster (media info, ratings, Maintainerr, Seerr, ...), for the copy
+    on that server."""
+    from .config import inject_plex_media_metadata
+    opts: Dict[str, Any] = {"metadata": {}}
+    if rating_key:
+        try:
+            inject_plex_media_metadata(opts, str(rating_key), tmdb_id=tmdb_id, is_tv=is_tv, log_prefix="[BATCH_THUMB] ")
+        except Exception as e:
+            logger.debug("[BATCH_THUMB] Overlay values for %s: %s", rating_key, e)
+    meta = dict(opts.get("metadata") or {})
+    meta.setdefault("media_type", "tv" if is_tv else "movie")
+    if tmdb_id and not meta.get("tmdb_id"):
+        meta["tmdb_id"] = tmdb_id
+    if server_id:
+        meta["media_server"] = server_id
+    if title:
+        meta.setdefault("movie_title", title)
+    if year:
+        meta.setdefault("movie_year", str(year))
+    return meta
+
+
+def draw_thumb_overlays(data: bytes, ids: List[str], metadata: Dict[str, Any]) -> bytes:
+    """Thumb art overlays drawn on finished thumb art (JPEG bytes in and out),
+    the way title card overlays go on a designed card."""
+    if not ids:
+        return data
+    from .overlay_only import render_overlay_only
+    img = render_overlay_only(data, {"overlay_config_ids": list(ids), "metadata": dict(metadata or {})},
+                              template_id="uniformlogo", size=THUMB_CANVAS)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=92, subsampling=0)
+    return buf.getvalue()
+
+
+def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_options: Dict[str, Any],
+                 overlay_metadata: Optional[Dict[str, Any]] = None) -> bytes:
+    """The batch's thumb art as JPEG bytes: the template on the 16:9 canvas,
     with the Thumb Art editor's starting sliders (ThumbArtModal: logo size 150%;
-    backdrop position starts at the preset's poster_shift_y, kept as is)."""
+    backdrop position starts at the preset's poster_shift_y, kept as is). A
+    thumb art preset's thumb art overlays (v1.9.136) are drawn on top, checked
+    against overlay_metadata (the title's values); a poster preset's are not."""
     from .rendering import render_poster_image
+    ids = thumb_overlay_lists(template_id, base_options)
     opts = dict(base_options or {})
     opts["canvas_mode"] = "thumb"
     if template_id != THUMB_TEMPLATE:  # a poster preset fitted to 16:9; a thumb art preset is used as it is
@@ -283,7 +352,10 @@ def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_opti
     img = render_poster_image(template_id, backdrop, logo, opts)
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=92, subsampling=0)  # full colour, like every other poster
-    return buf.getvalue()
+    data = buf.getvalue()
+    if ids:
+        data = draw_thumb_overlays(data, ids, overlay_metadata or {})
+    return data
 
 
 def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], is_tv: bool,
@@ -311,7 +383,12 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
     if pick["skip"]:
         want = "with text" if base.get("backdrop_filter") == "text" else "textless"
         return {"error": f"No {want} backdrop for this title, and the preset's fallback is Skip"}
-    return {"image_base64": base64.b64encode(render_thumb(tpl, pick["url"], pick_logo_url(images, base), pick["options"])).decode()}
+    meta = None
+    if thumb_overlay_lists(tpl, pick["options"]):
+        server_id = db.get_server_id_for_rating_key(rating_key) if rating_key else None
+        meta = thumb_overlay_metadata(rating_key, server_id, is_tv, tmdb_id, title, year)
+    return {"image_base64": base64.b64encode(render_thumb(tpl, pick["url"], pick_logo_url(images, base), pick["options"],
+                                                          meta)).decode()}
 
 
 def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str], template_id: str, base_options: Dict[str, Any],
@@ -325,14 +402,27 @@ def _send_thumb(copies: List[Dict[str, Any]], backdrop: str, logo: Optional[str]
         res["errors"].append("Thumb art goes to Jellyfin and Emby (and Silo's backdrop, when that's on); "
                              "none of the servers sent to has this title")
         return res
-    try:
-        data_url = "data:image/jpeg;base64," + base64.b64encode(render_thumb(template_id, backdrop, logo, base_options)).decode()
-    except Exception as e:
-        res["errors"].append(f"render failed: {e}")
-        logger.warning("[BATCH] %s: thumb art render failed: %s", title, e)
-        return res
+    # Thumb art overlays (v1.9.136) are checked per copy, with that server's values.
+    per_copy = bool(thumb_overlay_lists(template_id, base_options))
+    data_url = ""
+    if not per_copy:
+        try:
+            data_url = "data:image/jpeg;base64," + base64.b64encode(render_thumb(template_id, backdrop, logo, base_options)).decode()
+        except Exception as e:
+            res["errors"].append(f"render failed: {e}")
+            logger.warning("[BATCH] %s: thumb art render failed: %s", title, e)
+            return res
     for c in thumb_copies:
         sid = c["server_id"]
+        if per_copy:
+            try:
+                meta = thumb_overlay_metadata(str(c["rating_key"]), sid, is_tv, title=title)
+                data_url = "data:image/jpeg;base64," + base64.b64encode(
+                    render_thumb(template_id, backdrop, logo, base_options, meta)).decode()
+            except Exception as e:
+                res["errors"].append(f"{_label(sid)}: render failed: {e}")
+                logger.warning("[BATCH] %s: thumb art render for %s failed: %s", title, sid, e)
+                continue
         try:
             api_send_thumb_art(MediaServerSendRequest(rating_key=str(c["rating_key"]), image_data=data_url, is_tv=is_tv,
                                                       server_id=sid, notify=False))

@@ -29,10 +29,13 @@ const { success, error: notifyError } = useNotification()
 
 const fields = computed(() => fieldsFor(props.templateId))
 const hasSeason = computed(() => !['kometa', 'thumbart', 'titlecard'].includes(props.templateId))
-const hasOverlays = computed(() => !['kometa', 'thumbart'].includes(props.templateId))
+const hasOverlays = computed(() => props.templateId !== 'kometa')
 // v1.9.128: a title card preset's overlays are drawn on the server's own title
 // cards, so it offers the Title card overlays; every other preset the poster ones.
 const isCard = computed(() => props.templateId === 'titlecard')
+// v1.9.136: a thumb art preset carries Thumb art overlays.
+const isThumb = computed(() => props.templateId === 'thumbart')
+const overlayShape = computed(() => (isCard.value ? 'card' : isThumb.value ? 'thumb' : 'poster'))
 const view = ref<'series' | 'season'>('series')
 const group = ref<(typeof FIELD_GROUPS)[number]['id'] | 'overlays'>('image')
 const saving = ref(false)
@@ -192,7 +195,7 @@ onMounted(async () => {
       fetch(`${apiBase}/api/fonts`).then(r => r.json()),
     ])
     overlayConfigs.value = (oc.configs || [])
-      .filter((c: any) => (c.shape === 'card') === isCard.value)
+      .filter((c: any) => ((c.shape === 'card' || c.shape === 'thumb') ? c.shape : 'poster') === overlayShape.value)
       .map((c: any) => ({ id: c.id, name: c.name }))
     fonts.value = fo.fonts || []
   } catch {
@@ -321,11 +324,12 @@ defineExpose({ dirty })
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
     <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
+    <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every thumb art made with this preset, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
     <PresetOverlayList
       v-if="group === 'overlays'"
       :model-value="shownLists"
       :configs="overlayConfigs"
-      :no-below="isCard"
+      :no-below="isCard || isThumb"
       :inherited="view === 'season' && !seasonOverride"
       @update:model-value="setLists"
       @override="overrideSeason"

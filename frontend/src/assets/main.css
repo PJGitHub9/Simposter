@@ -456,12 +456,18 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   color: var(--text-primary) !important;
 }
 
-/* UI animations (v1.9.111): only with Settings > Advanced > UI animations on,
+/* UI animations (v1.9.111): only with Settings > Performance > UI animations on,
    and never for reduced-motion systems. Short, and no fill after the end, so
    nothing stays transformed (a transform breaks position:fixed children). */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-motion='on'] .main-pane > :not(.section-tabs):last-child {
     animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* History (v1.9.136): rows slide in one after another when the page opens
+     (and when a filter or a new page brings new rows). */
+  :root[data-motion='on'] .history-table > tbody > tr {
+    animation: sp-slide 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(var(--row-i, 0) * 0.025s);
   }
   :root[data-motion='on'] .grid-block .grid > .card,
   :root[data-motion='on'] .movie-card {

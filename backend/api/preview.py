@@ -757,6 +757,16 @@ def api_preview(req: PreviewRequest):
                 except Exception as e:
                     logger.debug("[PREVIEW] Episode values for the title card overlays: %s", e)
 
+        # Thumb art (v1.9.136) draws only thumb art overlays: a thumb art preset
+        # saved from a poster preset can still list poster ones, never drawn on
+        # thumb art when it's sent.
+        if template_id == "thumbart" and render_options.get("overlay_config_ids"):
+            from ..batch_art import thumb_shaped
+            keep = thumb_shaped([str(i) for i in render_options.get("overlay_config_ids") or [] if i])
+            render_options["overlay_config_ids"] = keep
+            render_options["overlay_config_ids_below"] = [i for i in render_options.get("overlay_config_ids_below") or []
+                                                          if i in keep]
+
         # Pass preset_id so the template renderer can look up linked overlay configs
         if req.preset_id:
             render_options["preset_id"] = req.preset_id

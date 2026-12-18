@@ -137,6 +137,35 @@ def test_render_cards_sends_each_episode_and_stops_mediux_follow():
         selection.pick_logo, title_cards.design_card = keep_pick, keep_design
 
 
+def test_batch_preview_is_the_first_episodes_card_and_sends_nothing():
+    """v1.9.136: Batch Edit's Title cards preview shows the card the batch
+    would make (not the show's poster)."""
+    from backend import title_cards, batch_art
+    c = _c()
+    c.post("/api/presets/titlecard-new", json={"name": "tc"})
+    copies = [{"server_id": "jf", "rating_key": "show1", "library_id": "L", "title": "Show", "year": 2020, "type": "jellyfin"}]
+    title_cards._able_copies = lambda *a: ("g1", copies, copies)
+    title_cards.episodes = lambda sid, key, refresh=False: [
+        {"key": "j002", "season": 0, "episode": 1, "title": "Special"},
+        {"key": "j102", "season": 1, "episode": 2, "title": ""},
+        {"key": "j101", "season": 1, "episode": 1, "title": "Pilot"}]
+    batch_art._images = lambda tmdb, tv: {"backdrops": [{"url": "https://x/backdrop.jpg"}], "logos": [{"url": "https://x/logo.png"}]}
+    title_cards._season_episodes = lambda tmdb, s: {1: {"episode": 1, "name": "Pilot", "still": "https://x/still1.jpg"}}
+    sent = []
+    title_cards._send = lambda *a, **k: sent.append(a)
+    r = c.post("/api/title-cards/batch-preview", json={"server_id": "jf", "library_id": "L", "tmdb_id": 77, "preset_id": "tc"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["label"] == "S01E01 · Pilot", d
+    assert _jpeg(base64.b64decode(d["image_base64"])).size == (2000, 1125)
+    assert sent == []
+    d = c.post("/api/title-cards/batch-preview", json={"server_id": "jf", "library_id": "L", "tmdb_id": 77, "preset_id": "nope"}).json()
+    assert d == {"error": "Title card preset not found"}
+    title_cards._able_copies = lambda *a: ("g1", copies, [])
+    assert "none of them has this show" in c.post("/api/title-cards/batch-preview", json={
+        "server_id": "jf", "library_id": "L", "tmdb_id": 77, "preset_id": "tc"}).json()["error"]
+
+
 def test_design_api_checks_the_preset():
     c = _c()
     assert c.post("/api/title-cards/design", json={"library_id": "L", "tmdb_id": 1, "preset_id": "nope"}).status_code == 404
