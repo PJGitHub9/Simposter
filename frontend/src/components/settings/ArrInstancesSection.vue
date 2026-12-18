@@ -10,6 +10,7 @@ import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
 import ArrWebhooks from './ArrWebhooks.vue'
+import { libraryArrId } from '@/services/arrWebhook'
 
 const props = defineProps<{
   type: 'radarr' | 'sonarr'
@@ -137,7 +138,7 @@ function addInstance() {
 
 function removeInstance(id: string) {
   settings.arrInstances.value = settings.arrInstances.value.filter(i => i.id !== id)
-  // A library group linked to it loses the link.
+  // A library linked to it moves to the first enabled one left (saving writes it in, v1.9.145).
   if (settings.libraryGroups.value.some(g => g.arrInstanceId === id)) {
     settings.libraryGroups.value = settings.libraryGroups.value.map(g =>
       g.arrInstanceId === id ? { ...g, arrInstanceId: null } : g,
@@ -147,7 +148,7 @@ function removeInstance(id: string) {
 }
 
 function linkedGroups(id: string): string {
-  return settings.libraryGroups.value.filter(g => g.arrInstanceId === id).map(g => g.name).join(', ')
+  return settings.libraryGroups.value.filter(g => g.members.length && libraryArrId(g, settings.arrInstances.value) === id).map(g => g.name).join(', ')
 }
 </script>
 
@@ -160,7 +161,7 @@ function linkedGroups(id: string): string {
         <div class="server-card-summary">
           <span class="server-type-badge" :class="type">{{ label }}</span>
           <span class="server-summary-name">{{ inst.name || label }}</span>
-          <span class="server-summary-host">{{ linkedGroups(inst.id) ? `for ${linkedGroups(inst.id)}` : hostOf(inst.url) }}</span>
+          <span class="server-summary-host">{{ hostOf(inst.url) }}{{ linkedGroups(inst.id) ? ` · for ${linkedGroups(inst.id)}` : '' }}</span>
           <span v-if="inst.enabled === false" class="server-off-chip">Off</span>
           <button type="button" class="card-edit-toggle" @click="toggleCard(inst.id)">{{ cardIsOpen(inst.id) ? 'Done' : 'Edit' }}</button>
         </div>
@@ -201,8 +202,8 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="testResults[inst.id]" class="test-result-inline" :class="{ ok: testResults[inst.id]?.ok }">{{ testResults[inst.id]?.message }}</span>
         </div>
-        <p v-if="linkedGroups(inst.id)" class="scan-hint">Linked to: {{ linkedGroups(inst.id) }}</p>
-        <p v-else class="scan-hint">Not linked to a library yet. Link it in Settings → Libraries (Edit on the library).</p>
+        <p v-if="linkedGroups(inst.id)" class="scan-hint">Used by: {{ linkedGroups(inst.id) }}</p>
+        <p v-else class="scan-hint">No library uses it yet. Each library uses one {{ label }}: pick it in Settings → Libraries (Edit on the library).</p>
         <label class="enabled-toggle tag-toggle">
           <input type="checkbox" :checked="!!inst.tagTitles" @change="patch(inst.id, { tagTitles: ($event.target as HTMLInputElement).checked })" />
           Tag the titles Simposter manages

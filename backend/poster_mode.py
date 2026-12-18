@@ -370,10 +370,11 @@ def group_arr(group_id: str, max_age: Optional[int] = 60) -> Tuple[Optional[str]
     usable: its tags are unknown, so tag-rule modes must be left as they are.
     max_age None: don't contact Radarr/Sonarr, use the tags read last time."""
     g = _find_group(group_id)
-    iid = _s((g or {}).get("arrInstanceId"))
+    from . import arr_client
+    # Its link, else the first enabled one of its kind (v1.9.145).
+    iid = arr_client.library_arr_id(g or {}, arr_client._instances()) if g else ""
     if not iid:
         return (None, None, False)
-    from . import arr_client
     inst = arr_client.get_instance(iid)
     want = "sonarr" if (g.get("mediaType") or "movie") == "tv" else "radarr"
     if not inst or inst.get("type") != want:

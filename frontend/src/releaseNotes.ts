@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.145',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The wizard\'s Radarr/Sonarr step only connects them now, each shown with its address (host:port); one tick adds a webhook for each library after the next step',
+          'Each library uses exactly one Radarr or Sonarr: "Not linked" is gone, and a new library starts on the first enabled one',
+          'Radarr/Sonarr lists in the wizard and Settings show "Name (host:port)" so you can tell them apart',
+          'Older Simposter webhooks can be ticked for removal in the wizard; they go once the new per-library ones are in',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.144',
     date: '2026-12-18',
     sections: [

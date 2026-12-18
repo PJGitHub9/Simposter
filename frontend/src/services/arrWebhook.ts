@@ -66,3 +66,27 @@ export async function removeArrWebhooks(instanceId: string, hooks: { id: number;
   }
   return failed
 }
+
+type ArrLike = { id: string; type: string; name?: string; url?: string; enabled?: boolean }
+
+/** host:port of a Radarr/Sonarr address, so two of them can be told apart (v1.9.145). */
+export function arrHost(url?: string): string {
+  try { return url ? new URL(url).host : '' } catch { return url || '' }
+}
+
+/** "Radarr 4K (192.168.1.10:7878)": its name and address, as shown in lists (v1.9.145). */
+export function arrDisplayName(inst: ArrLike): string {
+  const app = inst.type === 'sonarr' ? 'Sonarr' : 'Radarr'
+  const host = arrHost(inst.url)
+  return `${inst.name || app}${host ? ` (${host})` : ''}${inst.enabled === false ? ', switched off' : ''}`
+}
+
+/** The one Radarr (movie library) or Sonarr (TV library) a library uses
+ *  (v1.9.145): its link while that one exists, else the first enabled one of
+ *  its kind. Matches the backend's arr_client.library_arr_id. */
+export function libraryArrId(group: { mediaType?: string; arrInstanceId?: string | null }, instances: ArrLike[]): string {
+  const want = group.mediaType === 'tv' ? 'sonarr' : 'radarr'
+  const list = instances.filter(i => i.type === want)
+  if (group.arrInstanceId && list.some(i => i.id === group.arrInstanceId)) return group.arrInstanceId
+  return list.find(i => i.enabled !== false)?.id || ''
+}

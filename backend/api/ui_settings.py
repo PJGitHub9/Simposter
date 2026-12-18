@@ -715,6 +715,11 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
                 g["arrInstanceId"] = stored_arr[g.get("id")]
             if g.get("arrInstanceId") and g.get("arrInstanceId") not in arr_ids_after:
                 g["arrInstanceId"] = None
+            # One Radarr/Sonarr per library (v1.9.145): a library with none
+            # gets the first enabled one of its kind, as webhooks already did.
+            if not g.get("arrInstanceId") and g.get("members"):
+                from ..arr_client import library_arr_id
+                g["arrInstanceId"] = library_arr_id(g, merged.get("arrInstances") or []) or None
 
         # Track an explicit Plex removal (see PlexSettings.ignoreEnvCredentials).
         # Computed here rather than trusted from the payload: the frontend

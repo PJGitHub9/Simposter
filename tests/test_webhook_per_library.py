@@ -126,7 +126,7 @@ def test_target_groups():
     assert ids(R1) == ["gA", "gC"]   # first Radarr: its own + the unlinked one
     assert ids(R2) == ["gB"]
     assert ids(R3) == []             # not the first Radarr: unlinked ones aren't its (v1.9.142)
-    assert ids({"id": "s1", "type": "sonarr"}) == ["gT"]
+    assert ids({"id": "s1", "type": "sonarr"}) == []   # no Sonarr in Settings: no library uses it
 
 
 def _fake_arr(notes, calls):
@@ -289,6 +289,24 @@ def test_older_webhook_also_searches_jellyfin_libraries():
         settings.PLEX_URL, settings.PLEX_TOKEN = old
 
 
+def test_one_arr_per_library():
+    """v1.9.145: a library uses exactly one Radarr/Sonarr: its link, else the
+    first enabled one, and saving settings writes that link in."""
+    setup()
+    lib = arr_client.library_arr_id
+    insts = [dict(R1, enabled=False), R2, R3]
+    assert lib({"mediaType": "movie"}, insts) == "r2"                       # first enabled
+    assert lib({"mediaType": "movie", "arrInstanceId": "r1"}, insts) == "r1"  # its link, even switched off
+    assert lib({"mediaType": "movie", "arrInstanceId": "gone"}, insts) == "r2"
+    assert lib({"mediaType": "tv"}, insts) == ""
+    from backend.main import app
+    c = TestClient(app)
+    ui = c.get("/api/ui-settings").json()
+    assert c.post("/api/ui-settings", json=ui).status_code == 200
+    saved = {g["id"]: g.get("arrInstanceId") for g in db.get_ui_settings()["libraryGroups"]}
+    assert saved == {"gA": "r1", "gB": "r2", "gC": "r1", "gT": None}, saved
+
+
 if __name__ == "__main__":
     _harness.run([test_older_and_per_library_hooks_never_both_draw, test_cooldown_scope_by_name_and_library_id,
                   test_title_held_by_another_library_stops_at_once, test_target_groups,
@@ -296,4 +314,4 @@ if __name__ == "__main__":
                   test_not_linked_again_and_sync_only, test_disabled_first_radarr, test_library_id_hooks_and_filtered_status,
                   test_prune_on_a_radarr_left_with_no_library,
                   test_prune_moved_and_group_name_hook, test_new_event_and_late_library_webhook,
-                  test_older_webhook_also_searches_jellyfin_libraries])
+                  test_older_webhook_also_searches_jellyfin_libraries, test_one_arr_per_library])

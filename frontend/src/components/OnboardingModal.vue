@@ -16,6 +16,7 @@ import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
+import { removeArrWebhooks } from '@/services/arrWebhook'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
 const emit = defineEmits<{ (e: 'done'): void }>()
@@ -528,10 +529,12 @@ const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr:
 // webhook of its own uses the address typed here or another one's, and old
 // webhooks are only removed once every new one is in, so a library you move
 // never ends up with none. Runs in the background, with a note if one fails.
-const arrHooked = ref<{ types: string[]; url: string }>({ types: [], url: '' })
-const { error: notifyError } = useNotification()
+// v1.9.145: removeOlder holds the older webhooks ticked on the Radarr/Sonarr
+// step, removed only once every new per-library webhook is in.
+const arrHooked = ref<{ types: string[]; url: string; removeOlder?: Record<string, { id: number; name: string }[]> }>({ types: [], url: '' })
+const { error: notifyError, success: notifySuccess } = useNotification()
 const syncArrWebhooks = () => {
-  const { types, url } = arrHooked.value
+  const { types, url, removeOlder = {} } = arrHooked.value
   const typed = /^https?:\/\//i.test(url) ? url : ''
   // Switched-off ones are read too: their webhooks show the kind is in use
   // and give the address, though only enabled ones are updated (v1.9.144).
@@ -548,6 +551,7 @@ const syncArrWebhooks = () => {
     if (!r.ok || d.status === 'error' || d.status === 'partial') {
       throw new Error(`${appName(inst)}: ${d.detail || d.error || `failed (${r.status})`}`)
     }
+    return ((d.created || []) as string[]).length
   }
   void (async () => {
     // Each one's own Simposter address, from its existing webhooks.
@@ -567,6 +571,7 @@ const syncArrWebhooks = () => {
     const todo = list.filter(i => inUse.has(i.type)).map(i => ({ inst: i, base: baseFor(i) })).filter(x => x.base)
     // First add the missing ones everywhere; only then remove moved ones.
     const added = await Promise.allSettled(todo.map(x => post(x.inst, x.base, false)))
+    const made = added.reduce((n, x) => n + (x.status === 'fulfilled' ? (x.value || 0) : 0), 0)
     const failed = added.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
     if (failed.length) {
       notifyError(`Couldn't add the webhooks for the library links (${failed.join('; ')}), so the old ones were kept. Settings → Media Servers can add them.`, 12000)
@@ -575,6 +580,20 @@ const syncArrWebhooks = () => {
     const pruned = await Promise.allSettled(todo.map(x => post(x.inst, x.base, true)))
     const failed2 = pruned.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
     if (failed2.length) notifyError(`Couldn't remove the moved webhooks (${failed2.join('; ')}). Settings → Media Servers lists them as older.`, 12000)
+    // Older webhooks ticked for removal, now that each library has its own.
+    let removed = 0
+    const notRemoved: string[] = []
+    for (const [id, hooks] of Object.entries(removeOlder)) {
+      if (!todo.some(x => x.inst.id === id)) continue
+      const failed = await removeArrWebhooks(id, hooks)
+      removed += hooks.length - failed.length
+      notRemoved.push(...failed)
+    }
+    if (notRemoved.length) notifyError(`Couldn't remove ${notRemoved.map(n => `"${n}"`).join(', ')}. Settings → Media Servers lists ${notRemoved.length === 1 ? 'it' : 'them'} as older.`, 12000)
+    if (made || removed) {
+      notifySuccess([made ? `Added ${made} library webhook${made === 1 ? '' : 's'} to Radarr/Sonarr` : '',
+        removed ? `removed ${removed} older one${removed === 1 ? '' : 's'}` : ''].filter(Boolean).join(', '))
+    }
   })()
 }
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)

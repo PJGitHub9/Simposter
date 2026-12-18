@@ -5,7 +5,7 @@
 // its creator ranking, a preset's "can't be made" fallback, the Arr webhook),
 // so Settings shows the result and it can be run again at any time.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { checkArrWebhook, existingWebhookText, wrongAppWebhookText, addResultText, type ArrWebhookAdd } from '@/services/arrWebhook'
+import { arrDisplayName, checkArrWebhook, existingWebhookText, wrongAppWebhookText, addResultText, type ArrWebhookAdd } from '@/services/arrWebhook'
 import { useSettingsStore, type LibraryGroup, type RulePosterMode } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
@@ -312,7 +312,7 @@ async function save() {
         <input id="psg-url" v-model="simposterUrl" class="g-input" placeholder="http://simposter:8003" />
         <div class="g-block">
           <div v-for="i in arrs" :key="i.id" class="g-line psg-lib">
-            <span>{{ i.name || i.type }} ({{ i.type === 'sonarr' ? 'shows' : 'movies' }})</span>
+            <span>{{ arrDisplayName(i) }}, {{ i.type === 'sonarr' ? 'shows' : 'movies' }}</span>
             <button v-if="!hook[i.id]?.exists" type="button" class="btn-save psg-small" :disabled="hook[i.id]?.busy || !presetForArr(i.type)" @click="setUpWebhook(i)">
               {{ hook[i.id]?.busy ? 'Setting up…' : 'Set up webhook' }}
             </button>

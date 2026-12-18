@@ -8,7 +8,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import { addResultText, checkArrWebhook, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
+import { addResultText, checkArrWebhook, libraryArrId, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
 
 type Hook = { id: number; name: string; on_import: boolean; template_id: string; preset_id: string; group_id: string; group: string; library_id: string; address: string }
 
@@ -33,7 +33,9 @@ const ADDRESS_KEY = 'simposter-webhook-address'
 const address = ref(localStorage.getItem(ADDRESS_KEY) || window.location.origin)
 watch(address, v => { try { localStorage.setItem(ADDRESS_KEY, v.trim()) } catch { /* storage unavailable */ } })
 
-const groups = computed(() => settings.libraryGroups.value.filter(g => g.mediaType === (props.type === 'radarr' ? 'movie' : 'tv')))
+// Only the libraries that use this one (v1.9.145): each library has one Radarr/Sonarr.
+const groups = computed(() => settings.libraryGroups.value.filter(g => g.mediaType === (props.type === 'radarr' ? 'movie' : 'tv')
+  && g.members.length > 0 && libraryArrId(g, settings.arrInstances.value) === props.inst.id))
 // EACH: one webhook for each library this app serves (v1.9.140).
 const EACH = '__each__'
 const groupId = ref(EACH)
@@ -188,12 +190,12 @@ watch(() => props.unsaved, u => { if (!u) load() })
         </div>
       </div>
       <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
-      <p class="scan-hint">Each library gets its own webhook. Its titles get the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. "Each library" adds one for every {{ type === 'radarr' ? 'movie' : 'TV' }} library linked to {{ app }}, and for the libraries not linked to any {{ app }} when this is the first enabled one.</p>
+      <p class="scan-hint">Each library gets its own webhook. Its titles get the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. "Each library" adds one for every {{ type === 'radarr' ? 'movie' : 'TV' }} library that uses {{ app }} (pick a library's {{ type === 'radarr' ? 'Radarr' : 'Sonarr' }} in Settings → Libraries).</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" />
       </label>
-      <p v-if="!groups.length" class="scan-hint">Add a {{ type === 'radarr' ? 'movie' : 'TV' }} library in Settings → Libraries first.</p>
+      <p v-if="!groups.length" class="scan-hint">No {{ type === 'radarr' ? 'movie' : 'TV' }} library uses {{ app }}. Pick it for a library in Settings → Libraries first.</p>
     </template>
     <p v-if="message" class="test-result-inline arr-hook-msg" :class="{ ok: message.ok }">
       <span>{{ message.text }}</span>

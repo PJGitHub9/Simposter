@@ -192,14 +192,13 @@
             </div>
           </header>
           <div class="lp-panel">
-          <div v-if="arrChoices.length || group.arrInstanceId" class="arr-link">
+          <div v-if="arrChoices.length" class="arr-link">
             <label>
               <span class="label-text">{{ arrLabel }} for this group</span>
-              <select :value="group.arrInstanceId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
-                <option value="">Not linked</option>
-                <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ inst.name || inst.url }}{{ inst.enabled === false ? ' (disabled)' : '' }}</option>
+              <select :value="arrLinkedId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
+                <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ arrDisplayName(inst) }}</option>
               </select>
-              <span class="help-text">Sends this library's webhook (not linked: the first enabled {{ arrLabel }}) and lets a rule use a {{ arrLabel }} tag. Simposter only reads tags.</span>
+              <span class="help-text">Each library uses one {{ arrLabel }}. It sends this library's webhook, and rules can use its tags. Simposter only reads tags.</span>
             </label>
           </div>
           <PosterModeRules
@@ -209,7 +208,7 @@
             :has-plex="!!plexMember"
             :arr-label="arrLabel"
             :arr-instance-id="arrLinkedId"
-            :can-rule="!!(plexMember || group.arrInstanceId)"
+            :can-rule="!!(plexMember || arrLinkedId)"
             :presets="allPresets"
             :is-tv="isTv"
             :thumb-presets="thumbPresets"
@@ -218,7 +217,7 @@
             :library-defaults="libraryDefaults"
             @update:rules="onRulesChange"
           />
-          <p v-if="!(plexMember || group.arrInstanceId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or pick a {{ arrLabel }} above, to add rules.</p>
+          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or add a {{ arrLabel }} in Settings → Media Servers, to add rules.</p>
           </div>
         </section>
         <section id="lp-server" :ref="el => setSec('lp-server', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-server'] }">
@@ -376,6 +375,7 @@ import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { arrDisplayName, libraryArrId } from '@/services/arrWebhook'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
 import LibraryArtGuide from './LibraryArtGuide.vue'
@@ -847,11 +847,9 @@ const arrChoices = computed(() =>
     i => i.type === arrType.value && (i.enabled !== false || i.id === props.group.arrInstanceId),
   ),
 )
-// The linked instance, only while it still exists in the list.
-const arrLinkedId = computed(() => {
-  const id = props.group.arrInstanceId
-  return id && settingsStore.arrInstances.value.some(i => i.id === id && i.type === arrType.value) ? id : null
-})
+// The one Radarr/Sonarr this library uses (v1.9.145): its link while that one
+// exists, else the first enabled one, as its webhook does.
+const arrLinkedId = computed(() => libraryArrId(props.group, settingsStore.arrInstances.value) || null)
 function onArrChange(value: string) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, arrInstanceId: value || null } : g)
 }

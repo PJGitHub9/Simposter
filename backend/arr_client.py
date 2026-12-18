@@ -65,6 +65,20 @@ def _instances() -> List[Dict[str, Any]]:
     return [i for i in (ui.get("arrInstances") or []) if isinstance(i, dict)]
 
 
+def library_arr_id(group: Dict[str, Any], instances: List[Dict[str, Any]]) -> str:
+    """The one Radarr (movie library) or Sonarr (TV library) a library uses
+    (v1.9.145): its link while that one still exists, else the first enabled
+    one of that kind, else "" (none). Webhooks, tag rules and tag syncing all
+    go by this, so a library never has two."""
+    want = "sonarr" if (group or {}).get("mediaType") == "tv" else "radarr"
+    insts = [i for i in instances or [] if isinstance(i, dict) and i.get("type") == want]
+    link = str((group or {}).get("arrInstanceId") or "")
+    if link and any(str(i.get("id")) == link for i in insts):
+        return link
+    first = next((i for i in insts if i.get("enabled") is not False), None)
+    return str(first.get("id")) if first else ""
+
+
 def get_instance(instance_id: Optional[str]) -> Optional[Dict[str, Any]]:
     if not instance_id:
         return None

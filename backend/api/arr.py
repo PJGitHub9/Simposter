@@ -74,19 +74,11 @@ def _target_groups(instance: dict, ui: dict, group_ids: Optional[List[str]]) -> 
     if group_ids:
         ids = {str(x) for x in group_ids}
         return [g for g in groups if str(g.get("id")) in ids]
+    # One Radarr/Sonarr per library (v1.9.145): its link, else the first
+    # enabled one of that kind.
     me = str(instance.get("id"))
-    linked = [g for g in groups if str(g.get("arrInstanceId") or "") == me]
-    # Groups not linked to a Radarr/Sonarr (a link to one that was removed
-    # counts as no link) belong to the first one of that kind only, as the
-    # wizard and Settings show it (v1.9.142).
     insts = [i for i in ui.get("arrInstances") or [] if isinstance(i, dict)]
-    known = {str(i.get("id")) for i in insts}
-    # The first enabled one (v1.9.143): a switched-off Radarr sends nothing.
-    same_type = [str(i.get("id")) for i in insts if i.get("type") == instance.get("type") and i.get("enabled") is not False]
-    unlinked = [g for g in groups if str(g.get("arrInstanceId") or "") not in known]
-    if not same_type or same_type[0] == me:
-        return linked + unlinked
-    return linked
+    return [g for g in groups if arr_client.library_arr_id(g, insts) == me]
 
 
 def _hook_name(group: dict) -> str:
@@ -183,7 +175,7 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
         kind = "movie" if _media_for(instance) == "movie" else "TV"
         if any(g.get("mediaType") == _media_for(instance) and g.get("members") for g in groups if isinstance(g, dict)):
             app = "Radarr" if instance.get("type") == "radarr" else "Sonarr"
-            raise HTTPException(status_code=400, detail=f"No {kind} library uses this {app}: link one to it in Settings -> Libraries (a library that isn't linked uses the first {app})")
+            raise HTTPException(status_code=400, detail=f"No {kind} library uses this {app}: link one to it in Settings -> Libraries")
         raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Libraries first)")
     secret = _current_secret()
     created, exists, errors = [], [], []

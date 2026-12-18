@@ -11,6 +11,7 @@ import PosterModeRules from '@/components/settings/PosterModeRules.vue'
 import ArtPlanEditor from '@/components/settings/ArtPlanEditor.vue'
 import LibraryArtGuide from '@/components/settings/LibraryArtGuide.vue'
 import { loadThumbPresets, loadCardPresets, loadPosterPresets, type ThumbPresetRef } from '@/services/thumbPresets'
+import { arrDisplayName, libraryArrId } from '@/services/arrWebhook'
 
 // keepLinks (v2 tour): start from each group's saved Radarr/Sonarr link, even
 // when it has none, so stepping through changes nothing.
@@ -57,20 +58,20 @@ const startPlan = (g: LibraryGroup): ArtPlan => {
 const local = reactive<Record<string, Local>>({})
 
 const groups = computed(() => settings.libraryGroups.value.filter(g => g.members.length > 0))
-const instancesFor = (type: 'movie' | 'tv') =>
-  settings.arrInstances.value.filter(i => i.enabled !== false && i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
-const firstArrName = (type: 'movie' | 'tv') => {
-  const first = settings.arrInstances.value.find(i => i.enabled !== false && i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
-  return first?.name || first?.url || (type === 'tv' ? 'Sonarr' : 'Radarr')
-}
+// Enabled ones, plus the one a library is already linked to if switched off.
+const instancesFor = (type: 'movie' | 'tv', keep?: string) =>
+  settings.arrInstances.value.filter(i => i.type === (type === 'tv' ? 'sonarr' : 'radarr') && (i.enabled !== false || i.id === keep))
+const arrOf = (id: string) => settings.arrInstances.value.find(i => i.id === id)
 const plexMember = (id: string) => groups.value.find(g => g.id === id)?.members.find(m => m.serverId === 'plex-1')
 
+// Each library uses exactly one Radarr/Sonarr (v1.9.145): its saved link, else
+// the first enabled one, the same one its webhook already came from.
 const startLink = (g: { mediaType: 'movie' | 'tv'; arrInstanceId?: string | null }) => {
-  if (g.arrInstanceId || props.keepLinks) return g.arrInstanceId || ''
+  if (g.arrInstanceId && arrOf(g.arrInstanceId)) return g.arrInstanceId
   const list = instancesFor(g.mediaType)
   const d = g.mediaType === 'tv' ? props.defaults.sonarr : props.defaults.radarr
-  if (d && list.some(i => i.id === d)) return d
-  return list[0]?.id || ''
+  if (!props.keepLinks && d && list.some(i => i.id === d)) return d
+  return libraryArrId(g, settings.arrInstances.value)
 }
 
 const loadLabels = async (groupId: string, libraryId: string, type: 'movie' | 'tv') => {
@@ -150,6 +151,8 @@ const summary = (g: LibraryGroup): string[] => {
   if (g.mediaType === 'tv' && pl.titlecard.auto) out.push(pl.titlecard.source === 'mediux' ? 'Title cards: MediUX' : 'Title cards')
   if (pl.thumb.auto && hasThumbServer(g)) out.push('Thumb art')
   if (pl.backdrop.auto) out.push(pl.backdrop.source === 'mediux' ? 'Backdrops: MediUX' : 'Backdrops')
+  const link = local[g.id]?.link
+  if (link && arrOf(link)) out.push(arrDisplayName(arrOf(link)!))
   const n = local[g.id]?.rules.length || 0
   if (n) out.push(`${n} rule${n === 1 ? '' : 's'}`)
   return out
@@ -242,17 +245,14 @@ defineExpose({ apply, changed, planGroupIds })
           :card-presets="cardPresets"
           @update:model-value="onPlan(g.id, $event)"
         />
-        <div v-if="instancesFor(g.mediaType).length || plexMember(g.id)" class="ob-sub-head">Rules</div>
-        <div v-if="instancesFor(g.mediaType).length" class="ob-key-row">
-          <label class="ob-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}</label>
+        <div v-if="instancesFor(g.mediaType, local[g.id]!.link).length" class="ob-key-row">
+          <label class="ob-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }} for this library</label>
           <select v-model="local[g.id]!.link" class="ob-input">
-            <option value="">Not linked</option>
-            <option v-for="i in instancesFor(g.mediaType)" :key="i.id" :value="i.id">{{ i.name || i.url }}</option>
+            <option v-for="i in instancesFor(g.mediaType, local[g.id]!.link)" :key="i.id" :value="i.id">{{ arrDisplayName(i) }}</option>
           </select>
+          <p class="ob-hint-text">It sends this library's webhook, and rules can use its tags.</p>
         </div>
-        <p v-if="instancesFor(g.mediaType).length && !local[g.id]!.link" class="ob-hint-text" style="margin-top: 4px;">
-          Not linked: {{ firstArrName(g.mediaType) }}, your first {{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}, still sends this library's webhook if you set one up.
-        </p>
+        <div v-if="instancesFor(g.mediaType, local[g.id]!.link).length || plexMember(g.id)" class="ob-sub-head">Rules</div>
         <PosterModeRules
           :group-id="g.id"
           :rules="local[g.id]!.rules"

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.145 (2026-12-18)
+
+### Changed
+- **Simpler Radarr/Sonarr step in the wizard:** it now only connects them. Each one shows its address (host and port), with Test, the tag option, and a tick to remove older Simposter webhooks once the new ones are in. One tick, on by default, adds a webhook for each library after the next step, when each library has its Radarr or Sonarr; a note says how many were added. The per-instance Set up buttons, library lists and "Use for all" choice are gone.
+- **One Radarr or Sonarr per library:** "Not linked" is gone. A library uses the one picked for it, else the first enabled one, and saving writes that in. Webhooks, tag rules and tag syncing all go by it, and Settings lists only that library's webhooks under its Radarr/Sonarr.
+- **Addresses in lists:** the wizard's library step, Settings → Libraries and the poster setup guide show each Radarr/Sonarr as "Name (host:port)", and Settings → Media Servers shows the address next to the libraries that use it.
+
 ## v1.9.144 (2026-12-18)
 
 ### Fixed

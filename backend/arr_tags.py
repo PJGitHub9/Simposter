@@ -44,9 +44,11 @@ def is_ours(label: str) -> bool:
 
 
 def _groups_for(instance_id: str) -> List[Dict[str, Any]]:
+    from . import arr_client
     ui = db.get_ui_settings() or {}
+    insts = [i for i in ui.get("arrInstances") or [] if isinstance(i, dict)]
     return [g for g in (ui.get("libraryGroups") or [])
-            if isinstance(g, dict) and str(g.get("arrInstanceId") or "") == str(instance_id)]
+            if isinstance(g, dict) and arr_client.library_arr_id(g, insts) == str(instance_id)]
 
 
 def _cache_rows(members: List[Tuple[str, str]], media_type: str) -> List[Dict[str, Any]]:
