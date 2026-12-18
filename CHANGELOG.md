@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.149 (2026-12-18)
+
+### Changed
+- Overlays page: the Poster / Title card / Thumb art overlay tabs moved out of the Your overlays header onto their own full-width row, 44 px tall, with an accent underline and count badge (they were a small segmented toggle).
+- Overlays page: Scheduler and Advanced open by default, so they show as full sections like Your overlays and Your images. They can still be collapsed.
+- Live Kometa files: roomier file cards, actions drawn as bordered buttons (Remove in red), and a status dot before each file's last result.
+
 ## v1.9.148 (2026-12-18)
 
 ### Fixed

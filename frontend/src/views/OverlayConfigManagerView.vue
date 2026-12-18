@@ -2740,9 +2740,9 @@ const setElementUrl = (el: OverlayElement, value: string) => {
 }
 
 // Advanced section (live Kometa files), closed by default.
-const showAdvanced = ref(false)
+const showAdvanced = ref(true)
 // Scheduler section (how often ratings/lists are re-fetched), closed by default.
-const showScheduler = ref(false)
+const showScheduler = ref(true)
 const schedulerCard = ref<HTMLElement | null>(null)
 const advancedCard = ref<HTMLElement | null>(null)
 // Links in the "How overlays work" guide open a section and scroll to it.
@@ -2951,17 +2951,6 @@ onMounted(() => {
     <div class="section-card">
       <div class="section-header">
         <h2>Your overlays</h2>
-        <div class="preview-mode-toggle kind-tabs" role="tablist" aria-label="Kind of overlay">
-          <button role="tab" :aria-selected="overlayKind === 'poster'" :class="['mode-btn', overlayKind === 'poster' && 'active']" @click="overlayKind = 'poster'">
-            Poster overlays <span class="elements-count">{{ kindCount('poster') }}</span>
-          </button>
-          <button role="tab" :aria-selected="overlayKind === 'card'" :class="['mode-btn', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
-            Title card overlays <span class="elements-count">{{ kindCount('card') }}</span>
-          </button>
-          <button role="tab" :aria-selected="overlayKind === 'thumb'" :class="['mode-btn', overlayKind === 'thumb' && 'active']" title="Drawn on thumb art (16:9 images of the whole movie or show), through a thumb art preset" @click="overlayKind = 'thumb'">
-            Thumb art overlays <span class="elements-count">{{ kindCount('thumb') }}</span>
-          </button>
-        </div>
         <div class="header-actions">
           <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2999,6 +2988,17 @@ onMounted(() => {
             {{ overlayKind === 'card' ? 'New title card overlay' : overlayKind === 'thumb' ? 'New thumb art overlay' : 'New poster overlay' }}
           </button>
         </div>
+      </div>
+      <div class="kind-tabs" role="tablist" aria-label="Kind of overlay">
+        <button role="tab" :aria-selected="overlayKind === 'poster'" :class="['kind-tab', overlayKind === 'poster' && 'active']" @click="overlayKind = 'poster'">
+          Poster overlays <span class="kind-count">{{ kindCount('poster') }}</span>
+        </button>
+        <button role="tab" :aria-selected="overlayKind === 'card'" :class="['kind-tab', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
+          Title card overlays <span class="kind-count">{{ kindCount('card') }}</span>
+        </button>
+        <button role="tab" :aria-selected="overlayKind === 'thumb'" :class="['kind-tab', overlayKind === 'thumb' && 'active']" title="Drawn on thumb art (16:9 images of the whole movie or show), through a thumb art preset" @click="overlayKind = 'thumb'">
+          Thumb art overlays <span class="kind-count">{{ kindCount('thumb') }}</span>
+        </button>
       </div>
 
       <p v-if="overlayKind === 'card' && !loading" class="kind-help">
@@ -4648,8 +4648,14 @@ onMounted(() => {
 .preview-as { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .preview-as-label { font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .preview-kind { font-size: var(--fs-meta); color: var(--text-primary, inherit); font-weight: 600; }
-.kind-tabs { margin-right: auto; margin-left: 0.75rem; }
-.kind-tabs .elements-count { margin-left: 0.3rem; }
+/* v1.9.149: Poster / Title card / Thumb art tabs get their own full row under
+   the header, sized like the Settings tabs (they were a tiny segmented toggle). */
+.kind-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); }
+.kind-tab { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem; margin-bottom: -1px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary, #888); font-size: var(--fs-body); font-weight: 500; cursor: pointer; transition: color 0.12s, border-color 0.12s; }
+.kind-tab:hover { color: var(--text-primary, #fff); }
+.kind-tab.active { color: var(--text-primary, #fff); font-weight: 600; border-bottom-color: var(--accent, #3dd6b7); }
+.kind-count { min-width: 22px; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: var(--fs-caption); font-weight: 600; text-align: center; }
+.kind-tab.active .kind-count { background: color-mix(in srgb, var(--accent, #3dd6b7) 18%, transparent); color: var(--accent, #3dd6b7); }
 .kind-help { margin: 0 0 0.6rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .more-values { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-caption); }
 .el-tabs { grid-column: 1 / -1; display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); margin-bottom: 0.2rem; }

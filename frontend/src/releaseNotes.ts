@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.149',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlays: the Poster, Title card and Thumb art tabs are bigger and sit on their own row under Your overlays, styled like the Settings tabs.',
+          'Overlays: Scheduler and Advanced (live Kometa files) are open by default, as full sections like the others.',
+          'Live Kometa files: each file is a clearer card, with its buttons shown as buttons and a dot beside its status.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.148',
     date: '2026-12-18',
     sections: [
