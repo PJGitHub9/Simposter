@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.135 (2026-12-18)
+
+`pr-116-test` branch. Thumb art and title cards now work without a TMDb API key. Before, a Jellyfin, Emby or Plex user with no TMDb key saw "Couldn't load images (error 400)" in the thumb art designer, because its backdrops and logos came only from TMDb.
+
+### Fixed
+- **Thumb art and title card designers:** when no TMDb API key is set, TMDb has no match, or TMDb has no backdrops, they use the backdrop and logo your media server already has for the title, and say so under the preview. Title card episode images still need TMDb, so title cards use the show's backdrop.
+- **Thumb art window** (a title's Thumb art button): same fallback, with a clear message when neither TMDb nor the server has a backdrop.
+- **Batch Edit thumb art** (send and preview) and **title card batches**: same fallback. Sending a backdrop is skipped when the only backdrop is the server's own, since it's already there.
+- The designers' logo pick no longer fails with no TMDb key.
+- The preview, save and title card send accept Simposter's own cached backdrop and logo paths, read from disk; outside addresses are still checked as before.
+
 ## v1.9.134 (2026-12-18)
 
 `pr-116-test` branch. More animations and small touches across the app. All of them only play with **Settings → Advanced → UI animations** on, and none on systems set to reduce motion. Nothing works differently.

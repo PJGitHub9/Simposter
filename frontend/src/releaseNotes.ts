@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.135',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Thumb art and title cards work without a TMDb API key: the designers, the Thumb art window and Batch Edit use the backdrop and logo your media server already has, and say so. This fixes "Couldn\'t load images (error 400)".',
+          'Title card episode images still need TMDb, so without a key title cards use the show\'s backdrop.',
+          'When neither TMDb nor your media server has a backdrop, the message now says that plainly.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.134',
     date: '2026-12-18',
     sections: [

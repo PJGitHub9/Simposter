@@ -217,6 +217,26 @@ const backdropUrl = ref<string | null>(null)
 const logoUrl = ref<string | null>(null)
 const imagesLoading = ref(false)
 const imagesError = ref<string | null>(null)
+// v1.9.135: says where the images came from when it isn't TMDb.
+const imagesNote = ref<string | null>(null)
+// The title's backdrop and logo on its media server, from Simposter's cache
+// (fetched from the server the first time). Null for a piece the server lacks.
+async function serverImages(key: string, tv: boolean): Promise<{ backdrop: string | null; logo: string | null }> {
+  const one = async (kind: 'backdrop' | 'logo') => {
+    for (const extra of ['', '&force_refresh=1']) {
+      try {
+        const r = await fetch(`${apiBase}/api/${kind}/${encodeURIComponent(key)}?meta=1&is_tv=${tv ? 1 : 0}${extra}`)
+        if (r.ok) {
+          const url = (await r.json())?.url
+          if (url) return String(url)
+        }
+      } catch { /* try the next way */ }
+    }
+    return null
+  }
+  const [backdrop, logo] = await Promise.all([one('backdrop'), one('logo')])
+  return { backdrop, logo }
+}
 let imagesSeq = 0
 // pr-116 edits: start on the logo the preset's logo choice picks (White logo
 // and so on), as batch thumb art and title cards do, and pick again when the
@@ -242,6 +262,7 @@ async function loadImages() {
   backdropUrl.value = null
   logoUrl.value = null
   const tv = it.mediaType === 'tv-show'
+  imagesNote.value = null
   try {
     let tmdbId = it.tmdb_id || null
     if (!tmdbId) {
@@ -249,11 +270,47 @@ async function loadImages() {
       if (r.ok) tmdbId = (await r.json())?.tmdb_id || null
     }
     if (seq !== imagesSeq) return
-    if (!tmdbId) { imagesError.value = 'No TMDb match for this title. Pick another one.'; return }
-    const r = await fetch(`${apiBase}/api/tmdb/${tv ? 'tv/' : ''}${tmdbId}/images`)
-    if (!r.ok) { imagesError.value = `Couldn't load images (error ${r.status}).`; return }
-    const data = await r.json()
+    // v1.9.135: with no TMDb key (or no TMDb match, or TMDb down), use the
+    // backdrop and logo your media server has, so Jellyfin/Plex-only setups work.
+    let tmdbProblem = ''
+    let data: { backdrops?: ImageSource[]; logos?: ImageSource[] } = {}
+    if (!tmdbId) tmdbProblem = 'no TMDb match'
+    else {
+      const r = await fetch(`${apiBase}/api/tmdb/${tv ? 'tv/' : ''}${tmdbId}/images`)
+      if (r.ok) data = await r.json()
+      else {
+        const detail = String((await r.json().catch(() => ({})))?.detail || '')
+        tmdbProblem = /API_KEY not set/i.test(detail) ? 'no TMDb API key' : `TMDb error ${r.status}`
+      }
+    }
     if (seq !== imagesSeq) return
+    if (tmdbProblem || !(data.backdrops || []).length) {
+      const own = await serverImages(it.key, tv)
+      if (seq !== imagesSeq) return
+      if (own.backdrop) {
+        backdrops.value = [{ url: own.backdrop, source: 'server', has_text: false }, ...(data.backdrops || [])]
+        logos.value = own.logo ? [{ url: own.logo, source: 'server' }, ...(data.logos || [])] : (data.logos || [])
+        backdropUrl.value = own.backdrop
+        logoUrl.value = own.logo || logos.value[0]?.url || null
+        imagesNote.value = tmdbProblem
+          ? `Using your media server's backdrop${own.logo ? ' and logo' : ''} (${tmdbProblem}).${isCard ? ' Episode images need TMDb.' : ''}`
+          : `TMDb has no backdrops for this title, so this is your media server's.`
+        if (tmdbProblem) return
+        logoTmdb.value = tmdbId ? { id: tmdbId, tv } : null
+        if (isCard && tmdbId) {
+          await loadSeasons(tmdbId, seq)
+          if (seq === imagesSeq && episodeStill.value) backdropUrl.value = episodeStill.value
+        }
+        return
+      }
+      if (tmdbProblem) {
+        imagesError.value = tmdbProblem === 'no TMDb API key'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Pick another title, or add a TMDb key in Settings → General.'
+          : `Couldn't load images (${tmdbProblem}), and your media server has no backdrop for this title. Pick another one.`
+        return
+      }
+    }
+    if (!tmdbId) return
     backdrops.value = data.backdrops || []
     logos.value = data.logos || []
     if (isCard) await loadSeasons(tmdbId, seq)
@@ -590,6 +647,7 @@ defineExpose({ dirty })
             <div v-if="previewLoading" class="tad-spinner">Rendering…</div>
           </div>
           <p v-if="previewError" class="tad-error">{{ previewError }}</p>
+          <p v-else-if="imagesNote" class="tad-note">{{ imagesNote }}</p>
 
           <div class="tad-title-row">
             <div v-if="!isCard" class="tad-kind" role="tablist">

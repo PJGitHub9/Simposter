@@ -115,6 +115,46 @@ def _label(server_id: str) -> str:
         return server_id
 
 
+def _server_images(rating_key: str) -> Dict[str, Any]:
+    """The title's own backdrop and logo from its media server (Plex, Jellyfin,
+    Emby), cached, as Simposter's own /api/backdrop|logo paths. Used for thumb
+    art when TMDb gives no backdrop: no TMDb API key, no TMDb id, or TMDb has none."""
+    out: Dict[str, Any] = {"backdrops": [], "logos": [], "source": "server"}
+    if not rating_key:
+        return out
+    from .api import asset_cache as ac
+    for kind, fetch, url_of in (("backdrops", ac.fetch_and_cache_backdrop, ac._art_cache_url),
+                                ("logos", ac.fetch_and_cache_logo, ac._logo_cache_url)):
+        try:
+            path = fetch(str(rating_key))
+            if path:
+                out[kind].append({"url": url_of(str(rating_key), path), "has_text": False, "source": "server"})
+        except Exception as e:
+            logger.debug("[BATCH] Server %s for %s couldn't be read: %s", kind, rating_key, e)
+    return out
+
+
+def title_images(rating_key: str, tmdb_id: Optional[int], is_tv: bool) -> Dict[str, Any]:
+    """TMDb's backdrops and logos for a title, or the media server's own when
+    TMDb has no backdrop for it (no TMDb API key, no TMDb id, a TMDb error or
+    no backdrops). {} when neither has a backdrop."""
+    images: Dict[str, Any] = {}
+    if tmdb_id:
+        try:
+            images = _images(tmdb_id, is_tv)
+        except Exception as e:
+            logger.info("[BATCH] TMDb images for %s unavailable (%s); trying the media server's", rating_key, e)
+            images = {}
+    if _pick(images.get("backdrops") or []):
+        return images
+    server = _server_images(rating_key)
+    if server["backdrops"]:
+        if not server["logos"] and images.get("logos"):
+            server["logos"] = images["logos"]
+        return server
+    return images
+
+
 def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     if not wanted(req):
@@ -128,19 +168,21 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
         if not servers:
             return {"error": "no server selected to send to"}
         tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
-        if not tmdb_id:
-            return {"error": "no TMDb id, so no backdrop to pick"}
         own_server = db.get_server_id_for_rating_key(rating_key) or "plex-1"
         lib = db.get_library_id_for_rating_key(rating_key) or req.library_id
         _gid, copies = mf._copies(own_server, str(lib), "tv" if is_tv else "movie", tmdb_id, tvdb_id)
         copies = [c for c in copies if c["server_id"] in servers] or \
             [{"server_id": own_server, "rating_key": str(rating_key), "library_id": lib}] * (own_server in servers)
-        images = _images(tmdb_id, is_tv)
+        images = title_images(rating_key, tmdb_id, is_tv)
         backdrop = _pick(images.get("backdrops") or [])
         if not backdrop:
-            return {"error": "no backdrop found for this title"}
+            return {"error": "no backdrop found on TMDb or your media server for this title"}
         if getattr(req, "send_backdrops", False):
-            out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
+            if images.get("source") == "server":
+                # The only backdrop is the server's own, so there's nothing new to send.
+                out["backdrop"] = {"sent": [], "errors": ["no TMDb backdrop (no TMDb API key or match), so the server's own backdrop stays"]}
+            else:
+                out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
         if getattr(req, "send_thumb_art", False):
             tpl, opts = thumb_render_setup(req.template_id, getattr(req, "thumb_preset_id", None), base_options)
             logo = pick_logo_url(images, opts)
@@ -253,11 +295,9 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
     if rating_key:
         title, year = db.get_title_for_rating_key(rating_key)
         tmdb_id, _tvdb = db.get_ids_for_rating_key(rating_key)
-    if not tmdb_id:
-        return {"error": "No TMDb id, so no backdrop to pick"}
-    images = _images(tmdb_id, is_tv)
+    images = title_images(rating_key, tmdb_id, is_tv)
     if not _pick(images.get("backdrops") or []):
-        return {"error": "No backdrop found for this title"}
+        return {"error": "No backdrop found on TMDb or your media server for this title"}
     if template_id == THUMB_TEMPLATE:  # previewing a thumb art preset itself (Template Manager)
         thumb_preset_id, preset_id = preset_id, None
     if thumb_preset_id:

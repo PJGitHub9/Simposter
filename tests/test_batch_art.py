@@ -17,8 +17,9 @@ def req(**k):
     return types.SimpleNamespace(**base)
 
 
-def setup(backdrops=None):
+def setup(backdrops=None, server=None):
     SENT.clear()
+    batch_art._server_images = lambda rk: dict({"backdrops": [], "logos": [], "source": "server"}, **(server or {}))
     db.get_title_for_rating_key = lambda rk: ("Heat", 1995)
     db.get_ids_for_rating_key = lambda rk: (949, None)
     db.get_server_id_for_rating_key = lambda rk: "plex-1"
@@ -96,7 +97,22 @@ def test_nothing_when_not_ticked_or_no_server():
 def test_no_backdrop_reported():
     setup(backdrops=[])
     out = batch_art.send_extras("p1", req(send_backdrops=True), False)
-    assert out == {"error": "no backdrop found for this title"} and not SENT
+    assert out == {"error": "no backdrop found on TMDb or your media server for this title"} and not SENT
+
+
+def test_no_tmdb_key_uses_the_servers_backdrop_for_thumb_art():
+    """v1.9.135: a Jellyfin user with no TMDb key still gets thumb art, drawn on
+    the server's own backdrop and logo; the backdrop itself isn't sent back."""
+    setup(server={"backdrops": [{"url": "/api/backdrop/p1?raw=1&v=1", "has_text": False}],
+                  "logos": [{"url": "/api/logo/p1?raw=1&v=1"}]})
+
+    def no_key(t):
+        raise RuntimeError("TMDB_API_KEY not set")
+    movies_api.api_tmdb_images = no_key
+    out = batch_art.send_extras("p1", req(send_backdrops=True, send_thumb_art=True), False, {"logo_mode": "first"})
+    assert ("render", "/api/backdrop/p1?raw=1&v=1", "/api/logo/p1?raw=1&v=1", "thumb", False) in SENT, SENT
+    assert not [s for s in SENT if "backdrop" in s[0]], SENT
+    assert out["backdrop"]["sent"] == [] and out["thumb_art"]["sent"] == ["jf"], out
 
 
 def test_batch_item_runs_extras_after_poster():

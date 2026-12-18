@@ -54,6 +54,9 @@ def _media_server_poster_fallback(rating_key: str, is_tv: bool):
     logger.info("[PREVIEW] Using the media server's own poster as fallback (server %s, key %s)", server_id, rating_key)
     return f"/api/{'tv-show' if is_tv else 'movie'}/{rating_key}/poster"
 
+from ..rendering import is_own_image_path
+
+
 @router.post("/preview")
 def api_preview(req: PreviewRequest):
     # Input validation
@@ -72,11 +75,13 @@ def api_preview(req: PreviewRequest):
             _path = _parsed.path  # path only, no query string
             is_internal_api = (
                 _path.startswith("/api/movie/") or
-                _path.startswith("/api/tv-show/")
+                _path.startswith("/api/tv-show/") or
+                is_own_image_path(req.background_url)
             )
             if not is_internal_api:
                 req.background_url = validate_url(req.background_url, allow_data_uri=True)
-        if req.logo_url:
+        # v1.9.135: the server's own logo (cached by Simposter) is read from disk.
+        if req.logo_url and not is_own_image_path(req.logo_url):
             req.logo_url = validate_url(req.logo_url, allow_data_uri=True)
         if req.options:
             req.options = validate_options(req.options)

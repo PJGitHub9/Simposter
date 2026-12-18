@@ -1134,8 +1134,10 @@ def api_title_card_send_one(req: TitleCardSendOneRequest):
     from .. import title_cards
     from ..middleware.validation import validate_url, validate_options
     try:
-        bg = validate_url(req.background_url, allow_data_uri=True)
-        logo = validate_url(req.logo_url, allow_data_uri=True) if req.logo_url else None
+        from ..rendering import is_own_image_path
+        # v1.9.135: the server's own backdrop/logo (cached by Simposter) is read from disk.
+        bg = req.background_url if is_own_image_path(req.background_url) else validate_url(req.background_url, allow_data_uri=True)
+        logo = (req.logo_url if is_own_image_path(req.logo_url) else validate_url(req.logo_url, allow_data_uri=True)) if req.logo_url else None
         opts = validate_options(req.options or {})
     except HTTPException:
         raise

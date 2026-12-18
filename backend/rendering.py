@@ -54,6 +54,15 @@ def _mediux_auth_headers(url: str) -> dict:
 
 
 _OWN_POSTER_PATH = re.compile(r"^/api/(movie|tv-show)/([A-Za-z0-9_-]+)/poster(?:\?[^#]*)?$")
+# v1.9.135: a title's backdrop or logo from the media server, as the thumb art
+# and title card designers use them when TMDb has none (or no TMDb key is set).
+_OWN_ART_PATH = re.compile(r"^/api/(backdrop|logo)/([A-Za-z0-9_-]+)(?:\?[^#]*)?$")
+
+
+def is_own_image_path(url: Optional[str]) -> bool:
+    """True for Simposter's own cached poster, backdrop or logo path, which
+    _download_image() reads from disk and never fetches over HTTP."""
+    return bool(url and (_OWN_POSTER_PATH.match(url) or _OWN_ART_PATH.match(url)))
 
 
 def _read_own_cached_poster(url: str) -> Optional[bytes]:
@@ -62,6 +71,15 @@ def _read_own_cached_poster(url: str) -> Optional[bytes]:
     /api/preview falls back to for a Jellyfin/Emby title with no TMDb poster).
     Read from disk, never fetched over HTTP. None for any other URL, or when the
     poster isn't cached."""
+    art = _OWN_ART_PATH.match(url or "")
+    if art:
+        from .api import asset_cache
+        find = asset_cache._art_cache_path if art.group(1) == "backdrop" else asset_cache._logo_cache_path
+        try:
+            path = find(art.group(2))
+            return path.read_bytes() if path else None
+        except OSError:
+            return None
     m = _OWN_POSTER_PATH.match(url or "")
     if not m:
         return None

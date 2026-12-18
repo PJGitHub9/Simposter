@@ -236,9 +236,32 @@ const onThumbError = (i: ImageSource) => {
   }
 }
 
+const candidatesNote = ref<string | null>(null)
+
+// The title's own backdrop and logo from its media server (Plex, Jellyfin,
+// Emby), used when TMDb gives no backdrop: no TMDb API key, no match, or none.
+async function serverImages(): Promise<{ backdrop: string | null; logo: string | null }> {
+  const tv = isTv.value ? 1 : 0
+  const one = async (kind: 'backdrop' | 'logo') => {
+    for (const extra of ['', '&force_refresh=1']) {
+      try {
+        const r = await fetch(`${apiBase}/api/${kind}/${encodeURIComponent(props.item.key)}?meta=1&is_tv=${tv}${extra}`)
+        if (r.ok) {
+          const d = await r.json()
+          if (d?.url) return String(d.url)
+        }
+      } catch { /* try the next way */ }
+    }
+    return null
+  }
+  const [backdrop, logo] = await Promise.all([one('backdrop'), one('logo')])
+  return { backdrop, logo }
+}
+
 async function loadCandidates() {
   loadingCandidates.value = true
   candidatesError.value = null
+  candidatesNote.value = null
   try {
     let tmdbId = resolvedTmdbId.value
     if (!tmdbId) {
@@ -252,26 +275,43 @@ async function loadCandidates() {
         resolvedTmdbId.value = tmdbId
       }
     }
+    let problem = ''
+    let data: { backdrops?: ImageSource[]; logos?: ImageSource[]; mediux_thumbs?: ImageSource[] } = {}
     if (!tmdbId) {
-      candidatesError.value = 'No TMDb match found for this title — cannot fetch backdrop/logo candidates.'
-      return
+      problem = 'no TMDb match'
+    } else {
+      const endpoint = isTv.value
+        ? `${apiBase}/api/tmdb/tv/${tmdbId}/images`
+        : `${apiBase}/api/tmdb/${tmdbId}/images`
+      const res = await fetch(endpoint)
+      if (res.ok) {
+        data = await res.json()
+      } else {
+        let detail = ''
+        try { detail = String((await res.json())?.detail || '') } catch { /* no body */ }
+        problem = /API_KEY not set/i.test(detail) ? 'no TMDb API key' : `TMDb error ${res.status}`
+      }
     }
-
-    const endpoint = isTv.value
-      ? `${apiBase}/api/tmdb/tv/${tmdbId}/images`
-      : `${apiBase}/api/tmdb/${tmdbId}/images`
-    const res = await fetch(endpoint)
-    if (!res.ok) {
-      candidatesError.value = `Failed to fetch TMDb images (HTTP ${res.status}).`
-      return
-    }
-    const data = await res.json()
     availableBackdrops.value = data.backdrops || []
     readyMade.value = data.mediux_thumbs || []
     availableLogos.value = (data.logos || [])
 
     if (!availableBackdrops.value.length) {
-      candidatesError.value = 'No backdrops found on TMDb/Fanart for this title.'
+      // Fall back to the backdrop and logo the media server already has.
+      const own = await serverImages()
+      if (!own.backdrop) {
+        candidatesError.value = problem === 'no TMDb API key'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Add a TMDb key in Settings → General, or pick another title.'
+          : problem
+            ? `Couldn't load images (${problem}), and your media server has no backdrop for this title.`
+            : 'No backdrops on TMDb/Fanart or your media server for this title.'
+        return
+      }
+      availableBackdrops.value = [{ url: own.backdrop, source: 'server', has_text: false }]
+      if (own.logo) availableLogos.value = [{ url: own.logo, source: 'server' }, ...availableLogos.value]
+      selectedBackdropUrl.value = own.backdrop
+      selectedLogoUrl.value = availableLogos.value[0]?.url || null
+      candidatesNote.value = `Using your media server's backdrop${own.logo ? ' and logo' : ''}${problem ? ` (${problem})` : ' (TMDb has none for this title)'}.`
       return
     }
 
@@ -514,6 +554,7 @@ onMounted(async () => {
         <div v-else-if="candidatesError" class="feedback error">{{ candidatesError }}</div>
 
         <template v-else>
+          <div v-if="candidatesNote" class="feedback">{{ candidatesNote }}</div>
           <div class="controls-row">
             <div class="control">
               <label>Preset</label>

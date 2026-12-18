@@ -1009,11 +1009,9 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         return out
     title = copies[0].get("title") or ""
     year = copies[0].get("year")
-    try:
-        images = batch_art._images(int(tmdb_id), True)
-    except Exception as e:
-        images = {}
-        out["errors"].append(f"TMDb images: {e}")
+    # TMDb's show backdrop and logo, or the media server's own when TMDb has
+    # none (no TMDb API key, no match): episode stills still need TMDb.
+    images = batch_art.title_images(str(copies[0].get("rating_key") or ""), int(tmdb_id), True)
     fallback_bg = batch_art._pick(images.get("backdrops") or [])
     logo = batch_art.pick_logo_url(images, preset_opts)  # the preset's logo choice, like posters
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
@@ -1031,7 +1029,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         bg = info.get("still") or fallback_bg
         data = None
         if not bg:
-            out["errors"].append(f"{label}: no episode still or backdrop on TMDb")
+            out["errors"].append(f"{label}: no episode still on TMDb and no backdrop on TMDb or your media server")
         else:
             try:
                 data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)

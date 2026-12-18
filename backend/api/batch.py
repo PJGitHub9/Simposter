@@ -125,6 +125,9 @@ def api_logo_pick(req: LogoPickRequest):
     from .. import batch_art
     try:
         return {"url": batch_art.pick_logo_url(batch_art._images(req.tmdb_id, req.is_tv), req.options)}
+    except HTTPException as e:  # no TMDb API key, or TMDb has no such title: no logo to pick
+        logger.info("[BATCH] Logo pick for tmdb %s: TMDb unavailable (%s)", req.tmdb_id, e.detail)
+        return {"url": None}
     except Exception as e:
         logger.warning("[BATCH] Logo pick for tmdb %s failed: %s", req.tmdb_id, e)
         raise HTTPException(status_code=500, detail="Logo pick failed")
