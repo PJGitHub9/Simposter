@@ -49,17 +49,21 @@ def _cooldown_scope(media_type: str, group_id=None, group=None, library_id=None)
         for g in groups:
             if str(g.get("name") or "").strip().lower() == name:
                 return str(g.get("id"))
-        return "name:" + name
     if library_id:
         for g in groups:
             if any(str(m.get("libraryId")) == str(library_id) for m in g.get("members") or []):
                 return str(g.get("id"))
-        return "lib:" + str(library_id)
+    # A name or library that matches no group (renamed or removed): treated as
+    # a webhook with no library, so it shares the older webhooks' cooldown and
+    # never draws a title a second time (v1.9.142).
     return ""
 
 
-def _check_scoped_cooldown(prefix: str, scope: str, suffix: str, media_type: str) -> bool:
-    """Cooldown for a Radarr/Sonarr webhook (v1.9.141). True means skip.
+def _check_scoped_cooldown(prefix: str, scope: str, suffix: str, media_type: str) -> str:
+    """Cooldown for a Radarr/Sonarr webhook (v1.9.141). Returns "" to go on,
+    else why to skip: "self" (this library, or a webhook with no library, had
+    it) or "library" (a webhook with no library, skipped because one library's
+    webhook has the title; see defer_older / run_deferred_older, v1.9.142).
 
     A per-library webhook is skipped when its own library, or a webhook with no
     library, handled the title within the cooldown. A webhook with no library
@@ -77,14 +81,48 @@ def _check_scoped_cooldown(prefix: str, scope: str, suffix: str, media_type: str
         mark = keys
     with _webhook_cooldown_lock:
         now = time.time()
-        for k in keys:
+        for i, k in enumerate(keys):
             last = _webhook_cooldowns.get(k)
             if last and (now - last) < WEBHOOK_COOLDOWN_SECONDS:
                 logger.info(f"[WEBHOOK] Cooldown active for key '{k}' - skipping duplicate (last processed {int(now - last)}s ago)")
-                return True
+                return "library" if (not scope and i > 0) else "self"
         for k in mark:
             _webhook_cooldowns[k] = now
-    return False
+    return ""
+
+
+# Older webhooks (no library) skipped because a per-library webhook took the
+# title (v1.9.142). If that library turns out not to hold it (one Radarr, the
+# title went to a library whose webhook is in another Radarr), the older
+# webhook's own work runs then, so the title still gets its poster.
+_deferred_older: Dict[str, tuple] = {}
+_DEFERRED_TTL = 1800
+
+
+def defer_older(prefix: str, suffix: str, func, kwargs: dict) -> None:
+    with _webhook_cooldown_lock:
+        now = time.time()
+        for k in [k for k, v in _deferred_older.items() if now - v[0] > _DEFERRED_TTL]:
+            del _deferred_older[k]
+        _deferred_older[f"{prefix}::{suffix}"] = (now, func, kwargs)
+
+
+def run_deferred_older(key: str) -> bool:
+    """Run the older webhook's work held under key ("prefix::suffix"), once.
+    True when there was one."""
+    if not key:
+        return False
+    with _webhook_cooldown_lock:
+        item = _deferred_older.pop(key, None)
+    if not item or time.time() - item[0] > _DEFERRED_TTL:
+        return False
+    _t, func, kwargs = item
+    logger.info("[WEBHOOK] This library's webhook didn't find the title; running the older webhook for every library")
+    try:
+        func(**kwargs)
+    except Exception as e:
+        logger.error("[WEBHOOK] Older webhook run failed: %s", e)
+    return True
 
 
 def _held_by_other_library(media_type: str, scope: str, ext_id) -> Optional[str]:

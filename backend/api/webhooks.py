@@ -40,6 +40,8 @@ from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-expo
     _check_scoped_cooldown,
     _held_by_other_library,
     _other_library_groups,
+    defer_older,
+    run_deferred_older,
     _update_movie_cache,
     _update_tv_cache,
     _fetch_item_labels,
@@ -117,6 +119,7 @@ def process_radarr_webhook_with_retry(
     fallback_candidates: Optional[List[tuple]] = None,
     reason: Optional[str] = None,
     quiet_miss: bool = False,
+    deferred_key: str = "",
 ):
     """
     Background task for Radarr webhooks that waits for Plex import, then generates poster.
@@ -149,12 +152,13 @@ def process_radarr_webhook_with_retry(
             process_media_server_webhook_with_retry(
                 server_id=None, media_type="movie", tmdb_id=tmdb_id, tvdb_id=None, title=title, year=year,
                 template_id=template_id, preset_id=preset_id, auto_send=auto_send, library_id=None,
-                candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss,
+                candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss, deferred_key=deferred_key,
             )
             return
         if quiet_miss:
             logger.info(f"[RADARR_WEBHOOK] {title} (TMDb ID: {tmdb_id}) isn't in this webhook's library; "
                         "if it's in another library, that library's webhook makes its poster")
+            run_deferred_older(deferred_key)
             return
         logger.error(f"[RADARR_WEBHOOK] Could not find movie in Plex after retries: {title} (TMDb ID: {tmdb_id})")
         return
@@ -223,6 +227,7 @@ def process_sonarr_webhook_with_retry(
     fallback_candidates: Optional[List[tuple]] = None,
     reason: Optional[str] = None,
     quiet_miss: bool = False,
+    deferred_key: str = "",
 ):
     """
     Background task for Sonarr webhooks that waits for Plex import, then generates poster.
@@ -254,12 +259,13 @@ def process_sonarr_webhook_with_retry(
                 server_id=None, media_type="tv", tmdb_id=None, tvdb_id=tvdb_id, title=title, year=year,
                 template_id=template_id, preset_id=preset_id, auto_send=auto_send, library_id=None,
                 include_seasons=include_seasons, affected_seasons=affected_seasons,
-                candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss,
+                candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss, deferred_key=deferred_key,
             )
             return
         if quiet_miss:
             logger.info(f"[SONARR_WEBHOOK] {title} (TVDb ID: {tvdb_id}) isn't in this webhook's library; "
                         "if it's in another library, that library's webhook makes its poster")
+            run_deferred_older(deferred_key)
             return
         logger.error(f"[SONARR_WEBHOOK] Could not find TV show in Plex after retries: {title} (TVDb ID: {tvdb_id})")
         return
@@ -334,6 +340,7 @@ def process_media_server_webhook_with_retry(
     initial_delay: int = 30,
     reason: Optional[str] = None,
     quiet_miss: bool = False,
+    deferred_key: str = "",
 ):
     """Phase 8b -- non-Plex counterpart to process_radarr_webhook_with_retry()/
     process_sonarr_webhook_with_retry() above, for a webhook URL that
@@ -395,6 +402,7 @@ def process_media_server_webhook_with_retry(
             logger.info("[MEDIA_SERVER_WEBHOOK:%s] %s isn't in this webhook's library (tmdb=%s tvdb=%s); "
                         "if it's in another library, that library's webhook makes its poster",
                         server_id, title, tmdb_id, tvdb_id)
+            run_deferred_older(deferred_key)
             return
         logger.error("[MEDIA_SERVER_WEBHOOK:%s] Could not find %s after retries: %s (tmdb=%s tvdb=%s)",
                       server_id, media_type, title, tmdb_id, tvdb_id)
@@ -1278,7 +1286,8 @@ def radarr_webhook(
             return {"status": "ignored", "reason": f"In the library {_elsewhere}, not this webhook's library",
                     "event_type": event_type, "title": title, "tmdb_id": tmdb_id}
         _quiet = _other_library_groups("movie", _scope) > 0
-        if _check_scoped_cooldown("radarr", _scope, str(tmdb_id), "movie"):
+        _skip = _check_scoped_cooldown("radarr", _scope, str(tmdb_id), "movie")
+        if _skip == "self":
             return {
                 "status": "skipped",
                 "reason": "Duplicate webhook within cooldown period",
@@ -1286,6 +1295,15 @@ def radarr_webhook(
                 "title": title,
                 "tmdb_id": tmdb_id,
             }
+        # An older webhook (no library) that a library's webhook beat to the
+        # title waits: it runs only if that library doesn't hold it (v1.9.142).
+        _dkey = f"radarr::{tmdb_id}" if _quiet else ""
+
+        def _queue(func, **kw):
+            if _skip == "library":
+                defer_older("radarr", str(tmdb_id), func, kw)
+            else:
+                background_tasks.add_task(func, **kw)
 
         # Queue background task with delay/retry logic. This allows Plex (or,
         # per Phase 8b, the target Jellyfin/Emby server) time to import the
@@ -1293,7 +1311,7 @@ def radarr_webhook(
         from .. import notify_reason
         _why = notify_reason.radarr(payload, event_type)
         if is_plex_webhook:
-            background_tasks.add_task(
+            _queue(
                 process_radarr_webhook_with_retry,
                 tmdb_id=tmdb_id,
                 title=title,
@@ -1306,9 +1324,10 @@ def radarr_webhook(
                 fallback_candidates=plex_fallback,
                 reason=_why,
                 quiet_miss=_quiet,
+                deferred_key=_dkey,
             )
         else:
-            background_tasks.add_task(
+            _queue(
                 process_media_server_webhook_with_retry,
                 server_id=server_id,
                 candidates=webhook_candidates,
@@ -1323,7 +1342,12 @@ def radarr_webhook(
                 library_id=library_id,
                 reason=_why,
                 quiet_miss=_quiet,
+                deferred_key=_dkey,
             )
+
+        if _skip == "library":
+            return {"status": "skipped", "event_type": event_type, "title": title, "tmdb_id": tmdb_id,
+                    "reason": "A library's own webhook has this title; this one runs only if that library doesn't hold it"}
 
         return {
             "status": "queued",
@@ -1554,7 +1578,8 @@ def sonarr_webhook(
                     "event_type": event_type, "title": title, "tvdb_id": tvdb_id}
         _quiet = _other_library_groups("tv", _scope) > 0
 
-        if _check_scoped_cooldown("sonarr", _scope, f"{tvdb_id}:{seasons_key}", "tv"):
+        _skip = _check_scoped_cooldown("sonarr", _scope, f"{tvdb_id}:{seasons_key}", "tv")
+        if _skip == "self":
             return {
                 "status": "skipped",
                 "reason": "Duplicate webhook within cooldown period",
@@ -1563,6 +1588,15 @@ def sonarr_webhook(
                 "tvdb_id": tvdb_id,
                 "affected_seasons": sorted(list(affected_seasons)),
             }
+        # An older webhook (no library) that a library's webhook beat to the
+        # title waits: it runs only if that library doesn't hold it (v1.9.142).
+        _dkey = f"sonarr::{tvdb_id}:{seasons_key}" if _quiet else ""
+
+        def _queue(func, **kw):
+            if _skip == "library":
+                defer_older("sonarr", f"{tvdb_id}:{seasons_key}", func, kw)
+            else:
+                background_tasks.add_task(func, **kw)
 
         # Queue background task with delay/retry logic. This allows Plex (or,
         # per Phase 8b, the target Jellyfin/Emby server) time to import the
@@ -1570,7 +1604,7 @@ def sonarr_webhook(
         from .. import notify_reason
         _why = notify_reason.sonarr(payload, event_type)
         if is_plex_webhook:
-            background_tasks.add_task(
+            _queue(
                 process_sonarr_webhook_with_retry,
                 tvdb_id=tvdb_id,
                 title=title,
@@ -1585,9 +1619,10 @@ def sonarr_webhook(
                 fallback_candidates=plex_fallback,
                 reason=_why,
                 quiet_miss=_quiet,
+                deferred_key=_dkey,
             )
         else:
-            background_tasks.add_task(
+            _queue(
                 process_media_server_webhook_with_retry,
                 server_id=server_id,
                 candidates=webhook_candidates,
@@ -1604,7 +1639,13 @@ def sonarr_webhook(
                 affected_seasons=list(affected_seasons) if affected_seasons else None,
                 reason=_why,
                 quiet_miss=_quiet,
+                deferred_key=_dkey,
             )
+
+        if _skip == "library":
+            return {"status": "skipped", "event_type": event_type, "title": title, "tvdb_id": tvdb_id,
+                "affected_seasons": sorted(list(affected_seasons)),
+                    "reason": "A library's own webhook has this title; this one runs only if that library doesn't hold it"}
 
         return {
             "status": "queued",

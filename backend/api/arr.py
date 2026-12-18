@@ -53,7 +53,7 @@ class ArrWebhookRequest(BaseModel):
     template_id: str = "uniformlogo"
     preset_id: str = ""
     # The library groups to add a webhook for; empty: the groups linked to this
-    # Radarr/Sonarr, or every movie (Radarr) / TV (Sonarr) group if none is.
+    # Radarr/Sonarr, plus the unlinked ones when it's the first of its kind.
     group_ids: Optional[List[str]] = None
     # v1.9.141 (setup wizard, after the group step): also remove this app's
     # per-library webhooks for libraries now linked to another Radarr/Sonarr.
@@ -74,13 +74,13 @@ def _target_groups(instance: dict, ui: dict, group_ids: Optional[List[str]]) -> 
     me = str(instance.get("id"))
     linked = [g for g in groups if str(g.get("arrInstanceId") or "") == me]
     # Groups not linked to a Radarr/Sonarr (a link to one that was removed
-    # counts as no link) belong to the first one of that kind, as the wizard
-    # shows it (v1.9.141), or to this one when nothing is linked to it.
+    # counts as no link) belong to the first one of that kind only, as the
+    # wizard and Settings show it (v1.9.142).
     insts = [i for i in ui.get("arrInstances") or [] if isinstance(i, dict)]
     known = {str(i.get("id")) for i in insts}
     same_type = [str(i.get("id")) for i in insts if i.get("type") == instance.get("type")]
     unlinked = [g for g in groups if str(g.get("arrInstanceId") or "") not in known]
-    if not linked or (same_type and same_type[0] == me):
+    if not same_type or same_type[0] == me:
         return linked + unlinked
     return linked
 
@@ -90,14 +90,22 @@ def _hook_name(group: dict) -> str:
 
 
 def _hook_group(w: dict, groups: list) -> str:
-    """The library group id a Simposter webhook is for: its group_id, or the
-    group its ?group=<name> names (the Automation URL maker's older form)."""
+    """The library group id a Simposter webhook is for: its group_id, the group
+    its ?group=<name> names (the Automation URL maker's older form), or
+    (v1.9.142) the group holding its ?library_id=. "" when none matches, as for
+    a webhook with no library (the webhooks' cooldown does the same)."""
     if w.get("group_id"):
         return str(w["group_id"])
     name = str(w.get("group") or "").strip().lower()
     if name:
         g = next((g for g in groups if str(g.get("name") or "").strip().lower() == name), None)
-        return str(g.get("id")) if g else "name:" + name
+        if g:
+            return str(g.get("id"))
+    lib = str(w.get("library_id") or "").strip()
+    if lib:
+        g = next((g for g in groups if any(str(m.get("libraryId")) == lib for m in g.get("members") or [])), None)
+        if g:
+            return str(g.get("id"))
     return ""
 
 
@@ -139,6 +147,9 @@ def api_arr_webhook_status(instance_id: str, group_ids: str = ""):
     groups = ui.get("libraryGroups") or []
     targets = _target_groups(instance, ui, ids)
     tids = {str(g.get("id")) for g in targets}
+    # Older is judged against every library this one serves, not only the ones
+    # asked about, so a valid webhook is never offered for removal (v1.9.142).
+    all_tids = {str(g.get("id")) for g in _target_groups(instance, ui, None)} | tids
     hooked = {_hook_group(w, groups) for w in listed["webhooks"]}
     libs = [{"id": str(g.get("id")), "name": g.get("name") or str(g.get("id")), "has_hook": str(g.get("id")) in hooked}
             for g in targets]
@@ -146,7 +157,7 @@ def api_arr_webhook_status(instance_id: str, group_ids: str = ""):
     status = "exists" if libs and all(x["has_hook"] for x in libs) else "missing"
     on_import = all(w.get("on_import") for w in mine) if mine else base["on_import"]
     return {"status": status, "name": ", ".join(w["name"] for w in mine) or base["name"], "on_import": on_import,
-            "error": "", "libraries": libs, "older": [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"], groups, tids)]}
+            "error": "", "libraries": libs, "older": [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"], groups, all_tids)]}
 
 
 @router.post("/arr/{instance_id}/webhook")
@@ -164,7 +175,7 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     ui = db.get_ui_settings() or {}
     groups = ui.get("libraryGroups") or []
     targets = _target_groups(instance, ui, req.group_ids)
-    if not targets:
+    if not targets and not req.prune_moved:
         kind = "movie" if _media_for(instance) == "movie" else "TV"
         raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Libraries first)")
     secret = _current_secret()
@@ -188,6 +199,8 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     status = "created" if created else ("exists" if exists and not errors else "error")
     if created and errors:
         status = "partial"
+    if not targets:  # prune_moved on a Radarr/Sonarr left with no library (v1.9.142)
+        status = "none"
     listed = arr_client.list_webhooks(instance)
     tids = {str(g.get("id")) for g in targets}
     moved = []

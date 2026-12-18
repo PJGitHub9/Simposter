@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { copyToClipboard } from '@/services/clipboard'
 import { getApiBase } from '@/services/apiBase'
-import { useSettingsStore, type MediaServerEntry, type LibraryGroup } from '@/stores/settings'
+import { useSettingsStore, type MediaServerEntry, type LibraryGroup, type ArrInstance } from '@/stores/settings'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry, sameOrigin } from '@/services/serverOrigin'
 import { useServerless } from '@/composables/useServerless'
@@ -15,6 +15,7 @@ import GroupsStep from '@/components/onboarding/GroupsStep.vue'
 import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
+import { useNotification } from '@/composables/useNotification'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
 const emit = defineEmits<{ (e: 'done'): void }>()
@@ -521,20 +522,41 @@ const extrasRef = ref<InstanceType<typeof ExtrasStep> | null>(null)
 const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
 // v1.9.141: webhooks are set up on the Radarr/Sonarr step, but libraries are
 // linked to a Radarr/Sonarr on the group step after it. Once that's saved,
-// each Radarr/Sonarr of a kind set up here gets the webhooks for the libraries
-// now linked to it, and loses the ones for libraries linked to another.
+// each Radarr/Sonarr gets the webhooks for the libraries now linked to it and
+// loses the ones for libraries linked to another. v1.9.142: also on a re-run
+// where the webhooks already existed (their own address is reused), all at
+// once in the background, with a note if one fails.
 const arrHooked = ref<{ types: string[]; url: string }>({ types: [], url: '' })
-const syncArrWebhooks = async () => {
+const { error: notifyError } = useNotification()
+const syncArrWebhooks = () => {
   const { types, url } = arrHooked.value
-  if (!types.length || !/^https?:\/\//i.test(url)) return
-  for (const inst of settings.arrInstances.value.filter(i => types.includes(i.type))) {
-    try {
-      await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ simposter_url: url, prune_moved: true }),
-      })
-    } catch { /* Settings -> Media Servers can add them later */ }
+  const typed = /^https?:\/\//i.test(url) ? url : ''
+  const one = async (inst: ArrInstance) => {
+    let base = types.includes(inst.type) ? typed : ''
+    if (!base) {
+      try {
+        const r = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhooks`)
+        const d = await r.json().catch(() => ({}))
+        base = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address || ''
+      } catch { /* not reachable: nothing to sync */ }
+    }
+    if (!base) return
+    const r = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ simposter_url: base, prune_moved: true }),
+    })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok || d.status === 'error' || d.status === 'partial') {
+      throw new Error(`${inst.name || (inst.type === 'radarr' ? 'Radarr' : 'Sonarr')}: ${d.detail || d.error || `failed (${r.status})`}`)
+    }
   }
+  const list = settings.arrInstances.value.filter(i => i.enabled !== false && i.url)
+  void Promise.allSettled(list.map(one)).then(res => {
+    const failed = res.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
+    if (failed.length) {
+      notifyError(`Couldn't update the webhooks for the library links (${failed.join('; ')}). Settings → Media Servers can add them.`, 12000)
+    }
+  })
 }
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
 // First run: what to do with the titles already in each library group (started after Finish).
@@ -958,7 +980,7 @@ const goNextInner = async () => {
   }
   if (step.value === 'grouprules') {
     await saveGroupRules()
-    await syncArrWebhooks()
+    syncArrWebhooks()
   }
   if (step.value === 'extras' && extrasRef.value?.changed()) {
     extrasRef.value.apply()

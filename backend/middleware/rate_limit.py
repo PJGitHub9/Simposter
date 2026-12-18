@@ -123,7 +123,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             "/api/templates": 50,
 
             # Webhook (external trigger)
-            "/api/webhook": 10,
+            # 60 (v1.9.142): one webhook per library means a list import sends
+            # several calls per title; the secret already guards this route.
+            "/api/webhook": 60,
 
             # Settings and metadata
             # Every page load reads settings; 30 was hit by a few refreshes or two

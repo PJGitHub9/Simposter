@@ -57,7 +57,7 @@ async def shutdown_event():
     shutdown_scheduler()
 
 # Rate limiting: per-IP, per-endpoint sliding window (see middleware/rate_limit.py for
-# the per-endpoint limits, e.g. batch render: 5/min, webhooks: 10/min). Sits in front of
+# the per-endpoint limits, e.g. batch render: 5/min, webhooks: 60/min). Sits in front of
 # CORS so it also throttles unauthenticated/cross-origin abuse.
 app.add_middleware(
     RateLimitMiddleware,

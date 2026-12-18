@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.142',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Re-running the setup wizard moves a library's webhook when you link the library to another Radarr or Sonarr.",
+          "A library that isn't linked gets its webhook from the first Radarr or Sonarr only, and the wizard says so.",
+          "Webhooks with a library id in their address are recognised, and a title still gets its poster when a kept older webhook was skipped.",
+          "The webhook URL maker in Settings, Automation now needs a library.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.141',
     date: '2026-12-18',
     sections: [

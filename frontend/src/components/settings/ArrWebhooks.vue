@@ -8,7 +8,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import { addResultText, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
+import { addResultText, checkArrWebhook, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
 
 type Hook = { id: number; name: string; on_import: boolean; template_id: string; preset_id: string; group_id: string; group: string; library_id: string; address: string }
 
@@ -107,8 +107,7 @@ async function add() {
     else message.value = { ok: false, text: data.error || 'Could not add the webhook' }
     await load(true)
     if (data.status !== 'error') {
-      older.value = each ? ((data as ArrWebhookAdd).older || [])
-        : hooks.value.filter(h => !(h.group_id || h.group)).map(h => ({ id: h.id, name: h.name }))
+      older.value = each ? ((data as ArrWebhookAdd).older || []) : ((await checkArrWebhook(props.inst.id))?.older || [])
     }
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not add the webhook' }
@@ -189,7 +188,7 @@ watch(() => props.unsaved, u => { if (!u) load() })
         </div>
       </div>
       <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
-      <p class="scan-hint">Each library gets its own webhook. Its titles get the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. "Each library" adds one for every {{ type === 'radarr' ? 'movie' : 'TV' }} library linked to {{ app }} (all of them when none is linked).</p>
+      <p class="scan-hint">Each library gets its own webhook. Its titles get the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. "Each library" adds one for every {{ type === 'radarr' ? 'movie' : 'TV' }} library linked to {{ app }}, and for the libraries not linked to any {{ app }} when this is the first one or none is linked to it.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" />

@@ -198,6 +198,8 @@ const generatedWebhookUrl = computed(() => {
   let extraSuffix = ''
   const g = selectedWebhookGroup.value
   if (g) extraSuffix = `group_id=${encodeURIComponent(g.id)}`
+  // Radarr/Sonarr webhooks are per library only (v1.9.142): no library, no address.
+  if ((webhookType.value === 'radarr' || webhookType.value === 'sonarr') && !g) return ''
 
   const path = webhookPreset.value ? `/${webhookTemplate.value}/${webhookPreset.value}` : ''
   if (webhookType.value === 'radarr') {
@@ -332,11 +334,12 @@ const webhookInstructions = computed(() => {
                webhook, so a single group picker doesn't map to it. -->
           <label v-if="webhookType === 'radarr' || webhookType === 'sonarr'">
             <span class="label-text">Library</span>
-            <select v-model="webhookGroupId">
-              <option v-if="!webhookGroupOptions.length" value="">All libraries (no library groups yet)</option>
+            <select v-model="webhookGroupId" :disabled="!webhookGroupOptions.length">
+              <option v-if="!webhookGroupOptions.length" value="">No {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library yet</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
-            <span class="help-text" title="Libraries are managed in Settings → Libraries.">Posters go to every server in this library.</span>
+            <span v-if="webhookGroupOptions.length" class="help-text" title="Libraries are managed in Settings → Libraries.">Posters go to every server in this library.</span>
+            <span v-else class="help-text">Add a {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library in Settings → Libraries first. Each webhook is for one library.</span>
           </label>
 
           <div v-if="(webhookType === 'radarr' || webhookType === 'sonarr') && selectedWebhookGroup" class="webhook-cross-server-note">
@@ -370,7 +373,7 @@ const webhookInstructions = computed(() => {
                 readonly
                 class="webhook-url-input"
               />
-              <button @click="copyWebhookUrl" class="copy-btn" type="button">
+              <button @click="copyWebhookUrl" class="copy-btn" type="button" :disabled="!generatedWebhookUrl">
                 {{ copiedWebhook ? '✓ Copied!' : 'Copy' }}
               </button>
             </div>

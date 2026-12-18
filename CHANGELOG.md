@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.142 (2026-12-18)
+
+### Fixed
+- Setup wizard: changing which Radarr/Sonarr a library uses moves its webhook on a re-run too, not only when Set up webhooks was pressed in that run. A Radarr/Sonarr left with no library loses its webhook, and a failed update shows a note instead of being dropped.
+- A library that isn't linked to a Radarr/Sonarr gets its webhook from the first one only, as the wizard and Settings show it. The group step says so beside "Not linked".
+- Webhooks with `?library_id=` in their address are recognised as that library's, and a webhook for a renamed or removed library counts as an older one.
+- An older webhook skipped because a library's webhook got the title first now runs if that library doesn't have the title, so the title still gets a poster.
+- Settings: a valid webhook is no longer offered for removal when only some libraries are checked, and adding one library's webhook lists older ones the same way as Each library.
+- Settings → Automation's webhook URL maker needs a library; it no longer makes an address for every library.
+- Webhook rate limit raised to 60 a minute, since each library has its own webhook.
+
 ## v1.9.141 (2026-12-18)
 
 `pr-116-test` branch. Fixes from the third run of the new-user and dev-to-v2 wizard walkthroughs.

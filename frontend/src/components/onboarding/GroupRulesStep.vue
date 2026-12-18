@@ -59,6 +59,10 @@ const local = reactive<Record<string, Local>>({})
 const groups = computed(() => settings.libraryGroups.value.filter(g => g.members.length > 0))
 const instancesFor = (type: 'movie' | 'tv') =>
   settings.arrInstances.value.filter(i => i.enabled !== false && i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
+const firstArrName = (type: 'movie' | 'tv') => {
+  const first = settings.arrInstances.value.find(i => i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
+  return first?.name || first?.url || (type === 'tv' ? 'Sonarr' : 'Radarr')
+}
 const plexMember = (id: string) => groups.value.find(g => g.id === id)?.members.find(m => m.serverId === 'plex-1')
 
 const startLink = (g: { mediaType: 'movie' | 'tv'; arrInstanceId?: string | null }) => {
@@ -242,10 +246,13 @@ defineExpose({ apply, changed, planGroupIds })
         <div v-if="instancesFor(g.mediaType).length" class="ob-key-row">
           <label class="ob-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}</label>
           <select v-model="local[g.id]!.link" class="ob-input">
-            <option value="">None</option>
+            <option value="">Not linked</option>
             <option v-for="i in instancesFor(g.mediaType)" :key="i.id" :value="i.id">{{ i.name || i.url }}</option>
           </select>
         </div>
+        <p v-if="instancesFor(g.mediaType).length && !local[g.id]!.link" class="ob-hint-text" style="margin-top: 4px;">
+          Not linked: {{ firstArrName(g.mediaType) }}, your first {{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}, still sends this library's webhook if you set one up.
+        </p>
         <PosterModeRules
           :group-id="g.id"
           :rules="local[g.id]!.rules"

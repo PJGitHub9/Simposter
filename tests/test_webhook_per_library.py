@@ -37,20 +37,31 @@ def setup():
 
 def test_older_and_per_library_hooks_never_both_draw():
     setup()
-    # Per-library first: the older webhook is skipped.
-    assert wh._check_scoped_cooldown("radarr", "gA", "5", "movie") is False
-    assert wh._check_scoped_cooldown("radarr", "", "5", "movie") is True
+    # Per-library first: the older webhook is skipped (and waits, v1.9.142).
+    assert wh._check_scoped_cooldown("radarr", "gA", "5", "movie") == ""
+    assert wh._check_scoped_cooldown("radarr", "", "5", "movie") == "library"
     # Another library still gets its own.
-    assert wh._check_scoped_cooldown("radarr", "gB", "5", "movie") is False
-    assert wh._check_scoped_cooldown("radarr", "gA", "5", "movie") is True
+    assert wh._check_scoped_cooldown("radarr", "gB", "5", "movie") == ""
+    assert wh._check_scoped_cooldown("radarr", "gA", "5", "movie") == "self"
     # Older webhook first: every library's is skipped.
-    assert wh._check_scoped_cooldown("radarr", "", "6", "movie") is False
-    assert wh._check_scoped_cooldown("radarr", "gA", "6", "movie") is True
-    assert wh._check_scoped_cooldown("radarr", "gB", "6", "movie") is True
+    assert wh._check_scoped_cooldown("radarr", "", "6", "movie") == ""
+    assert wh._check_scoped_cooldown("radarr", "gA", "6", "movie") == "self"
+    assert wh._check_scoped_cooldown("radarr", "gB", "6", "movie") == "self"
+    assert wh._check_scoped_cooldown("radarr", "", "6", "movie") == "self"
     # Sonarr keys keep their seasons.
-    assert wh._check_scoped_cooldown("sonarr", "gT", "9:1", "tv") is False
-    assert wh._check_scoped_cooldown("sonarr", "gT", "9:2", "tv") is False
-    assert wh._check_scoped_cooldown("sonarr", "", "9:1", "tv") is True
+    assert wh._check_scoped_cooldown("sonarr", "gT", "9:1", "tv") == ""
+    assert wh._check_scoped_cooldown("sonarr", "gT", "9:2", "tv") == ""
+    assert wh._check_scoped_cooldown("sonarr", "", "9:1", "tv") == "library"
+
+
+def test_older_webhook_runs_when_the_library_misses():
+    setup()
+    ran = []
+    wh.defer_older("radarr", "5", lambda **kw: ran.append(kw), {"tmdb_id": 5})
+    assert wh.run_deferred_older("radarr::6") is False and not ran
+    assert wh.run_deferred_older("radarr::5") is True and ran == [{"tmdb_id": 5}]
+    assert wh.run_deferred_older("radarr::5") is False  # only once
+    assert wh.run_deferred_older("") is False
 
 
 def test_cooldown_scope_by_name_and_library_id():
@@ -58,7 +69,7 @@ def test_cooldown_scope_by_name_and_library_id():
     assert wh._cooldown_scope("movie", "gA") == "gA"
     assert wh._cooldown_scope("movie", None, "movies b") == "gB"
     assert wh._cooldown_scope("movie", None, None, "7") == "gC"
-    assert wh._cooldown_scope("movie", None, "Nope") == "name:nope"
+    assert wh._cooldown_scope("movie", None, "Nope") == ""  # renamed/removed: as an older webhook
     assert wh._cooldown_scope("movie") == ""
 
 
@@ -83,8 +94,65 @@ def test_target_groups():
     ids = lambda inst: sorted(str(g["id"]) for g in arr_api._target_groups(inst, ui, None))
     assert ids(R1) == ["gA", "gC"]   # first Radarr: its own + the unlinked one
     assert ids(R2) == ["gB"]
-    assert ids(R3) == ["gA"]         # nothing linked to it: the unlinked one
+    assert ids(R3) == []             # not the first Radarr: unlinked ones aren't its (v1.9.142)
     assert ids({"id": "s1", "type": "sonarr"}) == ["gT"]
+
+
+def _fake_arr(notes, calls):
+    def get(url, key, path, timeout):
+        if path == "/api/v3/notification":
+            return [dict(n) for n in notes]
+        return [{"implementation": "Webhook", "fields": [{"name": "url", "value": ""}, {"name": "method", "value": 2}]}]
+
+    def send(method, url, key, path, body=None, timeout=30):
+        calls.append((method, path, body))
+        if method == "DELETE":
+            nid = int(path.rsplit("/", 1)[1])
+            notes[:] = [n for n in notes if n["id"] != nid]
+            return 200, {}
+        notes.append({**body, "id": 10 + len(notes)})
+        return 201, body
+    arr_client.get_instance = lambda i: {"r1": R1, "r2": R2, "r3": R3}.get(i)
+    arr_client._get, arr_client._send = get, send
+
+
+def _hook(i, name, query):
+    return {"id": i, "name": name, "implementation": "Webhook",
+            "fields": [{"name": "url", "value": f"http://simposter:8003/api/webhook/radarr?{query}&secret=s3"}]}
+
+
+def test_library_id_hooks_and_filtered_status():
+    setup()
+    notes = [_hook(1, "Simposter lib7", "library_id=7"), _hook(2, "Simposter (Movies A)", "group_id=gA"),
+             _hook(3, "Simposter gone", "library_id=99")]
+    _fake_arr(notes, [])
+    from backend.main import app
+    c = TestClient(app)
+    st = c.get("/api/arr/r1/webhook").json()
+    assert st["status"] == "exists", st                      # ?library_id=7 is Movies C's
+    assert [o["id"] for o in st["older"]] == [3], st         # no library holds 99
+    st = c.get("/api/arr/r1/webhook?group_ids=gA").json()
+    assert [o["id"] for o in st["older"]] == [3], st         # Movies C's isn't older here either
+    r = c.post("/api/arr/r1/webhook", json={"simposter_url": "http://simposter:8003"}).json()
+    assert r["created"] == [] and sorted(r["exists"]) == ["Simposter (Movies A)", "Simposter lib7"], r
+
+
+def test_prune_on_a_radarr_left_with_no_library():
+    setup()
+    from backend import database as db
+    ui = db.get_ui_settings()
+    for g in ui["libraryGroups"]:
+        if g["id"] == "gB":
+            g["arrInstanceId"] = "r1"
+    db.save_ui_settings(ui)
+    notes = [_hook(1, "Simposter (Movies B)", "group_id=gB")]
+    _fake_arr(notes, [])
+    from backend.main import app
+    c = TestClient(app)
+    assert c.post("/api/arr/r2/webhook", json={"simposter_url": "http://simposter:8003"}).status_code == 400
+    r = c.post("/api/arr/r2/webhook", json={"simposter_url": "http://simposter:8003", "prune_moved": True}).json()
+    assert r["status"] == "none" and r["moved"] == ["Simposter (Movies B)"], r
+    assert notes == []
 
 
 def test_prune_moved_and_group_name_hook():
@@ -131,4 +199,6 @@ def test_prune_moved_and_group_name_hook():
 if __name__ == "__main__":
     _harness.run([test_older_and_per_library_hooks_never_both_draw, test_cooldown_scope_by_name_and_library_id,
                   test_title_held_by_another_library_stops_at_once, test_target_groups,
+                  test_older_webhook_runs_when_the_library_misses, test_library_id_hooks_and_filtered_status,
+                  test_prune_on_a_radarr_left_with_no_library,
                   test_prune_moved_and_group_name_hook])
