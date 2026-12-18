@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.9.132 (2026-12-18)
+
+`pr-116-test` branch. A design pass on Batch Edit so its three tabs look alike. Looks and wording only; nothing works differently.
+
+### Changed
+- **Batch Edit's tabs share one set of styles** (`components/batch/batchTabs.css`, loaded from `main.ts`). Create posters, Import from MediUX and Title cards each had their own copy, with different gaps, tick box sizes and alignment, dropdown heights (32, 34 and a taller padded box) and main buttons. Now:
+  - Boxes and their text line up the same way in every tab: 16 px tick boxes and radio buttons sitting on the first line of their text, help text under its option in the same size and colour, and the same space between options and between sections.
+  - Dropdowns and text boxes are all 34 px high with the same corners, border and text size.
+  - The main button of Create posters and Title cards is the app's usual accent button, full width, the same size in both; small buttons (Walk me through it, All options, Switch to Import from MediUX) all use the app's small button size.
+  - Warnings are the same amber box in both tabs that have one (Title cards' note on replacing followed cards was plain orange text).
+- **The page title** is **Batch Edit** for TV too (it said TV Show Batch Edit), matching the side menu.
+- **Wording**: the Create posters tab reads "Make them with a preset" (was "Render with a preset"); the Title cards tab opens with "Makes or checks the episode title cards of the selected shows in one go"; its link to the other tab reads **Switch to Import from MediUX**; Settings paths use arrows like the rest of the page; your creator order is separated with dots.
+- **Batch Edit's run summary** uses the theme's text colours in place of fixed light-blue and grey ones, so it matches the rest of the page.
+- Removed the page's old, now unused styles for the Create tab (`.checkbox-label`, `.form-control`, `.btn-process` and the like in `BatchEditView.vue` and `TvBatchEditView.vue`).
+
 ## v1.9.131 (2026-12-18)
 
 `pr-116-test` branch. Fixes from pj's test of v1.9.130: a library's walkthrough and unsaved changes, and a simpler Batch Edit Import from MediUX.

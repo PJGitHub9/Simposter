@@ -279,13 +279,13 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
 </script>
 
 <template>
-  <section class="mba" aria-label="Import from MediUX">
+  <section class="bt" aria-label="Import from MediUX">
     <ol class="mba-steps">
       <li :class="{ done: withId.length > 0 }"><b>Pick the {{ mediaType === 'tv' ? 'shows' : 'movies' }}</b> in the list below.</li>
       <li><b>Check the choices</b> here, or press Walk me through it.</li>
       <li><b>Press Import</b> in the bar at the bottom.</li>
     </ol>
-    <p class="mba-note">
+    <p class="bt-note">
       Sends a MediUX set to each selected title and follows it, so the creator's changes come in.
       The artwork goes as it is; overlays are optional.
     </p>
@@ -294,11 +294,11 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
       <div class="mba-choices-head">
         <h3>What the import will do</h3>
         <div class="mba-choices-btns">
-          <button type="button" class="btn-plex mba-guide-btn" :disabled="running || !withId.length" @click="openGuide">Walk me through it</button>
-          <button type="button" class="btn-save mba-guide-btn" :aria-expanded="showAll" @click="showAll = !showAll">{{ showAll ? 'Hide all options' : 'All options' }}</button>
+          <button type="button" class="btn-plex bt-btn-sm" :disabled="running || !withId.length" @click="openGuide">Walk me through it</button>
+          <button type="button" class="btn-save bt-btn-sm" :aria-expanded="showAll" @click="showAll = !showAll">{{ showAll ? 'Hide all options' : 'All options' }}</button>
         </div>
       </div>
-      <p v-if="!withId.length" class="mba-sub">Select {{ mediaType === 'tv' ? 'shows' : 'movies' }} below first; the walkthrough asks about them.</p>
+      <p v-if="!withId.length" class="bt-sub">Select {{ mediaType === 'tv' ? 'shows' : 'movies' }} below first; the walkthrough asks about them.</p>
       <ul class="mba-lines">
         <li v-for="(l, i) in choiceLines" :key="i">{{ l }}</li>
       </ul>
@@ -316,106 +316,106 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
     />
 
     <div v-if="showAll" class="mba-all">
-    <p class="mba-note mba-small">
+    <p class="bt-note mba-small">
       Following keeps one set per title. To have each piece come from your best-ranked creator that has it, and move up
       when a better one posts it, set the library's or the title's poster plan to MediUX (auto pick) instead.
     </p>
 
-    <fieldset class="mba-group" :disabled="running">
+    <fieldset class="bt-group" :disabled="running">
       <legend>1. Whose sets</legend>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="source" type="radio" value="ranking" :disabled="!ranking.length" @change="touched = true" />
         <span>
           Your creator order
-          <span v-if="ranking.length" class="mba-sub">{{ ranking.map((c, i) => `${i + 1}. ${c}`).join('  ') }}</span>
-          <span v-else class="mba-sub">No creators ranked yet. Add them in <router-link to="/settings?tab=ratings">Settings → Sources</router-link>.</span>
+          <span v-if="ranking.length" class="bt-sub">{{ ranking.map((c, i) => `${i + 1}. ${c}`).join(' · ') }}</span>
+          <span v-else class="bt-sub">No creators ranked yet. Add them in <router-link to="/settings?tab=ratings">Settings → Sources</router-link>.</span>
         </span>
       </label>
-      <label v-if="source === 'ranking'" class="mba-check mba-indent">
+      <label v-if="source === 'ranking'" class="bt-check bt-indent">
         <input v-model="fallbackPopular" type="checkbox" />
         If none of them has a set for a title, use its most popular set
       </label>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="source" type="radio" value="creator" @change="touched = true" />
         <span>One creator</span>
       </label>
-      <input v-if="source === 'creator'" v-model="creator" type="text" class="mba-input mba-indent" placeholder="MediUX username" aria-label="Creator" />
-      <p v-if="switchWarn" class="mba-sub mba-indent">These count as sets you picked yourself, so "Switch followed sets to a higher-ranked creator" leaves them as they are (Settings → Sources).</p>
-      <label class="mba-radio">
+      <input v-if="source === 'creator'" v-model="creator" type="text" class="bt-input bt-indent" placeholder="MediUX username" aria-label="Creator" />
+      <p v-if="switchWarn" class="bt-sub bt-indent">These count as sets you picked yourself, so "Switch followed sets to a higher-ranked creator" leaves them as they are (Settings → Sources).</p>
+      <label class="bt-radio">
         <input v-model="source" type="radio" value="popular" @change="touched = true" />
         <span>Each title's most popular set</span>
       </label>
     </fieldset>
 
-    <fieldset class="mba-group" :disabled="running">
+    <fieldset class="bt-group" :disabled="running">
       <legend>2. Pieces</legend>
-      <div class="mba-pieces">
-        <label v-for="p in PIECES" :key="p" class="mba-check">
+      <div class="bt-row">
+        <label v-for="p in PIECES" :key="p" class="bt-check">
           <input type="checkbox" :checked="pieces.has(p)" @change="togglePiece(p)" />
           {{ PIECE_LABELS[p] }}
         </label>
       </div>
-      <p class="mba-sub">Each title gets the pieces its set has.{{ mediaType === 'tv' ? ' Poster includes the season posters.' : '' }}</p>
+      <p class="bt-sub">Each title gets the pieces its set has.{{ mediaType === 'tv' ? ' Poster includes the season posters.' : '' }}</p>
     </fieldset>
 
-    <fieldset class="mba-group" :disabled="running">
+    <fieldset class="bt-group" :disabled="running">
       <legend>3. When a set is missing a piece</legend>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="fillFound" type="radio" :value="true" />
         <span>
           Fill it for now
-          <span class="mba-sub">Missing pieces, seasons or episodes. The creator's piece replaces the filler once they add it.{{ mediaType === 'tv' ? ' New seasons and episodes get the same fill when they arrive.' : '' }}</span>
+          <span class="bt-sub">Missing pieces, seasons or episodes. The creator's piece replaces the filler once they add it.{{ mediaType === 'tv' ? ' New seasons and episodes get the same fill when they arrive.' : '' }}</span>
         </span>
       </label>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="fillFound" type="radio" :value="false" />
         <span>Leave it as the server has it</span>
       </label>
-      <label v-if="source === 'ranking'" class="mba-check mba-indent">
+      <label v-if="source === 'ranking'" class="bt-check bt-indent">
         <input v-model="fillOthers" type="checkbox" />
         Try my other creators first (the next creator in your order that has the piece)
       </label>
-      <p class="mba-warn">Filling, or trying your other creators, can mix and match: a show could end up with some title cards from the creator and the rest from a preset or another creator. Choose Leave it if every piece should match.</p>
+      <p class="bt-warn">Filling, or trying your other creators, can mix and match: a show could end up with some title cards from the creator and the rest from a preset or another creator. Choose Leave it if every piece should match.</p>
     </fieldset>
 
-    <fieldset class="mba-group" :disabled="running">
+    <fieldset class="bt-group" :disabled="running">
       <legend>4. When no set is found for a title</legend>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="fillNoSet" type="radio" :value="true" />
         <span>
           Fill it now and keep looking
-          <span class="mba-sub">Simposter looks again each day{{ mediaType === 'tv' ? ' and when a new episode or season arrives' : '' }}, and the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</span>
+          <span class="bt-sub">Simposter looks again each day{{ mediaType === 'tv' ? ' and when a new episode or season arrives' : '' }}, and the first set {{ source === 'ranking' ? 'one of your creators adds' : source === 'creator' ? 'this creator adds' : 'that turns up' }} replaces the fillers.</span>
         </span>
       </label>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="fillNoSet" type="radio" :value="false" />
         <span>Skip it</span>
       </label>
     </fieldset>
 
-    <fieldset class="mba-group" :disabled="running || !fillOn">
+    <fieldset class="bt-group" :disabled="running || !fillOn">
       <legend>5. Fill with</legend>
-      <p v-if="!fillOn" class="mba-sub">Not used: nothing is filled (3 and 4 above).</p>
-      <p v-else-if="!showChoices" class="mba-sub">Tick Poster, Backdrop{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Other pieces keep the server's.</p>
-      <label v-if="pieces.has('poster')" class="mba-row">
+      <p v-if="!fillOn" class="bt-sub">Not used: nothing is filled (3 and 4 above).</p>
+      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Other pieces keep the server's.</p>
+      <label v-if="pieces.has('poster')" class="bt-field mba-row">
         <span>{{ mediaType === 'tv' ? 'Posters and season posters' : 'Poster' }}</span>
-        <select v-model="fillPoster" class="mba-select" aria-label="Fill missing posters with">
+        <select v-model="fillPoster" class="bt-select" aria-label="Fill missing posters with">
           <option value="server">Keep the server's</option>
           <option value="library">The rule's or library's choice</option>
           <option v-for="p in posterPresets" :key="`${p.template_id}:${p.preset_id}`" :value="`preset:${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
         </select>
       </label>
-      <label v-if="pieces.has('backdrop')" class="mba-row">
+      <label v-if="pieces.has('backdrop')" class="bt-field mba-row">
         <span>Backdrop</span>
-        <select v-model="fillBackdrop" class="mba-select" aria-label="Fill a missing backdrop with">
+        <select v-model="fillBackdrop" class="bt-select" aria-label="Fill a missing backdrop with">
           <option value="server">Keep the server's</option>
           <option value="library">The rule's or library's choice</option>
           <option value="tmdb">TMDb (textless)</option>
         </select>
       </label>
-      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="mba-row">
+      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="bt-field mba-row">
         <span>Title cards</span>
-        <select v-model="fillCards" class="mba-select" aria-label="Fill missing title cards with">
+        <select v-model="fillCards" class="bt-select" aria-label="Fill missing title cards with">
           <option value="server">Keep the server's</option>
           <option value="library">The rule's or library's choice</option>
           <option v-for="p in cardPresets" :key="p.id" :value="`preset:${p.id}`">{{ p.name }}</option>
@@ -423,53 +423,53 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
       </label>
     </fieldset>
 
-    <fieldset class="mba-group" :disabled="running">
+    <fieldset class="bt-group" :disabled="running">
       <legend>6. Titles that already have MediUX artwork</legend>
-      <label class="mba-radio" :class="{ 'mba-off': !fillOn }">
+      <label class="bt-radio" :class="{ 'bt-off': !fillOn }">
         <input v-model="before" type="radio" value="startover" :disabled="!fillOn" />
         <span>
           Start over with these choices
-          <span class="mba-sub">{{ fillOn ? START_OVER_HELP : 'Needs a fill in 3 or 4 above.' }}</span>
+          <span class="bt-sub">{{ fillOn ? START_OVER_HELP : 'Needs a fill in 3 or 4 above.' }}</span>
         </span>
       </label>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="before" type="radio" value="replace" />
         <span>
           Give them the new set where it has pieces
-          <span class="mba-sub">Pieces you stopped or replaced by hand stay as they are.</span>
+          <span class="bt-sub">Pieces you stopped or replaced by hand stay as they are.</span>
         </span>
       </label>
-      <label class="mba-radio">
+      <label class="bt-radio">
         <input v-model="before" type="radio" value="skip" />
         <span>
           Leave titles that follow a set as they are
-          <span class="mba-sub">Good for running over a whole library again to catch new titles.</span>
+          <span class="bt-sub">Good for running over a whole library again to catch new titles.</span>
         </span>
       </label>
-      <label v-if="source === 'ranking' && !startOverOn" class="mba-check mba-indent" :class="{ 'mba-off': !!replaceBlocked }">
+      <label v-if="source === 'ranking' && !startOverOn" class="bt-check bt-indent" :class="{ 'bt-off': !!replaceBlocked }">
         <input v-model="replaceUnranked" type="checkbox" :disabled="!!replaceBlocked" />
         Also replace pieces from creators not in your ranking
       </label>
-      <p v-if="source === 'ranking' && !startOverOn" class="mba-sub mba-indent">{{ replaceBlocked || "They get the fill above, then wait for your creators. Title cards you picked by hand are kept." }}</p>
-      <label class="mba-check">
+      <p v-if="source === 'ranking' && !startOverOn" class="bt-sub bt-indent">{{ replaceBlocked || "They get the fill above, then wait for your creators. Title cards you picked by hand are kept." }}</p>
+      <label class="bt-check">
         <input v-model="includeAutoPick" type="checkbox" />
         Include titles on MediUX (auto pick)
       </label>
-      <p class="mba-sub mba-indent">{{ includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left as they are: auto pick already sends each piece from your best-ranked creator.' }}</p>
+      <p class="bt-sub bt-indent">{{ includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left as they are: auto pick already sends each piece from your best-ranked creator.' }}</p>
     </fieldset>
 
-    <fieldset v-if="hasOverlays" class="mba-group" :disabled="running">
+    <fieldset v-if="hasOverlays" class="bt-group" :disabled="running">
       <legend>7. Overlays</legend>
-      <div v-if="pieces.has('poster')" class="mba-row">
-        <label class="mba-check">
+      <div v-if="pieces.has('poster')" class="bt-field mba-row">
+        <label class="bt-check">
           <input v-model="withOverlays" type="checkbox" :disabled="!chosenOverlay" />
           Posters: draw overlays from
         </label>
         <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" />
       </div>
-      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="mba-row">
+      <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="bt-field mba-row">
         <span>Title cards</span>
-        <select v-model="cardOverlay" class="mba-select" aria-label="Title card overlays">
+        <select v-model="cardOverlay" class="bt-select" aria-label="Title card overlays">
           <option value="show">Each show's own (its rule or library)</option>
           <option value="">None</option>
           <option v-for="p in cardOverlayPresets" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -478,15 +478,15 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
     </fieldset>
     </div>
 
-    <p v-if="titles.length > withId.length" class="mba-note">
+    <p v-if="titles.length > withId.length" class="bt-note">
       {{ titles.length - withId.length }} selected title{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
     </p>
-    <p v-if="running" class="mba-note">Importing {{ done }} of {{ total }}…</p>
-    <div v-if="running" class="mba-bar"><span :style="{ width: total ? `${Math.round(100 * done / total)}%` : '0%' }" /></div>
-    <p v-if="error" class="mba-note mba-error">{{ error }}</p>
-    <p v-if="summary" class="mba-note">{{ summary }}</p>
-    <ul v-if="results.length" class="mba-results">
-      <li v-for="(r, i) in results" :key="i" :class="{ 'mba-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length && !r.reset?.length && !r.others?.length }">
+    <p v-if="running" class="bt-note">Importing {{ done }} of {{ total }}…</p>
+    <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * done / total)}%` : '0%' }" /></div>
+    <p v-if="error" class="bt-note bt-error">{{ error }}</p>
+    <p v-if="summary" class="bt-note">{{ summary }}</p>
+    <ul v-if="results.length" class="bt-results">
+      <li v-for="(r, i) in results" :key="i" :class="{ 'bt-miss': !r.sent?.length && !r.filled?.length && !r.no_set && !r.replaced?.length && !r.reset?.length && !r.others?.length }">
         <strong>{{ r.title }}</strong>
         <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
         <template v-if="hasLists(r)">
@@ -498,7 +498,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
           <span v-if="r.waiting?.length">{{ r.no_set ? 'Waiting for a set' : `Waiting for ${r.creator || 'the creator'}` }}: {{ pieceNames(r.waiting) }}</span>
           <span v-if="r.kept?.length">Left as is: {{ r.kept.join('; ') }}</span>
           <span v-if="r.skipped?.length">Skipped: {{ r.skipped.join('; ') }}</span>
-          <span v-for="(e, j) in r.errors || []" :key="`e${j}`" class="mba-err">{{ e }}</span>
+          <span v-for="(e, j) in r.errors || []" :key="`e${j}`" class="bt-error">{{ e }}</span>
           <span v-if="!r.errors && r.detail">{{ r.detail }}</span>
         </template>
         <span v-else-if="r.detail">{{ r.detail }}</span>
@@ -508,67 +508,17 @@ defineExpose({ run, openGuide, canRun, running, done, total, shortLine, hasResul
 </template>
 
 <style scoped>
-.mba { display: flex; flex-direction: column; gap: 14px; }
 .mba-steps { margin: 0; padding: 0; list-style: none; counter-reset: st; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-small); color: var(--text-secondary); }
 .mba-steps li { counter-increment: st; display: flex; align-items: center; gap: 8px; }
 .mba-steps li::before { content: counter(st); display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 10%, transparent); color: var(--text-primary); font-size: var(--fs-caption); font-weight: 700; }
 .mba-steps li.done::before { content: '✓'; background: var(--accent); color: var(--accent-contrast); }
 .mba-steps b { color: var(--text-primary); font-weight: 600; }
-.mba-choices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.mba-choices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .mba-choices-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .mba-choices-head h3 { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--text-primary); }
 .mba-choices-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .mba-lines { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.45; }
 .mba-all { display: flex; flex-direction: column; gap: 14px; }
-.mba-warn { margin: 2px 0 0; padding: 8px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, #fbbf24 40%, transparent); background: color-mix(in srgb, #fbbf24 8%, transparent); color: var(--text-primary); font-size: var(--fs-small); line-height: 1.45; }
-.mba-guide { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: var(--fs-small); color: var(--text-secondary); }
-.mba-guide-btn { padding: 6px 12px; font-size: var(--fs-meta); }
-.mba-guide-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.mba-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
-.mba-error { color: #ff6b6b; }
 .mba-small { font-size: var(--fs-small); }
-.mba-group {
-  margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
-  display: flex; flex-direction: column; gap: 8px; min-width: 0;
-}
-.mba-group legend { padding: 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--text-primary); }
-.mba-radio { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); cursor: pointer; }
-.mba-radio input, .mba-check input { width: auto; margin: 3px 0 0; accent-color: var(--accent); }
-.mba-radio > span { display: flex; flex-direction: column; gap: 2px; }
-.mba-sub { color: var(--text-secondary); font-size: var(--fs-small); white-space: pre-wrap; }
-.mba-sub a { color: var(--accent); }
-.mba-indent { margin-left: 24px; }
-.mba-check { font-size: var(--fs-body); display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.mba-check input { margin: 0; }
-.mba-input {
-  height: 34px; max-width: 320px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--surface-soft); color: var(--text-primary); font: inherit;
-}
-.mba-pieces { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.mba-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-body); }
 .mba-row > span:first-child { min-width: 190px; }
-.mba-fill {
-  display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding: 10px 12px;
-  border-radius: 6px; background: color-mix(in srgb, var(--text-primary) 4%, transparent);
-}
-.mba-fill-head { font-size: var(--fs-small); font-weight: 600; color: var(--text-secondary); }
-.mba-off { opacity: 0.55; }
-.mba-select {
-  height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-small);
-}
-.mba-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); overflow: hidden; }
-.mba-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
-.mba-results { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: var(--fs-small); }
-.mba-results li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--border); }
-.mba-results .mba-miss span { color: var(--text-secondary); }
-.mba-results .mba-err, .mba-results .mba-miss .mba-err { color: #ff6b6b; }
-</style>
-
-<style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .mba-error,
-:root[data-theme='light'] .mba-results .mba-err { color: color-mix(in srgb, #ff6b6b 55%, black); }
-:root[data-theme='light'] .mba-warn { border-color: color-mix(in srgb, #fbbf24 60%, black); }
-:root[data-theme='light'] .mba-sub a { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

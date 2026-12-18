@@ -125,124 +125,80 @@ onBeforeUnmount(() => window.clearInterval(timer))
 </script>
 
 <template>
-  <section class="tcb" aria-label="Title cards">
-    <p class="tcb-note">
-      Does the selected shows' episode title cards in one go. Collections are never touched.
+  <section class="bt" aria-label="Title cards">
+    <p class="bt-note">
+      Makes or checks the episode title cards of the selected shows in one go. Collections are never touched.
     </p>
 
-    <fieldset class="tcb-group" :disabled="running">
+    <fieldset class="bt-group" :disabled="running">
       <legend>What to do</legend>
-      <label class="tcb-radio">
+      <label class="bt-radio">
         <input v-model="action" type="radio" value="design" />
         <span>
           Make them with a title card preset
-          <span class="tcb-sub">Every episode on your servers gets a card made with the preset, overlays included.</span>
+          <span class="bt-sub">Every episode on your servers gets a card made with the preset, overlays included.</span>
         </span>
       </label>
-      <div v-if="action === 'design'" class="tcb-indent tcb-stack">
-        <label class="tcb-inline">
-          Preset
-          <select v-model="presetId" class="tcb-select" aria-label="Title card preset">
+      <div v-if="action === 'design'" class="bt-indent tcb-stack">
+        <label class="bt-field">
+          <span>Preset</span>
+          <select v-model="presetId" class="bt-select" aria-label="Title card preset">
             <option v-if="!presets.length" value="">No title card presets yet</option>
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}{{ p.overlays ? ' (with overlays)' : '' }}</option>
           </select>
         </label>
-        <p v-if="!presets.length" class="tcb-sub">Make one in <router-link to="/templates">Presets</router-link> (Title card).</p>
-        <label class="tcb-check">
+        <p v-if="!presets.length" class="bt-sub">Make one in <router-link to="/templates">Presets</router-link> (Title card).</p>
+        <label class="bt-check">
           <input v-model="skipFollowed" type="checkbox" />
           Leave cards that follow a MediUX set alone
         </label>
-        <p v-if="!skipFollowed" class="tcb-sub tcb-warn">Cards that follow a MediUX set are replaced and stop following, so the creator's updates no longer come in for those episodes.</p>
-        <p class="tcb-sub">On a show that follows a MediUX title card set, a card made here for an episode the set doesn't have yet is a placeholder: the creator's card replaces it once they add one. To swap a whole show's cards for new placeholders, use Import from MediUX with a title card fill and Start over with these choices.</p>
+        <p v-if="!skipFollowed" class="bt-warn">Cards that follow a MediUX set are replaced and stop following, so the creator's updates no longer come in for those episodes.</p>
+        <p class="bt-sub">On a show that follows a MediUX title card set, a card made here for an episode the set doesn't have yet is a placeholder: the creator's card replaces it once they add one. To swap a whole show's cards for new placeholders, use Import from MediUX with a title card fill and Start over with these choices.</p>
       </div>
 
-      <label class="tcb-radio">
+      <label class="bt-radio">
         <input v-model="action" type="radio" value="overlays" />
         <span>
           Check overlays on the server's own title cards
-          <span class="tcb-sub">Draws or updates the overlays each show should have, from its label or tag rule or its library (Settings, Libraries, Artwork, Title cards). Cards that already look right are left as they are.</span>
+          <span class="bt-sub">Draws or updates the overlays each show should have, from its label or tag rule or its library (Settings → Libraries → Artwork → Title cards). Cards that already look right are left as they are.</span>
         </span>
       </label>
 
-      <div class="tcb-radio tcb-static">
+      <div class="bt-radio tcb-static">
         <span class="tcb-dot" aria-hidden="true"></span>
         <span>
           From MediUX
-          <span class="tcb-sub">Import from MediUX sends creators' title cards and follows them. Tick Title cards there, and pick Title card overlays to draw a preset's overlays on them.</span>
-          <button type="button" class="tcb-link" @click="emit('mediux')">Go to Import from MediUX</button>
+          <span class="bt-sub">Import from MediUX sends creators' title cards and follows them. Tick Title cards there, and pick Title card overlays to draw a preset's overlays on them.</span>
+          <button type="button" class="btn-save bt-btn-sm tcb-link" @click="emit('mediux')">Switch to Import from MediUX</button>
         </span>
       </div>
     </fieldset>
 
-    <p v-if="!titles.length" class="tcb-note">Select shows below (Select all for the whole library).</p>
-    <p v-else-if="titles.length > withId.length" class="tcb-note">
+    <p v-if="!titles.length" class="bt-note">Select shows below (Select all for the whole library).</p>
+    <p v-else-if="titles.length > withId.length" class="bt-note">
       {{ titles.length - withId.length }} selected show{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
     </p>
-    <button type="button" class="tcb-run" :disabled="!canRun" @click="run">
+    <button type="button" class="btn-plex bt-run" :disabled="!canRun" @click="run">
       <template v-if="running && action === 'design'">Making title cards: {{ total - left }} of {{ total }} shows done…</template>
       <template v-else-if="running">Checking overlays for {{ plural(total, 'show') }}…</template>
       <template v-else-if="action === 'design'">Make title cards for {{ plural(withId.length, 'show') }}{{ chosen ? ` with ${chosen.name}` : '' }}</template>
       <template v-else>Check overlays for {{ plural(withId.length, 'show') }}</template>
     </button>
-    <div v-if="running && action === 'design'" class="tcb-bar"><span :style="{ width: total ? `${Math.round(100 * (total - left) / total)}%` : '0%' }" /></div>
-    <p v-if="current" class="tcb-sub">{{ current }}</p>
-    <p v-if="error" class="tcb-note tcb-error">{{ error }}</p>
-    <p v-if="summary" class="tcb-note">{{ summary }}</p>
-    <ul v-if="results.length" class="tcb-results">
-      <li v-for="r in results" :key="r.title" :class="{ 'tcb-miss': r.miss }">
+    <div v-if="running && action === 'design'" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * (total - left) / total)}%` : '0%' }" /></div>
+    <p v-if="current" class="bt-sub">{{ current }}</p>
+    <p v-if="error" class="bt-note bt-error">{{ error }}</p>
+    <p v-if="summary" class="bt-note">{{ summary }}</p>
+    <ul v-if="results.length" class="bt-results">
+      <li v-for="r in results" :key="r.title" :class="{ 'bt-miss': r.miss }">
         <strong>{{ r.title }}</strong>
         <span>{{ r.text }}</span>
       </li>
     </ul>
   </section>
 </template>
-
 <style scoped>
-.tcb { display: flex; flex-direction: column; gap: 14px; }
-.tcb-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
-.tcb-error { color: #ff6b6b; }
-.tcb-group {
-  margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
-  display: flex; flex-direction: column; gap: 10px; min-width: 0;
-}
-.tcb-group legend { padding: 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--text-primary); }
-.tcb-radio { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); cursor: pointer; }
-.tcb-radio input, .tcb-check input { width: auto; margin: 3px 0 0; accent-color: var(--accent); }
-.tcb-radio > span { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.tcb-stack { display: flex; flex-direction: column; gap: 10px; }
 .tcb-static { cursor: default; }
-.tcb-dot { width: 13px; height: 13px; margin-top: 4px; flex: none; }
-.tcb-sub { color: var(--text-secondary); font-size: var(--fs-small); max-width: 75ch; }
-.tcb-sub a { color: var(--accent); }
-.tcb-warn { color: #f59e0b; }
-.tcb-indent { margin-left: 24px; }
-.tcb-stack { display: flex; flex-direction: column; gap: 8px; }
-.tcb-inline { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body); }
-.tcb-check { font-size: var(--fs-body); display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.tcb-check input { margin: 0; }
-.tcb-select {
-  height: 34px; min-width: 240px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--surface-soft); color: var(--text-primary); font: inherit;
-}
-.tcb-link {
-  margin-top: 4px; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border);
-  background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer;
-}
-.tcb-link:hover { color: var(--text-primary); }
-.tcb-run {
-  align-self: stretch; height: 42px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--accent);
-  background: var(--accent); color: var(--accent-contrast); font: inherit; font-weight: 600; cursor: pointer;
-}
-.tcb-run:hover:not(:disabled) { filter: brightness(1.08); }
-.tcb-run:disabled { opacity: 0.5; cursor: not-allowed; }
-.tcb-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); overflow: hidden; }
-.tcb-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
-.tcb-results { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: var(--fs-small); }
-.tcb-results li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--border); }
-.tcb-results .tcb-miss span { color: var(--text-secondary); }
-</style>
-
-<style scoped>
-:root[data-theme='light'] .tcb-error { color: color-mix(in srgb, #ff6b6b 55%, black); }
-:root[data-theme='light'] .tcb-warn { color: color-mix(in srgb, #f59e0b 55%, black); }
-:root[data-theme='light'] .tcb-sub a { color: color-mix(in srgb, var(--accent) 75%, black); }
+.tcb-dot { width: 16px; height: 16px; margin-top: 2px; flex: none; }
+.tcb-link { margin-top: 6px; }
 </style>

@@ -1,0 +1,93 @@
+/* Batch Edit tabs (Create posters, Import from MediUX, Title cards) share one look
+   (v1.9.132 design pass). Before this, each tab had its own copy of these styles with
+   different gaps, checkbox sizes, select heights and buttons. Loaded once from main.ts. */
+
+.bt { display: flex; flex-direction: column; gap: 14px; }
+
+.bt-note {
+  margin: 0; max-width: 75ch;
+  color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5;
+}
+
+.bt-group {
+  margin: 0; padding: 12px 14px 14px; min-width: 0;
+  border: 1px solid var(--border); border-radius: 8px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.bt-group legend {
+  padding: 0 6px;
+  font-size: var(--fs-small); font-weight: 600; color: var(--text-primary);
+}
+
+.bt-sub {
+  margin: 0; max-width: 75ch;
+  color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.45;
+}
+.bt-sub a { color: var(--accent); }
+
+/* Radio and checkbox rows: the box sits on the first line of its text. */
+.bt-radio,
+.bt-check {
+  display: flex; align-items: flex-start; gap: 8px;
+  color: var(--text-primary); font-size: var(--fs-body); line-height: 1.4;
+  cursor: pointer;
+}
+.bt-radio input,
+.bt-check input {
+  flex: none; width: 16px; height: 16px; margin: 2px 0 0;
+  accent-color: var(--accent); cursor: pointer;
+}
+.bt-radio > span { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.bt-off { opacity: 0.55; cursor: default; }
+.bt-off input { cursor: default; }
+.bt-indent { margin-left: 24px; }
+
+/* A row of checkboxes. */
+.bt-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
+.bt-row .bt-check { align-items: center; }
+.bt-row .bt-check input { margin: 0; }
+
+/* A label beside its dropdown. */
+.bt-field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: var(--fs-body); color: var(--text-primary); }
+
+.bt-select,
+.bt-input {
+  height: 34px; padding: 0 10px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-primary);
+  font: inherit; font-size: var(--fs-body);
+}
+.bt-select { min-width: 240px; max-width: min(420px, 100%); }
+.bt-input { width: 320px; max-width: calc(100% - 24px); }
+.bt-select:focus,
+.bt-input:focus { outline: none; border-color: var(--accent); }
+
+.bt-warn {
+  margin: 0; max-width: 75ch; padding: 8px 10px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #fbbf24 40%, transparent);
+  background: color-mix(in srgb, #fbbf24 8%, transparent);
+  color: var(--text-primary); font-size: var(--fs-small); line-height: 1.45;
+}
+.bt-error { color: #ff6b6b; }
+
+/* Small buttons inside a tab (Walk me through it, All options). */
+.bt-btn-sm { padding: 6px 12px; font-size: var(--fs-meta); }
+.bt-btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* The tab's main button (used with .btn-plex). */
+.bt-run {
+  align-self: stretch; min-height: 42px; padding: 0 16px;
+  font-size: var(--fs-body); font-weight: 600;
+}
+.bt-run:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.bt-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); overflow: hidden; }
+.bt-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
+
+.bt-results { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: var(--fs-small); }
+.bt-results li { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid var(--border); }
+.bt-results strong { color: var(--text-primary); }
+.bt-results .bt-miss span { color: var(--text-secondary); }
+
+:root[data-theme='light'] .bt-error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .bt-warn { border-color: color-mix(in srgb, #fbbf24 60%, black); }
+:root[data-theme='light'] .bt-sub a { color: color-mix(in srgb, var(--accent) 75%, black); }

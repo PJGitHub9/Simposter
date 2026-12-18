@@ -1,4 +1,5 @@
 import './assets/main.css'
+import './components/batch/batchTabs.css'
 
 import { createApp } from 'vue'
 import App from './App.vue'

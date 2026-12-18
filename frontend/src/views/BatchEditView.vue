@@ -887,7 +887,7 @@ onMounted(async () => {
       <div class="batch-mode" role="tablist" aria-label="What to do">
         <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
           Create posters
-          <small>Render with a preset</small>
+          <small>Make them with a preset</small>
         </button>
         <button type="button" role="tab" :aria-selected="batchMode === 'mediux'" :class="{ on: batchMode === 'mediux' }" @click="setBatchMode('mediux')">
           Import from MediUX
@@ -896,80 +896,80 @@ onMounted(async () => {
       </div>
 
       <template v-if="batchMode === 'create'">
-      <div class="bc">
-      <p class="bc-note">Makes posters with a preset for the selected movies and sends them to your servers.</p>
+      <div class="bt">
+      <p class="bt-note">Makes posters with a preset for the selected movies and sends them to your servers.</p>
 
-      <fieldset class="bc-group" :disabled="processing">
+      <fieldset class="bt-group" :disabled="processing">
         <legend>Preset</legend>
-        <select aria-label="Preset" v-model="selectedPreset" class="form-control bc-select">
+        <select aria-label="Preset" v-model="selectedPreset" class="bt-select">
           <option value="">Select a preset...</option>
           <option v-for="preset in filteredPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
         </select>
       </fieldset>
 
-      <fieldset class="bc-group" :disabled="processing">
+      <fieldset class="bt-group" :disabled="processing">
         <legend>Send to</legend>
         <!-- Plex and any linked Jellyfin/Emby server are peer checkboxes; non-Plex
              options show once this library is linked via a Library Group (Quirk #62/#64). -->
-        <div class="bc-row">
-          <label class="checkbox-label">
+        <div class="bt-row">
+          <label class="bt-check">
             <input type="checkbox" v-model="sendToPlex" />
             Plex
           </label>
-          <label v-for="opt in otherServerOptions" :key="opt.id" class="checkbox-label">
+          <label v-for="opt in otherServerOptions" :key="opt.id" class="bt-check">
             <input type="checkbox" :checked="selectedTargets.has(opt.id)" @change="toggleTarget(opt.id)" />
             {{ opt.label }}
           </label>
-          <label class="checkbox-label">
+          <label class="bt-check">
             <input type="checkbox" v-model="saveLocally" />
             Save to disk
           </label>
         </div>
       </fieldset>
 
-      <fieldset class="bc-group" :disabled="processing">
+      <fieldset class="bt-group" :disabled="processing">
         <legend>What to make</legend>
-        <div class="bc-row">
-          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }">
+        <div class="bt-row">
+          <label class="bt-check" :class="{ 'bt-off': !hasAnySendTarget }">
             <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
             Logos
           </label>
-          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }"
+          <label class="bt-check" :class="{ 'bt-off': !hasAnySendTarget }"
             title="The first textless backdrop from your image sources, sent to the same servers">
             <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
             Backdrops
           </label>
-          <label class="checkbox-label" :class="{ 'disabled-label': selectedTargets.size === 0 }"
+          <label class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
             title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
             <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
             Thumb art
           </label>
         </div>
-        <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="thumb-preset-select bc-select"
+        <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
           aria-label="Thumb art preset" title="Which look the thumb art uses">
           <option value="">Thumb art: this poster preset, fitted to 16:9</option>
           <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
         </select>
-        <p v-if="!hasAnySendTarget" class="bc-sub">Logos and backdrops need a server to send to. Thumb art is for Jellyfin and Emby.</p>
+        <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to. Thumb art is for Jellyfin and Emby.</p>
       </fieldset>
 
-      <fieldset v-if="sendToPlex && allLabels.length > 0" class="bc-group" :disabled="processing">
+      <fieldset v-if="sendToPlex && allLabels.length > 0" class="bt-group" :disabled="processing">
         <legend>Plex labels to remove</legend>
-        <div class="label-options">
-          <label v-for="label in allLabels" :key="label" class="checkbox-label small">
+        <div class="bt-row">
+          <label v-for="label in allLabels" :key="label" class="bt-check">
             <input type="checkbox" :checked="labelsToRemove.has(label)" @change="toggleLabelToRemove(label)" />
             {{ label }}
           </label>
         </div>
       </fieldset>
 
-      <fieldset v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="bc-group" :disabled="processing">
+      <fieldset v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="bt-group" :disabled="processing">
         <legend>Titles with another poster plan</legend>
-        <label v-if="selectedLeaveAloneCount > 0" class="checkbox-label">
+        <label v-if="selectedLeaveAloneCount > 0" class="bt-check">
           <input type="checkbox" v-model="includeLeaveAlone" />
           Include titles kept as the server's poster or from MediUX
         </label>
-        <p class="bc-sub">
+        <p class="bt-sub">
           <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
           <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
           <template v-if="selectedFollowingCount > 0">{{ selectedFollowingCount }} selected title{{ selectedFollowingCount === 1 ? ' follows' : 's follow' }} a MediUX set for the poster (counted above by the plan the set gave {{ selectedFollowingCount === 1 ? 'it' : 'them' }}).</template>
@@ -977,7 +977,7 @@ onMounted(async () => {
       </fieldset>
 
       <button
-        class="btn-process"
+        class="btn-plex bt-run"
         @click="processBatch"
         :disabled="selectedMovies.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing"
       >
@@ -1297,32 +1297,6 @@ onMounted(async () => {
   margin-bottom: 1rem;
 }
 
-.form-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.form-group label {
-  color: var(--text-primary, #fff);
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  font-size: var(--fs-body);
-}
-
-.form-control {
-  padding: 0.75rem;
-  background: var(--input-bg, #242933);
-  color: var(--text-primary, #fff);
-  border: 1px solid var(--border, #2a2f3e);
-  border-radius: 4px;
-  font-size: var(--fs-lead);
-}
-
-.form-control:focus {
-  outline: none;
-  border-color: var(--accent, #3dd6b7);
-}
-
 .actions-row {
   display: flex;
   flex-direction: column;
@@ -1343,57 +1317,6 @@ onMounted(async () => {
   display: flex;
   gap: 1.5rem;
   align-items: center;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-primary, #fff);
-  cursor: pointer;
-  font-size: var(--fs-body);
-}
-
-.checkbox-label.disabled-label {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.checkbox-label.sub-option {
-  margin-left: 1rem;
-  color: var(--text-secondary, #aaa);
-  font-size: var(--fs-body);
-}
-
-.checkbox-label input[type='checkbox'] {
-  cursor: pointer;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent, #3dd6b7);
-}
-
-.btn-process {
-  padding: 0.75rem 2rem;
-  background: var(--accent, #3dd6b7);
-  color: #000;
-  border: none;
-  border-radius: 4px;
-  font-size: var(--fs-lead);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  white-space: nowrap;
-}
-
-.btn-process:hover:not(:disabled) {
-  background: #2bc4a3;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(61, 214, 183, 0.3);
-}
-
-.btn-process:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .progress-bar {
@@ -1679,11 +1602,6 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.thumb-preset-select {
-  max-width: 280px;
-  font-size: var(--text-sm, 0.85rem);
-}
-
 .preview-thumb-block {
   margin-top: 0.75rem;
 }
@@ -1913,17 +1831,6 @@ onMounted(async () => {
   margin: 0;
 }
 
-.label-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.checkbox-label.small {
-  font-size: var(--fs-body);
-  color: var(--text-secondary, #ccc);
-}
-
 /* Preview navigation section wrapper */
 .preview-nav-section {
   margin-top: 1rem;
@@ -2114,11 +2021,6 @@ onMounted(async () => {
     width: 100%;
   }
 
-  .btn-process {
-    width: 100%;
-    padding: 0.8rem 1rem;
-  }
-
   .movie-controls {
     padding: 0.75rem;
     margin-bottom: 1rem;
@@ -2221,20 +2123,6 @@ onMounted(async () => {
   .controls-panel h2 {
     font-size: var(--fs-heading);
     margin-bottom: 0.75rem;
-  }
-
-  .form-group label {
-    font-size: var(--fs-small);
-    margin-bottom: 0.25rem;
-  }
-
-  .form-control {
-    padding: 0.6rem;
-    font-size: var(--fs-body);
-  }
-
-  .checkbox-label {
-    font-size: var(--fs-body);
   }
 
   .movie-controls {
@@ -2375,7 +2263,7 @@ onMounted(async () => {
   .filter-row > .filter-input { order: -1; flex: 1 1 220px; min-width: 200px; padding: 0.5rem 0.8rem; }
   .filter-groups { gap: 0.5rem; }
   .limit-control > label, .sort-control > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .template-row .form-control { max-width: 420px; }
+
 }
 
 @media (max-width: 1200px) {
@@ -2402,17 +2290,3 @@ onMounted(async () => {
 :root[data-theme='light'] .movie-list-item.active { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>
 
-<style scoped>
-/* Create posters tab laid out like the other Batch Edit tabs (pr-116 edits). */
-.bc { display: flex; flex-direction: column; gap: 14px; }
-.bc-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 75ch; }
-.bc-group {
-  margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
-  display: flex; flex-direction: column; gap: 8px; min-width: 0;
-}
-.bc-group legend { padding: 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--text-primary); }
-.bc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
-.bc-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-small); }
-.bc-select { max-width: 420px; }
-.bc .btn-process { align-self: stretch; }
-</style>

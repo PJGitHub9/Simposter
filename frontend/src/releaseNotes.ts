@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.132',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Batch Edit\'s three tabs now look alike: the same tick boxes, help text, spacing, dropdowns and buttons, lined up the same way.',
+          'The TV page title is Batch Edit, as in the side menu, and some wording on the tabs is clearer.',
+          'Batch Edit\'s run summary uses the theme\'s text colours.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.131',
     date: '2026-12-18',
     sections: [

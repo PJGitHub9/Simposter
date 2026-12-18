@@ -425,14 +425,14 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   flex-wrap: wrap;
   margin-bottom: 1rem;
 }
-.batch-results-header h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: #d8e3ff; }
-.batch-results-age { display: block; font-size: var(--fs-caption); color: var(--muted, #7a8ab0); margin-top: 2px; }
+.batch-results-header h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.batch-results-age { display: block; font-size: var(--fs-caption); color: var(--text-secondary); margin-top: 2px; }
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .run-picker {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-soft);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 6px;
-  color: #d8e3ff;
+  color: var(--text-primary);
   font-size: var(--fs-meta);
   padding: 4px 8px;
   max-width: 100%;
@@ -441,16 +441,16 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   background: transparent;
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 6px;
-  color: var(--muted, #7a8ab0);
+  color: var(--text-secondary);
   font-size: var(--fs-meta);
   padding: 4px 10px;
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.btn-dismiss:hover { color: #d8e3ff; border-color: #4a5580; }
+.btn-dismiss:hover { color: var(--text-primary); border-color: color-mix(in srgb, var(--text-primary) 30%, transparent); }
 .run-note {
   font-size: var(--fs-meta);
-  color: var(--muted, #7a8ab0);
+  color: var(--text-secondary);
   background: rgba(148, 163, 184, 0.08);
   border-radius: 6px;
   padding: 6px 10px;
@@ -477,13 +477,13 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 .summary-stat.notsent .stat-num { color: #fb923c; }
 .summary-stat.cancelled .stat-num { color: #94a3b8; }
 .summary-stat.fallback .stat-num { color: #fbbf24; }
-.stat-label { font-size: var(--fs-caption); color: var(--muted, #7a8ab0); margin-top: 4px; white-space: nowrap; }
+.stat-label { font-size: var(--fs-caption); color: var(--text-secondary); margin-top: 4px; white-space: nowrap; }
 .results-toggles {
   display: flex;
   gap: 16px;
   flex-wrap: wrap;
   font-size: var(--fs-meta);
-  color: var(--muted, #7a8ab0);
+  color: var(--text-secondary);
   border-top: 1px solid var(--border, #2a2f3e);
   padding-top: 0.75rem;
   margin-bottom: 0.5rem;
@@ -507,7 +507,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 .result-ok { background: rgba(61, 214, 183, 0.05); }
 .result-title {
   font-weight: 500;
-  color: #d8e3ff;
+  color: var(--text-primary);
   min-width: 180px;
   max-width: 320px;
   white-space: nowrap;
@@ -518,7 +518,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 .result-notsent .result-title { color: #fdba74; }
 .result-cancelled .result-title { color: #cbd5e1; }
 .result-fallback .result-title { color: #fde68a; }
-.result-reason { color: var(--muted, #7a8ab0); font-size: var(--fs-meta); }
+.result-reason { color: var(--text-secondary); font-size: var(--fs-meta); }
 .server-line { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 10px 0 22px; font-size: var(--fs-meta); }
 .srv-ok { color: #3dd6b7; }
 .srv-notsent { color: #fb923c; }
@@ -526,7 +526,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 .srv-quiet { color: #64748b; }
 .season-row { padding-left: 22px; display: flex; flex-direction: column; gap: 1px; }
 .season-head { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-meta); padding: 2px 10px; }
-.season-title { color: #cbd5e1; min-width: 120px; }
+.season-title { color: var(--text-secondary); min-width: 120px; }
 .season-row .server-line { padding-left: 22px; }
 .all-good { font-size: var(--fs-small); color: #3dd6b7; padding: 4px 0; }
 @media (max-width: 600px) {
