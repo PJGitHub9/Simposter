@@ -9,6 +9,7 @@ import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type 
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import MediuxBatchGuide from './MediuxBatchGuide.vue'
 import { defaultChoices, describeChoices, shortChoices, type BatchChoices } from '@/services/batchGuide'
+import { loadThumbPresets, type ThumbPresetRef } from '@/services/thumbPresets'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
 
@@ -78,6 +79,10 @@ const fillNoSet = ref(START.fillNoSet)
 const fillPoster = ref(START.fillPoster)
 const fillBackdrop = ref(START.fillBackdrop)
 const fillCards = ref(START.fillCards)
+// v1.9.138: thumb art gaps (Jellyfin and Emby) fill from a thumb art preset too.
+const fillThumb = ref(START.fillThumb)
+const thumbPresets = ref<ThumbPresetRef[]>([])
+onMounted(async () => { thumbPresets.value = await loadThumbPresets() })
 const posterPresets = ref<PosterPreset[]>([])
 onMounted(async () => { try { posterPresets.value = await getPosterPresets() } catch { posterPresets.value = [] } })
 // Replace pieces that follow a creator not in the ranking (pr-116 edits):
@@ -94,10 +99,9 @@ const fillOn = computed(() => fillFound.value || fillNoSet.value)
 // ignored and every title gets this run's choices. Needs a fill; it covers
 // Skip them and the replace option, so those two are greyed while it's on.
 const startOver = computed(() => before.value === 'startover')
-const START_OVER_HELP = "Each title gets its set and the fill above as if nothing was sent before. Pieces that follow "
-  + "another set, pieces you stopped or replaced by hand, earlier fillers and title cards Simposter made are replaced, "
-  + "and the fillers wait for the creator. "
-  + "Only title cards you picked by hand in a title's window are kept."
+const START_OVER_HELP = computed(() => props.mediaType === 'tv'
+  ? "As if nothing was sent before: other sets and earlier fillers are replaced. Title cards you picked by hand are kept."
+  : "As if nothing was sent before: other sets and earlier fillers are replaced.")
 const startOverOn = computed(() => startOver.value && fillOn.value)
 // Start over needs a fill; without one, titles that follow a set are left alone.
 watch(fillOn, on => { if (!on && before.value === 'startover') before.value = 'skip' })
@@ -113,12 +117,13 @@ const switchWarn = computed(() => source.value === 'creator' && !!settings.mediu
 const replaceOn = computed(() => source.value === 'ranking' && replaceUnranked.value && !replaceBlocked.value
   && !startOverOn.value)
 const hasOverlays = computed(() => pieces.value.has('poster') || (props.mediaType === 'tv' && pieces.value.has('title_card')))
-const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop')
+const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop') || pieces.value.has('thumb')
   || (props.mediaType === 'tv' && pieces.value.has('title_card')))
 function fillGaps(): Record<string, string> {
   const out: Record<string, string> = {}
   if (pieces.value.has('poster')) out.poster = fillPoster.value
   if (pieces.value.has('backdrop')) out.backdrop = fillBackdrop.value
+  if (pieces.value.has('thumb')) out.thumb = fillThumb.value
   if (props.mediaType === 'tv' && pieces.value.has('title_card')) out.title_card = fillCards.value
   return out
 }
@@ -128,7 +133,7 @@ const guideStart = computed<BatchChoices>(() => ({
   source: source.value, creator: creator.value, fallbackPopular: fallbackPopular.value,
   pieces: PIECES.value.filter(p => pieces.value.has(p)), fillOthers: fillOthers.value,
   fillFound: fillFound.value, fillNoSet: fillNoSet.value, fillPoster: fillPoster.value,
-  fillBackdrop: fillBackdrop.value, fillCards: fillCards.value,
+  fillBackdrop: fillBackdrop.value, fillCards: fillCards.value, fillThumb: fillThumb.value,
   before: before.value,
   includeAutoPick: includeAutoPick.value,
   posterOverlay: withOverlays.value && chosenOverlay.value ? `${chosenOverlay.value.template_id}:${chosenOverlay.value.preset_id}` : '',
@@ -145,6 +150,7 @@ function applyGuide(c: BatchChoices) {
   fillPoster.value = c.fillPoster
   fillBackdrop.value = c.fillBackdrop
   fillCards.value = c.fillCards
+  fillThumb.value = c.fillThumb
   before.value = c.before
   touched.value = true
   includeAutoPick.value = c.includeAutoPick
@@ -156,10 +162,11 @@ function applyGuide(c: BatchChoices) {
 }
 function openGuide() { if (withId.value.length && !running.value) showGuide.value = true }
 // The choices in plain sentences, and in one line for the bar at the bottom.
-function fillName(v: string, piece: 'poster' | 'backdrop' | 'card'): string {
-  if (v === 'server') return 'the server\'s own'
-  if (v === 'library') return 'the rule\'s or library\'s choice'
-  if (v === 'tmdb') return 'TMDb\'s textless backdrop'
+function fillName(v: string, piece: 'poster' | 'backdrop' | 'card' | 'thumb'): string {
+  if (v === 'server') return 'the server\'s'
+  if (v === 'library') return 'rule or library choice'
+  if (v === 'tmdb') return 'TMDb textless'
+  if (piece === 'thumb') return thumbPresets.value.find(p => `preset:${p.id}` === v)?.name || 'a thumb art preset'
   if (piece === 'card') return cardPresets.value.find(p => `preset:${p.id}` === v)?.name || 'a title card preset'
   return posterPresets.value.find(p => `preset:${p.template_id}:${p.preset_id}` === v)?.preset_name || 'a preset'
 }
@@ -316,6 +323,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
       :ranking="ranking"
       :poster-presets="posterPresets"
       :card-presets="cardPresets"
+      :thumb-presets="thumbPresets"
       @close="showGuide = false"
       @apply="applyGuide"
     />
@@ -361,6 +369,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         </label>
       </div>
       <p class="bt-sub">Each title gets the pieces its set has.{{ mediaType === 'tv' ? ' Poster includes the season posters.' : '' }}</p>
+      <p class="bt-sub">Backdrop: the wide background, on every server. Thumb art: the wide tile Jellyfin and Emby show in rows (Plex has none).</p>
     </fieldset>
 
     <fieldset class="bt-group" :disabled="running">
@@ -380,7 +389,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         <input v-model="fillOthers" type="checkbox" />
         Try my other creators first (the next creator in your order that has the piece)
       </label>
-      <p class="bt-warn">Filling, or trying your other creators, can mix and match: a show could end up with some title cards from the creator and the rest from a preset or another creator. Choose Leave it if every piece should match.</p>
+      <p class="bt-warn">{{ mediaType === 'tv' ? 'A show can end up with mixed title cards or season posters.' : "A movie can end up with pieces that don't match." }} Choose Leave it if everything should match.</p>
     </fieldset>
 
     <fieldset class="bt-group" :disabled="running">
@@ -401,7 +410,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
     <fieldset class="bt-group" :disabled="running || !fillOn">
       <legend>5. Fill with</legend>
       <p v-if="!fillOn" class="bt-sub">Not used: nothing is filled (3 and 4 above).</p>
-      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Other pieces keep the server's.</p>
+      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop, Thumb art{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Logo and square art keep the server's.</p>
       <label v-if="pieces.has('poster')" class="bt-field mba-row">
         <span>{{ mediaType === 'tv' ? 'Posters and season posters' : 'Poster' }}</span>
         <select v-model="fillPoster" class="bt-select" aria-label="Fill missing posters with">
@@ -416,6 +425,14 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
           <option value="server">Keep the server's</option>
           <option value="library">The rule's or library's choice</option>
           <option value="tmdb">TMDb (textless)</option>
+        </select>
+      </label>
+      <label v-if="pieces.has('thumb')" class="bt-field mba-row">
+        <span>Thumb art</span>
+        <select v-model="fillThumb" class="bt-select" aria-label="Fill missing thumb art with">
+          <option value="server">Keep the server's</option>
+          <option value="library">The rule's or library's choice</option>
+          <option v-for="p in thumbPresets" :key="p.id" :value="`preset:${p.id}`">{{ p.name || p.id }}</option>
         </select>
       </label>
       <label v-if="mediaType === 'tv' && pieces.has('title_card')" class="bt-field mba-row">

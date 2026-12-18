@@ -181,7 +181,7 @@ function onCardWaiting(v: string) {
       <!-- Backdrop -->
       <section class="ap-piece">
         <header class="ap-head">
-          <span class="ap-title">Backdrop</span>
+          <span class="ap-title" title="The wide background behind a title. Every server uses it: Plex, Jellyfin, Emby and Silo.">Backdrop <span class="ap-note">All servers</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.backdrop.source === 'server' }">
             <input type="checkbox" :checked="!!plan.backdrop.auto" :disabled="plan.backdrop.source === 'server'" @change="setPiece('backdrop', { auto: chk($event) })" /> Auto-send
           </label>
@@ -207,7 +207,7 @@ function onCardWaiting(v: string) {
       <!-- Thumb art -->
       <section class="ap-piece">
         <header class="ap-head">
-          <span class="ap-title" title="Jellyfin and Emby; Silo too when it takes thumb art as its backdrop (Settings → Media Servers)">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
+          <span class="ap-title" title="The wide tile Jellyfin and Emby show in rows. Plex has none. Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">
             <input type="checkbox" :checked="!!plan.thumb.auto" :disabled="plan.thumb.source === 'server'" @change="setPiece('thumb', { auto: chk($event) })" /> Auto-send
           </label>

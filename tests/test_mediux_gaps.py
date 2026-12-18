@@ -133,10 +133,53 @@ def _cards_body():
                            "3 title cards: kept the server's (the preset no longer exists)"], out
 
 
+def test_thumb_art_gap_made_with_a_preset_or_the_librarys_choice():
+    """v1.9.138: a set with no thumb art gets one made for Jellyfin and Emby."""
+    _fake()
+    from backend import batch_art, auto_extras
+    jf = {"server_id": "jellyfin-1", "rating_key": "jf-1", "library_id": "7", "title": "Show", "year": 2020}
+    mf._copies = lambda *a: (G, [dict(COPY), dict(jf)])
+    calls = []
+    batch_art.send_extras = lambda rk, req, is_tv, base: calls.append((rk, req)) or {"thumb_art": {"sent": ["jellyfin-1"]}}
+    keep = db.get_preset
+    db.get_preset = lambda t, p: {"id": p, "name": "Wide " + p}
+    try:
+        out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(), ["thumb"], {"thumb": "preset:w1"})
+        rk, req = calls[0]
+        assert out["filled"] == ["thumb art made with Wide w1"], out
+        assert rk == "jf-1" and req.send_thumb_art and not req.send_backdrops and req.thumb_preset_id == "w1"
+        assert req.targets == ["jellyfin-1"] and not req.send_to_plex
+        # The set has thumb art: nothing to fill.
+        calls.clear()
+        out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(thumb=entry("t")), ["thumb"], {"thumb": "preset:w1"})
+        assert not calls and not out["filled"]
+        # Library: thumb art isn't sent there -> the server's is kept.
+        auto_extras.config_for = lambda *a: {"thumb": False, "mediux_thumb": False, "thumb_preset_id": None}
+        piece_plan.extras_for_key = lambda *a: {}
+        out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(), ["thumb"], {"thumb": "library"})
+        assert out["kept"] == ["thumb art: kept the server's (the library keeps the server's)"] and not calls
+        # Library sends thumb art with its preset; a rule's own preset wins.
+        auto_extras.config_for = lambda *a: {"thumb": True, "mediux_thumb": False, "thumb_preset_id": "lib"}
+        mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(), ["thumb"], {"thumb": "library"})
+        piece_plan.extras_for_key = lambda *a: {"thumb": True, "thumb_preset_id": "rule"}
+        mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(), ["thumb"], {"thumb": "library"})
+        piece_plan.extras_for_key = lambda *a: {"thumb": False}
+        out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(), ["thumb"], {"thumb": "library"})
+        assert [r.thumb_preset_id for _k, r in calls] == ["lib", "rule"] and out["kept"], (calls, out)
+        # No Jellyfin or Emby copy: nothing to make.
+        calls.clear()
+        mf._copies = lambda *a: (G, [dict(COPY)])
+        out = mediux_gaps.fill("plex-1", "2", "movie", 603, None, _set(), ["thumb"], {"thumb": "preset:w1"})
+        assert out["kept"] == ["thumb art: no Jellyfin or Emby copy"] and not calls
+    finally:
+        db.get_preset = keep
+
+
 def test_valid_choices():
     ok = [("poster", "server"), ("poster", "library"), ("poster", "preset:uniformlogo:x"), ("backdrop", "tmdb"),
-          ("title_card", "preset:abc"), ("title_card", "library")]
-    bad = [("poster", "tmdb"), ("poster", "preset:x"), ("backdrop", "preset:a:b"), ("title_card", "preset:"),
+          ("title_card", "preset:abc"), ("title_card", "library"),
+          ("thumb", "preset:w1"), ("thumb", "library"), ("thumb", "server")]
+    bad = [("poster", "tmdb"), ("poster", "preset:x"), ("backdrop", "preset:a:b"), ("title_card", "preset:"), ("thumb", "tmdb"),
            ("logo", "server")]
     assert all(mediux_gaps.valid_choice(p, v) for p, v in ok)
     assert not any(mediux_gaps.valid_choice(p, v) for p, v in bad)

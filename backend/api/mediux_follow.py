@@ -323,6 +323,9 @@ def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
         if piece == "title_card" and v.startswith("preset:"):
             if not db.get_preset(TITLECARD_TEMPLATE, v[7:]):
                 raise HTTPException(400, "Fill gaps: that title card preset no longer exists")
+        if piece == "thumb" and v.startswith("preset:"):
+            if not db.get_preset("thumbart", v[7:]):
+                raise HTTPException(400, "Fill gaps: that thumb art preset no longer exists")
 
 
 TITLE_CARD_PIECE = "title_card"

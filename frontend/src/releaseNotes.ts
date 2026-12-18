@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.138',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Import from MediUX can fill missing thumb art with a thumb art preset or the rule\'s or library\'s choice (Jellyfin and Emby).',
+          'A short note on thumb art versus backdrops where you pick them: the backdrop is the wide background on every server; thumb art is the wide tile Jellyfin and Emby show in rows, and Plex has none.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          '"What the import will do" is a few short lines now.',
+          'Movie libraries no longer mention title cards in Import from MediUX.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.137',
     date: '2026-12-18',
     sections: [

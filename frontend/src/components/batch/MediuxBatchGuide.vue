@@ -5,6 +5,7 @@
 import { computed, reactive, ref } from 'vue'
 import GuideShell from '@/components/common/GuideShell.vue'
 import { APPLY_LABELS, type ApplyPiece, type PosterPreset } from '@/services/titleWindow'
+import type { ThumbPresetRef } from '@/services/thumbPresets'
 import { describeChoices, type BatchChoices } from '@/services/batchGuide'
 
 
@@ -15,6 +16,7 @@ const props = defineProps<{
   ranking: string[]
   posterPresets: PosterPreset[]
   cardPresets: { id: string; name: string; overlays: boolean }[]
+  thumbPresets?: ThumbPresetRef[]
 }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'apply', c: BatchChoices): void }>()
 
@@ -28,7 +30,7 @@ function toggle(p: ApplyPiece) {
 }
 const has = (p: ApplyPiece) => c.pieces.includes(p)
 const fillOn = computed(() => c.fillFound || c.fillNoSet)
-const fillPieces = computed(() => has('poster') || has('backdrop') || (isTv.value && has('title_card')))
+const fillPieces = computed(() => has('poster') || has('backdrop') || has('thumb') || (isTv.value && has('title_card')))
 const overlayPresets = computed(() => props.posterPresets.filter(p => p.has_overlays))
 const cardOverlayPresets = computed(() => props.cardPresets.filter(p => p.overlays))
 
@@ -51,10 +53,11 @@ const canNext = computed(() => {
   return true
 })
 
-function fillName(v: string, piece: 'poster' | 'backdrop' | 'card'): string {
-  if (v === 'server') return 'the server\'s own'
-  if (v === 'library') return 'the rule\'s or library\'s choice'
-  if (v === 'tmdb') return 'TMDb\'s textless backdrop'
+function fillName(v: string, piece: 'poster' | 'backdrop' | 'card' | 'thumb'): string {
+  if (v === 'server') return 'the server\'s'
+  if (v === 'library') return 'rule or library choice'
+  if (v === 'tmdb') return 'TMDb textless'
+  if (piece === 'thumb') return (props.thumbPresets || []).find(p => `preset:${p.id}` === v)?.name || 'a thumb art preset'
   if (piece === 'card') return props.cardPresets.find(p => `preset:${p.id}` === v)?.name || 'a title card preset'
   return props.posterPresets.find(p => `preset:${p.template_id}:${p.preset_id}` === v)?.preset_name || 'a preset'
 }
@@ -97,20 +100,20 @@ const lines = computed<string[]>(() => describeChoices(c, {
     <template v-else-if="step === 'pieces'">
       <h3>Which pieces?</h3>
       <label v-for="pc in allPieces" :key="pc" class="g-opt"><input type="checkbox" :checked="has(pc)" @change="toggle(pc)" />
-        <span>{{ APPLY_LABELS[pc] }}<span v-if="pc === 'poster' && isTv" class="g-sub">Includes the season posters.</span><span v-if="pc === 'thumb'" class="g-sub">Jellyfin and Emby.</span><span v-if="pc === 'square_art'" class="g-sub">Plex.</span></span></label>
+        <span>{{ APPLY_LABELS[pc] }}<span v-if="pc === 'poster' && isTv" class="g-sub">Includes the season posters.</span><span v-if="pc === 'backdrop'" class="g-sub">The wide background, on every server.</span><span v-if="pc === 'thumb'" class="g-sub">The wide tile Jellyfin and Emby show in rows. Plex has none.</span><span v-if="pc === 'square_art'" class="g-sub">Plex.</span></span></label>
       <p class="g-note">Each title gets the ticked pieces its set has. The next questions say what happens to the rest.</p>
     </template>
 
     <template v-else-if="step === 'gaps'">
       <h3>When a set is missing a piece</h3>
-      <p>Sets often lack something: a season poster, a backdrop, a few episodes' title cards.</p>
+      <p>Sets often lack something: {{ isTv ? 'a season poster, a backdrop, a few title cards' : 'a backdrop or a logo' }}.</p>
       <label v-if="c.source === 'ranking'" class="g-opt"><input v-model="c.fillOthers" type="checkbox" />
         <span>Try my other creators first<span class="g-sub">The next creator in your order that has the piece sends it, and that piece follows their set.</span></span></label>
       <label class="g-opt"><input v-model="c.fillFound" type="radio" :value="true" />
         <span>Fill it for now<span class="g-sub">You pick what fills it in a moment. The creator's piece replaces it once they add it.{{ isTv ? ' New seasons and episodes get the same fill when they arrive.' : '' }}</span></span></label>
       <label class="g-opt"><input v-model="c.fillFound" type="radio" :value="false" />
         <span>Leave it as the server has it</span></label>
-      <p class="g-warn">Filling, or trying your other creators, can mix and match: a show could end up with some title cards from the creator and the rest from a preset or another creator, so they won't all look alike. If you'd rather every piece match, choose Leave it as the server has it.</p>
+      <p class="g-warn">{{ isTv ? 'A show can end up with mixed title cards or season posters.' : 'A movie can end up with pieces that don\'t match.' }} Choose Leave it if everything should match.</p>
     </template>
 
     <template v-else-if="step === 'noset'">
@@ -140,6 +143,14 @@ const lines = computed<string[]>(() => describeChoices(c, {
           <option value="tmdb">TMDb (textless)</option>
         </select>
       </div>
+      <div v-if="has('thumb')" class="g-row">
+        <span>Thumb art</span>
+        <select v-model="c.fillThumb" aria-label="Fill thumb art with">
+          <option value="server">Keep the server's</option>
+          <option value="library">The rule's or library's choice</option>
+          <option v-for="tp in thumbPresets || []" :key="tp.id" :value="`preset:${tp.id}`">{{ tp.name || tp.id }}</option>
+        </select>
+      </div>
       <div v-if="isTv && has('title_card')" class="g-row">
         <span>Title cards</span>
         <select v-model="c.fillCards" aria-label="Fill title cards with">
@@ -148,7 +159,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
           <option v-for="cp in cardPresets" :key="cp.id" :value="`preset:${cp.id}`">{{ cp.name }}</option>
         </select>
       </div>
-      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule. Other pieces keep the server's.</p>
+      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule. Thumb art goes to Jellyfin and Emby only. Logo and square art keep the server's.</p>
     </template>
 
     <template v-else-if="step === 'before'">
@@ -158,7 +169,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
       <label class="g-opt"><input v-model="c.before" type="radio" value="replace" />
         <span>Give them the new set where it has pieces<span class="g-sub">Pieces you stopped or replaced by hand stay as they are.</span></span></label>
       <label class="g-opt" :class="{ off: !fillOn }"><input v-model="c.before" type="radio" value="startover" :disabled="!fillOn" />
-        <span>Start over with these choices<span class="g-sub">{{ fillOn ? 'Everything gets this run\'s set and fill, as if nothing was sent before: other sets, earlier fillers and title cards Simposter made are replaced. For example, a new title card preset as placeholders until MediUX has the cards. Only title cards you picked by hand are kept.' : 'Needs a fill: go back and choose Fill it for now, or Fill it now and keep looking.' }}</span></span></label>
+        <span>Start over with these choices<span class="g-sub">{{ fillOn ? (isTv ? 'As if nothing was sent before. Title cards you picked by hand are kept.' : 'As if nothing was sent before.') : 'Needs a fill: go back and choose Fill it for now, or Fill it now and keep looking.' }}</span></span></label>
       <label class="g-opt"><input v-model="c.includeAutoPick" type="checkbox" />
         <span>Include titles on MediUX (auto pick)<span class="g-sub">{{ c.includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left alone: auto pick already sends each piece from your best-ranked creator.' }}</span></span></label>
     </template>

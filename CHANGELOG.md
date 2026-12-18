@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.138 (2026-12-18)
+
+`pr-116-test` branch. Import from MediUX: a shorter summary, movie wording, and thumb art in Fill with.
+
+### Added
+- **Thumb art in Fill with:** Batch Edit's Import from MediUX (form and walkthrough) can fill missing thumb art with a thumb art preset or the rule's or library's choice. It's sent to Jellyfin and Emby only (and Silo when it takes thumb art as its backdrop).
+- **What thumb art and backdrops are:** a short note where you pick them (Import from MediUX, a library's Artwork box and its walkthrough). Backdrop: the wide background, on every server. Thumb art: the wide tile Jellyfin and Emby show in rows; Plex has none.
+
+### Changed
+- **"What the import will do"** is now a few short lines instead of a long list.
+- **Movie libraries** no longer mention title cards or season posters in Import from MediUX's walkthrough, warnings or Start over help.
+
 ## v1.9.137 (2026-12-18)
 
 `pr-116-test` branch. Overlays on the server's own thumb art, with Overlay Refresh, and Check overlays removed from Batch Edit.

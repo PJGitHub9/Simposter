@@ -253,6 +253,7 @@ const lines = computed<string[]>(() => {
 
     <template v-else-if="step === 'extras'">
       <h3>Backdrop and thumb art</h3>
+      <p class="g-note">Backdrop: the wide background, on every server. Thumb art: the wide tile Jellyfin and Emby show in rows. Plex has none, and Silo shows its backdrop.</p>
       <div class="g-block">
         <strong>Backdrop</strong>
         <label class="g-opt"><input type="checkbox" :checked="!!p.backdrop.auto && p.backdrop.source !== 'server'" @change="plan = withPiece(plan, 'backdrop', chk($event) ? { auto: true, source: p.backdrop.source === 'server' ? 'tmdb' : p.backdrop.source } : { auto: false })" />

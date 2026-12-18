@@ -11,6 +11,9 @@ with" picks, for each piece, what those gaps get:
   server's for the backdrop),
 - a preset: "preset:<template_id>:<preset_id>" for posters, a title card
   preset id for title cards; "tmdb" for the backdrop (the first textless one).
+  Thumb art (v1.9.138, Jellyfin and Emby): "server", "library" (the rule's
+  or library's thumb art: made with its thumb art preset, or the server's
+  kept) or "preset:<thumb art preset id>".
 
 Gaps that follow a set already (another creator's piece) are left alone,
 unless `replace_unranked` is on: then a gap that follows a creator not in the
@@ -57,7 +60,7 @@ def valid_choice(piece: str, value: str) -> bool:
         return v in POSTER_CHOICES or (v.startswith("preset:") and len(v.split(":", 2)) == 3 and all(v.split(":", 2)))
     if piece == "backdrop":
         return v in BACKDROP_CHOICES
-    if piece == "title_card":
+    if piece in ("title_card", "thumb"):
         return v in POSTER_CHOICES or (v.startswith("preset:") and len(v) > 7)
     return False
 
@@ -204,6 +207,13 @@ def _fill(server_id, library_id, media_type, tmdb_id, tvdb_id, s, pieces, choice
         _release(gid, media_type, ikey, [k for k in [("backdrop", -1)] if k in replace], replace, "backdrop", out,
                  reset)
         _backdrop(server_id, library_id, is_tv, choices.get("backdrop") or "server", gid, key, copies, out)
+    if ("thumb" in pieces and not new_only and not s.get("thumb") and ("thumb", -1) not in following
+            and ("thumb", -1) in stopped):
+        out["kept"].append(f"thumb art: {STOPPED_LINE}")
+    elif "thumb" in pieces and not new_only and not s.get("thumb") and ("thumb", -1) not in following:
+        _release(gid, media_type, ikey, [k for k in [("thumb", -1)] if k in replace], replace, "thumb art", out,
+                 reset)
+        _thumb(server_id, library_id, is_tv, choices.get("thumb") or "server", gid, key, copies, out)
     if is_tv and mf.TITLE_CARD in pieces:
         _cards(server_id, library_id, tmdb_id, tvdb_id, s, choices.get("title_card") or "server", gid, ikey, key,
                following, out, replace, reset, stopped)
@@ -335,6 +345,75 @@ def _backdrop(server_id, library_id, is_tv, choice, gid, key, copies, out) -> No
     else:
         err = res.get("error") or "; ".join((b.get("errors") or [])[:2]) or "not sent"
         out["errors"].append(f"backdrop from TMDb: {err}")
+
+
+# --- Thumb art (v1.9.138) ----------------------------------------------------
+
+def _thumb_choice(server_id, library_id, is_tv, choice, gid, key) -> Tuple[str, Optional[str]]:
+    """("server", None), or ("design", thumb art preset id or None for the
+    poster preset at 16:9) for a set's missing thumb art."""
+    if choice.startswith("preset:"):
+        return "design", choice[7:]
+    if choice != "library":
+        return "server", None
+    from . import auto_extras, piece_plan
+    cfg = auto_extras.config_for(server_id, library_id, is_tv)
+    try:
+        ov = piece_plan.extras_for_key(gid, "tv" if is_tv else "movie", key)
+    except Exception:
+        ov = {}
+    if ov.get("thumb") is False:
+        return "server", None
+    if ov.get("thumb") is True and ov.get("thumb_source") != "mediux":
+        return "design", ov.get("thumb_preset_id") or cfg["thumb_preset_id"]
+    # The library's thumb art (a rule's From MediUX gets it too while no creator has one).
+    if cfg["thumb"] or cfg["mediux_thumb"]:
+        return "design", cfg["thumb_preset_id"]
+    return "server", None
+
+
+def _thumb(server_id, library_id, is_tv, choice, gid, key, copies, out) -> None:
+    src, preset_id = _thumb_choice(server_id, library_id, is_tv, choice, gid, key)
+    if src != "design":
+        out["kept"].append("thumb art: kept the server's" + (" (the library keeps the server's)"
+                                                             if choice == "library" else ""))
+        return
+    from types import SimpleNamespace
+    from . import batch_art, design_preset
+    targets = sorted({c["server_id"] for c in copies if c["server_id"] != "plex-1"})
+    if not targets:
+        out["kept"].append("thumb art: no Jellyfin or Emby copy")
+        return
+    c0 = copies[0]
+    base: Dict[str, Any] = {}
+    template_id = "uniformlogo"
+    if not preset_id:
+        # No thumb art preset: the library's poster preset, fitted to 16:9.
+        lib = design_preset.library_preset(server_id, library_id, "tv" if is_tv else "movie")
+        if lib:
+            from . import database as db
+            template_id = lib["template_id"]
+            base = dict((db.get_preset(lib["template_id"], lib["preset_id"]) or {}).get("options") or {})
+    req = SimpleNamespace(send_backdrops=False, send_thumb_art=True, thumb_preset_id=preset_id,
+                          template_id=template_id, send_to_plex=False, targets=targets,
+                          library_id=c0.get("library_id"))
+    rk = next((str(c["rating_key"]) for c in copies if c["server_id"] in targets), str(c0["rating_key"]))
+    res = batch_art.send_extras(rk, req, is_tv, base)
+    t = res.get("thumb_art") or {}
+    if t.get("sent"):
+        out["filled"].append("thumb art made with " + (_thumb_name(preset_id) if preset_id else "the poster preset"))
+    else:
+        err = res.get("error") or "; ".join((t.get("errors") or [])[:2]) or "not sent"
+        out["errors"].append(f"thumb art: {err}")
+
+
+def _thumb_name(preset_id: str) -> str:
+    try:
+        from . import database as db
+        p = db.get_preset("thumbart", preset_id) or {}
+        return str(p.get("name") or preset_id)
+    except Exception:
+        return preset_id
 
 
 # --- Title cards -------------------------------------------------------------
