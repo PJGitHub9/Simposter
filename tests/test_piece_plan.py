@@ -70,7 +70,7 @@ def test_rule_extras():
     setup(rules=rules)
     set_rule_reason('sonarr tag "anime"', "full")
     ov = piece_plan.extras("jellyfin-1", "9", "L1", True)
-    assert ov == {"backdrop": False, "thumb": True, "thumb_preset_id": "th", "cards": True, "card_preset_id": "tc",
+    assert ov == {"backdrop": False, "thumb": True, "thumb_preset_id": "th", "thumb_overlay_preset_id": None, "cards": True, "card_preset_id": "tc",
                   "card_overlay_preset_id": None, "backdrop_source": None, "thumb_source": None,
                   "card_source": None, "card_mediux_overlay_preset_id": None}
     assert piece_plan.extras_for_key(G, "tv", ("tvdb", "5"))["cards"] is True

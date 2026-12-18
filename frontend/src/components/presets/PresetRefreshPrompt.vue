@@ -14,6 +14,8 @@ const selected = ref<Set<string>>(new Set(props.state.groups.filter(g => !g.runn
 const includeDifferent = ref(false)
 // v1.9.128: a title card preset's overlays go on shows' title cards.
 const isCard = computed(() => props.state.templateId === 'titlecard')
+// v1.9.137: a thumb art preset's overlays go on the server's own thumb art.
+const isThumb = computed(() => props.state.templateId === 'thumbart')
 const busy = ref(false)
 const result = ref<{ started: string[]; busy: string[] } | null>(null)
 const error = ref('')
@@ -63,6 +65,7 @@ async function refreshNow() {
       <div class="prp-modal">
         <div class="prp-head">
           <h3 v-if="isCard">Refresh title cards with "{{ state.presetName }}" overlays?</h3>
+          <h3 v-else-if="isThumb">Refresh thumb art with "{{ state.presetName }}" overlays?</h3>
           <h3 v-else>Refresh posters made with "{{ state.presetName }}"?</h3>
           <button class="prp-x" title="Close" @click="emit('close')">✕</button>
         </div>
@@ -82,6 +85,11 @@ async function refreshNow() {
             This preset's overlays changed.
             {{ state.total_matching === 1 ? '1 show has' : `${state.total_matching} shows have` }} title cards drawn with them.
             A refresh redraws only the title cards that come out different.
+          </p>
+          <p v-else-if="isThumb" class="hint">
+            This preset's overlays changed.
+            {{ state.total_matching === 1 ? '1 title has' : `${state.total_matching} titles have` }} the server's thumb art drawn with them.
+            A refresh redraws only the thumb art that comes out different.
           </p>
           <p v-else class="hint">
             This preset's overlays changed.
@@ -109,7 +117,7 @@ async function refreshNow() {
           <div class="prp-foot">
             <button class="btn" @click="emit('close')">Not now</button>
             <button class="btn primary" :disabled="busy || !canRun" @click="refreshNow">
-              {{ busy ? 'Starting...' : isCard ? 'Refresh title cards' : 'Refresh posters' }}
+              {{ busy ? 'Starting...' : isCard ? 'Refresh title cards' : isThumb ? 'Refresh thumb art' : 'Refresh posters' }}
             </button>
           </div>
         </div>

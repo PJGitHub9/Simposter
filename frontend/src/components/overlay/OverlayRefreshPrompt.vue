@@ -10,10 +10,12 @@ interface PromptGroup {
   group_id: string
   group_name: string
   keys: string[]
-  items: Array<{ title: string; servers: string[]; kind?: 'poster' | 'card' }>
+  items: Array<{ title: string; servers: string[]; kind?: 'poster' | 'card' | 'thumb' }>
   running: boolean
   card_shows?: number  // v1.9.128: shows whose title cards have this overlay
   card_presets?: string[]  // the title card presets those cards were drawn with
+  thumb_titles?: number  // v1.9.137: titles whose thumb art has this overlay
+  thumb_presets?: string[]  // the thumb art presets it was drawn with
 }
 
 const props = defineProps<{ configId: string; configName: string; groups: PromptGroup[] }>()
@@ -27,8 +29,15 @@ const error = ref('')
 
 const total = computed(() => props.groups.reduce((n, g) => n + g.items.length, 0))
 const cardShows = computed(() => props.groups.reduce((n, g) => n + (g.card_shows || 0), 0))
-const posterCount = computed(() => total.value - cardShows.value)
-const what = computed(() => (cardShows.value && !posterCount.value ? 'title cards' : cardShows.value ? 'posters and title cards' : 'posters'))
+const thumbTitles = computed(() => props.groups.reduce((n, g) => n + (g.thumb_titles || 0), 0))
+const posterCount = computed(() => total.value - cardShows.value - thumbTitles.value)
+const kindCount = computed(() => [posterCount.value, cardShows.value, thumbTitles.value].filter(n => n > 0).length)
+// "posters", "title cards", "posters and thumb art", ...
+const what = computed(() => andList([
+  ...(posterCount.value ? ['posters'] : []),
+  ...(cardShows.value ? ['title cards'] : []),
+  ...(thumbTitles.value ? ['thumb art'] : []),
+]) || 'posters')
 
 // "X", "X and Y", "X, Y and Z"
 const andList = (names: string[]) =>
@@ -50,6 +59,16 @@ const cardLine = computed(() => {
   if (!presets.length) return `${who} ${verb} this overlay on their title cards.`
   const via = presets.length === 1 ? `the title card preset ${quoted(presets)[0]}` : `the title card presets ${andList(quoted(presets))}`
   return `${who} ${verb} this overlay on ${n === 1 ? 'its' : 'their'} title cards, through ${via}.`
+})
+
+const thumbLine = computed(() => {
+  const n = thumbTitles.value
+  if (!n) return ''
+  const presets = [...new Set(props.groups.flatMap(g => g.thumb_presets || []))]
+  const who = n === 1 ? '1 title has' : `${n} titles have`
+  if (!presets.length) return `${who} this overlay on the server's thumb art.`
+  const via = presets.length === 1 ? `the thumb art preset ${quoted(presets)[0]}` : `the thumb art presets ${andList(quoted(presets))}`
+  return `${who} this overlay on the server's thumb art, through ${via}.`
 })
 
 function toggle(id: string) {
@@ -101,6 +120,7 @@ async function refreshNow() {
           <p class="hint">
             <template v-if="posterLine">{{ posterLine }} </template>
             <template v-if="cardLine">{{ cardLine }} </template>
+            <template v-if="thumbLine">{{ thumbLine }} </template>
             A refresh checks them again and only re-sends the ones that come out different.
           </p>
           <div v-for="g in groups" :key="g.group_id" class="orp-group">
@@ -113,7 +133,8 @@ async function refreshNow() {
             <ul class="orp-items">
               <li v-for="item in g.items" :key="(item.kind || 'poster') + item.title">
                 {{ item.title }}
-                <span v-if="item.kind === 'card' && posterCount" class="kind">title cards</span>
+                <span v-if="item.kind === 'card' && kindCount > 1" class="kind">title cards</span>
+                <span v-if="item.kind === 'thumb' && kindCount > 1" class="kind">thumb art</span>
                 <span class="servers">{{ item.servers.join(', ') }}</span>
               </li>
             </ul>

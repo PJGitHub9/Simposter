@@ -490,7 +490,8 @@ async function save() {
     await loadPresets(id)
     success(`Saved "${name}"`)
     emit('saved', currentId.value)
-    if (isCard) await offerRefresh(TPL, id, name, before, after)
+    // v1.9.137: thumb art presets' overlays are drawn on the server's thumb art too
+    await offerRefresh(TPL, id, name, before, after)
   } catch (e) {
     notifyError(`Couldn't save: ${e instanceof Error ? e.message : e}`)
   } finally {

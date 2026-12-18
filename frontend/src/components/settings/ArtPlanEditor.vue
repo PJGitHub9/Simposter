@@ -92,6 +92,10 @@ function onCardSource(v: string) {
 function onCardOverlays(v: string) {
   setPiece('titlecard', { overlays: !!v, overlayPresetId: v || null })
 }
+// v1.9.137: overlays on the server's own thumb art come from a thumb art preset's overlays.
+function onThumbOverlays(v: string) {
+  setPiece('thumb', { overlays: !!v, overlayPresetId: v || null })
+}
 function onCardWaiting(v: string) {
   setPiece('titlecard', v ? { waiting: 'design', presetId: v } : { waiting: 'server' })
 }
@@ -221,7 +225,15 @@ function onCardWaiting(v: string) {
               <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </template>
+          <template v-if="plan.thumb.source === 'server'">
+            <span class="ap-label">Overlays</span>
+            <select :value="plan.thumb.overlays ? (plan.thumb.overlayPresetId || '') : ''" aria-label="Thumb art overlays from" @change="onThumbOverlays(val($event))">
+              <option value="">None</option>
+              <option v-for="p in thumbPresets" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
+            </select>
+          </template>
         </div>
+        <span v-if="plan.thumb.source === 'server' && plan.thumb.overlays" class="ap-help">This preset's overlays are drawn on each title's own thumb art, on Jellyfin and Emby. Pick them in Presets, under the thumb art preset (from your Thumb art overlays). Overlay Refresh keeps them up to date and adds them to new titles.</span>
       </section>
 
       <!-- Title cards -->

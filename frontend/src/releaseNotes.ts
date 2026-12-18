@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.137',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Overlays on the thumb art Jellyfin and Emby already have: in a library\'s Artwork box, set Thumb art to Keep the server\'s and pick Overlays from a thumb art preset, or do it per label or tag rule. Overlays are always drawn on a clean copy, and turning it off puts the server\'s image back. Thumb art Simposter made itself is left alone.',
+          'Overlay Refresh has a Thumb art part with its own buttons, and a scheduled refresh runs it after posters and title cards.',
+          'Saving a thumb art preset or overlay offers to refresh the titles that use it.',
+        ],
+      },
+      {
+        title: 'Removed',
+        items: ['Batch Edit > Title cards: Check overlays is gone. The library\'s Overlay Refresh does the same.'],
+      },
+    ],
+  },
+  {
     version: 'v1.9.136',
     date: '2026-12-18',
     sections: [

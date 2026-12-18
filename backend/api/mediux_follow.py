@@ -954,13 +954,9 @@ class TitleCardBatchRequest(BaseModel):
     server_id: str = "plex-1"
     library_id: str = Field(..., min_length=1)
     shows: List[TitleCardBatchShow] = Field(..., max_length=5000)
-    action: str  # design | overlays
+    action: str  # design
     preset_id: Optional[str] = Field(None, max_length=256)
     skip_followed: bool = True
-
-
-_card_batch_lock = threading.Lock()
-_card_batch: dict = {"running": False, "total": 0, "counts": None, "error": None, "label": ""}
 
 
 @router.get("/title-cards/batch-presets")
@@ -984,10 +980,9 @@ def api_title_card_batch(req: TitleCardBatchRequest):
     included) and send it, one show at a time in the title card queue (status
     at GET /title-cards/import). skip_followed leaves cards that follow a
     MediUX set alone; unticked, those cards are replaced and stop following.
-    overlays: check and draw title card overlays on the server's own cards,
-    with each show's own choice (its rule or library), in the background
-    (status at GET /title-cards/batch)."""
-    from .. import title_cards, database as db, title_card_overlays as tco
+    The "overlays" action (Check overlays) was removed in v1.9.137: each
+    library's Overlay refresh does it."""
+    from .. import title_cards, database as db
     shows = [s for s in req.shows if s.tmdb_id]
     skipped = [{"title": s.title or "", "reason": "No TMDb id"} for s in req.shows if not s.tmdb_id]
     if not shows:
@@ -999,28 +994,7 @@ def api_title_card_batch(req: TitleCardBatchRequest):
                                            None, skip_followed=req.skip_followed, source="batch")
                   for s in shows]
         return {"started": True, "queued": len(places), "skipped": skipped}
-    if req.action == "overlays":
-        if not tco.any_configured():
-            raise HTTPException(400, "No library has title card overlays yet. Pick them in Settings, Libraries, "
-                                     "Artwork, Title cards (Keep the server's, Overlays from), or in a rule.")
-        if not _card_batch_lock.acquire(blocking=False):
-            raise HTTPException(409, "A title card overlay check is already running")
-        ids = {int(s.tmdb_id) for s in shows}
-        _card_batch.update(running=True, total=len(ids), counts=None, error=None,
-                           label=f"Title card overlays ({len(ids)} show{'s' if len(ids) != 1 else ''})")
-
-        def _run():
-            try:
-                _card_batch["counts"] = tco.run_for_shows(ids)
-            except Exception as e:
-                logger.warning("[TITLE_CARDS] Batch overlay check failed: %s", e)
-                _card_batch["error"] = str(e)
-            finally:
-                _card_batch["running"] = False
-                _card_batch_lock.release()
-        threading.Thread(target=_run, daemon=True, name="title-card-batch-overlays").start()
-        return {"started": True, "total": len(ids), "skipped": skipped}
-    raise HTTPException(400, "action must be design or overlays")
+    raise HTTPException(400, "action must be design")
 
 
 class TitleCardBatchPreviewRequest(BaseModel):
@@ -1045,11 +1019,6 @@ def api_title_card_batch_preview(req: TitleCardBatchPreviewRequest):
     if out.get("error"):
         return {"error": out["error"]}
     return {"image_base64": base64.b64encode(out["image"]).decode(), "label": out["label"]}
-
-
-@router.get("/title-cards/batch")
-def api_title_card_batch_status():
-    return dict(_card_batch)
 
 
 # --- MediUX first (v1.9.33): the editor's preview and Apply now --------------------

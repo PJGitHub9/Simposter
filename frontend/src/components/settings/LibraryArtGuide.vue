@@ -123,7 +123,7 @@ const lines = computed<string[]>(() => {
     : bd.source === 'mediux' ? `Backdrop: MediUX (auto pick), else ${bd.waiting === 'server' ? 'the server keeps its own' : 'TMDb\'s textless one'}.`
       : 'Backdrop: TMDb\'s first textless one.')
   const th = p.value.thumb
-  out.push(th.source === 'server' || !th.auto ? 'Thumb art: left as the server has it.'
+  out.push(th.source === 'server' || !th.auto ? `Thumb art: the server keeps its own${th.source === 'server' && th.overlays ? `, with ${nameOf(props.thumbPresets, th.overlayPresetId)}'s overlays (Jellyfin, Emby)` : ''}.`
     : `Thumb art (Jellyfin, Emby): made with ${nameOf(props.thumbPresets, th.presetId) || 'the poster preset at 16:9'}.`)
   out.push(p.value.scan ? `New ${k} get their artwork as soon as ${arr.value} adds them, and when a library scan finds them.`
     : `New ${k} get their artwork as soon as ${arr.value} adds them (library scans don't look for new ${k}).`)

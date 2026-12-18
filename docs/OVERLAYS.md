@@ -468,7 +468,17 @@ Thumb art (the 16:9 image Jellyfin and Emby show for a movie or show) can carry 
 
 They're drawn on all thumb art Simposter makes with the preset (the designer, a title's Thumb art window, Batch Edit and auto-send), on top of the design, with the title's own values for each server copy, as a poster's overlays are. In Batch Edit and the designer, a poster preset fitted to 16:9 draws no overlays, since its overlays are made for posters.
 
-Not built yet: keeping the server's own thumb art and drawing overlays on it, and Overlay Refresh for thumb art. Thumb art made with a preset that has overlays is drawn again only when you send it again.
+### Overlays on the server's own thumb art
+
+A library can also keep the thumb art Jellyfin or Emby already has and draw a thumb art preset's overlays on it. In the library's **Artwork** box, set **Thumb art → From** to **Keep the server's** and pick **Overlays from** a thumb art preset. A label or tag rule can do the same for its titles: under **Other pieces**, set **Thumb art** to **Keep the server's, with overlays** and pick the preset.
+
+**Overlay Refresh** looks after them. The library's Overlay Refresh page has a **Thumb art** part next to Posters (and Title cards), with its own Check, Refresh and Re-send buttons, and a scheduled refresh runs it after the posters. Simposter keeps a clean copy of each title's thumb art and always draws on that copy, so overlays never stack. If the server gets a new thumb art image, the next refresh takes it as the new clean copy. New titles get their overlays on the next refresh. Turning the setting off puts the server's own images back on the next refresh.
+
+Thumb art that Simposter made and sent itself is left alone: its overlays come from the preset it was made with. Titles a rule or a hand choice set to be left alone are skipped. This works on Jellyfin and Emby only (Silo uses the backdrop as its thumb art).
+
+Saving a thumb art preset or a thumb art overlay offers to refresh the titles that use it.
+
+Thumb art made with a preset that has overlays is drawn again only when you send it again.
 
 ---
 
@@ -529,7 +539,7 @@ If a layer you expect isn't drawn, this is the first place to look.
 
 - **Labels and editions** come from Plex only. On Jellyfin/Emby, use file-name rules (edition tags are usually in the file name).
 - **HDR and Dolby Vision** are read from the file name, as in Kometa's default overlays.
-- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh tracks posters, and title cards when the library draws overlays on them; not square art or thumb art. Collection (Kometa) presets don't support overlays.
+- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh tracks posters, title cards when the library draws overlays on them, and the server's own thumb art when the library draws overlays on it; not square art or thumb art Simposter made. Collection (Kometa) presets don't support overlays.
 - **Title card overlays** use the show's media info (best episode), not each episode's own file. They're their own kind of overlay, placed for the 16:9 card, so a layer made for a 2:3 poster needs its own title card overlay.
 - **Kometa builders** other than TMDb/TVDB ID lists and MDBList lists (Trakt, Plex searches, IMDb lists…) aren't supported; those layers import hidden.
 - **Overlay Refresh** only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.

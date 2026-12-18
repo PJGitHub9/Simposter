@@ -5,7 +5,7 @@ with. Settings, Libraries shows it as the Library default.
 Pieces and their sources:
   poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)
   season    series (same as the poster) | design | server   (v1.9.104)
-  thumb     design | server
+  thumb     design | server   (+ overlays for server, v1.9.137: thumbOverlayPresetId)
   backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94)
   titlecard design | mediux | server   (waiting for mediux; + overlays for server and mediux, v1.9.128;
                                         mediux without MediUX posters: titleCardSource)
@@ -106,7 +106,10 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
                    "waiting": waiting, "waitingTemplateId": wt, "waitingPresetId": wp},
         "season": {"source": g.get("seasonSource") if g.get("seasonSource") in ("design", "server") else "series",
                    "templateId": g.get("seasonTemplateId") or None, "presetId": g.get("seasonPresetId") or None},
-        "thumb": {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None},
+        "thumb": ({"auto": False, "source": "server", "presetId": g.get("autoThumbPresetId") or None,
+                   "overlays": True, "overlayPresetId": str(g["thumbOverlayPresetId"])}
+                  if g.get("thumbOverlayPresetId") else
+                  {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None}),
         "backdrop": {"auto": bool(back_on) and g.get("backdropSource") != "server",
                      "source": g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb",
                      "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb"},
@@ -161,6 +164,9 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     card_overlays = tc["source"] == "server" and tc["overlays"] and card_preset
     if not mediux:  # MediUX posters: kept as stored, like autoSendTitleCards
         grp["titleCardOverlayPresetId"] = str(card_preset) if card_overlays else None
+    # v1.9.137: the server's own thumb art, with a thumb art preset's overlays
+    grp["thumbOverlayPresetId"] = str(th["overlayPresetId"]) \
+        if th["source"] == "server" and th["overlays"] and th.get("overlayPresetId") else None
     thumb_on = th["auto"] and th["source"] == "design"
     back_on = bd["auto"] and bd["source"] != "server"
     if mediux:

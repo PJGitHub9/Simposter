@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.137 (2026-12-18)
+
+`pr-116-test` branch. Overlays on the server's own thumb art, with Overlay Refresh, and Check overlays removed from Batch Edit.
+
+### Added
+- **Overlays on the server's own thumb art (Jellyfin, Emby):** a library's Artwork box has Thumb art > From > Keep the server's > Overlays from a thumb art preset, and a label or tag rule's Other pieces has Thumb art > Keep the server's, with overlays. Simposter keeps a clean copy of each title's thumb art and always draws on it, so overlays never stack; a new image on the server becomes the new clean copy; turning it off puts the server's image back. Thumb art Simposter made and sent itself is left alone, and so are titles a rule or a hand choice leaves alone. Silo isn't supported (its thumb art is the backdrop).
+- **Overlay Refresh > Thumb art:** its own Check, Refresh and Re-send buttons next to Posters and Title cards, run after them by a scheduled refresh, and counted in the refresh notification. New titles get their overlays on the next refresh.
+- Saving a thumb art preset or a thumb art overlay offers to refresh the titles that use it.
+
+### Removed
+- **Batch Edit > Title cards > Check overlays:** the library's Overlay Refresh already does this. The tab now points to it.
+
 ## v1.9.136 (2026-12-18)
 
 `pr-116-test` branch. Thumb art overlays, like poster and title card overlays, plus three changes from testing.

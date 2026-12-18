@@ -1379,6 +1379,11 @@ def send_overlay_refresh_notification(
         parts = [f"{cards[k]} {word}" for k, word in (("updated", "updated"), ("removed", "overlays removed"),
                                                       ("failed", "failed")) if cards.get(k)]
         fields.append(("Title cards", ", ".join(parts)))
+    thumbs = stats.get("thumbs") or {}  # v1.9.137: overlays on the server's own thumb art
+    if thumbs.get("updated") or thumbs.get("removed") or thumbs.get("failed"):
+        parts = [f"{thumbs[k]} {word}" for k, word in (("updated", "updated"), ("removed", "overlays removed"),
+                                                       ("failed", "failed")) if thumbs.get(k)]
+        fields.append(("Thumb art", ", ".join(parts)))
     if updated:
         # One line per reason with the titles it affected, e.g.
         # "now shows bg_mid (3): Buddy, Clayface, Drive -- Plex, Jellyfin".

@@ -132,6 +132,9 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
     const thumbName = (id?: string | null) => (id ? nameOf(thumbPresets, id) : 'poster preset at 16:9')
     if (pieces.thumb?.send && pieces.thumb.source === 'mediux') {
       thumb = { text: "MediUX creators (Jellyfin and Emby); until then the library's choice", from: 'rule' }
+    } else if (pieces.thumb?.send === false && pieces.thumb.overlayPresetId) {
+      // v1.9.137: the server's own thumb art, with a thumb art preset's overlays
+      thumb = { text: `Keep the server's, with overlays from ${nameOf(thumbPresets, pieces.thumb.overlayPresetId)} (Jellyfin and Emby)`, from: 'rule' }
     } else if (typeof pieces.thumb?.send === 'boolean') {
       thumb = pieces.thumb.send ? { text: `Sent: ${thumbName(pieces.thumb.presetId || plan.thumb.presetId)}`, from: 'rule' }
         : { text: 'Not sent', from: 'rule' }
@@ -139,7 +142,10 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       const on = mode === 'leave_alone' ? false
         : sameSide ? !!plan.thumb.auto && plan.thumb.source === 'design'
         : (mediux ? !!group.mediuxSendThumbArt : !!group.autoSendThumbArt)
-      thumb = on ? { text: `Sent: ${thumbName(plan.thumb.presetId)}`, from: 'library' } : off()
+      thumb = on ? { text: `Sent: ${thumbName(plan.thumb.presetId)}`, from: 'library' }
+        : (group.thumbOverlayPresetId && !(mode === 'leave_alone' && rule))
+          ? { text: `Keep the server's, with overlays from ${nameOf(thumbPresets, group.thumbOverlayPresetId)} (Jellyfin and Emby)`, from: 'library' }
+          : off()
       if (!sameSide && mode !== 'leave_alone' && rule) thumb.note = "Change it in this rule's Other pieces"
     }
 

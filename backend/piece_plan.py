@@ -23,7 +23,9 @@ it its poster plan, as before.
 
   season     {source: series|design|server, templateId, presetId}
   backdrop   {send: bool, source}
-  thumb      {send: bool, presetId, source}
+  thumb      {send: bool, presetId, source, overlayPresetId}
+             (send false with an overlayPresetId: keep the server's thumb art
+             and draw that thumb art preset's overlays on it; v1.9.137)
   titlecard  {send: bool, presetId, overlayPresetId, source, mediuxOverlayPresetId}
              (send false with an overlayPresetId: keep the server's title cards
              and draw that title card preset's overlays on them; pr-116 edits)
@@ -246,12 +248,13 @@ def season_for_key(group_id: str, key: Tuple[str, str], server_id: str, library_
 def extras(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
            tmdb_id=None, tvdb_id=None, rule: Any = _UNSET, strict: bool = False) -> Dict[str, Any]:
     """The title's rule overrides for backdrop, thumb art and title cards:
-    {backdrop: bool|None, thumb: bool|None, thumb_preset_id, cards: bool|None,
+    {backdrop: bool|None, thumb: bool|None, thumb_preset_id, thumb_overlay_preset_id, cards: bool|None,
     card_preset_id, card_overlay_preset_id, backdrop_source, thumb_source,
     card_source, card_mediux_overlay_preset_id}. None = the library's choice.
     A *_source is "mediux" when the rule takes that piece From MediUX.
     strict: raise when the rule lookup fails."""
     out: Dict[str, Any] = {"backdrop": None, "thumb": None, "thumb_preset_id": None,
+                           "thumb_overlay_preset_id": None,
                            "cards": None, "card_preset_id": None, "card_overlay_preset_id": None,
                            "backdrop_source": None, "thumb_source": None, "card_source": None,
                            "card_mediux_overlay_preset_id": None}
@@ -270,6 +273,9 @@ def extras(server_id: Optional[str], rating_key: str, library_id: Optional[str],
             out["thumb_source"] = "mediux"  # while no creator has it: the library's choice
         else:
             out["thumb_preset_id"] = t.get("presetId") or None
+        if t["send"] is False:
+            # v1.9.137: keep the server's thumb art, with a thumb art preset's overlays
+            out["thumb_overlay_preset_id"] = t.get("overlayPresetId") or None
     if is_tv:
         c = rule_piece(rule, "titlecard")
         if c and isinstance(c.get("send"), bool):
@@ -459,6 +465,18 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
             if lib_on("thumb"):
                 text += f"; until then {_pname('thumbart', tp)}" if tp else "; until then Simposter's"
             note = "MediUX thumb art goes to Jellyfin and Emby only."
+        # v1.9.137: the server's own thumb art with a thumb art preset's overlays
+        if ov["thumb"] is False:
+            tov = ov.get("thumb_overlay_preset_id")
+        elif ov["thumb"] is None and not on:
+            tov = _group(sid, lib, "tv" if is_tv else "movie").get("thumbOverlayPresetId")
+            if mode == "leave_alone" and reason != poster_mode.DEFAULT_REASON:
+                tov = None
+        else:
+            tov = None
+        if tov:
+            text = f"Server's, with overlays: {_pname('thumbart', tov)}"
+            note = "Drawn on Jellyfin and Emby. Overlay Refresh keeps them up to date."
         rows.append({"piece": "thumb", "label": "Thumb art", "text": text,
                      "from": from_.get("thumb", "Library") if ov["thumb"] is not None else "Library",
                      "note": note})

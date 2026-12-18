@@ -94,7 +94,8 @@ export type RulePieces = {
   season?: { source: 'series' | 'design' | 'server'; templateId?: string | null; presetId?: string | null }
   // v1.9.128: source 'mediux' with send true: From MediUX (the library's choice while no creator has it)
   backdrop?: { send: boolean; source?: 'mediux' | null }
-  thumb?: { send: boolean; presetId?: string | null; source?: 'mediux' | null }
+  // v1.9.137: overlayPresetId with send false: keep the server's thumb art, with that thumb art preset's overlays.
+  thumb?: { send: boolean; presetId?: string | null; source?: 'mediux' | null; overlayPresetId?: string | null }
   // v1.9.128: overlayPresetId with send false: keep the server's title cards, with that preset's overlays.
   // mediuxOverlayPresetId with source 'mediux': overlays on the MediUX cards ('none'; unset = the library's)
   titlecard?: { send: boolean; presetId?: string | null; overlayPresetId?: string | null; source?: 'mediux' | null;
@@ -155,6 +156,7 @@ export type LibraryGroup = {
   autoSendTitleCards?: boolean  // v1.9.92: title cards for new Simposter design shows
   // v1.9.128: the title card preset whose overlays go on the server's own title cards
   titleCardOverlayPresetId?: string | null
+  thumbOverlayPresetId?: string | null  // v1.9.137: overlays on the server's own thumb art
   // pr-116 edits: the title card preset whose overlays go on MediUX title cards (MediUX libraries)
   mediuxCardOverlayPresetId?: string | null
   // pr-116 edits: 'mediux' sends MediUX title cards with any poster choice

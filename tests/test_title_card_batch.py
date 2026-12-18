@@ -79,30 +79,11 @@ def test_batch_design_queues_each_show():
         title_cards.start_design = keep
 
 
-def test_batch_overlays_runs_for_the_picked_shows():
-    import time
-    from backend import title_card_overlays as tco
+def test_check_overlays_is_gone():
+    """v1.9.137: Overlay refresh does it, per library."""
     c = _c()
-    keep = (tco.any_configured, tco.run_for_shows)
-    seen = []
-    try:
-        tco.any_configured = lambda: False
-        assert c.post("/api/title-cards/batch", json={"library_id": "L", "action": "overlays",
-                                                      "shows": [{"tmdb_id": 1}]}).status_code == 400
-        tco.any_configured = lambda: True
-        tco.run_for_shows = lambda ids: seen.append(ids) or {"checked": 3, "changed": 2, "updated": 0, "unchanged": 1,
-                                                             "failed": 0, "removed": 0}
-        r = c.post("/api/title-cards/batch", json={"library_id": "L", "action": "overlays",
-                                                   "shows": [{"tmdb_id": 1}, {"tmdb_id": 2}, {"tmdb_id": 1}]})
-        assert r.status_code == 200 and r.json()["total"] == 2, r.text
-        for _ in range(50):
-            st = c.get("/api/title-cards/batch").json()
-            if not st["running"]:
-                break
-            time.sleep(0.05)
-        assert seen == [{1, 2}] and st["counts"]["changed"] == 2 and not st["error"], st
-    finally:
-        tco.any_configured, tco.run_for_shows = keep
+    r = c.post("/api/title-cards/batch", json={"library_id": "L", "action": "overlays", "shows": [{"tmdb_id": 1}]})
+    assert r.status_code == 400, r.text
 
 
 def test_batch_presets_say_which_have_overlays():

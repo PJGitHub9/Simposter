@@ -142,10 +142,10 @@ Titles set to **Keep server poster** or **MediUX** are skipped unless you tick *
 
 TV Batch Edit also has **Show poster** and **Season posters** under **What to make**.
 
-**Title cards** (TV Batch Edit): does the selected shows' episode title cards in one go. Pick what to do, select shows in the grid, then press the button under the choices:
+**Title cards** (TV Batch Edit): makes the selected shows' episode title cards in one go. Pick a preset, select shows in the grid, then press the button under the choices. The preview shows the first episode's card made with the preset:
 
 - **Make them with a title card preset**: every episode on your servers gets a card made with the preset you pick, its overlays included, the same as **Make title cards** in a show's Title cards. Shows go one at a time in the title card queue (the Activity pill shows it), and the list under the button says what each show got. **Leave cards that follow a MediUX set alone** (ticked by default) skips episodes whose card follows a creator's set; untick it to replace those too, which stops them following, so the creator's updates no longer come in for those episodes. On a show that follows a MediUX title card set, a card made for an episode the set doesn't have yet is a placeholder: the creator's card replaces it once they add one. A card made over one the set has stops following it and stays. To swap a whole show's cards for new placeholders, use **Import from MediUX** with a title card fill and **Start over with these choices**.
-- **Check overlays on the server's own title cards**: draws or updates the overlays each show should have, from its label or tag rule or its library (**Settings → Libraries → Artwork → Title cards**), the same as Overlay Refresh for just these shows. Cards that already look right are left as they are; nothing happens until a library or rule draws overlays on title cards.
+- Overlays on the title cards your server already has are drawn by the library's **Overlay Refresh** (the library's Tools menu), from each show's label or tag rule or its library (**Settings → Libraries → Artwork → Title cards**).
 - MediUX title cards come from **Import from MediUX**: tick **Title cards** there, and pick **Title card overlays** (each show's own choice, none, or a title card preset's overlays) to draw a preset's overlays on the creator's cards.
 
 Collections are never touched.
@@ -188,7 +188,7 @@ Click a tile to choose a new one from TMDb/Fanart.tv (or make one from a preset,
 
 The **Tools** page of each library group has these tabs.
 
-**Overlay Refresh** re-renders posters whose overlay would now look different, for example when a rating changed, a movie was upgraded to 4K or a title joined a list. **Check for changes** lists them without sending anything; **Refresh changed posters** sends them. Turn on **Refresh on a schedule** to do it automatically. See [Overlay Refresh](OVERLAYS.md#overlay-refresh).
+**Overlay Refresh** re-renders posters whose overlay would now look different, for example when a rating changed, a movie was upgraded to 4K or a title joined a list. **Check for changes** lists them without sending anything; **Refresh changed posters** sends them. Libraries that draw overlays on title cards or on the server's own thumb art get a **Title cards** or **Thumb art** part next to Posters, each with its own buttons. Turn on **Refresh on a schedule** to do it automatically. See [Overlay Refresh](OVERLAYS.md#overlay-refresh) and [Overlays on the server's own thumb art](OVERLAYS.md#overlays-on-the-servers-own-thumb-art).
 
 ![Overlay Refresh](images/overlay-refresh.png)
 

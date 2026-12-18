@@ -682,7 +682,7 @@ const currentPreviewMovie = computed(() => {
 
 // Title cards mode (v1.9.136): the preview shows the show's first episode card
 // made with the picked title card preset, overlays included, not the poster.
-const cardChoice = ref<{ action: 'design' | 'overlays'; presetId: string }>({ action: 'design', presetId: '' })
+const cardChoice = ref<{ action: 'design'; presetId: string }>({ action: 'design', presetId: '' })
 const cardPreview = ref<{ image: string | null; label: string; error: string; loading: boolean }>({ image: null, label: '', error: '', loading: false })
 const cardPreviewCache = new Map<string, { image: string | null; label: string; error: string }>()
 let cardPreviewSeq = 0
@@ -1679,7 +1679,6 @@ onMounted(async () => {
             </div>
             <p v-if="cardPreview.label && !cardPreview.loading" class="preview-thumb-label tc-label">{{ cardPreview.label }}, as it would be made. Every episode gets its own still and values.</p>
           </template>
-          <p v-else class="preview-hint">Checking overlays works on the cards already on your server, so there's nothing to preview here.</p>
         </template>
 
         <template v-else>

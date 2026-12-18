@@ -670,6 +670,15 @@ class JellyfinClient(MediaServerClient):
 def _record_art_sent(server_id, item_id, image_type, image_bytes) -> None:
     """Logos/backdrops: remember what was sent for drift detection
     (poster_drift.py; posters are recorded by their own send paths)."""
+    if image_type == ImageType.THUMB_ART:
+        # v1.9.137: Simposter's own thumb art is left alone by the overlays
+        # drawn on the server's thumb art (thumb_overlays.py).
+        try:
+            from ..thumb_overlays import on_sent
+            on_sent(server_id, str(item_id), image_bytes)
+        except Exception:
+            pass
+        return
     asset = {ImageType.LOGO: "logo", ImageType.BACKDROP: "backdrop"}.get(image_type)
     if not asset:
         return

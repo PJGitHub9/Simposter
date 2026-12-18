@@ -510,6 +510,9 @@ class LibraryGroup(BaseModel):
     # draw the overlays of this title card preset on them
     # (backend/title_card_overlays.py; Overlay Refresh keeps them up to date).
     titleCardOverlayPresetId: Optional[str] = None
+    # v1.9.137: keep the server's own thumb art and draw the overlays of this
+    # thumb art preset on it (backend/thumb_overlays.py; Jellyfin and Emby).
+    thumbOverlayPresetId: Optional[str] = None
     # pr-116 edits: for a library whose titles get MediUX posters, the title
     # card preset whose overlays go on their MediUX title cards.
     mediuxCardOverlayPresetId: Optional[str] = None

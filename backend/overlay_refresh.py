@@ -1161,8 +1161,9 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
     """Check (apply=False) or check-and-refresh (apply=True) every tracked
     poster in one group, or with remove=True re-send them without overlays.
     scope (v1.9.128): "all", "posters" (no title cards) or "cards" (the
-    group's title cards only). Progress goes to run_status[group_id]."""
-    if scope not in ("all", "posters", "cards"):
+    group's title cards only); v1.9.137 adds "thumbs" (the overlays on the
+    server's own thumb art only). Progress goes to run_status[group_id]."""
+    if scope not in ("all", "posters", "cards", "thumbs"):
         scope = "all"
     run_id = uuid.uuid4().hex[:12]
     apply = apply or remove
@@ -1170,7 +1171,7 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
     _update_status(group_id, {
         "state": "running", "mode": mode, "run_id": run_id, "total": 0, "processed": 0,
         "current": "", "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0,
-        "error": None, "items": [], "cards": None, "scope": scope, "started_at": datetime.now().isoformat(timespec="seconds"),
+        "error": None, "items": [], "cards": None, "thumbs": None, "scope": scope, "started_at": datetime.now().isoformat(timespec="seconds"),
     })
     group = None
     log_entries: List[Dict[str, Any]] = []
@@ -1179,7 +1180,8 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         if not group:
             raise ValueError("Library group not found")
         restored = {}
-        if scope != "cards":
+        do_posters = scope in ("all", "posters")
+        if do_posters:
             prune_without_overlays(group_pairs(group))
             restored = {} if remove else restore_parked(group_pairs(group))
             if not remove:
@@ -1187,7 +1189,7 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                     adopt_group_copies(group)
                 except Exception as e:
                     logger.warning("[OVERLAY_REFRESH] tracking other servers' copies failed: %s", e)
-        states = db.get_overlay_states(group_pairs(group)) if scope != "cards" else []
+        states = db.get_overlay_states(group_pairs(group)) if do_posters else []
         if only_keys is not None:
             wanted = set(only_keys)
             states = [s for s in states if state_key(s) in wanted]
@@ -1208,12 +1210,16 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         # v1.9.128: the group's title cards (title_card_overlays.py) are done
         # after the posters: all of them on a whole-group run, else only the
         # episodes whose "card:" keys were picked.
-        from . import title_card_overlays
+        from . import title_card_overlays, thumb_overlays
         card_only = title_card_overlays.parse_keys(only_keys) if only_keys is not None else None
-        do_cards = scope != "posters" and (only_keys is None or bool(card_only))
+        do_cards = scope in ("all", "cards") and (only_keys is None or bool(card_only))
+        # v1.9.137: then the overlays on the server's own thumb art.
+        thumb_only = thumb_overlays.parse_keys(only_keys) if only_keys is not None else None
+        do_thumbs = scope in ("all", "thumbs") and (only_keys is None or bool(thumb_only))
         if not remove:
             _update_status(group_id, {"current": "Updating lists and ratings"})
-            prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else []))
+            prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else [])
+                         + (thumb_overlays.prepare_states(group) if do_thumbs else []))
         _update_status(group_id, {"total": len(states)})
         items: List[Dict[str, Any]] = []
         counts = {"changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0, "gone": 0}
@@ -1334,13 +1340,33 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
             if not any(cards.values()):  # failures count, even with nothing checked
                 cards = {}
 
+        thumbs: Dict[str, int] = {}
+        if do_thumbs:
+            def thumb_item(entry: Dict[str, Any]) -> None:
+                items.append(entry)
+                if apply:
+                    log_entries.append({
+                        "server_id": entry["server_id"], "rating_key": entry["rating_key"],
+                        "season_index": None, "title": entry["title"],
+                        "status": entry["status"], "detail": entry["reason"],
+                    })
+                _update_status(group_id, {"items": items[-500:]})
+
+            thumbs = thumb_overlays.run_for_group(
+                group, mode, force=force, report=thumb_item, only=thumb_only,
+                progress=lambda text: _update_status(group_id, {"current": text}))
+            if not any(thumbs.values()):
+                thumbs = {}
+
         stats = {"checked": len(states), **counts}
         if scope != "all":
             stats["scope"] = scope
         if cards:
             stats["cards"] = cards
+        if thumbs:
+            stats["thumbs"] = thumbs
         _update_status(group_id, {"state": "done", "processed": len(states), "current": "", **counts,
-                                  "cards": cards or None,
+                                  "cards": cards or None, "thumbs": thumbs or None,
                                   "items": items[-500:], "finished_at": datetime.now().isoformat(timespec="seconds")})
         if apply:
             db.add_overlay_refresh_log(run_id, group_id, log_entries)
@@ -1374,8 +1400,10 @@ def start_run(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
 def _notify(group: dict, stats: Dict[str, int], items: List[Dict[str, Any]], scheduled: bool) -> None:
     """Summary notification; a scheduled run that changed nothing stays quiet."""
     cards = stats.get("cards") or {}
+    thumbs = stats.get("thumbs") or {}
     if (scheduled and not stats.get("updated") and not stats.get("failed") and not stats.get("removed")
-            and not cards.get("updated") and not cards.get("failed") and not cards.get("removed")):
+            and not cards.get("updated") and not cards.get("failed") and not cards.get("removed")
+            and not thumbs.get("updated") and not thumbs.get("failed") and not thumbs.get("removed")):
         return
     try:
         from .api.notifications import send_overlay_refresh_notification

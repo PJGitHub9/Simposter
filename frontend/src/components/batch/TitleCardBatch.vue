@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Batch Edit's Title cards mode (pr-116 edits): many shows' title cards at
-// once. Make them with a title card preset (its overlays included), or check
-// the overlays on the server's own cards. MediUX title cards stay in Import
-// from MediUX (its Title cards piece and Title card overlays).
+// once, made with a title card preset (its overlays included). Overlays on the
+// server's own cards are each library's Overlay refresh (Check overlays here
+// was removed in v1.9.137). MediUX title cards stay in Import from MediUX (its
+// Title cards piece and Title card overlays).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
@@ -14,11 +15,11 @@ const props = defineProps<{ titles: Title[]; serverId: string; libraryId: string
 const emit = defineEmits<{
   (e: 'mediux'): void
   // What the page's preview shows (v1.9.136): the picked preset's card, or nothing to make.
-  (e: 'choice', v: { action: 'design' | 'overlays'; presetId: string }): void
+  (e: 'choice', v: { action: 'design'; presetId: string }): void
 }>()
 
 const apiBase = getApiBase()
-const action = ref<'design' | 'overlays'>('design')
+const action = ref<'design'>('design')
 const presets = ref<Preset[]>([])
 const presetId = ref('')
 const skipFollowed = ref(true)
@@ -34,8 +35,7 @@ let mine: { key: string; title: string }[] = []
 
 const withId = computed(() => props.titles.filter(t => t.tmdb_id))
 const chosen = computed(() => presets.value.find(p => p.id === presetId.value) || null)
-const canRun = computed(() => !running.value && withId.value.length > 0 && !!props.libraryId
-  && (action.value !== 'design' || !!presetId.value))
+const canRun = computed(() => !running.value && withId.value.length > 0 && !!props.libraryId && !!presetId.value)
 
 onMounted(async () => {
   try {
@@ -79,19 +79,6 @@ async function pollDesign() {
   } catch { /* try again next tick */ }
 }
 
-async function pollOverlays() {
-  try {
-    const st = await (await fetch(`${apiBase}/api/title-cards/batch`)).json()
-    if (st.running) return
-    running.value = false
-    window.clearInterval(timer)
-    if (st.error) { error.value = `The check stopped: ${st.error}`; return }
-    const c = st.counts || {}
-    summary.value = `Checked ${plural(c.checked || 0, 'title card')}: ${c.changed || 0} drawn, ${c.updated || 0} updated, `
-      + `${c.unchanged || 0} already right${c.removed ? `, ${c.removed} taken off` : ''}${c.failed ? `, ${c.failed} failed` : ''}.`
-  } catch { /* try again next tick */ }
-}
-
 async function run() {
   if (!canRun.value) return
   error.value = ''
@@ -103,7 +90,8 @@ async function run() {
     library_id: props.libraryId,
     action: action.value,
     shows,
-    ...(action.value === 'design' ? { preset_id: presetId.value, skip_followed: skipFollowed.value } : {}),
+    preset_id: presetId.value,
+    skip_followed: skipFollowed.value,
   }
   try {
     const res = await fetch(`${apiBase}/api/title-cards/batch`, {
@@ -112,16 +100,11 @@ async function run() {
     const b = await res.json().catch(() => ({}))
     if (!res.ok) { error.value = typeof b.detail === 'string' ? b.detail : `HTTP ${res.status}`; return }
     running.value = true
-    if (action.value === 'design') {
-      const seen = new Set<string>()
-      mine = shows.map(s => ({ key: `tv:${s.tmdb_id}`, title: s.title })).filter(m => !seen.has(m.key) && !!seen.add(m.key))
-      total.value = mine.length
-      left.value = mine.length
-      timer = window.setInterval(pollDesign, 1500)
-    } else {
-      total.value = b.total || shows.length
-      timer = window.setInterval(pollOverlays, 1500)
-    }
+    const seen = new Set<string>()
+    mine = shows.map(s => ({ key: `tv:${s.tmdb_id}`, title: s.title })).filter(m => !seen.has(m.key) && !!seen.add(m.key))
+    total.value = mine.length
+    left.value = mine.length
+    timer = window.setInterval(pollDesign, 1500)
   } catch (e) {
     error.value = `Couldn't start: ${(e as Error).message}`
   }
@@ -133,7 +116,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 <template>
   <section class="bt" aria-label="Title cards">
     <p class="bt-note">
-      Makes or checks the episode title cards of the selected shows in one go. Collections are never touched.
+      Makes the episode title cards of the selected shows in one go. Collections are never touched.
     </p>
 
     <fieldset class="bt-group" :disabled="running">
@@ -162,13 +145,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <p class="bt-sub">On a show that follows a MediUX title card set, a card made here for an episode the set doesn't have yet is a placeholder: the creator's card replaces it once they add one. To swap a whole show's cards for new placeholders, use Import from MediUX with a title card fill and Start over with these choices.</p>
       </div>
 
-      <label class="bt-radio">
-        <input v-model="action" type="radio" value="overlays" />
-        <span>
-          Check overlays on the server's own title cards
-          <span class="bt-sub">Draws or updates the overlays each show should have, from its label or tag rule or its library (Settings → Libraries → Artwork → Title cards). Cards that already look right are left as they are.</span>
-        </span>
-      </label>
+      <p class="bt-sub tcb-refresh-note">Overlays on the title cards your server already has are drawn by the library's Overlay refresh (the library's Tools menu).</p>
 
       <div class="bt-radio tcb-static">
         <span class="tcb-dot" aria-hidden="true"></span>
@@ -185,12 +162,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
       {{ titles.length - withId.length }} selected show{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
     </p>
     <button type="button" class="btn-plex bt-run" :disabled="!canRun" @click="run">
-      <template v-if="running && action === 'design'">Making title cards: {{ total - left }} of {{ total }} shows done…</template>
-      <template v-else-if="running">Checking overlays for {{ plural(total, 'show') }}…</template>
-      <template v-else-if="action === 'design'">Make title cards for {{ plural(withId.length, 'show') }}{{ chosen ? ` with ${chosen.name}` : '' }}</template>
-      <template v-else>Check overlays for {{ plural(withId.length, 'show') }}</template>
+      <template v-if="running">Making title cards: {{ total - left }} of {{ total }} shows done…</template>
+      <template v-else>Make title cards for {{ plural(withId.length, 'show') }}{{ chosen ? ` with ${chosen.name}` : '' }}</template>
     </button>
-    <div v-if="running && action === 'design'" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * (total - left) / total)}%` : '0%' }" /></div>
+    <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * (total - left) / total)}%` : '0%' }" /></div>
     <p v-if="current" class="bt-sub">{{ current }}</p>
     <p v-if="error" class="bt-note bt-error">{{ error }}</p>
     <p v-if="summary" class="bt-note bt-done">{{ summary }}</p>
@@ -207,4 +182,5 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tcb-static { cursor: default; }
 .tcb-dot { width: 16px; height: 16px; margin-top: 2px; flex: none; }
 .tcb-link { margin-top: 6px; }
+.tcb-refresh-note { margin: 2px 0 8px 26px; }
 </style>

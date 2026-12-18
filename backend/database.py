@@ -5964,6 +5964,11 @@ def purge_server_cache(server_id: str) -> Dict[str, Any]:
         counts["title_card_overlays"] = title_card_overlays.remove_server(server_id)
     except Exception:
         pass
+    try:
+        from . import thumb_overlays
+        counts["thumb_overlays"] = thumb_overlays.remove_server(server_id)
+    except Exception:
+        pass
     return {"rating_keys": own_keys, "counts": counts}
 
 

@@ -107,6 +107,8 @@ function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'
   const p = rule.pieces?.[key]
   // v1.9.128: keep the server's title cards, with a title card preset's overlays
   if (key === 'titlecard' && p && !p.send && rule.pieces?.titlecard?.overlayPresetId) return 'overlays'
+  // v1.9.137: keep the server's thumb art, with a thumb art preset's overlays
+  if (key === 'thumb' && p && !p.send && rule.pieces?.thumb?.overlayPresetId) return 'overlays'
   if (p?.send && p.source === 'mediux') return 'mediux'
   return p ? (p.send ? 'send' : 'off') : ''
 }
@@ -125,6 +127,10 @@ function onSend(i: number, key: 'backdrop' | 'thumb' | 'titlecard', v: string) {
     setPiece(i, key, { send: false, overlayPresetId: cur.overlayPresetId || props.cardPresets?.[0]?.id || null })
     return
   }
+  if (key === 'thumb' && v === 'overlays') {
+    setPiece(i, key, { send: false, overlayPresetId: cur.overlayPresetId || props.thumbPresets?.[0]?.id || null })
+    return
+  }
   setPiece(i, key, key === 'backdrop' ? { send: v === 'send' } : { send: v === 'send', presetId: v === 'send' ? cur.presetId || null : null })
 }
 function onPiecePreset(i: number, key: 'thumb' | 'titlecard', v: string) {
@@ -132,6 +138,9 @@ function onPiecePreset(i: number, key: 'thumb' | 'titlecard', v: string) {
 }
 function onMediuxCardOverlays(i: number, v: string) {
   setPiece(i, 'titlecard', { send: true, source: 'mediux', mediuxOverlayPresetId: v || null })
+}
+function onThumbOverlayPreset(i: number, v: string) {
+  setPiece(i, 'thumb', v ? { send: false, overlayPresetId: v } : { send: false })
 }
 function onCardOverlayPreset(i: number, v: string) {
   setPiece(i, 'titlecard', v ? { send: false, overlayPresetId: v } : { send: false })
@@ -366,6 +375,10 @@ function inactiveNote(rule: PosterModeRule): string {
             <option value="send">Make it with a preset</option>
             <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
+            <option value="overlays" :disabled="!(thumbPresets || []).length">Keep the server's, with overlays</option>
+          </select>
+          <select v-if="sendValue(rule, 'thumb') === 'overlays'" :value="rule.pieces?.thumb?.overlayPresetId || ''" class="rule-select" aria-label="Thumb art overlays for this rule" @change="onThumbOverlayPreset(i, sel($event))">
+            <option v-for="p in thumbPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
           </select>
           <select v-if="sendValue(rule, 'thumb') === 'send'" :value="rule.pieces?.thumb?.presetId || ''" class="rule-select" aria-label="Thumb art preset for this rule" @change="onPiecePreset(i, 'thumb', sel($event))">
             <option value="">The library's thumb art preset</option>
@@ -396,7 +409,7 @@ function inactiveNote(rule: PosterModeRule): string {
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX (auto pick) title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art goes to Jellyfin and Emby only.</span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX (auto pick) title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
       </div>
     </div>
     <div v-if="tryChoices.length" class="rules-try">
