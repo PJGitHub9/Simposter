@@ -33,7 +33,7 @@ http://your-server:8003/api/webhook/radarr?group_id=<library id>
 http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<library id>
 ```
 
-Which libraries a Radarr or Sonarr serves comes from the library's **Radarr/Sonarr** link in Settings → Libraries. A library that isn't linked counts for the first Radarr (movies) or Sonarr (TV) in Settings → Media Servers. When one Radarr serves two libraries it gets a webhook for each: each looks the title up in its own library, so only the library that has it gets a poster, and the other webhook stops quietly (at once when Simposter already knows the title is in the other library). The setup wizard updates the webhooks after its library step, including on a re-run, so a library you link to another Radarr there moves to it, and a Radarr left with no library loses its webhook. If you change a link later, **Each movie/TV library** in Settings → Media Servers adds the missing webhooks, and the webhook left in the other Radarr is listed with the older ones to remove.
+Which libraries a Radarr or Sonarr serves comes from the library's **Radarr/Sonarr** link in Settings → Libraries. A library that isn't linked counts for the first Radarr (movies) or Sonarr (TV) in Settings → Media Servers. When one Radarr serves two libraries it gets a webhook for each: each looks the title up in its own library, so only the library that has it gets a poster, and the other webhook stops quietly (at once when Simposter already knows the title is in the other library). The setup wizard updates the webhooks after its library step, including on a re-run: it first adds the webhooks each Radarr now needs, then removes the ones for libraries another Radarr serves now. If adding fails, the old ones are kept and a note says so. If you change a link later, **Each movie/TV library** in Settings → Media Servers adds the missing webhooks, and the webhook left in the other Radarr is listed with the older ones to remove.
 
 Settings → Automation's **Make a webhook URL** builds the same per-library address (`?group_id=`), and needs a library to build one. An older address with `?group=<library name>` or `?library_id=<Plex library id>` still works and is treated as that library's webhook. If the name or id no longer matches a library, it acts as an older webhook (below).
 
@@ -44,24 +44,24 @@ Each title is drawn with, in order:
 
 With none of these, the title gets no poster and the log says to set a design preset. Settings → Media Servers → **Add webhook** makes this kind of webhook by default (**Each movie/TV library**, or pick one library).
 
-**Older webhooks.** A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working. The setup wizard and Settings → Media Servers list them as older webhooks and offer to remove them. Kept, it never draws a title twice next to the per-library ones: whichever arrives first makes the poster and the other is skipped. When it comes first the title gets the older webhook's preset. When a library's webhook comes first but that library doesn't have the title, the older webhook's turn comes after all, so the title still gets a poster.
+**Older webhooks.** A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working. The setup wizard and Settings → Media Servers list them as older webhooks and offer to remove them. Kept, it never draws a title twice next to the per-library ones: whichever arrives first makes the poster and the other is skipped. When it comes first the title gets the older webhook's preset. When a library's webhook comes first, the older one waits: it runs only if no library's webhook finds the title, so the title still gets a poster and is never drawn twice.
 
 ---
 
 ## Library groups
 
-Point Radarr/Sonarr at a **library group** — the recommended setup with any server, and the way to reach more than one server — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#library-groups). In **Settings → Automation**, pick the group in the generator's **Library group** dropdown; the URL gets a `group` parameter with the group's name:
+Each Radarr/Sonarr webhook is for one **library group** (a library, with all the servers in it; see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#library-groups)). The setup wizard and Settings → Media Servers add them for you. To make one by hand, pick the library in **Settings → Automation → Make a webhook URL**; the URL gets the group's id:
 
 ```
-http://your-server:8003/api/webhook/radarr/uniformlogo/default?group=Movies
+http://your-server:8003/api/webhook/radarr?group_id=<group id>
 ```
 
 - The item is looked up across the group's libraries, and the poster goes to **every library in the group**.
 - The group's libraries are searched in order (Plex first when the group has one) until one has the title.
 - If a Jellyfin/Emby server in the group hasn't imported the file yet when the webhook arrives (common with upgrades, which can get a new item there), Simposter looks for it again over the next ~40 minutes and sends the poster as soon as it shows up, with its own notification. That server's next library scan also delivers it, so nothing is lost after a restart.
-- The name is matched ignoring upper/lower case, among groups of the right type (movie groups for Radarr, TV groups for Sonarr). Renaming a group changes its URL, so update it in Radarr/Sonarr afterwards.
+- Older addresses with `?group=<name>` (matched ignoring upper/lower case) or `?library_id=<Plex library id>` still work and count as that library's webhook. Renaming the library breaks a `?group=` address, so the id is the safer choice.
 
-Without a group, a webhook searches all your libraries: Plex's when Plex is configured, otherwise every Jellyfin/Emby library (from your library groups, or directly from the servers if you have none). A group URL is the more predictable choice.
+A webhook with no library in its address is the older kind (see **Older webhooks** above): it still works and searches all your libraries, but new ones are always per library.
 
 ---
 
@@ -69,18 +69,18 @@ Without a group, a webhook searches all your libraries: Plex's when Plex is conf
 
 **URL:**
 ```
-http://your-server:8003/api/webhook/radarr/{template_id}/{preset_id}
+http://your-server:8003/api/webhook/radarr?group_id=<group id>
 ```
-Template and preset are part of the URL path, not query params — e.g. `.../api/webhook/radarr/uniformlogo/default`. Both are optional: without them (`.../api/webhook/radarr`) each title uses its library's design preset. With them, the URL's preset is used instead of the library's (a matching rule's preset still wins), so an older one-preset webhook keeps its look. If that preset was deleted, the library's is used.
+One per library (see **Library groups**). A template and preset can still be put in the path (`.../api/webhook/radarr/{template_id}/{preset_id}?group_id=...`), but are best left out: without them each title uses its library's design preset. With them, the URL's preset is used instead of the library's (a matching rule's preset still wins), so an older one-preset webhook keeps its look. If that preset was deleted, the library's is used.
 
 **Radarr setup:** Settings → Connect → add a Webhook connection.
 - **Trigger on:** On Import, On Upgrade
 - **Method:** POST
-- **URL:** the path above (add `?secret=yoursecret` if you've set a webhook secret)
+- **URL:** the address above (add `&secret=yoursecret` if you've set a webhook secret)
 
 Radarr sends its own fixed payload shape (no template configuration needed on Radarr's side) — Simposter reads `movie.tmdbId`, `movie.title`, `movie.year` from it and looks up the matching item by TMDb ID. The match is exact, not a substring check — a webhook for TMDb ID `58` won't accidentally match an unrelated item whose ID happens to start with those digits (e.g. `5825`).
 
-**Test/dry-run:** append `?test=true` to the URL (the base Radarr URL has no other query params, so this is the first one — `&test=true` only if you're also passing `?secret=...`, in which case it becomes `&test=true` after that). Logs the event and what *would* happen, without generating or sending a poster.
+**Test/dry-run:** add `&test=true` to the URL. Logs the event and what *would* happen, without generating or sending a poster.
 
 ---
 
@@ -88,20 +88,21 @@ Radarr sends its own fixed payload shape (no template configuration needed on Ra
 
 **URL:**
 ```
-http://your-server:8003/api/webhook/sonarr/{template_id}/{preset_id}
+http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<group id>
 ```
+One per library, as for Radarr.
 
 **Sonarr setup:** Settings → Connect → add a Webhook connection.
 - **Trigger on:** On Import, On Upgrade
 - **Method:** POST
-- **URL:** the path above (`?secret=yoursecret` if applicable)
+- **URL:** the address above (`&secret=yoursecret` if applicable)
 
 Optional query param:
 - `include_seasons` (default `true`) — when true, generates posters for all seasons in addition to the series poster; set to `false` for series-poster-only.
 
 Matches the show by TVDb ID (exact match). A newly-added show generates both the series poster and every season poster in one run; an episode import for an existing show only regenerates the affected season.
 
-**Test/dry-run:** append `?test=true` (or `&test=true` if you're already passing `?secret=...` or `?include_seasons=...`).
+**Test/dry-run:** add `&test=true` to the URL.
 
 ---
 

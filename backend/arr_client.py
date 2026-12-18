@@ -306,7 +306,8 @@ def _parse_hook(type_: str, value: str) -> Dict[str, Any]:
         "group_id": (q.get("group_id") or [""])[0],
         "group": (q.get("group") or [""])[0],
         "library_id": (q.get("library_id") or [""])[0],
-        "address": f"{p.scheme}://{p.netloc}" if p.netloc else "",
+        # Up to /api/webhook, so a Simposter behind a reverse-proxy path keeps it (v1.9.143).
+        "address": (f"{p.scheme}://{p.netloc}" + (p.path.split("/api/webhook/", 1)[0] if "/api/webhook/" in p.path else "")).rstrip("/") if p.netloc else "",
     }
 
 

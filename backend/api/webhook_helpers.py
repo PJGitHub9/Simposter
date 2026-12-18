@@ -92,37 +92,106 @@ def _check_scoped_cooldown(prefix: str, scope: str, suffix: str, media_type: str
 
 
 # Older webhooks (no library) skipped because a per-library webhook took the
-# title (v1.9.142). If that library turns out not to hold it (one Radarr, the
-# title went to a library whose webhook is in another Radarr), the older
-# webhook's own work runs then, so the title still gets its poster.
+# title (v1.9.142). If every library webhook that took it turns out not to
+# hold it (one Radarr, the title went to a library whose webhook is in another
+# Radarr), the older webhook's own work runs then, so the title still gets its
+# poster. If any of them finds it, the older one is dropped (v1.9.143), so a
+# title is never drawn twice.
 _deferred_older: Dict[str, tuple] = {}
+_scoped_runs: Dict[str, dict] = {}
 _DEFERRED_TTL = 1800
 
 
-def defer_older(prefix: str, suffix: str, func, kwargs: dict) -> None:
+def _tidy(now: float) -> None:
+    for d in (_deferred_older, _scoped_runs):
+        for k in [k for k, v in d.items() if now - (v[0] if isinstance(v, tuple) else v["t"]) > _DEFERRED_TTL]:
+            del d[k]
+
+
+def scoped_started(key: str) -> None:
+    """A per-library webhook took the title (key "prefix::suffix")."""
+    if not key:
+        return
     with _webhook_cooldown_lock:
         now = time.time()
-        for k in [k for k, v in _deferred_older.items() if now - v[0] > _DEFERRED_TTL]:
-            del _deferred_older[k]
-        _deferred_older[f"{prefix}::{suffix}"] = (now, func, kwargs)
+        _tidy(now)
+        st = _scoped_runs.setdefault(key, {"t": now, "pending": 0, "found": False})
+        st["pending"] += 1
+        st["t"] = now
 
 
-def run_deferred_older(key: str) -> bool:
-    """Run the older webhook's work held under key ("prefix::suffix"), once.
-    True when there was one."""
+def scoped_finished(key: str, found: bool) -> None:
+    """A per-library webhook that took the title is done: found it, or missed
+    quietly. When the last one is done and none found it, the held older
+    webhook runs; when one found it, the held one is dropped."""
     if not key:
-        return False
+        return
+    run = None
     with _webhook_cooldown_lock:
-        item = _deferred_older.pop(key, None)
-    if not item or time.time() - item[0] > _DEFERRED_TTL:
-        return False
-    _t, func, kwargs = item
-    logger.info("[WEBHOOK] This library's webhook didn't find the title; running the older webhook for every library")
+        st = _scoped_runs.get(key)
+        if st is None:
+            return
+        st["pending"] = max(0, st["pending"] - 1)
+        st["found"] = st["found"] or found
+        if st["pending"] == 0:
+            item = _deferred_older.pop(key, None)
+            if item and not st["found"]:
+                run = item
+    if run:
+        _t, func, kwargs = run
+        logger.info("[WEBHOOK] No library's webhook found the title; running the older webhook for every library")
+        try:
+            func(**kwargs)
+        except Exception as e:
+            logger.error("[WEBHOOK] Older webhook run failed: %s", e)
+
+
+def defer_older(prefix: str, suffix: str, func, kwargs: dict) -> str:
+    """Hold an older webhook's work. Returns "held"; "run" when every library
+    webhook that took the title already missed (queue it now); "drop" when one
+    already found it."""
+    key = f"{prefix}::{suffix}"
+    with _webhook_cooldown_lock:
+        now = time.time()
+        _tidy(now)
+        st = _scoped_runs.get(key)
+        if st and st["pending"] == 0:
+            return "drop" if st["found"] else "run"
+        _deferred_older[key] = (now, func, kwargs)
+    return "held"
+
+
+_run_local = threading.local()
+
+
+def note_quiet_miss(key: str) -> None:
+    """Called where a per-library webhook stops quietly without the title."""
+    if key:
+        _run_local.missed = True
+
+
+def run_tracked(func, key: str, kwargs: dict) -> None:
+    """Run a per-library webhook's work, then tell the held older webhook (if
+    any) whether it found the title. An error counts as found, so the older
+    one never draws over it."""
+    _run_local.missed = False
     try:
         func(**kwargs)
-    except Exception as e:
-        logger.error("[WEBHOOK] Older webhook run failed: %s", e)
-    return True
+    finally:
+        missed = bool(getattr(_run_local, "missed", False))
+        _run_local.missed = False
+        scoped_finished(key, not missed)
+
+
+def _library_in_no_group(media_type: str, library_id) -> bool:
+    """A ?library_id= that no library group holds while there are groups of
+    this kind (a library removed since the webhook was made, v1.9.143)."""
+    if not library_id:
+        return False
+    groups = [g for g in ((db.get_ui_settings() or {}).get("libraryGroups") or [])
+              if isinstance(g, dict) and g.get("mediaType") == media_type and g.get("members")]
+    return bool(groups) and not any(str(m.get("libraryId")) == str(library_id)
+                                    for g in groups for m in g.get("members") or [])
 
 
 def _held_by_other_library(media_type: str, scope: str, ext_id) -> Optional[str]:

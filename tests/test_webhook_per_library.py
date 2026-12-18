@@ -54,14 +54,45 @@ def test_older_and_per_library_hooks_never_both_draw():
     assert wh._check_scoped_cooldown("sonarr", "", "9:1", "tv") == "library"
 
 
-def test_older_webhook_runs_when_the_library_misses():
+def test_older_webhook_runs_only_when_every_library_misses():
     setup()
+    wh._deferred_older.clear(); wh._scoped_runs.clear()
     ran = []
-    wh.defer_older("radarr", "5", lambda **kw: ran.append(kw), {"tmdb_id": 5})
-    assert wh.run_deferred_older("radarr::6") is False and not ran
-    assert wh.run_deferred_older("radarr::5") is True and ran == [{"tmdb_id": 5}]
-    assert wh.run_deferred_older("radarr::5") is False  # only once
-    assert wh.run_deferred_older("") is False
+    # Two library webhooks took the title, then the older one was held.
+    wh.scoped_started("radarr::5"); wh.scoped_started("radarr::5")
+    assert wh.defer_older("radarr", "5", lambda **kw: ran.append(kw), {"tmdb_id": 5}) == "held"
+    wh.scoped_finished("radarr::5", False)
+    assert ran == []                                   # one still running
+    wh.scoped_finished("radarr::5", False)
+    assert ran == [{"tmdb_id": 5}]                     # both missed: runs, once
+    wh.scoped_finished("radarr::5", False)
+    assert len(ran) == 1
+    # One finds it: the held one is dropped (no second drawing).
+    wh.scoped_started("radarr::6"); wh.scoped_started("radarr::6")
+    wh.defer_older("radarr", "6", lambda **kw: ran.append(kw), {"tmdb_id": 6})
+    wh.scoped_finished("radarr::6", False)
+    wh.scoped_finished("radarr::6", True)
+    assert len(ran) == 1
+    # The older one arrives after they're all done.
+    assert wh.defer_older("radarr", "6", lambda **kw: ran.append(kw), {}) == "drop"
+    wh.scoped_started("radarr::7"); wh.scoped_finished("radarr::7", False)
+    assert wh.defer_older("radarr", "7", lambda **kw: ran.append(kw), {}) == "run"
+    # run_tracked: a quiet miss inside counts as a miss, anything else as found.
+    wh.scoped_started("radarr::8")
+    wh.defer_older("radarr", "8", lambda **kw: ran.append("older8"), {})
+    wh.run_tracked(lambda: wh.note_quiet_miss("radarr::8"), "radarr::8", {})
+    assert ran[-1] == "older8"
+    wh.scoped_started("radarr::9")
+    wh.defer_older("radarr", "9", lambda **kw: ran.append("older9"), {})
+    wh.run_tracked(lambda: None, "radarr::9", {})
+    assert "older9" not in ran
+
+
+def test_library_in_no_group():
+    setup()
+    assert wh._library_in_no_group("movie", "99") is True
+    assert wh._library_in_no_group("movie", "7") is False
+    assert wh._library_in_no_group("movie", "") is False
 
 
 def test_cooldown_scope_by_name_and_library_id():
@@ -155,6 +186,30 @@ def test_prune_on_a_radarr_left_with_no_library():
     assert notes == []
 
 
+def test_not_linked_again_and_sync_only():
+    setup()
+    # gA isn't linked: the first Radarr (r1) serves it, so r2's old gA hook goes.
+    notes = [_hook(1, "Simposter (Movies A)", "group_id=gA"), _hook(2, "Simposter (Movies B)", "group_id=gB")]
+    _fake_arr(notes, [])
+    from backend.main import app
+    c = TestClient(app)
+    r = c.post("/api/arr/r2/webhook", json={"simposter_url": "http://simposter:8003", "prune_moved": True}).json()
+    assert r["moved"] == ["Simposter (Movies A)"], r
+    # r3 serves nothing: sync_only answers "none", a plain add explains why.
+    assert c.post("/api/arr/r3/webhook", json={"simposter_url": "http://s:8003", "sync_only": True}).json()["status"] == "none"
+    d = c.post("/api/arr/r3/webhook", json={"simposter_url": "http://s:8003"}).json()["detail"]
+    assert "No movie library uses this Radarr" in d, d
+
+
+def test_disabled_first_radarr():
+    setup()
+    from backend import database as db
+    ui = db.get_ui_settings()
+    ui["arrInstances"] = [{**R1, "enabled": False}, R2, R3]
+    ids = lambda inst: sorted(str(g["id"]) for g in arr_api._target_groups(inst, ui, None))
+    assert ids(R2) == ["gA", "gB"]   # first enabled Radarr takes the unlinked gA
+
+
 def test_prune_moved_and_group_name_hook():
     setup()
     notes = [
@@ -199,6 +254,7 @@ def test_prune_moved_and_group_name_hook():
 if __name__ == "__main__":
     _harness.run([test_older_and_per_library_hooks_never_both_draw, test_cooldown_scope_by_name_and_library_id,
                   test_title_held_by_another_library_stops_at_once, test_target_groups,
-                  test_older_webhook_runs_when_the_library_misses, test_library_id_hooks_and_filtered_status,
+                  test_older_webhook_runs_only_when_every_library_misses, test_library_in_no_group,
+                  test_not_linked_again_and_sync_only, test_disabled_first_radarr, test_library_id_hooks_and_filtered_status,
                   test_prune_on_a_radarr_left_with_no_library,
                   test_prune_moved_and_group_name_hook])

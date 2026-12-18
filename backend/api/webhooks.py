@@ -41,7 +41,10 @@ from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-expo
     _held_by_other_library,
     _other_library_groups,
     defer_older,
-    run_deferred_older,
+    note_quiet_miss,
+    run_tracked,
+    scoped_started,
+    _library_in_no_group,
     _update_movie_cache,
     _update_tv_cache,
     _fetch_item_labels,
@@ -158,7 +161,7 @@ def process_radarr_webhook_with_retry(
         if quiet_miss:
             logger.info(f"[RADARR_WEBHOOK] {title} (TMDb ID: {tmdb_id}) isn't in this webhook's library; "
                         "if it's in another library, that library's webhook makes its poster")
-            run_deferred_older(deferred_key)
+            note_quiet_miss(deferred_key)
             return
         logger.error(f"[RADARR_WEBHOOK] Could not find movie in Plex after retries: {title} (TMDb ID: {tmdb_id})")
         return
@@ -265,7 +268,7 @@ def process_sonarr_webhook_with_retry(
         if quiet_miss:
             logger.info(f"[SONARR_WEBHOOK] {title} (TVDb ID: {tvdb_id}) isn't in this webhook's library; "
                         "if it's in another library, that library's webhook makes its poster")
-            run_deferred_older(deferred_key)
+            note_quiet_miss(deferred_key)
             return
         logger.error(f"[SONARR_WEBHOOK] Could not find TV show in Plex after retries: {title} (TVDb ID: {tvdb_id})")
         return
@@ -402,7 +405,7 @@ def process_media_server_webhook_with_retry(
             logger.info("[MEDIA_SERVER_WEBHOOK:%s] %s isn't in this webhook's library (tmdb=%s tvdb=%s); "
                         "if it's in another library, that library's webhook makes its poster",
                         server_id, title, tmdb_id, tvdb_id)
-            run_deferred_older(deferred_key)
+            note_quiet_miss(deferred_key)
             return
         logger.error("[MEDIA_SERVER_WEBHOOK:%s] Could not find %s after retries: %s (tmdb=%s tvdb=%s)",
                       server_id, media_type, title, tmdb_id, tvdb_id)
@@ -1173,6 +1176,11 @@ def radarr_webhook(
         raise HTTPException(status_code=400, detail="library_id is required when server_id names a non-Plex server")
     # A URL that names no server (or one created before Plex was removed)
     # may still belong to a Jellyfin/Emby library -- see _resolve_webhook_target().
+    if is_plex_webhook and not (group_id or group) and _library_in_no_group("movie", library_id):
+        # A library removed since this webhook was made: search every library,
+        # as an older webhook does, instead of one that's gone (v1.9.143).
+        logger.info(f"[WEBHOOK] library_id={library_id} is in no library group any more; searching every library")
+        library_id = None
     _target_kind, _resolved_server, _resolved_library, webhook_candidates = _resolve_webhook_target(server_id, library_id, "movie", group_id or group)
     if _target_kind == "none":
         return {"status": "ignored", "reason": "No media server library found to look this item up on -- see the log for details"}
@@ -1299,9 +1307,17 @@ def radarr_webhook(
         # title waits: it runs only if that library doesn't hold it (v1.9.142).
         _dkey = f"radarr::{tmdb_id}" if _quiet else ""
 
+        _held = ""
+
         def _queue(func, **kw):
+            nonlocal _held
             if _skip == "library":
-                defer_older("radarr", str(tmdb_id), func, kw)
+                _held = defer_older("radarr", str(tmdb_id), func, kw)
+                if _held == "run":
+                    background_tasks.add_task(func, **kw)
+            elif _dkey:
+                scoped_started(_dkey)
+                background_tasks.add_task(run_tracked, func, _dkey, kw)
             else:
                 background_tasks.add_task(func, **kw)
 
@@ -1345,7 +1361,7 @@ def radarr_webhook(
                 deferred_key=_dkey,
             )
 
-        if _skip == "library":
+        if _skip == "library" and _held != "run":
             return {"status": "skipped", "event_type": event_type, "title": title, "tmdb_id": tmdb_id,
                     "reason": "A library's own webhook has this title; this one runs only if that library doesn't hold it"}
 
@@ -1431,6 +1447,11 @@ def sonarr_webhook(
         raise HTTPException(status_code=400, detail="library_id is required when server_id names a non-Plex server")
     # A URL that names no server (or one created before Plex was removed)
     # may still belong to a Jellyfin/Emby library -- see _resolve_webhook_target().
+    if is_plex_webhook and not (group_id or group) and _library_in_no_group("tv", library_id):
+        # A library removed since this webhook was made: search every library,
+        # as an older webhook does, instead of one that's gone (v1.9.143).
+        logger.info(f"[WEBHOOK] library_id={library_id} is in no library group any more; searching every library")
+        library_id = None
     _target_kind, _resolved_server, _resolved_library, webhook_candidates = _resolve_webhook_target(server_id, library_id, "tv", group_id or group)
     if _target_kind == "none":
         return {"status": "ignored", "reason": "No media server library found to look this item up on -- see the log for details"}
@@ -1592,9 +1613,17 @@ def sonarr_webhook(
         # title waits: it runs only if that library doesn't hold it (v1.9.142).
         _dkey = f"sonarr::{tvdb_id}:{seasons_key}" if _quiet else ""
 
+        _held = ""
+
         def _queue(func, **kw):
+            nonlocal _held
             if _skip == "library":
-                defer_older("sonarr", f"{tvdb_id}:{seasons_key}", func, kw)
+                _held = defer_older("sonarr", f"{tvdb_id}:{seasons_key}", func, kw)
+                if _held == "run":
+                    background_tasks.add_task(func, **kw)
+            elif _dkey:
+                scoped_started(_dkey)
+                background_tasks.add_task(run_tracked, func, _dkey, kw)
             else:
                 background_tasks.add_task(func, **kw)
 
@@ -1642,7 +1671,7 @@ def sonarr_webhook(
                 deferred_key=_dkey,
             )
 
-        if _skip == "library":
+        if _skip == "library" and _held != "run":
             return {"status": "skipped", "event_type": event_type, "title": title, "tvdb_id": tvdb_id,
                 "affected_seasons": sorted(list(affected_seasons)),
                     "reason": "A library's own webhook has this title; this one runs only if that library doesn't hold it"}

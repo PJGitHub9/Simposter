@@ -58,6 +58,9 @@ class ArrWebhookRequest(BaseModel):
     # v1.9.141 (setup wizard, after the group step): also remove this app's
     # per-library webhooks for libraries now linked to another Radarr/Sonarr.
     prune_moved: bool = False
+    # v1.9.143 (wizard sync): a Radarr/Sonarr that serves no library answers
+    # status "none" instead of an error.
+    sync_only: bool = False
 
 
 def _media_for(instance: dict) -> str:
@@ -78,7 +81,8 @@ def _target_groups(instance: dict, ui: dict, group_ids: Optional[List[str]]) -> 
     # wizard and Settings show it (v1.9.142).
     insts = [i for i in ui.get("arrInstances") or [] if isinstance(i, dict)]
     known = {str(i.get("id")) for i in insts}
-    same_type = [str(i.get("id")) for i in insts if i.get("type") == instance.get("type")]
+    # The first enabled one (v1.9.143): a switched-off Radarr sends nothing.
+    same_type = [str(i.get("id")) for i in insts if i.get("type") == instance.get("type") and i.get("enabled") is not False]
     unlinked = [g for g in groups if str(g.get("arrInstanceId") or "") not in known]
     if not same_type or same_type[0] == me:
         return linked + unlinked
@@ -175,8 +179,11 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     ui = db.get_ui_settings() or {}
     groups = ui.get("libraryGroups") or []
     targets = _target_groups(instance, ui, req.group_ids)
-    if not targets and not req.prune_moved:
+    if not targets and not (req.prune_moved or req.sync_only):
         kind = "movie" if _media_for(instance) == "movie" else "TV"
+        if any(g.get("mediaType") == _media_for(instance) and g.get("members") for g in groups if isinstance(g, dict)):
+            app = "Radarr" if instance.get("type") == "radarr" else "Sonarr"
+            raise HTTPException(status_code=400, detail=f"No {kind} library uses this {app}: link one to it in Settings -> Libraries (a library that isn't linked uses the first {app})")
         raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Libraries first)")
     secret = _current_secret()
     created, exists, errors = [], [], []
@@ -199,15 +206,19 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
     status = "created" if created else ("exists" if exists and not errors else "error")
     if created and errors:
         status = "partial"
-    if not targets:  # prune_moved on a Radarr/Sonarr left with no library (v1.9.142)
+    if not targets:  # prune_moved/sync_only on a Radarr/Sonarr with no library (v1.9.142)
         status = "none"
     listed = arr_client.list_webhooks(instance)
     tids = {str(g.get("id")) for g in targets}
     moved = []
     if req.prune_moved and not listed["error"]:
-        known = {str(i.get("id")) for i in ui.get("arrInstances") or [] if isinstance(i, dict)}
-        elsewhere = {str(g.get("id")) for g in groups if isinstance(g, dict)
-                     and str(g.get("arrInstanceId") or "") in known and str(g.get("arrInstanceId")) != str(instance.get("id"))}
+        # Libraries another Radarr/Sonarr of this kind serves now: linked to
+        # it, or not linked when it's the first one (v1.9.143).
+        elsewhere = set()
+        for other in ui.get("arrInstances") or []:
+            if isinstance(other, dict) and other.get("type") == instance.get("type") \
+                    and str(other.get("id")) != str(instance.get("id")) and other.get("enabled") is not False:
+                elsewhere |= {str(g.get("id")) for g in _target_groups(other, ui, None)}
         for w in listed["webhooks"]:
             gid = _hook_group(w, groups)
             if gid in elsewhere and gid not in tids:

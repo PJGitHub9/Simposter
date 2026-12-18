@@ -60,7 +60,7 @@ const groups = computed(() => settings.libraryGroups.value.filter(g => g.members
 const instancesFor = (type: 'movie' | 'tv') =>
   settings.arrInstances.value.filter(i => i.enabled !== false && i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
 const firstArrName = (type: 'movie' | 'tv') => {
-  const first = settings.arrInstances.value.find(i => i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
+  const first = settings.arrInstances.value.find(i => i.enabled !== false && i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
   return first?.name || first?.url || (type === 'tv' ? 'Sonarr' : 'Radarr')
 }
 const plexMember = (id: string) => groups.value.find(g => g.id === id)?.members.find(m => m.serverId === 'plex-1')

@@ -523,40 +523,56 @@ const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr:
 // v1.9.141: webhooks are set up on the Radarr/Sonarr step, but libraries are
 // linked to a Radarr/Sonarr on the group step after it. Once that's saved,
 // each Radarr/Sonarr gets the webhooks for the libraries now linked to it and
-// loses the ones for libraries linked to another. v1.9.142: also on a re-run
-// where the webhooks already existed (their own address is reused), all at
-// once in the background, with a note if one fails.
+// loses the ones for libraries another one serves. v1.9.142: also on a re-run
+// where the webhooks already existed. v1.9.143: a Radarr/Sonarr with no
+// webhook of its own uses the address typed here or another one's, and old
+// webhooks are only removed once every new one is in, so a library you move
+// never ends up with none. Runs in the background, with a note if one fails.
 const arrHooked = ref<{ types: string[]; url: string }>({ types: [], url: '' })
 const { error: notifyError } = useNotification()
 const syncArrWebhooks = () => {
   const { types, url } = arrHooked.value
   const typed = /^https?:\/\//i.test(url) ? url : ''
-  const one = async (inst: ArrInstance) => {
-    let base = types.includes(inst.type) ? typed : ''
-    if (!base) {
-      try {
-        const r = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhooks`)
-        const d = await r.json().catch(() => ({}))
-        base = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address || ''
-      } catch { /* not reachable: nothing to sync */ }
-    }
-    if (!base) return
-    const r = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhook`, {
+  const list = settings.arrInstances.value.filter(i => i.enabled !== false && i.url)
+  const enc = (id: string) => encodeURIComponent(id)
+  const appName = (inst: ArrInstance) => inst.name || (inst.type === 'radarr' ? 'Radarr' : 'Sonarr')
+  const post = async (inst: ArrInstance, base: string, prune: boolean) => {
+    const r = await fetch(`${apiBase}/api/arr/${enc(inst.id)}/webhook`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ simposter_url: base, prune_moved: true }),
+      body: JSON.stringify({ simposter_url: base, sync_only: true, prune_moved: prune }),
     })
     const d = await r.json().catch(() => ({}))
     if (!r.ok || d.status === 'error' || d.status === 'partial') {
-      throw new Error(`${inst.name || (inst.type === 'radarr' ? 'Radarr' : 'Sonarr')}: ${d.detail || d.error || `failed (${r.status})`}`)
+      throw new Error(`${appName(inst)}: ${d.detail || d.error || `failed (${r.status})`}`)
     }
   }
-  const list = settings.arrInstances.value.filter(i => i.enabled !== false && i.url)
-  void Promise.allSettled(list.map(one)).then(res => {
-    const failed = res.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
+  void (async () => {
+    // Each one's own Simposter address, from its existing webhooks.
+    const own: Record<string, string> = {}
+    await Promise.all(list.map(async inst => {
+      try {
+        const r = await fetch(`${apiBase}/api/arr/${enc(inst.id)}/webhooks`)
+        const d = await r.json().catch(() => ({}))
+        own[inst.id] = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address || ''
+      } catch { own[inst.id] = '' }
+    }))
+    // Kinds in use: set up here, or with a webhook in any of that kind.
+    const inUse = new Set([...types, ...list.filter(i => own[i.id]).map(i => i.type)])
+    const baseFor = (inst: ArrInstance) => own[inst.id]
+      || (types.includes(inst.type) ? typed : '')
+      || list.map(i => own[i.id]).find(Boolean) || typed
+    const todo = list.filter(i => inUse.has(i.type)).map(i => ({ inst: i, base: baseFor(i) })).filter(x => x.base)
+    // First add the missing ones everywhere; only then remove moved ones.
+    const added = await Promise.allSettled(todo.map(x => post(x.inst, x.base, false)))
+    const failed = added.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
     if (failed.length) {
-      notifyError(`Couldn't update the webhooks for the library links (${failed.join('; ')}). Settings → Media Servers can add them.`, 12000)
+      notifyError(`Couldn't add the webhooks for the library links (${failed.join('; ')}), so the old ones were kept. Settings → Media Servers can add them.`, 12000)
+      return
     }
-  })
+    const pruned = await Promise.allSettled(todo.map(x => post(x.inst, x.base, true)))
+    const failed2 = pruned.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
+    if (failed2.length) notifyError(`Couldn't remove the moved webhooks (${failed2.join('; ')}). Settings → Media Servers lists them as older.`, 12000)
+  })()
 }
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
 // First run: what to do with the titles already in each library group (started after Finish).

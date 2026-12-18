@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.143 (2026-12-18)
+
+### Fixed
+- Setup wizard re-run: moving a library to a Radarr/Sonarr that had no webhook yet could leave the library with none. The wizard now uses the address typed on the Radarr/Sonarr step or another one's, adds every new webhook first, and removes old ones only once they're all in; if adding fails, the old ones stay and a note says so.
+- A kept older webhook could draw a title twice when one library's webhook missed it while another library's found it. The older one now runs only when every library webhook that took the title missed it, and is dropped as soon as one finds it.
+- A library set back to "Not linked" loses its webhook in the Radarr/Sonarr that no longer serves it.
+- A webhook for a library that no longer exists (`?library_id=`) searches every library instead of blocking the title.
+- Unlinked libraries go to the first enabled Radarr/Sonarr. Settings → Libraries says "Not linked" and explains that the link also picks who sends the library's webhook.
+- A Simposter behind a reverse-proxy path keeps that path when the wizard reuses an existing webhook's address.
+- Clearer message when a second Radarr/Sonarr has no library linked to it. WEBHOOKS.md now shows per-library addresses only.
+
 ## v1.9.142 (2026-12-18)
 
 ### Fixed
