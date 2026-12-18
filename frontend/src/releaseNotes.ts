@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.147',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Presets: when you have no thumb art (or title card) overlays yet, a preset's Overlays tab says so and links straight to the right part of the Overlays page.",
+          'The Overlays tab on a preset shows how many overlays it carries.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.146',
     date: '2026-12-18',
     sections: [

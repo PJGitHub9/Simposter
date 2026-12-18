@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.147 (2026-12-18)
+
+### Fixed
+- Presets: a thumb art or title card preset's Overlays tab with no overlays of that kind yet now says so, with a link that opens Overlays on the right kind (it showed only "No overlays on this preset" and no way to add one). The Overlays tab shows how many overlays the preset has.
+- Overlays page opens on poster, title card or thumb art overlays from a link (?kind=).
+
 ## v1.9.146 (2026-12-18)
 
 ### Fixed

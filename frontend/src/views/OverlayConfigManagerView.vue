@@ -2929,6 +2929,9 @@ onMounted(() => {
   // Links from Settings → Advanced ("Settings on other pages") open a section.
   const section = route.query.section
   if (section === 'scheduler' || section === 'advanced') openSection(section)
+  // v1.9.147: a preset's "Make one in Overlays" link opens the matching kind.
+  const kind = route.query.kind
+  if (kind === 'poster' || kind === 'card' || kind === 'thumb') overlayKind.value = kind
 })
 </script>
 

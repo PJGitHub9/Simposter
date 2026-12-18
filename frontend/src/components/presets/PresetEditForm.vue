@@ -186,6 +186,11 @@ const fallbackSummary = computed(() => {
 
 // Overlay configs and fonts for the dropdowns (fetched once per page load).
 const overlayConfigs = ref<{ id: string; name: string }[]>([])
+const overlayConfigsLoaded = ref(false)
+// v1.9.147: with no overlays of this kind yet, the Overlays tab says so and
+// links to the right part of the Overlays page (it used to show only "No overlays").
+const overlayKindName = computed(() => (overlayShape.value === 'card' ? 'title card' : overlayShape.value === 'thumb' ? 'thumb art' : 'poster'))
+const overlayCount = computed(() => seriesLists.value.ids.length)
 const fonts = ref<string[]>([])
 onMounted(async () => {
   load()
@@ -197,6 +202,7 @@ onMounted(async () => {
     overlayConfigs.value = (oc.configs || [])
       .filter((c: any) => ((c.shape === 'card' || c.shape === 'thumb') ? c.shape : 'poster') === overlayShape.value)
       .map((c: any) => ({ id: c.id, name: c.name }))
+    overlayConfigsLoaded.value = true
     fonts.value = fo.fonts || []
   } catch {
     // dropdowns stay empty; typing still works
@@ -318,13 +324,17 @@ defineExpose({ dirty })
       </div>
       <div class="pef-groups" role="tablist">
         <button v-for="g in availableGroups" :key="g.id" type="button" :class="{ active: group === g.id }" @click="group = g.id">{{ g.label }}</button>
-        <button v-if="hasOverlays" type="button" :class="{ active: group === 'overlays' }" @click="group = 'overlays'">Overlays</button>
+        <button v-if="hasOverlays" type="button" :class="{ active: group === 'overlays' }" @click="group = 'overlays'">Overlays<span v-if="overlayCount" class="pef-count">{{ overlayCount }}</span></button>
       </div>
     </div>
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
     <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
     <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every thumb art made with this preset, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
+    <p v-if="group === 'overlays' && overlayConfigsLoaded && !overlayConfigs.length" class="pef-empty-kind">
+      You have no {{ overlayKindName }} overlays yet, so there's nothing to add here.
+      <RouterLink :to="{ path: '/overlays', query: { kind: overlayShape } }">Make one in Overlays</RouterLink>, then come back and add it to this preset.
+    </p>
     <PresetOverlayList
       v-if="group === 'overlays'"
       :model-value="shownLists"
@@ -413,6 +423,9 @@ defineExpose({ dirty })
 .pef-fallback-summary { padding: 10px 12px; border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 10px; background: rgba(61, 214, 183, 0.05); font-size: var(--fs-small); }
 .pef-fallback-summary ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
 .pef-fallback-warn { margin: 8px 0 0; color: #f0b429; }
+.pef-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-meta); background: rgba(61, 214, 183, 0.14); color: var(--accent, #3dd6b7); }
+.pef-empty-kind { margin: 0; padding: 10px 12px; border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 10px; background: rgba(61, 214, 183, 0.05); font-size: var(--fs-small); }
+.pef-empty-kind a { color: var(--accent, #3dd6b7); font-weight: 600; }
 .pef-note { margin: 0; font-size: var(--fs-meta); color: var(--text-secondary, #9aa); }
 .pef-sections { display: flex; flex-direction: column; gap: 14px; }
 .pef-section { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.015); }
