@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useBatchThumbPreview } from '@/composables/useBatchThumbPreview'
@@ -1009,6 +1009,19 @@ const preloadShowPreview = async (show: any) => {
   }
 }
 
+// v1.9.151: watchers ask through this, so a burst of changes (template, preset
+// reset, preset load, show, season) sends one preview, not one each; a request
+// the browser cancels still renders on the server.
+let previewDebounceTimer: ReturnType<typeof setTimeout> | null = null
+const debouncedFetchPreview = () => {
+  if (previewDebounceTimer) clearTimeout(previewDebounceTimer)
+  previewDebounceTimer = setTimeout(() => {
+    previewDebounceTimer = null
+    fetchPreview()
+  }, 300)
+}
+onUnmounted(() => { if (previewDebounceTimer) clearTimeout(previewDebounceTimer) })
+
 const fetchPreview = async (isPreload = false) => {
   // If this is a manual fetch (not preload), cancel any scheduled preload
   if (!isPreload) {
@@ -1277,7 +1290,7 @@ watch(totalPages, () => {
 watch(selectedTemplate, (newTemplate) => {
   selectedPreset.value = ''
   previewCache.value = {}
-  fetchPreview()
+  debouncedFetchPreview()
 
   // Schedule a preload if we have a movie selected and now have a template
   if (newTemplate && currentPreviewMovie.value) {
@@ -1288,7 +1301,7 @@ watch(selectedTemplate, (newTemplate) => {
 // Update preview when preset or selected movie changes
 watch(selectedPreset, () => {
   previewCache.value = {}
-  fetchPreview()
+  debouncedFetchPreview()
 
   // Schedule a preload for the new preset/template combination
   if (selectedPreset.value && currentPreviewMovie.value) {
@@ -1300,7 +1313,7 @@ watch(currentPreviewMovie, () => {
   // When seasons are enabled, the currentSeason watch will handle preview fetching
   // When seasons are disabled, we need to fetch the show-level preview
   if (!includeSeasons.value) {
-    fetchPreview()
+    debouncedFetchPreview()
   }
   // If includeSeasons is true, the watch(currentSeason) will trigger when seasons load
 })
@@ -1312,7 +1325,7 @@ watch(currentSeason, (newSeason, oldSeason) => {
   // Fetch preview when we have a valid season (not null)
   // This handles both initial load and navigation between seasons
   if (newSeason && includeSeasons.value) {
-    fetchPreview()
+    debouncedFetchPreview()
   }
 })
 

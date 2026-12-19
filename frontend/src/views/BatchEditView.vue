@@ -771,14 +771,17 @@ const fetchPreview = async () => {
   }
 }
 
-// Debounced version for watchers to avoid rapid re-renders
+// Debounced version for watchers to avoid rapid re-renders. v1.9.151: template,
+// preset and movie changes all go through it (each sent its own preview, and a
+// cancelled request still renders on the server), and 300 ms covers the
+// template -> preset reset -> preset load chain.
 const debouncedFetchPreview = () => {
   if (previewDebounceTimer) {
     clearTimeout(previewDebounceTimer)
   }
   previewDebounceTimer = setTimeout(() => {
     fetchPreview()
-  }, 150)
+  }, 300)
 }
 
 // Watch for changes to fetch posters and labels
@@ -804,13 +807,13 @@ watch(totalPages, () => {
 watch(selectedTemplate, () => {
   selectedPreset.value = ''
   previewCache.value = {}
-  fetchPreview()
+  debouncedFetchPreview()
 })
 
 // Update preview when preset or selected movie changes
 watch(selectedPreset, () => {
   previewCache.value = {}
-  fetchPreview()
+  debouncedFetchPreview()
 })
 
 watch(currentPreviewMovie, () => {

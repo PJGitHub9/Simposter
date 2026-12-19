@@ -1,6 +1,9 @@
 from fastapi import APIRouter, HTTPException
 from io import BytesIO
+import json
+import threading
 import time
+from typing import Any, Dict, Optional
 import sqlite3
 
 from ..config import logger, load_presets, get_movie_tmdb_id
@@ -57,8 +60,53 @@ def _media_server_poster_fallback(rating_key: str, is_tv: bool):
 from ..rendering import is_own_image_path
 
 
+# v1.9.151: Batch Edit sent the same preview five times in 1.5 s (template,
+# preset and movie changes each asked for one). A browser cancelling a request
+# doesn't stop the render, so all five ran side by side and the last one took
+# 30 s. A request identical to one still rendering now waits for that render
+# and gets the same answer.
+_inflight: Dict[str, "_Shared"] = {}
+_inflight_lock = threading.Lock()
+
+
+class _Shared:
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.result: Any = None
+        self.error: Optional[BaseException] = None
+
+
 @router.post("/preview")
 def api_preview(req: PreviewRequest):
+    try:
+        key = json.dumps(req.model_dump(), sort_keys=True, default=str)
+    except Exception:
+        return _render_preview(req)
+    with _inflight_lock:
+        shared = _inflight.get(key)
+        owner = shared is None
+        if owner:
+            shared = _inflight[key] = _Shared()
+    if not owner:
+        shared.done.wait(timeout=180)
+        if not shared.done.is_set():
+            return _render_preview(req)
+        if shared.error is not None:
+            raise shared.error
+        return shared.result
+    try:
+        shared.result = _render_preview(req)
+        return shared.result
+    except BaseException as e:
+        shared.error = e
+        raise
+    finally:
+        with _inflight_lock:
+            _inflight.pop(key, None)
+        shared.done.set()
+
+
+def _render_preview(req: PreviewRequest):
     # Input validation
     try:
         if req.template_id:

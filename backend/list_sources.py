@@ -218,7 +218,11 @@ def _refresh_in_background(key: str) -> None:
 
     def run():
         try:
-            _fetch_and_store(key)
+            if provider_of(key) == "mdblist":
+                from .mdblist_client import get_list as mdb_get_list
+                mdb_get_list(key, force=True)
+            else:
+                _fetch_and_store(key)
         except Exception as e:
             from .config import redact_secrets
             logger.info("[LISTS] Refreshing %s failed, keeping the cached copy: %s", key, redact_secrets(e))
@@ -237,10 +241,19 @@ def get_list(value: Any, fetch: bool = True, force: bool = False, wait: bool = F
     if not key:
         return None
     provider = provider_of(key)
+    from . import database as db
     if provider == "mdblist":
         from .mdblist_client import get_list as mdb_get_list
+        # v1.9.151: same as the other list services. A preview or send used to
+        # wait for every out-of-date MDBList list (about 2 s each, one after
+        # another: an 11 s preview). Use the cached copy and refresh it in the
+        # background; Overlay Refresh (wait=True) still fetches first.
+        if fetch and not force and not wait:
+            cached = db.get_list_cache(key)
+            if cached and time.time() - cached["fetched_at"] >= cache_seconds() and not missing_setup(key):
+                _refresh_in_background(key)
+                return cached
         return mdb_get_list(key, fetch=fetch, force=force)
-    from . import database as db
     cached = db.get_list_cache(key)
     fresh = cached and time.time() - cached["fetched_at"] < cache_seconds()
     if (fresh and not force) or not fetch or missing_setup(key):

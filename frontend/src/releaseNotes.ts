@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.151',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          "Previews no longer wait for MDBList lists that are due a refresh: the saved copy is used and the list is refreshed in the background, like the other list services. Overlay Refresh still gets the latest lists first.",
+          'Batch Edit sends one preview after you change the template, preset or title, instead of one per change.',
+          'If the same preview is asked for again while it is still being drawn, both get the one picture instead of drawing it twice.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.150',
     date: '2026-12-19',
     sections: [

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.151 (2026-12-19)
+
+### Performance
+- MDBList lists past their refresh time are returned from the cache and re-fetched in the background (as the other list services already were). A preview with "on list" overlay rules waited for each one in turn, about 2 s per list (an 11.7 s preview with 5 lists). Overlay Refresh (`wait=True`) still fetches first.
+- `/api/preview`: a request identical to one still rendering waits for it and gets the same result. A cancelled browser request doesn't stop its render, so bursts of the same preview ran side by side (five in 1.5 s, the last taking 30 s).
+- Batch Edit (movies and TV): template, preset, title and season changes go through one 300 ms debounce, so a burst of changes sends one preview.
+
 ## v1.9.150 (2026-12-19)
 
 ### Fixed
