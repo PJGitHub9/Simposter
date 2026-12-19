@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.152 (2026-12-19)
+
+### Performance
+- Logo colour analysis (`white` logo preference) is cached per URL for the life of the process; failed downloads are not cached. Every preview, thumb art preview and logo pick used to download and measure up to six logos again (5 s for one pick in a user log).
+- The analysis computes HSV saturation/value with NumPy instead of a per-pixel `colorsys` loop (same numbers, about 12x faster).
+
+### Changed
+- `[PREVIEW] Render time` adds "choosing art" and "drawing" times; `_download_image` logs downloads taking 1.5 s or more, with their size.
+
 ## v1.9.151 (2026-12-19)
 
 ### Performance

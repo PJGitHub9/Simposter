@@ -144,6 +144,8 @@ def _download_image(url: str) -> Image.Image:
     # resolver returns now and then during a busy batch.
     max_retries = 0 if disk_raw is not None else 3
     resp = _BytesResponse(disk_raw) if disk_raw is not None else None
+    import time as _time
+    _dl_start = _time.perf_counter()
     for attempt in range(max_retries):
         try:
             # Increase timeout from 20s to 60s for slow connections
@@ -176,6 +178,11 @@ def _download_image(url: str) -> Image.Image:
             raise ValueError(f"Failed to download image: {url}") from e
     if is_kometa_asset and not isinstance(resp, _BytesResponse) and resp is not None:
         kometa_assets.write_image(url, resp.content)
+    # v1.9.152: say when a download is what made a render slow.
+    _dl_secs = _time.perf_counter() - _dl_start
+    if disk_raw is None and resp is not None and _dl_secs >= 1.5:
+        logger.info("[RENDER] Downloading an image took %.1f s (%.1f MB): %s",
+                    _dl_secs, len(resp.content) / 1e6, url[:120])
 
     # Store in cache (evict LRU if over limit)
     with _IMAGE_BYTE_CACHE_LOCK:

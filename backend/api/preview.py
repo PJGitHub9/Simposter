@@ -822,6 +822,8 @@ def _render_preview(req: PreviewRequest):
         logo_mode_val = render_options.get("logo_mode", "first")
         effective_logo_url = None if logo_mode_val == "none" else logo_url
 
+        # v1.9.152: the log line splits the time into choosing the art and drawing.
+        draw_start = time.perf_counter()
         # Use overlay cache only if we have a background_url (can't use cache when fetching from TMDb)
         if req.preset_id and background_url:
             img = render_with_overlay_cache(
@@ -840,10 +842,13 @@ def _render_preview(req: PreviewRequest):
                 render_options,
             )
 
-        elapsed_ms = (time.perf_counter() - start_time) * 1000
+        now = time.perf_counter()
+        elapsed_ms = (now - start_time) * 1000
         logger.info(
-            "[PREVIEW] Render time %.1f ms template=%s preset=%s cache=%s",
+            "[PREVIEW] Render time %.1f ms (choosing art %.0f ms, drawing %.0f ms) template=%s preset=%s cache=%s",
             elapsed_ms,
+            (draw_start - start_time) * 1000,
+            (now - draw_start) * 1000,
             template_id,
             req.preset_id or "none",
             "on" if use_overlay_cache else "off",

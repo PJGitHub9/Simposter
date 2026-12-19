@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.152',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          "Picking a white logo remembers each logo's colour, so previews and thumb art previews no longer download and check the same logos every time.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The preview log line now says how long choosing the art and drawing took, and a slow image download is logged with its size.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.151',
     date: '2026-12-19',
     sections: [
