@@ -14,11 +14,13 @@ written to the overlay refresh log.
 """
 from __future__ import annotations
 
+import json
 import threading
 import time
+from collections import OrderedDict
 import uuid
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .config import logger
 from . import database as db
@@ -543,6 +545,52 @@ def _upload_tracked(client, server_id: str, state: Dict[str, Any], payload: byte
     return new_key
 
 
+# v1.9.150: one title tracked on Plex, Jellyfin and Silo was drawn three times
+# per refresh, with the same inputs. The last few renders are kept by their
+# inputs, so the copies after the first reuse it (the "Media server" overlay rule
+# puts the server in the options, so a copy that looks different still renders).
+_RENDER_MEMO: "OrderedDict[str, Dict[Any, Any]]" = OrderedDict()
+_RENDER_MEMO_LOCK = threading.Lock()
+_RENDER_MEMO_SIZE = 2  # a drawn poster is ~25 MB in memory; copies of one title come one after another
+
+
+def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool) -> Tuple[bytes, str]:
+    from .rendering import render_poster_image
+    from .api.save import encode_poster_for_plex
+    key: Optional[str] = None
+    try:
+        from .overlay_engine import overlay_elements_for_options
+        key_opts = opts
+        elements = overlay_elements_for_options(dict(state.get("options") or {}), state.get("template_id"))
+        if not any(str(c.get("field") or "").lower() == "media_server"
+                   for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):
+            # No overlay looks at the server, so its name doesn't change the picture.
+            meta = dict(opts.get("metadata") or {})
+            meta.pop("media_server", None)
+            key_opts = {**opts, "metadata": meta}
+        key = json.dumps([state.get("template_id"), state.get("background_url"), state.get("logo_url"), key_opts],
+                         sort_keys=True, default=str)
+    except Exception:
+        key = None
+    entry: Optional[Dict[Any, Any]] = None
+    if key is not None:
+        with _RENDER_MEMO_LOCK:
+            entry = _RENDER_MEMO.get(key)
+            if entry is not None and for_plex in entry:
+                return entry[for_plex]
+    img = entry["img"] if entry is not None else render_poster_image(
+        state["template_id"], state["background_url"], state.get("logo_url"), opts)
+    out = encode_poster_for_plex(img, for_plex=for_plex)
+    if key is not None:
+        with _RENDER_MEMO_LOCK:
+            slot = _RENDER_MEMO.setdefault(key, {"img": img})
+            slot[for_plex] = out
+            _RENDER_MEMO.move_to_end(key)
+            while len(_RENDER_MEMO) > _RENDER_MEMO_SIZE:
+                _RENDER_MEMO.popitem(last=False)
+    return out
+
+
 def refresh_state(state: Dict[str, Any], checked: Optional[Dict[str, Any]] = None, source: str = "overlay_refresh") -> Dict[str, Any]:
     """Re-render one tracked poster from its stored source art and upload it.
     Returns {"status": "updated"|"failed", "detail": ...}."""
@@ -573,9 +621,9 @@ def refresh_state(state: Dict[str, Any], checked: Optional[Dict[str, Any]] = Non
     opts = checked["options"]
     if clean_base:
         img = overlay_only.render_overlay_only(base, opts, template_id=state["template_id"])
+        payload, content_type = encode_poster_for_plex(img, for_plex=is_plex)
     else:
-        img = render_poster_image(state["template_id"], state["background_url"], state.get("logo_url"), opts)
-    payload, content_type = encode_poster_for_plex(img, for_plex=is_plex)
+        payload, content_type = _render_shared(state, opts, is_plex)
     original_key = rating_key
     rating_key = _upload_tracked(client, server_id, state, payload, content_type)
     if clean_base and str(rating_key) != str(original_key):

@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.150',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Changed Outside Simposter: putting back a poster on Jellyfin, Emby or Silo no longer fails with "No cached poster" when the poster was first made for Plex. Simposter draws it again instead.',
+          "Following a MediUX set: the log now says what each error was, not just how many.",
+        ],
+      },
+      {
+        title: 'Faster',
+        items: [
+          'Overlay Refresh draws a poster once for all your servers instead of once per server, so a big refresh (like a daily countdown overlay) takes about a third of the time.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.149',
     date: '2026-12-18',
     sections: [

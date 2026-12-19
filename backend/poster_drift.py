@@ -470,7 +470,41 @@ def resend(server_id: str, rating_key: str, asset_type: str = "poster") -> bool:
         logger.info("[DRIFT] Re-sent Simposter's poster for %s to %s", _title(rating_key), server_id)
         return True
     except Exception as e:
+        # v1.9.150: the resend cache keeps one render per title, under the key it
+        # was made for (usually the Plex one). A copy synced to Jellyfin/Emby/Silo
+        # has no cache under its own item id, so draw it again from what Overlay
+        # Refresh tracks for that copy.
+        if _rerender_and_send(server_id, rating_key):
+            return True
         logger.warning("[DRIFT] Couldn't re-send the poster for %s: %s", _title(rating_key), getattr(e, "detail", e))
+        return False
+
+
+def _rerender_and_send(server_id: str, rating_key: str) -> bool:
+    """Draw the poster tracked for this copy again and upload it. False when
+    nothing usable is tracked (the caller logs why)."""
+    try:
+        from .overlay_refresh import _fresh_options, is_clean_base
+        state = db.get_overlay_state(server_id, str(rating_key))
+        if not state or not state.get("template_id") or not state.get("background_url") or is_clean_base(state):
+            return False
+        from .rendering import render_poster_image
+        from .api.save import encode_poster_for_plex
+        from .media_server.base import ImageType
+        from .media_server.registry import get_client
+        client = get_client(server_id)
+        if client is None:
+            return False
+        opts = _fresh_options(state)
+        opts["metadata"] = dict(opts.get("metadata") or {}, media_server=server_id)
+        img = render_poster_image(state["template_id"], state["background_url"], state.get("logo_url"), opts)
+        data, content_type = encode_poster_for_plex(img, for_plex=server_id.startswith("plex"))
+        client.upload_image(rating_key, ImageType.POSTER, data, content_type)
+        logger.info("[DRIFT] Drew and re-sent Simposter's poster for %s to %s (no saved copy for this server)",
+                    _title(rating_key), server_id)
+        return True
+    except Exception as e:
+        logger.debug("[DRIFT] Couldn't draw the poster again for %s on %s: %s", rating_key, server_id, e)
         return False
 
 

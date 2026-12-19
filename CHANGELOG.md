@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.150 (2026-12-19)
+
+### Fixed
+- Changed Outside Simposter (resend): a poster synced to Jellyfin/Emby/Silo has no resend cache under its own item id, so putting it back failed with "No cached poster for <id>". It is now drawn again from the Overlay Refresh state tracked for that copy and uploaded.
+- MediUX set import: each error is logged (first 5), not only the count.
+
+### Performance
+- Overlay Refresh keeps the last two renders by their inputs. Copies of one title on several servers reuse the render (and the encoded file, per Plex/non-Plex) instead of drawing it again; overlays with a "Media server" rule still render per server.
+
 ## v1.9.149 (2026-12-18)
 
 ### Changed

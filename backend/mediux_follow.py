@@ -526,6 +526,11 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     logger.info("[MEDIUX_FOLLOW] Imported set %s by %s for %s: sent %s, skipped %s, %d error(s)",
                 set_id, creator or "?", title or item_key, sent or "nothing",
                 [x["piece"] for x in skipped] or "nothing", len(errors))
+    # v1.9.150: say what went wrong, not just how many (Widow's Bay: "3 error(s)").
+    for err in errors[:5]:
+        logger.warning("[MEDIUX_FOLLOW]   %s: %s", title or item_key, str(err)[:300])
+    if len(errors) > 5:
+        logger.warning("[MEDIUX_FOLLOW]   ... and %d more", len(errors) - 5)
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors, "waiting": waiting,
             "filled": gaps["filled"], "kept": gaps["kept"], "replaced": gaps["replaced"], "reset": gaps["reset"],
             "others": from_others}
