@@ -9,8 +9,10 @@ import ipaddress
 import posixpath
 import re
 import socket
+import threading
+import time
 from urllib.parse import urlparse
-from typing import Optional, List, Any, Dict
+from typing import Optional, List, Any, Dict, Tuple
 from fastapi import HTTPException, status
 
 
@@ -55,6 +57,16 @@ _METADATA_ADDRESSES = {
 }
 
 
+# v1.9.153: each image download looked its host up four times for this check
+# (twice per check, and safe_get() checks again), plus once to connect. On a
+# network whose DNS stalls now and then (a 5 s resolver timeout), every lookup
+# was another chance to wait, and a TMDb preview took 5-16 s. Answers are kept
+# briefly; a name that doesn't resolve is looked up again next time.
+_RESOLVE_TTL = 120.0
+_RESOLVE_CACHE: Dict[str, Tuple[float, List["ipaddress._BaseAddress"]]] = {}
+_RESOLVE_LOCK = threading.Lock()
+
+
 def _resolve_all(hostname: str) -> List["ipaddress._BaseAddress"]:
     """Every address a hostname resolves to, IPv4 and IPv6. Empty if it can't be
     resolved. Checking only one IPv4 address let a host whose AAAA record (or
@@ -63,6 +75,22 @@ def _resolve_all(hostname: str) -> List["ipaddress._BaseAddress"]:
         return [ipaddress.ip_address(hostname)]
     except ValueError:
         pass
+    key = hostname.lower()
+    now = time.monotonic()
+    with _RESOLVE_LOCK:
+        hit = _RESOLVE_CACHE.get(key)
+        if hit and now - hit[0] < _RESOLVE_TTL:
+            return list(hit[1])
+    out = _lookup(hostname)
+    if out:
+        with _RESOLVE_LOCK:
+            if len(_RESOLVE_CACHE) > 500:
+                _RESOLVE_CACHE.clear()
+            _RESOLVE_CACHE[key] = (now, list(out))
+    return out
+
+
+def _lookup(hostname: str) -> List["ipaddress._BaseAddress"]:
     try:
         infos = socket.getaddrinfo(hostname, None)
     except (socket.gaierror, UnicodeError, OSError):

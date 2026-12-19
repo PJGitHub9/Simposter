@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.153',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          "Image downloads look up the site's address once every two minutes instead of four times per image. On a network whose DNS sometimes stalls, each extra lookup could add 5 seconds to a preview.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.152',
     date: '2026-12-19',
     sections: [

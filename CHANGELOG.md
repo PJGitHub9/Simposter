@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.153 (2026-12-19)
+
+### Performance
+- SSRF check (`middleware/validation._resolve_all`): resolved addresses are kept for 120 s per hostname; failed lookups are not kept. Each image download resolved its host four times for the check (two lookups per check, checked by both `_download_image` and `safe_get`) plus once to connect. A user's log showed every TMDb download taking exactly 5.2 s or 10.2 s whatever its size: a resolver timeout hit on one or two of those lookups.
+
 ## v1.9.152 (2026-12-19)
 
 ### Performance
