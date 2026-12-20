@@ -78,7 +78,8 @@ async function loadPresets() {
   } catch { /* the select stays empty */ }
 }
 
-const canAdd = computed(() => !props.unsaved && !busy.value && /^https?:\/\//i.test(address.value.trim()))
+const addressOk = computed(() => /^https?:\/\//i.test(address.value.trim()))
+const canAdd = computed(() => !props.unsaved && !busy.value && addressOk.value)
 
 async function add() {
   if (!canAdd.value) return
@@ -195,6 +196,8 @@ watch(() => props.unsaved, u => { if (!u) load() })
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" />
       </label>
+      <!-- v1.9.155: say why Add webhook is greyed out instead of leaving it to guesswork. -->
+      <p v-if="!addressOk" class="test-result-inline arr-hook-msg">Type the Simposter address, starting with http:// or https://, to add a webhook.</p>
       <p v-if="!groups.length" class="scan-hint">No {{ type === 'radarr' ? 'movie' : 'TV' }} library uses {{ app }}. Pick it for a library in Settings → Libraries first.</p>
     </template>
     <p v-if="message" class="test-result-inline arr-hook-msg" :class="{ ok: message.ok }">

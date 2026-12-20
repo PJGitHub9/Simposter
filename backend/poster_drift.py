@@ -345,7 +345,7 @@ def poster_mode_for(server_id: str, rating_key: str) -> Tuple[str, Optional[int]
 
 
 def check_after_download(server_id: Optional[str], rating_key: str, poster_path: Any,
-                         asset_type: str = "poster") -> Optional[Dict[str, Any]]:
+                         asset_type: str = "poster", is_collection: bool = False) -> Optional[Dict[str, Any]]:
     """Called by a scan right after it re-downloaded a poster/logo/backdrop
     whose version changed. Compares it with what Simposter last sent; marks
     and handles a drift. Returns the drift info, or None.
@@ -355,12 +355,17 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
     poster, so the overlays go back on it (overlay_only.on_external_poster)
     instead of the configured action -- no mark, list entry or notification.
     The same applies to an overlay_only poster Simposter never sent (no
-    fingerprint): the other app's poster is assumed clean."""
+    fingerprint): the other app's poster is assumed clean.
+
+    Collections (v1.9.155): collection posters are made by hand, so a change
+    is only ever reported (listed, and notified unless the action is "list");
+    nothing is sent back or redrawn, whatever the action says."""
     server_id = server_id or "plex-1"
     try:
         poster_mode, season_index = ("full", None)
         override, plan = (None, None)
-        if asset_type == "poster":
+        collection = asset_type == "poster" and (is_collection or db.is_collection_key(str(rating_key)))
+        if asset_type == "poster" and not collection:
             poster_mode, season_index = poster_mode_for(server_id, rating_key)
             # The title's own "If it changes on the server" (poster plans, v1.9.38) wins.
             from . import poster_plan
@@ -380,6 +385,8 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
         # how the other app's new poster gets its overlays back.
         if action == "off" and poster_mode != "overlay_only":
             return None
+        if collection and action == "resend":
+            action = "notify"  # alert only: a collection poster is never put back
         with db.get_db() as conn:
             cur = conn.cursor()
             cur.execute(
@@ -388,6 +395,8 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
                 (server_id, str(rating_key), asset_type),
             )
             row = cur.fetchone()
+        if not row and collection:
+            return None  # nothing of Simposter's to compare with
         if not row:
             # Simposter never sent this poster. For an overlay-only title the
             # new version is the other app's poster, assumed clean: apply the
@@ -407,7 +416,7 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
         result = compare(row[0], current)
         if not result["drift"]:
             return None
-        if poster_mode == "overlay_only":
+        if poster_mode == "overlay_only" and not collection:
             from . import overlay_only
             _clear_mark(server_id, rating_key)
             overlay_only.on_external_poster(server_id, str(rating_key), season_index)
@@ -430,7 +439,7 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
                 (result["score"], action, server_id, str(rating_key), asset_type),
             )
         info = {"server_id": server_id, "rating_key": str(rating_key), "asset_type": asset_type, "title": title, **result}
-        if action == "resend":
+        if action == "resend" and not collection:
             if override == "put_back" and plan:
                 from . import poster_plan
                 info["resent"] = poster_plan.put_back(server_id, str(rating_key), plan)
@@ -450,6 +459,11 @@ def _title(rating_key: str) -> str:
         title, year = db.get_title_for_rating_key(str(rating_key))
         if title:
             return f"{title} ({year})" if year else str(title)
+        with db.get_db() as conn:
+            row = conn.execute("SELECT title FROM collection_cache WHERE rating_key = ? LIMIT 1",
+                               (str(rating_key),)).fetchone()
+        if row and row[0]:
+            return f"{row[0]} (collection)"
     except Exception:
         pass
     return f"item {rating_key}"
@@ -488,6 +502,8 @@ def _rerender_and_send(server_id: str, rating_key: str) -> bool:
         state = db.get_overlay_state(server_id, str(rating_key))
         if not state or not state.get("template_id") or not state.get("background_url") or is_clean_base(state):
             return False
+        if state.get("is_collection") or db.is_collection_key(str(rating_key)):
+            return False  # v1.9.155: collection posters are made by hand; never redrawn
         from .rendering import render_poster_image
         from .api.save import encode_poster_for_plex
         from .media_server.base import ImageType

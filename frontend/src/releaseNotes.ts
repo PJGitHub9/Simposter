@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.155',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Changed Outside Simposter now tells you when a collection poster is changed on your server. Collection posters are made by hand, so Simposter only lists it (and notifies you if you chose notify or put back) and never puts one back on its own.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Setup wizard: with "Add a webhook for each library" ticked and no Simposter address, Next now asks for the address instead of moving on and adding no webhooks.',
+          "Switching to one webhook per library: if one Radarr or Sonarr can't be reached, the others still switch over, and the message says which one failed. That one keeps its older webhooks.",
+          "Settings → Media Servers: says why Add webhook is greyed out when the Simposter address is missing.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.154',
     date: '2026-12-20',
     sections: [

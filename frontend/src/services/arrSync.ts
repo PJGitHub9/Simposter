@@ -3,9 +3,11 @@
 // after its Group settings step, and by Settings after a save that changes a
 // library's Radarr/Sonarr (v1.9.146).
 //
-// Two passes: first every one adds the webhooks for its libraries; only when
-// all of those went in are the webhooks of libraries now served by another
-// one removed, so a library you move never ends up with none.
+// Two passes: first every one adds the webhooks for its libraries; the
+// webhooks of libraries now served by another one are removed only when every
+// one of that kind added its new ones, so a library you move never ends up
+// with none. One that fails keeps its older webhooks; the rest switch over
+// (v1.9.155).
 import { getApiBase } from './apiBase'
 import { checkArrWebhook, removeArrWebhooks } from './arrWebhook'
 import type { ArrInstance } from '@/stores/settings'
@@ -89,6 +91,12 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     || own[inst.id] || all.filter(i => i.type === inst.type).map(i => own[i.id]).find(Boolean)
     || typed || Object.values(own).find(Boolean) || ''
   const todo = list.filter(i => inUse(i.type)).map(i => ({ inst: i, base: baseFor(i) })).filter(x => x.base)
+  // v1.9.155: no address anywhere (nothing typed, no webhook to copy one
+  // from) used to add nothing without a word.
+  const noAddress = list.filter(i => inUse(i.type) && !baseFor(i)).map(appName)
+  if (noAddress.length) {
+    out.errors.push(`No Simposter address to give ${listNames(noAddress)}, so no webhooks were added there. Type the address (like http://simposter:8003) and save again, or add them in Settings → Media Servers.`)
+  }
 
   const post = async (inst: ArrInstance, base: string, prune: boolean) => {
     const r = await fetch(`${apiBase}/api/arr/${enc(inst.id)}/webhook`, {
@@ -112,11 +120,20 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   const added = await Promise.allSettled(todo.map(x => post(x.inst, x.base, false)))
   out.added = added.reduce((n, x) => n + (x.status === 'fulfilled' ? (x.value || 0) : 0), 0)
   const failed = added.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
+  // v1.9.155: one that fails no longer stops the rest. The ones that took
+  // their library webhooks still switch over (older ones removed); the one
+  // that failed keeps its older webhooks. Webhooks of libraries that moved
+  // are only removed when every Radarr (or every Sonarr) took its new ones,
+  // so a moved library never ends up with none.
+  const okIds = new Set(todo.filter((_, i) => added[i]!.status === 'fulfilled').map(x => x.inst.id))
+  const failedNames = todo.filter(x => !okIds.has(x.inst.id)).map(x => appName(x.inst))
   if (failed.length) {
-    out.errors.push(`Couldn't add the webhooks for the libraries (${failed.join('; ')}), so the old ones were kept. Settings → Media Servers can add them.`)
-    return out
+    const one = failedNames.length === 1
+    out.errors.push(`Couldn't add the library webhooks in ${listNames(failedNames)} (${failed.join('; ')}), so ${one ? 'it keeps its' : 'they keep their'} older webhooks.${okIds.size ? ' The others were switched over.' : ''} Settings → Media Servers can add them.`)
   }
-  const pruned = await Promise.allSettled(todo.map(x => post(x.inst, x.base, true)))
+  const typeOk = (type: string) => todo.every(x => x.inst.type !== type || okIds.has(x.inst.id))
+  const pruneList = todo.filter(x => okIds.has(x.inst.id) && typeOk(x.inst.type))
+  const pruned = await Promise.allSettled(pruneList.map(x => post(x.inst, x.base, true)))
   out.moved = pruned.reduce((n, x) => n + (x.status === 'fulfilled' ? (x.value || 0) : 0), 0)
   const failed2 = pruned.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
   if (failed2.length) out.errors.push(`Couldn't remove the moved webhooks (${failed2.join('; ')}). Settings → Media Servers lists them as older.`)
@@ -125,7 +142,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   // become a library's own webhook after the move (v1.9.146).
   const notRemoved: string[] = []
   for (const [id, ticked] of Object.entries(opts.removeOlder || {})) {
-    if (!todo.some(x => x.inst.id === id) || !ticked.length) continue
+    if (!okIds.has(id) || !ticked.length) continue
     const now = new Set(((await checkArrWebhook(id))?.older || []).map(h => h.id))
     const still = ticked.filter(h => now.has(h.id))
     const bad = await removeArrWebhooks(id, still)
@@ -134,6 +151,12 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   }
   if (notRemoved.length) out.errors.push(`Couldn't remove ${notRemoved.map(n => `"${n}"`).join(', ')}. Settings → Media Servers lists ${notRemoved.length === 1 ? 'it' : 'them'} as older.`)
   return out
+}
+
+/** "A", "A and B", "A, B and C". */
+export function listNames(names: string[]): string {
+  const u = [...new Set(names)]
+  return u.length <= 1 ? (u[0] || '') : `${u.slice(0, -1).join(', ')} and ${u[u.length - 1]}`
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

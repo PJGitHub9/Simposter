@@ -65,6 +65,16 @@ watch(shownAddr, a => { if (a && !urlEdited.value) simposterUrl.value = a })
 const urlProblem = computed(() => urlEdited.value && simposterUrl.value.trim() && !normalizeAddress(simposterUrl.value)
   ? "That isn't an address yet. Type it like http://192.168.1.5:8003." : '')
 onMounted(() => { for (const i of settings.arrInstances.value) void checkHook(i) })
+// v1.9.155: the box ticked with no address to give Radarr/Sonarr (nothing
+// typed and no webhook to copy one from) added nothing without a word. Next
+// now stops here with this message until there's an address or the box is off.
+const triedNext = ref(false)
+const addressMissing = computed(() => addHooks.value
+  && settings.arrInstances.value.some(i => i.enabled !== false)
+  && !normalizeAddress(simposterUrl.value)
+  && (!!simposterUrl.value.trim() || !Object.values(hookAddr).some(Boolean)))
+const missingText = computed(() => triedNext.value && addressMissing.value && !urlProblem.value
+  ? 'Type the Simposter address so Radarr and Sonarr can reach it, or untick the box to skip webhooks.' : '')
 // Set when an instance is added here.
 const touched = ref(false)
 
@@ -126,6 +136,8 @@ const defaultLinks = (): Record<ArrType, string | null> => {
 defineExpose({
   defaultLinks,
   touched: () => touched.value,
+  /** false (and the message shown) while the webhook box is ticked with no usable address. */
+  canContinue: () => { triedNext.value = true; return !addressMissing.value },
   // Kinds to add webhooks for after the next step, the address, and the
   // older webhooks to remove once the new ones are in.
   hooked: () => ({
@@ -190,6 +202,7 @@ defineExpose({
         <label class="ob-label">Simposter address, as Radarr and Sonarr see it</label>
         <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" @input="urlEdited = true" />
         <div v-if="urlProblem" class="ob-key-status error">✗ {{ urlProblem }}</div>
+        <div v-else-if="missingText" class="ob-key-status error">✗ {{ missingText }}</div>
         <p v-if="urlEdited && !urlProblem && Object.values(hookAddr).some(Boolean)" class="ob-hint-text">Your existing Simposter webhooks will be changed to this address too.</p>
         <p v-else-if="!urlEdited && mixedAddr" class="ob-hint-text">Your Radarr/Sonarr webhooks use different addresses. Each keeps its own unless you change this one, which then applies to all.</p>
         <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. On the next step you pick which one each library uses.</p>

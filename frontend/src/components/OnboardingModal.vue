@@ -982,6 +982,7 @@ const goNextInner = async () => {
     }
   }
   if (step.value === 'arr' && arrRef.value) {
+    if (!arrRef.value.canContinue()) return  // webhook box ticked with no address (v1.9.155)
     arrLinks.value = arrRef.value.defaultLinks()
     arrHooked.value = arrRef.value.hooked()
   }

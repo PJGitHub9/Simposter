@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.9.155 (2026-12-20)
+
+### Changed
+- Drift detection covers collection posters, report only. A collection poster that changed on the server (scan sees a new version of a poster it had cached, `cache_collection_poster`) goes through `poster_drift.check_after_download(..., is_collection=True)`: listed under Changed Outside Simposter, and notified when the action is notify or resend. The resend action is turned into notify for collections, poster plans and overlay-only handling are skipped, and `_rerender_and_send` never redraws a collection. Collection posters are made by hand; nothing automatic puts them back. The drift list names a collection from `collection_cache`.
+
+### Fixed
+- Setup wizard, Radarr/Sonarr step: with "Add a webhook for each library" ticked and no Simposter address (nothing typed and no existing webhook to take one from), Next stops with a message instead of moving on and adding nothing. `syncLibraryWebhooks` also reports "No Simposter address to give ..." instead of returning silently.
+- Switching to per-library webhooks when one Radarr/Sonarr fails to take its new webhooks: the others still switch over (their ticked older webhooks are removed), the one that failed keeps its older ones and is named in the message. Webhooks of libraries that moved are only removed when every Radarr (or every Sonarr) took its new ones, so a moved library never ends up with none.
+- Settings → Media Servers, webhooks: says why **Add webhook** is greyed out when the Simposter address is empty or doesn't start with http:// or https://.
+
 ## v1.9.154 (2026-12-20)
 
 ### Security

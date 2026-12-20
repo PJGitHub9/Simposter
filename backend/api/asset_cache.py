@@ -397,6 +397,14 @@ def cache_collection_poster(rating_key: str, server_id: str, version: Optional[s
         if not path:
             return None
         record_poster_version(rating_key, version)
+        if cached:
+            # v1.9.155: a collection poster that changed on the server is
+            # reported by drift detection (never put back: they're made by hand).
+            try:
+                from .. import poster_drift
+                poster_drift.check_after_download(server_id, rating_key, path, is_collection=True)
+            except Exception as e:
+                logger.debug("[SCAN] Drift check for collection %s failed: %s", rating_key, e)
         if stats is not None:
             with _collection_stats_lock:
                 stats["downloaded"] = stats.get("downloaded", 0) + 1

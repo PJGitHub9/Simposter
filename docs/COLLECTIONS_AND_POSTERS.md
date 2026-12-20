@@ -212,6 +212,7 @@ After Simposter sends a poster, logo or backdrop, it remembers what it looked li
 - Choose what happens when a change is found: don't check, only list it, list it and send a notification, or put Simposter's version back automatically. If another tool keeps changing it, the two will take turns, so automatic put-back is best used when nothing else manages that item's art.
 - Per item: **Put Simposter's back** sends what Simposter last sent, **Keep server's** accepts the change and stops reporting it.
 - A **Changed** badge marks these items on the Movies, TV Shows, Logos and Backdrops grids; click it to open the list.
+- Collection posters are made by hand, so a changed collection poster is only reported: it's listed, and with notify or put-back chosen you get a notification. Simposter never puts a collection poster back or redraws it on its own; **Put Simposter's back** in the list still works when you press it.
 
 Only art Simposter sent is tracked, and only from the version that added this onward.
 
