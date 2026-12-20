@@ -10,10 +10,58 @@
 // with none. One that fails keeps its older webhooks; the rest switch over
 // (v1.9.155).
 import { getApiBase } from './apiBase'
-import { checkArrWebhook, removeArrWebhooks } from './arrWebhook'
-import type { ArrInstance } from '@/stores/settings'
+import { checkArrWebhook, libraryArrId, removeArrWebhooks } from './arrWebhook'
+import type { ArrInstance, LibraryGroup } from '@/stores/settings'
 
 type Hook = { id: number; name: string }
+
+/** What a Radarr & Sonarr step (wizard or tour) asked for, from ArrStep.hooked(). */
+export interface ArrHooked {
+  types: string[]
+  url: string
+  urlEdited?: boolean
+  removeOlder?: Record<string, Hook[]>
+}
+
+/** Each library's Radarr/Sonarr right now, by library id (taken before the
+ *  step that writes the links saves, to see which libraries moved). */
+export function arrLinksNow(groups: LibraryGroup[], instances: ArrInstance[]): Map<string, string> {
+  return new Map(groups.filter(g => g.members.length)
+    .map(g => [String(g.id), libraryArrId(g, instances)] as [string, string]))
+}
+
+/** The sync a Radarr & Sonarr step asked for, once the links are saved
+ *  (v1.9.157: shared by the setup wizard and the Simposter 2 tour). With the
+ *  webhook box ticked: add every library's webhook. With it off (v1.9.148):
+ *  nothing new, but a library moved to another Radarr/Sonarr takes its
+ *  existing webhook along. null: nothing to do. */
+export function librarySyncOptions(hooked: ArrHooked, groups: LibraryGroup[], instances: ArrInstance[],
+  before: Map<string, string>): ArrSyncOptions | null {
+  if (hooked.types.length) {
+    return { types: hooked.types, url: hooked.url, urlEdited: hooked.urlEdited, removeOlder: hooked.removeOlder }
+  }
+  const changed = groups.filter(g => g.members.length
+    && before.has(String(g.id)) && libraryArrId(g, instances) !== before.get(String(g.id)))
+  if (!changed.length) return null
+  return {
+    types: [...new Set(changed.map(g => (g.mediaType === 'tv' ? 'sonarr' : 'radarr')))],
+    onlyWhereInUse: true, groupIds: changed.map(g => String(g.id)),
+  }
+}
+
+/** One line per reason (v1.9.157): libraries that failed the same way are
+ *  named together, so a long reason isn't repeated for every library. */
+export function groupReasons(errors: string[]): string {
+  const byReason = new Map<string, string[]>()
+  for (const e of errors) {
+    const i = e.indexOf(': ')
+    const [who, why] = i > 0 ? [e.slice(0, i), e.slice(i + 2)] : ['', e]
+    const list = byReason.get(why) || []
+    if (who) list.push(who)
+    byReason.set(why, list)
+  }
+  return [...byReason].map(([why, who]) => (who.length ? `${listNames(who)}: ${why}` : why)).join('; ')
+}
 
 export interface ArrSyncOptions {
   /** Kinds ('radarr' / 'sonarr') to sync. */
@@ -112,7 +160,8 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     })
     const d = await r.json().catch(() => ({}))
     if (!r.ok || d.status === 'error' || d.status === 'partial') {
-      throw new Error(`${appName(inst)}: ${d.detail || d.error || `failed (${r.status})`}`)
+      const why = Array.isArray(d.errors) && d.errors.length ? groupReasons(d.errors as string[]) : (d.detail || d.error || `failed (${r.status})`)
+      throw new Error(`${appName(inst)}: ${why}`)
     }
     if (!prune && (d.covered_by || []).length) out.covered.push(appName(inst))
     if (!prune) out.updated += ((d.updated || []) as string[]).length
@@ -129,8 +178,10 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   const okIds = new Set(todo.filter((_, i) => added[i]!.status === 'fulfilled').map(x => x.inst.id))
   const failedNames = todo.filter(x => !okIds.has(x.inst.id)).map(x => appName(x.inst))
   if (failed.length) {
-    const one = failedNames.length === 1
-    out.errors.push(`Couldn't add the library webhooks in ${listNames(failedNames)} (${failed.join('; ')}), so ${one ? 'it keeps its' : 'they keep their'} older webhooks.${okIds.size ? ' The others were switched over.' : ''} Settings → Media Servers can add them.`)
+    // v1.9.157: "keeps its older webhooks" only where it has some.
+    const hadOwn = todo.filter(x => !okIds.has(x.inst.id) && own[x.inst.id]).map(x => appName(x.inst))
+    const kept = hadOwn.length ? ` ${listNames(hadOwn)} ${hadOwn.length === 1 ? 'keeps its' : 'keep their'} older webhooks.` : ''
+    out.errors.push(`Couldn't add the library webhooks in ${listNames(failedNames)}. ${failed.map(f => (failedNames.length === 1 && f.startsWith(`${failedNames[0]}: `) ? f.slice(failedNames[0]!.length + 2) : f)).map(f => (/[.!?]$/.test(f) ? f : `${f}.`)).join(' ')}${kept}${okIds.size ? ' The others were switched over.' : ''} Settings → Media Servers can add them.`)
   }
   const typeOk = (type: string) => todo.every(x => x.inst.type !== type || okIds.has(x.inst.id))
   const pruneList = todo.filter(x => okIds.has(x.inst.id) && typeOk(x.inst.type))
@@ -181,6 +232,8 @@ export function syncResultText(r: ArrSyncResult): string {
 /** The note for Radarr/Sonarr that kept an older webhook for every library. */
 export function coveredText(r: ArrSyncResult): string {
   if (!r.covered.length) return ''
-  const names = [...new Set(r.covered)].join(' and ')
-  return `${names} still ${r.covered.length === 1 ? 'has' : 'have'} an older webhook for every library, so no library webhooks were added next to it (each title would be sent twice). Settings → Media Servers can replace it with one per library.`
+  // v1.9.157: "A, B and C" and agreement for one or several.
+  const names = [...new Set(r.covered)]
+  const one = names.length === 1
+  return `${listNames(names)} still ${one ? 'has an older webhook' : 'each have an older webhook'} for every library, so no library webhooks were added next to ${one ? 'it' : 'them'} (each title would be sent twice). Settings → Media Servers can replace ${one ? 'it' : 'them'} with one per library.`
 }

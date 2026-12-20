@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.157 (2026-12-20)
+
+### Fixed
+- Setup wizard: the Radarr/Sonarr webhooks are now added while **Next** on the Group settings step waits (`syncArrWebhooks` in `OnboardingModal.vue`), instead of in the background. When one fails (most often a Simposter address Radarr/Sonarr can't reach), the step shows which and why, once; **Back** fixes the address, **Next** again carries on without trying again. The Finish page says that some webhooks weren't added and where to add them. Before, the only sign was a toast that was gone while the next step was read.
+- The failure message names libraries that failed the same way together (`groupReasons` in `services/arrSync.ts`) instead of repeating the whole reason for each one, and only says a Radarr/Sonarr "keeps its older webhooks" when it has some.
+- Welcome to Simposter 2 tour: the Radarr and Sonarr step is now the wizard's step (`ArrStep`). Adding the first Radarr no longer switches the step to another view that hid **+ Add Sonarr** (since v1.9.99), and each Radarr/Sonarr shows its **Libraries** checkboxes, so the Libraries step's "go Back and tick the library there" is true. After the Libraries step the tour adds or moves the webhooks the same way as the wizard (`librarySyncOptions`, now shared in `services/arrSync.ts`). **Add a webhook for each library** starts unticked when Radarr/Sonarr were already connected, so stepping through still changes nothing.
+- Settings → Media Servers → Webhooks: the Simposter address starts as the one this Radarr/Sonarr's webhooks already use (as the wizard does), not the browser's address, until you type one.
+- Wording: the note about an older webhook for every library reads "A, B and C each still have ... next to them"; the wizard's Radarr step explains older one-preset webhooks only when there are some.
+
 ## v1.9.156 (2026-12-20)
 
 ### Changed

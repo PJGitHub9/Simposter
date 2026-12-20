@@ -39,7 +39,14 @@ const older = ref<{ id: number; name: string }[]>([])
 
 const ADDRESS_KEY = 'simposter-webhook-address'
 const address = ref(localStorage.getItem(ADDRESS_KEY) || window.location.origin)
-watch(address, v => { try { localStorage.setItem(ADDRESS_KEY, v.trim()) } catch { /* storage unavailable */ } })
+// v1.9.157: until the address is typed here, it's the one this Radarr/Sonarr's
+// Simposter webhooks already use (as the setup wizard does), not the browser's:
+// Radarr often reaches Simposter by container name or another address.
+const addressTyped = ref(false)
+const onAddressInput = () => {
+  addressTyped.value = true
+  try { localStorage.setItem(ADDRESS_KEY, address.value.trim()) } catch { /* storage unavailable */ }
+}
 
 // The ticked libraries (live, before Save too).
 const ticked = computed(() => arrLibraryRows(props.inst, settings.libraryGroups.value, settings.arrInstances.value).filter(r => r.on))
@@ -65,6 +72,8 @@ async function load(keepMessage = false) {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `Failed (${res.status})`)
     hooks.value = data.webhooks || []
+    const used = hooks.value.find(h => h.address)?.address
+    if (used && !addressTyped.value) address.value = used
     if (data.error) message.value = { ok: false, text: data.error }
     else if (!keepMessage) message.value = null
     const st = await checkArrWebhook(props.inst.id)
@@ -187,7 +196,7 @@ watch(() => [props.unsaved, props.saved], ([u, s]) => { if (!u && s) load() })
       <p class="scan-hint">A library's webhook draws its titles with the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
-        <input v-model="address" placeholder="http://simposter:8003" />
+        <input v-model="address" placeholder="http://simposter:8003" @input="onAddressInput" />
       </label>
       <!-- v1.9.155: say why Add webhook is greyed out instead of leaving it to guesswork. -->
       <p v-if="!addressOk && missing.length" class="test-result-inline arr-hook-msg">Type the Simposter address, starting with http:// or https://, to add a webhook.</p>

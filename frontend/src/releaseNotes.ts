@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.157',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Setup wizard: when Radarr or Sonarr can't reach Simposter to add its webhooks, the Group settings step now says which and why, and the Finish page reminds you. Before, a short-lived message was easy to miss.",
+          "Welcome to Simposter 2 tour: the Radarr and Sonarr step is now the same as the wizard's. You can add both Radarr and Sonarr, tick the libraries each one serves, and add a webhook for each library.",
+          "Settings → Media Servers → Webhooks: the Simposter address starts as the one your existing webhooks use, not your browser's.",
+          "Clearer wording in a few Radarr/Sonarr webhook messages.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.156',
     date: '2026-12-20',
     sections: [

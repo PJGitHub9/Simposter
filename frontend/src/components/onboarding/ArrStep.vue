@@ -19,7 +19,10 @@ type Result = { ok: boolean; message: string }
 
 // presetFree (v1.9.99): no preset needed; each library's webhook draws its
 // titles with that library's design preset.
-defineProps<{ presetId: string; presetFree?: boolean }>()
+// hooksDefault (v1.9.157): the webhook box starts ticked unless false (the
+// Simposter 2 tour leaves it off for installs that already had Radarr/Sonarr,
+// so stepping through changes nothing).
+const props = withDefaults(defineProps<{ presetId: string; presetFree?: boolean; hooksDefault?: boolean }>(), { presetFree: false, hooksDefault: true })
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -32,7 +35,7 @@ const simposterUrl = ref(window.location.origin)
 // address the existing webhooks use, which they keep (v1.9.146).
 const urlEdited = ref(false)
 // Add a webhook for each library after the next step (on by default).
-const addHooks = ref(true)
+const addHooks = ref(props.hooksDefault)
 const drafts = reactive<Record<ArrType, { name: string; url: string; apiKey: string; open: boolean; testing: boolean; result: Result | null }>>({
   radarr: { name: '', url: '', apiKey: '', open: false, testing: false, result: null },
   sonarr: { name: '', url: '', apiKey: '', open: false, testing: false, result: null },
@@ -45,6 +48,7 @@ const problems = reactive<Record<string, string>>({})
 // new per-library ones are in, when ticked.
 const older = reactive<Record<string, { id: number; name: string }[]>>({})
 const dropOlder = reactive<Record<string, boolean>>({})
+const anyOlder = computed(() => settings.arrInstances.value.some(i => i.enabled !== false && (older[i.id]?.length || 0) > 0))
 const checkHook = async (inst: ArrInstance) => {
   const r = await checkArrWebhook(inst.id)
   if (r?.status === 'wrong_app') problems[inst.id] = wrongAppWebhookText(r, label(inst.type as ArrType))
@@ -124,7 +128,9 @@ const OUR_TAGS: Record<ArrType, string> = {
   radarr: 'simposter, simposter-overlay',
   sonarr: 'simposter-series, simposter-season, simposter-titlecards, simposter-overlays',
 }
+const tagsTouched = ref(false)
 const setTagTitles = async (inst: ArrInstance, on: boolean) => {
+  tagsTouched.value = true
   settings.arrInstances.value = settings.arrInstances.value.map(i => (i.id === inst.id ? { ...i, tagTitles: on } : i))
   try { await settings.save() } catch { /* the save at Finish sends it too */ }
 }
@@ -156,6 +162,8 @@ const links = (): Record<string, string> => {
 defineExpose({
   links,
   touched: () => touched.value,
+  /** A "Tag the titles" box was changed here (saved right away). */
+  tagsChanged: () => tagsTouched.value,
   /** false (and the message shown) while the webhook box is ticked with no usable address. */
   canContinue: () => { triedNext.value = true; return !addressMissing.value },
   // Kinds to add webhooks for after the next step, the address, and the
@@ -233,6 +241,7 @@ defineExpose({
         <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" @input="urlEdited = true" />
         <div v-if="urlProblem" class="ob-key-status error">✗ {{ urlProblem }}</div>
         <div v-else-if="missingText" class="ob-key-status error">✗ {{ missingText }}</div>
+        <p v-if="anyOlder" class="ob-hint-text">An older webhook made for one preset still works and keeps its preset. Tick "Remove its older Simposter webhook" to switch that Radarr/Sonarr to one webhook per library, each drawn with its library's design preset.</p>
         <p v-if="urlEdited && !urlProblem && Object.values(hookAddr).some(Boolean)" class="ob-hint-text">Your existing Simposter webhooks will be changed to this address too.</p>
         <p v-else-if="!urlEdited && mixedAddr" class="ob-hint-text">Your Radarr/Sonarr webhooks use different addresses. Each keeps its own unless you change this one, which then applies to all.</p>
         <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. Each ticked library gets its own webhook.</p>

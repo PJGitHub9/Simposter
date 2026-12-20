@@ -16,8 +16,7 @@ import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
-import { coveredText, syncLibraryWebhooks, syncResultText } from '@/services/arrSync'
-import { libraryArrId } from '@/services/arrWebhook'
+import { arrLinksNow, coveredText, librarySyncOptions, syncLibraryWebhooks, syncResultText, type ArrHooked } from '@/services/arrSync'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
 const emit = defineEmits<{ (e: 'done'): void }>()
@@ -534,36 +533,32 @@ const arrLinks = ref<Record<string, string>>({})
 // webhooks for (none when its tick is off), the address and whether it was
 // edited, and the older webhooks ticked for removal. services/arrSync.ts does
 // the work, in the background, with a note when it's done or fails.
-const arrHooked = ref<{ types: string[]; url: string; urlEdited?: boolean; removeOlder?: Record<string, { id: number; name: string }[]> }>({ types: [], url: '' })
-const { error: notifyError, success: notifySuccess, info: notifyInfo } = useNotification()
-// Each library's Radarr/Sonarr before the Group settings step saved.
-const arrLinksNow = () => new Map(settings.libraryGroups.value
-  .filter(g => g.members.length)
-  .map(g => [String(g.id), libraryArrId(g, settings.arrInstances.value)] as [string, string]))
-const syncArrWebhooks = (before: Map<string, string>) => {
-  const h = arrHooked.value
-  let opts: Parameters<typeof syncLibraryWebhooks>[1]
-  if (h.types.length) {
-    opts = { types: h.types, url: h.url, urlEdited: h.urlEdited, removeOlder: h.removeOlder }
-  } else {
-    // Tick off (v1.9.148): add nothing new, but a library moved to another
-    // Radarr/Sonarr takes its existing webhook with it, as in Settings.
-    const changed = settings.libraryGroups.value.filter(g => g.members.length
-      && before.has(String(g.id)) && libraryArrId(g, settings.arrInstances.value) !== before.get(String(g.id)))
-    if (!changed.length) return
-    opts = {
-      types: [...new Set(changed.map(g => (g.mediaType === 'tv' ? 'sonarr' : 'radarr')))],
-      onlyWhereInUse: true, groupIds: changed.map(g => String(g.id)),
-    }
-  }
-  void (async () => {
-    const r = await syncLibraryWebhooks(settings.arrInstances.value, opts)
-    for (const e of r.errors) notifyError(e, 12000)
-    const text = syncResultText(r)
-    if (text) notifySuccess(text)
-    const covered = coveredText(r)
-    if (covered) notifyInfo(covered, 12000)
-  })()
+const arrHooked = ref<ArrHooked>({ types: [], url: '' })
+const { success: notifySuccess, info: notifyInfo } = useNotification()
+// v1.9.157: the webhooks are added while Next waits on the Group settings
+// step. One that fails (most often an address Radarr/Sonarr can't reach) is
+// shown on that step once, and on the Finish page, instead of a toast that
+// was gone while the next step was read.
+const arrSyncErrors = ref<string[]>([])
+const arrSyncWarned = ref(false)
+let arrSyncFailedKey = ''
+const syncArrWebhooks = async (before: Map<string, string>): Promise<boolean> => {
+  const opts = librarySyncOptions(arrHooked.value, settings.libraryGroups.value, settings.arrInstances.value, before)
+  if (!opts) return true
+  // Next pressed again on the same failing setup: go on without trying again.
+  const key = JSON.stringify([opts, [...arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)]])
+  if (arrSyncWarned.value && arrSyncErrors.value.length && key === arrSyncFailedKey) return true
+  const r = await syncLibraryWebhooks(settings.arrInstances.value, opts)
+  arrSyncErrors.value = r.errors
+  const text = syncResultText(r)
+  if (text) notifySuccess(text)
+  const covered = coveredText(r)
+  if (covered) notifyInfo(covered, 12000)
+  if (!r.errors.length) { arrSyncWarned.value = false; return true }
+  arrSyncFailedKey = key
+  if (arrSyncWarned.value) return true
+  arrSyncWarned.value = true
+  return false
 }
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
 // First run: what to do with the titles already in each library group (started after Finish).
@@ -987,9 +982,9 @@ const goNextInner = async () => {
     arrHooked.value = arrRef.value.hooked()
   }
   if (step.value === 'grouprules') {
-    const linksBefore = arrLinksNow()
+    const linksBefore = arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)
     await saveGroupRules()
-    syncArrWebhooks(linksBefore)
+    if (!(await syncArrWebhooks(linksBefore))) return
   }
   if (step.value === 'extras' && extrasRef.value?.changed()) {
     extrasRef.value.apply()
@@ -1602,6 +1597,11 @@ onMounted(() => {
           <h2 class="ob-title">Group settings</h2>
           <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
           <GroupRulesStep ref="groupRulesRef" :links="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" />
+          <div v-if="arrSyncWarned && arrSyncErrors.length" class="ob-error">
+            <strong>Some Radarr/Sonarr webhooks weren't added.</strong>
+            <div v-for="e in arrSyncErrors" :key="e">{{ e }}</div>
+            <div>Go Back to the Radarr &amp; Sonarr step to change the Simposter address, or press Next to carry on without them.</div>
+          </div>
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance || advancing" @click="goNext">
@@ -1919,6 +1919,11 @@ onMounted(() => {
               Overlays added to it: {{ installedOverlayConfigIds.length }} (movies and shows, not season posters)
             </div>
             <div v-if="!noServer">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
+          </div>
+
+          <div v-if="!noServer && arrSyncErrors.length" class="ob-error">
+            Some Radarr/Sonarr webhooks weren't added, so new downloads there won't get their artwork right away.
+            Settings → Media Servers → Webhooks can add them once Radarr/Sonarr can reach Simposter.
           </div>
 
           <div v-if="!noServer && Object.values(firstRunChoices).some(m => m !== 'new_only')" class="ob-info-box">

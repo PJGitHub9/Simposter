@@ -13,7 +13,7 @@ import { reevaluatePosterModes } from '@/services/posterModes'
 import { notifyOnboardingSaved } from '@/composables/useOnboardingLauncher'
 import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import ArrStep from '@/components/onboarding/ArrStep.vue'
-import ArrWebhooks from '@/components/settings/ArrWebhooks.vue'
+import { arrLinksNow, coveredText, librarySyncOptions, syncLibraryWebhooks, syncResultText, type ArrHooked } from '@/services/arrSync'
 
 const emit = defineEmits<{ (e: 'close', finished: boolean): void }>()
 
@@ -121,24 +121,33 @@ const importPicked = async (): Promise<boolean> => {
 }
 
 // ── Radarr / Sonarr ────────────────────────────────────────────────────────
+// v1.9.157: the same step as the setup wizard's (connections, each one's
+// Libraries checkboxes, tags, webhook box with the address the webhooks
+// already use). It used to switch to a different view as soon as the first
+// Radarr/Sonarr was added, which hid "+ Add Sonarr", and had no library
+// checkboxes. The webhook box starts off for installs that already had
+// Radarr/Sonarr, so stepping through still changes nothing.
 const arrInstances = computed(() => settings.arrInstances.value)
-const tagStart = Object.fromEntries(settings.arrInstances.value.map(i => [i.id, !!i.tagTitles]))
-const tagDraft = reactive<Record<string, boolean>>({ ...tagStart })
-const OUR_TAGS: Record<string, string> = {
-  radarr: 'simposter, simposter-overlay',
-  sonarr: 'simposter-series, simposter-season, simposter-titlecards, simposter-overlays',
-}
-const arrLabel = (t: string) => (t === 'sonarr' ? 'Sonarr' : 'Radarr')
-const saveTags = async () => {
-  const changed = settings.arrInstances.value.filter(i => (tagDraft[i.id] ?? false) !== !!i.tagTitles)
-  if (!changed.length) return
-  settings.arrInstances.value = settings.arrInstances.value.map(i =>
-    i.id in tagDraft ? { ...i, tagTitles: tagDraft[i.id] } : i)
-  await settings.save()
-  done.tags = true
-}
 const arrRef = ref<InstanceType<typeof ArrStep> | null>(null)
 const arrLinks = ref<Record<string, string>>({})
+const arrHooked = ref<ArrHooked>({ types: [], url: '' })
+let linksBefore = new Map<string, string>()
+const hookText = ref('')
+const arrErrors = ref<string[]>([])
+const arrWarned = ref(false)
+// Adds/moves the library webhooks the Radarr & Sonarr step asked for, once
+// the links are saved. false: it failed and that's shown here once.
+const syncHooks = async (): Promise<boolean> => {
+  const opts = librarySyncOptions(arrHooked.value, settings.libraryGroups.value, settings.arrInstances.value, linksBefore)
+  if (!opts) return true
+  if (arrWarned.value && arrErrors.value.length) return true  // Next again: go on
+  const r = await syncLibraryWebhooks(settings.arrInstances.value, opts)
+  hookText.value = [syncResultText(r), coveredText(r)].filter(Boolean).join(' ')
+  arrErrors.value = r.errors
+  if (!r.errors.length) return true
+  arrWarned.value = true
+  return false
+}
 
 // ── Libraries ──────────────────────────────────────────────────────────────
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
@@ -177,10 +186,21 @@ const MORE = [
 const leaveStep = async (): Promise<boolean> => {
   if (step.value === 'presets') return importPicked()
   if (step.value === 'arr') {
-    if (arrRef.value) arrLinks.value = arrRef.value.links()
-    await saveTags()
+    if (arrRef.value) {
+      if (!arrRef.value.canContinue()) return false
+      arrLinks.value = arrRef.value.links()
+      arrHooked.value = arrRef.value.hooked()
+      if (arrRef.value.tagsChanged()) done.tags = true
+    }
+    linksBefore = arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)
+    arrWarned.value = false
+    // No libraries step to write the links: add the webhooks now.
+    if (!hasGroups.value) return syncHooks()
   }
-  if (step.value === 'libraries') await saveLibraries()
+  if (step.value === 'libraries') {
+    await saveLibraries()
+    return syncHooks()
+  }
   if (step.value === 'more') await saveSilo()
   return true
 }
@@ -297,25 +317,10 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             Each library now gets its own webhook in Radarr or Sonarr, and each new title is drawn with its
             library's design preset. Simposter can also tag the titles it manages.
           </p>
-          <template v-if="arrInstances.length">
-            <div v-for="inst in arrInstances" :key="inst.id" class="ob-server-form">
-              <div class="ob-server-heading" style="cursor: default;">
-                {{ inst.name || arrLabel(inst.type) }} <span class="ob-optional">{{ arrLabel(inst.type) }}</span>
-              </div>
-              <label class="ob-lib-row" :class="{ selected: tagDraft[inst.id] }" @click.prevent="tagDraft[inst.id] = !tagDraft[inst.id]">
-                <span class="ob-checkbox" :class="{ checked: tagDraft[inst.id] }"><svg v-if="tagDraft[inst.id]" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-                <span class="ob-row-body">
-                  <span class="ob-row-title">Tag the titles Simposter manages</span>
-                  <span class="ob-row-desc" style="display: block;">Adds {{ OUR_TAGS[inst.type] }}, and takes them off when Simposter stops. Your other tags are never changed.</span>
-                </span>
-              </label>
-              <div class="tour-hooks">
-                <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="false" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" />
-              </div>
-            </div>
-            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add a webhook for each of its libraries (the Add button under Webhooks) to use each library's design preset instead; Simposter then offers to remove the older ones, so every title uses its library's preset.</p>
-          </template>
-          <ArrStep v-else ref="arrRef" preset-id="" preset-free />
+          <ArrStep ref="arrRef" preset-id="" preset-free :hooks-default="arrAtStart === 0" />
+          <div v-if="arrWarned && arrErrors.length && !hasGroups" class="ob-key-status error">
+            Some webhooks weren't added. {{ arrErrors.join(' ') }} Change the address above, or press Next to carry on without them.
+          </div>
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="busy" @click="goNext"><span v-if="busy" class="ob-spinner" /> Next</button>
@@ -331,6 +336,9 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             change any of it, or press Next to keep it.
           </p>
           <GroupRulesStep ref="groupRulesRef" :links="arrLinks" keep-links />
+          <div v-if="arrWarned && arrErrors.length" class="ob-key-status error">
+            Some Radarr/Sonarr webhooks weren't added. {{ arrErrors.join(' ') }} Go Back to the Radarr and Sonarr step to change the Simposter address, or press Next to carry on without them.
+          </div>
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="busy" @click="goNext"><span v-if="busy" class="ob-spinner" /> Next</button>
@@ -371,11 +379,13 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
           <h2 class="ob-title">You're all set</h2>
           <ul class="tour-summary">
             <li v-if="done.presets">Added {{ done.presets }} starter preset{{ done.presets === 1 ? '' : 's' }}.</li>
-            <li v-if="arrInstances.length > arrAtStart">Added {{ arrInstances.length - arrAtStart === 1 ? 'a Radarr or Sonarr' : 'Radarr and Sonarr' }} connection.</li>
+            <li v-if="arrInstances.length > arrAtStart">Added {{ arrInstances.length - arrAtStart === 1 ? 'a Radarr or Sonarr connection' : `${arrInstances.length - arrAtStart} Radarr and Sonarr connections` }}.</li>
             <li v-if="done.tags">Saved the Radarr and Sonarr tag choices.</li>
+            <li v-if="hookText">{{ hookText }}</li>
+            <li v-if="arrErrors.length">Some Radarr/Sonarr webhooks weren't added. Settings → Media Servers → Webhooks can add them.</li>
             <li v-if="done.libraries">Saved the libraries' artwork plans.</li>
             <li v-if="done.silo">Saved the Silo thumb art choice.</li>
-            <li v-if="!done.presets && !done.tags && !done.libraries && !done.silo && arrInstances.length <= arrAtStart">Nothing was changed.</li>
+            <li v-if="!done.presets && !done.tags && !done.libraries && !done.silo && !hookText && !arrErrors.length && arrInstances.length <= arrAtStart">Nothing was changed.</li>
           </ul>
           <p class="ob-sub">You can open this tour again from Settings → Advanced, and the full list of changes from What's new on the Help page.</p>
           <div class="ob-actions">
