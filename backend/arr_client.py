@@ -24,6 +24,10 @@ from .config import api_user_agent, redact_secrets
 logger = logging.getLogger("simposter")
 
 TYPES = ("radarr", "sonarr")
+# A library's arrInstanceId when it was unticked on every Radarr/Sonarr card
+# (v1.9.156): it uses none, so no webhook and no tags. Saving keeps it as is
+# instead of filling in the first enabled one.
+ARR_NONE = "none"
 _ID_MAP_DAYS = 30
 
 Key = Tuple[str, str]
@@ -69,10 +73,13 @@ def library_arr_id(group: Dict[str, Any], instances: List[Dict[str, Any]]) -> st
     """The one Radarr (movie library) or Sonarr (TV library) a library uses
     (v1.9.145): its link while that one still exists, else the first enabled
     one of that kind, else "" (none). Webhooks, tag rules and tag syncing all
-    go by this, so a library never has two."""
+    go by this, so a library never has two. A library unticked on every
+    Radarr/Sonarr card (arrInstanceId "none", v1.9.156) uses none."""
     want = "sonarr" if (group or {}).get("mediaType") == "tv" else "radarr"
     insts = [i for i in instances or [] if isinstance(i, dict) and i.get("type") == want]
     link = str((group or {}).get("arrInstanceId") or "")
+    if link == ARR_NONE:  # unticked everywhere (v1.9.156)
+        return ""
     if link and any(str(i.get("id")) == link for i in insts):
         return link
     first = next((i for i in insts if i.get("enabled") is not False), None)

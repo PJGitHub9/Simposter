@@ -519,9 +519,9 @@ const saveGroups = async () => {
   await settings.save()
 }
 const extrasRef = ref<InstanceType<typeof ExtrasStep> | null>(null)
-// The Radarr/Sonarr picked on the arr step: the starting choice per group on
-// the group rules step.
-const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
+// Each library's Radarr/Sonarr as ticked on the arr step (v1.9.156), by
+// library id: shown and written on the group rules step.
+const arrLinks = ref<Record<string, string>>({})
 // v1.9.141: webhooks are set up on the Radarr/Sonarr step, but libraries are
 // linked to a Radarr/Sonarr on the group step after it. Once that's saved,
 // each Radarr/Sonarr gets the webhooks for the libraries now linked to it and
@@ -983,7 +983,7 @@ const goNextInner = async () => {
   }
   if (step.value === 'arr' && arrRef.value) {
     if (!arrRef.value.canContinue()) return  // webhook box ticked with no address (v1.9.155)
-    arrLinks.value = arrRef.value.defaultLinks()
+    arrLinks.value = arrRef.value.links()
     arrHooked.value = arrRef.value.hooked()
   }
   if (step.value === 'grouprules') {
@@ -1601,7 +1601,7 @@ onMounted(() => {
           <div class="ob-icon">🧩</div>
           <h2 class="ob-title">Group settings</h2>
           <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
-          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" />
+          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" />
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance || advancing" @click="goNext">

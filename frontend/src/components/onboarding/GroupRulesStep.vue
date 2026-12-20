@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Setup wizard step: per library group, its artwork plan (v1.9.96, the same
 // editor as Settings -> Libraries), which Radarr (movies) / Sonarr (TV) it
-// uses and its poster mode rules (Plex label / Radarr-Sonarr tag ->
-// Overlay only or Leave alone). Only groups whose plan, link or rules were
-// changed here are written.
+// uses (ticked on the Radarr & Sonarr step since v1.9.156, shown here and
+// written with the rest) and its poster mode rules (Plex label / Radarr-Sonarr
+// tag -> Overlay only or Leave alone). Only groups whose plan, link or rules
+// were changed are written.
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useSettingsStore, type PosterModeRule, type RulePosterMode, type ArtPlan, type LibraryGroup } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
@@ -11,14 +12,15 @@ import PosterModeRules from '@/components/settings/PosterModeRules.vue'
 import ArtPlanEditor from '@/components/settings/ArtPlanEditor.vue'
 import LibraryArtGuide from '@/components/settings/LibraryArtGuide.vue'
 import { loadThumbPresets, loadCardPresets, loadPosterPresets, type ThumbPresetRef } from '@/services/thumbPresets'
-import { arrDisplayName, libraryArrId } from '@/services/arrWebhook'
+import { ARR_NONE, arrDisplayName, libraryArrId } from '@/services/arrWebhook'
 
-// keepLinks (v2 tour): start from each group's saved Radarr/Sonarr link, even
-// when it has none, so stepping through changes nothing.
+// links (v1.9.156): each library's Radarr/Sonarr from the Radarr & Sonarr
+// step, by library id ("none": ticked on none). A library left out keeps its
+// saved link, or the first enabled one.
 // extras (v1.9.139): the Look step's ticks for title cards, thumb art and
 // backdrops, used in the plan of a group made in this wizard.
 type Extras = { titlecards: boolean; thumb: boolean; backdrop: boolean }
-const props = defineProps<{ defaults: { radarr: string | null; sonarr: string | null }; presetId?: string; keepLinks?: boolean; extras?: Extras }>()
+const props = defineProps<{ links?: Record<string, string>; presetId?: string; keepLinks?: boolean; extras?: Extras }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -58,20 +60,24 @@ const startPlan = (g: LibraryGroup): ArtPlan => {
 const local = reactive<Record<string, Local>>({})
 
 const groups = computed(() => settings.libraryGroups.value.filter(g => g.members.length > 0))
-// Enabled ones, plus the one a library is already linked to if switched off.
-const instancesFor = (type: 'movie' | 'tv', keep?: string) =>
-  settings.arrInstances.value.filter(i => i.type === (type === 'tv' ? 'sonarr' : 'radarr') && (i.enabled !== false || i.id === keep))
+// Any Radarr (movies) / Sonarr (TV) connected.
+const hasArrKind = (type: 'movie' | 'tv') => settings.arrInstances.value.some(i => i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
 const arrOf = (id: string) => settings.arrInstances.value.find(i => i.id === id)
 const plexMember = (id: string) => groups.value.find(g => g.id === id)?.members.find(m => m.serverId === 'plex-1')
 
-// Each library uses exactly one Radarr/Sonarr (v1.9.145): its saved link, else
-// the first enabled one, the same one its webhook already came from.
-const startLink = (g: { mediaType: 'movie' | 'tv'; arrInstanceId?: string | null }) => {
+// Each library uses exactly one Radarr/Sonarr (v1.9.145): as ticked on the
+// Radarr & Sonarr step, else its saved link, else the first enabled one, the
+// same one its webhook already came from.
+const startLink = (g: { id: string; mediaType: 'movie' | 'tv'; arrInstanceId?: string | null }) => {
+  const picked = props.links?.[g.id]
+  if (picked === ARR_NONE || (picked && arrOf(picked))) return picked
   if (g.arrInstanceId && arrOf(g.arrInstanceId)) return g.arrInstanceId
-  const list = instancesFor(g.mediaType)
-  const d = g.mediaType === 'tv' ? props.defaults.sonarr : props.defaults.radarr
-  if (!props.keepLinks && d && list.some(i => i.id === d)) return d
   return libraryArrId(g, settings.arrInstances.value)
+}
+// The Radarr/Sonarr a library uses here, or none.
+const linkedArr = (id: string) => {
+  const link = local[id]?.link
+  return link && link !== ARR_NONE ? arrOf(link) : undefined
 }
 
 const loadLabels = async (groupId: string, libraryId: string, type: 'movie' | 'tv') => {
@@ -151,8 +157,9 @@ const summary = (g: LibraryGroup): string[] => {
   if (g.mediaType === 'tv' && pl.titlecard.auto) out.push(pl.titlecard.source === 'mediux' ? 'Title cards: MediUX' : 'Title cards')
   if (pl.thumb.auto && hasThumbServer(g)) out.push('Thumb art')
   if (pl.backdrop.auto) out.push(pl.backdrop.source === 'mediux' ? 'Backdrops: MediUX' : 'Backdrops')
-  const link = local[g.id]?.link
-  if (link && arrOf(link)) out.push(arrDisplayName(arrOf(link)!))
+  const arr = linkedArr(g.id)
+  if (arr) out.push(arrDisplayName(arr))
+  else if (local[g.id]?.link === ARR_NONE) out.push(`No ${g.mediaType === 'tv' ? 'Sonarr' : 'Radarr'}`)
   const n = local[g.id]?.rules.length || 0
   if (n) out.push(`${n} rule${n === 1 ? '' : 's'}`)
   return out
@@ -245,21 +252,19 @@ defineExpose({ apply, changed, planGroupIds })
           :card-presets="cardPresets"
           @update:model-value="onPlan(g.id, $event)"
         />
-        <div v-if="instancesFor(g.mediaType, local[g.id]!.link).length" class="ob-key-row">
-          <label class="ob-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }} for this library</label>
-          <select v-model="local[g.id]!.link" class="ob-input">
-            <option v-for="i in instancesFor(g.mediaType, local[g.id]!.link)" :key="i.id" :value="i.id">{{ arrDisplayName(i) }}</option>
-          </select>
-          <p class="ob-hint-text">It sends this library's webhook, and rules can use its tags.</p>
+        <div v-if="hasArrKind(g.mediaType)" class="ob-key-row">
+          <label class="ob-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}</label>
+          <div class="gr-arr">{{ linkedArr(g.id) ? arrDisplayName(linkedArr(g.id)!) : 'None' }}</div>
+          <p class="ob-hint-text">It sends this library's webhook, and rules can use its tags. To change it, go Back to the Radarr &amp; Sonarr step and tick the library there.</p>
         </div>
-        <div v-if="instancesFor(g.mediaType, local[g.id]!.link).length || plexMember(g.id)" class="ob-sub-head">Rules</div>
+        <div v-if="linkedArr(g.id) || plexMember(g.id)" class="ob-sub-head">Rules</div>
         <PosterModeRules
           :group-id="g.id"
           :rules="local[g.id]!.rules"
           :available-labels="local[g.id]!.labels"
           :has-plex="!!plexMember(g.id)"
           :arr-label="g.mediaType === 'tv' ? 'Sonarr' : 'Radarr'"
-          :arr-instance-id="local[g.id]!.link || null"
+          :arr-instance-id="linkedArr(g.id)?.id || null"
           @update:rules="local[g.id]!.rules = $event"
         />
       </template>
@@ -309,5 +314,6 @@ select.ob-input { appearance: auto; }
 .gr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 12px;
   background: color-mix(in srgb, var(--accent, #6366f1) 14%, transparent); color: var(--text-primary); }
 .gr-chip-x { background: none; border: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
+.gr-arr { font-size: 13px; color: var(--text-primary); }
 .ob-sub-head { margin: 10px 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, var(--text-secondary)); }
 </style>

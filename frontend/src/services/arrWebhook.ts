@@ -87,12 +87,51 @@ export function arrDisplayName(inst: ArrLike): string {
   return `${inst.name || app}${host ? ` (${host})` : ''}${inst.enabled === false ? ', switched off' : ''}`
 }
 
+/** A library's arrInstanceId when it's unticked on every Radarr/Sonarr card
+ *  (v1.9.156): it uses none. Matches the backend's arr_client.ARR_NONE. */
+export const ARR_NONE = 'none'
+
 /** The one Radarr (movie library) or Sonarr (TV library) a library uses
  *  (v1.9.145): its link while that one exists, else the first enabled one of
- *  its kind. Matches the backend's arr_client.library_arr_id. */
+ *  its kind; "" when it was unticked everywhere (v1.9.156). Matches the
+ *  backend's arr_client.library_arr_id. */
 export function libraryArrId(group: { mediaType?: string; arrInstanceId?: string | null }, instances: ArrLike[]): string {
+  if (group.arrInstanceId === ARR_NONE) return ''
   const want = group.mediaType === 'tv' ? 'sonarr' : 'radarr'
   const list = instances.filter(i => i.type === want)
   if (group.arrInstanceId && list.some(i => i.id === group.arrInstanceId)) return group.arrInstanceId
   return list.find(i => i.enabled !== false)?.id || ''
+}
+
+/** One row of a Radarr/Sonarr card's Libraries list (v1.9.156). */
+export interface ArrLibraryRow {
+  id: string
+  name: string
+  /** This library uses this Radarr/Sonarr. */
+  on: boolean
+  /** Name of the other one it uses now, or "". */
+  other: string
+}
+
+/** The libraries a Radarr/Sonarr card lists as checkboxes (v1.9.156): every
+ *  library of its kind (movies for Radarr, TV for Sonarr) that has a server
+ *  library in it, ticked when it uses this one. */
+export function arrLibraryRows(
+  inst: ArrLike,
+  groups: { id: string; name: string; mediaType?: string; members: unknown[]; arrInstanceId?: string | null }[],
+  instances: ArrLike[],
+): ArrLibraryRow[] {
+  const media = inst.type === 'sonarr' ? 'tv' : 'movie'
+  const app = inst.type === 'sonarr' ? 'Sonarr' : 'Radarr'
+  return groups.filter(g => g.mediaType === media && g.members.length > 0).map(g => {
+    const uses = libraryArrId(g, instances)
+    const other = uses && uses !== inst.id ? instances.find(i => i.id === uses) : undefined
+    return { id: String(g.id), name: g.name || String(g.id), on: uses === inst.id, other: other ? (other.name || app) : '' }
+  })
+}
+
+/** The arrInstanceId a library gets when its box on a card is ticked (that
+ *  card's id) or unticked ("none": it uses no Radarr/Sonarr), v1.9.156. */
+export function arrLinkAfterTick(instId: string, ticked: boolean): string {
+  return ticked ? instId : ARR_NONE
 }

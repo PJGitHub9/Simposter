@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// Setup wizard step: connect Radarr/Sonarr. v1.9.145: only the connections
-// here. Each library picks its one Radarr/Sonarr on the next step (Group
-// settings), and the webhooks are added after it, one per library, so this
-// step has no per-library lists, webhook buttons or "use for all" choice.
+// Setup wizard step: connect Radarr/Sonarr. v1.9.156: each one lists the
+// libraries of its kind as checkboxes, as on its card in Settings → Media
+// Servers; ticking one that's on another moves it (each library uses one),
+// unticking leaves it with none. The Group settings step after this one shows
+// the link and writes it, and the webhooks are added after that, one per
+// library, so this step has no webhook buttons or "use for all" choice.
 // A connection is saved as soon as it tests fine (like Settings → Media
 // Servers), so the webhook calls after the next step can use the stored key.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
-import { arrHost, checkArrWebhook, existingWebhookText, wrongAppWebhookText } from '@/services/arrWebhook'
+import { arrHost, arrLibraryRows, arrLinkAfterTick, checkArrWebhook, existingWebhookText, libraryArrId, wrongAppWebhookText } from '@/services/arrWebhook'
 import { normalizeAddress } from '@/services/arrSync'
 
 type ArrType = 'radarr' | 'sonarr'
@@ -127,14 +129,32 @@ const setTagTitles = async (inst: ArrInstance, on: boolean) => {
   try { await settings.save() } catch { /* the save at Finish sends it too */ }
 }
 
-/** The one a new library uses by default: the first enabled of each kind. */
-const defaultLinks = (): Record<ArrType, string | null> => {
-  const pick = (t: ArrType) => forType(t).find(i => i.enabled !== false)?.id || null
-  return { radarr: pick('radarr'), sonarr: pick('sonarr') }
+// Libraries ticked or unticked here (v1.9.156), by library id: a Radarr/Sonarr
+// id, or "none". The rest keep their link (or the first enabled one).
+const overrides = reactive<Record<string, string>>({})
+const libGroups = computed(() => settings.libraryGroups.value
+  .filter(g => g.members.length > 0)
+  .map(g => (g.id in overrides ? { ...g, arrInstanceId: overrides[g.id] } : g)))
+const rowsFor = (inst: ArrInstance) => arrLibraryRows(inst, libGroups.value, settings.arrInstances.value)
+const setLibrary = (inst: ArrInstance, groupId: string, ticked: boolean) => {
+  overrides[groupId] = arrLinkAfterTick(inst.id, ticked)
+}
+const mediaWord = (t: ArrType) => (t === 'radarr' ? 'movie' : 'TV')
+
+/** Each library's link after this step: the Radarr/Sonarr ticked for it, or
+ *  "none". A library with nothing of its kind to use is left out. */
+const links = (): Record<string, string> => {
+  const out: Record<string, string> = {}
+  for (const g of libGroups.value) {
+    const kind = g.mediaType === 'tv' ? 'sonarr' : 'radarr'
+    if (!settings.arrInstances.value.some(i => i.type === kind)) continue
+    out[g.id] = g.arrInstanceId === 'none' ? 'none' : (libraryArrId(g, settings.arrInstances.value) || 'none')
+  }
+  return out
 }
 
 defineExpose({
-  defaultLinks,
+  links,
   touched: () => touched.value,
   /** false (and the message shown) while the webhook box is ticked with no usable address. */
   canContinue: () => { triedNext.value = true; return !addressMissing.value },
@@ -167,6 +187,16 @@ defineExpose({
           {{ testResults[inst.id]!.ok ? '✓' : '✗' }} {{ testResults[inst.id]!.message }}
         </div>
         <div v-if="problems[inst.id]" class="ob-key-status error">✗ {{ problems[inst.id] }}</div>
+        <div v-if="rowsFor(inst).length" class="arr-libs">
+          <span class="arr-libs-title">Libraries</span>
+          <label v-for="row in rowsFor(inst)" :key="row.id" class="arr-opt">
+            <input type="checkbox" :checked="row.on" @change="setLibrary(inst, row.id, ($event.target as HTMLInputElement).checked)" />
+            {{ row.name }}
+            <span v-if="row.other" class="arr-lib-where">on {{ row.other }}</span>
+            <span v-else-if="!row.on" class="arr-lib-where">no {{ label(t) }}</span>
+          </label>
+        </div>
+        <div v-else class="ob-hint-text">No {{ mediaWord(t) }} library to tick yet.</div>
         <div class="arr-opts">
           <label class="arr-opt" :title="`Adds ${OUR_TAGS[t]}, and takes them off when Simposter stops. Your other tags are never changed.`">
             <input type="checkbox" :checked="!!inst.tagTitles" @change="setTagTitles(inst, ($event.target as HTMLInputElement).checked)" />
@@ -205,7 +235,7 @@ defineExpose({
         <div v-else-if="missingText" class="ob-key-status error">✗ {{ missingText }}</div>
         <p v-if="urlEdited && !urlProblem && Object.values(hookAddr).some(Boolean)" class="ob-hint-text">Your existing Simposter webhooks will be changed to this address too.</p>
         <p v-else-if="!urlEdited && mixedAddr" class="ob-hint-text">Your Radarr/Sonarr webhooks use different addresses. Each keeps its own unless you change this one, which then applies to all.</p>
-        <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. On the next step you pick which one each library uses.</p>
+        <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. Each ticked library gets its own webhook.</p>
       </template>
     </div>
   </div>
@@ -224,4 +254,7 @@ defineExpose({
 .arr-opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .arr-opt { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); cursor: pointer; }
 .arr-opt-main { font-size: inherit; font-weight: 500; }
+.arr-libs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.arr-libs-title { font-size: var(--fs-small); font-weight: 600; }
+.arr-lib-where { font-size: var(--fs-small); opacity: 0.7; }
 </style>

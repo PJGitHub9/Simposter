@@ -171,7 +171,7 @@ export type LibraryGroup = {
   seasonSource?: 'design' | 'server' | null
   seasonTemplateId?: string | null
   seasonPresetId?: string | null
-  arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
+  arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read; 'none' = unticked on every card (v1.9.156)
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server
                                       // (backend's _dedupe_by_tmdb_id()) -- replaces the

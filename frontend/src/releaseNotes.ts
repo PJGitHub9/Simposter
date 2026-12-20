@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.156',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Settings → Media Servers: each Radarr and Sonarr card has a Libraries list. Tick the libraries it serves there. Each library uses one Radarr or Sonarr, so ticking one that's on another moves it, and unticking it leaves it with none.",
+          "The webhook dropdowns on the card are gone. Each ticked library gets its own webhook, drawn with its library's design preset: Add webhook adds the missing ones, and once a Radarr or Sonarr has webhooks, saving after a tick or untick moves or removes that library's webhook.",
+          "A library's page (Rules) shows its Radarr or Sonarr with its address and an Edit link to the card, instead of a dropdown. Its rules still use that one's tags.",
+          "Setup wizard: the Radarr & Sonarr step has the same Libraries checkboxes, and the Group settings step shows what you ticked.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.155',
     date: '2026-12-20',
     sections: [

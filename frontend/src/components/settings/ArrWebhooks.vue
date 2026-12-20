@@ -1,18 +1,24 @@
 <script setup lang="ts">
-// Simposter webhooks inside one Radarr/Sonarr (v1.9.82): list them, add one,
-// remove one. Since v1.9.140 every webhook is for one library (no webhook for
-// every library any more); "Each library" adds one per library at once, with
-// no preset, so each title is drawn with its library's design preset. Simposter creates and deletes
-// the Webhook connection in Radarr/Sonarr itself, with the saved API key;
-// connections that aren't Simposter webhooks are never touched.
-import { computed, onMounted, ref, watch } from 'vue'
+// Simposter webhooks inside one Radarr/Sonarr (v1.9.82): list them, add the
+// missing ones, remove one. Since v1.9.140 every webhook is for one library;
+// since v1.9.156 they follow the libraries ticked on this card (no library or
+// preset dropdowns any more): each one is drawn with its library's design
+// preset, and saving after a tick or untick adds or moves its webhook (once
+// webhooks are in use, SettingsView -> syncLibraryWebhooks). Simposter creates
+// and deletes the Webhook connection in Radarr/Sonarr itself, with the saved
+// API key; connections that aren't Simposter webhooks are never touched.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import { addResultText, checkArrWebhook, libraryArrId, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
+import { addResultText, arrLibraryRows, checkArrWebhook, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
+import { listNames } from '@/services/arrSync'
 
 type Hook = { id: number; name: string; on_import: boolean; template_id: string; preset_id: string; group_id: string; group: string; library_id: string; address: string }
 
-const props = defineProps<{ inst: ArrInstance; type: 'radarr' | 'sonarr'; unsaved: boolean }>()
+// saved: the instance is saved (its stored key can be used). unsaved: this
+// section has changes not saved yet (a tick, an address), so the webhooks
+// still match the last save.
+const props = defineProps<{ inst: ArrInstance; type: 'radarr' | 'sonarr'; unsaved: boolean; saved: boolean }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -24,29 +30,26 @@ const loading = ref(false)
 const busy = ref(false)
 const adding = ref(false)
 const message = ref<{ ok: boolean; text: string } | null>(null)
+// Libraries this one serves (as last saved) that have no webhook here yet.
+const missing = ref<string[]>([])
 // After webhooks are added, the older Simposter webhooks in the same app that
-// weren't made for one library (one preset, or every library), offered for
-// removal (v1.9.139; found by id since v1.9.140).
+// weren't made for one of its libraries (one preset, every library, or a
+// library it no longer serves), offered for removal (v1.9.139).
 const older = ref<{ id: number; name: string }[]>([])
 
 const ADDRESS_KEY = 'simposter-webhook-address'
 const address = ref(localStorage.getItem(ADDRESS_KEY) || window.location.origin)
 watch(address, v => { try { localStorage.setItem(ADDRESS_KEY, v.trim()) } catch { /* storage unavailable */ } })
 
-// Only the libraries that use this one (v1.9.145): each library has one Radarr/Sonarr.
-const groups = computed(() => settings.libraryGroups.value.filter(g => g.mediaType === (props.type === 'radarr' ? 'movie' : 'tv')
-  && g.members.length > 0 && libraryArrId(g, settings.arrInstances.value) === props.inst.id))
-// EACH: one webhook for each library this app serves (v1.9.140).
-const EACH = '__each__'
-const groupId = ref(EACH)
-watch(groupId, v => { if (v === EACH) presetId.value = '' })
+// The ticked libraries (live, before Save too).
+const ticked = computed(() => arrLibraryRows(props.inst, settings.libraryGroups.value, settings.arrInstances.value).filter(r => r.on))
 const presets = ref<{ id: string; name?: string }[]>([])
-const presetId = ref('')
 
 function groupName(h: Hook): string {
   const g = settings.libraryGroups.value.find(x => x.id === h.group_id)
   return g?.name || h.group || (h.library_id ? `library ${h.library_id}` : 'every library (older kind)')
 }
+// Older webhooks made with one preset keep it; library webhooks use the library's.
 function presetName(h: Hook): string {
   if (!h.preset_id) return 'library design preset'
   return presets.value.find(p => p.id === h.preset_id)?.name || h.preset_id
@@ -55,7 +58,7 @@ function presetName(h: Hook): string {
 // keepMessage: after an add or remove, keep its result on screen. Reloading the
 // list used to clear it at once, so an error flashed by too fast to read.
 async function load(keepMessage = false) {
-  if (props.unsaved) return
+  if (!props.saved) return
   loading.value = true
   try {
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhooks`)
@@ -64,6 +67,8 @@ async function load(keepMessage = false) {
     hooks.value = data.webhooks || []
     if (data.error) message.value = { ok: false, text: data.error }
     else if (!keepMessage) message.value = null
+    const st = await checkArrWebhook(props.inst.id)
+    missing.value = (st?.libraries || []).filter(l => !l.has_hook).map(l => l.name)
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not read the webhooks' }
   } finally {
@@ -75,12 +80,14 @@ async function loadPresets() {
   try {
     const data = await (await fetch(`${apiBase}/api/presets`)).json()
     presets.value = data?.uniformlogo?.presets || []
-  } catch { /* the select stays empty */ }
+  } catch { /* names fall back to the preset id */ }
 }
 
 const addressOk = computed(() => /^https?:\/\//i.test(address.value.trim()))
-const canAdd = computed(() => !props.unsaved && !busy.value && addressOk.value)
+const canAdd = computed(() => props.saved && !props.unsaved && !busy.value && addressOk.value && missing.value.length > 0)
 
+// Adds a webhook for each ticked library that has none yet (v1.9.156: no
+// library or preset to pick).
 async function add() {
   if (!canAdd.value) return
   busy.value = true
@@ -88,30 +95,17 @@ async function add() {
   message.value = null
   older.value = []
   try {
-    const each = groupId.value === EACH
-    const res = each
-      ? await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhook`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ simposter_url: address.value.trim() }),
-        })
-      : await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhooks`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ simposter_url: address.value.trim(), template_id: presetId.value ? 'uniformlogo' : '', preset_id: presetId.value, group_id: groupId.value }),
-        })
+    const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ simposter_url: address.value.trim() }),
+    })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `Failed (${res.status})`)
-    if (each) {
-      const d = data as ArrWebhookAdd
-      message.value = { ok: d.status !== 'error', text: addResultText(d) }
-    } else if (data.status === 'created') message.value = { ok: true, text: `Added "${data.name}" to ${app.value}` }
-    else if (data.status === 'exists') message.value = { ok: true, text: `${app.value} already has this webhook ("${data.name}"), left as is` }
-    else message.value = { ok: false, text: data.error || 'Could not add the webhook' }
+    const d = data as ArrWebhookAdd
+    message.value = { ok: d.status !== 'error', text: addResultText(d) }
     await load(true)
-    if (data.status !== 'error') {
-      older.value = each ? ((data as ArrWebhookAdd).older || []) : ((await checkArrWebhook(props.inst.id))?.older || [])
-    }
+    if (d.status !== 'error') older.value = d.older || []
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not add the webhook' }
   } finally {
@@ -149,17 +143,21 @@ async function removeOlder() {
   await load(true)
 }
 
-onMounted(() => { loadPresets(); load() })
-watch(() => props.unsaved, u => { if (!u) load() })
+// The webhook sync after a Save runs in the background; read the list again
+// when it's done (v1.9.156).
+const onSynced = () => { void load(true) }
+onMounted(() => { loadPresets(); load(); window.addEventListener('simposter-arr-webhooks-synced', onSynced) })
+onBeforeUnmount(() => window.removeEventListener('simposter-arr-webhooks-synced', onSynced))
+watch(() => [props.unsaved, props.saved], ([u, s]) => { if (!u && s) load() })
 </script>
 
 <template>
   <div class="arr-hooks">
     <div class="arr-hooks-head">
       <strong>Webhooks</strong>
-      <span class="scan-hint">{{ app }} tells Simposter when a {{ type === 'radarr' ? 'movie' : 'show' }} is imported, so its poster is made right away.</span>
+      <span class="scan-hint">{{ app }} tells Simposter when a {{ type === 'radarr' ? 'movie' : 'show' }} is imported, so its poster is made right away. Each ticked library gets its own webhook.</span>
     </div>
-    <p v-if="unsaved" class="scan-hint">Save Changes first, then add webhooks here.</p>
+    <p v-if="!saved" class="scan-hint">Save Changes first, then add webhooks here.</p>
     <template v-else>
       <p v-if="loading" class="scan-hint">Reading {{ app }}'s webhooks…</p>
       <ul v-else-if="hooks.length" class="arr-hook-list">
@@ -171,17 +169,12 @@ watch(() => props.unsaved, u => { if (!u) load() })
       </ul>
       <p v-else class="scan-hint">No Simposter webhook in {{ app }} yet.</p>
 
-      <div class="arr-hook-add">
-        <select v-model="groupId" aria-label="Library for the new webhook">
-          <option :value="EACH">Each {{ type === 'radarr' ? 'movie' : 'TV' }} library (one webhook each)</option>
-          <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-        </select>
-        <select v-model="presetId" :disabled="groupId === EACH" aria-label="Poster preset for the new webhook">
-          <option value="">Each library's design preset</option>
-          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }} (instead of the library's)</option>
-        </select>
-        <button type="button" class="secondary" :disabled="!canAdd" @click="add">{{ busy ? 'Working…' : 'Add webhook' }}</button>
+      <p v-if="unsaved" class="scan-hint arr-hook-note">{{ hooks.length ? 'Save Changes first. Then each library you ticked gets its webhook here, and one you unticked loses it.' : 'Save Changes first, then add webhooks for the libraries you ticked.' }}</p>
+      <div v-else-if="missing.length" class="arr-hook-add">
+        <span class="arr-hook-missing">{{ listNames(missing) }} {{ missing.length === 1 ? 'has' : 'have' }} no webhook yet.</span>
+        <button type="button" class="secondary" :disabled="!canAdd" @click="add">{{ busy ? 'Working…' : (missing.length === 1 ? 'Add webhook' : `Add ${missing.length} webhooks`) }}</button>
       </div>
+      <p v-else-if="!ticked.length" class="scan-hint">No library uses {{ app }} yet: tick one under Libraries to give it a webhook.</p>
       <div v-if="older.length" class="arr-hook-older">
         <span>{{ app }} still has {{ older.length === 1 ? 'an older Simposter webhook' : `${older.length} older Simposter webhooks` }}:
           {{ older.map(h => `"${h.name}"`).join(', ') }}, not for one of its libraries. With a webhook for each library {{ older.length === 1 ? "it isn't" : "they aren't" }} needed; kept, {{ older.length === 1 ? 'it' : 'they' }} can still make a title's poster with an older preset.</span>
@@ -191,14 +184,13 @@ watch(() => props.unsaved, u => { if (!u) load() })
         </div>
       </div>
       <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
-      <p class="scan-hint">Each library gets its own webhook. Its titles get the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. "Each library" adds one for every {{ type === 'radarr' ? 'movie' : 'TV' }} library that uses {{ app }} (pick a library's {{ type === 'radarr' ? 'Radarr' : 'Sonarr' }} in Settings → Libraries).</p>
+      <p class="scan-hint">A library's webhook draws its titles with the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" />
       </label>
       <!-- v1.9.155: say why Add webhook is greyed out instead of leaving it to guesswork. -->
-      <p v-if="!addressOk" class="test-result-inline arr-hook-msg">Type the Simposter address, starting with http:// or https://, to add a webhook.</p>
-      <p v-if="!groups.length" class="scan-hint">No {{ type === 'radarr' ? 'movie' : 'TV' }} library uses {{ app }}. Pick it for a library in Settings → Libraries first.</p>
+      <p v-if="!addressOk && missing.length" class="test-result-inline arr-hook-msg">Type the Simposter address, starting with http:// or https://, to add a webhook.</p>
     </template>
     <p v-if="message" class="test-result-inline arr-hook-msg" :class="{ ok: message.ok }">
       <span>{{ message.text }}</span>
@@ -221,11 +213,13 @@ watch(() => props.unsaved, u => { if (!u) load() })
 .arr-hook-name { font-weight: 600; font-size: var(--fs-small); }
 .arr-hook-meta { flex: 1; font-size: var(--fs-meta); color: var(--text-secondary); }
 .arr-hook-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.arr-hook-add select, .arr-hook-address input { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
-.arr-hook-add select { flex: 1; min-width: 140px; }
+.arr-hook-address input { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
+.arr-hook-missing { flex: 1; min-width: 140px; font-size: var(--fs-small); color: var(--text-primary); }
 .arr-hook-address { display: flex; flex-direction: column; gap: 4px; }
 .arr-hook-address input { width: 100%; box-sizing: border-box; font-family: var(--font-mono, monospace); }
 .arr-hooks .scan-hint { color: var(--text-secondary); font-size: var(--fs-meta); margin: 0; }
+.arr-hooks .arr-hook-note { color: #f5a524; }
+:root[data-theme='light'] .arr-hooks .arr-hook-note { color: color-mix(in srgb, #f5a524 55%, black); }
 .test-result-inline { margin: 0; font-size: var(--fs-small); color: #f05d7b; }
 .test-result-inline.ok { color: #3dd6b7; }
 button.secondary { padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: var(--text-primary); font-size: var(--fs-small); cursor: pointer; white-space: nowrap; }

@@ -666,10 +666,16 @@ const checkForChanges = () => {
   sectionsWithChanges.value.mediaServersSilo =
     JSON.stringify(byType(settings.mediaServers.value, 'silo')) !== JSON.stringify(byType(initialMediaServers, 'silo'))
   const initialArr: any[] = initial.arrInstances || []
+  // v1.9.156: a library ticked or unticked on a Radarr/Sonarr card counts as a
+  // change to that card's section too.
+  const arrLinks = (list: any[], mediaType: string) =>
+    JSON.stringify(byMediaType(list, mediaType).map(g => [g.id, g.arrInstanceId || null]))
   sectionsWithChanges.value.arrRadarr =
-    JSON.stringify(byType(settings.arrInstances.value, 'radarr')) !== JSON.stringify(byType(initialArr, 'radarr'))
+    JSON.stringify(byType(settings.arrInstances.value, 'radarr')) !== JSON.stringify(byType(initialArr, 'radarr')) ||
+    arrLinks(settings.libraryGroups.value, 'movie') !== arrLinks(initialGroups, 'movie')
   sectionsWithChanges.value.arrSonarr =
-    JSON.stringify(byType(settings.arrInstances.value, 'sonarr')) !== JSON.stringify(byType(initialArr, 'sonarr'))
+    JSON.stringify(byType(settings.arrInstances.value, 'sonarr')) !== JSON.stringify(byType(initialArr, 'sonarr')) ||
+    arrLinks(settings.libraryGroups.value, 'tv') !== arrLinks(initialGroups, 'tv')
 
   sectionsWithChanges.value.performance =
     localConcurrentRenders.value !== initial.concurrentRenders ||

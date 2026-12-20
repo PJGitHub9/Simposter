@@ -30,8 +30,9 @@ The setup wizard asks which servers you use up front (any combination) and conne
 
 Simposter uses them for three things:
 
-- **Tags for rules**: pick an instance on a library group in Settings → Libraries (one Radarr per movie group, one Sonarr per TV group), and its tags can be used in [poster plan rules](OVERLAYS.md#posters-from-another-app). For this Simposter only reads tags.
-- **Webhooks**: **Add webhook** under an instance's **Webhooks** creates Simposter's webhooks in Radarr or Sonarr (one for each library, or one library you pick), and **Remove** takes it off again. See [Webhooks](WEBHOOKS.md).
+- **Libraries**: tick the libraries each instance serves under **Libraries** on its card (movie libraries on a Radarr, TV libraries on a Sonarr). Each library uses one Radarr or Sonarr, so ticking a library that's on another one moves it; unticking leaves it with none (no webhook, no tags). The library's own page shows which one it uses, with an **Edit** link back to the card.
+- **Tags for rules**: a library's rules can use the tags of the Radarr or Sonarr it's ticked on, in [poster plan rules](OVERLAYS.md#posters-from-another-app). For this Simposter only reads tags.
+- **Webhooks**: under an instance's **Webhooks**, **Add webhook** creates Simposter's webhook in Radarr or Sonarr for each ticked library that has none yet, and **Remove** takes one off again. Once an instance has webhooks, saving after you tick or untick a library adds or removes that library's webhook. See [Webhooks](WEBHOOKS.md).
 - **Simposter's own tags** (optional): **Tag the titles Simposter manages** adds tags such as `simposter` to the titles whose posters Simposter manages, so you can filter on them in other tools. Your other tags are never changed. See [Let another app own the poster](USER_GUIDE.md#let-another-app-own-the-poster).
 
 Removing an instance unlinks it from its groups.

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.156 (2026-12-20)
+
+### Changed
+- Settings → Media Servers, Radarr/Sonarr card: a **Libraries** list of checkboxes, one per library of its kind (movie libraries on a Radarr, TV libraries on a Sonarr, `arrLibraryRows` in `services/arrWebhook.ts`). Ticking a library sets its `arrInstanceId` to this one, moving it from another (each library still uses exactly one); a library on another one says "on <name>". Unticking sets `arrInstanceId` to `"none"` (`ARR_NONE`): the library uses no Radarr/Sonarr, so no webhook and no tags. Staged like the rest of the card (the section turns yellow, Save sends it), and after the save `syncLibraryWebhooks` moves or removes the webhook as before, where webhooks are in use. Existing links carry over as they are.
+- The card's webhook target dropdown ("Each movie library (one webhook each)") and preset dropdown are gone. **Webhooks** lists the webhooks and, for ticked libraries with none yet, one **Add webhook** button (`POST /api/arr/{id}/webhook`). Each library's webhook uses its library's design preset; older one-preset webhooks keep their preset. The list reads itself again when a save's webhook sync finishes (`simposter-arr-webhooks-synced` event).
+- Settings → Libraries → Rules: the Radarr/Sonarr is shown as text with its address and an **Edit** link that closes the window and opens that card in Media Servers (`?tab=media-servers&arr=<id>`), instead of a dropdown. Rules still use its tags.
+- Setup wizard (and the v2 tour): the Radarr & Sonarr step lists each one's libraries as the same checkboxes (`ArrStep.links()`); the Group settings step shows the link as text and writes it with the rest.
+- Backend: `arr_client.library_arr_id` returns "" for `"none"`, saving settings keeps `"none"` instead of filling in the first enabled one, the sync's prune pass (`prune_moved`) also removes the webhook of a library that now uses none, and the one-library add refuses such a library. Messages point to the Libraries list on the card instead of Settings → Libraries. New test `tests/test_arr_library_ticks.py`.
+
 ## v1.9.155 (2026-12-20)
 
 ### Changed

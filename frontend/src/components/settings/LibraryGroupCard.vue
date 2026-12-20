@@ -192,14 +192,14 @@
             </div>
           </header>
           <div class="lp-panel">
+          <!-- v1.9.156: shown here, changed on the Radarr/Sonarr card (Settings → Media Servers). -->
           <div v-if="arrChoices.length" class="arr-link">
-            <label>
-              <span class="label-text">{{ arrLabel }} for this group</span>
-              <select :value="arrLinkedId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
-                <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ arrDisplayName(inst) }}</option>
-              </select>
-              <span class="help-text">Each library uses one {{ arrLabel }}. It sends this library's webhook (changing it moves the webhook when you save), and rules can use its tags. Simposter only reads tags.</span>
-            </label>
+            <span class="label-text">{{ arrLabel }}</span>
+            <div class="arr-link-line">
+              <span class="arr-link-name">{{ arrLinked ? arrDisplayName(arrLinked) : `None: ticked on no ${arrLabel}` }}</span>
+              <button type="button" class="link-btn" @click="editArr">{{ arrLinked ? 'Edit' : `Pick a ${arrLabel}` }}</button>
+            </div>
+            <span class="help-text">Each library uses one {{ arrLabel }}, ticked under Libraries on its card in Settings → Media Servers. It sends this library's webhook, and rules can use its tags. Simposter only reads tags.</span>
           </div>
           <PosterModeRules
             :group-id="group.id"
@@ -371,6 +371,7 @@
 // (CLAUDE.md's own documented, deliberate scope limit -- rewiring those
 // consumers to LibraryGroup directly is real, separate, larger work).
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
@@ -841,17 +842,20 @@ function onMergeToggle(e: Event) {
 // Radarr for a movie group, Sonarr for a TV group.
 const arrType = computed(() => (props.group.mediaType === 'tv' ? 'sonarr' : 'radarr'))
 const arrLabel = computed(() => (arrType.value === 'sonarr' ? 'Sonarr' : 'Radarr'))
-const arrChoices = computed(() =>
-  // Enabled ones, plus the linked one even when it is disabled (so the select still shows it).
-  settingsStore.arrInstances.value.filter(
-    i => i.type === arrType.value && (i.enabled !== false || i.id === props.group.arrInstanceId),
-  ),
-)
+// Every one of its kind (the line shows when there's any).
+const arrChoices = computed(() => settingsStore.arrInstances.value.filter(i => i.type === arrType.value))
 // The one Radarr/Sonarr this library uses (v1.9.145): its link while that one
-// exists, else the first enabled one, as its webhook does.
+// exists, else the first enabled one, as its webhook does; none when unticked
+// on every card (v1.9.156).
 const arrLinkedId = computed(() => libraryArrId(props.group, settingsStore.arrInstances.value) || null)
-function onArrChange(value: string) {
-  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, arrInstanceId: value || null } : g)
+const arrLinked = computed(() => arrChoices.value.find(i => i.id === arrLinkedId.value) || null)
+// v1.9.156: the link is changed on the Radarr/Sonarr card. Edit closes this
+// pop-out (its changes stay staged for Save) and opens that card.
+const router = useRouter()
+function editArr() {
+  const id = arrLinked.value?.id || arrChoices.value[0]?.id || ''
+  closeNow()
+  void router.push({ query: { ...router.currentRoute.value.query, tab: 'media-servers', arr: id } })
 }
 // Poster mode rules are staged like the other group fields; the page-wide Save sends them.
 function onRulesChange(rules: PosterModeRule[]) {
@@ -1315,20 +1319,22 @@ function removeGroup() {
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.arr-link label {
+.arr-link {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.arr-link select {
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: inherit;
+.arr-link-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.arr-link-name {
   font-size: var(--fs-small);
-  max-width: 360px;
+  color: var(--text-primary);
 }
 
 .auto-send-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 8px; }

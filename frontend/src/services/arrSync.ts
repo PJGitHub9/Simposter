@@ -1,7 +1,8 @@
 // Brings each Radarr/Sonarr's Simposter webhooks in line with which libraries
 // use it (one Radarr/Sonarr per library, v1.9.145). Used by the setup wizard
 // after its Group settings step, and by Settings after a save that changes a
-// library's Radarr/Sonarr (v1.9.146).
+// library's Radarr/Sonarr (v1.9.146; ticked on the Radarr/Sonarr card since
+// v1.9.156). A library unticked everywhere loses its webhook in the prune pass.
 //
 // Two passes: first every one adds the webhooks for its libraries; the
 // webhooks of libraries now served by another one are removed only when every
@@ -150,6 +151,8 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     notRemoved.push(...bad)
   }
   if (notRemoved.length) out.errors.push(`Couldn't remove ${notRemoved.map(n => `"${n}"`).join(', ')}. Settings → Media Servers lists ${notRemoved.length === 1 ? 'it' : 'them'} as older.`)
+  // v1.9.156: the webhook lists on the Radarr/Sonarr cards read themselves again.
+  try { window.dispatchEvent(new CustomEvent('simposter-arr-webhooks-synced')) } catch { /* no window */ }
   return out
 }
 

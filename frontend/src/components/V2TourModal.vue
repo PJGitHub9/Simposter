@@ -138,7 +138,7 @@ const saveTags = async () => {
   done.tags = true
 }
 const arrRef = ref<InstanceType<typeof ArrStep> | null>(null)
-const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
+const arrLinks = ref<Record<string, string>>({})
 
 // ── Libraries ──────────────────────────────────────────────────────────────
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
@@ -177,7 +177,7 @@ const MORE = [
 const leaveStep = async (): Promise<boolean> => {
   if (step.value === 'presets') return importPicked()
   if (step.value === 'arr') {
-    if (arrRef.value) arrLinks.value = arrRef.value.defaultLinks()
+    if (arrRef.value) arrLinks.value = arrRef.value.links()
     await saveTags()
   }
   if (step.value === 'libraries') await saveLibraries()
@@ -310,10 +310,10 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
                 </span>
               </label>
               <div class="tour-hooks">
-                <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="!(`arr:${inst.id}` in settings.savedServerUrls.value)" />
+                <ArrWebhooks :inst="inst" :type="inst.type as 'radarr' | 'sonarr'" :unsaved="false" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" />
               </div>
             </div>
-            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add one for each library ("Each movie library" or "Each TV library") to use each library's design preset instead; Simposter then offers to remove the older ones, so every title uses its library's preset.</p>
+            <p class="ob-hint-text">An older webhook made for one preset still works and keeps using that preset. Add a webhook for each of its libraries (the Add button under Webhooks) to use each library's design preset instead; Simposter then offers to remove the older ones, so every title uses its library's preset.</p>
           </template>
           <ArrStep v-else ref="arrRef" preset-id="" preset-free />
           <div class="ob-actions">
@@ -330,7 +330,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             Each library now has one plan for every piece. This shows what each library does today;
             change any of it, or press Next to keep it.
           </p>
-          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" keep-links />
+          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" keep-links />
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="busy" @click="goNext"><span v-if="busy" class="ob-spinner" /> Next</button>

@@ -4,13 +4,14 @@
 // v1.9.70) adds its own tags to the titles it manages. Bound
 // straight to the settings store like the media server list; the page-wide
 // Save sends it.
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
 import ArrWebhooks from './ArrWebhooks.vue'
-import { libraryArrId } from '@/services/arrWebhook'
+import { arrLibraryRows, arrLinkAfterTick, libraryArrId } from '@/services/arrWebhook'
 
 const props = defineProps<{
   type: 'radarr' | 'sonarr'
@@ -147,6 +148,34 @@ function removeInstance(id: string) {
   delete testResults[id]
 }
 
+// v1.9.156: a library's Radarr/Sonarr is ticked here, on the card, not picked
+// on the library. Ticking moves a library that's on another one (each library
+// uses one); unticking leaves it with none. Staged like the rest of the card:
+// Save sends it, and then its webhook follows (SettingsView).
+const libraryRows = (inst: ArrInstance) => arrLibraryRows(inst, settings.libraryGroups.value, settings.arrInstances.value)
+function setLibrary(inst: ArrInstance, groupId: string, ticked: boolean) {
+  const link = arrLinkAfterTick(inst.id, ticked)
+  settings.libraryGroups.value = settings.libraryGroups.value.map(g => (g.id === groupId ? { ...g, arrInstanceId: link } : g))
+}
+const mediaWord = computed(() => (props.type === 'radarr' ? 'movie' : 'TV'))
+
+// Edit on a library's Radarr/Sonarr line (Settings → Libraries) opens this tab
+// with ?arr=<id>: open that card and scroll to it (v1.9.156).
+const route = useRoute()
+const router = useRouter()
+async function openFromRoute() {
+  const id = String(route.query.arr || '')
+  if (!id || !instances.value.some(i => i.id === id)) return
+  cardOpen[id] = true
+  await nextTick()
+  document.getElementById(`arr-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const query = { ...route.query }
+  delete query.arr
+  void router.replace({ query })
+}
+onMounted(openFromRoute)
+watch(() => route.query.arr, openFromRoute)
+
 function linkedGroups(id: string): string {
   return settings.libraryGroups.value.filter(g => g.members.length && libraryArrId(g, settings.arrInstances.value) === id).map(g => g.name).join(', ')
 }
@@ -157,7 +186,7 @@ function linkedGroups(id: string): string {
     <h3>{{ label }}</h3>
 
     <div v-if="instances.length" class="server-list">
-      <div v-for="inst in instances" :key="inst.id" class="server-card">
+      <div v-for="inst in instances" :id="`arr-card-${inst.id}`" :key="inst.id" class="server-card">
         <div class="server-card-summary">
           <span class="server-type-badge" :class="type">{{ label }}</span>
           <span class="server-summary-name">{{ inst.name || label }}</span>
@@ -202,8 +231,17 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="testResults[inst.id]" class="test-result-inline" :class="{ ok: testResults[inst.id]?.ok }">{{ testResults[inst.id]?.message }}</span>
         </div>
-        <p v-if="linkedGroups(inst.id)" class="scan-hint">Used by: {{ linkedGroups(inst.id) }}</p>
-        <p v-else class="scan-hint">No library uses it yet. Each library uses one {{ label }}: pick it in Settings → Libraries (Edit on the library).</p>
+        <div class="arr-libs">
+          <strong class="arr-libs-title">Libraries</strong>
+          <span class="scan-hint">Tick the {{ mediaWord }} libraries this {{ label }} serves. Each library uses one {{ label }}, so ticking one that's on another {{ label }} moves it here. Rules on a library can use its {{ label }}'s tags.</span>
+          <label v-for="row in libraryRows(inst)" :key="row.id" class="arr-lib">
+            <input type="checkbox" :checked="row.on" @change="setLibrary(inst, row.id, ($event.target as HTMLInputElement).checked)" />
+            <span class="arr-lib-name">{{ row.name }}</span>
+            <span v-if="row.other" class="arr-lib-where">on {{ row.other }}</span>
+            <span v-else-if="!row.on" class="arr-lib-where">no {{ label }}</span>
+          </label>
+          <p v-if="!libraryRows(inst).length" class="scan-hint">No {{ mediaWord }} library yet. Add one in Settings → Libraries.</p>
+        </div>
         <label class="enabled-toggle tag-toggle">
           <input type="checkbox" :checked="!!inst.tagTitles" @change="patch(inst.id, { tagTitles: ($event.target as HTMLInputElement).checked })" />
           Tag the titles Simposter manages
@@ -220,7 +258,7 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="tagResults[inst.id]" class="test-result-inline" :class="{ ok: tagResults[inst.id]?.ok }">{{ tagResults[inst.id]?.message }}</span>
         </div>
-        <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed || !(`arr:${inst.id}` in settings.savedServerUrls.value)" />
+        <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" />
         <div class="server-card-footer">
           <button class="remove-btn-text" @click="removeInstance(inst.id)">Remove {{ label }}</button>
         </div>
@@ -257,6 +295,12 @@ function linkedGroups(id: string): string {
 .tag-toggle {
   margin-top: 8px;
 }
+/* v1.9.156: the libraries this one serves, ticked on the card */
+.arr-libs { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.arr-libs-title { font-size: var(--fs-small); color: var(--text-primary); }
+.arr-libs .scan-hint { margin: 0 0 4px; }
+.arr-lib { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; }
+.arr-lib-where { font-size: var(--fs-meta); color: var(--text-secondary); }
 /* v1.9.85: a server folds to one line */
 .server-card-summary { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 .server-card-summary + * { margin-top: 12px; }
