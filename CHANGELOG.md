@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.154 (2026-12-20)
+
+### Security
+- `safe_get()` connects only to the addresses the SSRF check approved. The check and the connection used to look the host up separately, so a host that answered a public address to the check and a LAN address to the connection (DNS rebinding) got through; the v1.9.153 answer cache made that easy, since the check kept passing on the old answer for 120 s. `_check_ssrf()` now returns the addresses its verdict was made on, and while a `safe_get()` hop runs, a thread-local pin on `urllib3.util.connection.create_connection` sends that host's connection to them (TLS still checks the certificate against the host name). A connection to any other host inside the pin, other than the request's proxy, is refused. A non-strict fetch whose host can't be resolved is now refused instead of being left to the connection's own lookup. Behind an HTTP proxy the proxy resolves the host, so the pin doesn't apply there.
+- New test `tests/test_dns_pin.py`: a DNS answer that switches from public to LAN after the check still connects to the checked public address; a cached public answer is used for the connection; an unchecked host inside a pin is refused; a real HTTP download through the pin reaches the approved address with its own Host header.
+
 ## v1.9.153 (2026-12-19)
 
 ### Performance

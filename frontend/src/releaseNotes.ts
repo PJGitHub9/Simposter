@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.154',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Security',
+        items: [
+          "An image download now goes to the exact address Simposter's safety check approved. Before, a site could pass the check with a public address and then point the download at a device on your home network.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.153',
     date: '2026-12-19',
     sections: [

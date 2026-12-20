@@ -138,13 +138,22 @@ def check_ssrf_safe(url: str, strict: bool = False) -> Optional[str]:
     additionally allows the configured Plex host and this app's own known local-file
     paths, for the render pipeline's background/logo fetches.
     """
+    return _check_ssrf(url, strict)[0]
+
+
+def _check_ssrf(url: str, strict: bool = False) -> Tuple[Optional[str], str, List["ipaddress._BaseAddress"]]:
+    """check_ssrf_safe(), plus the hostname and the addresses the verdict was
+    made on (v1.9.154). The host is looked up once here, so safe_get() can
+    connect to exactly these addresses instead of looking the name up again."""
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
-        return "URL must use http:// or https://"
+        return "URL must use http:// or https://", "", []
 
     hostname = parsed.hostname or ""
     if not hostname:
-        return "URL is missing a host"
+        return "URL is missing a host", "", []
+
+    ips = _resolve_all(hostname)
 
     # Normalize before the prefix check so a crafted "../" can't make an unsafe path
     # (e.g. a cloud metadata path) masquerade as one of our own safe prefixes.
@@ -162,29 +171,29 @@ def check_ssrf_safe(url: str, strict: bool = False) -> Optional[str]:
     # file's own URL). Never applies in strict mode -- the external-URL image proxy
     # has no legitimate reason to ever request one of these paths from a third party.
     if not strict and is_safe_internal_path:
-        if any(ip in _METADATA_ADDRESSES for ip in _resolve_all(hostname)):
-            return "URL resolves to a blocked network range"
-        return None
+        if any(ip in _METADATA_ADDRESSES for ip in ips):
+            return "URL resolves to a blocked network range", hostname, ips
+        return None, hostname, ips
 
-    if strict and not _resolve_all(hostname):
+    if strict and not ips:
         # The fetch would fail anyway; refusing here also stops a name that
         # only resolves later (to an internal address) from passing this check.
-        return "URL host could not be resolved"
+        return "URL host could not be resolved", hostname, ips
 
-    if _host_is_always_blocked(hostname):
-        return "URL resolves to a blocked network range"
+    if any(any(ip in net for net in _ALWAYS_BLOCKED_NETWORKS if ip.version == net.version) for ip in ips):
+        return "URL resolves to a blocked network range", hostname, ips
 
-    if _host_is_private(hostname):
+    if any(_ip_is_private(ip) for ip in ips):
         if strict:
-            return "Private/internal network URLs are not allowed"
+            return "Private/internal network URLs are not allowed", hostname, ips
 
         from ..config import settings
         plex_host = (urlparse(settings.PLEX_URL).hostname or "").lower()
         is_configured_plex = bool(plex_host) and hostname.lower() == plex_host
         if not is_configured_plex:
-            return "Private/internal network URLs are not allowed for this host"
+            return "Private/internal network URLs are not allowed for this host", hostname, ips
 
-    return None
+    return None, hostname, ips
 
 
 def assert_fetch_url_safe(url: str) -> None:
@@ -211,6 +220,96 @@ def assert_external_fetch_safe(url: str) -> None:
 _REDIRECT_CODES = (301, 302, 303, 307, 308)
 
 
+# v1.9.154: the check above and the connection used to look the host up
+# separately, so a name that answers a public address to the check and a LAN
+# address to the connection (DNS rebinding) got past it. The 120 s answer cache
+# made that easy: the check kept passing on the old answer. safe_get() now
+# connects only to the addresses the check approved. urllib3 opens every
+# connection through urllib3.util.connection.create_connection(), so while a
+# safe_get() runs, this thread's pin sends a connection for that host name to
+# the approved addresses; TLS still checks the certificate against the name.
+_PINS = threading.local()
+_PIN_INSTALL_LOCK = threading.Lock()
+_pin_installed = False
+
+
+def _install_pin_hook() -> None:
+    global _pin_installed
+    if _pin_installed:
+        return
+    with _PIN_INSTALL_LOCK:
+        if _pin_installed:
+            return
+        import urllib3.util.connection as u3conn
+        original = u3conn.create_connection
+
+        def create_connection(address, *args, **kwargs):
+            pins = getattr(_PINS, "map", None)
+            if not pins:
+                return original(address, *args, **kwargs)
+            host, port = address[0], address[1]
+            key = _pin_key(str(host))
+            if key in pins.get("via", ()):
+                return original(address, *args, **kwargs)  # the request's proxy
+            approved = pins["hosts"].get(key)
+            if not approved:
+                # Inside safe_get() every connection is to the checked host or
+                # its proxy; anything else was never checked.
+                raise OSError(f"Refusing to connect to {host}: not the address that was checked")
+            last: Optional[BaseException] = None
+            for ip in approved:
+                try:
+                    return original((str(ip), port), *args, **kwargs)
+                except OSError as e:
+                    last = e
+            raise last  # type: ignore[misc]
+
+        create_connection._simposter_pin = True  # type: ignore[attr-defined]
+        u3conn.create_connection = create_connection
+        _pin_installed = True
+
+
+def _pin_key(host: str) -> str:
+    """One spelling of a host name for the pin: no brackets, no trailing dot,
+    lower case, and IDNA (urllib3 connects to the xn-- form)."""
+    h = host.strip().strip("[]").rstrip(".").lower()
+    try:
+        return h.encode("idna").decode("ascii")
+    except UnicodeError:
+        return h
+
+
+def _proxy_hosts(url: str, proxies: Optional[Dict[str, Any]]) -> set:
+    """The proxy host requests will connect to for this URL, if any."""
+    try:
+        import requests
+        from requests.utils import select_proxy
+        merged = requests.Session().merge_environment_settings(url, proxies or {}, None, None, None)["proxies"]
+        proxy = select_proxy(url, merged)
+        host = urlparse(proxy).hostname if proxy else None
+        return {_pin_key(host)} if host else set()
+    except Exception:
+        return set()
+
+
+def _approved_addresses(url: str, strict: bool) -> Tuple[str, List["ipaddress._BaseAddress"]]:
+    """The same verdict as assert_external_fetch_safe()/assert_fetch_url_safe(),
+    and the addresses it was made on. Raises ValueError when blocked or when the
+    host has no address to connect to."""
+    if not url or not re.match(r'^https?://', url):
+        raise ValueError(f"Refusing to fetch: not an http(s) URL: {url!r}")
+    reason, host, ips = _check_ssrf(url, strict=strict)
+    if not reason and not ips:
+        # A lookup that stalled: ask once more rather than let the connection
+        # look the name up on its own.
+        reason, host, ips = _check_ssrf(url, strict=strict)
+        if not reason and not ips:
+            reason = "URL host could not be resolved"
+    if reason:
+        raise ValueError(f"Refusing to fetch URL ({reason}): {url[:120]}")
+    return _pin_key(host), ips
+
+
 def safe_get(url: str, strict: bool = False, max_redirects: int = 5, headers_for=None, **kwargs):
     """requests.get() that applies the SSRF check to the first URL and to every
     redirect it follows. A plain requests.get() only checks what we hand it, so a
@@ -218,18 +317,24 @@ def safe_get(url: str, strict: bool = False, max_redirects: int = 5, headers_for
     strict matches assert_external_fetch_safe() (no private hosts at all), else
     assert_fetch_url_safe(). headers_for(url) may return extra headers for that hop only
     (so a credential is dropped when a redirect leaves its host).
+    Each hop connects only to the addresses its check approved (v1.9.154).
     Raises ValueError for a blocked URL or too many redirects."""
     import requests
     from urllib.parse import urljoin
 
+    _install_pin_hook()
     kwargs["allow_redirects"] = False
-    check = assert_external_fetch_safe if strict else assert_fetch_url_safe
     for _ in range(max_redirects + 1):
-        check(url)
+        host, ips = _approved_addresses(url, strict)
         hop = dict(kwargs)
         if headers_for is not None:
             hop["headers"] = {**(kwargs.get("headers") or {}), **(headers_for(url) or {})}
-        resp = requests.get(url, **hop)
+        previous = getattr(_PINS, "map", None)
+        _PINS.map = {"hosts": {host: list(ips)}, "via": _proxy_hosts(url, hop.get("proxies"))}
+        try:
+            resp = requests.get(url, **hop)
+        finally:
+            _PINS.map = previous
         location = resp.headers.get("Location")
         if resp.status_code not in _REDIRECT_CODES or not location:
             return resp
