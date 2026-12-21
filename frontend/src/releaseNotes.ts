@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.164',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Updated libraries: FastAPI, Uvicorn, Apprise, pydantic-settings, PyYAML and Vue Router, plus build tools (the same updates as main v1.8.105 and v1.8.106). No changes to how the app works.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.163',
     date: '2026-12-21',
     sections: [

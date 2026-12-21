@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.164 (2026-12-21)
+
+### Improvements
+- **Dependency updates** (the Dependabot updates merged on main as v1.8.105 and v1.8.106): fastapi 0.165.0 → 0.168.3 (starlette 1.11.2), uvicorn 0.54.0 → 0.58.0, apprise 2.2.0 → 2.4.0, pydantic-settings 2.16.3 → 2.16.4, PyYAML 6.0.4 → 6.0.5; vue-router 5.3.1 → 5.7.6, @vitejs/plugin-vue 6.0.8 → 6.1.2, autoprefixer 10.5.4 → 10.7.1, eslint-plugin-vue 10.10.0 → 10.13.0, vue-tsc 3.3.10 → 3.4.3. Vite stays on 8.3.7. uvicorn 0.58 only changes defaults when the optional zttp or zuvloop packages are installed; neither is. No app changes.
+
 ## v1.9.163 (2026-12-21)
 
 ### Changed
