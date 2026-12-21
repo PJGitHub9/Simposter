@@ -1,5 +1,5 @@
-fastapi==0.168.1
-uvicorn[standard]==0.57.0
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
 requests==2.34.2
 python-dotenv==1.2.4
 pydantic-settings==2.16.4

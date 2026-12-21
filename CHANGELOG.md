@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.106 (2026-12-21)
+
+### Improvements
+- **Dependency updates** (Dependabot rebased PRs #104, #107, #108, #117 and #118 onto v1.8.105 with newer patch releases): fastapi 0.168.1 → 0.168.3, uvicorn 0.57.0 → 0.58.0 (only changes defaults when the optional zttp or zuvloop packages are installed; neither is), vue-router 5.6.0 → 5.7.6, @vitejs/plugin-vue 6.1.0 → 6.1.2, vue-tsc 3.4.1 → 3.4.3. Vite stays on 8.3.7. Checked the same way as v1.8.105. No app changes.
+
 ## v1.8.105 (2026-12-21)
 
 ### Improvements
