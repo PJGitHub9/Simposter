@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.105 (2026-12-21)
+
+### Improvements
+- **Dependency updates** (Dependabot PRs #104, #106, #107, #108, #109, #111, #112, #117, #118, #119, in one commit): fastapi 0.165.0 → 0.168.1 (starlette 1.11.2), uvicorn 0.54.0 → 0.57.0, apprise 2.2.0 → 2.4.0, pydantic-settings 2.16.3 → 2.16.4, PyYAML 6.0.4 → 6.0.5; vue-router 5.3.1 → 5.6.0, @vitejs/plugin-vue 6.0.8 → 6.1.0, autoprefixer 10.5.4 → 10.7.1, eslint-plugin-vue 10.10.0 → 10.13.0, vue-tsc 3.3.10 → 3.4.1. Vite stays on 8.3.7. Checked on Python 3.12 with `import backend.main`, a backend start against an empty config (version, settings, presets and the web UI all 200), `vue-tsc --noEmit` and `vite build`. No app changes.
+
 ## v1.8.104 (2026-12-17)
 
 ### Security
