@@ -448,9 +448,10 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
             # pr-116 edits: the rule's From MediUX, else the library's choice
             lib_tmdb = lib_on("backdrop") and (cfg["backdrop_source"] != "mediux" or cfg["backdrop_waiting"] == "tmdb")
             src = "MediUX, else TMDb" if lib_tmdb else "MediUX"
-        # v1.9.161: the TMDb backdrop drawn through the library's backdrop preset.
+        # v1.9.163: the TMDb backdrop drawn with the library's backdrop preset (Simposter design).
         if cfg.get("backdrop_preset_id") and "TMDb" in src:
-            src = src.replace("TMDb", f"TMDb, as {_pname('backdrop', cfg['backdrop_preset_id'])}")
+            design = f"Simposter design: {_pname('backdrop', cfg['backdrop_preset_id'])}"
+            src = design if src == "TMDb" else src.replace("TMDb", design)
         note = ""
         if not on and ov["backdrop"] is None and mode == "leave_alone" and cfg["backdrop"]:
             note = "Not sent when the poster is kept untouched. A rule can turn it on."

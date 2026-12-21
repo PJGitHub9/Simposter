@@ -74,6 +74,25 @@ function onWaiting(v: string) {
   setPiece('poster', { waiting: 'design', waitingTemplateId: t, waitingPresetId: p })
 }
 
+// Backdrop (v1.9.163): Simposter design draws the TMDb backdrop with a backdrop
+// preset; MediUX can do the same while no creator has one.
+function onBackdropSource(v: string) {
+  if (v === 'design') {
+    setPiece('backdrop', { source: v, presetId: plan.value.backdrop.presetId || props.backdropPresets?.[0]?.id || null })
+    return
+  }
+  setPiece('backdrop', v === 'mediux' ? { source: v } : { source: v, presetId: null })
+}
+const backdropWaitingValue = computed(() => {
+  const b = plan.value.backdrop
+  if (b.waiting === 'design' && b.presetId) return `design:${b.presetId}`
+  return b.waiting === 'server' ? 'server' : 'tmdb'
+})
+function onBackdropWaiting(v: string) {
+  if (v.startsWith('design:')) { setPiece('backdrop', { waiting: 'design', presetId: v.slice(7) }); return }
+  setPiece('backdrop', { waiting: v as ArtPiece['waiting'], presetId: null })
+}
+
 // Season posters (v1.9.104): like the poster, Simposter design, or the server's.
 const season = computed(() => plan.value.season || { source: 'series' })
 const seasonValue = computed(() => joined(season.value.templateId, season.value.presetId))
@@ -190,29 +209,30 @@ function onCardWaiting(v: string) {
         </header>
         <div class="ap-fields">
           <span class="ap-label">From</span>
-          <select :value="plan.backdrop.source" aria-label="Backdrop from" @change="setPiece('backdrop', { source: val($event) })">
+          <!-- v1.9.163: like Thumb art, "Simposter design" then a Preset row. -->
+          <select :value="plan.backdrop.source" aria-label="Backdrop from" @change="onBackdropSource(val($event))">
+            <option value="design" :disabled="!(backdropPresets || []).length">Simposter design</option>
             <option value="tmdb">TMDb (first textless)</option>
             <option value="mediux">MediUX (auto pick)</option>
             <option value="server">Keep the server's</option>
           </select>
+          <template v-if="plan.backdrop.source === 'design'">
+            <span class="ap-label">Preset</span>
+            <select :value="plan.backdrop.presetId || ''" aria-label="Backdrop preset" @change="setPiece('backdrop', { presetId: val($event) || null })">
+              <option v-for="p in backdropPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+            </select>
+          </template>
           <template v-if="plan.backdrop.source === 'mediux'">
             <span class="ap-label" title="While no ranked creator has one">Until then</span>
-            <select :value="plan.backdrop.waiting === 'server' ? 'server' : 'tmdb'" aria-label="While no ranked creator has a backdrop" @change="setPiece('backdrop', { waiting: val($event) as ArtPiece['waiting'] })">
+            <select :value="backdropWaitingValue" aria-label="While no ranked creator has a backdrop" @change="onBackdropWaiting(val($event))">
+              <option v-for="p in backdropPresets || []" :key="p.id" :value="`design:${p.id}`">Make it with {{ p.name || p.id }}</option>
               <option value="tmdb">Send the TMDb one</option>
               <option value="server">Keep the server's</option>
             </select>
           </template>
-          <!-- v1.9.161: a backdrop preset the TMDb backdrop is drawn through. -->
-          <template v-if="plan.backdrop.source === 'tmdb' || (plan.backdrop.source === 'mediux' && plan.backdrop.waiting !== 'server')">
-            <span class="ap-label" :title="plan.backdrop.source === 'mediux' ? 'For the TMDb backdrop sent while no creator has one. MediUX backdrops go as the creator made them.' : undefined">Design</span>
-            <select :value="plan.backdrop.presetId || ''" aria-label="Backdrop preset" @change="setPiece('backdrop', { presetId: val($event) || null })">
-              <option value="">As it is</option>
-              <option v-for="p in backdropPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-            </select>
-          </template>
         </div>
         <span v-if="plan.backdrop.source === 'mediux' && !plan.backdrop.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
-        <span v-else-if="plan.backdrop.source !== 'server' && !(backdropPresets || []).length" class="ap-help">Make a backdrop preset in Presets to send backdrops with your own look.</span>
+        <span v-else-if="plan.backdrop.source !== 'server' && !(backdropPresets || []).length" class="ap-help">Make a backdrop preset in Presets to use Simposter design.</span>
       </section>
 
       <!-- Thumb art -->

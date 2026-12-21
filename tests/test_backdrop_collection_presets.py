@@ -65,11 +65,24 @@ def test_art_plan_keeps_the_backdrop_preset():
     group = {"id": "g", "mediaType": "movie", "members": [{"serverId": "jellyfin-1", "libraryId": "1"}],
              "autoSendBackdrop": True, "autoBackdropPresetId": "b1"}
     plan = art_plan.normalize(art_plan.from_legacy(group, {}))
-    assert plan["backdrop"]["presetId"] == "b1"
+    # v1.9.163: shown like thumb art, as Simposter design with its preset.
+    assert plan["backdrop"]["source"] == "design" and plan["backdrop"]["presetId"] == "b1"
     grp, _auto = art_plan.to_legacy(plan)
-    assert grp["autoBackdropPresetId"] == "b1"
-    plan["backdrop"]["presetId"] = None
+    assert grp["autoBackdropPresetId"] == "b1" and grp["backdropSource"] is None and grp["autoSendBackdrop"] is True
+    plan["backdrop"]["source"] = "tmdb"
     assert art_plan.to_legacy(plan)[0]["autoBackdropPresetId"] is None
+
+
+def test_mediux_backdrop_can_wait_with_a_design():
+    group = {"id": "g", "mediaType": "movie", "members": [{"serverId": "jellyfin-1", "libraryId": "1"}],
+             "posterModeDefault": None, "autoSendBackdrop": True, "backdropSource": "mediux", "autoBackdropPresetId": "b1"}
+    plan = art_plan.normalize(art_plan.from_legacy(group, {}))
+    assert plan["backdrop"]["source"] == "mediux" and plan["backdrop"]["waiting"] == "design"
+    grp = art_plan.to_legacy(plan)[0]
+    assert grp["backdropSource"] == "mediux" and grp["backdropWaiting"] is None and grp["autoBackdropPresetId"] == "b1"
+    plan["backdrop"]["waiting"] = "server"
+    grp = art_plan.to_legacy(plan)[0]
+    assert grp["backdropWaiting"] == "server" and grp["autoBackdropPresetId"] is None
 
 
 def test_backdrop_preset_picks_its_kind_of_backdrop():

@@ -6,8 +6,9 @@ Pieces and their sources:
   poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)
   season    series (same as the poster) | design | server   (v1.9.104)
   thumb     design | server   (+ overlays for server, v1.9.137: thumbOverlayPresetId)
-  backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94;
-                                        presetId: a backdrop preset for TMDb backdrops, v1.9.161)
+  backdrop  design | tmdb | mediux | server   (waiting for mediux: design | tmdb | server; v1.9.94;
+                                        v1.9.163: design = the TMDb backdrop drawn with the backdrop
+                                        preset presetId, stored as autoBackdropPresetId)
   titlecard design | mediux | server   (waiting for mediux; + overlays for server and mediux, v1.9.128;
                                         mediux without MediUX posters: titleCardSource)
 
@@ -28,7 +29,7 @@ SOURCES = {
     "poster": ("design", "mediux", "server"),
     "season": ("series", "design", "server"),
     "thumb": ("design", "server"),
-    "backdrop": ("tmdb", "mediux", "server"),
+    "backdrop": ("tmdb", "mediux", "server", "design"),
     "titlecard": ("design", "mediux", "server"),
 }
 _MODE_OF = {("design", False): None, ("design", True): None,
@@ -111,13 +112,24 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
                    "overlays": True, "overlayPresetId": str(g["thumbOverlayPresetId"])}
                   if g.get("thumbOverlayPresetId") else
                   {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None}),
-        "backdrop": {"auto": bool(back_on) and g.get("backdropSource") != "server",
-                     "source": g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb",
-                     "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb",
-                     # v1.9.161: a backdrop preset the TMDb backdrop is drawn through (left out: as it is)
-                     **({"presetId": g["autoBackdropPresetId"]} if g.get("autoBackdropPresetId") else {})},
+        "backdrop": _backdrop_piece(g, back_on),
         "titlecard": titlecard,
     }
+
+
+def _backdrop_piece(g: Dict[str, Any], back_on: Any) -> Dict[str, Any]:
+    """v1.9.163: like thumb art, a backdrop preset shows as "Simposter design"
+    (source design, or MediUX's waiting design) with its preset; without one the
+    TMDb backdrop goes as it is (source tmdb, waiting tmdb)."""
+    src = g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb"
+    preset = g.get("autoBackdropPresetId") or None
+    waiting = "server" if g.get("backdropWaiting") == "server" else "tmdb"
+    piece: Dict[str, Any] = {"auto": bool(back_on) and src != "server", "source": src, "waiting": waiting}
+    if preset and src == "tmdb":
+        piece.update(source="design", presetId=preset)
+    elif preset and src == "mediux" and waiting == "tmdb":
+        piece.update(waiting="design", presetId=preset)
+    return piece
 
 
 def normalize(plan: Dict[str, Any]) -> Dict[str, Any]:
@@ -131,7 +143,7 @@ def normalize(plan: Dict[str, Any]) -> Dict[str, Any]:
             d["source"] = SOURCES[piece][0]
         if piece != "season":
             d["auto"] = bool(d.get("auto", piece == "poster"))
-        waits = ("tmdb", "server") if piece == "backdrop" else ("server", "design")
+        waits = ("tmdb", "server", "design") if piece == "backdrop" else ("server", "design")
         if d.get("waiting") not in waits:
             d["waiting"] = waits[0]
         d["overlays"] = bool(d.get("overlays"))
@@ -153,11 +165,13 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "mediuxOverlayTemplateId": (po.get("overlayTemplateId") or "uniformlogo") if po.get("overlayPresetId") else None,
         "mediuxOverlayPresetId": po.get("overlayPresetId") or None,
         "autoThumbPresetId": th.get("presetId") or None,
-        "autoBackdropPresetId": bd.get("presetId") or None,
+        # v1.9.163: the preset counts only for Simposter design (or MediUX's waiting design).
+        "autoBackdropPresetId": (bd.get("presetId") or None)
+        if bd["source"] == "design" or (bd["source"] == "mediux" and bd["waiting"] == "design") else None,
         "cardFallbackPresetId": tc.get("presetId") or None,
         "followFallbacks": p["fillFollowedGaps"],
         "mediuxOneCreator": p["oneCreator"],
-        "backdropSource": bd["source"] if bd["source"] != "tmdb" else None,
+        "backdropSource": bd["source"] if bd["source"] in ("mediux", "server") else None,
         "backdropWaiting": "server" if bd["waiting"] == "server" else None,
         "seasonSource": p["season"]["source"] if p["season"]["source"] != "series" else None,
         "seasonTemplateId": (p["season"].get("templateId") or "uniformlogo")

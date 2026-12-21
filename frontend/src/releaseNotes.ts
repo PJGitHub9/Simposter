@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.163',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Library settings \u2192 Artwork \u2192 Backdrop now works like Thumb art: pick \"Simposter design\" under From, then the backdrop preset under Preset. \"TMDb (first textless)\" sends the backdrop as it is. With MediUX (auto pick), Until then can make the backdrop with one of your backdrop presets. Libraries set up with a backdrop preset in v1.9.161 show as Simposter design with that preset, and nothing about what they send changes.",
+          "Batch Edit: the backdrop choice next to Backdrops reads \"Backdrop: TMDb, as it is\" or the backdrop preset's name.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.162',
     date: '2026-12-21',
     sections: [

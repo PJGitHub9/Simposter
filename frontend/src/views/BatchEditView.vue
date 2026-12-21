@@ -956,7 +956,7 @@ onMounted(async () => {
         </div>
         <select v-if="sendBackdrops && hasAnySendTarget && backdropPresetList.length" v-model="backdropPresetId" class="bt-select"
           aria-label="Backdrop preset" title="Which look the backdrops use">
-          <option value="">Backdrop: as it is</option>
+          <option value="">Backdrop: TMDb, as it is</option>
           <option v-for="p in backdropPresetList" :key="p.id" :value="p.id">Backdrop: {{ p.name || p.id }}</option>
         </select>
         <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.163 (2026-12-21)
+
+### Changed
+- Artwork plan → Backdrop follows the Thumb art pattern (pj): source **Simposter design** (`design`, new in `art_plan.SOURCES`) with a **Preset** row, instead of v1.9.161's separate Design dropdown under TMDb. `design` is stored as before (`backdropSource` unset + `autoBackdropPresetId`), so sending is unchanged; **TMDb (first textless)** now always means as it is (the preset is cleared). MediUX's **Until then** offers "Make it with <backdrop preset>" (`waiting: design`, stored as `backdropWaiting` unset + `autoBackdropPresetId`). `from_legacy` shows a v1.9.161 group with a preset as `design` (or MediUX waiting `design`), `_backdrop_piece`. The Artwork walkthrough, library map and the title's plan ("Simposter design: <preset>") use the same words. Simposter design is greyed out until a backdrop preset exists.
+- Batch Edit: "Backdrop: TMDb, as it is" for no preset.
+- Tests in `tests/test_backdrop_collection_presets.py`.
+
 ## v1.9.162 (2026-12-21)
 
 ### Changed

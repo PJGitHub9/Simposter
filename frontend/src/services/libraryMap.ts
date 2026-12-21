@@ -54,7 +54,8 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
   const cardPreset = libMediux || plan.titlecard.source === 'mediux'
     ? (plan.titlecard.waiting === 'design' ? plan.titlecard.presetId : null)
     : plan.titlecard.presetId
-  const backSrc = plan.backdrop.source === 'mediux' ? 'MediUX' : 'TMDb'
+  // v1.9.163: Simposter design draws the TMDb backdrop with a backdrop preset.
+  const backSrc = plan.backdrop.source === 'mediux' ? 'MediUX' : plan.backdrop.source === 'design' ? 'Simposter design' : 'TMDb'
   // v1.9.128: the server's own title cards with a title card preset's overlays drawn on them.
   const cardOverlayPreset = !libMediux && plan.titlecard.source === 'server' && plan.titlecard.overlays
     ? plan.titlecard.overlayPresetId || null : null

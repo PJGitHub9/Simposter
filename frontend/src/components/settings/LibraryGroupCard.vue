@@ -178,6 +178,7 @@
               :poster-presets="allPresets"
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
+              :backdrop-presets="backdropPresets"
               :rule-count="ruleCount"
               @close="showArtGuide = false"
               @apply="(p: ArtPlan) => { onArtPlan(p); showArtGuide = false }"

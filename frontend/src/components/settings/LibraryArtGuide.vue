@@ -15,6 +15,7 @@ const props = defineProps<{
   posterPresets: Ref[]
   thumbPresets: Ref[]
   cardPresets: Ref[]
+  backdropPresets?: Ref[]  // v1.9.163
   ruleCount: number
 }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'apply', plan: ArtPlan): void }>()
@@ -120,7 +121,9 @@ const lines = computed<string[]>(() => {
   }
   const bd = p.value.backdrop
   out.push(bd.source === 'server' || !bd.auto ? 'Backdrop: left as the server has it.'
-    : bd.source === 'mediux' ? `Backdrop: MediUX (auto pick), else ${bd.waiting === 'server' ? 'the server keeps its own' : 'TMDb\'s textless one'}.`
+    : bd.source === 'mediux' ? `Backdrop: MediUX (auto pick), else ${bd.waiting === 'server' ? 'the server keeps its own'
+      : bd.waiting === 'design' && bd.presetId ? `made with ${nameOf(props.backdropPresets || [], bd.presetId)}` : 'TMDb\'s textless one'}.`
+      : bd.source === 'design' ? `Backdrop: made with ${nameOf(props.backdropPresets || [], bd.presetId) || 'a backdrop preset (pick one)'}.`
       : 'Backdrop: TMDb\'s first textless one.')
   const th = p.value.thumb
   out.push(th.source === 'server' || !th.auto ? `Thumb art: the server keeps its own${th.source === 'server' && th.overlays ? `, with ${nameOf(props.thumbPresets, th.overlayPresetId)}'s overlays (Jellyfin, Emby)` : ''}.`
@@ -261,14 +264,23 @@ const lines = computed<string[]>(() => {
           <span>Send a backdrop for new {{ kind }}</span></label>
         <div v-if="p.backdrop.auto && p.backdrop.source !== 'server'" class="g-row">
           <span>From</span>
-          <select :value="p.backdrop.source" aria-label="Backdrop from" @change="plan = withPiece(plan, 'backdrop', { source: val($event) })">
+          <select :value="p.backdrop.source" aria-label="Backdrop from" @change="plan = withPiece(plan, 'backdrop', val($event) === 'design'
+            ? { source: 'design', presetId: p.backdrop.presetId || backdropPresets?.[0]?.id || null }
+            : { source: val($event), presetId: null })">
+            <option value="design" :disabled="!(backdropPresets || []).length">Simposter design</option>
             <option value="tmdb">TMDb (first textless)</option>
             <option value="mediux">MediUX (auto pick)</option>
           </select>
         </div>
+        <div v-if="p.backdrop.auto && p.backdrop.source === 'design'" class="g-row">
+          <span>Preset</span>
+          <select :value="p.backdrop.presetId || ''" aria-label="Backdrop preset" @change="plan = withPiece(plan, 'backdrop', { presetId: val($event) || null })">
+            <option v-for="x in backdropPresets || []" :key="x.id" :value="x.id">{{ x.name || x.id }}</option>
+          </select>
+        </div>
         <div v-if="p.backdrop.auto && p.backdrop.source === 'mediux'" class="g-row">
           <span>Until then</span>
-          <select :value="p.backdrop.waiting === 'server' ? 'server' : 'tmdb'" aria-label="While no creator has a backdrop" @change="plan = withPiece(plan, 'backdrop', { waiting: val($event) as 'server' | 'tmdb' })">
+          <select :value="p.backdrop.waiting === 'server' ? 'server' : 'tmdb'" aria-label="While no creator has a backdrop" @change="plan = withPiece(plan, 'backdrop', { waiting: val($event) as 'server' | 'tmdb', presetId: null })">
             <option value="tmdb">Send the TMDb one</option>
             <option value="server">Keep the server's</option>
           </select>
