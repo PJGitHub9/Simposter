@@ -564,6 +564,26 @@ const syncArrWebhooks = async (before: Map<string, string>): Promise<boolean> =>
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
 // First run: what to do with the titles already in each library group (started after Finish).
 const firstRunChoices = ref<Record<string, FirstRunMode>>({})
+
+// v1.9.160: back up every library's artwork on its server before Simposter
+// changes anything (backend/full_copy.py). Ticked on a new install; the
+// existing-titles run waits for each library's copy.
+const backupArtwork = ref(!isRerun)
+const backupTitleCards = ref(true)
+const backupEstimateMb = ref<number | null>(null)
+const backupFreeMb = ref<number | null>(null)
+const loadBackupEstimate = async () => {
+  try {
+    const res = await fetch(`${getApiBase()}/api/backup/full-copy/estimate?title_cards=${backupTitleCards.value}`)
+    if (!res.ok) return
+    const d = await res.json()
+    backupEstimateMb.value = d.scanned ? d.mb : null
+    backupFreeMb.value = d.free_mb ?? null
+  } catch { /* the estimate is only a hint */ }
+}
+watch(backupTitleCards, loadBackupEstimate)
+watch(step, s => { if (s === 'firstrun') void loadBackupEstimate() })
+const sizeMb = (mb: number) => mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`
 // Shown when there's a group and something to link or match on: a Radarr/
 // Sonarr instance, or a Plex library (label rules).
 const showGroupRules = computed(() => {
@@ -1115,8 +1135,24 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     settings.v2TourCompleted.value = true  // the v2 wizard already covered it
     await settings.save()
     try { localStorage.removeItem(WIZARD_GROUPS_KEY) } catch { /* ignore */ }
-    if (saveWizardSettings) await startFirstRun()
+    if (saveWizardSettings) {
+      await startArtworkBackup()
+      await startFirstRun()
+    }
   } catch { /* non-fatal */ }
+}
+
+// Start the artwork backup before the existing-titles run, so that run sees
+// the libraries as waiting for their copy.
+const startArtworkBackup = async () => {
+  if (!backupArtwork.value) return
+  try {
+    const res = await fetch(`${getApiBase()}/api/backup/full-copy/start`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title_cards: backupTitleCards.value, kind: isRerun ? 'manual' : 'setup' }),
+    })
+    if (res.ok) (window as any).startBackupPolling?.()
+  } catch { /* Settings -> Backup & Restore can make the same copy */ }
 }
 
 // Start the chosen whole-library runs (one Batch Edit per group, in the
@@ -1618,6 +1654,27 @@ onMounted(() => {
           <h2 class="ob-title">Your existing titles</h2>
           <p class="ob-sub">Choose what Simposter does with what's already in each library.</p>
           <FirstRunStep v-model:choices="firstRunChoices" :preset-id="defaultPresetId" />
+          <div class="ob-info-box ob-backup-box">
+            <label class="ob-backup-check">
+              <input type="checkbox" v-model="backupArtwork" @change="loadBackupEstimate" />
+              <strong>Back up the artwork your servers have now</strong>
+            </label>
+            <div class="ob-backup-text">
+              Saves every library's posters, season posters, logos, backdrops, square art and thumb art before
+              Simposter changes anything. It runs in the background after Finish, and the existing titles above
+              wait for it. You can put any of it back from Backup &amp; Restore: one title, one library or everything.
+            </div>
+            <label v-if="backupArtwork" class="ob-backup-check ob-backup-sub">
+              <input type="checkbox" v-model="backupTitleCards" />
+              Include episode title cards
+            </label>
+            <div v-if="backupArtwork" class="ob-backup-text">
+              <template v-if="backupEstimateMb !== null">
+                About {{ sizeMb(backupEstimateMb) }}<template v-if="backupFreeMb !== null">; {{ sizeMb(backupFreeMb) }} free where Simposter keeps its settings</template>.
+              </template>
+              <template v-else>The size shows here once the library scan has listed your titles.</template>
+            </div>
+          </div>
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance" @click="goNext">Next</button>
@@ -1927,6 +1984,9 @@ onMounted(() => {
             Settings → Media Servers → Webhooks can add them once Radarr/Sonarr can reach Simposter.
           </div>
 
+          <div v-if="!noServer && backupArtwork" class="ob-info-box">
+            Your servers' current artwork is backed up in the background first. It's in Backup &amp; Restore once it's done.
+          </div>
           <div v-if="!noServer && Object.values(firstRunChoices).some(m => m !== 'new_only')" class="ob-info-box">
             <template v-if="isRerun">Your existing titles will be processed in the background. Progress shows in the corner; you can keep using Simposter.</template>
             <template v-else>Your existing titles will be processed in the background once the library scan finishes. Progress shows in the corner; you can keep using Simposter.</template>
@@ -2250,4 +2310,8 @@ onMounted(() => {
 :root[data-theme='light'] .ob-btn-ghost { color: var(--text-secondary); }
 :root[data-theme='light'] .ob-btn-ghost:hover { color: var(--text-primary); }
 :root[data-theme='light'] .ob-link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+.ob-backup-box { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; text-align: left; }
+.ob-backup-check { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.ob-backup-sub { margin-left: 1.6rem; font-size: 0.9em; }
+.ob-backup-text { margin-left: 1.6rem; font-size: 0.85em; opacity: 0.85; }
 </style>

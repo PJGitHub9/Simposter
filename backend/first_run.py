@@ -25,6 +25,7 @@ MODES = ("new_only", "full", "overlay_only")
 _lock = threading.Lock()
 _status: Dict[str, Any] = {"state": "idle", "groups": [], "current": None, "error": None}
 _WAIT_SECONDS = 3 * 3600  # longest wait for a scan or another batch
+_BACKUP_WAIT_SECONDS = 24 * 3600  # longest wait for the setup artwork backup
 
 
 def setup_finished() -> bool:
@@ -217,6 +218,18 @@ def _run(choices: List[dict]) -> None:
             with _lock:
                 _status["current"] = i
             try:
+                # v1.9.160: a setup artwork backup of these libraries comes first.
+                from . import full_copy
+                pairs = [(m.get("serverId"), str(m.get("libraryId"))) for m in group.get("members") or []
+                         if m.get("serverId") and m.get("libraryId")]
+                if full_copy.pending(pairs):
+                    _set(i, state="waiting")
+                    logger.info("[FIRST_RUN] %s: waiting for the artwork backup of its libraries", group.get("name"))
+                    full_copy.wait_for(pairs, _BACKUP_WAIT_SECONDS)
+                if full_copy.covered(pairs) is False:
+                    _set(i, state="skipped", error="The artwork backup of these libraries didn't finish, so nothing "
+                                                   "was changed. Run Batch Edit once you have a backup.")
+                    continue
                 preset_id = c["preset_id"]
                 template_id = _template_of(preset_id)
                 if not template_id:

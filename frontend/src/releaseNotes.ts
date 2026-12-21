@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.160',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          "Setup wizard, Your existing titles: \"Back up the artwork your servers have now\" (ticked on a new install) saves every library's posters, season posters, logos, backdrops, square art and thumb art, and with \"Include episode title cards\" every episode's title card, before Simposter changes anything. The step shows a rough size and your free space. It runs in the background after Finish, and the existing-titles run of each library waits for its backup.",
+          "Backup / Restore, Full backups: every library's artwork in one copy that later backups never overwrite. The wizard's copy is called Before Simposter, and \"Back up everything now\" makes another. Restore the titles you tick, one library or everything, choosing which kinds of art; each file goes back to the item it came from.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.159',
     date: '2026-12-21',
     sections: [

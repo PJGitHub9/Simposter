@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.160 (2026-12-21)
+
+### Added
+- Full copies of every library's artwork (`backend/full_copy.py`): posters, season posters, logos, backdrops, square art (Plex), thumb art (Jellyfin/Emby) and, optionally, episode title cards (`title_cards.episodes()`/`download()`), downloaded with each server's client four at a time, the server's own bytes kept. Each copy is a dated folder `config/backups/full-copies/<id>/` with `copy.json` and one folder per library (`manifest.json` maps each file to its server, item id, art type, season/episode). A copy is written once: a clash gets the item id added, never an overwrite (the per-library backups in `api/backup.py` replace their files on every run). Uses `backup_status`, so the corner popup shows it and only one backup or restore runs at a time.
+- Setup wizard → **Your existing titles**: **Back up the artwork your servers have now** (ticked on a new install) and **Include episode title cards**, with a size estimate (`GET /api/backup/full-copy/estimate`) and free space. **Finish** starts the copy (`kind: "setup"`, shown as **Before Simposter**) before the existing-titles run; `first_run._run` waits for each group's libraries (`full_copy.pending()`/`wait_for()`) and skips a group whose libraries weren't copied because the copy stopped (`full_copy.covered()`).
+- Backup / Restore → **Full backups** (`FullBackupsPanel.vue`): list, make (`POST /api/backup/full-copy/start`), delete, browse a library's titles with their poster, and restore ticked titles, a library or everything, by art type (`/api/backup/full-copies/{id}/titles|file|count|restore`). A restore uploads to the recorded item (falling back to a single title/year match in the library for top-level art), records the drift baseline, stops Overlay Refresh tracking of restored posters (and drops the Plex refresh label), and forgets the title-card-sent record of restored title cards. Tests in `tests/test_full_copy.py`.
 ## v1.9.159 (2026-12-21)
 
 ### Fixed

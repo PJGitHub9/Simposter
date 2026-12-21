@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
+import FullBackupsPanel from '@/components/backup/FullBackupsPanel.vue'
 
 const route = useRoute()
 const apiBase = getApiBase()
@@ -318,6 +319,9 @@ onMounted(() => {
         Refresh
       </button>
     </div>
+
+    <!-- v1.9.160: copies of every library's artwork (setup wizard / here) -->
+    <FullBackupsPanel />
 
     <!-- Two-column layout -->
     <div class="sections-grid">

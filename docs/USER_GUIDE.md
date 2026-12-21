@@ -208,6 +208,10 @@ Collections are always uploaded as-is. Each linked image is downloaded once and 
 
 **Backup / Restore** downloads the artwork currently on your server (posters, logos, backdrops, square/thumb art) to a folder, so you can put it back later, for example before trying a new preset on your whole library. This is different from the database backup in Settings → Advanced, which saves Simposter's own settings and presets.
 
+**Full backups**, at the top of the page, copy every library at once: posters, season posters, logos, backdrops, square art, thumb art and, with **Include title cards**, every episode's title card. The setup wizard makes the first one (**Before Simposter**); **Back up everything now** makes another. Each copy is a dated folder under `config/backups/full-copies/` that later backups never change (the per-library backup below replaces its files on every run). Open a copy, pick a library and which kinds of art, then **Restore** the titles you tick, **Restore this library** or **Restore everything**. Each file goes back to the item it came from on the same server (a title the server re-added under a new id is found by title and year). Restored posters stop being tracked by Overlay Refresh, so a refresh doesn't draw over them; your library settings still apply the next time a title is sent.
+
+Removing overlays: **Remove overlays** (in the poster editor, or per title and in bulk on Overlay Refresh) puts back a clean copy for Overlay only posters. A poster Simposter designed is drawn again from its source art without overlays, which is Simposter's design, not the poster the server had before; a full backup is how you get that one back. Title cards and thumb art with overlays on the server's own images get their clean copy back when you turn the overlays off.
+
 ---
 
 ## Presets

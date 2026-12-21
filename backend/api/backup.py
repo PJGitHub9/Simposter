@@ -619,6 +619,106 @@ def api_backup_delete(library_id: str, media_type: str = "movie", asset_type: st
 
 
 # ---------------------------------------------------------------------------
+# Full copies of every library's artwork (v1.9.160, backend/full_copy.py)
+# ---------------------------------------------------------------------------
+class FullCopyStartRequest(BaseModel):
+    title_cards: bool = True
+    kind: str = "manual"  # "setup" from the setup wizard
+
+
+class FullCopyRestoreRequest(BaseModel):
+    library_keys: Optional[List[str]] = None
+    art_types: Optional[List[str]] = None
+    title_keys: Optional[List[str]] = None
+
+
+def _full_copy_or_404(copy_id: str) -> dict:
+    from .. import full_copy
+    try:
+        info = full_copy.get_copy(copy_id)
+    except ValueError:
+        info = None
+    if not info:
+        raise HTTPException(404, "Backup not found")
+    return info
+
+
+@router.get("/backup/full-copy/estimate")
+def api_full_copy_estimate(title_cards: bool = True):
+    from .. import full_copy
+    return full_copy.estimate(title_cards)
+
+
+@router.post("/backup/full-copy/start")
+def api_full_copy_start(req: FullCopyStartRequest):
+    from .. import full_copy
+    try:
+        return full_copy.start(req.title_cards, "setup" if req.kind == "setup" else "manual")
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@router.get("/backup/full-copy/status")
+def api_full_copy_status():
+    from .. import full_copy
+    return full_copy.status()
+
+
+@router.get("/backup/full-copies")
+def api_full_copies():
+    from .. import full_copy
+    return {"copies": full_copy.list_copies()}
+
+
+@router.get("/backup/full-copies/{copy_id}/titles")
+def api_full_copy_titles(copy_id: str, library: str):
+    from .. import full_copy
+    _full_copy_or_404(copy_id)
+    return {"titles": full_copy.titles(copy_id, library)}
+
+
+@router.get("/backup/full-copies/{copy_id}/file")
+def api_full_copy_file(copy_id: str, library: str, path: str):
+    from .. import full_copy
+    _full_copy_or_404(copy_id)
+    p = full_copy.file_path(copy_id, library, path)
+    if not p:
+        raise HTTPException(404, "File not found")
+    return FileResponse(p)
+
+
+@router.post("/backup/full-copies/{copy_id}/count")
+def api_full_copy_count(copy_id: str, req: FullCopyRestoreRequest):
+    from .. import full_copy
+    _full_copy_or_404(copy_id)
+    return {"files": full_copy.count_selected(copy_id, req.library_keys, req.art_types, req.title_keys)}
+
+
+@router.post("/backup/full-copies/{copy_id}/restore")
+def api_full_copy_restore(copy_id: str, req: FullCopyRestoreRequest):
+    from .. import full_copy
+    _full_copy_or_404(copy_id)
+    try:
+        n = full_copy.restore(copy_id, req.library_keys, req.art_types, req.title_keys)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    if not n:
+        raise HTTPException(404, "Nothing in this backup matches what you picked.")
+    return {"status": "started", "files": n}
+
+
+@router.delete("/backup/full-copies/{copy_id}")
+def api_full_copy_delete(copy_id: str):
+    from .. import full_copy
+    _full_copy_or_404(copy_id)
+    try:
+        full_copy.delete_copy(copy_id)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    return {"status": "deleted"}
+
+
+# ---------------------------------------------------------------------------
 # Background workers
 # ---------------------------------------------------------------------------
 def _download_poster(rating_key: str, out_path: Path, server_id: Optional[str] = None) -> bool:
