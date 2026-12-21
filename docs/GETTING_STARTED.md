@@ -212,7 +212,7 @@ Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (r
 
 <img src="images/wizard-performance.png" alt="Performance" width="420">
 
-What to do when an item already has a Simposter poster (**Make it again** or **Send the saved copy**), how many posters to render at once, and the file format for posters saved to disk.
+What to do when an item already has a Simposter poster (**Send the saved copy**, the default, or **Make it again**), how many posters to render at once, and the file format for posters saved to disk.
 
 ### 12. Notifications
 
@@ -220,7 +220,7 @@ Optionally turn on notifications to be told when posters are made. The wizard us
 
 ### 13. Your existing titles
 
-Shown when you have library groups. Each group uses its own preset from the group settings step, so no default preset is needed here. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished.
+Shown when you have library groups. Each group uses its own preset from the group settings step, so no default preset is needed here. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished. With **New titles only**, the first scan of a library only records what is already there; posters are made for titles that arrive after it (from a later scan or a Radarr/Sonarr webhook).
 
 ### 14. Finish
 

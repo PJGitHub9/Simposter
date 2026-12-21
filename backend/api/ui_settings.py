@@ -420,6 +420,15 @@ def _read_settings(include_env: bool = True) -> UISettings:
         # Normalize legacy values before merging
         data = _normalize_plex_payload(data)
 
+        # v1.9.158: the default for "When Simposter already made this poster"
+        # became "resend" for new installs. Saved settings without the field
+        # (from before it existed) have always behaved as "regenerate"
+        # (auto_generate/webhooks read the raw value), so they keep it.
+        # A new install has no automation settings saved yet, so it gets the new default.
+        _auto = data.get("automation")
+        if isinstance(_auto, dict) and _auto and "existingContentMode" not in _auto:
+            data = {**data, "automation": {**_auto, "existingContentMode": "regenerate"}}
+
         # Merge with defaults so newly added fields are included
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False)
         merged = {**defaults, **data}

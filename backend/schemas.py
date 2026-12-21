@@ -272,7 +272,7 @@ class AutomationSettings(BaseModel):
                            # (which strips a pre-existing label), see plex_add_label().
     webhookAlwaysRegenerateSeason: bool = False
     webhookSecret: str = ""
-    existingContentMode: str = "regenerate"  # "regenerate" or "resend"
+    existingContentMode: str = "resend"  # "regenerate" or "resend"; v1.9.158: new installs send the saved copy
     retryUntilTemplateMet: bool = False
     retryIntervalHours: int = 24
     retryMaxAttempts: int = 0

@@ -107,6 +107,26 @@ def _evaluate_poster_modes(server_id: str, library_id, media_type: str) -> None:
         logger.warning(f"[SCAN] Poster mode rules failed for library {library_id}: {e}")
 
 
+def _new_for_auto_generate(cached: List[Dict[str, Any]], pre_scan_keys: set, lib_id, kind: str) -> List[Dict[str, Any]]:
+    """The titles of one library this scan should make posters for.
+
+    A title is new when its rating key wasn't cached before the scan. A
+    library whose titles were ALL unknown before is being scanned for the
+    first time (a new install, or a library just added): those titles were
+    already there, so this scan only sets the starting point and makes no
+    posters (v1.9.158). Before, a fresh install's first scan treated every
+    title as new and made a poster for each once auto-generate was on, even
+    with "New titles only" picked in the setup wizard. The Jellyfin/Emby/Silo
+    scan already skipped a library's first scan the same way (media_server.py).
+    """
+    new = [x for x in cached if x.get("rating_key") not in pre_scan_keys]
+    if new and len(new) == len(cached):
+        logger.info("[SCAN] First scan of %s library %s: its %d title(s) are the starting point, "
+                    "not new arrivals, so no posters are made for them", kind, lib_id, len(new))
+        return []
+    return new
+
+
 @router.post("/scan-library")
 def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refresh: bool = Query(False)):
     """Comprehensive full-library sync: fetch movies, TV shows, and collections.
@@ -444,11 +464,12 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
                 logger.debug(f"[SCAN] Failed to update tmdb_last_seen for library {lib_id}: {e}")
 
             # Trigger auto-generation for new movies
-            if new_movies:
+            auto_movies = _new_for_auto_generate(cached_movies, pre_scan_movie_keys, lib_id, "movie")
+            if auto_movies:
                 try:
                     results = auto_generate.process_new_content_for_library(
                         library_id=lib_id,
-                        new_movies=new_movies,
+                        new_movies=auto_movies,
                         new_tv_shows=[],
                         auto_send=True
                     )
@@ -660,12 +681,13 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
                 logger.debug(f"[SCAN] Failed to update tmdb_last_seen for TV library {lib_id}: {e}")
 
             # Trigger auto-generation for new TV shows
-            if new_shows:
+            auto_shows = _new_for_auto_generate(cached_shows, pre_scan_tv_keys, lib_id, "TV")
+            if auto_shows:
                 try:
                     results = auto_generate.process_new_content_for_library(
                         library_id=lib_id,
                         new_movies=[],
-                        new_tv_shows=new_shows,
+                        new_tv_shows=auto_shows,
                         auto_send=True
                     )
                     logger.info(f"[SCAN] Auto-generation complete for library {lib_id}: {results}")

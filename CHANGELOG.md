@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.158 (2026-12-21)
+
+### Changed
+- Setup wizard → Performance: **Send the saved copy (faster)** is the default for new installs (`existingContentMode` ref in `OnboardingModal.vue`, and the `AutomationSettings.existingContentMode` default in `schemas.py` is now `"resend"`). A re-run of the wizard still starts from the saved choice. Saved settings from before the field existed (automation settings saved without it) are read as `"regenerate"`, which is how auto-generate and the webhooks already treated them (`_read_settings` in `api/ui_settings.py`), so no existing install changes.
+
+### Fixed
+- **New titles only** on a new install: the Plex scan compared each title with the cache from before the scan, and on a library's first scan that cache is empty, so every title counted as new. Once the wizard had turned on auto-generate (saved on the Performance step, while the wizard's first scan is often still running), the end of that scan made a poster for every title. Now a library whose titles were all unknown before the scan is a first scan: it only records the starting point and makes no posters (`_new_for_auto_generate` in `api/library_scan.py`, movies and TV). This also covers a Plex library added later. The Jellyfin/Emby/Silo scan already skipped a library's first scan (`media_server.py`). New test `tests/test_first_scan_baseline.py`.
+
 ## v1.9.157 (2026-12-20)
 
 ### Fixed

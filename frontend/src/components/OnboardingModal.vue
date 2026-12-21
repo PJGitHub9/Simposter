@@ -404,7 +404,8 @@ const scanCronExpression = computed(() => {
 })
 
 // ── Performance step ───────────────────────────────────────────────────────
-const existingContentMode = ref<'regenerate' | 'resend'>('regenerate')
+// v1.9.158: a new install sends the saved copy by default (a re-run keeps the saved choice).
+const existingContentMode = ref<'regenerate' | 'resend'>('resend')
 const concurrentRenders = ref(2)
 const outputFormat = ref<'jpg' | 'png' | 'webp'>('jpg')
 const jpgQuality = ref(95)

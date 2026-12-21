@@ -15,8 +15,8 @@ All three URLs are also generated for you in **Settings → Automation** — you
 **Keep server poster and Server poster + overlays** *(poster plans)*: a title set to **Keep server poster** is skipped by all three webhooks; a title set to **Server poster + overlays** gets only the preset's overlays drawn on its current poster instead of a full render. Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Keep server poster). The old "Webhook Ignore Labels" setting became Keep server poster rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [OVERLAYS.md](OVERLAYS.md#posters-from-another-app).
 
 **Existing content mode** (**Settings → Automation**): controls what happens when a webhook fires for something that already has a poster.
-- `Regenerate` *(default)* — always creates a fresh poster
-- `Resend` — if a Simposter poster was already sent for this item, just re-pushes the cached render instead of re-rendering. Also protects manually tuned posters from being overwritten by an automated re-trigger.
+- `Regenerate` — always creates a fresh poster (the default before v1.9.158; installs that never changed it keep it)
+- `Resend` *(default for new installs)* — if a Simposter poster was already sent for this item, just re-pushes the cached render instead of re-rendering. Also protects manually tuned posters from being overwritten by an automated re-trigger.
 
 **Smart retry**: if a webhook-triggered render doesn't meet the ideal template conditions (no clearlogo found, no textless poster available), the item is queued and retried automatically on the interval configured in Settings → Automation, instead of leaving a permanently-imperfect poster. See **Smart Retry Queue** in [COLLECTIONS_AND_POSTERS.md](COLLECTIONS_AND_POSTERS.md).
 

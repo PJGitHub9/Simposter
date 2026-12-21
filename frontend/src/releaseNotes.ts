@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.158',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Setup wizard → Performance: \"Send the saved copy (faster)\" is now the default for new installs. Existing installs keep the choice they have.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          "New titles only: a library's first Plex scan now only records the titles already there. Before, on a new install the first scan could count every title as new and make a poster for each one, even with New titles only picked. The same goes for a Plex library added later. Jellyfin, Emby and Silo scans already worked this way.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.157',
     date: '2026-12-20',
     sections: [
