@@ -27,6 +27,18 @@ _status: Dict[str, Any] = {"state": "idle", "groups": [], "current": None, "erro
 _WAIT_SECONDS = 3 * 3600  # longest wait for a scan or another batch
 
 
+def setup_finished() -> bool:
+    """False only while the setup wizard of a new install is still open
+    (onboarding_completed is "false"). Scans make no automatic posters then
+    (v1.9.159): the wizard's own scan runs while keys, presets and library
+    plans are still being chosen, and the "existing titles" choice is made on
+    its last step."""
+    try:
+        return (db.get_setting("onboarding_completed") or "true").strip().lower() != "false"
+    except Exception:
+        return True
+
+
 def get_status() -> Dict[str, Any]:
     with _lock:
         return {**_status, "groups": [dict(g) for g in _status["groups"]]}

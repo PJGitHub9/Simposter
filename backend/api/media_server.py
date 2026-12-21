@@ -326,6 +326,13 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
     # existing content, not new arrivals, and treating it as "new" would try
     # to re-render every poster in a freshly linked library at once.
     new_items = [r for r in rows if r["rating_key"] not in pre_scan_keys] if pre_scan_keys else []
+    # v1.9.159: and none while a new install's setup wizard is still open.
+    from ..first_run import setup_finished
+    if new_items and not setup_finished():
+        from ..config import logger as _log
+        _log.info("[MEDIA_SERVER_SCAN] Setup isn't finished yet, so no posters are made for the %d new title(s) in %s library %s",
+                  len(new_items), server_id, library_id)
+        new_items = []
     # A "new" item whose TMDb/TVDB id belonged to an item that just left this
     # library is the same title re-imported under a new id (e.g. after an
     # upgrade): say so, rather than it looking like a second, unrelated send.

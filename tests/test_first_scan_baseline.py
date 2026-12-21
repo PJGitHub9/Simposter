@@ -24,6 +24,7 @@ def test_library_added_later_makes_nothing():
 
 
 def test_later_scan_makes_only_new_titles():
+    db.set_setting("onboarding_completed", "true")
     out = library_scan._new_for_auto_generate(_rows("1", "2", "4"), {"1", "2", "3"}, "5", "movie")
     assert [r["rating_key"] for r in out] == ["4"], out
 
@@ -63,6 +64,22 @@ def test_saved_choice_is_kept():
 def test_wizard_default_is_saved_copy():
     vue = (Path(__file__).resolve().parents[1] / "frontend/src/components/OnboardingModal.vue").read_text(encoding="utf-8")
     assert "const existingContentMode = ref<'regenerate' | 'resend'>('resend')" in vue
+
+
+def test_no_posters_while_setup_is_open():
+    from backend import first_run
+    db.set_setting("onboarding_completed", "false")
+    assert first_run.setup_finished() is False
+    assert library_scan._new_for_auto_generate(_rows("1", "2", "4"), {"1", "2", "3"}, "5", "movie") == []
+    db.set_setting("onboarding_completed", "true")
+    assert first_run.setup_finished() is True
+    out = library_scan._new_for_auto_generate(_rows("1", "2", "4"), {"1", "2", "3"}, "5", "movie")
+    assert [r["rating_key"] for r in out] == ["4"], out
+
+
+def test_media_server_scan_checks_setup():
+    from backend.api import media_server
+    assert "setup_finished()" in inspect.getsource(media_server)
 
 
 _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

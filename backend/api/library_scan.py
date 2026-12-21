@@ -120,6 +120,11 @@ def _new_for_auto_generate(cached: List[Dict[str, Any]], pre_scan_keys: set, lib
     scan already skipped a library's first scan the same way (media_server.py).
     """
     new = [x for x in cached if x.get("rating_key") not in pre_scan_keys]
+    from ..first_run import setup_finished
+    if new and not setup_finished():
+        logger.info("[SCAN] Setup isn't finished yet, so no posters are made for the %d new title(s) in %s library %s",
+                    len(new), kind, lib_id)
+        return []
     if new and len(new) == len(cached):
         logger.info("[SCAN] First scan of %s library %s: its %d title(s) are the starting point, "
                     "not new arrivals, so no posters are made for them", kind, lib_id, len(new))

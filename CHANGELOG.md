@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.159 (2026-12-21)
+
+### Fixed
+- No automatic posters from library scans while a new install's setup wizard is still open (`first_run.setup_finished()`, `onboarding_completed` is `"false"`), on Plex (`_new_for_auto_generate` in `api/library_scan.py`) and Jellyfin/Emby/Silo (`api/media_server.py`). A tester's log from a new install (on v1.9.157) showed the wizard's Plex scan finishing on the Group settings step, counting all 649 movies in one library as new, and auto-generate (turned on by the wizard) rendering them one by one, before the TMDb key step was done (194 failed with no key, 100 were sent to Plex in 20 minutes). v1.9.158 already makes a library's first scan a starting point; this adds the setup check, so nothing is made automatically before **Finish**. Radarr/Sonarr webhooks are unchanged. Tests in `tests/test_first_scan_baseline.py`.
+
 ## v1.9.158 (2026-12-21)
 
 ### Changed

@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.159',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Library scans make no automatic posters until the setup wizard is finished. Before, the wizard's own scan could start making posters while you were still on the later steps, before the TMDb key, presets and your choice for the titles already there were saved.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.158',
     date: '2026-12-21',
     sections: [
