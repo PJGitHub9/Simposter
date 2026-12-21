@@ -10,6 +10,32 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.161',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          "Presets → Backdrop: presets for a title's backdrop, the wide background every server shows (Plex, Jellyfin, Emby and Silo). A new one starts as the plain backdrop, and the backdrop designer adds a fade, vignette, grain, logo, text or thumb art overlays on the same 16:9 canvas as thumb art. Pick one under a library's Artwork (Backdrop, Design) for automatic sends, or next to Backdrops in Batch Edit. Without one, backdrops are sent as they are. MediUX backdrops always go as the creator made them.",
+          "Presets → Collection (Simposter): saved looks for collection posters you make in the poster editor, kept apart from your poster presets. Start one from a poster preset on the Presets page, or open a collection, choose Simposter and click Save As. The editor lists collection presets first for collections, and poster presets still work there. Collection posters are still only made by hand: no webhook or scan touches them.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          "Boxsets: with Follow boxset ticked, the button reads \"Apply and follow boxset\". How many titles it applies to is in its tooltip.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          "Settings → Libraries: ticking or unticking a Plex label under \"Labels to remove when sending to Plex\" now marks the library Unsaved like any other change (the section and side menu show it, closing asks to save), and Discard puts the labels back as saved.",
+          "The thumb art editor's preset list no longer offers title card presets as poster presets.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.160',
     date: '2026-12-21',
     sections: [

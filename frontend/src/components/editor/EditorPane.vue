@@ -668,6 +668,11 @@ let previewRequestSeq = 0
 const { success, error: notifyError, info: notifyInfo } = useNotification()
 
 const presetService = usePresetService()
+// v1.9.161: a Simposter-type collection offers its own collection presets first.
+presetService.collectionMode.value = props.movie.mediaType === 'collection'
+watch(() => props.movie.mediaType, t => { presetService.collectionMode.value = t === 'collection' })
+const collectionPresetList = computed(() => presets.value.filter(p => p.template_id === 'collection'))
+const posterPresetListForCollection = computed(() => presets.value.filter(p => p.template_id !== 'collection'))
 const templates = presetService.templates
 const presets = presetService.presets
 const selectedTemplate = presetService.selectedTemplate
@@ -675,7 +680,8 @@ const selectedPreset = presetService.selectedPreset
 const presetLoading = presetService.loading
 const newPresetId = ref('')
 
-const isUniformLogo = computed(() => selectedTemplate.value === 'uniformlogo')
+// Collection presets (v1.9.161) are drawn the same way as poster presets.
+const isUniformLogo = computed(() => selectedTemplate.value === 'uniformlogo' || selectedTemplate.value === 'collection')
 
 // Accordion section open/close state
 const sectionOpen = ref({
@@ -2132,7 +2138,17 @@ watch(
               Preset
               <select v-model="selectedPreset">
                 <option v-if="presetLoading">Loading…</option>
-                <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                <template v-if="props.movie.mediaType === 'collection'">
+                  <optgroup v-if="collectionPresetList.length" label="Collection presets">
+                    <option v-for="p in collectionPresetList" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                  </optgroup>
+                  <optgroup label="Poster presets">
+                    <option v-for="p in posterPresetListForCollection" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                  </optgroup>
+                </template>
+                <template v-else>
+                  <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                </template>
               </select>
             </label>
             <button class="reload-preset-btn" @click="reloadPreset" title="Reload preset values">

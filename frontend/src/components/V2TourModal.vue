@@ -42,8 +42,8 @@ const HIGHLIGHTS = [
 // ── Starter presets ────────────────────────────────────────────────────────
 type Starter = { id: string; name: string; preview_url?: string | null; [k: string]: unknown }
 type StarterGroup = { templateId: string; label: string; items: Starter[] }
-const KIND_LABEL: Record<string, string> = { uniformlogo: 'Posters', titlecard: 'Title cards', thumbart: 'Thumb art', kometa: 'Collections (Kometa)' }
-const ORDER = ['uniformlogo', 'titlecard', 'thumbart', 'kometa']
+const KIND_LABEL: Record<string, string> = { uniformlogo: 'Posters', titlecard: 'Title cards', thumbart: 'Thumb art', backdrop: 'Backdrops', collection: 'Collections (Simposter)', kometa: 'Collections (Kometa)' }
+const ORDER = ['uniformlogo', 'titlecard', 'thumbart', 'backdrop', 'collection', 'kometa']
 let bundle: Record<string, any> = {}
 const starterGroups = ref<StarterGroup[]>([])
 const owned = ref<Set<string>>(new Set())        // "template:preset" already on this install

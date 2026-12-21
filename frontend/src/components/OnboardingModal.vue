@@ -790,8 +790,9 @@ const importDefaultPreset = async () => {
 // Finish page (v1.9.140): what's really in Presets now, by kind, instead of a fixed list.
 const TEMPLATE_KIND: Record<string, string> = {
   uniformlogo: 'poster', titlecard: 'title card', thumbart: 'thumb art', kometa: 'collection',
+  backdrop: 'backdrop', collection: 'collection',
 }
-const KIND_ORDER = ['poster', 'title card', 'thumb art', 'collection', 'other']
+const KIND_ORDER = ['poster', 'title card', 'thumb art', 'backdrop', 'collection', 'other']
 const finishPresetGroups = ref<{ kind: string; names: string[] }[]>([])
 const defaultPresetName = ref('')
 const loadFinishPresets = async () => {

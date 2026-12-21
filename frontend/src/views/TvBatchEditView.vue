@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { loadBackdropPresets } from '@/services/thumbPresets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
@@ -151,6 +152,10 @@ const sendLogos = ref(false)
 const sendBackdrops = ref(false)
 const sendThumbArt = ref(false)
 const thumbPresetId = ref('')  // v1.9.77: '' = the poster preset fitted to 16:9
+// v1.9.161: a backdrop preset the backdrop is drawn through; '' = as it is.
+const backdropPresetId = ref('')
+const backdropPresetList = ref<{ id: string; name?: string }[]>([])
+loadBackdropPresets().then(list => { backdropPresetList.value = list })
 // Multi-server send targets (Quirk #95's follow-up, Batch Edit punch-list item 1) --
 // covers both series and season posters (Quirk #100 added real season-level
 // Jellyfin/Emby resolution; sync_render_to_linked_servers() resolves each
@@ -598,6 +603,7 @@ const processBatch = async () => {
       send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
       send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
       thumb_preset_id: thumbPresetId.value || null,
+      backdrop_preset_id: (sendBackdrops.value && backdropPresetId.value) || null,
       include_series: includeSeries.value,
       include_seasons: includeSeasons.value,
       // Include fallback settings so batch endpoint can handle template fallbacks
@@ -1447,7 +1453,7 @@ onMounted(async () => {
             Logos
           </label>
           <label class="bt-check" :class="{ 'bt-off': !hasAnySendTarget }"
-            title="The first textless backdrop from your image sources, sent to the same servers">
+            title="The first textless backdrop from your image sources, as it is or through a backdrop preset, sent to the same servers">
             <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
             Backdrops
           </label>
@@ -1457,6 +1463,11 @@ onMounted(async () => {
             Thumb art
           </label>
         </div>
+        <select v-if="sendBackdrops && hasAnySendTarget && backdropPresetList.length" v-model="backdropPresetId" class="bt-select"
+          aria-label="Backdrop preset" title="Which look the backdrops use">
+          <option value="">Backdrop: as it is</option>
+          <option v-for="p in backdropPresetList" :key="p.id" :value="p.id">Backdrop: {{ p.name || p.id }}</option>
+        </select>
         <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
           aria-label="Thumb art preset" title="Which look the thumb art uses">
           <option value="">Thumb art: this poster preset, fitted to 16:9</option>

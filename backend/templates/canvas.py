@@ -70,7 +70,11 @@ def scale_options_for_canvas(options: Dict[str, Any] | None) -> Dict[str, Any]:
 THUMB_TEMPLATE = "thumbart"
 # Title card presets (v1.9.86): episode title cards, the same 16:9 canvas and renderer.
 TITLECARD_TEMPLATE = "titlecard"
-NATIVE_16X9 = (THUMB_TEMPLATE, TITLECARD_TEMPLATE)
+# Backdrop presets (v1.9.161): a title's backdrop, designed on the same 16:9 canvas.
+BACKDROP_TEMPLATE = "backdrop"
+NATIVE_16X9 = (THUMB_TEMPLATE, TITLECARD_TEMPLATE, BACKDROP_TEMPLATE)
+# Collection presets (v1.9.161), Simposter-type collection posters, stay on the
+# poster canvas, so they need nothing here.
 
 
 def for_template(template_id: str, options: Dict[str, Any] | None) -> Dict[str, Any]:

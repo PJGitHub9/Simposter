@@ -26,6 +26,18 @@ export function loadCardPresets(): Promise<ThumbPresetRef[]> {
   return cardLoad
 }
 
+// Backdrop presets (v1.9.161), from the same response.
+let backdropLoad: Promise<ThumbPresetRef[]> | null = null
+export function loadBackdropPresets(): Promise<ThumbPresetRef[]> {
+  if (!backdropLoad) {
+    backdropLoad = fetch(`${getApiBase()}/api/presets?include_thumb=1`)
+      .then(r => r.json())
+      .then(d => (d?.backdrop?.presets || []) as ThumbPresetRef[])
+      .catch(() => { backdropLoad = null; return [] })
+  }
+  return backdropLoad
+}
+
 // Poster presets as "template:preset" ids (not cached: the setup wizard
 // imports presets while it runs). Collection art, thumb art and title card
 // templates aren't posters.
@@ -34,7 +46,7 @@ export async function loadPosterPresets(): Promise<ThumbPresetRef[]> {
     const d = await (await fetch(`${getApiBase()}/api/presets`)).json()
     const out: ThumbPresetRef[] = []
     for (const [tid, t] of Object.entries(d || {})) {
-      if (tid === 'kometa' || tid === 'thumbart' || tid === 'titlecard') continue
+      if (tid === 'kometa' || tid === 'thumbart' || tid === 'titlecard' || tid === 'backdrop' || tid === 'collection') continue
       for (const p of ((t as any)?.presets || []) as { id: string; name?: string }[]) {
         out.push({ id: `${tid}:${p.id}`, name: tid === 'uniformlogo' ? (p.name || p.id) : `${tid} - ${p.name || p.id}` })
       }

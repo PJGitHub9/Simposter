@@ -34,6 +34,8 @@ def config_for(server_id: Optional[str], library_id: Optional[str], is_tv: bool)
         "backdrop": bool(g.get("autoSendBackdrop")),
         "thumb": bool(g.get("autoSendThumbArt")),
         "thumb_preset_id": g.get("autoThumbPresetId") or None,
+        # v1.9.161: a backdrop preset for the TMDb backdrop (None: as it is).
+        "backdrop_preset_id": g.get("autoBackdropPresetId") or None,
         # v1.9.92: title cards for a new Simposter design show, and backdrop /
         # thumb art for MediUX titles (MediUX first doesn't send those).
         "cards": bool(g.get("autoSendTitleCards")),
@@ -186,6 +188,7 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         targets = list(servers or cfg["servers"] or [server_id or "plex-1"])
         req = SimpleNamespace(
             send_backdrops=backdrop, send_thumb_art=thumb, thumb_preset_id=cfg["thumb_preset_id"],
+            backdrop_preset_id=cfg["backdrop_preset_id"],
             template_id=template_id or "uniformlogo", send_to_plex="plex-1" in targets,
             targets=[t for t in targets if t != "plex-1"], library_id=library_id,
         )

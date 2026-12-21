@@ -447,6 +447,8 @@ class LibraryGroup(BaseModel):
     autoSendBackdrop: bool = False
     autoSendThumbArt: bool = False
     autoThumbPresetId: Optional[str] = None
+    # v1.9.161: a backdrop preset the TMDb backdrop is drawn through; None sends it as it is.
+    autoBackdropPresetId: Optional[str] = None
     # If a poster, logo or backdrop changes on the server (v1.9.83): off, list,
     # notify or resend, as poster_drift.ACTIONS. None: the History setting.
     onServerChange: Optional[str] = None  # None: the poster preset fitted to 16:9
@@ -719,6 +721,7 @@ class MovieBatchRequest(BaseModel):
     send_backdrops: bool = False  # v1.9.71: also send a backdrop (backend/batch_art.py)
     send_thumb_art: bool = False  # v1.9.71: also send Thumb Art (Jellyfin/Emby)
     thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
+    backdrop_preset_id: Optional[str] = None  # v1.9.161: a backdrop preset; None = the backdrop as it is
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # Non-Plex server_ids to ALSO sync the rendered poster/logo to, in
     # addition to whatever send_to_plex already does (or doesn't) -- purely additive, does not
@@ -767,6 +770,7 @@ class TVShowBatchRequest(BaseModel):
     send_backdrops: bool = False  # v1.9.71: see MovieBatchRequest
     send_thumb_art: bool = False
     thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
+    backdrop_preset_id: Optional[str] = None  # v1.9.161: a backdrop preset; None = the backdrop as it is
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # See MovieBatchRequest.targets -- covers both series- and season-level
     # posters/logos (JellyfinClient gained real season-level item resolution in Quirk #100; the

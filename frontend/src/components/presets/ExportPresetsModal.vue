@@ -17,6 +17,8 @@ const KINDS: Array<{ id: string; label: string }> = [
   { id: 'kometa', label: 'Collection (Kometa)' },
   { id: 'thumbart', label: 'Thumb art' },
   { id: 'titlecard', label: 'Title cards' },
+  { id: 'backdrop', label: 'Backdrops' },
+  { id: 'collection', label: 'Collection (Simposter)' },
 ]
 const groups = computed(() => {
   const known = KINDS.map(k => k.id)

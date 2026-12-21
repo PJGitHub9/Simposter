@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.9.161 (2026-12-21)
+
+### Added
+- **Backdrop template** (`backdrop`): presets drawn by the uniformlogo renderer on the 16:9 Thumb canvas (`canvas.for_template`, `NATIVE_16X9`), like thumb art. `POST /api/presets/backdrop-new` starts one from `BACKDROP_DEFAULTS` (the plain backdrop: no fade, no logo, no text) or a copy of a backdrop/thumb art/title card preset. The thumb art designer has a backdrop kind (`ThumbArtDesigner kind="backdrop"`), and Presets has a Backdrop group with New preset, Preview (`/api/batch-thumb-preview` with `template_id: "backdrop"`) and Design. Backdrop presets pick their backdrop with `backdrop_filter` and its fallback, as thumb art presets do, and can carry thumb art overlays.
+- Sending: `batch_art.send_designed_backdrop` renders the TMDb backdrop through the preset (once, or per copy when it has overlays) and sends it as a data URL to every copy, Plex included (`_send_backdrop` now takes `art_data`/`image_data`). Library groups have `autoBackdropPresetId` (artwork plan `backdrop.presetId`, shown as **Design** on the Backdrop row when the source is TMDb or MediUX with the TMDb one until then); Batch Edit (movies and TV) sends `backdrop_preset_id` next to Backdrops. No preset keeps the old behaviour (the backdrop as it is). MediUX backdrops are never redrawn; a title whose only backdrop is the server's own still gets nothing sent. The title's plan shows "TMDb, as <preset>".
+- **Collection (Simposter) template** (`collection`): saved looks for Simposter-type collection posters, rendered like poster presets on the 2:3 canvas, no season settings or fallbacks. `POST /api/presets/collection-new` copies a poster or collection preset. In the poster editor a collection lists Collection presets, then Poster presets (`usePresetService().collectionMode`; the picked id sets the template), and Save As from a collection saves a collection preset. Collections stay manual only: nothing automatic was added for them.
+- `GET /api/presets` leaves `backdrop` and `collection` out unless `include_thumb=1` (`NOT_POSTER_TEMPLATES`), so poster pickers don't list them; exports, the tour, onboarding's summary and the thumb art editor know both. Tests in `tests/test_backdrop_collection_presets.py`.
+
+### Changed
+- Boxset window: with **Follow boxset** ticked the Apply button reads **Apply and follow boxset** (**Apply again and follow boxset** once applied); the title count moved to its tooltip.
+
+### Fixed
+- Library pop-out (Settings → Libraries): Plex **Labels to remove** are compared with the saved lists (`savedRemoveLabels`, from SettingsView's snapshot), so a change marks the Server changes section and the pop-out Unsaved, closing asks to save, and Discard restores them (`reset-labels`). Before, only the page's section outline showed it, behind the pop-out.
+- Thumb art editor: title card presets were listed as poster presets to fit to 16:9 (`EXCLUDED_TEMPLATES`).
+
 ## v1.9.160 (2026-12-21)
 
 ### Added

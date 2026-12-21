@@ -209,7 +209,7 @@ def _render_preview(req: PreviewRequest):
                         # Thumb art and title cards are one 16:9 image per show or
                         # episode: their season text is only a text variable, never a
                         # reason to switch to the season options (v1.9.86).
-                        is_season = len(st) > 0 and template_id not in ("thumbart", "titlecard")
+                        is_season = len(st) > 0 and template_id not in ("thumbart", "titlecard", "backdrop", "collection")
                     except (AttributeError, TypeError) as e:
                         logger.debug("Failed to parse season_text: %s", e)
                         is_season = False
@@ -808,7 +808,7 @@ def _render_preview(req: PreviewRequest):
         # Thumb art (v1.9.136) draws only thumb art overlays: a thumb art preset
         # saved from a poster preset can still list poster ones, never drawn on
         # thumb art when it's sent.
-        if template_id == "thumbart" and render_options.get("overlay_config_ids"):
+        if template_id in ("thumbart", "backdrop") and render_options.get("overlay_config_ids"):
             from ..batch_art import thumb_shaped
             keep = thumb_shaped([str(i) for i in render_options.get("overlay_config_ids") or [] if i])
             render_options["overlay_config_ids"] = keep

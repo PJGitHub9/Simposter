@@ -230,9 +230,26 @@ const TITLECARD_FIELDS: PresetField[] = THUMB_BASE.map(f => {
   return f
 })
 
+// Backdrop presets (v1.9.161): the thumb art fields, for the title's backdrop.
+const BACKDROP_FIELDS: PresetField[] = THUMB_FIELDS.map(f => {
+  if (f.key === 'fallbackBackdropAction') {
+    return {
+      ...f, options: (f.options || []).map(o => o.value === 'skip' ? { ...o, label: 'Skip (no backdrop is sent)' }
+        : o.value === 'template' ? { ...o, label: 'Use a different backdrop preset' } : o),
+    }
+  }
+  return f
+})
+
+// Collection presets (v1.9.161): the poster fields, without fallbacks (collection
+// posters are only made by hand, so nothing falls back).
+const COLLECTION_FIELDS: PresetField[] = UNIFORMLOGO_FIELDS.filter(f => f.group !== 'fallback')
+
 export function fieldsFor(templateId: string): PresetField[] {
   if (templateId === 'kometa') return KOMETA_FIELDS
   if (templateId === 'thumbart') return THUMB_FIELDS
+  if (templateId === 'backdrop') return BACKDROP_FIELDS
+  if (templateId === 'collection') return COLLECTION_FIELDS
   if (templateId === 'titlecard') return TITLECARD_FIELDS
   return UNIFORMLOGO_FIELDS
 }

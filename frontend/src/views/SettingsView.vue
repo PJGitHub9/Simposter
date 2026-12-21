@@ -72,6 +72,9 @@ const watchersEnabled = ref(false)
 // yellow border, which is easy to miss on a page with several groups. Kept
 // in sync with initialSettingsSnapshot inside captureSettingsSnapshot().
 const initialLibraryGroups = ref<any[]>([])
+// v1.9.161: the labels to remove as last saved, for each library's pop-out.
+const initialLabelsToRemove = ref<Record<string, string[]> | undefined>(undefined)
+const initialTvLabelsToRemove = ref<Record<string, string[]> | undefined>(undefined)
 
 // Track which sections have unsaved changes
 const sectionsWithChanges = ref({
@@ -497,6 +500,8 @@ const captureSettingsSnapshot = () => {
   // Each library's pop-out compares against this (pr-116 edits). It was only
   // filled on the first change, so a pop-out had no saved copy to compare with.
   initialLibraryGroups.value = JSON.parse(JSON.stringify(settings.libraryGroups.value || []))
+  initialLabelsToRemove.value = JSON.parse(JSON.stringify(localDefaultLabelsToRemove.value || {}))
+  initialTvLabelsToRemove.value = JSON.parse(JSON.stringify(localDefaultTvLabelsToRemove.value || {}))
 
   sectionsWithChanges.value.appearance = false
   sectionsWithChanges.value.output = false
@@ -643,6 +648,8 @@ const checkForChanges = () => {
   // alone would miss exactly the "add/remove groups" case the user reported.
   const initialGroups: any[] = initial.libraryGroups || []
   initialLibraryGroups.value = initialGroups
+  initialLabelsToRemove.value = initial.defaultLabelsToRemove || {}
+  initialTvLabelsToRemove.value = initial.defaultTvLabelsToRemove || {}
   const byMediaType = (list: any[], mediaType: string) => list.filter(g => g && g.mediaType === mediaType)
   sectionsWithChanges.value.movieLibraries =
     JSON.stringify(localLibraries.value) !== JSON.stringify(initial.libraries) ||
@@ -1916,6 +1923,8 @@ onMounted(() => {
         :movieLibrariesChanged="sectionsWithChanges.movieLibraries"
         :tvLibrariesChanged="sectionsWithChanges.tvLibraries"
         :initialLibraryGroups="initialLibraryGroups"
+        :initialLabelsToRemove="initialLabelsToRemove"
+        :initialTvLabelsToRemove="initialTvLabelsToRemove"
         :kometaCompatibility="localKometaCompatibility"
         @update:kometaCompatibility="localKometaCompatibility = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:libraries="localLibraries = $event; hasUnsavedChanges = true"

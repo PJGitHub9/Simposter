@@ -87,6 +87,10 @@ const props = defineProps<{
   // the whole-section yellow border above, which a user can miss when
   // there are several groups and only one of them actually changed.
   initialLibraryGroups?: any[]
+  // v1.9.161: the labels to remove as last saved (each library's pop-out marks
+  // a change to them unsaved).
+  initialLabelsToRemove?: Record<string, string[]>
+  initialTvLabelsToRemove?: Record<string, string[]>
   kometaCompatibility: boolean
 }>()
 
@@ -303,6 +307,27 @@ const labelsForLibrary = (libraryId: string): string[] => {
   const movie = localLabelsToRemove.value?.[libraryId] || []
   const tv = localTvLabelsToRemove.value?.[libraryId] || []
   return [...new Set([...movie, ...tv])]
+}
+
+// The same, as last saved; undefined until the page has a saved copy.
+const savedLabelsForLibrary = (libraryId: string): string[] | undefined => {
+  if (!props.initialLabelsToRemove && !props.initialTvLabelsToRemove) return undefined
+  const movie = props.initialLabelsToRemove?.[libraryId] || []
+  const tv = props.initialTvLabelsToRemove?.[libraryId] || []
+  return [...new Set([...movie, ...tv])]
+}
+
+// Discard in a library's pop-out: its labels go back to the saved lists.
+const resetLibraryLabels = (libraryId: string) => {
+  const movie = { ...(localLabelsToRemove.value || {}) }
+  const tv = { ...(localTvLabelsToRemove.value || {}) }
+  for (const [map, saved] of [[movie, props.initialLabelsToRemove], [tv, props.initialTvLabelsToRemove]] as const) {
+    const list = saved?.[libraryId]
+    if (list && list.length) map[libraryId] = [...list]
+    else delete map[libraryId]
+  }
+  localLabelsToRemove.value = movie
+  localTvLabelsToRemove.value = tv
 }
 
 // Unticking removes the label from both lists; ticking adds it to the list for
@@ -732,6 +757,8 @@ function onPosterGuideClose(saved: boolean) {
           :kometa-compatibility="localKometaCompatibility"
           :labels-loading="labelsLoading"
           @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localLibraries[card.mappingIdx]!.id), label, false)"
+          :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localLibraries[card.mappingIdx]!.id)) : undefined"
+          @reset-labels="card.mappingIdx !== null && resetLibraryLabels(String(localLibraries[card.mappingIdx]!.id))"
           @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
@@ -775,6 +802,8 @@ function onPosterGuideClose(saved: boolean) {
           :kometa-compatibility="localKometaCompatibility"
           :labels-loading="labelsLoading"
           @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localTvShowLibraries[card.mappingIdx]!.id), label, true)"
+          :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localTvShowLibraries[card.mappingIdx]!.id)) : undefined"
+          @reset-labels="card.mappingIdx !== null && resetLibraryLabels(String(localTvShowLibraries[card.mappingIdx]!.id))"
           @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"

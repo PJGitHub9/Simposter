@@ -91,8 +91,9 @@ const movieSearchResults = computed<PreviewItem[]>(() => {
 })
 
 // Poster presets first, then thumb art, then collection art (kometa).
-const TEMPLATE_ORDER = ['uniformlogo', 'thumbart', 'titlecard', 'kometa']
-// v1.9.124: all four templates always show, so an empty one still has its card
+// v1.9.161: Backdrop sits by the other 16:9 templates, Collection (Simposter) by Kometa.
+const TEMPLATE_ORDER = ['uniformlogo', 'backdrop', 'thumbart', 'titlecard', 'collection', 'kometa']
+// v1.9.124: all templates always show, so an empty one still has its card
 // and New preset button.
 const orderedTemplates = computed(() => {
   const all: TemplatePresets = { ...(presets.value || {}) }
@@ -112,6 +113,8 @@ const TEMPLATE_HELP: Record<string, string> = {
   thumbart: 'The 16:9 image Jellyfin and Emby show for a title.',
   titlecard: "An episode's 16:9 image: its still, the show's logo and the episode's name.",
   kometa: 'A collection poster with a flat colour background, a gradient fade and a centred logo.',
+  backdrop: 'The wide background behind a title, on every server (Plex, Jellyfin, Emby and Silo). Without a backdrop preset, backdrops are sent as they are.',
+  collection: "A collection poster made in the poster editor. These presets show only for collections, so poster presets stay for titles.",
 }
 const templateHelp = (id: string) => TEMPLATE_HELP[id] || ''
 
@@ -136,6 +139,7 @@ const toggleNewForm = (id: string) => {
   newFormFor.value = id
   newCopyName.value = ''
   newCopyFrom.value = presets.value?.[id]?.presets?.[0]?.id || ''
+  if (id === 'collection') newCollectionFrom.value = collectionSourceList.value[0]?.value || ''
 }
 // Poster and collection presets are designed in their editors; here a new one
 // starts as a copy of one you have.
@@ -174,9 +178,9 @@ const createCopyPreset = async (templateId: string) => {
 // ---- Thumb art designer (v1.9.78): live-preview editor for a thumb art preset ----
 const designerPresetId = ref<string | null>(null)
 // Title card presets (v1.9.86) open the same designer in its title card mode.
-const designerKind = ref<'thumbart' | 'titlecard'>('thumbart')
+const designerKind = ref<'thumbart' | 'titlecard' | 'backdrop'>('thumbart')
 const openDesigner = (templateId: string, presetId: string) => {
-  designerKind.value = templateId === 'titlecard' ? 'titlecard' : 'thumbart'
+  designerKind.value = templateId === 'titlecard' ? 'titlecard' : templateId === 'backdrop' ? 'backdrop' : 'thumbart'
   designerPresetId.value = presetId
 }
 const onDesignerSaved = () => fetchPresets(true)
@@ -239,6 +243,73 @@ const createThumbPreset = async () => {
     showError(e instanceof Error ? e.message : 'Could not create the preset')
   } finally {
     creatingThumb.value = false
+  }
+}
+
+// ---- New backdrop preset (v1.9.161): the plain backdrop, or a copy of a 16:9 preset ----
+const newBackdropName = ref('')
+const newBackdropFrom = ref('')
+const creatingBackdrop = ref(false)
+const backdropSourceList = computed(() => [
+  ...(presets.value?.backdrop?.presets || []).map((p: Preset) => ({ value: `backdrop::${p.id}`, label: p.name || p.id })),
+  ...(presets.value?.thumbart?.presets || []).map((p: Preset) => ({ value: `thumbart::${p.id}`, label: `${p.name || p.id} (thumb art)` })),
+])
+const createBackdropPreset = async () => {
+  const name = newBackdropName.value.trim()
+  if (!name || creatingBackdrop.value) return
+  creatingBackdrop.value = true
+  try {
+    const [fromTpl, fromId] = newBackdropFrom.value ? newBackdropFrom.value.split('::') : [null, null]
+    const res = await fetch(`${apiBase}/api/presets/backdrop-new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: fromTpl, from_preset_id: fromId }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newBackdropName.value = ''
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `backdrop::${data.preset_id}`])
+    showSuccess(`Created backdrop preset "${name}"`)
+    openDesigner('backdrop', data.preset_id)
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingBackdrop.value = false
+  }
+}
+
+// ---- New collection preset (v1.9.161): a copy of a poster or collection preset ----
+const newCollectionName = ref('')
+const newCollectionFrom = ref('')
+const creatingCollection = ref(false)
+const collectionSourceList = computed(() => [
+  ...(presets.value?.collection?.presets || []).map((p: Preset) => ({ value: `collection::${p.id}`, label: p.name || p.id })),
+  ...(presets.value?.uniformlogo?.presets || []).map((p: Preset) => ({ value: `uniformlogo::${p.id}`, label: `${p.name || p.id} (poster)` })),
+])
+const createCollectionPreset = async () => {
+  const name = newCollectionName.value.trim()
+  const from = newCollectionFrom.value || collectionSourceList.value[0]?.value || ''
+  if (!name || !from || creatingCollection.value) return
+  creatingCollection.value = true
+  try {
+    const [fromTpl, fromId] = from.split('::')
+    const res = await fetch(`${apiBase}/api/presets/collection-new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: fromTpl, from_preset_id: fromId }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newCollectionName.value = ''
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `collection::${data.preset_id}`])
+    showSuccess(`Created collection preset "${name}"`)
+    newFormFor.value = null
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingCollection.value = false
   }
 }
 
@@ -307,7 +378,7 @@ const backdropLabel = (opts: Record<string, unknown>) =>
 const fallbackWord = (action: unknown) => (action === 'skip' ? 'skip' : action === 'template' ? 'other preset' : null)
 const fallbackChips = (templateId: string, opts: Record<string, unknown> = {}) => {
   const chips: string[] = []
-  if (templateId === 'thumbart') {
+  if (templateId === 'thumbart' || templateId === 'backdrop') {
     const w = fallbackWord(opts.fallbackBackdropAction)
     if (w) chips.push(`No backdrop: ${w}`)
     return chips
@@ -333,7 +404,7 @@ const toggleEdit = (templateId: string, preset: Preset) => {
 
 // Thumb art, title cards and collection art have no season posters: a preset
 // started from a poster preset may still carry its season settings, unused.
-const NO_SEASON_TEMPLATES = new Set(['thumbart', 'titlecard', 'kometa'])
+const NO_SEASON_TEMPLATES = new Set(['thumbart', 'titlecard', 'kometa', 'backdrop', 'collection'])
 const hasSeasonOptions = (preset: Preset) => {
   const s = preset.season_options
   return s && typeof s === 'object' && Object.keys(s).length > 0
@@ -350,7 +421,8 @@ const fetchPresets = async (quiet = false) => {
     if (!res.ok) throw new Error(`API error ${res.status}`)
     const data = await res.json()
     // The Thumb art block shows even before the first thumb art preset exists.
-    presets.value = { ...data, thumbart: data?.thumbart || { presets: [] }, titlecard: data?.titlecard || { presets: [] } }
+    presets.value = { ...data, thumbart: data?.thumbart || { presets: [] }, titlecard: data?.titlecard || { presets: [] },
+      backdrop: data?.backdrop || { presets: [] }, collection: data?.collection || { presets: [] } }
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Failed to load presets')
   } finally {
@@ -767,13 +839,13 @@ const fetchCollectionTitles = async () => {
   } catch { /* ignore -- falls back to a generic title */ }
 }
 
-const previewThumbPreset = async (preset: Preset) => {
+const previewThumbPreset = async (preset: Preset, templateId: 'thumbart' | 'backdrop' = 'thumbart') => {
   const movie = resolvePreviewMovie()
   if (!movie) { previewError.value = 'No movies available to preview'; return }
   const isShow = movie.kind === 'show' || movie.kind === 'season'
   const showTitle = movie.kind === 'season' ? movie.title.replace(/ - Season \d+$/, '') : movie.title
   previewMovie.value = movie
-  previewTemplate.value = { templateId: 'thumbart', presetName: preset.name || preset.id, presetId: preset.id }
+  previewTemplate.value = { templateId, presetName: preset.name || preset.id, presetId: preset.id }
   previewUrl.value = ''
   previewLoading.value = true
   previewError.value = ''
@@ -785,7 +857,7 @@ const previewThumbPreset = async (preset: Preset) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         rating_key: ratingKey,
-        template_id: 'thumbart',
+        template_id: templateId,
         preset_id: preset.id,
         is_tv: movie.tmdbId ? movie.tmdbType === 'tv' : isShow,
         tmdb_id: movie.tmdbId || null,
@@ -809,6 +881,7 @@ const previewThumbPreset = async (preset: Preset) => {
 
 const previewPreset = async (templateId: string, preset: Preset) => {
   if (templateId === 'thumbart') return previewThumbPreset(preset)
+  if (templateId === 'backdrop') return previewThumbPreset(preset, 'backdrop')
   if (templateId === 'titlecard') return openDesigner('titlecard', preset.id)
   const isKometa = templateId === 'kometa'
   let movie: PreviewItem | null
@@ -899,7 +972,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', closeMenu); docume
 function autoPreview() {
   if (previewTemplate.value) return
   for (const [templateId, tpl] of Object.entries(presets.value)) {
-    if (['thumbart', 'titlecard', 'kometa'].includes(templateId)) continue
+    if (['thumbart', 'titlecard', 'kometa', 'backdrop', 'collection'].includes(templateId)) continue
     const first = tpl?.presets?.[0]
     if (first) { previewPreset(templateId, first); return }
   }
@@ -911,7 +984,7 @@ function autoPreview() {
     <div class="header">
       <div>
         <h2 class="page-title">Presets</h2>
-        <p class="subtitle">A template is a kind of image: poster, thumb art, title card or collection. A preset is a look you save for one of them.</p>
+        <p class="subtitle">A template is a kind of image: poster, backdrop, thumb art, title card or collection. A preset is a look you save for one of them.</p>
       </div>
       <!-- v1.9.124: Import and Export sit together here (Import was a box at the bottom of the page). -->
       <div class="header-actions">
@@ -977,6 +1050,32 @@ function autoPreview() {
                 </div>
                 <p class="new-form-help">Starting from a poster preset makes it look the way that preset looks as thumb art today.</p>
               </template>
+              <template v-else-if="templateId === 'backdrop'">
+                <div class="thumb-new-row">
+                  <input v-model="newBackdropName" class="thumb-new-name" placeholder="New preset name" aria-label="New backdrop preset name" @keydown.enter="createBackdropPreset" />
+                  <select v-model="newBackdropFrom" aria-label="Start from">
+                    <option value="">Start from the plain backdrop</option>
+                    <option v-for="o in backdropSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newBackdropName.trim() || creatingBackdrop" @click="createBackdropPreset">
+                    {{ creatingBackdrop ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">Use it under a library's Artwork (Backdrop, Design) or in Batch Edit next to Backdrops.</p>
+              </template>
+              <template v-else-if="templateId === 'collection'">
+                <div v-if="collectionSourceList.length" class="thumb-new-row">
+                  <input v-model="newCollectionName" class="thumb-new-name" placeholder="New preset name" aria-label="New collection preset name" @keydown.enter="createCollectionPreset" />
+                  <select v-model="newCollectionFrom" aria-label="Start from">
+                    <option value="" disabled>Start from…</option>
+                    <option v-for="o in collectionSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newCollectionName.trim() || creatingCollection" @click="createCollectionPreset">
+                    {{ creatingCollection ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">This copies a poster or collection preset, to change here. You can also open a collection on a library's Collections page, choose Simposter, set the look and click Save As.</p>
+              </template>
               <template v-else-if="templateId === 'titlecard'">
                 <div class="thumb-new-row">
                   <input v-model="newCardName" class="thumb-new-name" placeholder="New preset name" aria-label="New title card preset name" @keydown.enter="createCardPreset" />
@@ -1008,7 +1107,7 @@ function autoPreview() {
               </template>
             </div>
 
-            <p v-if="!tpl.presets?.length && newFormFor !== templateId" class="group-empty">No {{ templateHeading(templateId).toLowerCase() }} presets yet.</p>
+            <p v-if="!tpl.presets?.length && newFormFor !== templateId" class="group-empty">No {{ templateHeading(templateId).replace(/^./, c => c.toLowerCase()) }} presets yet.</p>
 
             <div v-if="tpl.presets?.length" class="preset-cards">
                 <div
@@ -1053,11 +1152,11 @@ function autoPreview() {
                         <span class="chip-key">Logo</span>
                         <span class="chip-val">{{ logoLabel(preset.options) }}</span>
                       </span>
-                      <span v-if="templateId !== 'thumbart' && templateId !== 'titlecard'" class="chip chip-default">
+                      <span v-if="templateId !== 'thumbart' && templateId !== 'titlecard' && templateId !== 'backdrop'" class="chip chip-default">
                         <span class="chip-key">Poster</span>
                         <span class="chip-val">{{ posterLabel(preset.options) }}</span>
                       </span>
-                      <span v-if="templateId === 'thumbart'" class="chip chip-default">
+                      <span v-if="templateId === 'thumbart' || templateId === 'backdrop'" class="chip chip-default">
                         <span class="chip-key">Backdrop</span>
                         <span class="chip-val">{{ backdropLabel(preset.options) }}</span>
                       </span>
@@ -1071,7 +1170,7 @@ function autoPreview() {
                     <span v-if="previewTemplate?.templateId === templateId && previewTemplate?.presetId === preset.id && (previewUrl || previewLoading)" class="in-preview">In preview</span>
                     <div class="preset-actions">
                       <button class="act-btn" @click.stop="previewPreset(templateId, preset)">Preview</button>
-                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard'" class="act-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : 'Open in the thumb art designer'">Design</button>
+                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard' || templateId === 'backdrop'" class="act-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : templateId === 'backdrop' ? 'Open in the backdrop designer' : 'Open in the thumb art designer'">Design</button>
                       <button class="act-btn" :aria-expanded="expandedPresets.has(`${templateId}::${preset.id}`)" @click.stop="toggleEdit(String(templateId), preset)">{{ expandedPresets.has(`${templateId}::${preset.id}`) ? 'Close' : 'Edit' }}</button>
                       <div class="more-wrap">
                         <button class="act-btn more-btn" :aria-label="`More for ${preset.name || preset.id}`" aria-haspopup="menu" :aria-expanded="openMenu === `${templateId}::${preset.id}`" @click.stop="toggleMenu(`${templateId}::${preset.id}`)">

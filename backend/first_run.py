@@ -81,7 +81,7 @@ def _preset_overlay_count(template_id: str, preset_id: str) -> int:
 def _template_of(preset_id: str) -> Optional[str]:
     from .config import load_presets
     for template_id, data in load_presets().items():
-        if template_id in ("thumbart", "titlecard"):
+        if template_id in ("thumbart", "titlecard", "backdrop", "collection"):
             continue
         if any(p.get("id") == preset_id for p in (data.get("presets") or [])):
             return template_id

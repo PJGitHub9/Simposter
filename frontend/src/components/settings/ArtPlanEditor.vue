@@ -14,6 +14,8 @@ const props = defineProps<{
   posterPresets: Ref[]
   thumbPresets: Ref[]
   cardPresets: Ref[]
+  // v1.9.161: backdrop presets, for drawing the TMDb backdrop through one.
+  backdropPresets?: Ref[]
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', plan: ArtPlan): void }>()
 
@@ -200,8 +202,17 @@ function onCardWaiting(v: string) {
               <option value="server">Keep the server's</option>
             </select>
           </template>
+          <!-- v1.9.161: a backdrop preset the TMDb backdrop is drawn through. -->
+          <template v-if="plan.backdrop.source === 'tmdb' || (plan.backdrop.source === 'mediux' && plan.backdrop.waiting !== 'server')">
+            <span class="ap-label" :title="plan.backdrop.source === 'mediux' ? 'For the TMDb backdrop sent while no creator has one. MediUX backdrops go as the creator made them.' : undefined">Design</span>
+            <select :value="plan.backdrop.presetId || ''" aria-label="Backdrop preset" @change="setPiece('backdrop', { presetId: val($event) || null })">
+              <option value="">As it is</option>
+              <option v-for="p in backdropPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+            </select>
+          </template>
         </div>
         <span v-if="plan.backdrop.source === 'mediux' && !plan.backdrop.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
+        <span v-else-if="plan.backdrop.source !== 'server' && !(backdropPresets || []).length" class="ap-help">Make a backdrop preset in Presets to send backdrops with your own look.</span>
       </section>
 
       <!-- Thumb art -->

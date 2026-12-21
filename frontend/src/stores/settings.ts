@@ -144,6 +144,7 @@ export type LibraryGroup = {
   autoSendBackdrop?: boolean
   autoSendThumbArt?: boolean
   autoThumbPresetId?: string | null  // null: the poster preset fitted to 16:9
+  autoBackdropPresetId?: string | null  // v1.9.161: a backdrop preset; null: the backdrop as it is
   onServerChange?: 'off' | 'list' | 'notify' | 'resend' | null  // null: the History setting
   posterModeDefault?: RulePosterMode | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
   mediuxOverlayTemplateId?: string | null  // v1.9.47: preset whose overlays go on this library's MediUX posters

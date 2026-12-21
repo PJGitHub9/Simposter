@@ -28,13 +28,14 @@ const apiBase = getApiBase()
 const { success, error: notifyError } = useNotification()
 
 const fields = computed(() => fieldsFor(props.templateId))
-const hasSeason = computed(() => !['kometa', 'thumbart', 'titlecard'].includes(props.templateId))
+const hasSeason = computed(() => !['kometa', 'thumbart', 'titlecard', 'backdrop', 'collection'].includes(props.templateId))
 const hasOverlays = computed(() => props.templateId !== 'kometa')
 // v1.9.128: a title card preset's overlays are drawn on the server's own title
 // cards, so it offers the Title card overlays; every other preset the poster ones.
 const isCard = computed(() => props.templateId === 'titlecard')
 // v1.9.136: a thumb art preset carries Thumb art overlays.
-const isThumb = computed(() => props.templateId === 'thumbart')
+// v1.9.161: backdrop presets are drawn on the same 16:9 canvas and take the same overlays.
+const isThumb = computed(() => props.templateId === 'thumbart' || props.templateId === 'backdrop')
 const overlayShape = computed(() => (isCard.value ? 'card' : isThumb.value ? 'thumb' : 'poster'))
 const view = ref<'series' | 'season'>('series')
 const group = ref<(typeof FIELD_GROUPS)[number]['id'] | 'overlays'>('image')
@@ -139,13 +140,13 @@ const fallbackSummary = computed(() => {
       : cont
   const lines: string[] = []
   const warnings: string[] = []
-  if (props.templateId === 'thumbart') {
+  if (props.templateId === 'thumbart' || props.templateId === 'backdrop') {
     // Thumb art (v1.9.102): the backdrop's choice and fallback, backend/batch_art.py.
     const bf = val('backdrop_filter') || 'textless'
     const bAct = val('fallbackBackdropAction') || 'continue'
     if (bf === 'all') lines.push('Backdrop: the first backdrop in your source order is used, so the fallback never applies.')
     else {
-      const how = bAct === 'skip' ? 'no thumb art is made for that title'
+      const how = bAct === 'skip' ? (props.templateId === 'backdrop' ? 'no backdrop is sent for that title' : 'no thumb art is made for that title')
         : bAct === 'template' ? `switch to ${val('fallbackBackdropPreset') ? (name(val('fallbackBackdropPreset')) ?? `"${val('fallbackBackdropPreset')}"`) : 'another preset (pick one)'}, which picks its own kind of backdrop`
         : 'use the first available backdrop'
       lines.push(`No ${bf === 'textless' ? 'textless' : 'with-text'} backdrop → ${how}.`)
@@ -330,7 +331,7 @@ defineExpose({ dirty })
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
     <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
-    <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every thumb art made with this preset, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
+    <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every {{ templateId === 'backdrop' ? 'backdrop' : 'thumb art' }} made with this preset, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
     <p v-if="group === 'overlays' && overlayConfigsLoaded && !overlayConfigs.length" class="pef-empty-kind">
       You have no {{ overlayKindName }} overlays yet, so there's nothing to add here.
       <RouterLink :to="{ path: '/overlays', query: { kind: overlayShape } }">Make one in Overlays</RouterLink>, then come back and add it to this preset.
@@ -347,7 +348,7 @@ defineExpose({ dirty })
 
     <template v-else-if="group === 'fallback'">
       <p class="pef-note">
-        <template v-if="templateId === 'thumbart'">What Batch Edit and automatic sends do when this preset's preferred kind of backdrop can't be found.</template>
+        <template v-if="templateId === 'thumbart' || templateId === 'backdrop'">What Batch Edit and automatic sends do when this preset's preferred kind of backdrop can't be found.</template>
         <template v-else>What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.</template>
       </p>
       <div class="pef-fallback-summary">
@@ -376,7 +377,7 @@ defineExpose({ dirty })
               :value="valueOf(f)"
               @change="setValue(f, ($event.target as HTMLSelectElement).value)"
             >
-              <option value="">{{ templateId === 'thumbart' ? 'Pick a preset' : 'Use the first preset' }}</option>
+              <option value="">{{ templateId === 'thumbart' || templateId === 'backdrop' ? 'Pick a preset' : 'Use the first preset' }}</option>
               <option v-for="p in fallbackPresetChoices" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
             <span v-else-if="f.type === 'color'" class="pef-color">

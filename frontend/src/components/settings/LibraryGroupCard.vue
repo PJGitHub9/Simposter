@@ -167,6 +167,7 @@
               :poster-presets="allPresets"
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
+              :backdrop-presets="backdropPresets"
               @update:model-value="onArtPlan"
             />
             <LibraryArtGuide
@@ -382,7 +383,7 @@ import ArtPlanEditor from './ArtPlanEditor.vue'
 import LibraryArtGuide from './LibraryArtGuide.vue'
 import LibraryMap from './LibraryMap.vue'
 import { buildMap } from '@/services/libraryMap'
-import { loadThumbPresets, loadCardPresets } from '@/services/thumbPresets'
+import { loadThumbPresets, loadCardPresets, loadBackdropPresets } from '@/services/thumbPresets'
 import { MODE_LABELS, ruleMatchCounts } from '@/services/posterModes'
 
 interface GroupStatus {
@@ -455,6 +456,9 @@ const props = defineProps<{
   // Labels ticked for this group's Plex library, and the Kometa compatibility
   // setting (which always adds "Overlay").
   removeLabels?: string[]
+  // v1.9.161: the same library's labels as last saved, so ticking or unticking
+  // one marks the pop-out unsaved like any other field.
+  savedRemoveLabels?: string[]
   kometaCompatibility?: boolean
   labelsLoading?: boolean
 }>()
@@ -501,7 +505,15 @@ const SECTION_FIELDS: Record<string, (keyof LibraryGroup)[]> = {
   'lp-rules': ['posterModeRules', 'arrInstanceId'],
   'lp-server': ['onServerChange'],
 }
-const secDirty = computed<Record<string, boolean>>(() => {
+// v1.9.161: Labels to remove live in the page's settings, not in the group, so
+// they're compared with the saved list on their own.
+const labelsDirty = computed(() => {
+  if (!plexMember.value || !props.savedRemoveLabels) return false
+  const a = [...new Set(props.removeLabels || [])].sort()
+  const b = [...new Set(props.savedRemoveLabels)].sort()
+  return JSON.stringify(a) !== JSON.stringify(b)
+})
+const groupSecDirty = computed<Record<string, boolean>>(() => {
   const base = baselineGroup.value as any
   const cur = props.group as any
   const out: Record<string, boolean> = {}
@@ -517,12 +529,17 @@ const secDirty = computed<Record<string, boolean>>(() => {
   }
   return out
 })
+const serverFieldsDirty = computed(() => !!groupSecDirty.value['lp-server'])
+const secDirty = computed<Record<string, boolean>>(() =>
+  labelsDirty.value ? { ...groupSecDirty.value, 'lp-server': true } : groupSecDirty.value)
 const SECTION_NAMES: Record<string, string> = {
   'lp-linked': 'the linked libraries', 'lp-art': 'the artwork', 'lp-rules': 'the rules', 'lp-server': 'the server changes',
 }
 const anyDirty = computed(() => Object.values(secDirty.value).some(Boolean))
 const dirtyNames = computed(() => {
-  const names = Object.keys(SECTION_NAMES).filter(k => secDirty.value[k]).map(k => SECTION_NAMES[k])
+  const names = Object.keys(SECTION_NAMES).filter(k => secDirty.value[k]).map(k =>
+    // v1.9.161: only the labels changed in this section.
+    k === 'lp-server' && labelsDirty.value && !serverFieldsDirty.value ? 'the labels to remove' : SECTION_NAMES[k])
   if (names.length <= 1) return names[0] || 'this library'
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 })
@@ -544,6 +561,7 @@ function discardAndClose() {
     groups.value = groups.value.map(g => g.id === props.group.id ? copy : g)
     if (plexMember.value && (copy.name || '') !== (props.mapping?.displayName || '')) emit('update:mapping', { displayName: copy.name || '' })
   }
+  if (labelsDirty.value) emit('reset-labels')
   closeNow()
 }
 watch(expanded, open => {
@@ -660,6 +678,8 @@ const emit = defineEmits<{
   // (no mapping-array entry to coordinate).
   'remove-group': []
   'toggle-label': [label: string]
+  // v1.9.161: Discard puts this library's labels back as saved.
+  'reset-labels': []
   'refresh-labels': []
   // v1.9.108: the pop-out's Save button (the page-wide Save).
   'save': []
@@ -864,6 +884,9 @@ function onRulesChange(rules: PosterModeRule[]) {
 // Thumb art presets for the Automatic sends picker, fetched once per page load for every card.
 const thumbPresets = ref<{ id: string; name?: string }[]>([])
 loadThumbPresets().then(list => { thumbPresets.value = list })
+// v1.9.161: backdrop presets for the artwork plan's Backdrop row.
+const backdropPresets = ref<{ id: string; name?: string }[]>([])
+loadBackdropPresets().then(list => { backdropPresets.value = list })
 const cardPresets = ref<{ id: string; name?: string }[]>([])
 loadCardPresets().then(list => { cardPresets.value = list })
 

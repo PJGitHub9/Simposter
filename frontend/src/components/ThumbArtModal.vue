@@ -89,7 +89,9 @@ function refreshCurrent() {
 }
 
 // Same template/preset loading as Square Art. Kometa is collections-only.
-const EXCLUDED_TEMPLATES = new Set(['kometa'])
+// Only thumb art and poster presets fit thumb art (v1.9.161: title card, backdrop and
+// collection presets are left out too).
+const EXCLUDED_TEMPLATES = new Set(['kometa', 'titlecard', 'backdrop', 'collection'])
 const templatesData = ref<Record<string, { presets: PresetRecord[] }>>({})
 const selectedTemplate = ref('uniformlogo')
 const selectedPreset = ref('')

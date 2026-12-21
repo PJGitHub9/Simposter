@@ -106,6 +106,17 @@ const isTv = computed(() => props.library.media_type === 'tv')
 // Title cards are for shows (v1.9.24).
 const PIECES = computed<ApplyPiece[]>(() => PIECES_ALL.filter(p => p !== 'title_card' || isTv.value))
 const kindWord = computed(() => (isTv.value ? 'show' : 'movie'))
+// v1.9.161: "3 movies", for the Apply button and its tooltip.
+const applyCount = computed(() => {
+  const n = detail.value?.summary.in_library || 0
+  return `${n} ${kindWord.value}${n === 1 ? '' : 's'}`
+})
+const applyCountText = computed(() => {
+  if (!detail.value) return ''
+  return followBoxset.value
+    ? `Applies to the ${applyCount.value} in your library now, and to this boxset's ${kindWord.value}s added later`
+    : `Applies to the ${applyCount.value} in your library now`
+})
 
 // Pieces at least one title in this library has in the boxset.
 const available = computed(() => {
@@ -382,10 +393,12 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.cle
             <button v-if="detail.applied || detail.summary.following" type="button" class="bw-btn" :disabled="running" @click="stop">
               Stop following
             </button>
-            <button type="button" class="bw-btn bw-primary" :disabled="running || !pieces.size || !detail.summary.in_library" @click="apply">
+            <button type="button" class="bw-btn bw-primary" :disabled="running || !pieces.size || !detail.summary.in_library" :title="applyCountText" @click="apply">
               <template v-if="running">Applying {{ done }} of {{ total }}</template>
-              <!-- v1.9.124: the button says when it also follows the boxset. -->
-              <template v-else>{{ detail.applied ? 'Apply again to' : 'Apply to' }} {{ detail.summary.in_library }} {{ kindWord }}{{ detail.summary.in_library === 1 ? '' : 's' }}{{ followBoxset ? ' and follow boxset' : '' }}</template>
+              <!-- v1.9.161: with Follow boxset ticked the button reads "Apply and follow
+                   boxset"; the number of titles it applies to moves to its tooltip. -->
+              <template v-else-if="followBoxset">{{ detail.applied ? 'Apply again and follow boxset' : 'Apply and follow boxset' }}</template>
+              <template v-else>{{ detail.applied ? 'Apply again to' : 'Apply to' }} {{ applyCount }}</template>
             </button>
           </div>
         </div>

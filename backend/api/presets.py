@@ -43,16 +43,21 @@ def _apply_global_template_defaults(options: dict) -> dict:
     return opts
 
 
+# Templates whose presets never show in a poster picker (v1.9.161).
+NOT_POSTER_TEMPLATES = ("thumbart", "titlecard", "backdrop", "collection")
+
+
 @router.get("/presets")
 def api_presets(include_thumb: bool = False):
     """Get all presets, reading from database with JSON fallback.
 
     Thumb art presets (template "thumbart", v1.9.77) are left out unless
     include_thumb=1: every poster picker lists this response's templates, and
-    a thumb art preset isn't a poster preset."""
+    a thumb art preset isn't a poster preset. The same goes for title card,
+    backdrop and Simposter collection presets (v1.9.161)."""
     data = _api_presets_all()
     if not include_thumb and isinstance(data, dict):
-        data = {k: v for k, v in data.items() if k not in ("thumbart", "titlecard")}
+        data = {k: v for k, v in data.items() if k not in NOT_POSTER_TEMPLATES}
     return data
 
 
@@ -772,7 +777,7 @@ def _selected_presets(keys: Optional[list]) -> dict:
 # art): exports leave their season_options out (v1.9.118). Rendering already
 # ignores them for these kinds; they were leftovers from the poster preset a
 # thumb art / title card preset was started from.
-_NO_SEASON_TEMPLATES = ("thumbart", "titlecard", "kometa")
+_NO_SEASON_TEMPLATES = ("thumbart", "titlecard", "kometa", "backdrop", "collection")
 
 
 def _full_export(data: dict) -> dict:
@@ -965,9 +970,12 @@ def api_save_preset(req: PresetSaveRequest):
 
     template_id = req.template_id or "uniformlogo"
     preset_id = validate_preset_id(req.preset_id)
-    if template_id in ("thumbart", "titlecard"):
+    if template_id in ("thumbart", "titlecard", "backdrop"):
         # Designed on the Thumb canvas: stored that way (canvas.for_template), no season settings.
         req.options = {**(req.options or {}), "canvas_mode": "thumb", "canvas_native": True}
+        req.season_options = None
+    elif template_id == "collection":
+        # Collection posters have no seasons (v1.9.161).
         req.season_options = None
     # Keep season_options as None when not provided — db.save_preset will preserve the existing value
     season_options = req.season_options
@@ -1269,3 +1277,107 @@ def api_titlecard_preset_new(req: TitleCardPresetCreateRequest):
     db.save_preset("titlecard", preset_id, name, opts, None)
     logger.info("[PRESETS] New title card preset %s", preset_id)
     return {"template_id": "titlecard", "preset_id": preset_id, "name": name, "options": opts}
+
+
+# ---------------------------------------------------------------------------
+# Backdrop presets (v1.9.161): a title's backdrop (Plex's background art, and
+# Jellyfin/Emby/Silo's backdrop), designed on the 16:9 canvas like thumb art.
+# A new one starts as the plain backdrop: no fade, no logo, no text.
+# ---------------------------------------------------------------------------
+
+BACKDROP_DEFAULTS = {
+    "canvas_mode": "thumb",
+    "canvas_native": True,
+    "poster_zoom": 1.0,
+    "poster_shift_y": 0.0,
+    "matte_height_ratio": 0.0,
+    "fade_height_ratio": 0.0,
+    "top_matte_height_ratio": 0.0,
+    "top_fade_height_ratio": 0.0,
+    "vignette_strength": 0.0,
+    "grain_amount": 0.0,
+    "logo_mode": "none",
+    "uniform_logo_max_w": 700,
+    "uniform_logo_max_h": 260,
+    "uniform_logo_offset_x": 0.5,
+    "uniform_logo_offset_y": 0.5,
+    "text_overlay_enabled": False,
+    "backdrop_filter": "textless",
+}
+
+# 16:9 presets a backdrop preset can start from (same canvas, so no rescale).
+_BACKDROP_SOURCES = ("backdrop", "thumbart", "titlecard")
+
+
+class BackdropPresetCreateRequest(BaseModel):
+    name: str
+    from_template_id: Optional[str] = None
+    from_preset_id: Optional[str] = None
+
+
+@router.post("/presets/backdrop-new")
+def api_backdrop_preset_new(req: BackdropPresetCreateRequest):
+    """New backdrop preset (v1.9.161), from the defaults (the plain backdrop) or a
+    copy of another backdrop, thumb art or title card preset. Overlays aren't copied."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    opts = dict(BACKDROP_DEFAULTS)
+    if req.from_preset_id:
+        tpl = req.from_template_id if req.from_template_id in _BACKDROP_SOURCES else "backdrop"
+        src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
+        if not src:
+            raise HTTPException(status_code=404, detail="Preset not found")
+        opts = dict(src.get("options") or {})
+        for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
+            opts.pop(k, None)
+        opts.update(canvas_mode="thumb", canvas_native=True)
+    existing = db.get_all_preset_ids()
+    base_id = _slugify_preset_name(name) or "backdrop"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("backdrop", preset_id, name, opts, None)
+    from ..overlay_cache import refresh_preset
+    refresh_preset("backdrop", preset_id)
+    logger.info("[PRESETS] New backdrop preset %s", preset_id)
+    return {"template_id": "backdrop", "preset_id": preset_id, "name": name, "options": opts}
+
+
+# ---------------------------------------------------------------------------
+# Collection presets (v1.9.161): saved looks for Simposter-type collection
+# posters, kept apart from the poster presets. A new one starts as a copy of a
+# poster preset (or another collection preset), without its season settings,
+# fallbacks or Retry Queue choices, which collections don't use.
+# ---------------------------------------------------------------------------
+
+class CollectionPresetCreateRequest(BaseModel):
+    name: str
+    from_template_id: str = "uniformlogo"
+    from_preset_id: str
+
+
+@router.post("/presets/collection-new")
+def api_collection_preset_new(req: CollectionPresetCreateRequest):
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    tpl = req.from_template_id if req.from_template_id in ("uniformlogo", "collection") else "uniformlogo"
+    src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
+    if not src:
+        raise HTTPException(status_code=404, detail="Preset not found")
+    opts = dict(src.get("options") or {})
+    for k in ("fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
+              "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
+              "canvas_mode", "canvas_native"):
+        opts.pop(k, None)
+    existing = db.get_all_preset_ids()
+    base_id = _slugify_preset_name(name) or "collection"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("collection", preset_id, name, opts, None)
+    from ..overlay_cache import refresh_preset
+    refresh_preset("collection", preset_id)
+    logger.info("[PRESETS] New collection preset %s from %s:%s", preset_id, tpl, req.from_preset_id)
+    return {"template_id": "collection", "preset_id": preset_id, "name": name, "options": opts}

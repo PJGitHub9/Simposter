@@ -6,7 +6,8 @@ Pieces and their sources:
   poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)
   season    series (same as the poster) | design | server   (v1.9.104)
   thumb     design | server   (+ overlays for server, v1.9.137: thumbOverlayPresetId)
-  backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94)
+  backdrop  tmdb | mediux | server     (waiting for mediux: tmdb | server; v1.9.94;
+                                        presetId: a backdrop preset for TMDb backdrops, v1.9.161)
   titlecard design | mediux | server   (waiting for mediux; + overlays for server and mediux, v1.9.128;
                                         mediux without MediUX posters: titleCardSource)
 
@@ -112,7 +113,9 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
                   {"auto": bool(thumb_on), "source": "design", "presetId": g.get("autoThumbPresetId") or None}),
         "backdrop": {"auto": bool(back_on) and g.get("backdropSource") != "server",
                      "source": g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb",
-                     "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb"},
+                     "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb",
+                     # v1.9.161: a backdrop preset the TMDb backdrop is drawn through (None: as it is)
+                     "presetId": g.get("autoBackdropPresetId") or None},
         "titlecard": titlecard,
     }
 
@@ -150,6 +153,7 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "mediuxOverlayTemplateId": (po.get("overlayTemplateId") or "uniformlogo") if po.get("overlayPresetId") else None,
         "mediuxOverlayPresetId": po.get("overlayPresetId") or None,
         "autoThumbPresetId": th.get("presetId") or None,
+        "autoBackdropPresetId": bd.get("presetId") or None,
         "cardFallbackPresetId": tc.get("presetId") or None,
         "followFallbacks": p["fillFollowedGaps"],
         "mediuxOneCreator": p["oneCreator"],

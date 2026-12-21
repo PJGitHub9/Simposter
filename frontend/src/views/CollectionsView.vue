@@ -390,7 +390,7 @@ watch(defaultLibraryId, (val, oldVal) => {
             <button class="creator-item" @click="chooseCreator('simposter')">
               <div>
                 <p class="name">Simposter</p>
-                <p class="desc">The poster editor with your poster presets — upload your own poster and logo art.</p>
+                <p class="desc">The poster editor with your collection presets, or your poster presets. Upload your own poster and logo art.</p>
               </div>
               <span class="pill">Use</span>
             </button>

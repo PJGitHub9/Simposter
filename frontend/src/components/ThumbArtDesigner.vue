@@ -32,13 +32,17 @@ type ImageSource = { url: string; thumb?: string; source?: string; has_text?: bo
 // one episode, the designer can send that one card as it looks now (saved or not).
 export type CardSendTarget = { server_id: string; library_id: string; tmdb_id: number; tvdb_id?: number | null }
 const props = defineProps<{
-  presetId?: string | null; item?: DesignItem | null; logoScale?: number; kind?: 'thumbart' | 'titlecard'
+  presetId?: string | null; item?: DesignItem | null; logoScale?: number; kind?: 'thumbart' | 'titlecard' | 'backdrop'
   sendTo?: CardSendTarget | null; startEpisode?: [number, number] | null
 }>()
 const emit = defineEmits<{ close: []; saved: [presetId: string]; sent: [season: number, episode: number] }>()
-const TPL = props.kind === 'titlecard' ? 'titlecard' : 'thumbart'
+// v1.9.161: 'backdrop' designs backdrop presets: the same 16:9 canvas and overlays
+// as thumb art, sent as the title's backdrop. Poster presets aren't offered.
+const TPL = props.kind === 'titlecard' ? 'titlecard' : props.kind === 'backdrop' ? 'backdrop' : 'thumbart'
 const isCard = TPL === 'titlecard'
-const KIND_NAME = isCard ? 'title card' : 'thumb art'
+const isBackdrop = TPL === 'backdrop'
+const KIND_NAME = isCard ? 'title card' : isBackdrop ? 'backdrop' : 'thumb art'
+const KIND_TITLE = isCard ? 'Title card' : isBackdrop ? 'Backdrop' : 'Thumb art'
 
 const apiBase = getApiBase()
 const { success, error: notifyError } = useNotification()
@@ -101,7 +105,7 @@ async function loadPresets(selectId?: string) {
   const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
   const data = await res.json()
   presets.value = data?.[TPL]?.presets || []
-  posterPresets.value = isCard ? [] : (data?.uniformlogo?.presets || [])
+  posterPresets.value = isCard || isBackdrop ? [] : (data?.uniformlogo?.presets || [])
   const want = selectId || currentId.value || props.presetId || ''
   const exists = want.startsWith(POSTER)
     ? posterPresets.value.some(p => POSTER + p.id === want)
@@ -499,11 +503,11 @@ async function save() {
   }
 }
 
-const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || (isCard ? 'title-card' : 'thumb')
+const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || (isCard ? 'title-card' : isBackdrop ? 'backdrop' : 'thumb')
 
 async function saveAsNew() {
   if (saving.value) return
-  const base = current.value?.name || current.value?.id || (isCard ? 'Title card' : 'Thumb art')
+  const base = current.value?.name || current.value?.id || KIND_TITLE
   const name = window.prompt(`Name for the new ${KIND_NAME} preset`, isPoster.value ? `${base} thumb` : `${base} copy`)?.trim()
   if (!name) return
   const taken = new Set(presets.value.map(p => p.id))
@@ -617,11 +621,11 @@ defineExpose({ dirty })
 
 <template>
   <div class="tad-overlay" @click.self="close">
-    <div class="tad" role="dialog" :aria-label="isCard ? 'Title card designer' : 'Thumb art designer'">
+    <div class="tad" role="dialog" :aria-label="`${KIND_TITLE} designer`">
       <header class="tad-head">
-        <h2>{{ isCard ? 'Title card designer' : 'Thumb art designer' }}</h2>
-        <select class="tad-preset" :value="currentId" :aria-label="isCard ? 'Title card preset' : 'Thumb art preset'" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <optgroup v-if="presets.length" :label="isCard ? 'Title card presets' : 'Thumb art presets'">
+        <h2>{{ KIND_TITLE }} designer</h2>
+        <select class="tad-preset" :value="currentId" :aria-label="`${KIND_TITLE} preset`" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+          <optgroup v-if="presets.length" :label="`${KIND_TITLE} presets`">
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </optgroup>
           <optgroup v-if="posterPresets.length" label="Poster presets, fitted to 16:9 (Save as new only)">
@@ -634,14 +638,14 @@ defineExpose({ dirty })
       </header>
 
       <div v-if="!presets.length && !posterPresets.length" class="tad-empty">
-        <template v-if="isCard">No title card presets yet. Create one in Presets first.</template>
+        <template v-if="isCard || isBackdrop">No {{ KIND_NAME }} presets yet. Create one in Presets first.</template>
         <template v-else>No thumb art presets yet. Create one in Presets or the Thumb Art editor first.</template>
       </div>
 
       <div v-else class="tad-body">
         <section class="tad-left">
           <div class="tad-preview">
-            <img v-if="previewImage" ref="previewImgRef" :src="previewImage" :alt="isCard ? 'Title card preview' : 'Thumb art preview'" />
+            <img v-if="previewImage" ref="previewImgRef" :src="previewImage" :alt="`${KIND_TITLE} preview`" />
             <PreviewOverlay
               v-if="previewImage"
               v-model:show-boxes="showBoxes"
@@ -732,8 +736,8 @@ defineExpose({ dirty })
             <section v-if="tab === 'extras' && hasOverlayList" class="tad-section">
               <h5>Overlays</h5>
               <PresetOverlayList v-model="cardOverlays" :configs="cardConfigs" no-below />
-              <p v-if="!cardConfigs.length" class="tad-help">No {{ KIND_NAME }} overlays yet. Make one in Overlays, under {{ isCard ? 'Title card overlays' : 'Thumb art overlays' }}.</p>
-              <p class="tad-help">These go on every {{ isCard ? 'card' : 'thumb art' }} made with this preset, on top of the design, with each title's own values. Save the preset to keep them.</p>
+              <p v-if="!cardConfigs.length" class="tad-help">No {{ isBackdrop ? 'thumb art' : KIND_NAME }} overlays yet. Make one in Overlays, under {{ isCard ? 'Title card overlays' : 'Thumb art overlays' }}{{ isBackdrop ? ' (they fit backdrops too)' : '' }}.</p>
+              <p class="tad-help">These go on every {{ isCard ? 'card' : KIND_NAME }} made with this preset, on top of the design, with each title's own values. Save the preset to keep them.</p>
             </section>
             <section v-else-if="tab === 'extras'" class="tad-section">
               <h5>Overlays</h5>

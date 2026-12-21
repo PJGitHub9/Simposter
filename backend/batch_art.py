@@ -24,6 +24,10 @@ logger = logging.getLogger("simposter")
 
 THUMB_TYPES = ("jellyfin", "emby")
 THUMB_TEMPLATE = "thumbart"  # thumb art presets (templates/canvas.py)
+# Backdrop presets (v1.9.161): the backdrop itself drawn through a preset on the
+# same 16:9 canvas, then sent as the title's backdrop to every server (Plex too).
+BACKDROP_TEMPLATE = "backdrop"
+NATIVE_16X9 = (THUMB_TEMPLATE, BACKDROP_TEMPLATE)
 THUMB_LOGO_SCALE = 1.5  # keep in step with ThumbArtModal logoScale default (150)
 
 
@@ -71,11 +75,12 @@ def pick_thumb_backdrop(backdrops: List[Dict[str, Any]], template_id: str,
     """The backdrop a title's thumb art is drawn on, for a thumb art preset's
     choice and fallback. {url, options, preset_id, fallback, skip}: options is the
     fallback preset's when it switched; url None with skip=True means send none.
-    A poster preset fitted to 16:9 keeps the old pick (textless first)."""
+    A poster preset fitted to 16:9 keeps the old pick (textless first). Backdrop
+    presets (v1.9.161) pick the same way as thumb art presets."""
     items = [i for i in backdrops or [] if isinstance(i, dict) and i.get("url")]
     opts = dict(options or {})
     out: Dict[str, Any] = {"url": None, "options": opts, "preset_id": None, "fallback": None, "skip": False}
-    if template_id != THUMB_TEMPLATE:
+    if template_id not in NATIVE_16X9:
         out["url"] = _pick(items)
         return out
     flt = str(opts.get("backdrop_filter") or "textless")
@@ -92,15 +97,15 @@ def pick_thumb_backdrop(backdrops: List[Dict[str, Any]], template_id: str,
         pid = str(opts["fallbackBackdropPreset"])
         try:
             from .tmdb_render import load_preset_context
-            fopts = dict(load_preset_context(THUMB_TEMPLATE, pid, {}, log_label="[BATCH_THUMB]").options)
+            fopts = dict(load_preset_context(template_id, pid, {}, log_label="[BATCH_THUMB]").options)
         except Exception as e:
-            logger.warning("[BATCH_THUMB] Fallback thumb art preset %s couldn't be loaded: %s", pid, e)
+            logger.warning("[BATCH_THUMB] Fallback %s preset %s couldn't be loaded: %s", template_id, pid, e)
             fopts = None
         if fopts is not None:
             for k in ("movie_title", "movie_year"):
                 if k in opts:
                     fopts[k] = opts[k]
-            sub = pick_thumb_backdrop(items, THUMB_TEMPLATE, {**fopts, "fallbackBackdropAction": "continue"}, _depth + 1)
+            sub = pick_thumb_backdrop(items, template_id, {**fopts, "fallbackBackdropAction": "continue"}, _depth + 1)
             sub.update(preset_id=pid, fallback="template")
             return sub
     out.update(url=items[0]["url"], fallback="continue")
@@ -178,9 +183,12 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
         if not backdrop:
             return {"error": "no backdrop found on TMDb or your media server for this title"}
         if getattr(req, "send_backdrops", False):
+            backdrop_preset = getattr(req, "backdrop_preset_id", None)
             if images.get("source") == "server":
                 # The only backdrop is the server's own, so there's nothing new to send.
                 out["backdrop"] = {"sent": [], "errors": ["no TMDb backdrop (no TMDb API key or match), so the server's own backdrop stays"]}
+            elif backdrop_preset:
+                out["backdrop"] = send_designed_backdrop(copies, images, str(backdrop_preset), is_tv, title, year)
             else:
                 out["backdrop"] = _send_backdrop(copies, backdrop, is_tv, title)
         if getattr(req, "send_thumb_art", False):
@@ -202,7 +210,61 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
     return out
 
 
-def _send_backdrop(copies: List[Dict[str, Any]], url: str, is_tv: bool, title: str) -> Dict[str, Any]:
+def send_designed_backdrop(copies: List[Dict[str, Any]], images: Dict[str, Any], preset_id: str, is_tv: bool,
+                           title: str, year: Any = None) -> Dict[str, Any]:
+    """A backdrop drawn through a backdrop preset (v1.9.161) and sent to every copy
+    (Plex, Jellyfin, Emby, Silo). The preset picks the backdrop (textless, with
+    text or any, and its fallback) and the logo, as thumb art presets do. Thumb
+    art overlays on the preset are checked per copy, with that server's values."""
+    from .tmdb_render import load_preset_context
+    try:
+        opts = dict(load_preset_context(BACKDROP_TEMPLATE, preset_id, {}, log_label="[BATCH_BACKDROP]").options)
+    except Exception as e:
+        logger.warning("[BATCH] %s: backdrop preset %s couldn't be loaded: %s", title, preset_id, e)
+        return {"sent": [], "errors": [f"backdrop preset couldn't be loaded: {e}"]}
+    opts.update(movie_title=title, movie_year=str(year) if year else "")
+    pick = pick_thumb_backdrop(images.get("backdrops") or [], BACKDROP_TEMPLATE, opts)
+    if pick["skip"]:
+        want = "with text" if pick["options"].get("backdrop_filter") == "text" else "textless"
+        logger.info("[BATCH] %s: no %s backdrop, so no backdrop (the preset's fallback is Skip)", title, want)
+        return {"sent": [], "errors": [f"no {want} backdrop, skipped (backdrop preset's fallback)"]}
+    if pick["fallback"] == "template":
+        logger.info("[BATCH] %s: backdrop uses fallback preset %s", title, pick["preset_id"])
+    logo = pick_logo_url(images, pick["options"])
+    per_copy = bool(thumb_overlay_lists(BACKDROP_TEMPLATE, pick["options"]))
+    data_url = ""
+    if not per_copy:
+        try:
+            data_url = "data:image/jpeg;base64," + base64.b64encode(
+                render_thumb(BACKDROP_TEMPLATE, pick["url"], logo, pick["options"])).decode()
+        except Exception as e:
+            logger.warning("[BATCH] %s: backdrop render failed: %s", title, e)
+            return {"sent": [], "errors": [f"render failed: {e}"]}
+    res: Dict[str, Any] = {"sent": [], "errors": []}
+    for c in copies:
+        sid = c["server_id"]
+        url = data_url
+        if per_copy:
+            try:
+                meta = thumb_overlay_metadata(str(c["rating_key"]), sid, is_tv, title=title)
+                url = "data:image/jpeg;base64," + base64.b64encode(
+                    render_thumb(BACKDROP_TEMPLATE, pick["url"], logo, pick["options"], meta)).decode()
+            except Exception as e:
+                res["errors"].append(f"{_label(sid)}: render failed: {e}")
+                logger.warning("[BATCH] %s: backdrop render for %s failed: %s", title, sid, e)
+                continue
+        one = _send_backdrop([c], url, is_tv, title, quiet=True)
+        res["sent"] += one["sent"]
+        res["errors"] += one["errors"]
+    logger.info("[BATCH] %s: designed backdrop (preset %s) sent to %s%s", title, preset_id,
+                " + ".join(_label(s) for s in res["sent"]) or "no server",
+                f" ({'; '.join(res['errors'])})" if res["errors"] else "")
+    return res
+
+
+def _send_backdrop(copies: List[Dict[str, Any]], url: str, is_tv: bool, title: str, quiet: bool = False) -> Dict[str, Any]:
+    """`url` is a web address or (v1.9.161, a designed backdrop) a data: URL."""
+    is_data = url.startswith("data:")
     from .schemas import PlexBackdropSendRequest
     from .api.plexsend import api_plex_send_backdrop
     from .api.media_server_send import MediaServerSendRequest, api_send_backdrop
@@ -211,15 +273,21 @@ def _send_backdrop(copies: List[Dict[str, Any]], url: str, is_tv: bool, title: s
         sid = c["server_id"]
         try:
             if sid == "plex-1":
-                api_plex_send_backdrop(PlexBackdropSendRequest(rating_key=str(c["rating_key"]), art_url=url, is_tv=is_tv,
+                api_plex_send_backdrop(PlexBackdropSendRequest(rating_key=str(c["rating_key"]), is_tv=is_tv,
+                                                               art_url=None if is_data else url,
+                                                               art_data=url if is_data else None,
                                                                library_id=str(c.get("library_id") or "") or None,
                                                                notify=False))
             else:
-                api_send_backdrop(MediaServerSendRequest(rating_key=str(c["rating_key"]), image_url=url, is_tv=is_tv,
+                api_send_backdrop(MediaServerSendRequest(rating_key=str(c["rating_key"]), is_tv=is_tv,
+                                                         image_url=None if is_data else url,
+                                                         image_data=url if is_data else None,
                                                          server_id=sid, notify=False))
             res["sent"].append(sid)
         except Exception as e:
             res["errors"].append(f"{_label(sid)}: {getattr(e, 'detail', e)}")
+    if quiet:
+        return res
     logger.info("[BATCH] %s: backdrop sent to %s%s", title, " + ".join(_label(s) for s in res["sent"]) or "no server",
                 f" ({'; '.join(res['errors'])})" if res["errors"] else "")
     return res
@@ -272,8 +340,9 @@ THUMB_CANVAS = (2000, 1125)  # templates/canvas.py CANVAS_SIZES["thumb"]
 
 def thumb_overlay_lists(template_id: str, options: Optional[Dict[str, Any]]) -> List[str]:
     """The thumb art overlays (v1.9.136) a thumb art preset draws, in order.
-    A poster preset fitted to 16:9 draws none (its overlays are poster ones)."""
-    if template_id != THUMB_TEMPLATE:
+    A poster preset fitted to 16:9 draws none (its overlays are poster ones).
+    Backdrop presets (v1.9.161) draw thumb art overlays too (same canvas)."""
+    if template_id not in NATIVE_16X9:
         return []
     return thumb_shaped([str(i) for i in (options or {}).get("overlay_config_ids") or [] if i])
 
@@ -343,7 +412,7 @@ def render_thumb(template_id: str, backdrop: str, logo: Optional[str], base_opti
     ids = thumb_overlay_lists(template_id, base_options)
     opts = dict(base_options or {})
     opts["canvas_mode"] = "thumb"
-    if template_id != THUMB_TEMPLATE:  # a poster preset fitted to 16:9; a thumb art preset is used as it is
+    if template_id not in NATIVE_16X9:  # a poster preset fitted to 16:9; a thumb art / backdrop preset is used as it is
         for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
             if opts.get(k) is not None:
                 opts[k] = float(opts[k]) * THUMB_LOGO_SCALE
@@ -372,7 +441,10 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
         return {"error": "No backdrop found on TMDb or your media server for this title"}
     if template_id == THUMB_TEMPLATE:  # previewing a thumb art preset itself (Template Manager)
         thumb_preset_id, preset_id = preset_id, None
-    if thumb_preset_id:
+    if template_id == BACKDROP_TEMPLATE:  # previewing a backdrop preset (v1.9.161)
+        tpl = BACKDROP_TEMPLATE
+        base = dict(load_preset_context(BACKDROP_TEMPLATE, preset_id, options or {}, log_label="[BATCH_BACKDROP]").options)
+    elif thumb_preset_id:
         tpl = THUMB_TEMPLATE
         base = dict(load_preset_context(THUMB_TEMPLATE, thumb_preset_id, options or {}, log_label="[BATCH_THUMB]").options)
     else:
