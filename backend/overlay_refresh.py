@@ -136,6 +136,11 @@ def record_send(
     try:
         if not rating_key or not template_id:
             return
+        # v1.9.162: collection posters have no overlays and Overlay Refresh never
+        # touches them (pj: collections are made by hand, without overlays).
+        if is_collection or template_id == "collection" or db.is_collection_key(rating_key):
+            db.delete_overlay_state(server_id, rating_key, season_index)
+            return
         opts = dict(options or {})
         if not _has_overlays(opts, template_id):
             db.delete_overlay_state(server_id, rating_key, season_index)
@@ -200,6 +205,15 @@ def record_send(
                 _apply_plex_label(str(rating_key), label, True)
     except Exception as e:
         logger.debug("[OVERLAY_REFRESH] record_send failed for %s/%s: %s", server_id, rating_key, e)
+
+
+def _is_collection_state(state: Dict[str, Any]) -> bool:
+    """A tracked collection poster (tracked before v1.9.162)."""
+    try:
+        return bool(state.get("is_collection")) or db.is_collection_key(str(state.get("rating_key") or "")) \
+            or db.is_collection_key(str(state.get("meta_rating_key") or ""))
+    except Exception:
+        return bool(state.get("is_collection"))
 
 
 def is_clean_base(state: Dict[str, Any]) -> bool:
@@ -1055,7 +1069,8 @@ def prune_without_overlays(pairs: Optional[List[tuple]] = None) -> int:
     try:
         states = db.get_overlay_states(pairs) if pairs is not None else db.get_all_overlay_states()
         for state in states:
-            if not state_overlay_ids(state):
+            # v1.9.162: collection posters are no longer tracked (they get no overlays).
+            if not state_overlay_ids(state) or _is_collection_state(state):
                 db.delete_overlay_state(state["server_id"], state["rating_key"], state.get("season_index"))
                 removed += 1
     except Exception as e:
@@ -1246,6 +1261,10 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         kept_states = []
         overlay_only_keys = set()
         for st in states:
+            if _is_collection_state(st):
+                # v1.9.162: collection posters are never refreshed; stop tracking them.
+                db.delete_overlay_state(st["server_id"], st["rating_key"], st.get("season_index"))
+                continue
             pmode = poster_mode.gate(st["server_id"], str(st["rating_key"]), st.get("library_id"),
                                      st.get("media_type") == "tv")
             if pmode == "leave_alone":

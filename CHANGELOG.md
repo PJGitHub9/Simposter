@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.162 (2026-12-21)
+
+### Changed
+- Collection posters get no overlays (pj: collections shouldn't have overlays). `overlay_engine.without_overlays()` empties the overlay lists, drops a preset's legacy `overlay_config_id` and sets `no_overlays`, which `uniformlogo.py` and the overlay-cache path in `rendering.py` honour (no preset-linked overlay either). Applied to `/api/preview` (`is_collection` or template `collection`), `/api/save`, `/api/plex/send` for collections; a Jellyfin/Emby/Silo collection send never re-renders for a "Media server" overlay rule (`_editor_render_for_server`). Collection (Simposter) presets are saved and created with empty overlay lists. UI: the editor's Overlays card is hidden for collections, and Collection (Simposter) presets have no Overlays tab (Kometa presets never had one).
+- Overlay Refresh never tracks collection posters: `record_send` stops tracking (and forgets) a collection, and a group run or `prune_without_overlays` drops collection rows tracked before (`_is_collection_state`). Tests in `tests/test_collection_no_overlays.py`.
+
 ## v1.9.161 (2026-12-21)
 
 ### Added

@@ -521,7 +521,8 @@ def render_with_overlay_cache(
             overlay_config_ids_below = [
                 cid for cid in (render_options.get("overlay_config_ids_below") or []) if cid in overlay_config_ids
             ]
-            if overlay_config_ids_below:
+            no_overlays = bool(render_options.get("no_overlays"))  # v1.9.162: collection posters
+            if overlay_config_ids_below and not no_overlays:
                 canvas = apply_overlay_config(canvas, None, template_id, metadata, overlay_config_ids_below)
 
             # Logo handling
@@ -624,7 +625,7 @@ def render_with_overlay_cache(
 
             # Apply overlay configurations, "above logo+text" bucket (mirrors uniformlogo.py)
             overlay_config_ids_above = [cid for cid in overlay_config_ids if cid not in overlay_config_ids_below]
-            if preset_id or overlay_config_ids_above:
+            if (preset_id or overlay_config_ids_above) and not no_overlays:
                 canvas = apply_overlay_config(canvas, preset_id, template_id, metadata, overlay_config_ids_above)
 
             logger.info("[CACHE] Successfully rendered with cached overlay")

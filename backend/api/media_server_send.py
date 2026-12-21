@@ -548,6 +548,9 @@ def _editor_render_for_server(req: "MediaServerSendRequest", server_id: str):
         from .. import database as db
         from ..overlay_engine import overlay_elements_for_options, media_server_outcome
         opts = dict(r.get("options") or {})
+        meta_key0 = str(r.get("meta_rating_key") or req.rating_key)
+        if r.get("media_type") == "collection" or db.is_collection_key(meta_key0):
+            return None  # v1.9.162: collection posters have no overlays, so the preview is it
         elements = overlay_elements_for_options(opts, template_id)
         if not any(str(c.get("field") or "").lower() == "media_server"
                    for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):

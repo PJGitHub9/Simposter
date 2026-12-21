@@ -29,7 +29,8 @@ const { success, error: notifyError } = useNotification()
 
 const fields = computed(() => fieldsFor(props.templateId))
 const hasSeason = computed(() => !['kometa', 'thumbart', 'titlecard', 'backdrop', 'collection'].includes(props.templateId))
-const hasOverlays = computed(() => props.templateId !== 'kometa')
+// v1.9.162: collection posters (Kometa or Simposter) get no overlays.
+const hasOverlays = computed(() => props.templateId !== 'kometa' && props.templateId !== 'collection')
 // v1.9.128: a title card preset's overlays are drawn on the server's own title
 // cards, so it offers the Title card overlays; every other preset the poster ones.
 const isCard = computed(() => props.templateId === 'titlecard')

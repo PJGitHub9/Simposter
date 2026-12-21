@@ -2701,7 +2701,7 @@ watch(
               <input v-model="options.borderColor" type="color" />
             </div>
           </EditorCard>
-          <EditorCard v-if="overlayConfigs.length > 0" title="Overlays" :default-open="true" :summary="options.overlayConfigIds.length ? `${options.overlayConfigIds.length} on` : 'None'">
+          <EditorCard v-if="overlayConfigs.length > 0 && props.movie.mediaType !== 'collection'" title="Overlays" :default-open="true" :summary="options.overlayConfigIds.length ? `${options.overlayConfigIds.length} on` : 'None'">
             <div v-if="overlayConfigs.length > 0" class="slider">
                             <div class="overlay-config-checkboxes">
                 <div v-for="cfg in orderedOverlayConfigs" :key="cfg.id" class="overlay-config-item">

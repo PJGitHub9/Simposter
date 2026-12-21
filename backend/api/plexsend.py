@@ -138,6 +138,10 @@ def api_plex_send(req: PlexSendRequest):
     # Pass preset_id so the template renderer can look up linked overlay configs
     if req.preset_id:
         options["preset_id"] = req.preset_id
+    # v1.9.162: collection posters never get overlays.
+    if req.is_collection:
+        from ..overlay_engine import without_overlays
+        options = without_overlays(options)
 
     # Inject Plex media metadata / tmdb_id for overlay badge rendering — collections
     # have no resolution/codec/edition metadata and no TMDb entry, so skip entirely.

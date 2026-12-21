@@ -818,6 +818,10 @@ def _render_preview(req: PreviewRequest):
         # Pass preset_id so the template renderer can look up linked overlay configs
         if req.preset_id:
             render_options["preset_id"] = req.preset_id
+        # v1.9.162: collection posters (and Simposter collection presets) never get overlays.
+        if getattr(req, "is_collection", False) or template_id == "collection":
+            from ..overlay_engine import without_overlays
+            render_options = without_overlays(render_options)
 
         logo_mode_val = render_options.get("logo_mode", "first")
         effective_logo_url = None if logo_mode_val == "none" else logo_url

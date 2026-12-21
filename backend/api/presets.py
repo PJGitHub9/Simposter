@@ -975,8 +975,9 @@ def api_save_preset(req: PresetSaveRequest):
         req.options = {**(req.options or {}), "canvas_mode": "thumb", "canvas_native": True}
         req.season_options = None
     elif template_id == "collection":
-        # Collection posters have no seasons (v1.9.161).
+        # Collection posters have no seasons (v1.9.161) and no overlays (v1.9.162).
         req.season_options = None
+        req.options = {**(req.options or {}), "overlay_config_ids": [], "overlay_config_ids_below": []}
     # Keep season_options as None when not provided — db.save_preset will preserve the existing value
     season_options = req.season_options
 
@@ -1369,8 +1370,11 @@ def api_collection_preset_new(req: CollectionPresetCreateRequest):
     opts = dict(src.get("options") or {})
     for k in ("fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
               "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
-              "canvas_mode", "canvas_native"):
+              "canvas_mode", "canvas_native", "overlay_config_id"):
         opts.pop(k, None)
+    # v1.9.162: collection posters get no overlays.
+    opts["overlay_config_ids"] = []
+    opts["overlay_config_ids_below"] = []
     existing = db.get_all_preset_ids()
     base_id = _slugify_preset_name(name) or "collection"
     preset_id, n = base_id, 2

@@ -132,6 +132,22 @@ def _days_since(iso: Any, today: Any) -> Optional[int]:
     return max(0, (end - start).days) if start else None
 
 
+# v1.9.162: collection posters never get overlays (pj: "collections shouldn't
+# have overlays"). A render whose options carry NO_OVERLAYS draws none, not even
+# a preset's linked overlay.
+NO_OVERLAYS = "no_overlays"
+
+
+def without_overlays(options: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Render options with every overlay taken off (collection posters)."""
+    out = dict(options or {})
+    out["overlay_config_ids"] = []
+    out["overlay_config_ids_below"] = []
+    out.pop("overlay_config_id", None)
+    out[NO_OVERLAYS] = True
+    return out
+
+
 def overlay_metadata(options: Dict[str, Any]) -> Dict[str, Any]:
     """The render options' overlay metadata, plus the season number when the
     poster is a season's (render options carry it as season_number)."""

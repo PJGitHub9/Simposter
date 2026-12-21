@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.162',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Collection posters never get overlays, whether you make them with a poster preset, a Collection (Simposter) preset or Kometa. The editor hides Overlays for collections, Collection (Simposter) presets have no Overlays tab, and a collection poster is drawn without overlays even if its preset has some.",
+          "Overlay Refresh no longer tracks or redraws collection posters. Collections it was tracking are dropped from it on its next run.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.161',
     date: '2026-12-21',
     sections: [
