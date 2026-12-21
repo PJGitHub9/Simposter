@@ -114,8 +114,8 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
         "backdrop": {"auto": bool(back_on) and g.get("backdropSource") != "server",
                      "source": g.get("backdropSource") if g.get("backdropSource") in ("mediux", "server") else "tmdb",
                      "waiting": "server" if g.get("backdropWaiting") == "server" else "tmdb",
-                     # v1.9.161: a backdrop preset the TMDb backdrop is drawn through (None: as it is)
-                     "presetId": g.get("autoBackdropPresetId") or None},
+                     # v1.9.161: a backdrop preset the TMDb backdrop is drawn through (left out: as it is)
+                     **({"presetId": g["autoBackdropPresetId"]} if g.get("autoBackdropPresetId") else {})},
         "titlecard": titlecard,
     }
 

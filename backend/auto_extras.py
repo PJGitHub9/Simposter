@@ -188,7 +188,7 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         targets = list(servers or cfg["servers"] or [server_id or "plex-1"])
         req = SimpleNamespace(
             send_backdrops=backdrop, send_thumb_art=thumb, thumb_preset_id=cfg["thumb_preset_id"],
-            backdrop_preset_id=cfg["backdrop_preset_id"],
+            backdrop_preset_id=cfg.get("backdrop_preset_id"),
             template_id=template_id or "uniformlogo", send_to_plex="plex-1" in targets,
             targets=[t for t in targets if t != "plex-1"], library_id=library_id,
         )

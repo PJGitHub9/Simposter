@@ -103,7 +103,7 @@ def test_designed_backdrop_goes_to_every_copy():
 def test_send_extras_uses_the_backdrop_preset():
     src = inspect.getsource(batch_art.send_extras)
     assert 'getattr(req, "backdrop_preset_id", None)' in src and "send_designed_backdrop(" in src
-    assert "backdrop_preset_id=cfg[\"backdrop_preset_id\"]" in inspect.getsource(auto_extras.send_after)
+    assert 'backdrop_preset_id=cfg.get("backdrop_preset_id")' in inspect.getsource(auto_extras.send_after)
 
 
 def test_plain_backdrop_send_takes_data_urls():
