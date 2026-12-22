@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.8.107',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Installs on the simposter-v2 image are now told to switch to webui-overhaul-dev, which has Simposter v2. No changes to how the app works.",
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.8.106',
     date: '2026-12-21',
     sections: [

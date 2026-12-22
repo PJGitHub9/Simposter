@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.107 (2026-12-22)
+
+### Changed
+- `branches.json`: `simposter-v2` is marked as merged into `webui-overhaul-dev` (v1.9.168 and later), so installs on the `simposter-v2` image are told to switch. No app changes.
+
 ## v1.8.106 (2026-12-21)
 
 ### Improvements
