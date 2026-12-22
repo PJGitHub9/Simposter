@@ -12,6 +12,7 @@ import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { addResultText, arrLibraryRows, checkArrWebhook, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
 import { listNames } from '@/services/arrSync'
+import { applyCopiedPresets } from '@/services/libraryPresets'
 
 type Hook = { id: number; name: string; on_import: boolean; template_id: string; preset_id: string; group_id: string; group: string; library_id: string; address: string }
 
@@ -112,6 +113,7 @@ async function add() {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `Failed (${res.status})`)
     const d = data as ArrWebhookAdd
+    applyCopiedPresets(d.presets_copied)
     message.value = { ok: d.status !== 'error', text: addResultText(d) }
     await load(true)
     if (d.status !== 'error') older.value = d.older || []
@@ -131,6 +133,7 @@ async function remove(h: Hook) {
     const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(props.inst.id)}/webhooks/${h.id}`, { method: 'DELETE' })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || data.status !== 'removed') throw new Error(data.error || data.detail || `Failed (${res.status})`)
+    applyCopiedPresets(data.presets_copied)
     message.value = { ok: true, text: `Removed "${h.name}"` }
     await load(true)
   } catch (e) {

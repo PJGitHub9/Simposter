@@ -10,6 +10,30 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.165',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Setup wizard: your existing posters are only replaced when the artwork backup really saved them. A title whose artwork couldn't be saved is left as it is, and if the backup doesn't start or finish, nothing is changed. A message says what was left alone.",
+          "Switching from an older webhook to one per library keeps the look: a library with no design preset now takes over the preset the older webhook used. Libraries that still have none are marked in the v2 tour and in Settings \u2192 Libraries.",
+          "Setup wizard: a change you make after going Back from a later step is now saved.",
+          "A new title whose poster comes from a boxset you follow also gets its library's backdrop and thumb art.",
+          "Settings \u2192 Libraries: Discard no longer leaves \"Unsaved Changes\" on when Labels to remove was empty.",
+          "Restoring title cards no longer writes \"duplicate column name\" errors to the log.",
+          "The v2 tour's last page reads as proper sentences.",
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          "The wizard's Radarr & Sonarr step says that something downloaded before you press Finish may already get a poster.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.164',
     date: '2026-12-21',
     sections: [

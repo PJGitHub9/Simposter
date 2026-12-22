@@ -547,8 +547,8 @@ def _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labe
         template_id, preset_id = design_preset.resolve(server_id, rating_key, library_id, is_tv,
                                                        template_id, preset_id, log_tag=f"[{str(source).upper()}]")
     if not preset_id:
-        logger.info("[WEBHOOK] %s: no preset to draw it with; set a design preset for this library in "
-                    "Settings, Libraries", rating_key)
+        logger.warning("[WEBHOOK] %s: no poster made, its library has no design preset. Pick one in "
+                       "Settings, Libraries", db.get_title_for_rating_key(rating_key)[0] or rating_key)
         return
     new_title = not affected_seasons
     try:
@@ -1908,6 +1908,11 @@ def tautulli_webhook(
 
             _mode = _webhook_poster_mode("plex-1", rating_key, library_id, False, tmdb_id=tmdb_id)
             if _mode == "leave_alone":
+                # A followed boxset sends the poster; the library's backdrop still goes out (v1.9.165).
+                from .. import auto_extras
+                background_tasks.add_task(
+                    auto_extras.send_for_boxset_title, "plex-1", rating_key, library_id, False, template_id, preset_id,
+                    auto_send, "webhook", tmdb_id=tmdb_id)
                 return {"status": "skipped", "reason": "Poster mode: leave alone", "title": title,
                         "rating_key": rating_key}
             if _mode == "overlay_only":
@@ -2010,6 +2015,11 @@ def tautulli_webhook(
 
             _mode = _webhook_poster_mode("plex-1", rating_key, library_id, True, tvdb_id=tvdb_id)
             if _mode == "leave_alone":
+                # A followed boxset sends the poster; the library's backdrop still goes out (v1.9.165).
+                from .. import auto_extras
+                background_tasks.add_task(
+                    auto_extras.send_for_boxset_title, "plex-1", rating_key, library_id, True, template_id, preset_id,
+                    auto_send, "webhook", tvdb_id=tvdb_id)
                 return {"status": "skipped", "reason": "Poster mode: leave alone", "title": title,
                         "rating_key": rating_key}
             if _mode == "overlay_only":

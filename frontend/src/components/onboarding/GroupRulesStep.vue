@@ -20,7 +20,9 @@ import { ARR_NONE, arrDisplayName, libraryArrId } from '@/services/arrWebhook'
 // extras (v1.9.139): the Look step's ticks for title cards, thumb art and
 // backdrops, used in the plan of a group made in this wizard.
 type Extras = { titlecards: boolean; thumb: boolean; backdrop: boolean }
-const props = defineProps<{ links?: Record<string, string>; presetId?: string; keepLinks?: boolean; extras?: Extras }>()
+const props = defineProps<{ links?: Record<string, string>; presetId?: string; keepLinks?: boolean; extras?: Extras
+  // v1.9.165: the preset in each Radarr/Sonarr's older webhook, by its id.
+  oldPresets?: Record<string, { templateId: string; presetId: string }> }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -146,6 +148,18 @@ const presetName = (list: ThumbPresetRef[], t?: string | null, id?: string | nul
   const key = t ? `${t}:${id}` : id
   return list.find(x => x.id === key || x.id === id)?.name || id
 }
+// v1.9.165: Simposter design with no design preset. Its older webhook's preset
+// is copied to it when its own webhook is added; with none, nothing can be drawn.
+const noDesign = (g: LibraryGroup) => {
+  const po = local[g.id]?.plan.poster
+  return !!po && po.source === 'design' && po.auto && !po.presetId
+}
+const oldPresetName = (g: LibraryGroup) => {
+  const p = noDesign(g) ? props.oldPresets?.[linkedArr(g.id)?.id || ''] : undefined
+  return p ? posterPresets.value.find(x => x.id === `${p.templateId}:${p.presetId}` || x.id === p.presetId)?.name || '' : ''
+}
+// (A new install's libraries get the Look step's preset when the wizard saves.)
+const needsPreset = (g: LibraryGroup) => noDesign(g) && !(props.presetId && !props.keepLinks) && !oldPresetName(g) && (!!linkedArr(g.id) || !!local[g.id]?.plan.scan)
 const summary = (g: LibraryGroup): string[] => {
   const pl = local[g.id]?.plan
   if (!pl) return []
@@ -153,7 +167,7 @@ const summary = (g: LibraryGroup): string[] => {
   const ov = po.overlays ? ' + overlays' : ''
   const out = [po.source === 'mediux' ? `Posters: MediUX${ov}`
     : po.source === 'server' ? (po.overlays ? "Posters: the server's + overlays" : "Posters: the server's")
-    : `Posters: ${presetName(posterPresets.value, po.templateId, po.presetId) || 'Simposter design'}`]
+    : `Posters: ${presetName(posterPresets.value, po.templateId, po.presetId) || (oldPresetName(g) ? `${oldPresetName(g)} (from its older webhook)` : 'Simposter design')}`]
   if (g.mediaType === 'tv' && pl.titlecard.auto) out.push(pl.titlecard.source === 'mediux' ? 'Title cards: MediUX' : 'Title cards')
   if (pl.thumb.auto && hasThumbServer(g)) out.push('Thumb art')
   if (pl.backdrop.auto) out.push(pl.backdrop.source === 'mediux' ? 'Backdrops: MediUX' : 'Backdrops')
@@ -235,6 +249,7 @@ defineExpose({ apply, changed, planGroupIds })
             {{ g.name }} <span class="ob-optional">{{ g.mediaType === 'tv' ? 'TV' : 'Movies' }}</span>
           </div>
           <div class="gr-sum">{{ summary(g).join(' · ') }}</div>
+          <div v-if="needsPreset(g)" class="gr-warn">No design preset, so new titles get no poster. Press Edit and pick one under Poster.</div>
         </div>
         <div class="gr-btns">
           <button type="button" class="ob-btn-ghost gr-btn" @click="guideFor = g.id">Walk me through it</button>
@@ -308,6 +323,9 @@ select.ob-input { appearance: auto; }
 .gr-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .gr-text { flex: 1; min-width: 180px; }
 .gr-sum { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+.gr-warn { font-size: 12px; color: #f5a524; margin-top: 2px; }
+:root[data-theme='light'] .gr-warn { color: color-mix(in srgb, #f5a524 55%, black); }
 .gr-btns { display: flex; gap: 6px; flex-shrink: 0; }
 .gr-btn { padding: 5px 10px; font-size: 12px; }
 .gr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

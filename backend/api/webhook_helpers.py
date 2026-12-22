@@ -457,7 +457,12 @@ def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, li
         except Exception:
             pass
     if mode == "leave_alone":
-        logger.info("[WEBHOOK] %s is left alone (poster mode); nothing sent", log_title)
+        from .. import auto_extras
+        if auto_extras.send_for_boxset_title(server_id, rating_key, library_id, is_tv, template_id, preset_id,
+                                             auto_send, source, tmdb_id=tmdb_id, tvdb_id=tvdb_id):
+            logger.info("[WEBHOOK] %s: its poster is left to the boxset", log_title)
+        else:
+            logger.info("[WEBHOOK] %s is left alone (poster mode); nothing sent", log_title)
         return True
     if not auto_send:
         logger.info("[WEBHOOK] %s is overlay-only and sending is off for this webhook; nothing sent", log_title)

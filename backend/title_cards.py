@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import io
 import logging
+import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -314,7 +315,12 @@ def _ensure_sent_table(conn) -> None:
     have = {r[1] for r in conn.execute("PRAGMA table_info(title_card_sent)")}
     for name, typ in _SENT_META:
         if name not in have:
-            conn.execute(f"ALTER TABLE title_card_sent ADD COLUMN {name} {typ}")
+            try:
+                conn.execute(f"ALTER TABLE title_card_sent ADD COLUMN {name} {typ}")
+            except sqlite3.OperationalError as e:
+                # Another thread added it since the check above (v1.9.165).
+                if "duplicate column" not in str(e).lower():
+                    raise
 
 
 def _set_meta(server_id: str, item_id: str, label: str, tmdb_id: int, season: int, episode: int,
@@ -636,14 +642,19 @@ def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     _forget_thumb(server_id, item_id)
 
 
-def download(copy_type: str, server_id: str, item_id: str) -> Optional[bytes]:
-    """The episode's title card on the server at full size, or None."""
+def download(copy_type: str, server_id: str, item_id: str, strict: bool = False) -> Optional[bytes]:
+    """The episode's title card on the server at full size, or None. strict
+    (backups, v1.9.165): raise when it couldn't be read, None only when it has none."""
     from .media_server.base import ImageType
     client = _client(server_id)
     if client is None:
+        if strict:
+            raise RuntimeError(f"server {server_id} isn't set up")
         return None
+    if strict and copy_type != "silo" and hasattr(client, "read_image"):
+        return client.read_image(str(item_id), ImageType.POSTER)
     if copy_type == "silo":
-        return client.download_episode_still(str(item_id))
+        return client.download_episode_still(str(item_id), **({"strict": True} if strict else {}))
     return client.download_image(str(item_id), ImageType.POSTER)
 
 

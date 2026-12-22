@@ -438,6 +438,16 @@ def claims(group_id: str, media_type: str, tmdb_id) -> Optional[str]:
         return None
 
 
+def claim_pieces(group_id: str, media_type: str, tmdb_id) -> set:
+    """The pieces every followed boxset claiming this title will send (v1.9.165)."""
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT b.pieces FROM mediux_boxset_members m JOIN mediux_boxsets b ON b.group_id=m.group_id"
+            " AND b.media_type=m.media_type AND b.boxset_id=m.boxset_id WHERE m.group_id=? AND m.media_type=?"
+            " AND m.tmdb_id=? AND m.seen=0 AND b.follow_new=1", (group_id, media_type, int(tmdb_id))).fetchall()
+    return {p for r in rows for p in str(r[0] or "").split(",") if p}
+
+
 _apply_lock = threading.Lock()
 _apply_timer: Optional[threading.Timer] = None
 _apply_timer_lock = threading.Lock()

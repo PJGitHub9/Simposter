@@ -708,35 +708,39 @@ class SiloClient(MediaServerClient):
                            self.server_id, asset, own or "this library", ", ".join(others))
 
     def download_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        try:
+            return self.read_image(item_id, image_type)
+        except Exception as e:
+            logger.debug("[SILO_CLIENT:%s] download_image %s %s failed: %s", self.server_id, item_id,
+                         _DETAIL_URL_FIELD.get(image_type), e)
+            return None
+
+    def read_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
         field = _DETAIL_URL_FIELD.get(image_type)
         if not field:
             return None
         content_id, _lib = split_key(item_id)
-        try:
-            _url_id(content_id)
-            if content_id.startswith(COLLECTION_PREFIX):
-                if image_type not in (ImageType.POSTER, ImageType.BACKDROP):
-                    return None
-                coll_id = content_id[len(COLLECTION_PREFIX):]
-                detail = self._get(f"/admin/collections/{coll_id}") or {}
-                if not detail.get(field):
-                    # Silo's single-collection endpoint returns an empty
-                    # poster_url/backdrop_url; only the list carries the
-                    # signed link (300px poster, 1280px backdrop).
-                    detail = self._collection_from_list(coll_id, _lib) or detail
-            else:
-                detail = self._get(f"/catalog/items/{content_id}", {"image_size": "original"}, profile=True) or {}
-            url = detail.get(field)
-            if not url:
+        _url_id(content_id)
+        if content_id.startswith(COLLECTION_PREFIX):
+            if image_type not in (ImageType.POSTER, ImageType.BACKDROP):
                 return None
-            if url.startswith("/"):
-                url = f"{self.url}{url}"
-            r = self._request("GET", url, timeout=_TIMEOUT)  # signed URL; no auth needed
-            r.raise_for_status()
-            return r.content or None
-        except Exception as e:
-            logger.debug("[SILO_CLIENT:%s] download_image %s %s failed: %s", self.server_id, item_id, field, e)
+            coll_id = content_id[len(COLLECTION_PREFIX):]
+            detail = self._get(f"/admin/collections/{coll_id}") or {}
+            if not detail.get(field):
+                # Silo's single-collection endpoint returns an empty
+                # poster_url/backdrop_url; only the list carries the
+                # signed link (300px poster, 1280px backdrop).
+                detail = self._collection_from_list(coll_id, _lib) or detail
+        else:
+            detail = self._get(f"/catalog/items/{content_id}", {"image_size": "original"}, profile=True) or {}
+        url = detail.get(field)
+        if not url:
             return None
+        if url.startswith("/"):
+            url = f"{self.url}{url}"
+        r = self._request("GET", url, timeout=_TIMEOUT)  # signed URL; no auth needed
+        r.raise_for_status()
+        return r.content or None
 
     def _collection_from_list(self, coll_id: str, library_id: Optional[str]) -> Optional[dict]:
         """One collection's entry from GET /admin/collections (the only Silo
@@ -863,11 +867,12 @@ class SiloClient(MediaServerClient):
         r.raise_for_status()
         logger.debug("[SILO_CLIENT:%s] Uploaded still for %s (%d bytes)", self.server_id, item_id, len(image_bytes))
 
-    def download_episode_still(self, item_id: str) -> Optional[bytes]:
+    def download_episode_still(self, item_id: str, strict: bool = False) -> Optional[bytes]:
         """The episode's own still (None when it shows the series' art or
         isn't known). An item's detail has no still, so the episode's season
         is read again for a fresh signed URL; which season comes from the
-        last listing of the series (list_episodes)."""
+        last listing of the series (list_episodes). strict (backups,
+        v1.9.165): raises when it couldn't be read."""
         home = _episode_home.get((self.url, str(item_id)))
         if not home:
             return None
@@ -887,6 +892,8 @@ class SiloClient(MediaServerClient):
             r.raise_for_status()
             return r.content or None
         except Exception as e:
+            if strict:
+                raise
             logger.debug("[SILO_CLIENT:%s] download_episode_still %s failed: %s", self.server_id, item_id, e)
             return None
 

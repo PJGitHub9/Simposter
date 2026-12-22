@@ -82,11 +82,12 @@ def poster_on(server_id: Optional[str], library_id: Optional[str], is_tv: bool) 
 def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
                template_id: Optional[str], preset_id: Optional[str], source: str = "auto",
                servers: Optional[List[str]] = None, mediux_backdrop: Optional[str] = None,
-               mediux_thumb: Optional[str] = None) -> Dict[str, Any]:
+               mediux_thumb: Optional[str] = None, boxset: Optional[set] = None) -> Dict[str, Any]:
     """Send the group's backdrop / thumb art (and a new show's title cards)
     for one new title. Never raises. `mediux_backdrop` / `mediux_thumb`:
     MediUX first's result for this title's backdrop / thumb art, when it
-    just looked (v1.9.94; thumb art from a rule, pr-116 edits)."""
+    just looked (v1.9.94; thumb art from a rule, pr-116 edits). `boxset`:
+    the pieces a followed boxset sends for it (send_for_boxset_title)."""
     try:
         cfg = config_for(server_id, library_id, is_tv)
         lib = dict(cfg)  # the library's own choices, before the title's rule
@@ -106,6 +107,12 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
         if ov["cards"] is not None:
             cfg["cards"] = ov["cards"]
             cfg["card_preset_id"] = ov["card_preset_id"] or cfg["card_preset_id"]
+        if boxset is not None:
+            # The boxset's own pieces are left to it. Title cards too: the show follows a set now.
+            ov = {**ov, "cards": None}
+            rule_mx_cards = cfg["cards"] = False
+            if "backdrop" in boxset:
+                cfg["backdrop"] = rule_mx_backdrop = False
         # Title cards From MediUX (pr-116 edits): the ranked creators' cards,
         # unless the title's rule picks its own title cards. A rule's From
         # MediUX does the same for any poster choice but MediUX first.
@@ -201,6 +208,23 @@ def send_after(server_id: Optional[str], rating_key: str, library_id: Optional[s
     except Exception as e:
         logger.warning("[AUTO_EXTRAS] %s: backdrop/thumb art failed: %s", rating_key, e)
         return {"error": str(e)}
+
+
+def send_for_boxset_title(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+                          template_id: Optional[str], preset_id: Optional[str], auto_send: bool,
+                          source: str = "auto", tmdb_id=None, tvdb_id=None,
+                          servers: Optional[List[str]] = None) -> Dict[str, Any]:
+    """A new title a followed boxset sends the poster of (v1.9.165): the
+    library's backdrop and thumb art still go out, unless the boxset has that
+    piece. {} for any other title. Never raises."""
+    if not auto_send:
+        return {}
+    from . import poster_mode
+    pieces = poster_mode.boxset_pieces(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+    if pieces is None:
+        return {}
+    return send_after(server_id, rating_key, library_id, is_tv, template_id, preset_id, source,
+                      servers=servers, boxset=pieces)
 
 
 def _send_cards(server_id: str, rating_key: str, library_id: Optional[str], preset_id: str,

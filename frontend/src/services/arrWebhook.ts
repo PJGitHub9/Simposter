@@ -1,5 +1,6 @@
 // Read only: is a Simposter webhook already in this Radarr/Sonarr? (GET /api/arr/{id}/webhook)
 import { getApiBase } from './apiBase'
+import { applyCopiedPresets, type CopiedPreset } from './libraryPresets'
 
 // v1.9.140: one webhook per library. "exists" means every library this
 // Radarr/Sonarr serves has its own; libraries says which do, older lists the
@@ -42,6 +43,28 @@ export function wrongAppWebhookText(s: ArrWebhookStatus, app: string): string {
 export interface ArrWebhookAdd {
   status: 'created' | 'exists' | 'partial' | 'error'; name: string
   created: string[]; exists: string[]; errors: string[]; error: string; older: { id: number; name: string }[]
+  presets_copied?: CopiedPreset[]; no_preset?: string[]
+}
+
+/** "A", "A and B", "A, B and C". */
+export function listNames(names: string[]): string {
+  const u = [...new Set(names)]
+  return u.length <= 1 ? (u[0] || '') : `${u.slice(0, -1).join(', ')} and ${u[u.length - 1]}`
+}
+
+/** Libraries given the preset their older webhook used (v1.9.165). */
+export function presetsCopiedText(list: CopiedPreset[]): string {
+  const byPreset = new Map<string, string[]>()
+  for (const c of list) byPreset.set(c.preset_name, [...(byPreset.get(c.preset_name) || []), c.name])
+  return [...byPreset].map(([preset, libs]) =>
+    `${listNames(libs)} had no design preset, so ${libs.length === 1 ? 'it now uses' : 'they now use'} the one from the older webhook, "${preset}".`).join(' ')
+}
+
+/** Libraries whose webhook can't make posters: no design preset (v1.9.165). */
+export function noPresetText(names: string[]): string {
+  if (!names.length) return ''
+  const one = new Set(names).size === 1
+  return `${listNames(names)} ${one ? 'has' : 'have'} no design preset, so ${one ? "its webhook can't" : "their webhooks can't"} make posters. Pick one in Settings → Libraries.`
 }
 
 /** One line for the result of adding the per-library webhooks. */
@@ -51,6 +74,7 @@ export function addResultText(d: ArrWebhookAdd): string {
   if (d.created?.length) parts.push(`Added ${q(d.created)}`)
   if (d.exists?.length) parts.push(`${q(d.exists)} already there, left as is`)
   if (d.errors?.length) parts.push(`Not added: ${d.errors.join('; ')}`)
+  for (const p of [presetsCopiedText(d.presets_copied || []), noPresetText(d.no_preset || [])]) if (p) parts.push(p.replace(/\.$/, ''))
   return parts.join('. ') || d.error || 'Failed'
 }
 
@@ -62,6 +86,7 @@ export async function removeArrWebhooks(instanceId: string, hooks: { id: number;
       const res = await fetch(`${getApiBase()}/api/arr/${encodeURIComponent(instanceId)}/webhooks/${h.id}`, { method: 'DELETE' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || data.status !== 'removed') failed.push(h.name)
+      else applyCopiedPresets(data.presets_copied)
     } catch { failed.push(h.name) }
   }
   return failed

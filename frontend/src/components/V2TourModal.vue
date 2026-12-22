@@ -13,7 +13,7 @@ import { reevaluatePosterModes } from '@/services/posterModes'
 import { notifyOnboardingSaved } from '@/composables/useOnboardingLauncher'
 import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import ArrStep from '@/components/onboarding/ArrStep.vue'
-import { arrLinksNow, coveredText, librarySyncOptions, syncLibraryWebhooks, syncResultText, type ArrHooked } from '@/services/arrSync'
+import { arrLinksNow, librarySyncOptions, syncLibraryWebhooks, syncNoPresetText, syncSentences, type ArrHooked } from '@/services/arrSync'
 
 const emit = defineEmits<{ (e: 'close', finished: boolean): void }>()
 
@@ -133,6 +133,9 @@ const arrLinks = ref<Record<string, string>>({})
 const arrHooked = ref<ArrHooked>({ types: [], url: '' })
 let linksBefore = new Map<string, string>()
 const hookText = ref('')
+// v1.9.165: libraries whose new webhook has no design preset to draw with.
+const noPresetWarning = ref('')
+const oldPresets = ref<Record<string, { templateId: string; presetId: string }>>({})
 const arrErrors = ref<string[]>([])
 const arrWarned = ref(false)
 // Adds/moves the library webhooks the Radarr & Sonarr step asked for, once
@@ -142,7 +145,8 @@ const syncHooks = async (): Promise<boolean> => {
   if (!opts) return true
   if (arrWarned.value && arrErrors.value.length) return true  // Next again: go on
   const r = await syncLibraryWebhooks(settings.arrInstances.value, opts)
-  hookText.value = [syncResultText(r), coveredText(r)].filter(Boolean).join(' ')
+  hookText.value = syncSentences(r).join(' ')
+  noPresetWarning.value = syncNoPresetText(r)
   arrErrors.value = r.errors
   if (!r.errors.length) return true
   arrWarned.value = true
@@ -190,6 +194,7 @@ const leaveStep = async (): Promise<boolean> => {
       if (!arrRef.value.canContinue()) return false
       arrLinks.value = arrRef.value.links()
       arrHooked.value = arrRef.value.hooked()
+      oldPresets.value = arrRef.value.oldPresets()
       if (arrRef.value.tagsChanged()) done.tags = true
     }
     linksBefore = arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)
@@ -335,7 +340,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             Each library now has one plan for every piece. This shows what each library does today;
             change any of it, or press Next to keep it.
           </p>
-          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" keep-links />
+          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" :old-presets="oldPresets" keep-links />
           <div v-if="arrWarned && arrErrors.length" class="ob-key-status error">
             Some Radarr/Sonarr webhooks weren't added. {{ arrErrors.join(' ') }} Go Back to the Radarr and Sonarr step to change the Simposter address, or press Next to carry on without them.
           </div>
@@ -382,6 +387,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             <li v-if="arrInstances.length > arrAtStart">Added {{ arrInstances.length - arrAtStart === 1 ? 'a Radarr or Sonarr connection' : `${arrInstances.length - arrAtStart} Radarr and Sonarr connections` }}.</li>
             <li v-if="done.tags">Saved the Radarr and Sonarr tag choices.</li>
             <li v-if="hookText">{{ hookText }}</li>
+            <li v-if="noPresetWarning" class="tour-warn">{{ noPresetWarning }}</li>
             <li v-if="arrErrors.length">Some Radarr/Sonarr webhooks weren't added. Settings → Media Servers → Webhooks can add them.</li>
             <li v-if="done.libraries">Saved the libraries' artwork plans.</li>
             <li v-if="done.silo">Saved the Silo thumb art choice.</li>
@@ -452,6 +458,8 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
 .tour-preview { width: 34px; height: 51px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
 .tour-preview.wide { width: 72px; height: 40.5px; }
 .tour-hooks :deep(select) { max-width: 100%; }
+.tour-warn { color: #f5a524; }
+:root[data-theme='light'] .tour-warn { color: color-mix(in srgb, #f5a524 55%, black); }
 .tour-summary { margin: 0; padding-left: 20px; color: var(--text-primary); font-size: var(--fs-body); line-height: 1.6; }
 
 @media (max-width: 520px) {

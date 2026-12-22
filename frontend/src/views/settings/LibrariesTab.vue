@@ -323,7 +323,8 @@ const resetLibraryLabels = (libraryId: string) => {
   const tv = { ...(localTvLabelsToRemove.value || {}) }
   for (const [map, saved] of [[movie, props.initialLabelsToRemove], [tv, props.initialTvLabelsToRemove]] as const) {
     const list = saved?.[libraryId]
-    if (list && list.length) map[libraryId] = [...list]
+    // An empty list that was saved goes back as one, or the page still shows unsaved changes (v1.9.165).
+    if (list) map[libraryId] = [...list]
     else delete map[libraryId]
   }
   localLabelsToRemove.value = movie
@@ -337,10 +338,10 @@ const toggleLibraryLabel = (libraryId: string, label: string, isTv: boolean) => 
   const tv = { ...(localTvLabelsToRemove.value || {}) }
   if (labelsForLibrary(libraryId).includes(label)) {
     // An emptied list is dropped, so ticking then unticking leaves nothing changed.
-    for (const map of [movie, tv]) {
+    for (const [map, saved] of [[movie, props.initialLabelsToRemove], [tv, props.initialTvLabelsToRemove]] as const) {
       if (!map[libraryId]) continue
       const left = map[libraryId].filter(l => l !== label)
-      if (left.length) map[libraryId] = left
+      if (left.length || saved?.[libraryId]) map[libraryId] = left
       else delete map[libraryId]
     }
   } else if (isTv) {

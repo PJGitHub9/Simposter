@@ -606,6 +606,8 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
       : { text: 'New titles on, no design preset', warn: true })
   } else {
     parts.push({ text: 'New titles: off' })
+    // v1.9.165: a webhook draws with the design preset too.
+    if (needsWebhookPreset.value) parts.push({ text: `No design preset for its ${arrLabel.value} webhook`, warn: true })
   }
   const extras = [
     props.group.autoSendBackdrop ? 'backdrop' : '',
@@ -870,6 +872,10 @@ const arrChoices = computed(() => settingsStore.arrInstances.value.filter(i => i
 // on every card (v1.9.156).
 const arrLinkedId = computed(() => libraryArrId(props.group, settingsStore.arrInstances.value) || null)
 const arrLinked = computed(() => arrChoices.value.find(i => i.id === arrLinkedId.value) || null)
+// Simposter makes this library's posters, a Radarr/Sonarr sends its new
+// titles, and there's no design preset to draw them with (v1.9.165).
+const needsWebhookPreset = computed(() => !!arrLinked.value && !props.group.posterModeDefault
+  && props.group.autoSendPoster !== false && !presetValue.value)
 // v1.9.156: the link is changed on the Radarr/Sonarr card. Edit closes this
 // pop-out (its changes stay staged for Save) and opens that card.
 const router = useRouter()

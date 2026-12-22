@@ -24,6 +24,7 @@ import { useUiStore, type TabKey } from './stores/ui'
 import { useMovies } from './composables/useMovies'
 import { useTvShows } from './composables/useTvShows'
 import { useSettingsStore } from './stores/settings'
+import { useNotification } from '@/composables/useNotification'
 import { useScanStore } from './stores/scan'
 import { useServerless } from './composables/useServerless'
 import { LIBRARY_ROUTE_NAMES } from './router'
@@ -311,6 +312,7 @@ const closeSidebar = () => {
 const { movies, hydratePostersFromSession } = useMovies()
 const { tvShows } = useTvShows()
 const settings = useSettingsStore()
+const { error: notifyError } = useNotification()
 // The poster setup guide still pending after a reload (see checkPendingPosterGuide).
 watch([() => settings.loaded.value, () => settings.onboardingCompleted.value, showOnboarding, showQuickGuide], checkPendingPosterGuide)
 onMounted(checkPendingPosterGuide)
@@ -992,6 +994,19 @@ const stopBatchPolling = () => {
 // The setup wizard's whole-library first run is several batches in a row. The batch
 // poller stops when one finishes, so re-attach it whenever the next group starts.
 let firstRunWatcher: number | null = null
+// v1.9.165: say which libraries the run left alone and why (a backup that
+// failed), instead of ending without a word. Stays until clicked.
+type FirstRunGroup = { name: string; state: string; error: string | null; not_backed_up?: number }
+const reportFirstRun = (data: { state: string; error?: string | null; groups?: FirstRunGroup[] }) => {
+  if (data.state === 'error' && data.error) notifyError(`Your existing titles weren't processed: ${data.error}`, 0)
+  for (const g of data.groups || []) {
+    if (g.error) notifyError(`${g.name || 'A library'}: ${g.error}`, 0)
+    else if (g.not_backed_up) {
+      const one = g.not_backed_up === 1
+      notifyError(`${g.name || 'A library'}: ${g.not_backed_up} ${one ? 'title was' : 'titles were'} left as ${one ? 'it is' : 'they are'}, because the backup couldn't save ${one ? 'its' : 'their'} artwork.`, 0)
+    }
+  }
+}
 const watchFirstRun = () => {
   if (firstRunWatcher !== null) return
   const tick = async () => {
@@ -1004,6 +1019,7 @@ const watchFirstRun = () => {
       if (data.state !== 'waiting' && data.state !== 'running' && firstRunWatcher !== null) {
         clearInterval(firstRunWatcher)
         firstRunWatcher = null
+        reportFirstRun(data)
       }
     } catch { /* keep trying */ }
   }

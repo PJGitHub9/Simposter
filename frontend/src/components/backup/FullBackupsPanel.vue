@@ -8,7 +8,7 @@ import { getApiBase } from '@/services/apiBase'
 
 const apiBase = getApiBase()
 
-type LibRow = { key: string; name: string; server: string; media_type: string; folder: string; titles: number; files: number; bytes: number; failed: number }
+type LibRow = { key: string; name: string; server: string; media_type: string; folder: string; titles: number; files: number; bytes: number; failed: number; no_poster?: number }
 type Copy = { id: string; kind: string; created_at: string; finished_at: string | null; state: string; title_cards: boolean; libraries: LibRow[]; files: number; bytes: number; failed: number; error?: string }
 type TitleRow = { key: string; title: string; year: number | null; poster: string | null; art: Record<string, number> }
 
@@ -245,7 +245,7 @@ onMounted(async () => {
           <label class="fb-label">Library</label>
           <select v-model="libKey" class="fb-select">
             <option v-for="l in c.libraries" :key="l.key" :value="l.key">
-              {{ l.name }} ({{ l.server }}): {{ l.titles }} titles, {{ l.files }} files
+              {{ l.name }} ({{ l.server }}): {{ l.titles }} titles, {{ l.files }} files{{ l.failed && l.no_poster !== undefined ? `, ${l.failed} not saved in full` : '' }}
             </option>
           </select>
         </div>

@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import arr_client
+from .. import arr_client, hook_presets
 from ..config import SECRET_MASK
 
 router = APIRouter()
@@ -221,6 +221,14 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
             exists.append(r.get("name") or _hook_name(g))
         else:
             errors.append(f"{g.get('name') or g.get('id')}: {r.get('error') or 'failed'}")
+    # v1.9.165: a library whose webhook names no preset is drawn with its design
+    # preset. One without gets the preset of the older webhook being replaced.
+    presets_copied: list = []
+    if not covered_by and not before["error"]:
+        after = arr_client.list_webhooks(instance) if created else before
+        plain = {_hook_group(w, groups) for w in after["webhooks"] if not w.get("preset_id")}
+        presets_copied = hook_presets.copy_to([g.get("id") for g in targets if str(g.get("id")) in plain],
+                                              [w for w in before["webhooks"] if not _hook_group(w, groups)])
     status = "created" if created else ("exists" if exists and not errors else "error")
     if created and errors:
         status = "partial"
@@ -246,14 +254,24 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
         for w in listed["webhooks"]:
             gid = _hook_group(w, groups)
             if gid in elsewhere and gid not in tids:
+                if w.get("preset_id"):  # the library's new webhook elsewhere has none
+                    presets_copied += hook_presets.copy_to([gid], [w])
                 if arr_client.delete_webhook(instance, w["id"]).get("status") == "removed":
                     moved.append(w["name"])
         if moved:
             listed = arr_client.list_webhooks(instance)
     older = [{"id": w["id"], "name": w["name"]} for w in _older(listed["webhooks"], groups, tids)] if not listed["error"] else []
+    ui = db.get_ui_settings() or {}
+    named = {_hook_group(w, groups) for w in listed["webhooks"] if w.get("preset_id")} if not listed["error"] else set()
+    no_preset = [] if covered_by else [
+        g.get("name") or str(g.get("id")) for g in ui.get("libraryGroups") or []
+        if str(g.get("id")) in tids - named and hook_presets.missing(g, ui)]
     return {"status": status, "name": ", ".join(created + exists), "created": created, "exists": exists,
             "errors": errors, "error": "; ".join(errors), "older": older, "moved": moved,
-            "covered_by": covered_by, "updated": updated}
+            "covered_by": covered_by, "updated": updated,
+            # v1.9.165: libraries given an older webhook's preset, and ones
+            # whose webhook can't make posters for want of a design preset.
+            "presets_copied": presets_copied, "no_preset": no_preset}
 
 
 class ArrLibraryWebhookRequest(BaseModel):
@@ -356,7 +374,23 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
 def api_arr_delete_webhook(instance_id: str, notification_id: int):
     """Remove one Simposter webhook from this Radarr/Sonarr (v1.9.82). Other
     connections are never touched."""
-    return arr_client.delete_webhook(_saved_instance(instance_id), notification_id)
+    from .. import database as db
+    instance = _saved_instance(instance_id)
+    listed = arr_client.list_webhooks(instance)
+    out = arr_client.delete_webhook(instance, notification_id)
+    out["presets_copied"] = []
+    if out.get("status") == "removed" and not listed["error"]:
+        # v1.9.165: an older webhook with its own preset: the libraries whose
+        # own webhook takes over from it keep that preset.
+        ui = db.get_ui_settings() or {}
+        groups = ui.get("libraryGroups") or []
+        gone = [w for w in listed["webhooks"] if str(w["id"]) == str(notification_id)
+                and w.get("preset_id") and not _hook_group(w, groups)]
+        if gone:
+            mine = {str(g.get("id")) for g in _target_groups(instance, ui, None)}
+            plain = {_hook_group(w, groups) for w in listed["webhooks"] if not w.get("preset_id")}
+            out["presets_copied"] = hook_presets.copy_to(mine & plain, gone)
+    return out
 
 
 @router.get("/arr/{instance_id}/tags")

@@ -240,6 +240,28 @@ def pending(pairs: Iterable[Tuple[str, str]]) -> bool:
         return any(libs.get(lib_key(s, str(l)), {}).get("state") in ("queued", "running") for s, l in pairs)
 
 
+def failed_titles(copy_id: str, pairs: Iterable[Tuple[str, str]]) -> Optional[List[Dict[str, Any]]]:
+    """The titles in these libraries whose posters this copy couldn't save
+    (v1.9.165). None when the copy didn't finish every one of the libraries,
+    so nothing in them may be changed. Read from the copy itself: another copy
+    may have been started since."""
+    try:
+        info = get_copy(copy_id) or {}
+    except ValueError:
+        return None
+    rows = {r.get("key"): r for r in info.get("libraries") or [] if r.get("state") == "done"}
+    out: List[Dict[str, Any]] = []
+    for s, l in pairs:
+        row = rows.get(lib_key(s, str(l)))
+        if not row:
+            return None
+        manifest = _read_json(copy_dir(copy_id) / str(row.get("folder") or "") / "manifest.json")
+        if "files" not in manifest:
+            return None
+        out.extend(f for f in manifest.get("failed") or [] if f.get("hold"))
+    return out
+
+
 def covered(pairs: Iterable[Tuple[str, str]]) -> Optional[bool]:
     """None when the last copy didn't include these libraries (no copy was
     asked for), True when it finished all of them, False otherwise."""
@@ -280,6 +302,8 @@ class _Library:
         self.files = 0
         self.bytes = 0
         self.failed = 0
+        self.failed_items: Dict[str, Dict[str, Any]] = {}
+        self.no_poster = 0
 
     def save(self, art: str, stem: str, data: bytes, entry: Dict[str, Any], sub: Optional[str] = None) -> None:
         """Write one file. Never overwrites: a clash gets the item id added."""
@@ -302,25 +326,38 @@ class _Library:
             self.files += 1
             self.bytes += len(data)
 
-    def fail(self) -> None:
+    def fail(self, item: Dict[str, Any], art: str = "poster") -> None:
+        """Some of this title's art couldn't be saved. Counted once per title.
+        "hold": art the existing-titles run could replace, so it leaves the title alone."""
         with _manifest_lock:
-            self.failed += 1
+            row = self.failed_items.setdefault(str(item.get("rating_key")), {
+                **{k: item.get(k) for k in ("rating_key", "title", "year", "tmdb_id", "tvdb_id")}, "hold": False})
+            row["hold"] = row["hold"] or art in ("poster", "season", "logo")
+            self.failed = len(self.failed_items)
+
+    def missing_poster(self) -> None:
+        with _manifest_lock:
+            self.no_poster += 1
 
     def write_manifest(self) -> None:
         with _manifest_lock:
-            _write_json(self.dir / "manifest.json", {"library": self.lib, "files": self.manifest})
+            _write_json(self.dir / "manifest.json", {"library": self.lib, "files": self.manifest,
+                                                     "failed": list(self.failed_items.values())})
 
 
 def _download(server_id: str, item_id: str, art: str) -> Optional[bytes]:
+    """The image, or None when the item has none. Raises when it couldn't be
+    read, so a server that doesn't answer isn't taken for missing art (v1.9.165)."""
     from .media_server import get_client, ImageType
     client = get_client(server_id)
     if client is None:
-        return None
+        raise RuntimeError(f"server {server_id} isn't set up or is switched off")
     image_type = {"poster": ImageType.POSTER, "season": ImageType.POSTER, "logo": ImageType.LOGO,
                   "backdrop": ImageType.BACKDROP, "square_art": ImageType.SQUARE_ART,
                   "thumb_art": ImageType.THUMB_ART}[art]
     try:
-        return client.download_image(str(item_id), image_type) or None
+        read = getattr(client, "read_image", None) or client.download_image
+        return read(str(item_id), image_type) or None
     except NotImplementedError:
         return None
 
@@ -341,11 +378,12 @@ def _copy_item(state: _Library, item: Dict[str, Any], title_cards: bool) -> None
             data = _download(sid, key, art)
         except Exception as e:
             logger.debug("%s %s of %s failed: %s", LOG, art, key, e)
-            data = None
+            state.fail(item, art)
+            continue
         if data:
             state.save(art, base, data, entry)
         elif art == "poster":
-            state.fail()  # logos/backdrops are often simply missing
+            state.missing_poster()  # nothing to save, so nothing is lost
 
     if state.lib["media_type"] != "tv":
         return
@@ -353,11 +391,15 @@ def _copy_item(state: _Library, item: Dict[str, Any], title_cards: bool) -> None
         seasons = backup_api._get_show_seasons(key) if sid == "plex-1" else _seasons(sid, key)
     except Exception:
         seasons = []
+    if not seasons and item.get("seasons"):
+        state.fail(item)  # the scan saw seasons, so the list couldn't be read
     for s in seasons:
         try:
             data = _download(sid, s["key"], "season")
-        except Exception:
-            data = None
+        except Exception as e:
+            logger.debug("%s season %s of %s failed: %s", LOG, s.get("index"), key, e)
+            state.fail(item)
+            continue
         if data:
             state.save("season", f"{base} - Season {int(s['index']):02d}", data,
                        {**entry, "rating_key": str(s["key"]), "show_key": key, "season_index": int(s["index"])})
@@ -367,12 +409,15 @@ def _copy_item(state: _Library, item: Dict[str, Any], title_cards: bool) -> None
         eps = tc.episodes(sid, key, refresh=True)
     except Exception as e:
         logger.debug("%s episodes of %s failed: %s", LOG, key, e)
+        state.fail(item, "title_card")
         return
     for ep in eps:
         try:
-            data = tc.download(state.kind, sid, str(ep["key"]))
-        except Exception:
-            data = None
+            data = tc.download(state.kind, sid, str(ep["key"]), strict=True)
+        except Exception as e:
+            logger.debug("%s title card %s of %s failed: %s", LOG, ep.get("key"), key, e)
+            state.fail(item, "title_card")
+            continue
         if data:
             state.save("title_card", f"S{int(ep['season']):02d}E{int(ep['episode']):02d}", data,
                        {**entry, "rating_key": str(ep["key"]), "show_key": key,
@@ -426,7 +471,7 @@ def _run(copy_id: str, libs: List[Dict[str, Any]], title_cards: bool, kind: str)
                     _copy_item(state, item, title_cards)
                 except Exception as e:
                     logger.debug("%s %s failed: %s", LOG, item.get("rating_key"), e)
-                    state.fail()
+                    state.fail(item)
                 return item
 
             with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="full-copy") as pool:
@@ -439,20 +484,25 @@ def _run(copy_id: str, libs: List[Dict[str, Any]], title_cards: bool, kind: str)
             for t in totals:
                 totals[t] += getattr(state, t)
             row = {"key": k, **lib, "folder": state.folder, "titles": len(items), "files": state.files,
-                   "bytes": state.bytes, "failed": state.failed, "state": "done"}
+                   "bytes": state.bytes, "failed": state.failed, "no_poster": state.no_poster, "state": "done"}
             info["libraries"] = [r for r in info.get("libraries") or [] if r.get("key") != k] + [row]
             info.update(totals)
             _write_json(base / "copy.json", info)
             with _lock:
                 _status["libraries"][k].update(state="done", files=state.files, failed=state.failed)
             logger.info("%s %s: %d file(s), %.0f MB, %d title(s) without a poster", LOG, label,
-                        state.files, state.bytes / 1048576, state.failed)
+                        state.files, state.bytes / 1048576, state.no_poster)
+            if state.failed:
+                logger.warning("%s %s: the artwork of %d of %d title(s) couldn't be saved in full", LOG, label,
+                               state.failed, len(items))
         info.update(state="done", finished_at=datetime.now().isoformat(timespec="seconds"), **totals)
         _write_json(base / "copy.json", info)
         with _lock:
             _status.update(state="done")
         _progress(state="done", processed=processed, total=processed, current_movie="",
-                  current_step=f"Artwork backup complete: {totals['files']} files, {totals['bytes'] / 1048576:.0f} MB",
+                  current_step=f"Artwork backup complete: {totals['files']} files, {totals['bytes'] / 1048576:.0f} MB"
+                  + (f". Not saved in full: {totals['failed']} title{'' if totals['failed'] == 1 else 's'}"
+                     if totals["failed"] else ""),
                   finished_at=time.time())
     except Exception as e:
         logger.error("%s Stopped: %s", LOG, e, exc_info=True)

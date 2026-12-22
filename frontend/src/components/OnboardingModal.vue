@@ -16,7 +16,8 @@ import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
 import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
-import { arrLinksNow, coveredText, librarySyncOptions, syncLibraryWebhooks, syncResultText, type ArrHooked } from '@/services/arrSync'
+import { arrLinksNow, coveredText, librarySyncOptions, syncLibraryWebhooks, syncNoPresetText, syncResultText, type ArrHooked } from '@/services/arrSync'
+import { presetsCopiedText } from '@/services/arrWebhook'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
 const emit = defineEmits<{ (e: 'done'): void }>()
@@ -377,9 +378,12 @@ const orEnabled = ref(false)
 const orHour = ref(4)
 const orLabel = ref('Simposter-Overlay')
 let orInitial = ''
+let orWritten = ''  // what this wizard last wrote (v1.9.165)
 const orState = () => JSON.stringify([orEnabled.value, orHour.value, orLabel.value.trim()])
 const saveOverlayRefresh = async () => {
-  if (isRerun ? orState() === orInitial : !orEnabled.value) return
+  // Already written here (Back, then Next again): write a change, turning it off included.
+  if (orWritten ? orState() === orWritten : (isRerun ? orState() === orInitial : !orEnabled.value)) return
+  orWritten = orState()
   const config = { enabled: orEnabled.value, scheduleCron: `0 ${orHour.value} * * *`, plexLabel: orLabel.value.trim() }
   for (const g of settings.libraryGroups.value.filter(x => x.members.length > 0)) {
     try {
@@ -417,7 +421,17 @@ const appriseUrls = ref('')  // one URL per line
 
 // ── Save settings ──────────────────────────────────────────────────────────
 const saving = ref(false)
-const settingsSaved = ref(false)
+// Everything saveSettings() writes, as last saved. It used to save once per
+// wizard, so a change made after going Back from a later step was lost (v1.9.165).
+let savedState = ''
+const wizardState = () => JSON.stringify([
+  [...selectedMovieLibs.value], [...selectedTvLibs.value], wantsPlex.value, plexOk.value, plexUrl.value, plexToken.value,
+  usingKometa.value, sendLogosToPlex.value, tmdbApiKey.value, tvdbApiKey.value, fanartApiKey.value,
+  concurrentRenders.value, outputFormat.value, jpgQuality.value, webpQuality.value, timezone.value,
+  existingContentMode.value, sendLabel.value, labelName.value, scanFrequency.value, scanCronExpression.value,
+  defaultPresetId.value, lookPresetChanged.value, installedOverlayConfigIds.value, orState(),
+  [...plannedGroups.value], settings.libraryGroups.value.map(g => [g.id, g.members]),
+])
 
 // ── Look step (default preset + starter overlays) ──────────────────────────
 // The default preset is used for auto-generate on every library group (and the
@@ -433,7 +447,7 @@ const installedOverlayConfigIds = ref<string[]>([])
 const lookWarned = ref(false)
 const lookInstallFailed = ref(false)
 const lookPresetChanged = ref(false)
-let overlaysAdded = false
+let overlaysAdded = ''  // the preset and overlays already added
 
 // ── Radarr & Sonarr step ───────────────────────────────────────────────────
 // Connections save themselves when they test fine. The step is unmounted once
@@ -535,7 +549,8 @@ const arrLinks = ref<Record<string, string>>({})
 // edited, and the older webhooks ticked for removal. services/arrSync.ts does
 // the work, in the background, with a note when it's done or fails.
 const arrHooked = ref<ArrHooked>({ types: [], url: '' })
-const { success: notifySuccess, info: notifyInfo } = useNotification()
+const oldPresets = ref<Record<string, { templateId: string; presetId: string }>>({})
+const { success: notifySuccess, info: notifyInfo, error: notifyError } = useNotification()
 // v1.9.157: the webhooks are added while Next waits on the Group settings
 // step. One that fails (most often an address Radarr/Sonarr can't reach) is
 // shown on that step once, and on the Finish page, instead of a toast that
@@ -555,6 +570,11 @@ const syncArrWebhooks = async (before: Map<string, string>): Promise<boolean> =>
   if (text) notifySuccess(text)
   const covered = coveredText(r)
   if (covered) notifyInfo(covered, 12000)
+  const copied = presetsCopiedText(r.presets)
+  if (copied) notifyInfo(copied, 12000)
+  // A new install's libraries get their preset when the wizard saves, later on.
+  const none = isRerun ? syncNoPresetText(r) : ''
+  if (none) notifyError(none, 15000)
   if (!r.errors.length) { arrSyncWarned.value = false; return true }
   arrSyncFailedKey = key
   if (arrSyncWarned.value) return true
@@ -637,10 +657,11 @@ const applyAutoGenerate = () => {
 }
 
 // Add the installed starter overlays to the default preset (movies and series
-// only; the backend gives seasons empty lists). Once per wizard run.
+// only; the backend gives seasons empty lists). Once per preset and overlay choice.
 const addOverlaysToDefaultPreset = async () => {
-  if (overlaysAdded || !defaultPresetId.value || !installedOverlayConfigIds.value.length) return
-  overlaysAdded = true
+  const key = JSON.stringify([defaultPresetId.value, installedOverlayConfigIds.value])
+  if (overlaysAdded === key || !defaultPresetId.value || !installedOverlayConfigIds.value.length) return
+  overlaysAdded = key
   try {
     await fetch(`${apiBase}/api/presets/add-overlays`, {
       method: 'POST',
@@ -651,7 +672,8 @@ const addOverlaysToDefaultPreset = async () => {
 }
 
 const saveSettings = async () => {
-  if (settingsSaved.value) return
+  const state = wizardState()
+  if (state === savedState) return
   saving.value = true
   try {
     const movieMappings = movieLibSections.value
@@ -753,7 +775,7 @@ const saveSettings = async () => {
 
     applyAutoGenerate()
     await settings.save()
-    settingsSaved.value = true
+    if (!settings.error.value) savedState = state
     await addOverlaysToDefaultPreset()
     await saveOverlayRefresh()
   } catch { /* still advance */ }
@@ -1002,6 +1024,7 @@ const goNextInner = async () => {
     if (!arrRef.value.canContinue()) return  // webhook box ticked with no address (v1.9.155)
     arrLinks.value = arrRef.value.links()
     arrHooked.value = arrRef.value.hooked()
+    oldPresets.value = arrRef.value.oldPresets()
   }
   if (step.value === 'grouprules') {
     const linksBefore = arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)
@@ -1125,7 +1148,7 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     // whatever the user actually configured (a real, reported case: the
     // "existing content mode" toggle showing its default in the DB despite
     // being set to "resend" in the wizard). Calling it again here is a safe
-    // no-op in the normal case (its own settingsSaved guard already fired),
+    // no-op in the normal case (nothing changed since it last saved),
     // and the real save in the bug case -- either way, this function is the
     // ONE path guaranteed to run on every close/skip.
     // Skip (saveWizardSettings=false) only marks setup as done: the wizard's
@@ -1137,28 +1160,38 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     await settings.save()
     try { localStorage.removeItem(WIZARD_GROUPS_KEY) } catch { /* ignore */ }
     if (saveWizardSettings) {
-      await startArtworkBackup()
-      await startFirstRun()
+      await startFirstRun(await startArtworkBackup())
     }
   } catch { /* non-fatal */ }
 }
 
 // Start the artwork backup before the existing-titles run, so that run sees
 // the libraries as waiting for their copy.
-const startArtworkBackup = async () => {
-  if (!backupArtwork.value) return
+// v1.9.165: a backup that didn't start is passed on too, so the run changes nothing.
+type SetupBackup = { copyId: string | null; error: string }
+const startArtworkBackup = async (): Promise<SetupBackup | null> => {
+  if (!backupArtwork.value) return null
+  let error = ''
   try {
     const res = await fetch(`${getApiBase()}/api/backup/full-copy/start`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title_cards: backupTitleCards.value, kind: isRerun ? 'manual' : 'setup' }),
     })
-    if (res.ok) (window as any).startBackupPolling?.()
-  } catch { /* Settings -> Backup & Restore can make the same copy */ }
+    const d = await res.json().catch(() => ({}))
+    if (res.ok && d.copy_id) {
+      ;(window as any).startBackupPolling?.()
+      return { copyId: String(d.copy_id), error: '' }
+    }
+    error = typeof d.detail === 'string' ? d.detail : `the server answered ${res.status}`
+  } catch { error = "Simposter didn't answer" }
+  notifyError(`The artwork backup didn't start: ${error.replace(/\.$/, '')}. Your existing titles weren't changed. Make the backup in Backup & Restore, then run Batch Edit.`, 0)
+  return { copyId: null, error }
 }
 
 // Start the chosen whole-library runs (one Batch Edit per group, in the
 // background). The backend waits for the library scan to finish first.
-const startFirstRun = async () => {
+const startFirstRun = async (backup: SetupBackup | null) => {
+  if (backup && !backup.copyId) return  // said above; nothing may change without its backup
   const preset = defaultPresetId.value
   const choices = Object.entries(firstRunChoices.value)
     .filter(([id, mode]) => mode !== 'new_only' && settings.libraryGroups.value.some(g => g.id === id))
@@ -1167,7 +1200,10 @@ const startFirstRun = async () => {
   if (!choices.length) return
   try {
     await fetch(`${getApiBase()}/api/first-run/start`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        choices,
+        ...(backup ? { backup_required: true, backup_copy_id: backup.copyId, backup_error: backup.error || null } : {}),
+      }),
     })
     ;(window as any).watchFirstRun?.()
   } catch { /* the run just doesn't start; Batch Edit still does the same by hand */ }
@@ -1622,7 +1658,7 @@ onMounted(() => {
           <div class="ob-icon">📡</div>
           <h2 class="ob-title">Radarr &amp; Sonarr</h2>
           <p class="ob-sub">Optional. Connect them so new movies and episodes get their poster as soon as they're imported.</p>
-          <ArrStep ref="arrRef" :preset-id="defaultPresetId" />
+          <ArrStep ref="arrRef" :preset-id="defaultPresetId" :during-setup="!isRerun" />
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance" @click="goNext">Next</button>
@@ -1634,7 +1670,7 @@ onMounted(() => {
           <div class="ob-icon">🧩</div>
           <h2 class="ob-title">Group settings</h2>
           <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
-          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" />
+          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" :old-presets="oldPresets" />
           <div v-if="arrSyncWarned && arrSyncErrors.length" class="ob-error">
             <strong>Some Radarr/Sonarr webhooks weren't added.</strong>
             <div v-for="e in arrSyncErrors" :key="e">{{ e }}</div>
@@ -1663,7 +1699,7 @@ onMounted(() => {
             <div class="ob-backup-text">
               Saves every library's posters, season posters, logos, backdrops, square art and thumb art before
               Simposter changes anything. It runs in the background after Finish, and the existing titles above
-              wait for it. You can put any of it back from Backup &amp; Restore: one title, one library or everything.
+              wait for it. A title whose artwork couldn't be saved is left as it is. You can put any of it back from Backup &amp; Restore: one title, one library or everything.
             </div>
             <label v-if="backupArtwork" class="ob-backup-check ob-backup-sub">
               <input type="checkbox" v-model="backupTitleCards" />

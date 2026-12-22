@@ -10,7 +10,8 @@
 // with none. One that fails keeps its older webhooks; the rest switch over
 // (v1.9.155).
 import { getApiBase } from './apiBase'
-import { checkArrWebhook, libraryArrId, removeArrWebhooks } from './arrWebhook'
+import { checkArrWebhook, libraryArrId, listNames, noPresetText, presetsCopiedText, removeArrWebhooks } from './arrWebhook'
+import { applyCopiedPresets, type CopiedPreset } from './libraryPresets'
 import type { ArrInstance, LibraryGroup } from '@/stores/settings'
 
 type Hook = { id: number; name: string }
@@ -93,6 +94,10 @@ export interface ArrSyncResult {
   /** Radarr/Sonarr names where nothing was added because an older webhook for
    *  every library is still there (adding would send each title twice). */
   covered: string[]
+  /** Libraries given their older webhook's preset (v1.9.165). */
+  presets: CopiedPreset[]
+  /** Libraries with a webhook but no design preset to draw with (v1.9.165). */
+  noPreset: string[]
   errors: string[]
 }
 
@@ -118,7 +123,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   // enabled ones are changed.
   const all = instances.filter(i => i.url && opts.types.includes(i.type))
   const list = all.filter(i => i.enabled !== false)
-  const out: ArrSyncResult = { added: 0, removed: 0, moved: 0, updated: 0, covered: [], errors: [] }
+  const out: ArrSyncResult = { added: 0, removed: 0, moved: 0, updated: 0, covered: [], presets: [], noPreset: [], errors: [] }
   if (!list.length) return out
   if (opts.url?.trim() && !typed) {
     out.errors.push(`"${opts.url.trim()}" isn't a Simposter address (like http://192.168.1.5:8003), so no webhooks were added.`)
@@ -159,6 +164,11 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
       }),
     })
     const d = await r.json().catch(() => ({}))
+    if (d.presets_copied?.length) {
+      out.presets.push(...d.presets_copied)
+      applyCopiedPresets(d.presets_copied)
+    }
+    if (!prune && d.no_preset?.length) out.noPreset.push(...d.no_preset)
     if (!r.ok || d.status === 'error' || d.status === 'partial') {
       const why = Array.isArray(d.errors) && d.errors.length ? groupReasons(d.errors as string[]) : (d.detail || d.error || `failed (${r.status})`)
       throw new Error(`${appName(inst)}: ${why}`)
@@ -207,11 +217,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   return out
 }
 
-/** "A", "A and B", "A, B and C". */
-export function listNames(names: string[]): string {
-  const u = [...new Set(names)]
-  return u.length <= 1 ? (u[0] || '') : `${u.slice(0, -1).join(', ')} and ${u[u.length - 1]}`
-}
+export { listNames }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -227,6 +233,18 @@ export function syncResultText(r: ArrSyncResult): string {
   if (!parts.length) return ''
   const text = `Radarr/Sonarr: ${parts.join(', ')}`
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** What a sync did, as full sentences: what changed, the webhooks left as they
+ *  were, and the presets copied (v1.9.165). */
+export function syncSentences(r: ArrSyncResult): string[] {
+  const done = syncResultText(r)
+  return [done && `${done}.`, coveredText(r), presetsCopiedText(r.presets)].filter(Boolean)
+}
+
+/** The warning for libraries whose webhook has no design preset to draw with. */
+export function syncNoPresetText(r: ArrSyncResult): string {
+  return noPresetText(r.noPreset)
 }
 
 /** The note for Radarr/Sonarr that kept an older webhook for every library. */

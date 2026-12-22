@@ -6,7 +6,9 @@ import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
 import { reevaluatePosterModes, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
 import { libraryArrId } from '@/services/arrWebhook'
-import { coveredText, syncLibraryWebhooks, syncResultText } from '@/services/arrSync'
+import { coveredText, syncLibraryWebhooks, syncNoPresetText, syncResultText } from '@/services/arrSync'
+import { presetsCopiedText } from '@/services/arrWebhook'
+import { groupsWithCopied, mappingsWithCopied, PRESETS_COPIED_EVENT, type CopiedPreset } from '@/services/libraryPresets'
 import { useNotification } from '@/composables/useNotification'
 import { useScanStore } from '@/stores/scan'
 import { useServerless } from '@/composables/useServerless'
@@ -529,6 +531,26 @@ const captureSettingsSnapshot = () => {
   }, 100)
 }
 
+// v1.9.165: a webhook change copied an older webhook's preset to a library.
+// The store has it already; this page's own copies and its saved snapshot take
+// the same change, so it neither shows as unsaved nor gets undone by a save.
+const onPresetsCopied = (e: Event) => {
+  const list = ((e as CustomEvent).detail || []) as CopiedPreset[]
+  const groups = settings.libraryGroups.value
+  localLibraries.value = mappingsWithCopied(localLibraries.value, groups, list)
+  localTvShowLibraries.value = mappingsWithCopied(localTvShowLibraries.value, groups, list)
+  if (!initialSettingsSnapshot.value) return
+  const snap = JSON.parse(initialSettingsSnapshot.value)
+  snap.libraries = mappingsWithCopied(snap.libraries || [], groups, list)
+  snap.tvShowLibraries = mappingsWithCopied(snap.tvShowLibraries || [], groups, list)
+  snap.libraryGroups = groupsWithCopied(snap.libraryGroups || [], list)
+  initialSettingsSnapshot.value = JSON.stringify(snap)
+  initialLibraryGroups.value = snap.libraryGroups
+  checkForChanges()
+}
+onMounted(() => window.addEventListener(PRESETS_COPIED_EVENT, onPresetsCopied))
+onBeforeUnmount(() => window.removeEventListener(PRESETS_COPIED_EVENT, onPresetsCopied))
+
 const checkForChanges = () => {
   const currentSnapshot = JSON.stringify({
     theme: localTheme.value,
@@ -920,6 +942,10 @@ const saveSettings = async () => {
         if (done) notify.success(done)
         const covered = coveredText(r)
         if (covered) notify.info(covered, 12000)
+        const copied = presetsCopiedText(r.presets)
+        if (copied) notify.info(copied, 12000)
+        const none = syncNoPresetText(r)
+        if (none) notify.error(none, 15000)
       })
     }
   }

@@ -187,10 +187,54 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         # template first (v1.9.41).
         box = _boxset_claim(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         if box:
-            mode, reason = "leave_alone", f"the {box} boxset sends its poster"
+            mode, reason = "leave_alone", f"{_boxset_name(box)} sends its poster"
     if mode != "full":
         logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     return mode
+
+
+def _boxset_name(title: str) -> str:
+    """"the Marvel boxset", without doubling words the title already has."""
+    name = str(title or "").strip()
+    if not name.lower().startswith(("the ", "a ")):
+        name = f"the {name}"
+    return name if name.lower().endswith("boxset") else f"{name} boxset"
+
+
+def _claim_key(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool, tmdb_id, tvdb_id):
+    """(group_id, media_type, tmdb_id) a boxset claim is looked up by, or None."""
+    from . import mediux_boxset
+    if not mediux_boxset.any_followed():
+        return None
+    res = _resolve(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
+    if not res:
+        return None
+    group_id, media_type, (id_type, item_id) = res
+    tmdb = int(item_id) if id_type == "tmdb" else None
+    if tmdb is None:
+        from . import mediux_first
+        tmdb = mediux_first._tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
+    return (group_id, media_type, tmdb) if tmdb else None
+
+
+def boxset_pieces(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+                  tmdb_id=None, tvdb_id=None) -> Optional[set]:
+    """The pieces a followed boxset sends for a Simposter design title gate()
+    left to it (v1.9.165), else None: the library's other pieces still go out
+    (auto_extras.send_for_boxset_title). Never raises."""
+    try:
+        from . import mediux_boxset
+        sid = server_id or "plex-1"
+        key = _claim_key(sid, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        if not key or not mediux_boxset.claims(*key):
+            return None
+        if effective_for_item(sid, str(rating_key), library_id, is_tv, tmdb_id=tmdb_id, tvdb_id=tvdb_id)[0] != "full" \
+                or _followed_mode(sid, rating_key, library_id, is_tv, tmdb_id, tvdb_id):
+            return None
+        return mediux_boxset.claim_pieces(*key)
+    except Exception as e:
+        logger.debug("[MODE] boxset pieces failed for %s: %s", rating_key, e)
+        return None
 
 
 def _boxset_claim(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
@@ -199,19 +243,8 @@ def _boxset_claim(server_id: str, rating_key: str, library_id: Optional[str], is
     now), else None. Never raises."""
     try:
         from . import mediux_boxset
-        if not mediux_boxset.any_followed():
-            return None
-        res = _resolve(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
-        if not res:
-            return None
-        group_id, media_type, (id_type, item_id) = res
-        tmdb = int(item_id) if id_type == "tmdb" else None
-        if tmdb is None:
-            from . import mediux_first
-            tmdb = mediux_first._tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
-        if not tmdb:
-            return None
-        box = mediux_boxset.claims(group_id, media_type, tmdb)
+        key = _claim_key(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        box = mediux_boxset.claims(*key) if key else None
         if box:
             mediux_boxset.queue_apply_new(delay=5.0)
         return box

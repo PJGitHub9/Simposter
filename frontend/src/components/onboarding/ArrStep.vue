@@ -22,7 +22,9 @@ type Result = { ok: boolean; message: string }
 // hooksDefault (v1.9.157): the webhook box starts ticked unless false (the
 // Simposter 2 tour leaves it off for installs that already had Radarr/Sonarr,
 // so stepping through changes nothing).
-const props = withDefaults(defineProps<{ presetId: string; presetFree?: boolean; hooksDefault?: boolean }>(), { presetFree: false, hooksDefault: true })
+// duringSetup (v1.9.165): a new install's wizard; says a download that lands
+// before Finish may already get a poster.
+const props = withDefaults(defineProps<{ presetId: string; presetFree?: boolean; hooksDefault?: boolean; duringSetup?: boolean }>(), { presetFree: false, hooksDefault: true, duringSetup: false })
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -58,12 +60,19 @@ const checkHook = async (inst: ArrInstance) => {
   older[inst.id] = r?.older || []
   try {
     const d = await (await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/webhooks`)).json()
-    hookAddr[inst.id] = ((d.webhooks || []) as { address?: string }[]).find(w => w.address)?.address || ''
+    const hooks = (d.webhooks || []) as { address?: string; template_id?: string; preset_id?: string; group_id?: string; group?: string; library_id?: string }[]
+    hookAddr[inst.id] = hooks.find(w => w.address)?.address || ''
+    const old = hooks.find(w => w.preset_id && !w.group_id && !w.group && !w.library_id)
+    if (old) oldPresets[inst.id] = { templateId: old.template_id || 'uniformlogo', presetId: old.preset_id! }
+    else delete oldPresets[inst.id]
   } catch { hookAddr[inst.id] = '' }
 }
 // The address each one's Simposter webhooks use. The field shows the first
 // one's in list order (not whichever answered last), v1.9.148.
 const hookAddr = reactive<Record<string, string>>({})
+// The preset in each one's older all-libraries webhook (v1.9.165): libraries
+// with no design preset take it over, shown on the next step.
+const oldPresets = reactive<Record<string, { templateId: string; presetId: string }>>({})
 const shownAddr = computed(() => settings.arrInstances.value.map(i => hookAddr[i.id]).find(Boolean) || '')
 const mixedAddr = computed(() => new Set(Object.values(hookAddr).filter(Boolean).map(a => a.replace(/\/+$/, ''))).size > 1)
 watch(shownAddr, a => { if (a && !urlEdited.value) simposterUrl.value = a })
@@ -162,6 +171,8 @@ const links = (): Record<string, string> => {
 defineExpose({
   links,
   touched: () => touched.value,
+  /** The older webhooks' presets, by Radarr/Sonarr id. */
+  oldPresets: () => ({ ...oldPresets }),
   /** A "Tag the titles" box was changed here (saved right away). */
   tagsChanged: () => tagsTouched.value,
   /** false (and the message shown) while the webhook box is ticked with no usable address. */
@@ -241,10 +252,11 @@ defineExpose({
         <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" @input="urlEdited = true" />
         <div v-if="urlProblem" class="ob-key-status error">✗ {{ urlProblem }}</div>
         <div v-else-if="missingText" class="ob-key-status error">✗ {{ missingText }}</div>
-        <p v-if="anyOlder" class="ob-hint-text">An older webhook made for one preset still works and keeps its preset. Tick "Remove its older Simposter webhook" to switch that Radarr/Sonarr to one webhook per library, each drawn with its library's design preset.</p>
+        <p v-if="anyOlder" class="ob-hint-text">An older webhook made for one preset still works and keeps its preset. Tick "Remove its older Simposter webhook" to switch that Radarr/Sonarr to one webhook per library, each drawn with its library's design preset. A library with no design preset keeps the older webhook's.</p>
         <p v-if="urlEdited && !urlProblem && Object.values(hookAddr).some(Boolean)" class="ob-hint-text">Your existing Simposter webhooks will be changed to this address too.</p>
         <p v-else-if="!urlEdited && mixedAddr" class="ob-hint-text">Your Radarr/Sonarr webhooks use different addresses. Each keeps its own unless you change this one, which then applies to all.</p>
         <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. Each ticked library gets its own webhook.</p>
+        <p v-if="duringSetup" class="ob-hint-text">The webhooks work as soon as they're added. A movie or episode that Radarr or Sonarr downloads before you press Finish may already get a poster.</p>
       </template>
     </div>
   </div>

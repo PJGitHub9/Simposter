@@ -81,6 +81,9 @@ def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id
             from . import auto_extras
             auto_extras.send_after("plex-1", rating_key, library_id, is_tv, template_id, preset_id, "auto_generate")
     if mode == "leave_alone":
+        from . import auto_extras
+        auto_extras.send_for_boxset_title("plex-1", rating_key, library_id, is_tv, template_id, preset_id,
+                                          auto_send, "auto_generate")
         if is_tv:  # v1.9.104: season posters drawn apart from the show poster
             piece_plan.draw_seasons_for_server_poster(mode, "plex-1", rating_key, library_id, auto_send, "auto_generate")
         return "leave_alone"
@@ -820,6 +823,11 @@ def process_new_media_server_content(
                                      tmdb_id=item.get("tmdb_id"), tvdb_id=item.get("tvdb_id"), fresh_tags=True)
             if _mode == "leave_alone":
                 results["skipped"] += 1
+                if cfg:
+                    auto_extras.send_for_boxset_title(
+                        server_id, item["rating_key"], library_id, media_type == "tv", cfg["template_id"],
+                        cfg["preset_id"], True, "auto_generate", tmdb_id=item.get("tmdb_id"),
+                        tvdb_id=item.get("tvdb_id"), servers=[server_id] if _is_on_plex(item) else None)
                 if media_type == "tv" and cfg and not _is_on_plex(item):
                     _draw_seasons(_mode, server_id, library_id, item)
                 continue

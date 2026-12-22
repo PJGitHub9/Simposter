@@ -475,6 +475,18 @@ class JellyfinClient(MediaServerClient):
             logger.debug("[JELLYFIN_CLIENT:%s] download_image failed for %s/%s: %s", self.server_id, item_id, image_type.value, e)
             return None
 
+    def read_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        jellyfin_image_type = _UPLOAD_IMAGE_TYPE.get(image_type)
+        if image_type == ImageType.SQUARE_ART or not jellyfin_image_type:
+            return None
+        r = requests.get(f"{self.url}/items/{item_id}/images/{jellyfin_image_type}/",
+                         headers=self._headers(), timeout=15)
+        if r.status_code == 200:
+            return r.content or None
+        if r.status_code == 404:
+            return None
+        raise RuntimeError(f"the server answered {r.status_code}")
+
     def remove_label(self, item_id: str, label: str, content_type: Optional[str] = None) -> bool:
         # Deliberately a no-op -- no Jellyfin/Emby tag-write mechanism is
         # confirmed to exist in practice. Simposter's own dedup doesn't need

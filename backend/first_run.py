@@ -198,7 +198,21 @@ def _set(index: int, **fields) -> None:
         _status["groups"][index].update(fields)
 
 
-def _run(choices: List[dict]) -> None:
+def _not_saved(titles: List[dict], failed: List[dict]) -> List[dict]:
+    """The titles whose posters the backup couldn't save (v1.9.165), matched by
+    server id, TMDb/TVDB id or title and year: a linked title shows as one, and
+    the copy that failed can be the one on another server."""
+    keys = {str(f["rating_key"]) for f in failed if f.get("rating_key")}
+    tmdb = {str(f["tmdb_id"]) for f in failed if f.get("tmdb_id")}
+    tvdb = {str(f["tvdb_id"]) for f in failed if f.get("tvdb_id")}
+    names = {(str(f.get("title") or "").lower(), str(f.get("year") or "")) for f in failed}
+    return [t for t in titles
+            if str(t.get("rating_key")) in keys or str(t.get("tmdb_id") or "-") in tmdb
+            or str(t.get("tvdb_id") or "-") in tvdb
+            or (str(t.get("title") or "").lower(), str(t.get("year") or "")) in names]
+
+
+def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
     from fastapi import HTTPException
     from . import poster_mode
     from .api.batch import _execute_batch
@@ -226,7 +240,18 @@ def _run(choices: List[dict]) -> None:
                     _set(i, state="waiting")
                     logger.info("[FIRST_RUN] %s: waiting for the artwork backup of its libraries", group.get("name"))
                     full_copy.wait_for(pairs, _BACKUP_WAIT_SECONDS)
-                if full_copy.covered(pairs) is False:
+                failed: Optional[List[dict]] = []
+                if backup is not None:
+                    # v1.9.165: a backup was asked for, so only titles it saved are changed.
+                    if not backup.get("copy_id"):
+                        why = backup.get("error") or ""
+                        _set(i, state="skipped", error="The artwork backup didn't start" + (f" ({why.rstrip('.')})" if why else "") +
+                                                       ", so nothing was changed. Run Batch Edit once you have a backup.")
+                        logger.warning("[FIRST_RUN] %s skipped: the artwork backup didn't start (%s)", group.get("name"), why or "no reason given")
+                        continue
+                    failed = full_copy.failed_titles(backup["copy_id"], pairs)
+                if failed is None or (backup is None and full_copy.covered(pairs) is False):
+                    logger.warning("[FIRST_RUN] %s skipped: the artwork backup of its libraries didn't finish", group.get("name"))
                     _set(i, state="skipped", error="The artwork backup of these libraries didn't finish, so nothing "
                                                    "was changed. Run Batch Edit once you have a backup.")
                     continue
@@ -235,6 +260,18 @@ def _run(choices: List[dict]) -> None:
                 if not template_id:
                     raise RuntimeError(f"preset {preset_id!r} not found")
                 titles = _titles(group)
+                left = _not_saved(titles, failed) if failed else []
+                if left:
+                    gone = {id(t) for t in left}
+                    titles = [t for t in titles if id(t) not in gone]
+                    _set(i, not_backed_up=len(left))
+                    logger.warning("[FIRST_RUN] %s: %d title(s) left alone, the backup couldn't save their artwork",
+                                   group.get("name"), len(left))
+                    if not titles:
+                        _set(i, state="skipped", error="The backup couldn't save this library's artwork, so nothing "
+                                                       "was changed. Check that the server is reachable, make a new "
+                                                       "backup in Settings → Backup & Restore, then run Batch Edit.")
+                        continue
                 keys = [t["rating_key"] for t in titles if t.get("rating_key")]
                 if not keys:
                     _set(i, state="done", total=0)
@@ -265,8 +302,10 @@ def _run(choices: List[dict]) -> None:
             _status.update({"state": "error", "error": str(e), "current": None})
 
 
-def start(choices: List[dict]) -> bool:
-    """Run the chosen groups in the background. False if a run is going."""
+def start(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> bool:
+    """Run the chosen groups in the background. False if a run is going.
+    backup (v1.9.165): {copy_id, error} when an artwork backup was asked for
+    first. Without a copy_id it never started, and nothing is changed."""
     clean = []
     for c in choices:
         if c.get("mode") not in MODES or c.get("mode") == "new_only" or not c.get("group_id"):
@@ -287,7 +326,7 @@ def start(choices: List[dict]) -> bool:
         _status.update({
             "state": "waiting", "error": None, "current": None,
             "groups": [{"group_id": c["group_id"], "name": (names.get(c["group_id"]) or {}).get("name") or "",
-                        "mode": c["mode"], "state": "queued", "total": 0, "error": None} for c in clean],
+                        "mode": c["mode"], "state": "queued", "total": 0, "error": None, "not_backed_up": 0} for c in clean],
         })
-    threading.Thread(target=_run, args=(clean,), name="first-run", daemon=True).start()
+    threading.Thread(target=_run, args=(clean, backup), name="first-run", daemon=True).start()
     return True
