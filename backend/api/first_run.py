@@ -41,6 +41,13 @@ def api_first_run_start(req: FirstRunStart):
     return {"started": first_run.start([c.model_dump() for c in req.choices], backup)}
 
 
+@router.post("/first-run/notice-seen")
+def api_first_run_notice_seen():
+    """The message about a run a restart cut off was shown (v1.9.166)."""
+    first_run.notice_seen()
+    return {"ok": True}
+
+
 @router.get("/first-run/status")
 def api_first_run_status():
     return first_run.get_status()

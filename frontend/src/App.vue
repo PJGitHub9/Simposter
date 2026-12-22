@@ -1007,6 +1007,12 @@ const reportFirstRun = (data: { state: string; error?: string | null; groups?: F
     }
   }
 }
+// v1.9.166: a restart cut the setup's run off. Shown once, until clicked.
+const showFirstRunNotice = (data: { notice?: string }) => {
+  if (!data.notice) return
+  notifyError(data.notice, 0)
+  void fetch(`${getApiBase()}/api/first-run/notice-seen`, { method: 'POST' }).catch(() => {})
+}
 const watchFirstRun = () => {
   if (firstRunWatcher !== null) return
   const tick = async () => {
@@ -1020,6 +1026,7 @@ const watchFirstRun = () => {
         clearInterval(firstRunWatcher)
         firstRunWatcher = null
         reportFirstRun(data)
+        showFirstRunNotice(data)
       }
     } catch { /* keep trying */ }
   }
@@ -1034,6 +1041,7 @@ onMounted(async () => {
     if (!res.ok) return
     const data = await res.json()
     if (data.state === 'waiting' || data.state === 'running') watchFirstRun()
+    else showFirstRunNotice(data)
   } catch { /* nothing running */ }
 })
 

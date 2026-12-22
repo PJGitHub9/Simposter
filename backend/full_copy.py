@@ -206,6 +206,25 @@ def list_copies() -> List[Dict[str, Any]]:
     return out
 
 
+def mark_interrupted() -> List[Dict[str, Any]]:
+    """At startup (v1.9.166): a copy still marked as running was cut off when
+    Simposter stopped. Say so, so it no longer looks unfinished and can be
+    deleted; the libraries it finished can still be restored. Returns those
+    copies. Never raises."""
+    out = []
+    try:
+        for info in list_copies():
+            if info.get("state") != "running":
+                continue
+            info.update(state="error", error="Simposter restarted while it was being made")
+            _write_json(copy_dir(info["id"]) / "copy.json", info)
+            logger.warning("%s Copy %s was cut off by a restart", LOG, info["id"])
+            out.append(info)
+    except Exception as e:
+        logger.warning("%s Couldn't check for copies cut off by a restart: %s", LOG, e)
+    return out
+
+
 def get_copy(copy_id: str) -> Optional[Dict[str, Any]]:
     p = copy_dir(copy_id) / "copy.json"
     return _read_json(p) if p.is_file() else None

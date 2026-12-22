@@ -380,16 +380,23 @@ def api_arr_delete_webhook(instance_id: str, notification_id: int):
     out = arr_client.delete_webhook(instance, notification_id)
     out["presets_copied"] = []
     if out.get("status") == "removed" and not listed["error"]:
-        # v1.9.165: an older webhook with its own preset: the libraries whose
-        # own webhook takes over from it keep that preset.
+        # v1.9.165: an older webhook with its own preset: the libraries it drew
+        # for keep that preset. Also one with no webhook of its own yet
+        # (v1.9.166: removing the older one first lost it), unless another
+        # older webhook still draws its titles with a preset.
         ui = db.get_ui_settings() or {}
         groups = ui.get("libraryGroups") or []
-        gone = [w for w in listed["webhooks"] if str(w["id"]) == str(notification_id)
-                and w.get("preset_id") and not _hook_group(w, groups)]
+        named = [w for w in listed["webhooks"] if w.get("preset_id")]
+        gone = [w for w in named if str(w["id"]) == str(notification_id)]
         if gone:
             mine = {str(g.get("id")) for g in _target_groups(instance, ui, None)}
+            own = _hook_group(gone[0], groups)
             plain = {_hook_group(w, groups) for w in listed["webhooks"] if not w.get("preset_id")}
-            out["presets_copied"] = hook_presets.copy_to(mine & plain, gone)
+            kept = {_hook_group(w, groups) for w in named if w is not gone[0]}
+            ids = {own} if own else mine
+            if "" in kept:
+                ids &= plain
+            out["presets_copied"] = hook_presets.copy_to(ids - (kept - plain), gone)
     return out
 
 

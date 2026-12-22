@@ -31,6 +31,9 @@ async def _unexpected_error(request: Request, exc: Exception):
 # Initialize the background scheduler on startup
 @app.on_event("startup")
 async def startup_event():
+    # A setup backup or existing-titles run cut off by the restart (v1.9.166).
+    from .first_run import recover
+    recover()
     init_scheduler()
     # Pre-warm simposter asset cache so the first render doesn't block on a
     # synchronous GitHub HTTP fetch.

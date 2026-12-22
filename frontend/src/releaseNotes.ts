@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.166',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "If Simposter restarts during the setup's artwork backup, a message now says your existing titles weren't done, and the unfinished copy shows as \"Stopped early\" in Backup & Restore, where you can delete it.",
+          "Settings \u2192 Media Servers: removing an older webhook before adding the new one no longer loses its preset. Libraries without a design preset take it over.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.165',
     date: '2026-12-22',
     sections: [

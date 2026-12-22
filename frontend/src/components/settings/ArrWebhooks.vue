@@ -10,9 +10,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import { addResultText, arrLibraryRows, checkArrWebhook, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
+import { addResultText, arrLibraryRows, checkArrWebhook, presetsCopiedText, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
 import { listNames } from '@/services/arrSync'
-import { applyCopiedPresets } from '@/services/libraryPresets'
+import { applyCopiedPresets, type CopiedPreset } from '@/services/libraryPresets'
 
 type Hook = { id: number; name: string; on_import: boolean; template_id: string; preset_id: string; group_id: string; group: string; library_id: string; address: string }
 
@@ -125,6 +125,11 @@ async function add() {
   }
 }
 
+// v1.9.166: the libraries it drew for keep its preset; say so.
+function withPresets(text: string, copied: CopiedPreset[] = []) {
+  const more = presetsCopiedText(copied)
+  return more ? `${text}. ${more}` : text
+}
 async function remove(h: Hook) {
   if (!confirm(`Remove "${h.name}" from ${app.value}? New titles in ${groupName(h)} won't get posters from this webhook any more.`)) return
   busy.value = true
@@ -134,7 +139,7 @@ async function remove(h: Hook) {
     const data = await res.json().catch(() => ({}))
     if (!res.ok || data.status !== 'removed') throw new Error(data.error || data.detail || `Failed (${res.status})`)
     applyCopiedPresets(data.presets_copied)
-    message.value = { ok: true, text: `Removed "${h.name}"` }
+    message.value = { ok: true, text: withPresets(`Removed "${h.name}"`, data.presets_copied) }
     await load(true)
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not remove the webhook' }
@@ -147,11 +152,12 @@ async function removeOlder() {
   const list = older.value
   older.value = []
   busy.value = true
-  const failed = await removeArrWebhooks(props.inst.id, list)
+  const copied: CopiedPreset[] = []
+  const failed = await removeArrWebhooks(props.inst.id, list, copied)
   busy.value = false
   message.value = failed.length
     ? { ok: false, text: `Couldn't remove ${failed.map(n => `"${n}"`).join(', ')}` }
-    : { ok: true, text: `Removed ${list.length} older webhook${list.length === 1 ? '' : 's'}` }
+    : { ok: true, text: withPresets(`Removed ${list.length} older webhook${list.length === 1 ? '' : 's'}`, copied) }
   await load(true)
 }
 

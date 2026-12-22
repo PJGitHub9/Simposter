@@ -79,14 +79,18 @@ export function addResultText(d: ArrWebhookAdd): string {
 }
 
 /** Remove Simposter webhooks by id; returns the names that couldn't be removed. */
-export async function removeArrWebhooks(instanceId: string, hooks: { id: number; name: string }[]): Promise<string[]> {
+export async function removeArrWebhooks(instanceId: string, hooks: { id: number; name: string }[],
+  copied: CopiedPreset[] = []): Promise<string[]> {
   const failed: string[] = []
   for (const h of hooks) {
     try {
       const res = await fetch(`${getApiBase()}/api/arr/${encodeURIComponent(instanceId)}/webhooks/${h.id}`, { method: 'DELETE' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || data.status !== 'removed') failed.push(h.name)
-      else applyCopiedPresets(data.presets_copied)
+      else if (data.presets_copied?.length) {
+        copied.push(...data.presets_copied)
+        applyCopiedPresets(data.presets_copied)
+      }
     } catch { failed.push(h.name) }
   }
   return failed

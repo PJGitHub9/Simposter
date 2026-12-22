@@ -115,6 +115,34 @@ def test_removing_the_older_webhook_later_copies_too():
     assert c.delete("/api/arr/r1/webhooks/2").json()["presets_copied"] == []
 
 
+def test_removing_the_older_webhook_first_keeps_the_preset():
+    c = setup([hook(1, OLD.format("radarr", "look"))])
+    d = c.delete("/api/arr/r1/webhooks/1").json()
+    assert {x["group_id"] for x in d["presets_copied"]} == {"gm", "gk"}, d
+    assert plan("gm")["scan"] is False and plan("gk")["scan"] is False
+    d = add(c)
+    assert d["no_preset"] == [] and d["presets_copied"] == [], d
+
+
+def test_another_older_webhook_still_draws_them():
+    c = setup([hook(1, OLD.format("radarr", "look")), hook(2, OLD.format("radarr", "own"))])
+    assert c.delete("/api/arr/r1/webhooks/1").json()["presets_copied"] == []
+    d = c.delete("/api/arr/r1/webhooks/2").json()
+    assert {x["preset_id"] for x in d["presets_copied"]} == {"own"} and len(d["presets_copied"]) == 2, d
+
+
+def test_removing_a_librarys_own_webhook_with_a_preset():
+    c = setup([hook(1, OLD.format("radarr", "look") + "&group_id=gk")])
+    assert [x["group_id"] for x in c.delete("/api/arr/r1/webhooks/1").json()["presets_copied"]] == ["gk"]
+    assert preset("plex-1", "1") is None
+
+
+def test_removing_the_only_webhook_of_another_radarr_copies_nothing():
+    c = setup([])
+    NOTES["http://r2"] = [hook(1, OLD.format("radarr", "look"))]
+    assert c.delete("/api/arr/r2/webhooks/1").json()["presets_copied"] == []
+
+
 def test_moved_library_keeps_the_preset_in_its_old_webhook():
     c = setup([hook(1, OLD.format("radarr", "look") + "&group_id=gk")])
     ui = db.get_ui_settings()

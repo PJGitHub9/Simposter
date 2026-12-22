@@ -207,7 +207,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     if (!okIds.has(id) || !ticked.length) continue
     const now = new Set(((await checkArrWebhook(id))?.older || []).map(h => h.id))
     const still = ticked.filter(h => now.has(h.id))
-    const bad = await removeArrWebhooks(id, still)
+    const bad = await removeArrWebhooks(id, still, out.presets)
     out.removed += still.length - bad.length
     notRemoved.push(...bad)
   }

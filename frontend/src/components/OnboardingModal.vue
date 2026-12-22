@@ -1205,8 +1205,8 @@ const startFirstRun = async (backup: SetupBackup | null) => {
         ...(backup ? { backup_required: true, backup_copy_id: backup.copyId, backup_error: backup.error || null } : {}),
       }),
     })
-    ;(window as any).watchFirstRun?.()
-  } catch { /* the run just doesn't start; Batch Edit still does the same by hand */ }
+  } catch { /* the watcher says so once Simposter answers again (v1.9.166) */ }
+  ;(window as any).watchFirstRun?.()
 }
 
 const close = async () => {

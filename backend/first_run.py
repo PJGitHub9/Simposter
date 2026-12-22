@@ -13,6 +13,7 @@ Batch Edit's run summary, and every poster mode / multi-server rule applies.
 It waits for a running library scan first (the wizard starts one), because
 the title list comes from the scan cache.
 """
+import json
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -25,6 +26,8 @@ MODES = ("new_only", "full", "overlay_only")
 _lock = threading.Lock()
 _status: Dict[str, Any] = {"state": "idle", "groups": [], "current": None, "error": None}
 _WAIT_SECONDS = 3 * 3600  # longest wait for a scan or another batch
+# v1.9.166: the groups still to do, and the message about a run a restart cut off.
+_PENDING, _NOTICE = "first_run_pending", "first_run_notice"
 _BACKUP_WAIT_SECONDS = 24 * 3600  # longest wait for the setup artwork backup
 
 
@@ -42,7 +45,67 @@ def setup_finished() -> bool:
 
 def get_status() -> Dict[str, Any]:
     with _lock:
-        return {**_status, "groups": [dict(g) for g in _status["groups"]]}
+        out = {**_status, "groups": [dict(g) for g in _status["groups"]]}
+    try:
+        out["notice"] = db.get_setting(_NOTICE) or ""
+    except Exception:
+        out["notice"] = ""
+    return out
+
+
+def _remember(clear: bool = False) -> None:
+    """Keep the groups still to do in the database, so a restart in the middle
+    of the run can be told to the user (v1.9.166)."""
+    with _lock:
+        left = [] if clear else [{"name": g.get("name") or "", "started": g["state"] == "running"} for g in _status["groups"]
+                                 if g["state"] in ("queued", "waiting", "running")]
+    value = json.dumps({"groups": left}) if left else ""
+    try:
+        db.set_setting(_PENDING, value)
+    except Exception as e:
+        logger.debug("[FIRST_RUN] Couldn't save the run's progress: %s", e)
+
+
+def recover() -> None:
+    """At startup (v1.9.166): a setup backup or existing-titles run that a
+    restart cut off isn't picked up again; leave the user a notice, shown until
+    they have seen it. Never raises."""
+    try:
+        from . import full_copy
+        cut = [c for c in full_copy.mark_interrupted() if c.get("kind") == "setup"]
+        pending = json.loads(db.get_setting(_PENDING) or "{}")
+        groups = pending.get("groups") or []
+        if not groups and not cut:
+            return
+        if groups:
+            names = _listed([g.get("name") or "a library" for g in groups if not g.get("started")])
+            part = _listed([g.get("name") or "a library" for g in groups if g.get("started")])
+            text = "Simposter restarted before your existing titles were done."
+            if part:
+                text += f" {part}: only some titles may have been processed."
+            if names:
+                text += f" {names}: nothing was changed."
+            if cut:
+                text += " The artwork backup stopped early too: make a new one in Backup & Restore, then run Batch Edit."
+            else:
+                text += " Run Batch Edit to finish."
+        else:
+            text = ("Simposter restarted during the setup's artwork backup, so the backup stopped early and none of your "
+                    "existing titles were changed. Make a new one in Backup & Restore, then run Batch Edit if you "
+                    "wanted posters for them.")
+        db.set_setting(_NOTICE, text)
+        db.set_setting(_PENDING, "")
+        logger.warning("[FIRST_RUN] %s", text)
+    except Exception as e:
+        logger.warning("[FIRST_RUN] Couldn't check for a run cut off by a restart: %s", e)
+
+
+def notice_seen() -> None:
+    db.set_setting(_NOTICE, "")
+
+
+def _listed(names: List[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}" if names else ""
 
 
 def _find_group(group_id: str) -> Optional[dict]:
@@ -284,6 +347,7 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
                     logger.info("[FIRST_RUN] %s: %d title(s) set to Overlay only", group.get("name"), n)
                 req, is_tv = _build_request(group, preset_id, template_id, keys)
                 _set(i, state="running", total=len(keys))
+                _remember()
                 if not _wait_idle("batch"):
                     raise RuntimeError("another batch kept running")
                 logger.info("[FIRST_RUN] %s: running %s on %d title(s) with %s", group.get("name"), mode, len(keys), preset_id)
@@ -294,12 +358,16 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
             except Exception as e:
                 logger.error("[FIRST_RUN] %s failed: %s", group.get("name"), e, exc_info=True)
                 _set(i, state="error", error=str(e))
+            finally:
+                _remember()
         with _lock:
             _status.update({"state": "done", "current": None})
     except Exception as e:
         logger.error("[FIRST_RUN] Stopped: %s", e)
         with _lock:
             _status.update({"state": "error", "error": str(e), "current": None})
+    finally:
+        _remember(clear=True)
 
 
 def start(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> bool:
@@ -328,5 +396,6 @@ def start(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> bool:
             "groups": [{"group_id": c["group_id"], "name": (names.get(c["group_id"]) or {}).get("name") or "",
                         "mode": c["mode"], "state": "queued", "total": 0, "error": None, "not_backed_up": 0} for c in clean],
         })
+    _remember()
     threading.Thread(target=_run, args=(clean, backup), name="first-run", daemon=True).start()
     return True

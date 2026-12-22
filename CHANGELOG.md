@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.9.166 (2026-12-22)
+
+### Fixed
+- **Setup backup cut off by a restart**: its copy stayed "Being made…" forever with Delete greyed out, and the existing-titles run was dropped without a word. `full_copy.mark_interrupted()` marks such a copy (wizard or manual) as stopped early at startup, so it can be deleted and the libraries it finished restored. `first_run` keeps the groups still to do in the database (`first_run_pending`); `first_run.recover()` turns them into a `notice` on `/api/first-run/status`, which the app shows once (`POST /api/first-run/notice-seen`). The run isn't picked up again by itself.
+- **Removing an older webhook first**: Settings → Media Servers copied its preset only to libraries that already had their own webhook. It now goes to every library of that Radarr/Sonarr without a design preset, unless another older webhook with a preset still draws them. A library's own webhook with a preset in its address does the same for that library. The message says which libraries got it.
+
+### Added
+- Tests: `tests/test_restart_during_setup.py`, more in `tests/test_hook_presets.py`.
+
 ## v1.9.165 (2026-12-22)
 
 ### Fixed
