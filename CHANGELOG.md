@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.167 (2026-12-22)
+
+### Changed
+- The tour, What's new, Settings → Advanced and the docs say **Simposter v2** instead of "Simposter 2" ("Welcome to Simposter v2").
+
 ## v1.9.166 (2026-12-22)
 
 ### Fixed

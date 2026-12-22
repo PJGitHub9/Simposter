@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// "What's new in Simposter 2" (v1.9.99): a short walkthrough for installs that
+// "What's new in Simposter v2" (v1.9.99): a short walkthrough for installs that
 // were set up before v2 (onboarding done, v2TourCompleted not yet set). New
 // installs get the same pieces inside the setup wizard, which sets the flag.
 // Every step only writes what the user changes on it: skipping through leaves
@@ -262,7 +262,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
         <!-- ── Welcome ── -->
         <template v-if="step === 'welcome'">
           <div class="ob-icon">✨</div>
-          <h2 class="ob-title">Welcome to Simposter 2</h2>
+          <h2 class="ob-title">Welcome to Simposter v2</h2>
           <p class="ob-sub">A lot is new since your last update. This short tour shows the big parts and lets you turn on what you want. Your settings, libraries and posters carried over, and the tour only changes what you change here.</p>
           <p class="ob-hint-text tour-changed">Two things work differently: when Settings → General → Timezone is set (to anything but UTC), scheduled jobs run on that time instead of the container's clock, and in a cron schedule's weekday field 0 now means Sunday, as in standard cron.</p>
           <div class="tour-cards">
@@ -286,7 +286,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
           <div class="ob-icon">🎨</div>
           <h2 class="ob-title">New starter presets</h2>
           <p class="ob-sub">
-            Simposter 2 comes with presets for posters, title cards and thumb art. Tick the ones to add.
+            Simposter v2 comes with presets for posters, title cards and thumb art. Tick the ones to add.
             Presets you already have are never changed.
           </p>
           <div v-if="presetsLoading" class="ob-sub"><span class="ob-spinner" /> Loading…</div>

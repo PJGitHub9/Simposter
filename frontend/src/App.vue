@@ -196,7 +196,7 @@ const showUpdateAnnouncement = computed(
     && settings.v2TourCompleted.value
 )
 
-// v1.9.99: the "Welcome to Simposter 2" walkthrough, once, for installs set up
+// v1.9.99: the "Welcome to Simposter v2" walkthrough, once, for installs set up
 // before v2 (the v2 setup wizard sets v2TourCompleted itself). It stands in for
 // What's New until it is done or skipped. "Not now" hides it for this tab session.
 const v2TourLater = (() => { try { return sessionStorage.getItem('simposter-v2-tour-later') === '1' } catch { return false } })()

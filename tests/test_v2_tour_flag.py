@@ -1,4 +1,4 @@
-"""v1.9.99: the "Welcome to Simposter 2" tour flag. Off by default (an upgraded
+"""v1.9.99: the "Welcome to Simposter v2" tour flag. Off by default (an upgraded
 install sees the tour once), saved when sent, and kept when a page from before
 v2 saves settings without it."""
 import json

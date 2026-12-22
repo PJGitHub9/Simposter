@@ -32,7 +32,7 @@ export function arrLinksNow(groups: LibraryGroup[], instances: ArrInstance[]): M
 }
 
 /** The sync a Radarr & Sonarr step asked for, once the links are saved
- *  (v1.9.157: shared by the setup wizard and the Simposter 2 tour). With the
+ *  (v1.9.157: shared by the setup wizard and the Simposter v2 tour). With the
  *  webhook box ticked: add every library's webhook. With it off (v1.9.148):
  *  nothing new, but a library moved to another Radarr/Sonarr takes its
  *  existing webhook along. null: nothing to do. */

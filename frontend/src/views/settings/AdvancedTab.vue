@@ -284,7 +284,7 @@ const moveApiDown = (api: string) => {
       </div>
       <div class="preset-action-item">
         <div class="preset-info">
-          <strong>Simposter 2 tour</strong>
+          <strong>Simposter v2 tour</strong>
           <p>What's new in v2: starter presets, Radarr and Sonarr webhooks and tags, and each library's artwork plan.</p>
         </div>
         <button @click="openV2Tour" class="secondary">Run the v2 tour</button>

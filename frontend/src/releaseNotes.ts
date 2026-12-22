@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.167',
+    date: '2026-12-22',
+    sections: [
+      { title: 'Changed', items: ['The welcome tour, What\'s new and Settings now say "Simposter v2" instead of "Simposter 2".'] },
+    ],
+  },
+  {
     version: 'v1.9.166',
     date: '2026-12-22',
     sections: [

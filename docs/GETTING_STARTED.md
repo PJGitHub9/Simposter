@@ -226,7 +226,7 @@ Below the groups, **Back up the artwork your servers have now** (ticked on a new
 
 ### 14. Finish
 
-The last page shows what was set up, lists what else Simposter 2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and lists the presets now in Presets. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
+The last page shows what was set up, lists what else Simposter v2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and lists the presets now in Presets. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
 
 <img src="images/wizard-finish.png" alt="Finished" width="420">
 
@@ -234,7 +234,7 @@ To do more titles later, use [Batch Edit](USER_GUIDE.md#batch-edit). If you skip
 
 ### Upgrading from v1 (main or webui-overhaul-dev)
 
-An install set up before v2 skips the wizard and gets a short **Welcome to Simposter 2** tour once instead: add the new starter presets (ones you have are left alone), connect or check Radarr/Sonarr on the same step as the wizard (tick the libraries each one serves, tags, and **Add a webhook for each library**, which starts unticked when Radarr/Sonarr were already connected), and check each library's artwork plan. Nothing changes unless you change it there. **Don't show again** or **Remind me later** close it. The tour also points out two schedule changes: with a timezone set in Settings → General, scheduled jobs run on that time, and in a cron weekday field 0 now means Sunday. **Settings → Advanced → Run the v2 tour** opens it again.
+An install set up before v2 skips the wizard and gets a short **Welcome to Simposter v2** tour once instead: add the new starter presets (ones you have are left alone), connect or check Radarr/Sonarr on the same step as the wizard (tick the libraries each one serves, tags, and **Add a webhook for each library**, which starts unticked when Radarr/Sonarr were already connected), and check each library's artwork plan. Nothing changes unless you change it there. **Don't show again** or **Remind me later** close it. The tour also points out two schedule changes: with a timezone set in Settings → General, scheduled jobs run on that time, and in a cron weekday field 0 now means Sunday. **Settings → Advanced → Run the v2 tour** opens it again.
 
 ---
 

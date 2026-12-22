@@ -20,7 +20,7 @@ type Result = { ok: boolean; message: string }
 // presetFree (v1.9.99): no preset needed; each library's webhook draws its
 // titles with that library's design preset.
 // hooksDefault (v1.9.157): the webhook box starts ticked unless false (the
-// Simposter 2 tour leaves it off for installs that already had Radarr/Sonarr,
+// Simposter v2 tour leaves it off for installs that already had Radarr/Sonarr,
 // so stepping through changes nothing).
 // duringSetup (v1.9.165): a new install's wizard; says a download that lands
 // before Finish may already get a poster.
