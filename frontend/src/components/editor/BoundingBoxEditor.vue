@@ -43,11 +43,16 @@
 
 .label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .value {
   font-weight: 600;
   color: #d8e3ff;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .value { color: var(--text-primary); }
 </style>

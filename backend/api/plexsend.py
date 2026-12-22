@@ -138,6 +138,10 @@ def api_plex_send(req: PlexSendRequest):
     # Pass preset_id so the template renderer can look up linked overlay configs
     if req.preset_id:
         options["preset_id"] = req.preset_id
+    # v1.9.162: collection posters never get overlays.
+    if req.is_collection:
+        from ..overlay_engine import without_overlays
+        options = without_overlays(options)
 
     # Inject Plex media metadata / tmdb_id for overlay badge rendering — collections
     # have no resolution/codec/edition metadata and no TMDb entry, so skip entirely.
@@ -176,7 +180,11 @@ def api_plex_send(req: PlexSendRequest):
         r.raise_for_status()
     except Exception as e:
         logger.error("[PLEX] Upload failed rating_key=%s [%s] err=%s", req.rating_key, movie_details.get("title") or "?", e)
-        raise
+        # A plain re-raise reached the page as "Internal Server Error".
+        code = getattr(getattr(e, "response", None), "status_code", None)
+        if code:
+            raise HTTPException(502, f"Plex refused the poster (HTTP {code}). The log has the details.")
+        raise HTTPException(502, "Couldn't reach Plex to send the poster. The log has the details.")
 
     try:
         library_label = resolve_library_label(req.library_id or movie_details.get("library_id"))
@@ -396,7 +404,7 @@ def api_plex_send_logo(req: PlexLogoSendRequest):
     new_logo_url = None
     try:
         from .. import database as db_mod
-        from .movies import _save_logo_cache, _logo_cache_url
+        from .movies import _save_logo_cache
         logo_path = _save_logo_cache(req.rating_key, logo_bytes, content_type)
         if logo_path:
             new_logo_url = _logo_cache_url(req.rating_key, logo_path)
@@ -424,6 +432,11 @@ def api_plex_send_logo(req: PlexLogoSendRequest):
         except Exception as notif_err:
             logger.debug("[PLEX] Failed to send Apprise notification: %s", notif_err)
 
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(req.rating_key, "plex-1", "logo", library_id=req.library_id)
+    except Exception:
+        pass
     return {"status": "ok", "logo_url": new_logo_url}
 
 
@@ -528,6 +541,11 @@ def api_plex_send_backdrop(req: PlexBackdropSendRequest):
         except Exception as notif_err:
             logger.debug("[PLEX] Failed to send Apprise notification: %s", notif_err)
 
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(req.rating_key, "plex-1", "backdrop", library_id=req.library_id)
+    except Exception:
+        pass
     return {"status": "ok", "art_url": new_art_url}
 
 
@@ -632,6 +650,11 @@ def api_plex_send_square_art(req: PlexSquareArtSendRequest):
     except Exception as notif_err:
         logger.debug("[PLEX] Failed to send Apprise notification: %s", notif_err)
 
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(req.rating_key, "plex-1", "square_art", library_id=req.library_id)
+    except Exception:
+        pass
     return {"status": "ok", "square_art_url": new_square_art_url}
 
 

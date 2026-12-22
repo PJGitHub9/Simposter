@@ -32,7 +32,7 @@ export const setMediaServerOptions = (servers: Array<{ id: string; label: string
   if (def) def.options = [...servers.map(s => ({ value: s.id, label: s.label })), ...opts(MEDIA_SERVER_TYPES)]
 }
 
-export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Lists', 'Dates', 'Maintainerr', 'Item'] as const
+export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Lists', 'Dates', 'Maintainerr', 'Seerr', 'Item'] as const
 
 export const FIELDS: FieldDef[] = [
   {
@@ -65,11 +65,11 @@ export const FIELDS: FieldDef[] = [
   },
   {
     value: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5',
-    note: "Your media server's rating (read during scans); pick the source in Settings → Ratings & Lists.",
+    note: "Your media server's rating (read during scans); pick the source in Settings → Sources.",
   },
   {
     value: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5',
-    note: "Your media server's rating (read during scans); pick the source in Settings → Ratings & Lists.",
+    note: "Your media server's rating (read during scans); pick the source in Settings → Sources.",
   },
   { value: 'mdb_rating', label: 'MDBList score (0-100)', group: 'Ratings', kind: 'number', placeholder: '75', note: 'Needs an MDBList API key.' },
   { value: 'mdb_imdb_rating', label: 'IMDb rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5', note: 'Needs an MDBList API key.' },
@@ -82,7 +82,7 @@ export const FIELDS: FieldDef[] = [
   {
     value: 'list', label: 'On a list', group: 'Lists', kind: 'list',
     placeholder: 'Paste a MDBList, WeTrakr, SIMKL or Floppy list link',
-    note: 'Lists from MDBList, WeTrakr, SIMKL or Floppy (set them up in Settings → Ratings & Lists).',
+    note: 'Lists from MDBList, WeTrakr, SIMKL or Floppy (set them up in Settings → Sources).',
   },
   {
     value: 'label', label: 'Label', group: 'Item', kind: 'text', placeholder: '4K',
@@ -91,6 +91,11 @@ export const FIELDS: FieldDef[] = [
   {
     value: 'media_type', label: 'Movie or show', group: 'Item', kind: 'choice',
     options: opts([['movie', 'Movie'], ['tv', 'TV show']]),
+  },
+  {
+    value: 'poster_level', label: 'Poster', group: 'Item', kind: 'choice',
+    options: opts([['series', 'Series poster'], ['season', 'Season poster'], ['movie', 'Movie poster'], ['episode', 'Title card']]),
+    hint: "Which poster it's drawn on, e.g. \"is Season poster\" to keep a layer off the series poster, or \"is Title card\" for a layer only on episode title cards.",
   },
   { value: 'year', label: 'Year', group: 'Item', kind: 'number', placeholder: '2024' },
   {
@@ -148,6 +153,41 @@ export const FIELDS: FieldDef[] = [
   {
     value: 'maintainerr_collection', label: 'Maintainerr collection', group: 'Maintainerr', kind: 'text', placeholder: 'Leaving Soon',
     hint: "A Maintainerr collection it's in.", note: 'Needs Maintainerr',
+  },
+  {
+    value: 'requested_by', label: 'Requested by', group: 'Seerr', kind: 'text', placeholder: 'jan',
+    hint: 'Someone who requested it in Seerr (their display name).', note: 'Needs Seerr',
+  },
+  {
+    value: 'request_count', label: 'Number of requesters', group: 'Seerr', kind: 'number', placeholder: '2',
+    hint: 'How many people requested it.', note: 'Needs Seerr',
+  },
+  {
+    value: 'days_since_request', label: 'Days since requested', group: 'Seerr', kind: 'number', placeholder: '7',
+    hint: 'Days since the first request, e.g. "is at most 7" for new requests.', note: 'Needs Seerr',
+  },
+  {
+    value: 'approved_by', label: 'Approved by', group: 'Seerr', kind: 'text', placeholder: 'admin',
+    hint: 'Who approved the request in Seerr.', note: 'Needs Seerr',
+  },
+  {
+    value: 'seerr_status', label: 'Seerr status', group: 'Seerr', kind: 'choice',
+    options: opts([['available', 'Available'], ['partially_available', 'Partially available'],
+      ['processing', 'Processing'], ['pending', 'Pending'], ['deleted', 'Deleted']]),
+    hint: 'The status Seerr shows for the title, e.g. "Partially available" when seasons are missing.', note: 'Needs Seerr',
+  },
+  {
+    value: 'requested_4k', label: 'Requested in 4K', group: 'Seerr', kind: 'choice',
+    options: opts([['yes', 'Yes'], ['no', 'No']]), hint: 'Someone requested the 4K version.', note: 'Needs Seerr',
+  },
+  {
+    value: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', kind: 'number', placeholder: '3',
+    hint: 'Shows: how many seasons were requested, by anyone.', note: 'Needs Seerr',
+  },
+  {
+    value: 'season_requested', label: 'This season requested', group: 'Seerr', kind: 'choice',
+    options: opts([['yes', 'Yes'], ['no', 'No']]),
+    hint: 'Season posters only: someone requested this season. Not set on series and movie posters.', note: 'Needs Seerr',
   },
 ]
 
@@ -315,8 +355,8 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'audio_codec', label: 'Audio codec', group: 'Audio', example: 'truehd' },
   { key: 'audio_channels', label: 'Audio channels', group: 'Audio', example: '8' },
   { key: 'audio_language', label: 'Audio language', group: 'Audio', example: 'en' },
-  { key: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', example: '8.4', note: "Your media server's rating (read during scans); pick the source in Settings → Ratings & Lists." },
-  { key: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', example: '9.1', note: "Your media server's rating (read during scans); pick the source in Settings → Ratings & Lists." },
+  { key: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', example: '8.4', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
+  { key: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', example: '9.1', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
   { key: 'mdb_rating', label: 'MDBList score (0-100)', group: 'Ratings', example: '82', note: 'Needs an MDBList API key' },
   { key: 'mdb_imdb_rating', label: 'IMDb rating', group: 'Ratings', example: '8.0', note: 'Needs an MDBList API key' },
   { key: 'mdb_tomatoes_rating', label: 'Rotten Tomatoes', group: 'Ratings', example: '83', note: 'Needs an MDBList API key' },
@@ -328,20 +368,41 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'mdb_metacriticuser_rating', label: 'Metacritic user score', group: 'Ratings', example: '7.6', note: 'Needs an MDBList API key' },
   { key: 'mdb_myanimelist_rating', label: 'MyAnimeList score', group: 'Ratings', example: '8.7', note: 'Needs an MDBList API key' },
   { key: 'mdb_average_rating', label: 'MDBList average', group: 'Ratings', example: '79', note: 'Needs an MDBList API key' },
+  { key: 'episode_code', label: 'Episode code', group: 'Episode', example: 'S01E05', note: 'Title cards only' },
+  { key: 'episode_title', label: 'Episode title', group: 'Episode', example: 'Pilot', note: 'Title cards only' },
+  { key: 'episode', label: 'Episode number', group: 'Episode', example: '5', note: 'Title cards only' },
+  { key: 'season_number', label: 'Season number', group: 'Episode', example: '1', note: 'Season posters and title cards' },
   { key: 'countdown', label: 'Countdown (days)', group: 'Dates', example: '37', note: 'Set "Countdown to" on this layer' },
   { key: 'leaving', label: 'Leaving (today, tomorrow, Wednesday, Nov 12)', group: 'Maintainerr', example: 'tomorrow', note: 'Needs Maintainerr' },
   { key: 'leaving_date', label: 'Leaving date', group: 'Maintainerr', example: 'Nov 12', note: 'Needs Maintainerr' },
   { key: 'leaving_day', label: 'Leaving weekday', group: 'Maintainerr', example: 'Wednesday', note: 'Needs Maintainerr' },
   { key: 'leaving_days', label: 'Days until leaving', group: 'Maintainerr', example: '6', note: 'Needs Maintainerr' },
+  { key: 'requested_by', label: 'Requested by (first requester)', group: 'Seerr', example: 'Mom', note: 'Needs Seerr' },
+  { key: 'requested_by_all', label: 'Requested by (everyone)', group: 'Seerr', example: 'Mom, Aunt Mary', note: 'Needs Seerr' },
+  { key: 'requested_date', label: 'Request date', group: 'Seerr', example: '2026-11-02', note: 'Needs Seerr' },
+  { key: 'request_count', label: 'Number of requesters', group: 'Seerr', example: '2', note: 'Needs Seerr' },
+  { key: 'days_since_request', label: 'Days since requested', group: 'Seerr', example: '3', note: 'Needs Seerr' },
+  { key: 'approved_by', label: 'Approved by', group: 'Seerr', example: 'Admin', note: 'Needs Seerr' },
+  { key: 'seerr_status', label: 'Seerr status', group: 'Seerr', example: 'Partially available', note: 'Needs Seerr' },
+  { key: 'requested_seasons', label: 'Requested seasons', group: 'Seerr', example: 'S1–S3', note: 'Needs Seerr' },
+  { key: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', example: '3', note: 'Needs Seerr' },
 ]
 
-export const TEXT_VARIABLE_GROUPS = ['Item', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr'] as const
+export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr', 'Seerr'] as const
 
 /** Fields and {text} values that only have data with an MDBList API key. */
 export const needsMdblist = (item: { note?: string }): boolean => /MDBList/i.test(item.note || '')
 
 /** Fields and {text} values that only have data once Maintainerr is set up. */
 export const needsMaintainerr = (item: { note?: string }): boolean => /Maintainerr/i.test(item.note || '')
+
+/** Fields and {text} values that only have data once Seerr is set up. */
+export const needsSeerr = (item: { note?: string }): boolean => /Seerr/.test(item.note || '')
+
+/** Context keys that come from Seerr (rule fields and {text} values). */
+export const SEERR_KEYS = new Set(['requested_by', 'requested_by_all', 'requested_date', 'request_count',
+  'days_since_request', 'approved_by', 'seerr_status', 'requested_4k', 'requested_seasons', 'requested_season_count',
+  'season_requested'])
 
 /** Context keys that come from Maintainerr (rule fields and {text} values). */
 export const MAINTAINERR_KEYS = new Set(['removal_date', 'days_until_removal', 'maintainerr_collection',

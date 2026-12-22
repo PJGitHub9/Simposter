@@ -1,25 +1,68 @@
 // Poster modes (backend/poster_mode.py): per library group and title, who makes
 // the poster. full = Simposter; overlay_only = overlays on a clean copy;
-// leave_alone = Simposter doesn't touch it.
+// leave_alone = Simposter doesn't touch it. mediux / mediux_overlay = MediUX
+// first: each piece from the best-ranked MediUX creator, else the template.
 import { ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
-export type PosterMode = 'full' | 'overlay_only' | 'leave_alone'
+export type PosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 
+// Poster plan wording (v1.9.37): where the poster comes from, plus overlays.
+// The stored mode names (full, overlay_only, ...) are unchanged.
 export const MODE_LABELS: Record<PosterMode, string> = {
-  full: 'Full',
-  overlay_only: 'Overlay only',
-  leave_alone: 'Leave alone',
+  full: 'Simposter design',
+  overlay_only: 'Server poster + overlays',
+  leave_alone: 'Keep server poster',
+  mediux: 'MediUX (auto pick)',
+  mediux_overlay: 'MediUX (auto pick) + overlays',
+}
+
+/** What each mode does, for tooltips on the mode pickers. */
+export const MODE_HELP: Record<PosterMode, string> = {
+  full: "Simposter makes the poster with the library's design preset.",
+  overlay_only: "Keeps the server's poster and adds overlays from the preset last used on the title, else the library's MediUX overlay preset, else its design preset.",
+  leave_alone: "Keeps the server's poster. Automatic sends skip it; a poster you send from the editor still replaces it.",
+  mediux: "Uses the poster from your highest-ranked MediUX creator, and moves up when a better one posts it. While none has one, the title gets the rule's or library's Until then choice.",
+  mediux_overlay: 'Like MediUX (auto pick), with your preset\'s overlays on top.',
+}
+
+export const MEDIUX_MODES: PosterMode[] = ['mediux', 'mediux_overlay']
+
+/** The preset an Overlay only title's overlays come from when Simposter redraws
+ *  them on its own (GET /api/overlay-only/preset). */
+export interface OverlayOnlyPreset {
+  template_id: string
+  preset_id: string
+  preset_name: string
+  source: 'last_drawn' | 'last_sent' | 'library' | 'auto_generate'
+}
+
+export const OVERLAY_ONLY_SOURCE: Record<OverlayOnlyPreset['source'], string> = {
+  last_drawn: 'the preset last drawn on it',
+  last_sent: 'the preset it was last sent with',
+  library: "this library's MediUX overlay preset",
+  auto_generate: "this library's design preset",
+}
+
+export async function getOverlayOnlyPreset(q: {
+  server_id: string; rating_key: string; library_id: string; media_type: 'movie' | 'tv'; tmdb_id?: number | string | null
+}): Promise<OverlayOnlyPreset | null> {
+  const p = new URLSearchParams({ server_id: q.server_id, rating_key: q.rating_key, library_id: q.library_id, media_type: q.media_type })
+  if (q.tmdb_id) p.set('tmdb_id', String(q.tmdb_id))
+  const res = await fetch(`${getApiBase()}/api/overlay-only/preset?${p}`)
+  if (!res.ok) return null
+  return (await res.json()).preset ?? null
 }
 
 export function modeLabel(mode?: string | null): string {
-  return MODE_LABELS[(mode || 'full') as PosterMode] || 'Full'
+  return MODE_LABELS[(mode || 'full') as PosterMode] || MODE_LABELS.full
 }
 
 /** Which small icon a card shows: none for Full. */
-export function modeIcon(mode?: string | null): 'overlay' | 'lock' | null {
+export function modeIcon(mode?: string | null): 'overlay' | 'lock' | 'mediux' | null {
   if (mode === 'overlay_only') return 'overlay'
   if (mode === 'leave_alone') return 'lock'
+  if (mode === 'mediux' || mode === 'mediux_overlay') return 'mediux'
   return null
 }
 
@@ -54,6 +97,7 @@ export async function setPosterModes(
   mediaType: 'movie' | 'tv',
   items: ModeItem[],
   mode: PosterMode | null,
+  waitForApply = false,
 ): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/poster-modes/set`, {
     method: 'POST',
@@ -63,6 +107,7 @@ export async function setPosterModes(
       media_type: mediaType,
       items: items.map(i => ({ tmdb_id: i.tmdb_id ?? undefined, tvdb_id: i.tvdb_id ?? undefined })),
       mode,
+      wait_for_apply: waitForApply,
     }),
   })
   if (!res.ok) throw new Error(await res.text())
@@ -103,21 +148,28 @@ export async function fetchRuleCounts(groupId: string): Promise<(number | null)[
 export const ruleMatchCounts = ref<Record<string, (number | null)[]>>({})
 
 // 'lost' = Full titles whose rule stopped matching (poster_mode_warning set).
-export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost'; label: string }[] = [
-  { value: '', label: 'All modes' },
-  { value: 'full', label: 'Full' },
-  { value: 'overlay_only', label: 'Overlay only' },
-  { value: 'leave_alone', label: 'Leave alone' },
+// 'following' = posters that follow a MediUX set (imported and followed, v1.9.42).
+export const MODE_FILTER_OPTIONS: { value: '' | PosterMode | 'lost' | 'following'; label: string }[] = [
+  { value: '', label: 'All poster plans' },
+  { value: 'full', label: MODE_LABELS.full },
+  { value: 'mediux', label: MODE_LABELS.mediux },
+  { value: 'mediux_overlay', label: MODE_LABELS.mediux_overlay },
+  { value: 'leave_alone', label: MODE_LABELS.leave_alone },
+  { value: 'following', label: 'MediUX set you picked' },
+  { value: 'overlay_only', label: MODE_LABELS.overlay_only },
   { value: 'lost', label: 'Lost its rule' },
 ]
 
 /** Poster mode filter used by the Movies / TV Shows grids. */
 export function matchesModeFilter(
-  item: { poster_mode?: string | null; poster_mode_warning?: string | null },
+  item: { poster_mode?: string | null; poster_mode_warning?: string | null; poster_following?: unknown },
   filter: string,
 ): boolean {
   if (!filter) return true
   if (filter === 'lost') return !!item.poster_mode_warning
+  // A followed set's poster is the set's, whatever mode is stored under it.
+  if (filter === 'following') return !!item.poster_following
+  if (item.poster_following) return false
   return (item.poster_mode || 'full') === filter
 }
 

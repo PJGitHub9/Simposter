@@ -5,8 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
-from ..config import settings, logger, resolve_library_ids, SECRET_MASK, SECRET_FIELD_PATHS, same_origin
-from ..schemas import UISettings
+from ..config import (settings, logger, resolve_library_ids, SECRET_MASK, SECRET_FIELD_PATHS, same_origin,
+                      SECRET_LIST_FIELD_PATHS, mask_list_secret, unmask_list_secrets)
+from ..schemas import UISettings, _DEFAULT_CLEANUP_CATEGORIES
 from ..save_paths import DEFAULT_MOVIE_SAVE_LOCATION, DEFAULT_TV_SAVE_LOCATION
 from .. import database as db
 
@@ -21,6 +22,11 @@ def _mask_secrets(data: dict) -> dict:
         section_data = masked.get(section)
         if isinstance(section_data, dict) and section_data.get(field):
             masked[section] = {**section_data, field: SECRET_MASK}
+    for section, field in SECRET_LIST_FIELD_PATHS:
+        section_data = masked.get(section)
+        if isinstance(section_data, dict) and isinstance(section_data.get(field), list):
+            masked[section] = {**section_data, field: [mask_list_secret(v) if isinstance(v, str) and v else v
+                                                       for v in section_data[field]]}
     return masked
 
 
@@ -39,6 +45,11 @@ def _restore_unchanged_secrets(incoming: dict, current: dict) -> dict:
                 incoming_section[field] = ""
                 continue
             incoming_section[field] = stored_section.get(field, "")
+    for section, field in SECRET_LIST_FIELD_PATHS:
+        incoming_section = incoming.get(section)
+        if isinstance(incoming_section, dict) and isinstance(incoming_section.get(field), list):
+            stored_section = current.get(section) or {}
+            incoming_section[field] = unmask_list_secrets(incoming_section[field], stored_section.get(field))
     return incoming
 
 
@@ -196,6 +207,9 @@ def _normalize_plex_payload(data: dict) -> dict:
     return data
 
 
+_OLD_LEGACY_DEFAULT = "/config/output/{library}/{title}.jpg"
+
+
 def _migrate_legacy_save_location(merged: dict) -> dict:
     """One-time, idempotent migration for the pre-consolidation `saveLocation` field:
     if a user customized only that legacy field and never touched the newer
@@ -208,6 +222,10 @@ def _migrate_legacy_save_location(merged: dict) -> dict:
         return merged
     if merged.get("movieSaveLocation") == DEFAULT_MOVIE_SAVE_LOCATION:
         merged["movieSaveLocation"] = legacy
+    # v1.9.139: the old untouched default ("{title}.jpg", which every
+    # webui-overhaul-dev install stores) is the movie path only: TV keeps its own.
+    if legacy == _OLD_LEGACY_DEFAULT:
+        return merged
     if merged.get("tvShowSaveLocation") == DEFAULT_TV_SAVE_LOCATION:
         merged["tvShowSaveLocation"] = legacy
     return merged
@@ -402,10 +420,19 @@ def _read_settings(include_env: bool = True) -> UISettings:
         # Normalize legacy values before merging
         data = _normalize_plex_payload(data)
 
+        # v1.9.158: the default for "When Simposter already made this poster"
+        # became "resend" for new installs. Saved settings without the field
+        # (from before it existed) have always behaved as "regenerate"
+        # (auto_generate/webhooks read the raw value), so they keep it.
+        # A new install has no automation settings saved yet, so it gets the new default.
+        _auto = data.get("automation")
+        if isinstance(_auto, dict) and _auto and "existingContentMode" not in _auto:
+            data = {**data, "automation": {**_auto, "existingContentMode": "regenerate"}}
+
         # Merge with defaults so newly added fields are included
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False)
         merged = {**defaults, **data}
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {**defaults.get(nested_key, {}), **data.get(nested_key, {})}
 
         # ENV variables are now copied to DB on container startup instead of runtime overrides
@@ -440,13 +467,24 @@ def _read_settings(include_env: bool = True) -> UISettings:
         return UISettings(**merged)
     except Exception as e:
         logger.error(f"[UI_SETTINGS] Failed to read settings: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to read settings: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't read the settings. The log has the details.")
 
 
 @router.get("/ui-settings")
 def get_ui_settings():
     settings_obj = _read_settings()
     data = settings_obj.model_dump(exclude_none=False, exclude_defaults=False, exclude_unset=False)
+    # Each library's artwork plan, built from its settings (v1.9.93, art_plan.py).
+    from .. import art_plan
+    for g in data.get("libraryGroups") or []:
+        if isinstance(g, dict):
+            try:
+                g["artPlan"] = art_plan.normalize(art_plan.from_legacy(g, data))
+            except Exception as e:
+                logger.warning("[UI_SETTINGS] Artwork plan for %s: %s", g.get("id"), e)
+                g["artPlan"] = None
     return JSONResponse(content=_mask_arr_secrets(_mask_media_server_secrets(_mask_secrets(data))))
 
 @router.get("/ping")
@@ -458,12 +496,36 @@ def api_ping():
     }
 
 
+def _version_tuple(v) -> tuple:
+    try:
+        return tuple(int(x) for x in str(v).lstrip("vV").split("."))
+    except (TypeError, ValueError):
+        return ()
+
+
+@router.post("/ui-settings/last-seen-version")
+def set_last_seen_version(payload: dict):
+    """v1.9.139: remember the newest version whose What's new this install has
+    seen, on the server, so every browser agrees. Never moves backwards."""
+    version = str((payload or {}).get("version") or "").strip()
+    if not _version_tuple(version):
+        raise HTTPException(400, "version must look like v1.2.3")
+    data = db.get_ui_settings() or {}
+    if _version_tuple(data.get("last_seen_version")) < _version_tuple(version):
+        data["last_seen_version"] = version
+        db.save_ui_settings(data)
+    return {"last_seen_version": data.get("last_seen_version")}
+
+
 @router.post("/ui-settings")
 def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bool = False):
     # Silo rating keys carry no server part (CLAUDE.md Quirk #240), so only one
     # Silo server can be configured.
     if sum(1 for s in (payload.mediaServers or []) if getattr(s, "type", None) == "silo") > 1:
         raise HTTPException(400, "Only one Silo server can be added")
+    _history_days = getattr(payload.scheduler, "cleanupHistoryDays", 180) if payload.scheduler else 180
+    if _history_days is None or _history_days < 1:
+        raise HTTPException(400, "Cleanup history must be at least 1 day")
     try:
         # Merge defaults + current + incoming payload to avoid losing fields
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False, exclude_unset=False)
@@ -490,6 +552,13 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         if "maintainerr" in payload.model_fields_set and isinstance(_new_mtr, dict)                 and _new_mtr.get("apiKey") in (SECRET_MASK, "", None):
             if not same_origin(_new_mtr.get("url"), _old_mtr.get("url")):
                 incoming["maintainerr"] = {**_new_mtr, "apiKey": ""}
+        # Same rule for the Seerr API key.
+        _old_srr = (current.get("seerr") or {})
+        _new_srr = (incoming.get("seerr") or {})
+        if "seerr" in payload.model_fields_set and isinstance(_new_srr, dict) \
+                and _new_srr.get("apiKey") in (SECRET_MASK, "", None):
+            if not same_origin(_new_srr.get("url"), _old_srr.get("url")):
+                incoming["seerr"] = {**_new_srr, "apiKey": ""}
         incoming = _restore_unchanged_secrets(incoming, current)
         incoming = _restore_unchanged_media_server_secrets(incoming, current)
         incoming = _restore_unchanged_arr_secrets(incoming, current)
@@ -498,7 +567,16 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         # older client, or a page loaded before one was added) keeps the stored one.
         if "arrInstances" not in payload.model_fields_set:
             merged["arrInstances"] = current.get("arrInstances") or []
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        # v1.9.99: a page from before v2 doesn't send the tour flag; keep the stored one.
+        if "v2_tour_completed" not in payload.model_fields_set:
+            merged["v2_tour_completed"] = bool(current.get("v2_tour_completed"))
+        # v1.9.139: only its own endpoint moves the last seen version.
+        _seen = current.get("last_seen_version")
+        if _seen and _version_tuple(_seen):
+            merged["last_seen_version"] = _seen
+        else:
+            merged.pop("last_seen_version", None)
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {
                 **defaults.get(nested_key, {}),
                 **current.get(nested_key, {}),
@@ -511,13 +589,15 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             merged["posterApi"] = current.get("posterApi") or defaults.get("posterApi")
         if "maintainerr" not in payload.model_fields_set:
             merged["maintainerr"] = current.get("maintainerr") or defaults.get("maintainerr")
+        if "seerr" not in payload.model_fields_set:
+            merged["seerr"] = current.get("seerr") or defaults.get("seerr")
         if "mediux" not in payload.model_fields_set:
             merged["mediux"] = current.get("mediux") or defaults.get("mediux")
         else:
             # A client from before creator ranking (Quirk #250) sends only apiKey; the
             # model fills the other fields with defaults, which mustn't wipe them.
             _mdx_set = getattr(payload.mediux, "model_fields_set", set())
-            for _f in ("creatorRanking", "retryUnranked", "retryUnrankedDays"):
+            for _f in ("creatorRanking", "retryUnranked", "retryUnrankedDays", "switchToRanked", "switchHandPicked"):
                 if _f not in _mdx_set and _f in (current.get("mediux") or {}):
                     merged["mediux"][_f] = current["mediux"][_f]
 
@@ -582,6 +662,23 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
                     mirror["enabled"] = False
             g["mirror"] = mirror
 
+        # The preferred server (the library pages' "Show from" picker) and the
+        # manual collection matches are saved by their own endpoints too
+        # (/library-group/preferred-server, /collection-matching). A store loaded
+        # before that change would put the old value back, so keep the stored
+        # copy; only removing a media server clears its entries here.
+        stored_groups = {g.get("id"): g for g in (current.get("libraryGroups") or []) if isinstance(g, dict)}
+        for g in merged.get("libraryGroups") or []:
+            if not isinstance(g, dict) or g.get("id") not in stored_groups:
+                continue
+            stored = stored_groups[g.get("id")]
+            pref = stored.get("preferredServerId")
+            g["preferredServerId"] = None if pref in removed_ids else pref
+            overrides = stored.get("collectionMatchOverrides") or {}
+            if isinstance(overrides, dict):
+                g["collectionMatchOverrides"] = {k: v for k, v in overrides.items()
+                                                 if str(k).split(":", 1)[0] not in removed_ids}
+
         # Poster mode rules: a group whose payload doesn't carry posterModeRules
         # (an older client, or a store loaded before the field existed) keeps
         # the stored list; an explicit list, including [], replaces it.
@@ -594,6 +691,22 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         for g in merged.get("libraryGroups") or []:
             if isinstance(g, dict) and g.get("id") not in sent_rules and g.get("id") in stored_rules:
                 g["posterModeRules"] = stored_rules[g.get("id")] or []
+
+        # The library default poster plan (v1.9.43): kept when not sent, like the rules.
+        sent_default = set()
+        if "libraryGroups" in payload.model_fields_set:
+            for pg in payload.libraryGroups or []:
+                if "posterModeDefault" in pg.model_fields_set:
+                    sent_default.add(pg.id)
+        stored_default = {g.get("id"): g.get("posterModeDefault") for g in (current.get("libraryGroups") or [])
+                          if isinstance(g, dict)}
+        for g in merged.get("libraryGroups") or []:
+            if not isinstance(g, dict):
+                continue
+            if g.get("id") not in sent_default and g.get("id") in stored_default:
+                g["posterModeDefault"] = stored_default[g.get("id")]
+            if g.get("posterModeDefault") not in (None, "overlay_only", "leave_alone", "mediux", "mediux_overlay"):
+                g["posterModeDefault"] = None
 
         # A group's Radarr/Sonarr link: kept when the group's payload doesn't
         # carry the field, and cleared when the instance no longer exists.
@@ -609,8 +722,15 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
                 continue
             if g.get("id") not in sent_arr and g.get("id") in stored_arr:
                 g["arrInstanceId"] = stored_arr[g.get("id")]
-            if g.get("arrInstanceId") and g.get("arrInstanceId") not in arr_ids_after:
+            from ..arr_client import ARR_NONE, library_arr_id
+            # "none" (v1.9.156): unticked on every Radarr/Sonarr card, kept as is.
+            if g.get("arrInstanceId") and g.get("arrInstanceId") != ARR_NONE \
+                    and g.get("arrInstanceId") not in arr_ids_after:
                 g["arrInstanceId"] = None
+            # One Radarr/Sonarr per library (v1.9.145): a library with none
+            # gets the first enabled one of its kind, as webhooks already did.
+            if not g.get("arrInstanceId") and g.get("members"):
+                g["arrInstanceId"] = library_arr_id(g, merged.get("arrInstances") or []) or None
 
         # Track an explicit Plex removal (see PlexSettings.ignoreEnvCredentials).
         # Computed here rather than trusted from the payload: the frontend
@@ -625,6 +745,27 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         else:
             merged_plex["ignoreEnvCredentials"] = bool(current_plex.get("ignoreEnvCredentials"))
         merged["plex"] = merged_plex
+
+        # Artwork plans (v1.9.93): a plan that differs from the one the stored
+        # settings give was edited on the page, so it's written into those
+        # settings; an unchanged one is ignored (other fields sent with it, for
+        # example from the poster setup guide, win). The plan itself isn't stored.
+        from .. import art_plan
+        stored_groups = {g.get("id"): g for g in (current.get("libraryGroups") or []) if isinstance(g, dict)}
+        for g in merged.get("libraryGroups") or []:
+            if not isinstance(g, dict):
+                continue
+            plan = g.pop("artPlan", None)
+            if not isinstance(plan, dict):
+                continue
+            before = stored_groups.get(g.get("id"))
+            try:
+                if before is not None and art_plan.same(plan, art_plan.from_legacy(before, current)):
+                    continue
+                art_plan.apply(g, merged, plan)
+                logger.info("[UI_SETTINGS] Artwork plan saved for library group %s", g.get("name") or g.get("id"))
+            except Exception as e:
+                logger.warning("[UI_SETTINGS] Couldn't save the artwork plan for %s: %s", g.get("id"), e)
 
         merged = _normalize_plex_payload(merged)
         _apply_runtime_settings(merged)
@@ -666,6 +807,15 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             except Exception as mtr_err:
                 logger.debug("[UI_SETTINGS] Clearing the Maintainerr snapshot failed: %s", mtr_err)
 
+        # Same for Seerr: another server (or key) means other requests.
+        _srr_key = lambda d: (str(d.get("url") or ""), str(d.get("apiKey") or ""))
+        if _srr_key(current.get("seerr") or {}) != _srr_key(merged.get("seerr") or {}):
+            try:
+                from .. import seerr_data
+                seerr_data.clear()
+            except Exception as srr_err:
+                logger.debug("[UI_SETTINGS] Clearing the Seerr snapshot failed: %s", srr_err)
+
         # Apply retry scheduler setting
         try:
             from ..scheduler import schedule_poster_retry, cancel_poster_retry
@@ -685,16 +835,36 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             if scheduler_settings.get("cleanupEnabled", False):
                 schedule_cleanup(
                     scheduler_settings.get("cleanupCronExpression", "0 3 * * 0"),
-                    scheduler_settings.get("cleanupCategories") or [
-                        "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
-                        "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history",
-                    ],
+                    scheduler_settings.get("cleanupCategories") or list(_DEFAULT_CLEANUP_CATEGORIES),
                     int(scheduler_settings.get("cleanupHistoryDays", 180)),
                 )
             else:
                 cancel_cleanup()
         except Exception as cleanup_sched_err:
             logger.debug("[UI_SETTINGS] Failed to apply cleanup scheduler: %s", cleanup_sched_err)
+
+        # Apply the library scan schedule when it changed (v1.9.140): the setup
+        # wizard saves it with the rest of the settings, and until now it only
+        # took effect after a restart.
+        try:
+            from ..scheduler import schedule_library_scan, cancel_library_scan, scan_library_ids
+            old_s, new_s = current.get("scheduler") or {}, merged.get("scheduler") or {}
+            key = lambda sc: (bool(sc.get("enabled")), str(sc.get("cronExpression") or ""), scan_library_ids(sc))
+            if key(old_s) != key(new_s):
+                if new_s.get("enabled"):
+                    schedule_library_scan(str(new_s.get("cronExpression") or "0 1 * * *"), scan_library_ids(new_s))
+                else:
+                    cancel_library_scan()
+        except Exception as scan_sched_err:
+            logger.debug("[UI_SETTINGS] Failed to apply the library scan schedule: %s", scan_sched_err)
+
+        # Schedules follow the Timezone setting, so re-time them when it changes.
+        if str(current.get("timezone") or "") != str(merged.get("timezone") or ""):
+            try:
+                from ..scheduler import apply_schedule_timezone
+                apply_schedule_timezone()
+            except Exception as tz_err:
+                logger.debug("[UI_SETTINGS] Re-timing schedules failed: %s", tz_err)
 
         # Delete JSON files after successful migration
         for json_file in [_settings_file, _legacy_settings_file]:
@@ -714,4 +884,6 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         return _mask_arr_secrets(_mask_media_server_secrets(_mask_secrets(merged_with_env)))
     except Exception as e:
         logger.error(f"[UI_SETTINGS] Failed to save settings: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to save settings: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't save the settings. The log has the details.")

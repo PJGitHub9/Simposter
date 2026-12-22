@@ -189,7 +189,7 @@ defineExpose({ apply, changed })
     </div>
 
     <p class="ob-hint-text">
-      Sign in to your WeTrakr and SIMKL accounts later in Settings → Ratings &amp; Lists.
+      Sign in to your WeTrakr and SIMKL accounts later in Settings → Sources.
     </p>
   </div>
 </template>

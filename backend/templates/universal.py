@@ -85,6 +85,23 @@ def _resize_cover(
     return out
 
 
+def place_on_short_canvas(img: Image.Image, target_w: int, target_h: int, zoom: float = 1.0,
+                          shift_y: float = 0.0, shift_x: float = 0.0, thumb: bool = False) -> tuple:
+    """Square/Thumb canvas: (image, paste_y). The shift moves the crop window within
+    the cover-resize's slack (real content revealed, Quirk #43/#44). On the Thumb
+    canvas a 16:9 backdrop has no vertical slack, so the shift did nothing there;
+    with no slack the shift is a pixel offset instead, as on the poster canvas
+    (Quirk #53). Square (2:3 poster, lots of slack) is unchanged."""
+    out = _resize_cover(img, target_w, target_h, zoom=zoom, shift_y=shift_y, shift_x=shift_x)
+    if thumb and shift_y:
+        w, h = img.size
+        if w and h:
+            new_h = int(h * max(target_w / w, target_h / h) * max(zoom, 0.01))
+            if new_h - target_h < 2:
+                return out, int(shift_y * target_h)
+    return out, 0
+
+
 def _add_vignette(img: Image.Image, strength: float) -> Image.Image:
     """Radial vignette; strength 0..1."""
     if strength <= 0:
@@ -130,13 +147,17 @@ def _add_grain(img: Image.Image, amount: float) -> Image.Image:
 
 def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     """Convert #RRGGBB (or RRGGBB) to (r,g,b)."""
-    h = hex_color.lstrip("#")
+    h = str(hex_color or "").strip().lstrip("#")
+    if len(h) == 8:  # #RRGGBBAA: the alpha isn't used here
+        h = h[:6]
+    if len(h) == 3:  # #RGB
+        h = "".join(c * 2 for c in h)
     if len(h) != 6:
         return (255, 255, 255)
-    r = int(h[0:2], 16)
-    g = int(h[2:4], 16)
-    b = int(h[4:6], 16)
-    return (r, g, b)
+    try:
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    except ValueError:  # "#zzzzzz" used to stop the whole render
+        return (255, 255, 255)
 
 
 def _solid_color_logo(logo: Image.Image, color: tuple[int, int, int]) -> Image.Image:
@@ -904,6 +925,14 @@ def _render_text_overlay(
     text = text.replace("{year}", movie_year)
     text = text.replace("{season}", season_text)
     text = text.replace("{season number}", season_number)
+    # Title cards (v1.9.86): the episode's values. Only text that names them changes.
+    if "{episode" in text:
+        ep_title = str(options.get("episode_title", ""))
+        ep_number = str(options.get("episode_number", ""))
+        ep_code = str(options.get("episode_code", ""))
+        text = text.replace("{episode title}", ep_title).replace("{episode_title}", ep_title)
+        text = text.replace("{episode code}", ep_code).replace("{episode_code}", ep_code)
+        text = text.replace("{episode}", ep_number)
 
     # Apply text transform
     if text_transform == "uppercase":
@@ -933,6 +962,15 @@ def _render_text_overlay(
         max_text_width = W - margin_left - margin_right
         box_cx = W / 2
         box_cy = H * position_y
+
+    # Keep the wrap width inside the canvas. A box that already fits is untouched
+    # (same pixels as before). One that runs past an edge -- e.g. text using the
+    # logo's box on the Thumb canvas, where the Thumb Art editor's Logo Size (150%
+    # by default) made a 1523 px box 2284 px wide on a 2000 px canvas -- wrapped
+    # its lines to that width, so they ran off both sides.
+    room = 2 * min(box_cx, W - box_cx)
+    if max_text_width > room:
+        max_text_width = max(50, int(room - 2 * max(20, W * 0.03)))
 
     def layout_at_size(size: int):
         """Load the font at `size`, wrap `text` to max_text_width, and measure the
@@ -1070,6 +1108,14 @@ def _render_text_overlay(
     # Calculate Y position — centered on the block's anchor (which is the box center
     # unless bbox mode + a non-center vertical align shifted it, see above).
     y_pos = int(anchor_cy - total_height / 2)
+    # Keep the block on the canvas: text placed low (e.g. a box near the bottom)
+    # that wraps to more lines grew past the bottom edge and was cut off. Text
+    # that already fits is untouched.
+    _edge = int(max(20, H * 0.03))
+    if y_pos + total_height > H - _edge:
+        y_pos = int(H - _edge - total_height)
+    if y_pos < _edge and total_height <= H - 2 * _edge:
+        y_pos = _edge
 
     # Create layer for text with extra space for shadow/stroke
     padding = max(shadow_blur + abs(shadow_offset_x) + abs(shadow_offset_y), stroke_width) + 50
@@ -1133,6 +1179,12 @@ def _render_text_overlay(
             # Blur shadow
             shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(shadow_blur))
             text_layer = Image.alpha_composite(text_layer, shadow_layer)
+            # alpha_composite returns a new image, so `draw` still points at the old
+            # layer and the text below never shows (only its shadow). Kept as is for
+            # existing templates (their pixels must not change); title cards opt in
+            # to the fix through for_template (v1.9.86).
+            if options.get("text_shadow_keeps_fill"):
+                draw = ImageDraw.Draw(text_layer)
 
         # Draw text with stroke/outline if enabled
         if stroke_enabled:
@@ -1229,8 +1281,9 @@ def build_base_poster(
         # slack, revealing more real source content -- there's genuinely more
         # slack to work with on a square canvas (a 2:3 poster covering a 1:1
         # canvas), and no black-border look is wanted here (Quirk #43/#44).
-        poster = _resize_cover(background, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y, shift_x=poster_shift_x)
-        base.paste(poster, (0, 0))
+        poster, paste_y = place_on_short_canvas(background, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
+                                                shift_x=poster_shift_x, thumb=options.get("canvas_mode") == "thumb")
+        base.paste(poster, (0, paste_y))
     else:
         # Default 2:3 canvas: shift is a raw pixel paste-offset onto the black
         # base canvas, not a crop-window move -- at larger values this can move
@@ -1694,6 +1747,12 @@ def apply_overlay_config(
                     if filled is None:
                         continue
                     element = {**element, "text": filled}
+                if element.get("type") == "custom_image" and overlay_engine._uses_seerr_avatar(element):
+                    # The requester's avatar comes from the item's data; no avatar, no layer.
+                    avatar = overlay_engine._load_element_image(element, ctx)
+                    if avatar is None:
+                        continue
+                    element = {**element, "_image": avatar}
                 canvas = _apply_overlay_element(canvas, element, W, H, meta)
         except Exception as elem_err:
             logger.error(f"[OVERLAY] Failed to apply element {element.get('type')}: {elem_err}")
@@ -1730,10 +1789,14 @@ def _element_value(element: Dict[str, Any], meta: Dict[str, Any], ctx: Dict[str,
         return str(meta.get(field) or "")
     if etype == "label_badge":
         return ",".join(sorted(str(l) for l in (meta.get("labels") or [])))
+    # A Seerr avatar (image layer, or next to text) is the requester's: another
+    # requester, or a new avatar, is another picture.
+    avatar = f"avatar:{ctx.get('_requester_avatar') or ''}" if overlay_engine._uses_seerr_avatar(element) else ""
     text = element.get("text")
     if isinstance(text, str) and "{" in text:
-        return overlay_engine.fill_text(text, ctx, element) or ""
-    return ""
+        filled = overlay_engine.fill_text(text, ctx, element) or ""
+        return " ".join(p for p in (filled, avatar) if p)
+    return avatar
 
 
 # Element keys that only decide WHETHER a layer is drawn, not how it looks.
@@ -1762,7 +1825,8 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
     later check can say what was restyled."""
     import hashlib
     import json
-    metadata = dict(options.get("metadata") or {})
+    from .. import overlay_engine as _oe
+    metadata = _oe.overlay_metadata(options)
     preset_id = options.get("preset_id")
     ids = options.get("overlay_config_ids") or []
     below = [c for c in (options.get("overlay_config_ids_below") or []) if c in ids]
@@ -2165,22 +2229,25 @@ def _apply_metadata_badge(
 
 
 def _apply_custom_image(canvas: Image.Image, element: Dict[str, Any], x: int, y: int) -> Image.Image:
-    """Apply custom image overlay from asset library."""
+    """Apply custom image overlay from asset library (or an image already
+    loaded for this item, such as a Seerr requester's avatar, in "_image")."""
     from .. import database as db
 
-    asset_id = element.get("asset_id")
-    if not asset_id:
-        return canvas
+    overlay_img = element.get("_image")
+    if overlay_img is None:
+        asset_id = element.get("asset_id")
+        if not asset_id:
+            return canvas
 
-    asset = db.get_overlay_asset(asset_id)
-    if not asset:
-        return canvas
+        asset = db.get_overlay_asset(asset_id)
+        if not asset:
+            return canvas
 
-    asset_path = Path(settings.CONFIG_DIR) / asset["file_path"]
-    if not asset_path.exists():
-        return canvas
+        asset_path = Path(settings.CONFIG_DIR) / asset["file_path"]
+        if not asset_path.exists():
+            return canvas
 
-    overlay_img = Image.open(asset_path).convert("RGBA")
+        overlay_img = Image.open(asset_path).convert("RGBA")
 
     W, H = canvas.size
 

@@ -6,6 +6,8 @@ interface Notification {
   id: number
   message: string
   type: NotificationType
+  // How long it stays, in ms (0: until clicked). Drives the time-left bar.
+  duration: number
 }
 
 const notifications = ref<Notification[]>([])
@@ -14,7 +16,7 @@ let nextId = 1
 export function useNotification() {
   const show = (message: string, type: NotificationType = 'info', duration = 3000) => {
     const id = nextId++
-    notifications.value.push({ id, message, type })
+    notifications.value.push({ id, message, type, duration })
 
     if (duration > 0) {
       setTimeout(() => {

@@ -183,14 +183,14 @@ onMounted(async () => {
     <div class="header">
       <div>
         <p class="eyebrow">Experimental</p>
-        <h1>&#x270F;&#xFE0F; Batch Edit Tracker</h1>
+        <h1>Batch Edit Tracker</h1>
         <p class="subtitle">Track which templates were used, when posters were saved or sent to Plex.</p>
       </div>
       <div class="pill">{{ filteredRows.length }} items</div>
     </div>
 
     <div class="filters">
-      <input v-model="search" class="input" placeholder="Search title or year..." />
+      <input aria-label="Search title or year" v-model="search" class="input" placeholder="Search title or year..." />
       <select v-model="templateFilter" class="input select">
         <option value="all">All templates</option>
         <option v-for="tmpl in uniqueTemplates" :key="tmpl" :value="tmpl">
@@ -263,10 +263,8 @@ onMounted(async () => {
 
 .eyebrow {
   margin: 0 0 0.35rem 0;
-  font-size: 0.9rem;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-body);
   color: var(--accent, #3dd6b7);
-  text-transform: uppercase;
 }
 
 .subtitle {
@@ -281,7 +279,7 @@ onMounted(async () => {
   background: rgba(61, 214, 183, 0.14);
   color: var(--accent, #3dd6b7);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
 }
 
 .filters {
@@ -311,7 +309,7 @@ onMounted(async () => {
   background: var(--surface, #1c2130);
   color: var(--text-primary, #fff);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn.ghost:hover:not(:disabled) {
@@ -377,7 +375,7 @@ onMounted(async () => {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary, #98a1b3);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 .status {
@@ -392,7 +390,7 @@ onMounted(async () => {
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   border-radius: 10px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   width: fit-content;
 }
 
@@ -419,6 +417,15 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-secondary, #c5cede);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .eyebrow { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pill { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn.ghost:hover:not(:disabled) { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge.success { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge.info { color: var(--text-secondary); }
 </style>

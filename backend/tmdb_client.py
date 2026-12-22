@@ -436,6 +436,21 @@ def get_tv_seasons(tmdb_id: int) -> List[Dict[str, Any]]:
     return out
 
 
+def get_tv_season_episodes(tmdb_id: int, season_number: int) -> List[Dict[str, Any]]:
+    """A season's episodes from TMDb (v1.9.86, title cards): [{episode, name, still}],
+    still = the episode's still image URL (original size) or None."""
+    data = _cached_tmdb_get(f"/tv/{tmdb_id}/season/{season_number}", {})
+    out: List[Dict[str, Any]] = []
+    for e in data.get("episodes") or []:
+        n = e.get("episode_number")
+        if not isinstance(n, int):
+            continue
+        sp = e.get("still_path")
+        out.append({"episode": n, "name": e.get("name") or f"Episode {n}",
+                    "still": _make_img_url(sp) if sp else None})
+    return out
+
+
 def get_tv_season_images(tmdb_id: int, season_number: int, original_language: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
     """Fetch images for a specific TV show season from TMDb."""
     logger.info("[TMDB] Fetching TV season images tmdb_id=%s season=%d", tmdb_id, season_number)

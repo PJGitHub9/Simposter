@@ -222,6 +222,10 @@ def api_save(req: SaveRequest):
     # Pass preset_id so the template renderer can look up linked overlay configs
     if req.preset_id:
         render_options["preset_id"] = req.preset_id
+    # v1.9.162: collection posters never get overlays.
+    if req.is_collection or req.template_id == "collection":
+        from ..overlay_engine import without_overlays
+        render_options = without_overlays(render_options)
 
     # Inject Plex media metadata (resolution/codec/audio/edition) plus
     # tmdb_id/media_type for studio/streaming-platform badges. is_tv is passed

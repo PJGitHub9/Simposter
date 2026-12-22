@@ -5,6 +5,7 @@ import logging
 from typing import List, Dict, Any, Optional
 from . import database as db
 from . import retry_queue
+from . import auto_extras
 from .api.batch import process_single_movie_poster, process_single_tv_show_poster
 from .api.webhooks import _get_item_labels, _get_default_remove_labels, _webhook_cooldowns, _webhook_cooldown_lock, WEBHOOK_COOLDOWN_SECONDS
 from .api.notifications import send_apprise_notification, send_discord_notification
@@ -47,6 +48,20 @@ def _recently_handled_by_webhook(rating_key: str, tmdb_id: Optional[Any] = None,
     return False
 
 
+def _rule_preset(rating_key: str, library_id: str, is_tv: bool, template_id: str, preset_id: str):
+    """A "Simposter design" rule's preset for this title (v1.9.89), else the
+    library's own (template_id, preset_id)."""
+    try:
+        from . import design_preset
+        found = design_preset.for_title("plex-1", rating_key, library_id, is_tv)
+        if found and found.get("source") == "rule":
+            logger.info("[AUTO_GEN] %s: using the rule's preset %s", rating_key, found["preset_id"])
+            return found["template_id"], found["preset_id"]
+    except Exception as e:
+        logger.debug("[AUTO_GEN] Rule preset lookup failed for %s: %s", rating_key, e)
+    return template_id, preset_id
+
+
 def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id: str,
                       preset_id: Optional[str], auto_send: bool) -> Optional[str]:
     """Poster mode for a new Plex item. None: full, render as usual.
@@ -57,14 +72,30 @@ def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id
     mode = poster_mode.gate("plex-1", rating_key, library_id, is_tv, fresh_tags=True)
     if mode == "full":
         return None
+    from . import piece_plan
+    if auto_send and mode in ("leave_alone", "overlay_only"):
+        # v1.9.104: a rule that turns on backdrop / thumb art / title cards for
+        # a title that keeps its server poster.
+        ov = piece_plan.extras("plex-1", rating_key, library_id, is_tv)
+        if any(ov[k] is True for k in ("backdrop", "thumb", "cards")):
+            from . import auto_extras
+            auto_extras.send_after("plex-1", rating_key, library_id, is_tv, template_id, preset_id, "auto_generate")
     if mode == "leave_alone":
+        from . import auto_extras
+        auto_extras.send_for_boxset_title("plex-1", rating_key, library_id, is_tv, template_id, preset_id,
+                                          auto_send, "auto_generate")
+        if is_tv:  # v1.9.104: season posters drawn apart from the show poster
+            piece_plan.draw_seasons_for_server_poster(mode, "plex-1", rating_key, library_id, auto_send, "auto_generate")
         return "leave_alone"
     if not auto_send:
         logger.info("[AUTO_GEN] %s is overlay-only and sending is off; nothing sent", rating_key)
         return "skipped"
     from . import overlay_only
+    seasons = bool(is_tv and piece_plan.overlay_seasons("plex-1", rating_key, library_id))
     res = overlay_only.apply_for_title("plex-1", rating_key, library_id, is_tv, template_id, preset_id,
-                                       "auto_generate", include_series=True, include_seasons=is_tv)
+                                       "auto_generate", include_series=True, include_seasons=seasons)
+    if is_tv:
+        piece_plan.draw_seasons_for_server_poster(mode, "plex-1", rating_key, library_id, auto_send, "auto_generate")
     return res["status"]
 
 
@@ -131,7 +162,9 @@ def process_new_content_for_library(
                     prefetch_ratings_for_render(template_id, preset_id,
                                                 [m.get("rating_key") or m.get("key") for m in new_movies], False)
 
+                    _lib_preset = (template_id, preset_id)
                     for movie in new_movies:
+                        template_id, preset_id = _lib_preset
                         results["movies_processed"] += 1
                         try:
                             rating_key = movie.get("rating_key") or movie.get("key")
@@ -144,6 +177,15 @@ def process_new_content_for_library(
                                 continue
                             if _mode is not None:  # overlay_only, handled
                                 results[{"ok": "movies_succeeded", "error": "movies_failed"}.get(_mode, "movies_skipped")] += 1
+                                continue
+                            template_id, preset_id = _rule_preset(rating_key, library_id, False, template_id, preset_id)
+
+                            # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
+                            if not auto_extras.poster_on("plex-1", library_id, False):
+                                logger.info(f"[AUTO_GEN] {title}: this library's poster sending is off; poster skipped")
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, False, template_id, preset_id, "auto_generate")
+                                results["movies_skipped"] += 1
                                 continue
 
                             logger.info(f"[AUTO_GEN] Generating poster for movie: {title} ({year}) [key={rating_key}]")
@@ -212,6 +254,7 @@ def process_new_content_for_library(
                                     except Exception as resend_err:
                                         logger.warning(f"[AUTO_GEN] Cache resend failed for {title}: {resend_err} — falling through to generation")
                                     else:
+                                        auto_extras.send_after("plex-1", rating_key, library_id, False, template_id, preset_id, "auto_generate")
                                         continue
 
                             # Merge global auto_labels with per-library default labels to remove
@@ -235,6 +278,8 @@ def process_new_content_for_library(
 
                             if result.get("status") == "ok":
                                 results["movies_succeeded"] += 1
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, False, template_id, preset_id, "auto_generate")
                                 logger.info(f"[AUTO_GEN] Successfully generated poster for {title}")
                                 # Enqueue for retry if ideal template conditions weren't met
                                 if retry_enabled:
@@ -255,6 +300,7 @@ def process_new_content_for_library(
                                     library_id=library_id,
                                     source="auto_generate",
                                     action="sent_to_plex" if auto_send else "saved",
+                                    reason="New in your library (found by a scan)",
                                 )
                                 try:
                                     send_discord_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
@@ -291,7 +337,9 @@ def process_new_content_for_library(
                     prefetch_ratings_for_render(template_id, preset_id,
                                                 [s.get("rating_key") or s.get("key") for s in new_tv_shows], True)
 
+                    _lib_preset = (template_id, preset_id)
                     for show in new_tv_shows:
+                        template_id, preset_id = _lib_preset
                         results["tv_shows_processed"] += 1
                         try:
                             rating_key = show.get("rating_key") or show.get("key")
@@ -304,6 +352,15 @@ def process_new_content_for_library(
                                 continue
                             if _mode is not None:  # overlay_only, handled
                                 results[{"ok": "tv_shows_succeeded", "error": "tv_shows_failed"}.get(_mode, "tv_shows_skipped")] += 1
+                                continue
+                            template_id, preset_id = _rule_preset(rating_key, library_id, True, template_id, preset_id)
+
+                            # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
+                            if not auto_extras.poster_on("plex-1", library_id, True):
+                                logger.info(f"[AUTO_GEN] {title}: this library's poster sending is off; poster skipped")
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, True, template_id, preset_id, "auto_generate")
+                                results["tv_shows_skipped"] += 1
                                 continue
 
                             logger.info(f"[AUTO_GEN] Generating posters for TV show: {title} ({year}) [key={rating_key}]")
@@ -372,6 +429,7 @@ def process_new_content_for_library(
                                     except Exception as resend_err:
                                         logger.warning(f"[AUTO_GEN] Cache resend failed for {title}: {resend_err} — falling through to generation")
                                     else:
+                                        auto_extras.send_after("plex-1", rating_key, library_id, True, template_id, preset_id, "auto_generate")
                                         continue
 
                             # Merge global auto_labels with per-library default labels to remove
@@ -397,6 +455,8 @@ def process_new_content_for_library(
 
                             if result.get("status") == "ok":
                                 results["tv_shows_succeeded"] += 1
+                                if auto_send:
+                                    auto_extras.send_after("plex-1", rating_key, library_id, True, template_id, preset_id, "auto_generate")
                                 logger.info(f"[AUTO_GEN] Successfully generated posters for {title}")
                                 # Enqueue for retry if ideal template conditions weren't met
                                 if retry_enabled:
@@ -417,6 +477,7 @@ def process_new_content_for_library(
                                     library_id=library_id,
                                     source="auto_generate",
                                     action="sent_to_plex" if auto_send else "saved",
+                                    reason="New in your library (found by a scan)",
                                 )
                                 try:
                                     send_discord_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
@@ -630,6 +691,20 @@ def _deliver_cached_plex_render(server_id: str, library_id: str, media_type: str
     return sent
 
 
+def _overlay_seasons(server_id: str, item: Dict[str, Any], library_id: str) -> bool:
+    from . import piece_plan
+    return piece_plan.overlay_seasons(server_id, item["rating_key"], library_id,
+                                      item.get("tmdb_id"), item.get("tvdb_id"))
+
+
+def _draw_seasons(mode: str, server_id: str, library_id: str, item: Dict[str, Any]) -> None:
+    """v1.9.104: a show left alone or given overlays still gets Simposter design
+    season posters when its season choice says so (this server's copy only)."""
+    from . import piece_plan
+    piece_plan.draw_seasons_for_server_poster(mode, server_id, item["rating_key"], library_id, True,
+                                              "auto_generate", item.get("tmdb_id"), item.get("tvdb_id"))
+
+
 def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, item: Dict[str, Any],
                            cfg: Optional[Dict[str, Any]], results: Dict[str, Any]) -> None:
     """A new Jellyfin/Emby item whose title is overlay-only: overlays on this
@@ -662,8 +737,11 @@ def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, ite
         return
     res = overlay_only.apply_for_title(server_id, rating_key, library_id, media_type == "tv",
                                        preset_info.get("template_id") or "uniformlogo", preset_info["preset_id"],
-                                       source, include_series=True, include_seasons=media_type == "tv",
+                                       source, include_series=True,
+                                       include_seasons=media_type == "tv" and _overlay_seasons(server_id, item, library_id),
                                        other_copies=False)
+    if media_type == "tv" and cfg:
+        _draw_seasons("overlay_only", server_id, library_id, item)
     if res["status"] == "ok":
         results["processed"] += 1
     elif res["status"] == "error":
@@ -745,6 +823,13 @@ def process_new_media_server_content(
                                      tmdb_id=item.get("tmdb_id"), tvdb_id=item.get("tvdb_id"), fresh_tags=True)
             if _mode == "leave_alone":
                 results["skipped"] += 1
+                if cfg:
+                    auto_extras.send_for_boxset_title(
+                        server_id, item["rating_key"], library_id, media_type == "tv", cfg["template_id"],
+                        cfg["preset_id"], True, "auto_generate", tmdb_id=item.get("tmdb_id"),
+                        tvdb_id=item.get("tvdb_id"), servers=[server_id] if _is_on_plex(item) else None)
+                if media_type == "tv" and cfg and not _is_on_plex(item):
+                    _draw_seasons(_mode, server_id, library_id, item)
                 continue
             if _mode == "overlay_only":
                 _overlay_only_new_item(server_id, library_id, media_type, item, cfg, results)
@@ -759,10 +844,16 @@ def process_new_media_server_content(
             if _is_on_plex(item):
                 results["skipped"] += 1
                 title = item.get("title") or item.get("rating_key")
-                if _deliver_cached_plex_render(server_id, library_id, media_type, item, cfg):
+                if not auto_extras.poster_on(server_id, library_id, media_type == "tv"):
+                    logger.info("[AUTO_GEN] %s on %s: this library's poster sending is off; poster skipped", title, server_id)
+                elif _deliver_cached_plex_render(server_id, library_id, media_type, item, cfg):
                     results["delivered"] = results.get("delivered", 0) + 1
                 else:
                     logger.info("[AUTO_GEN] Skipping %s on %s -- also on Plex, and Plex has no Simposter poster for it yet", title, server_id)
+                # Plex's copy got its extras when Plex handled it; this copy may not have existed then.
+                if cfg:
+                    auto_extras.send_after(server_id, item["rating_key"], library_id, media_type == "tv",
+                                           cfg["template_id"], cfg["preset_id"], "auto_generate", servers=[server_id])
                 continue
             remaining.append(item)
 

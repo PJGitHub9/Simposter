@@ -41,7 +41,7 @@ const emit = defineEmits<{
   cursor: pointer;
   border: 1px solid var(--border);
   border-bottom: none;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.5px;
 }
 
@@ -76,4 +76,10 @@ const emit = defineEmits<{
     grid-template-columns: 1fr;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .drawer__handle { color: var(--text-primary); }
+:root[data-theme='light'] .drawer__body { background: var(--surface-soft); }
 </style>

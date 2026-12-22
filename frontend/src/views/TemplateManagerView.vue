@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { onMounted, ref, computed, watch } from 'vue'
+import { templateLabel } from '@/services/templateNames'
+import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
 import { useSettingsStore } from '@/stores/settings'
-import { copyToClipboard } from '@/services/clipboard'
 import { fetchTmdbTrending, searchTmdb, fetchTmdbPreviewImages, type TmdbPreviewItem } from '@/services/tmdbPreview'
 import PresetShareModal from '@/components/PresetShareModal.vue'
+import ExportPresetsModal from '@/components/presets/ExportPresetsModal.vue'
 import PresetEditForm from '@/components/presets/PresetEditForm.vue'
+import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import type { PresetOverlayLists } from '@/services/presetOverlayLists'
 import { onBeforeRouteLeave } from 'vue-router'
+import { flash, motionOn } from '@/directives/flash'
 
 type Preset = {
   id: string
@@ -26,7 +29,8 @@ const { error: showError, success: showSuccess } = useNotification()
 
 const presets = ref<TemplatePresets>({})
 const loading = ref(false)
-const exporting = ref(false)
+// v1.9.117: Export presets window (pick by kind, download one file).
+const showExport = ref(false)
 const importing = ref(false)
 const importText = ref('')
 const importingDefaults = ref(false)
@@ -86,17 +90,228 @@ const movieSearchResults = computed<PreviewItem[]>(() => {
   return movies.value.filter((m) => (m.title || '').toLowerCase().includes(query)).slice(0, 25)
 })
 
-// Movie/TV (uniformlogo) presets first; collection-only (kometa) presets last.
-const TEMPLATE_ORDER = ['uniformlogo', 'kometa']
-const orderedTemplates = computed(() =>
-  Object.entries(presets.value || {}).sort(([a], [b]) => {
+// Poster presets first, then thumb art, then collection art (kometa).
+// v1.9.161: Backdrop sits by the other 16:9 templates, Collection (Simposter) by Kometa.
+const TEMPLATE_ORDER = ['uniformlogo', 'backdrop', 'thumbart', 'titlecard', 'collection', 'kometa']
+// v1.9.124: all templates always show, so an empty one still has its card
+// and New preset button.
+const orderedTemplates = computed(() => {
+  const all: TemplatePresets = { ...(presets.value || {}) }
+  for (const id of TEMPLATE_ORDER) if (!all[id]) all[id] = { presets: [] }
+  return Object.entries(all).sort(([a], [b]) => {
     const ia = TEMPLATE_ORDER.indexOf(a)
     const ib = TEMPLATE_ORDER.indexOf(b)
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b)
   })
-)
-const templateHeading = (id: string) =>
-  id === 'uniformlogo' ? 'Movie & TV presets' : id === 'kometa' ? 'Collection presets (Kometa)' : id
+})
+// Each group is one template (an image type) and its presets (v1.9.123).
+const templateHeading = (id: string) => templateLabel(id)
+
+// One line under each template's heading saying what that image is.
+const TEMPLATE_HELP: Record<string, string> = {
+  uniformlogo: 'The 2:3 poster for movies, shows and seasons.',
+  thumbart: 'The 16:9 image Jellyfin and Emby show for a title.',
+  titlecard: "An episode's 16:9 image: its still, the show's logo and the episode's name.",
+  kometa: 'A collection poster with a flat colour background, a gradient fade and a centred logo.',
+  backdrop: 'The wide background behind a title, on every server (Plex, Jellyfin, Emby and Silo). Without a backdrop preset, backdrops are sent as they are.',
+  collection: "A collection poster made in the poster editor. These presets show only for collections, so poster presets stay for titles.",
+}
+const templateHelp = (id: string) => TEMPLATE_HELP[id] || ''
+
+// ---- Jump bar (v1.9.124) ----
+const activeGroup = ref<string | null>(null)
+const jumpTo = (id: string) => {
+  activeGroup.value = id
+  const el = document.getElementById(`preset-group-${id}`)
+  if (!el) return
+  el.scrollIntoView({ behavior: motionOn() ? 'smooth' : 'auto', block: 'start' })
+  const title = el.querySelector<HTMLElement>('.group-title')
+  if (title) flash(title)
+}
+
+// ---- New preset form, one per template (v1.9.124) ----
+const newFormFor = ref<string | null>(null)
+const newCopyName = ref('')
+const newCopyFrom = ref('')
+const creatingCopy = ref(false)
+const toggleNewForm = (id: string) => {
+  if (newFormFor.value === id) { newFormFor.value = null; return }
+  newFormFor.value = id
+  newCopyName.value = ''
+  newCopyFrom.value = presets.value?.[id]?.presets?.[0]?.id || ''
+  if (id === 'collection') newCollectionFrom.value = collectionSourceList.value[0]?.value || ''
+}
+// Poster and collection presets are designed in their editors; here a new one
+// starts as a copy of one you have.
+const createCopyPreset = async (templateId: string) => {
+  const name = newCopyName.value.trim()
+  const source = (presets.value?.[templateId]?.presets || []).find((p) => p.id === newCopyFrom.value)
+  if (!name || !source || creatingCopy.value) return
+  creatingCopy.value = true
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'preset'
+  const newId = `${slug}_${Date.now()}`
+  try {
+    const res = await fetch(`${apiBase}/api/presets/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        template_id: templateId,
+        preset_id: newId,
+        name,
+        options: source.options,
+        season_options: source.season_options ?? undefined,
+      }),
+    })
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `${templateId}::${newId}`])
+    showSuccess(`Created ${templateHeading(templateId).toLowerCase()} preset "${name}"`)
+    newCopyName.value = ''
+    newFormFor.value = null
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingCopy.value = false
+  }
+}
+
+// ---- Thumb art designer (v1.9.78): live-preview editor for a thumb art preset ----
+const designerPresetId = ref<string | null>(null)
+// Title card presets (v1.9.86) open the same designer in its title card mode.
+const designerKind = ref<'thumbart' | 'titlecard' | 'backdrop'>('thumbart')
+const openDesigner = (templateId: string, presetId: string) => {
+  designerKind.value = templateId === 'titlecard' ? 'titlecard' : templateId === 'backdrop' ? 'backdrop' : 'thumbart'
+  designerPresetId.value = presetId
+}
+const onDesignerSaved = () => fetchPresets(true)
+
+// ---- New title card preset (v1.9.86): from the defaults or another 16:9 preset ----
+const newCardName = ref('')
+const newCardFrom = ref('')
+const creatingCard = ref(false)
+const cardSourceList = computed(() => [
+  ...(presets.value?.titlecard?.presets || []).map((p: Preset) => ({ value: `titlecard::${p.id}`, label: p.name || p.id })),
+  ...(presets.value?.thumbart?.presets || []).map((p: Preset) => ({ value: `thumbart::${p.id}`, label: `${p.name || p.id} (thumb art)` })),
+])
+const createCardPreset = async () => {
+  const name = newCardName.value.trim()
+  if (!name || creatingCard.value) return
+  creatingCard.value = true
+  try {
+    const [fromTpl, fromId] = newCardFrom.value ? newCardFrom.value.split('::') : [null, null]
+    const res = await fetch(`${apiBase}/api/presets/titlecard-new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: fromTpl, from_preset_id: fromId }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newCardName.value = ''
+    await fetchPresets(true)
+    showSuccess(`Created title card preset "${name}"`)
+    openDesigner('titlecard', data.preset_id)
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingCard.value = false
+  }
+}
+
+// ---- New thumb art preset (v1.9.77): starts as a poster preset looks on 16:9 today ----
+const newThumbName = ref('')
+const newThumbFrom = ref('')
+const creatingThumb = ref(false)
+const posterPresetList = computed(() => presets.value?.uniformlogo?.presets || [])
+const createThumbPreset = async () => {
+  const name = newThumbName.value.trim()
+  if (!name || creatingThumb.value) return
+  creatingThumb.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/presets/thumb-from-poster`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: 'uniformlogo', from_preset_id: newThumbFrom.value || null }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newThumbName.value = ''
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `thumbart::${data.preset_id}`])
+    showSuccess(`Created thumb art preset "${name}"`)
+    openDesigner('thumbart', data.preset_id)
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingThumb.value = false
+  }
+}
+
+// ---- New backdrop preset (v1.9.161): the plain backdrop, or a copy of a 16:9 preset ----
+const newBackdropName = ref('')
+const newBackdropFrom = ref('')
+const creatingBackdrop = ref(false)
+const backdropSourceList = computed(() => [
+  ...(presets.value?.backdrop?.presets || []).map((p: Preset) => ({ value: `backdrop::${p.id}`, label: p.name || p.id })),
+  ...(presets.value?.thumbart?.presets || []).map((p: Preset) => ({ value: `thumbart::${p.id}`, label: `${p.name || p.id} (thumb art)` })),
+])
+const createBackdropPreset = async () => {
+  const name = newBackdropName.value.trim()
+  if (!name || creatingBackdrop.value) return
+  creatingBackdrop.value = true
+  try {
+    const [fromTpl, fromId] = newBackdropFrom.value ? newBackdropFrom.value.split('::') : [null, null]
+    const res = await fetch(`${apiBase}/api/presets/backdrop-new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: fromTpl, from_preset_id: fromId }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newBackdropName.value = ''
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `backdrop::${data.preset_id}`])
+    showSuccess(`Created backdrop preset "${name}"`)
+    openDesigner('backdrop', data.preset_id)
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingBackdrop.value = false
+  }
+}
+
+// ---- New collection preset (v1.9.161): a copy of a poster or collection preset ----
+const newCollectionName = ref('')
+const newCollectionFrom = ref('')
+const creatingCollection = ref(false)
+const collectionSourceList = computed(() => [
+  ...(presets.value?.collection?.presets || []).map((p: Preset) => ({ value: `collection::${p.id}`, label: p.name || p.id })),
+  ...(presets.value?.uniformlogo?.presets || []).map((p: Preset) => ({ value: `uniformlogo::${p.id}`, label: `${p.name || p.id} (poster)` })),
+])
+const createCollectionPreset = async () => {
+  const name = newCollectionName.value.trim()
+  const from = newCollectionFrom.value || collectionSourceList.value[0]?.value || ''
+  if (!name || !from || creatingCollection.value) return
+  creatingCollection.value = true
+  try {
+    const [fromTpl, fromId] = from.split('::')
+    const res = await fetch(`${apiBase}/api/presets/collection-new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, from_template_id: fromTpl, from_preset_id: fromId }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
+    newCollectionName.value = ''
+    await fetchPresets(true)
+    expandedPresets.value = new Set([...expandedPresets.value, `collection::${data.preset_id}`])
+    showSuccess(`Created collection preset "${name}"`)
+    newFormFor.value = null
+  } catch (e) {
+    showError(e instanceof Error ? e.message : 'Could not create the preset')
+  } finally {
+    creatingCollection.value = false
+  }
+}
 
 const presetCount = computed(() =>
   Object.values(presets.value).reduce((acc, tpl) => acc + (tpl.presets?.length || 0), 0)
@@ -154,19 +369,42 @@ const posterLabel = (opts: Record<string, unknown>) => {
   return map[f] || f
 }
 
-const hasFallback = (opts: Record<string, unknown>) =>
-  (opts.fallbackPosterAction && opts.fallbackPosterAction !== 'continue') ||
-  (opts.fallbackLogoAction && opts.fallbackLogoAction !== 'continue')
+// Thumb art presets' backdrop choice (v1.9.102); unset is textless first.
+const backdropLabel = (opts: Record<string, unknown>) =>
+  ({ textless: 'Textless', text: 'With text', all: 'Any' } as Record<string, string>)[String(opts.backdrop_filter || 'textless')] || 'Textless'
 
-const fallbackSummary = (opts: Record<string, unknown>) => {
-  const parts: string[] = []
-  if (opts.fallbackPosterAction && opts.fallbackPosterAction !== 'continue')
-    parts.push(`Poster: ${opts.fallbackPosterAction}`)
-  if (opts.fallbackLogoAction && opts.fallbackLogoAction !== 'continue')
-    parts.push(`Logo: ${opts.fallbackLogoAction}`)
-  return parts.join(' · ')
+// v1.9.124: fallback chips in words, and only for a choice that can happen
+// (a "no logo" rule on a preset that uses no logo is left out).
+const fallbackWord = (action: unknown) => (action === 'skip' ? 'skip' : action === 'template' ? 'other preset' : null)
+const fallbackChips = (templateId: string, opts: Record<string, unknown> = {}) => {
+  const chips: string[] = []
+  if (templateId === 'thumbart' || templateId === 'backdrop') {
+    const w = fallbackWord(opts.fallbackBackdropAction)
+    if (w) chips.push(`No backdrop: ${w}`)
+    return chips
+  }
+  const filter = String(opts.poster_filter || 'all')
+  const posterWord = fallbackWord(opts.fallbackPosterAction)
+  if (filter !== 'all' && posterWord) {
+    const what = filter === 'textless' ? 'No textless poster' : filter === 'text' ? 'No poster with text' : 'No matching poster'
+    chips.push(`${what}: ${posterWord}`)
+  }
+  const logoWord = fallbackWord(opts.fallbackLogoAction)
+  if (String(opts.logo_mode || '') !== 'none' && logoWord) chips.push(`No logo: ${logoWord}`)
+  return chips
 }
 
+// Edit opens the card; a poster or collection preset also shows in the preview.
+const toggleEdit = (templateId: string, preset: Preset) => {
+  const key = `${templateId}::${preset.id}`
+  const opening = !expandedPresets.value.has(key)
+  toggleExpand(key)
+  if (opening && expandedPresets.value.has(key) && templateId !== 'titlecard') void previewPreset(templateId, preset)
+}
+
+// Thumb art, title cards and collection art have no season posters: a preset
+// started from a poster preset may still carry its season settings, unused.
+const NO_SEASON_TEMPLATES = new Set(['thumbart', 'titlecard', 'kometa', 'backdrop', 'collection'])
 const hasSeasonOptions = (preset: Preset) => {
   const s = preset.season_options
   return s && typeof s === 'object' && Object.keys(s).length > 0
@@ -179,55 +417,16 @@ const hasSeasonOptions = (preset: Preset) => {
 const fetchPresets = async (quiet = false) => {
   if (!quiet && !Object.keys(presets.value || {}).length) loading.value = true
   try {
-    const res = await fetch(`${apiBase}/api/presets`)
+    const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
     if (!res.ok) throw new Error(`API error ${res.status}`)
-    presets.value = await res.json()
+    const data = await res.json()
+    // The Thumb art block shows even before the first thumb art preset exists.
+    presets.value = { ...data, thumbart: data?.thumbart || { presets: [] }, titlecard: data?.titlecard || { presets: [] },
+      backdrop: data?.backdrop || { presets: [] }, collection: data?.collection || { presets: [] } }
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Failed to load presets')
   } finally {
     loading.value = false
-  }
-}
-
-const handleExportAll = async () => {
-  exporting.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/presets/export`)
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    const data = await res.json()
-    importText.value = JSON.stringify(data, null, 2)
-    showImportExport.value = true
-  } catch (e) {
-    showError(e instanceof Error ? e.message : 'Export failed')
-  } finally {
-    exporting.value = false
-  }
-}
-
-// Selected presets are exported by the backend so the overlay configs they use
-// (and those configs' badge images) come along under "_overlays".
-const handleExportSelected = async () => {
-  const keys = [...selectedPresets.value]
-    .map((key) => {
-      const [template_id, preset_id] = key.split('::')
-      return { template_id, preset_id }
-    })
-    .filter((k) => k.template_id && k.preset_id)
-  if (keys.length === 0) { handleExportAll(); return }
-  exporting.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/presets/export-selected`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keys })
-    })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    importText.value = JSON.stringify(await res.json(), null, 2)
-    showImportExport.value = true
-  } catch (e) {
-    showError(e instanceof Error ? e.message : 'Export failed')
-  } finally {
-    exporting.value = false
   }
 }
 
@@ -246,30 +445,10 @@ const importOverlayInfo = computed(() => {
   }
 })
 
-const downloadImportText = () => {
-  if (!importText.value.trim()) return
-  const blob = new Blob([importText.value], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `simposter-presets-${new Date().toISOString().slice(0, 10)}.json`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 // Share dialog (one preset, or the selected ones)
 const shareTarget = ref<{ keys: Array<{ template_id: string; preset_id: string }>; title: string } | null>(null)
 const openShare = (templateId: string, preset: Preset) => {
   shareTarget.value = { keys: [{ template_id: templateId, preset_id: preset.id }], title: `"${preset.name || preset.id}"` }
-}
-const openShareSelected = () => {
-  const keys = [...selectedPresets.value]
-    .map((key) => {
-      const [template_id = '', preset_id = ''] = key.split('::')
-      return { template_id, preset_id }
-    })
-    .filter((k) => k.template_id && k.preset_id)
-  if (keys.length) shareTarget.value = { keys, title: `${keys.length} preset${keys.length === 1 ? '' : 's'}` }
 }
 
 const presetFileInput = ref<HTMLInputElement | null>(null)
@@ -320,7 +499,6 @@ const toggleSelected = (tplId: string, presetId: string) => {
 }
 
 const duplicating = ref<string | null>(null)
-const copyingCompact = ref(false)
 const renamingPreset = ref<string | null>(null)
 const renameValue = ref('')
 
@@ -361,22 +539,6 @@ const saveRename = async (templateId: string, preset: Preset) => {
 }
 
 const cancelRename = () => { renamingPreset.value = null }
-
-const handleCopyCompact = async () => {
-  copyingCompact.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/presets/export-compact`)
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    const data = await res.json()
-    const text = JSON.stringify(data)
-    const ok = await copyToClipboard(text)
-    if (!ok) throw new Error('Clipboard access is unavailable in this browser context')
-  } catch (e) {
-    showError(e instanceof Error ? e.message : 'Copy failed')
-  } finally {
-    copyingCompact.value = false
-  }
-}
 
 const duplicatePreset = async (templateId: string, preset: Preset) => {
   const baseName = preset.name || preset.id
@@ -605,15 +767,21 @@ const useRandomPreviewSeason = async () => {
   }
 }
 
-// The "Random" under a preview picks another of the same kind and renders it with the same preset.
-const useRandomSameKind = async () => {
-  const kind = previewMovie.value?.kind
-  if (kind === 'season') await useRandomPreviewSeason()
-  else if (kind === 'show') useRandomPreviewShow()
-  else useRandomPreviewMovie()
+// v1.9.124: one "Preview on" choice and an Another button replace four buttons.
+// A change renders the preset that is in the preview again, on the new title.
+const previewSource = ref<'movie' | 'show' | 'season' | 'pick'>('movie')
+const rerenderPreview = async () => {
   const tpl = previewTemplate.value
   const preset = tpl ? (presets.value[tpl.templateId]?.presets || []).find((x) => x.id === tpl.presetId) : null
   if (tpl && preset && previewMovie.value) await previewPreset(tpl.templateId, preset)
+}
+const anotherPreview = async () => {
+  const src = previewSource.value
+  if (src === 'pick') { movieSearchTerm.value = ''; showMovieSearch.value = true; return }
+  if (src === 'season') await useRandomPreviewSeason()
+  else if (src === 'show') useRandomPreviewShow()
+  else useRandomPreviewMovie()
+  await rerenderPreview()
 }
 
 const pickRandomMovie = () =>
@@ -639,6 +807,7 @@ const selectPreviewMovie = (movie: PreviewItem) => {
   previewError.value = ''
   showMovieSearch.value = false
   movieSearchTerm.value = ''
+  void rerenderPreview()
 }
 
 // Like Random show/season: the picked movie is shown in the "Using" chip and
@@ -670,7 +839,50 @@ const fetchCollectionTitles = async () => {
   } catch { /* ignore -- falls back to a generic title */ }
 }
 
+const previewThumbPreset = async (preset: Preset, templateId: 'thumbart' | 'backdrop' = 'thumbart') => {
+  const movie = resolvePreviewMovie()
+  if (!movie) { previewError.value = 'No movies available to preview'; return }
+  const isShow = movie.kind === 'show' || movie.kind === 'season'
+  const showTitle = movie.kind === 'season' ? movie.title.replace(/ - Season \d+$/, '') : movie.title
+  previewMovie.value = movie
+  previewTemplate.value = { templateId, presetName: preset.name || preset.id, presetId: preset.id }
+  previewUrl.value = ''
+  previewLoading.value = true
+  previewError.value = ''
+  try {
+    // A season preview item carries its show's key: thumb art uses the show's backdrop.
+    const ratingKey = movie.tmdbId ? null : movie.key
+    const res = await fetch(`${apiBase}/api/batch-thumb-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rating_key: ratingKey,
+        template_id: templateId,
+        preset_id: preset.id,
+        is_tv: movie.tmdbId ? movie.tmdbType === 'tv' : isShow,
+        tmdb_id: movie.tmdbId || null,
+        title: showTitle,
+        year: movie.year ? String(movie.year) : null,
+      }),
+    })
+    if (!res.ok) {
+      let message = `Preview failed (${res.status})`
+      try { const err = await res.json(); if (err?.detail) message = err.detail } catch { /* ignore */ }
+      throw new Error(message)
+    }
+    const data = await res.json()
+    previewUrl.value = `data:image/jpeg;base64,${data.image_base64}`
+  } catch (e) {
+    previewError.value = e instanceof Error ? e.message : 'Preview failed'
+  } finally {
+    previewLoading.value = false
+  }
+}
+
 const previewPreset = async (templateId: string, preset: Preset) => {
+  if (templateId === 'thumbart') return previewThumbPreset(preset)
+  if (templateId === 'backdrop') return previewThumbPreset(preset, 'backdrop')
+  if (templateId === 'titlecard') return openDesigner('titlecard', preset.id)
   const isKometa = templateId === 'kometa'
   let movie: PreviewItem | null
   if (isKometa) {
@@ -745,45 +957,159 @@ onMounted(async () => {
   await fetchFallback()
   await fetchMovies()
   await fetchShows()
+  autoPreview()
 })
+
+// v1.9.110: the preset row's "More" menu.
+const openMenu = ref<string | null>(null)
+const toggleMenu = (key: string) => { openMenu.value = openMenu.value === key ? null : key }
+const closeMenu = () => { openMenu.value = null }
+const onMenuKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu() }
+onMounted(() => { document.addEventListener('click', closeMenu); document.addEventListener('keydown', onMenuKey) })
+onBeforeUnmount(() => { document.removeEventListener('click', closeMenu); document.removeEventListener('keydown', onMenuKey) })
+
+// v1.9.110: show the first poster preset straight away instead of an empty box.
+function autoPreview() {
+  if (previewTemplate.value) return
+  for (const [templateId, tpl] of Object.entries(presets.value)) {
+    if (['thumbart', 'titlecard', 'kometa', 'backdrop', 'collection'].includes(templateId)) continue
+    const first = tpl?.presets?.[0]
+    if (first) { previewPreset(templateId, first); return }
+  }
+}
 </script>
 
 <template>
   <div class="template-manager">
     <div class="header">
       <div>
-        <h2>&#x1F3A8; Template Manager</h2>
-        <p class="subtitle">Manage presets, view settings at a glance, and configure fallback behaviour.</p>
+        <h2 class="page-title">Presets</h2>
+        <p class="subtitle">A template is a kind of image: poster, backdrop, thumb art, title card or collection. A preset is a look you save for one of them.</p>
       </div>
-      <span class="pill">{{ presetCount }} preset{{ presetCount === 1 ? '' : 's' }}</span>
+      <!-- v1.9.124: Import and Export sit together here (Import was a box at the bottom of the page). -->
+      <div class="header-actions">
+        <button class="secondary" @click="showImportExport = true" title="Open an exported .json or .zip, paste preset JSON, or add Simposter's starter presets">Import</button>
+        <button class="secondary" @click="showExport = true" title="Download presets as one file: poster, thumb art, title card and collection presets">
+          {{ selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export' }}
+        </button>
+      </div>
     </div>
+
+    <!-- Jump bar (v1.9.124): every template with its count; a click scrolls to it. -->
+    <nav v-if="!loading" class="jump-bar" aria-label="Preset groups">
+      <button
+        v-for="[templateId, tpl] in orderedTemplates"
+        :key="`jump-${templateId}`"
+        type="button"
+        class="jump-chip"
+        :class="{ on: activeGroup === templateId }"
+        @click="jumpTo(String(templateId))"
+      >
+        {{ templateHeading(templateId) }} <span class="jump-count">{{ tpl.presets?.length || 0 }}</span>
+      </button>
+      <span class="jump-total">{{ presetCount }} preset{{ presetCount === 1 ? '' : 's' }}</span>
+    </nav>
 
     <div class="layout">
       <div class="column">
 
-        <!-- Presets -->
-        <div class="section">
-          <div class="section-header">
-            <h3>Presets</h3>
-            <div class="actions">
-              <button v-if="selectedPresets.size > 0" class="secondary tiny" @click="openShareSelected" title="Download the selected presets as a file, with their overlays if you like">
-                Share {{ selectedPresets.size }} selected
-              </button>
-              <button class="secondary tiny" @click="handleExportSelected" :disabled="exporting">
-                {{ exporting ? 'Exporting…' : selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export all' }}
-              </button>
+        <div v-if="loading" class="section loading">Loading presets…</div>
+        <template v-else>
+          <!-- One card per template, all in the same shape (v1.9.124): heading,
+               count, what it's for and a New preset button. -->
+          <section
+            v-for="[templateId, tpl] in orderedTemplates"
+            :id="`preset-group-${templateId}`"
+            :key="templateId"
+            class="section template-block"
+          >
+            <div class="template-header">
+              <h3 class="group-title">{{ templateHeading(templateId) }}</h3>
+              <span class="count">{{ tpl.presets?.length || 0 }} preset{{ tpl.presets?.length === 1 ? '' : 's' }}</span>
+              <button
+                class="tiny new-btn"
+                :class="tpl.presets?.length ? 'secondary' : 'primary'"
+                :aria-expanded="newFormFor === templateId"
+                @click="toggleNewForm(String(templateId))"
+              >{{ newFormFor === templateId ? 'Cancel' : 'New preset' }}</button>
             </div>
-          </div>
+            <p class="group-help">{{ templateHelp(String(templateId)) }}</p>
 
-          <div v-if="loading" class="loading">Loading presets…</div>
-          <div v-else class="presets-list">
-            <div v-for="[templateId, tpl] in orderedTemplates" :key="templateId" class="template-block">
-              <div class="template-header">
-                <h4>{{ templateHeading(templateId) }}</h4>
-                <span class="count">{{ tpl.presets?.length || 0 }} preset{{ tpl.presets?.length === 1 ? '' : 's' }}</span>
-              </div>
+            <!-- New preset form, only after New preset is clicked. -->
+            <div v-if="newFormFor === templateId" class="new-form">
+              <template v-if="templateId === 'thumbart'">
+                <div class="thumb-new-row">
+                  <input v-model="newThumbName" class="thumb-new-name" placeholder="New preset name" aria-label="New thumb art preset name" @keydown.enter="createThumbPreset" />
+                  <select v-model="newThumbFrom" aria-label="Start from poster preset">
+                    <option value="">Start from the defaults</option>
+                    <option v-for="p in posterPresetList" :key="p.id" :value="p.id">Start from {{ p.name || p.id }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newThumbName.trim() || creatingThumb" @click="createThumbPreset">
+                    {{ creatingThumb ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">Starting from a poster preset makes it look the way that preset looks as thumb art today.</p>
+              </template>
+              <template v-else-if="templateId === 'backdrop'">
+                <div class="thumb-new-row">
+                  <input v-model="newBackdropName" class="thumb-new-name" placeholder="New preset name" aria-label="New backdrop preset name" @keydown.enter="createBackdropPreset" />
+                  <select v-model="newBackdropFrom" aria-label="Start from">
+                    <option value="">Start from the plain backdrop</option>
+                    <option v-for="o in backdropSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newBackdropName.trim() || creatingBackdrop" @click="createBackdropPreset">
+                    {{ creatingBackdrop ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">Use it under a library's Artwork (Backdrop, Design) or in Batch Edit next to Backdrops.</p>
+              </template>
+              <template v-else-if="templateId === 'collection'">
+                <div v-if="collectionSourceList.length" class="thumb-new-row">
+                  <input v-model="newCollectionName" class="thumb-new-name" placeholder="New preset name" aria-label="New collection preset name" @keydown.enter="createCollectionPreset" />
+                  <select v-model="newCollectionFrom" aria-label="Start from">
+                    <option value="" disabled>Start from…</option>
+                    <option v-for="o in collectionSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newCollectionName.trim() || creatingCollection" @click="createCollectionPreset">
+                    {{ creatingCollection ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">This copies a poster or collection preset, to change here. You can also open a collection on a library's Collections page, choose Simposter, set the look and click Save As.</p>
+              </template>
+              <template v-else-if="templateId === 'titlecard'">
+                <div class="thumb-new-row">
+                  <input v-model="newCardName" class="thumb-new-name" placeholder="New preset name" aria-label="New title card preset name" @keydown.enter="createCardPreset" />
+                  <select v-model="newCardFrom" aria-label="Start from">
+                    <option value="">Start from the defaults</option>
+                    <option v-for="o in cardSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newCardName.trim() || creatingCard" @click="createCardPreset">
+                    {{ creatingCard ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">Make a season's cards from the show's Title cards section.</p>
+              </template>
+              <template v-else>
+                <div v-if="tpl.presets?.length" class="thumb-new-row">
+                  <input v-model="newCopyName" class="thumb-new-name" placeholder="New preset name" :aria-label="`New ${templateHeading(templateId)} preset name`" @keydown.enter="createCopyPreset(String(templateId))" />
+                  <select v-model="newCopyFrom" aria-label="Start from">
+                    <option v-for="p in tpl.presets" :key="p.id" :value="p.id">Start from {{ p.name || p.id }}</option>
+                  </select>
+                  <button class="primary tiny" :disabled="!newCopyName.trim() || creatingCopy" @click="createCopyPreset(String(templateId))">
+                    {{ creatingCopy ? 'Creating…' : 'Create' }}
+                  </button>
+                </div>
+                <p class="new-form-help">
+                  <template v-if="tpl.presets?.length">This copies a preset you have, to change here. </template>
+                  <template v-if="templateId === 'kometa'">To design one from scratch, open a collection on a library's Collections page, choose Kometa, set the look and click Save As.</template>
+                  <template v-else>To design one from scratch, open any title in the poster editor, set the look and click Save As.</template>
+                </p>
+              </template>
+            </div>
 
-              <div class="preset-cards">
+            <p v-if="!tpl.presets?.length && newFormFor !== templateId" class="group-empty">No {{ templateHeading(templateId).replace(/^./, c => c.toLowerCase()) }} presets yet.</p>
+
+            <div v-if="tpl.presets?.length" class="preset-cards">
                 <div
                   v-for="preset in tpl.presets"
                   :key="preset.id"
@@ -816,52 +1142,48 @@ onMounted(async () => {
                         />
                       </template>
                       <template v-else>
-                        <span class="preset-name" @click="toggleExpand(`${templateId}::${preset.id}`)">{{ preset.name || preset.id }}</span>
+                        <span class="preset-name" @click="toggleEdit(String(templateId), preset)">{{ preset.name || preset.id }}</span>
                       </template>
                     </div>
 
                     <!-- Summary chips -->
-                    <div class="preset-chips" @click="toggleExpand(`${templateId}::${preset.id}`)">
+                    <div class="preset-chips" @click="toggleEdit(String(templateId), preset)">
                       <span class="chip" :class="logoChipClass(preset.options)">
                         <span class="chip-key">Logo</span>
                         <span class="chip-val">{{ logoLabel(preset.options) }}</span>
                       </span>
-                      <span class="chip chip-default">
+                      <span v-if="templateId !== 'thumbart' && templateId !== 'titlecard' && templateId !== 'backdrop'" class="chip chip-default">
                         <span class="chip-key">Poster</span>
                         <span class="chip-val">{{ posterLabel(preset.options) }}</span>
                       </span>
+                      <span v-if="templateId === 'thumbart' || templateId === 'backdrop'" class="chip chip-default">
+                        <span class="chip-key">Backdrop</span>
+                        <span class="chip-val">{{ backdropLabel(preset.options) }}</span>
+                      </span>
                       <span v-if="preset.options.text_overlay_enabled" class="chip chip-accent">Text overlay</span>
-                      <span v-if="hasSeasonOptions(preset)" class="chip chip-season">Season config</span>
-                      <span v-if="hasFallback(preset.options)" class="chip chip-warn" :title="fallbackSummary(preset.options)">Fallback</span>
+                      <span v-if="hasSeasonOptions(preset) && !NO_SEASON_TEMPLATES.has(templateId)" class="chip chip-season" title="Season posters use this preset's own season settings">Own season look</span>
+                      <span v-for="fb in fallbackChips(String(templateId), preset.options)" :key="fb" class="chip chip-warn" :title="`What happens when a title is missing artwork: ${fb}`">{{ fb }}</span>
                     </div>
 
+                    <!-- v1.9.110: Preview and Edit say what they do; the rest
+                         (Delete last) sit in the "More" menu. -->
+                    <span v-if="previewTemplate?.templateId === templateId && previewTemplate?.presetId === preset.id && (previewUrl || previewLoading)" class="in-preview">In preview</span>
                     <div class="preset-actions">
-                      <button class="icon-btn" @click.stop="previewPreset(templateId, preset)" title="Preview">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
-                      </button>
-                      <button class="icon-btn" @click.stop="startRename(`${templateId}::${preset.id}`, preset.name || preset.id)" title="Rename">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                      </button>
-                      <button class="icon-btn" @click.stop="openShare(String(templateId), preset)" title="Share as a file">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-                      </button>
-                      <button
-                        class="icon-btn"
-                        @click.stop="duplicatePreset(templateId, preset)"
-                        :disabled="duplicating === `${templateId}::${preset.id}`"
-                        title="Duplicate"
-                      >⎘</button>
-                      <button
-                        class="icon-btn danger"
-                        @click.stop="deletePreset(templateId, preset.id)"
-                        :disabled="deleting === `${templateId}::${preset.id}`"
-                        title="Delete"
-                      >×</button>
-                      <button class="icon-btn expand-btn" @click.stop="toggleExpand(`${templateId}::${preset.id}`)" title="Expand">
-                        <svg class="chevron" :class="{ open: expandedPresets.has(`${templateId}::${preset.id}`) }" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                          <polyline points="6 9 12 15 18 9"/>
-                        </svg>
-                      </button>
+                      <button class="act-btn" @click.stop="previewPreset(templateId, preset)">Preview</button>
+                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard' || templateId === 'backdrop'" class="act-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : templateId === 'backdrop' ? 'Open in the backdrop designer' : 'Open in the thumb art designer'">Design</button>
+                      <button class="act-btn" :aria-expanded="expandedPresets.has(`${templateId}::${preset.id}`)" @click.stop="toggleEdit(String(templateId), preset)">{{ expandedPresets.has(`${templateId}::${preset.id}`) ? 'Close' : 'Edit' }}</button>
+                      <div class="more-wrap">
+                        <button class="act-btn more-btn" :aria-label="`More for ${preset.name || preset.id}`" aria-haspopup="menu" :aria-expanded="openMenu === `${templateId}::${preset.id}`" @click.stop="toggleMenu(`${templateId}::${preset.id}`)">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                        </button>
+                        <div v-if="openMenu === `${templateId}::${preset.id}`" class="more-menu" role="menu" @click.stop>
+                          <button role="menuitem" @click="openMenu = null; startRename(`${templateId}::${preset.id}`, preset.name || preset.id)">Rename</button>
+                          <button role="menuitem" :disabled="duplicating === `${templateId}::${preset.id}`" @click="openMenu = null; duplicatePreset(templateId, preset)">Duplicate</button>
+                          <button role="menuitem" @click="openMenu = null; openShare(String(templateId), preset)">Share as a file</button>
+                          <div class="more-sep" aria-hidden="true"></div>
+                          <button role="menuitem" class="danger" :disabled="deleting === `${templateId}::${preset.id}`" @click="openMenu = null; deletePreset(templateId, preset.id)">Delete…</button>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -878,28 +1200,30 @@ onMounted(async () => {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+          </section>
+        </template>
 
-        <!-- Default Batch Settings (collapsible) -->
+        <!-- Image and logo defaults (collapsible) -->
         <div class="section">
           <button class="section-toggle" @click="showDefaultsOpen = !showDefaultsOpen">
             <div class="toggle-left">
-              <h3>Default Batch Settings</h3>
-              <span class="help">Applied when a preset doesn't override — batch, webhook &amp; scheduled renders</span>
+              <h3>Image and logo defaults</h3>
+              <span class="help">How Simposter picks the poster image and logo a preset is drawn on</span>
             </div>
             <svg class="acc-chevron" :class="{ open: showDefaultsOpen }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
           <div v-show="showDefaultsOpen" class="defaults-body">
+            <h4 class="defaults-group">Every render</h4>
+            <p class="help defaults-group-help">Used by the editor, Batch Edit, webhooks and scheduled renders alike.</p>
             <div class="grid preferences-grid">
               <label>
                 <span class="label-text">Language preference (TMDb)</span>
                 <select v-model="languagePreference">
                   <option v-for="lang in languageOptions" :key="lang.code" :value="lang.code">{{ lang.label }} ({{ lang.code }})</option>
                 </select>
+                <span class="help small">The language Simposter asks TMDb for when it fetches posters and logos.</span>
               </label>
               <label>
                 <span class="label-text">Logo source priority</span>
@@ -910,32 +1234,7 @@ onMounted(async () => {
                   <option value="fanart_tmdb">Fanart first, TMDb fallback</option>
                   <option value="both">Both merged (all results)</option>
                 </select>
-              </label>
-              <label>
-                <span class="label-text">Default poster filter</span>
-                <select v-model="fallbackPosterFilter">
-                  <option value="all">All posters (no filter)</option>
-                  <option value="en">English only</option>
-                  <option value="original">Original language only</option>
-                  <option value="no_text">Textless only</option>
-                </select>
-              </label>
-              <label>
-                <span class="label-text">Default logo filter</span>
-                <select v-model="fallbackLogoFilter">
-                  <option value="all">All logos (no filter)</option>
-                  <option value="en">English only</option>
-                  <option value="original">Original language only</option>
-                </select>
-              </label>
-              <label>
-                <span class="label-text">Default logo selection</span>
-                <select v-model="fallbackLogoMode">
-                  <option value="first">First available</option>
-                  <option value="white">White / light (low saturation)</option>
-                  <option value="color">Colored (high saturation)</option>
-                  <option value="none">No logo</option>
-                </select>
+                <span class="help small">Where logos come from. Also copied into a preset the first time it's saved; a preset with its own source keeps it.</span>
               </label>
               <label>
                 <span class="label-text">White logo fallback</span>
@@ -943,48 +1242,45 @@ onMounted(async () => {
                   <option value="use_next">Use next available logo</option>
                   <option value="skip">Render without logo</option>
                 </select>
+                <span class="help small">What to do when a preset asks for a white logo and the title has none.</span>
+              </label>
+            </div>
+            <h4 class="defaults-group">Starting values</h4>
+            <p class="help defaults-group-help">Only used to fill in new presets and the editor. Changing them doesn't change presets you've already saved.</p>
+            <div class="grid preferences-grid">
+              <label>
+                <span class="label-text">Poster filter</span>
+                <select v-model="fallbackPosterFilter">
+                  <option value="all">All posters (no filter)</option>
+                  <option value="en">English only</option>
+                  <option value="original">Original language only</option>
+                  <option value="no_text">Textless only</option>
+                </select>
+                <span class="help small">Copied into a preset the first time it's saved, and the editor's starting poster filter.</span>
+              </label>
+              <label>
+                <span class="label-text">Logo filter</span>
+                <select v-model="fallbackLogoFilter">
+                  <option value="all">All logos (no filter)</option>
+                  <option value="en">English only</option>
+                  <option value="original">Original language only</option>
+                </select>
+                <span class="help small">The editor's starting logo filter. Not used by batch or webhook renders.</span>
+              </label>
+              <label>
+                <span class="label-text">Logo selection</span>
+                <select v-model="fallbackLogoMode">
+                  <option value="first">First available</option>
+                  <option value="white">White / light (low saturation)</option>
+                  <option value="color">Colored (high saturation)</option>
+                  <option value="none">No logo</option>
+                </select>
+                <span class="help small">Copied into a preset the first time it's saved.</span>
               </label>
             </div>
             <div class="actions" style="justify-content: flex-end; margin-top: 4px;">
               <button class="primary" type="button" @click="saveFallback" :disabled="savingFallback">
-                {{ savingFallback ? 'Saving…' : 'Save Defaults' }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Import / Export (collapsible) -->
-        <div class="section">
-          <button class="section-toggle" @click="showImportExport = !showImportExport">
-            <div class="toggle-left">
-              <h3>Import / Export</h3>
-              <span class="help">Backup or transfer presets as JSON (overlays and their images included). To share one preset, use its share button; Open file also takes a shared .zip.</span>
-            </div>
-            <svg class="acc-chevron" :class="{ open: showImportExport }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </button>
-          <div v-show="showImportExport" class="defaults-body">
-            <textarea
-              v-model="importText"
-              placeholder="Paste preset JSON to import, or click Export to populate this field…"
-              rows="8"
-              class="import-box"
-            ></textarea>
-            <p v-if="importOverlayInfo" class="help overlay-info">{{ importOverlayInfo }}</p>
-            <div class="actions" style="justify-content:flex-start;">
-              <button class="primary" @click="handleImport" :disabled="importing || !importText.trim()">
-                {{ importing ? 'Importing…' : 'Import JSON' }}
-              </button>
-              <button class="secondary" @click="importText = ''" :disabled="!importText.trim()">Clear</button>
-              <button class="secondary" @click="downloadImportText" :disabled="!importText.trim()" title="Save the JSON in the box as a file">Download file</button>
-              <button class="secondary" @click="presetFileInput?.click()" title="Load a preset .json into the box, or import a shared .zip">Open file…</button>
-              <input ref="presetFileInput" type="file" accept=".json,application/json,.zip,application/zip" style="display: none" @change="onPresetFile" />
-              <button class="secondary" @click="handleCopyCompact" :disabled="copyingCompact" title="Strip defaults and copy minified JSON to clipboard for sharing">
-                {{ copyingCompact ? 'Copying…' : 'Copy compact' }}
-              </button>
-              <button class="secondary" @click="handleImportDefaults" :disabled="importingDefaults" title="Pull in Simposter's built-in starter presets (same ones offered during onboarding)">
-                {{ importingDefaults ? 'Importing…' : 'Import Simposter defaults' }}
+                {{ savingFallback ? 'Saving…' : 'Save' }}
               </button>
             </div>
           </div>
@@ -996,16 +1292,19 @@ onMounted(async () => {
       <div class="section preview-panel">
         <div class="section-header">
           <h3>Preview</h3>
-          <span class="help">Click ▶ on any preset</span>
+          <span class="help">Click Preview on any preset</span>
         </div>
         <div class="preview-controls">
-          <div class="actions">
-            <button class="secondary tiny" @click="movieSearchTerm = ''; showMovieSearch = true" :disabled="movies.length === 0">Search movie</button>
-            <button class="secondary tiny" @click="useRandomPreviewMovie" :disabled="movies.length === 0">Random movie</button>
-            <button class="secondary tiny" @click="useRandomPreviewShow" :disabled="shows.length === 0">Random show</button>
-            <button class="secondary tiny" @click="useRandomPreviewSeason" :disabled="!showsFromLibrary || pickingSeason"
-              :title="showsFromLibrary ? 'A random season of a random show, using the season settings of the preset' : 'Needs a TV library on a media server'">
-              {{ pickingSeason ? 'Picking…' : 'Random season' }}
+          <div class="preview-on">
+            <label for="preview-source">Preview on</label>
+            <select id="preview-source" v-model="previewSource" @change="anotherPreview">
+              <option value="movie" :disabled="movies.length === 0">A random movie</option>
+              <option value="show" :disabled="shows.length === 0">A random show</option>
+              <option value="season" :disabled="!showsFromLibrary">A random season{{ showsFromLibrary ? '' : ' (needs a TV library)' }}</option>
+              <option value="pick" :disabled="movies.length === 0">Pick a movie…</option>
+            </select>
+            <button class="secondary tiny" @click="anotherPreview" :disabled="pickingSeason || previewLoading">
+              {{ pickingSeason ? 'Picking…' : previewSource === 'pick' ? 'Pick…' : 'Another' }}
             </button>
           </div>
           <div v-if="selectedPreviewMovie" class="selected-movie-chip">
@@ -1021,22 +1320,21 @@ onMounted(async () => {
           </div>
           <div v-else-if="previewError" class="error-state"><p>{{ previewError }}</p></div>
           <div v-else-if="previewUrl" class="preview-content">
-            <img :src="previewUrl" alt="Preview" />
+            <img :src="previewUrl" alt="Preview" class="preview-img" />
             <div class="preview-info">
               <div class="preview-details">
                 <p class="preview-template" v-if="previewTemplate">
-                  <strong>{{ previewTemplate.templateId }}</strong> / {{ previewTemplate.presetName }}
+                  <strong>{{ templateLabel(previewTemplate.templateId) }}</strong> / {{ previewTemplate.presetName }}
                 </p>
                 <p class="preview-movie" v-if="previewMovie">{{ previewMovie.title }}</p>
               </div>
-              <button class="secondary tiny" @click="useRandomSameKind" :disabled="pickingSeason">Random {{ previewMovie?.kind === 'season' ? 'season' : previewMovie?.kind === 'show' ? 'show' : 'movie' }}</button>
             </div>
           </div>
           <div v-else class="placeholder-state">
             <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
             </svg>
-            <p>Click ▶ on a preset to preview</p>
+            <p>Click Preview on a preset to see it here</p>
           </div>
         </div>
       </div>
@@ -1050,7 +1348,7 @@ onMounted(async () => {
           <button class="icon-btn" @click="showMovieSearch = false">×</button>
         </div>
         <div class="modal-body">
-          <input type="text" v-model="movieSearchTerm" placeholder="Search by title…" autofocus />
+          <input aria-label="Search by title" type="text" v-model="movieSearchTerm" placeholder="Search by title…" autofocus />
           <div class="search-results">
             <button v-for="movie in movieSearchResults" :key="movie.key" class="search-result" @click="selectPreviewMovie(movie)">
               <span class="title">{{ movie.title }}</span>
@@ -1061,13 +1359,50 @@ onMounted(async () => {
       </div>
     </div>
 
+
+    <!-- Import presets (v1.9.124): a window from Import at the top, not a box at the bottom. -->
+    <div v-if="showImportExport" class="modal-overlay" @click.self="showImportExport = false">
+      <div class="modal import-modal" role="dialog" aria-label="Import presets">
+        <div class="modal-header">
+          <h4>Import presets</h4>
+          <button class="icon-btn" aria-label="Close" @click="showImportExport = false">×</button>
+        </div>
+        <p class="help">Open an exported .json or .zip, or paste preset JSON.</p>
+        <textarea
+          v-model="importText"
+          placeholder="Paste preset JSON here, or use Open file…"
+          rows="8"
+          class="import-box"
+        ></textarea>
+        <p v-if="importOverlayInfo" class="help overlay-info">{{ importOverlayInfo }}</p>
+        <div class="actions" style="justify-content:flex-start;">
+          <button class="primary" @click="handleImport" :disabled="importing || !importText.trim()">
+            {{ importing ? 'Importing…' : 'Import JSON' }}
+          </button>
+          <button class="secondary" @click="importText = ''" :disabled="!importText.trim()">Clear</button>
+          <button class="secondary" @click="presetFileInput?.click()" title="Load a preset .json into the box, or import a shared .zip">Open file…</button>
+          <input ref="presetFileInput" type="file" accept=".json,application/json,.zip,application/zip" style="display: none" @change="onPresetFile" />
+        </div>
+        <div class="import-defaults">
+          <span class="help">Want Simposter's built-in starter presets (the ones offered during onboarding)?</span>
+          <button class="secondary tiny" @click="handleImportDefaults" :disabled="importingDefaults">
+            {{ importingDefaults ? 'Importing…' : 'Import Simposter defaults' }}
+          </button>
+        </div>
+      </div>
+    </div>
     <!-- Fallback rules modal -->
   </div>
+  <ExportPresetsModal v-if="showExport" :presets="presets" :initial="[...selectedPresets]" @close="showExport = false" />
   <PresetShareModal v-if="shareTarget" :keys="shareTarget.keys" :title="shareTarget.title" @close="shareTarget = null" />
   <PresetRefreshPrompt v-if="refreshPrompt" :state="refreshPrompt" @close="closeRefreshPrompt" />
+  <ThumbArtDesigner v-if="designerPresetId" :key="designerKind + designerPresetId" :kind="designerKind" :preset-id="designerPresetId" @close="designerPresetId = null" @saved="onDesignerSaved" />
 </template>
 
 <style scoped>
+.thumb-new-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.thumb-new-row > input, .thumb-new-row > select { flex: 1 1 200px; width: auto; min-width: 160px; }
+.thumb-new-row > button { flex: 0 0 auto; }
 .template-manager {
   padding: 24px;
   display: flex;
@@ -1082,17 +1417,14 @@ onMounted(async () => {
   justify-content: space-between;
 }
 .header h2 {
+  color: #3dd6b7;
   margin: 0;
   font-size: 1.75rem;
-  background: linear-gradient(135deg, #3dd6b7, #5b8dee);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 .subtitle {
   color: var(--text-secondary, #9aa4b5);
   margin: 6px 0 0;
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
 }
 .pill {
   padding: 8px 14px;
@@ -1100,7 +1432,7 @@ onMounted(async () => {
   background: rgba(61, 214, 183, 0.15);
   color: var(--accent, #3dd6b7);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 .layout {
   display: grid;
@@ -1134,7 +1466,7 @@ onMounted(async () => {
   gap: 12px;
   margin-bottom: 16px;
 }
-.section-header h3 { margin: 0; font-size: 1.1rem; }
+.section-header h3 { margin: 0; font-size: var(--fs-title); }
 
 /* Collapsible section toggle */
 .section-toggle {
@@ -1153,7 +1485,7 @@ onMounted(async () => {
   margin-bottom: 0;
 }
 .toggle-left { display: flex; flex-direction: column; gap: 2px; }
-.toggle-left h3 { margin: 0; font-size: 1.1rem; }
+.toggle-left h3 { margin: 0; font-size: var(--fs-title); }
 .defaults-body { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
 
 .acc-chevron { transition: transform 0.2s; flex-shrink: 0; color: var(--text-secondary); }
@@ -1161,9 +1493,9 @@ onMounted(async () => {
 
 .help {
   color: var(--text-secondary, #9aa4b5);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
-.help.small { display: block; font-size: 0.8rem; margin-top: 4px; }
+.help.small { display: block; font-size: var(--fs-small); margin-top: 4px; }
 .help.overlay-info { display: block; margin: 6px 0 0; color: #3dd6b7; }
 
 .grid {
@@ -1173,8 +1505,12 @@ onMounted(async () => {
   align-items: flex-end;
 }
 .grid.preferences-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.preferences-grid { align-items: start; }
+.defaults-group { margin: 0 0 2px; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary, #e6e9ef); }
+.defaults-group-help { display: block; margin: 0 0 8px !important; }
+.grid.preferences-grid + .defaults-group { margin-top: 18px; }
 
-.label-text { display: block; margin-bottom: 6px; color: var(--text-secondary, #9aa4b5); font-size: 0.9rem; }
+.label-text { display: block; margin-bottom: 6px; color: var(--text-secondary, #9aa4b5); font-size: var(--fs-body); }
 
 select, textarea, input {
   width: 100%;
@@ -1201,11 +1537,11 @@ select:focus, textarea:focus, input:focus {
   color: var(--text-primary, #fff);
   cursor: pointer;
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   font-family: inherit;
 }
 .primary {
-  background: linear-gradient(135deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   border: none;
   color: #0a0f1a;
   font-weight: 600;
@@ -1213,7 +1549,7 @@ select:focus, textarea:focus, input:focus {
 .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(61, 214, 183, 0.3); }
 .secondary:hover:not(:disabled) { background: var(--surface-hover, #252b3f); border-color: rgba(61, 214, 183, 0.3); }
 .primary:disabled, .secondary:disabled { opacity: 0.5; cursor: not-allowed; }
-.secondary.tiny { padding: 6px 12px; font-size: 0.85rem; }
+.secondary.tiny { padding: 6px 12px; font-size: var(--fs-body); }
 
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
@@ -1221,29 +1557,63 @@ select:focus, textarea:focus, input:focus {
   width: 100%;
   min-height: 140px;
   resize: vertical;
-  font-family: 'Courier New', monospace;
-  font-size: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
 }
 .loading { color: var(--text-secondary, #9aa4b5); padding: 20px; text-align: center; }
 
 /* Presets list */
 .presets-list { display: flex; flex-direction: column; gap: 16px; }
 .template-block {
-  border: 1px solid var(--border, #2a2f3e);
-  border-radius: 10px;
-  padding: 14px;
-  background: rgba(255,255,255,0.02);
   display: flex;
   flex-direction: column;
   gap: 10px;
+  scroll-margin-top: 64px;
 }
 .template-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
-.template-header h4 { margin: 0; font-size: 0.95rem; color: var(--accent, #3dd6b7); }
-.count { color: var(--text-secondary, #9aa4b5); font-size: 0.85rem; }
+.template-header .new-btn { margin-left: auto; }
+.group-title { margin: 0; font-size: var(--fs-title, 1.1rem); color: var(--accent, #3dd6b7); border-radius: 6px; }
+.group-help { margin: -4px 0 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b5); }
+.group-empty { margin: 0; padding: 14px; border: 1px dashed var(--border, #2a2f3e); border-radius: 10px; text-align: center; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b5); }
+.new-form { padding: 12px; border: 1px solid rgba(61, 214, 183, 0.3); border-radius: 10px; background: rgba(61, 214, 183, 0.05); display: flex; flex-direction: column; gap: 8px; }
+.new-form-help { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b5); }
+.in-preview { font-size: var(--fs-meta); font-weight: 600; color: var(--accent, #3dd6b7); padding: 2px 8px; border-radius: 999px; background: rgba(61, 214, 183, 0.12); white-space: nowrap; }
+
+/* v1.9.124: Import and Export in the page header, and a jump bar to each template. */
+.header { gap: 16px; flex-wrap: wrap; }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.jump-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 10px; margin: -6px 0;
+  border: 1px solid var(--border, #2a2f3e); border-radius: 12px;
+  background: color-mix(in srgb, var(--surface, #161b28) 92%, transparent);
+  backdrop-filter: blur(6px);
+}
+.jump-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--border, #2a2f3e); background: transparent;
+  color: var(--text-primary, #fff); font-size: var(--fs-small); cursor: pointer;
+}
+.jump-chip:hover { border-color: var(--accent, #3dd6b7); }
+.jump-chip.on { border-color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
+.jump-count { font-size: var(--fs-meta); padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--text-secondary, #9aa4b5); }
+.jump-total { margin-left: auto; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b5); }
+
+/* Import window and the Preview on picker. */
+.import-modal { width: 640px; }
+.import-defaults { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--border, #2a2f3e); }
+.preview-on { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.preview-on label { font-size: var(--fs-small); color: var(--text-secondary, #9aa4b5); }
+.preview-on select { width: auto; min-width: 170px; }
+.template-header h4 { margin: 0; font-size: var(--fs-body); color: var(--accent, #3dd6b7); }
+.count { color: var(--text-secondary, #9aa4b5); font-size: var(--fs-body); }
 
 /* Preset cards — now full-width list items */
 .preset-cards { display: flex; flex-direction: column; gap: 6px; }
@@ -1277,10 +1647,10 @@ select:focus, textarea:focus, input:focus {
   flex-shrink: 0;
   width: 130px;
 }
-.preset-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.preset-name { font-weight: 600; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .rename-input {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid rgba(61, 214, 183, 0.5);
@@ -1303,7 +1673,7 @@ select:focus, textarea:focus, input:focus {
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   border: 1px solid transparent;
   white-space: nowrap;
@@ -1319,6 +1689,8 @@ select:focus, textarea:focus, input:focus {
 
 /* Action buttons */
 .preset-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.icon-btn.design-btn { font-size: var(--fs-small); color: var(--accent, #3dd6b7); border-color: rgba(61, 214, 183, 0.35); }
+
 .icon-btn {
   border: 1px solid var(--border, #2a2f3e);
   background: rgba(0,0,0,0.3);
@@ -1326,14 +1698,14 @@ select:focus, textarea:focus, input:focus {
   border-radius: 6px;
   padding: 5px 8px;
   cursor: pointer;
-  transition: all 0.15s;
-  font-size: 0.9rem;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+  font-size: var(--fs-body);
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.icon-btn.tiny { padding: 3px 7px; font-size: 0.8rem; }
+.icon-btn.tiny { padding: 3px 7px; font-size: var(--fs-small); }
 .icon-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); color: var(--text-primary, #fff); }
 .icon-btn.danger { border-color: rgba(255,107,107,0.4); color: #ff6b6b; }
 .icon-btn.danger:hover:not(:disabled) { background: rgba(255,107,107,0.15); border-color: #ff6b6b; }
@@ -1367,9 +1739,9 @@ select:focus, textarea:focus, input:focus {
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 10px;
   background: rgba(61,214,183,0.08);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
-.chip-label { font-size: 0.75rem; color: var(--text-secondary, #9aa4b5); text-transform: uppercase; letter-spacing: 0.04em; }
+.chip-label { font-size: var(--fs-meta); color: var(--text-secondary, #9aa4b5); text-transform: uppercase; letter-spacing: 0.04em; }
 .chip-title { font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .preview-box {
@@ -1388,11 +1760,11 @@ select:focus, textarea:focus, input:focus {
 .preview-box img { max-width: 100%; max-height: 560px; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
 .preview-info { display: flex; flex-direction: column; gap: 8px; align-items: center; width: 100%; }
 .preview-details { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
-.preview-template { margin: 0; color: var(--accent, #3dd6b7); font-size: 0.9rem; }
-.preview-movie { margin: 0; color: var(--text-secondary, #9aa4b5); font-size: 0.82rem; }
+.preview-template { margin: 0; color: var(--accent, #3dd6b7); font-size: var(--fs-body); }
+.preview-movie { margin: 0; color: var(--text-secondary, #9aa4b5); font-size: var(--fs-small); }
 
 .placeholder-state { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--text-secondary, #9aa4b5); opacity: 0.5; }
-.placeholder-state p { margin: 0; font-size: 0.9rem; }
+.placeholder-state p { margin: 0; font-size: var(--fs-body); }
 .loading-state { display: flex; flex-direction: column; align-items: center; gap: 16px; color: var(--text-secondary); }
 .loading-state p { margin: 0; }
 .error-state { color: #ff6b6b; text-align: center; padding: 20px; }
@@ -1429,7 +1801,7 @@ select:focus, textarea:focus, input:focus {
 }
 .modal.search-modal { width: 480px; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; }
-.modal-header h4 { margin: 0; font-size: 1.1rem; }
+.modal-header h4 { margin: 0; font-size: var(--fs-title); }
 
 .search-results { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; max-height: 300px; overflow: auto; }
 .search-result {
@@ -1441,7 +1813,7 @@ select:focus, textarea:focus, input:focus {
   font-family: inherit;
 }
 .search-result:hover { border-color: rgba(61,214,183,0.4); background: rgba(61,214,183,0.06); }
-.search-result .title { font-weight: 600; display: block; font-size: 0.9rem; }
+.search-result .title { font-weight: 600; display: block; font-size: var(--fs-body); }
 
 @media (max-width: 900px) {
   .preset-chips { display: none; }
@@ -1455,10 +1827,47 @@ select:focus, textarea:focus, input:focus {
   .preset-card-title { flex: 1 1 calc(100% - 40px); min-width: 0; }
   .preset-actions { flex-wrap: wrap; }
   .header { align-items: flex-start; gap: 10px; }
-  .header h2 { font-size: 1.35rem; }
-  .pill { white-space: nowrap; padding: 6px 10px; font-size: 0.8rem; }
+  .header h2 { font-size: var(--fs-heading); }
+  .pill { white-space: nowrap; padding: 6px 10px; font-size: var(--fs-small); }
   .section { padding: 14px; }
 }
-.preset-id-line { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; }
-.preset-id-line code { font-size: 0.75rem; }
+.preset-id-line { font-size: var(--fs-meta); color: var(--text-secondary); margin-bottom: 8px; }
+.preset-id-line code { font-size: var(--fs-meta); }
+
+/* v1.9.110: labelled row actions and the More menu. */
+.act-btn { border: 1px solid var(--border, #2a2f3e); background: rgba(0,0,0,0.25); color: var(--text-primary, #fff); border-radius: 6px; padding: 6px 10px; font-size: var(--fs-small); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.act-btn:hover:not(:disabled) { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
+.act-btn.design-btn { color: var(--accent, #3dd6b7); border-color: rgba(61, 214, 183, 0.35); }
+.act-btn.more-btn { padding: 5px 7px; }
+.more-wrap { position: relative; }
+.preset-card:has(.more-menu) { overflow: visible; z-index: 5; position: relative; }
+.more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 170px; padding: 5px; border-radius: 10px; background: var(--surface, #1e293b); border: 1px solid var(--border, #2a2f3e); box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; }
+.more-menu button { padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--text-primary, #fff); font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.more-menu button:hover:not(:disabled) { background: rgba(255,255,255,0.06); }
+.more-menu button.danger { color: #f87171; }
+.more-menu button:disabled { opacity: 0.5; cursor: default; }
+.more-sep { height: 1px; margin: 4px 0; background: var(--border, #2a2f3e); }
+:root[data-theme='light'] .more-menu { background: #fff; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .header h2 { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .pill { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .help.overlay-info { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .template-header h4 { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .group-title,
+:root[data-theme='light'] .jump-chip.on,
+:root[data-theme='light'] .in-preview { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .jump-count { background: rgba(0,0,0,0.06); }
+:root[data-theme='light'] .jump-bar { background: color-mix(in srgb, #fff 92%, transparent); }
+:root[data-theme='light'] .chip-default { color: var(--text-secondary); }
+:root[data-theme='light'] .chip-white { color: var(--text-primary); }
+:root[data-theme='light'] .chip-accent { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .chip-muted { color: var(--text-secondary); }
+:root[data-theme='light'] .chip-warn { color: color-mix(in srgb, #ffaa50 55%, black); }
+:root[data-theme='light'] .chip-season { color: var(--text-secondary); }
+:root[data-theme='light'] .icon-btn.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .preview-template { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-state { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

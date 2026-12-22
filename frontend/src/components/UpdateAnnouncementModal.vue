@@ -3,8 +3,7 @@ import { ref, onMounted } from 'vue'
 import { APP_VERSION } from '../version'
 import { releaseNotes, type ReleaseNote } from '../releaseNotes'
 import { majorReleases, type MajorRelease } from '../majorReleases'
-
-const STORAGE_KEY = 'simposter-last-seen-version'
+import { compareVersions, lastSeenVersion, markVersionSeen } from '@/services/lastSeenVersion'
 
 const emit = defineEmits<{
   (e: 'view-full-changelog'): void
@@ -15,19 +14,8 @@ const missedNotes = ref<ReleaseNote[]>([])
 // Milestones crossed since the last visit, newest first (at most two).
 const activeMajorReleases = ref<MajorRelease[]>([])
 
-// Compares two 'vX.Y.Z'-style version strings. Returns <0 if a<b, 0 if equal, >0 if a>b.
-function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => v.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
-  const [pa, pb] = [parts(a), parts(b)]
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const diff = (pa[i] || 0) - (pb[i] || 0)
-    if (diff !== 0) return diff
-  }
-  return 0
-}
-
 onMounted(() => {
-  const lastSeen = localStorage.getItem(STORAGE_KEY)
+  const lastSeen = lastSeenVersion()
   if (lastSeen === APP_VERSION) return
 
   // A returning user (has a lastSeen) whose last visit predates a curated major-
@@ -72,7 +60,7 @@ onMounted(() => {
 })
 
 function dismiss() {
-  localStorage.setItem(STORAGE_KEY, APP_VERSION)
+  void markVersionSeen(APP_VERSION)
   visible.value = false
 }
 
@@ -176,7 +164,7 @@ function viewFullChangelog() {
 
 .announcement-header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--accent);
 }
@@ -185,7 +173,7 @@ function viewFullChangelog() {
   background: none;
   border: none;
   color: #8892b0;
-  font-size: 22px;
+  font-size: var(--fs-heading);
   cursor: pointer;
   padding: 0 4px;
   line-height: 1;
@@ -204,7 +192,7 @@ function viewFullChangelog() {
 
 .release-date {
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #8892b0;
 }
 
@@ -228,9 +216,9 @@ function viewFullChangelog() {
 }
 
 .version-badge {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 6px;
@@ -247,11 +235,9 @@ function viewFullChangelog() {
 
 .release-section h3 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--accent-2);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .release-section ul {
@@ -262,7 +248,7 @@ function viewFullChangelog() {
 
 .release-section li {
   margin-bottom: 6px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: #c9d1e3;
   line-height: 1.5;
 }
@@ -284,7 +270,7 @@ function viewFullChangelog() {
   background: none;
   border: none;
   color: #8892b0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   padding: 8px 4px;
@@ -309,21 +295,19 @@ function viewFullChangelog() {
 
 .major-eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
   color: var(--accent-2);
   margin-bottom: 4px;
 }
 
 .major-header h2 {
-  font-size: 22px;
+  font-size: var(--fs-heading);
 }
 
 .major-intro {
   margin: 0 0 20px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.6;
   color: #c9d1e3;
 }
@@ -348,19 +332,19 @@ function viewFullChangelog() {
 }
 
 .highlight-icon {
-  font-size: 24px;
+  font-size: var(--fs-page);
   margin-bottom: 8px;
 }
 
 .highlight-title {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 700;
   color: #eef2ff;
   margin-bottom: 6px;
 }
 
 .highlight-desc {
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1.5;
   color: #a9b2c8;
 }
@@ -378,13 +362,13 @@ function viewFullChangelog() {
 }
 
 .btn-dismiss {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   border: none;
   padding: 10px 28px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   box-shadow: 0 4px 14px rgba(61, 214, 183, 0.15);
@@ -420,11 +404,18 @@ function viewFullChangelog() {
 }
 .major-section-title {
   margin: 18px 0 6px;
-  font-size: 1.05rem;
+  font-size: var(--fs-lead);
   color: var(--text-primary);
 }
 
 .major-section-title:first-child {
   margin-top: 0;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .announcement-header h2 { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .close-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .highlight-title { color: var(--text-primary); }
 </style>

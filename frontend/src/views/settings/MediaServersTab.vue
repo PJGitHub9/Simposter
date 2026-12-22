@@ -2,13 +2,7 @@
   <div class="media-servers-tab">
     <h2>Media Servers</h2>
 
-    <div class="area-head">
-      <h3 class="area-title">Media servers</h3>
-      <p class="hint">
-        Where Simposter reads your libraries and sends posters. Connect Plex, Jellyfin, Emby and/or Silo;
-        more than one can be enabled at once.
-      </p>
-    </div>
+    <p class="hint">Where Simposter reads libraries and sends posters. Any mix can be on at once.</p>
 
     <!-- One section per server type (Plex / Jellyfin / Emby), each laid out
          identically -- requested directly so the three "look the same in
@@ -25,9 +19,15 @@
          screenshot). A 2-column grid uses that width for a second section
          instead of leaving it empty, without making any individual
          section's own fields stretch uncomfortably wide either. -->
-    <div class="server-groups-grid">
+    <!-- v1.9.85: only the server types in use are shown, each server folds to one
+         line (Edit opens it), and one "Add a server" bar replaces the empty
+         per-type sections and their add buttons. -->
+    <div class="ms-block">
+    <h3 class="ms-block-title">Servers <span class="ms-block-what">Plex, Jellyfin, Emby and Silo</span></h3>
+    <p v-if="!visibleGroups.length" class="empty-state">No media server yet. Add one below.</p>
+    <div v-else class="server-groups-grid">
     <div
-      v-for="group in serverGroups"
+      v-for="group in visibleGroups"
       :key="group.type"
       :class="['section', { 'section-unsaved': group.changed }]"
     >
@@ -36,23 +36,27 @@
         <span v-if="group.type === 'emby'" class="coming-soon-badge testing-badge">Testing required</span>
       </h3>
       <p v-if="group.type === 'silo' && siloSharedNote" class="scan-hint silo-shared-hint">{{ siloSharedNote }}</p>
-      <p v-if="group.type === 'silo'" class="scan-hint">
-        Needs an API key from Silo's admin API keys page: create it on an admin account, leave every permission unticked (that gives full access; a key with permissions ticked can't upload images), and don't tie it to a profile. Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't appear twice.
+      <p v-if="group.type === 'silo'" class="scan-hint" title="Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't show twice.">
+        Use an admin API key with no permissions ticked (ticked ones can't upload images) and no profile.
       </p>
-      <p v-if="group.type === 'emby'" class="scan-hint">
-        Emby support uses the same calls as Jellyfin and hasn't been tested on a real Emby server yet.
-        Please report anything that doesn't work.
-      </p>
+      <p v-if="group.type === 'emby'" class="scan-hint">Not yet tested on a real Emby server: please report problems.</p>
 
-      <div class="server-list">
+      <div v-if="group.servers.length || (group.type === 'plex' && showPrimaryPlexForm)" class="server-list">
         <!-- The main Plex server ('plex-1'). Same card shape and controls as
              every other server, including Enabled. Labelled "Primary" only when
              a second Plex server exists, since only this one can be sent to. -->
         <div v-if="group.type === 'plex' && showPrimaryPlexForm" class="server-card">
-          <div class="server-card-row">
+          <div class="server-card-summary">
             <span class="server-type-badge plex">PLEX</span>
-            <input v-model="primaryPlexName" placeholder="Name (optional, e.g. Plex)" class="server-name-input" />
+            <span class="server-summary-name">{{ primaryPlexName || 'Plex' }}</span>
+            <span class="server-summary-host">{{ hostOf(localPlexUrl) }}</span>
             <span v-if="hasExtraPlex" class="primary-badge" title="Simposter sends to this Plex server; additional Plex servers can be browsed but not sent to yet">Primary</span>
+            <span v-if="!primaryPlexEnabled" class="server-off-chip">Off</span>
+            <button type="button" class="card-edit-toggle" @click="toggleCard('plex-1', primaryPlexSaved)">{{ cardIsOpen('plex-1', primaryPlexSaved) ? 'Done' : 'Edit' }}</button>
+          </div>
+          <template v-if="cardIsOpen('plex-1', primaryPlexSaved)">
+          <div class="server-card-row">
+            <input v-model="primaryPlexName" placeholder="Name (optional, e.g. Plex)" class="server-name-input" />
             <label class="enabled-toggle">
               <input type="checkbox" v-model="primaryPlexEnabled" /> Enabled
             </label>
@@ -63,7 +67,7 @@
             <input v-model="localPlexToken" type="password" placeholder="X-Plex-Token" class="server-credential-input" />
           </div>
           <p v-if="keyNeedsReentry(localPlexUrl, localPlexToken, settingsStore.savedServerUrls.value.plex)" class="reentry-hint">
-            The address changed, so enter the Plex token again. A saved token is only ever sent to the address it was saved with.
+            The address changed: enter the token again (it's only sent to the address it was saved with).
           </p>
           <div class="server-card-row">
             <button
@@ -75,7 +79,7 @@
             </button>
             <span v-if="testConnection" class="test-result-inline" :class="{ ok: testConnection.startsWith('✓') }">{{ testConnection }}</span>
           </div>
-          <p class="scan-hint">Choose which of this server's libraries to use in Settings → Libraries, by adding them to a library group.</p>
+          <p class="scan-hint">Pick its libraries in Settings → Libraries.</p>
           <!-- Removable like any other server. A configured primary connection
                asks for confirmation first, since saving the removal also unlinks
                its libraries from every group and purges its cached data. -->
@@ -84,16 +88,20 @@
               Remove Server
             </button>
           </div>
+          </template>
         </div>
-
-        <p v-if="group.type === 'plex' && !showPrimaryPlexForm" class="empty-state">
-          No Plex server configured yet — add one below.
-        </p>
 
         <!-- Every other configured server of this type -->
         <div v-for="server in group.servers" :key="server.id" class="server-card">
-          <div class="server-card-row">
+          <div class="server-card-summary">
             <span class="server-type-badge" :class="server.type">{{ typeLabel(server.type) }}</span>
+            <span class="server-summary-name">{{ server.name || typeLabel(server.type) }}</span>
+            <span class="server-summary-host">{{ hostOf(server.url) }}</span>
+            <span v-if="server.enabled === false" class="server-off-chip">Off</span>
+            <button type="button" class="card-edit-toggle" @click="toggleCard(server.id, serverSaved(server))">{{ cardIsOpen(server.id, serverSaved(server)) ? 'Done' : 'Edit' }}</button>
+          </div>
+          <template v-if="cardIsOpen(server.id, serverSaved(server))">
+          <div class="server-card-row">
             <input v-model="server.name" :placeholder="`Name (e.g. ${nameExample(server.type)})`" class="server-name-input" />
             <label class="enabled-toggle">
               <input type="checkbox" v-model="server.enabled" /> Enabled
@@ -120,11 +128,18 @@
             <input v-model="server.pin" type="password" autocomplete="off" placeholder="Profile PIN" class="server-credential-input" />
             <span class="scan-hint pin-hint">Only if Silo's main profile has a PIN. Simposter reads your libraries as that profile.</span>
           </div>
+          <div v-if="server.type === 'silo'" class="server-card-row">
+            <label class="silo-thumb-toggle">
+              <input v-model="server.thumbArtAsBackdrop" type="checkbox" />
+              Send thumb art as the backdrop
+            </label>
+            <span class="scan-hint pin-hint">Silo has no thumb art of its own and shows the backdrop in its place. On: thumb art you send (by hand, Batch Edit or automatically) replaces Silo's backdrop.</span>
+          </div>
           <p
             v-if="keyNeedsReentry(server.url, server.type === 'plex' ? server.token : server.apiKey, settingsStore.savedServerUrls.value[`ms:${server.id}`])"
             class="reentry-hint"
           >
-            The address changed, so enter the {{ server.type === 'plex' ? 'token' : 'API key' }} again. A saved key is only ever sent to the address it was saved with.
+            The address changed: enter the {{ server.type === 'plex' ? 'token' : 'API key' }} again (it's only sent to the address it was saved with).
           </p>
           <div class="server-card-row">
             <button class="secondary" @click="testServerConnection(server)" :disabled="testingId === server.id">
@@ -133,10 +148,9 @@
             <span v-if="testResults[server.id]" class="test-result-inline" :class="{ ok: testResults[server.id]?.ok }">{{ testResults[server.id]?.message }}</span>
           </div>
           <p v-if="server.type === 'plex'" class="scan-hint">
-            Simposter currently only renders/sends through the primary Plex connection above —
-            this entry can be tested and linked to a library for browsing, but won't receive sends yet.
+            Browsing only: posters are sent through the primary Plex server.
           </p>
-          <p v-else class="scan-hint">Choose which of this server's libraries to use in Settings → Libraries, by adding them to a library group.</p>
+          <p v-else class="scan-hint">Pick its libraries in Settings → Libraries.</p>
           <!-- Moved to its own row at the bottom of the card, as plain text
                rather than an icon-only red ✕ -- the icon sat right next to
                Test Connection and read as ambiguous/alarming (the user's own
@@ -147,43 +161,11 @@
               Remove Server
             </button>
           </div>
+          </template>
         </div>
-
-        <p v-if="group.type !== 'plex' && !group.servers.length" class="empty-state">
-          No {{ group.label }} servers configured yet — add one below.
-        </p>
       </div>
 
-      <!-- Collapsed to a single small button by default -- previously the
-           full name/url/credential form sat permanently open under every
-           section regardless of whether the user was actually adding
-           anything right then, which was a real, direct part of "so
-           cluttered" (the user's own words: "dont add all the textboxes,
-           just a plus button that makes those items appear"). -->
-      <!-- Plex's own "add" button branches: with no primary connection yet,
-           it opens THAT card (not a second, send-limited entry -- there's
-           no "another" if there isn't a first one yet). Once the primary
-           is configured/open, it reverts to its original job: adding a
-           genuinely second Plex entry. -->
-      <button
-        v-if="group.type === 'plex' && !showPrimaryPlexForm"
-        type="button"
-        class="secondary-small add-server-toggle"
-        @click="primaryPlexManuallyOpened = true"
-      >
-        + Add Plex Server
-      </button>
-      <p v-else-if="group.type === 'silo' && group.servers.length" class="scan-hint">Only one Silo server can be added.</p>
-      <button
-        v-else-if="!addFormOpen[group.type]"
-        type="button"
-        class="secondary-small add-server-toggle"
-        @click="addFormOpen[group.type] = true"
-      >
-        + {{ group.type === 'plex' ? 'Add Another Plex Server' : `Add ${article(group.label)} ${group.label} Server` }}
-      </button>
-
-      <div v-else class="add-server-form">
+      <div v-if="addFormOpen[group.type]" class="add-server-form">
         <div class="add-server-header">
           <strong class="add-server-title">{{ group.type === 'plex' ? 'Add another Plex server' : `Add ${article(group.label)} ${group.label} server` }}</strong>
           <button type="button" class="icon-btn" title="Cancel" @click="cancelAddServer(group.type)">
@@ -193,8 +175,7 @@
           </button>
         </div>
         <p v-if="group.type === 'plex'" class="scan-hint">
-          Simposter currently only renders/sends through your primary Plex connection above —
-          an additional Plex entry can be tested and linked for browsing, but won't receive sends yet.
+          A second Plex server is for browsing only: posters are sent through the primary one.
         </p>
         <PlexSignIn v-if="group.type === 'plex'" @connected="onNewPlexSignedIn" />
         <div class="add-server-row">
@@ -232,37 +213,26 @@
     </div>
 
     </div>
-
-    <!-- Radarr / Sonarr: optional, read only; their tags feed poster mode rules. -->
-    <div class="area-head">
-      <h3 class="area-title">Radarr &amp; Sonarr <span class="optional-tag">Optional</span></h3>
-      <p class="hint">
-        Only needed for poster mode rules based on Radarr or Sonarr tags. Simposter only reads tags and never
-        changes anything in them. Webhooks from Radarr/Sonarr are set up in Settings → Automation.
-      </p>
+    <div class="add-bar">
+      <span class="add-bar-label">Add a server</span>
+      <button v-for="t in addChoices" :key="t.type" type="button" class="secondary-small" :disabled="t.open" @click="openAdd(t.type)">+ {{ t.label }}</button>
+      <span v-if="siloTaken" class="scan-hint">Only one Silo server can be added.</span>
     </div>
-    <div class="server-groups-grid">
-      <ArrInstancesSection type="radarr" :changed="radarrChanged" />
-      <ArrInstancesSection type="sonarr" :changed="sonarrChanged" />
     </div>
 
-    <div class="area-head">
-      <h3 class="area-title">Other</h3>
-    </div>
-
-    <!-- Poster API: off by default; the sidebar page only appears once it's on
-         and saved. Saved with the rest of Settings, like every other field. -->
-    <div :class="['section', { 'section-unsaved': posterApiChanged }]">
-      <h3>Poster API</h3>
-      <p class="poster-api-text">
-        Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds the Poster API page to the sidebar,
-        where you set the key and default presets.
-      </p>
-      <label class="poster-api-toggle">
-        <input type="checkbox" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
-        Enable Poster API
-      </label>
-      <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
+    <!-- Radarr / Sonarr: optional (v1.9.82 webhooks, v1.9.70 tags). Same layout as above (v1.9.85). -->
+    <div class="ms-block arr-block">
+      <h3 class="ms-block-title">Radarr &amp; Sonarr <span class="ms-block-what">Optional: webhooks for new titles, and tags for poster plan rules</span></h3>
+      <div v-if="arrVisible.radarr || arrVisible.sonarr" class="server-groups-grid">
+        <ArrInstancesSection v-if="arrVisible.radarr" type="radarr" :changed="radarrChanged" :adding="arrAdding.radarr" @add-closed="arrAdding.radarr = false" />
+        <ArrInstancesSection v-if="arrVisible.sonarr" type="sonarr" :changed="sonarrChanged" :adding="arrAdding.sonarr" @add-closed="arrAdding.sonarr = false" />
+      </div>
+      <p v-else class="empty-state">None connected.</p>
+      <div class="add-bar">
+        <span class="add-bar-label">Add</span>
+        <button type="button" class="secondary-small" :disabled="arrAdding.radarr" @click="arrAdding.radarr = true">+ Radarr</button>
+        <button type="button" class="secondary-small" :disabled="arrAdding.sonarr" @click="arrAdding.sonarr = true">+ Sonarr</button>
+      </div>
     </div>
 
     <div class="save-row">
@@ -451,6 +421,42 @@ const serverGroups = computed(() =>
       : !!props.embyServersChanged,
   }))
 )
+
+// v1.9.85 layout: only types in use, one add bar, folded cards.
+const visibleGroups = computed(() => serverGroups.value.filter(g =>
+  g.servers.length || addFormOpen[g.type] || (g.type === 'plex' && showPrimaryPlexForm.value)))
+const siloTaken = computed(() => servers.value.some(s => s.type === 'silo'))
+const addChoices = computed(() => groupDefs
+  .filter(g => !(g.type === 'silo' && siloTaken.value))
+  .map(g => ({
+    type: g.type,
+    label: g.type === 'emby' ? 'Emby (testing)' : g.label,
+    open: g.type === 'plex' ? (!primaryPlexConfigured.value && primaryPlexManuallyOpened.value) || addFormOpen.plex : addFormOpen[g.type],
+  })))
+function openAdd(type: 'plex' | 'jellyfin' | 'emby' | 'silo') {
+  if (type === 'plex' && !showPrimaryPlexForm.value) primaryPlexManuallyOpened.value = true
+  else addFormOpen[type] = true
+}
+const cardOpen = reactive<Record<string, boolean>>({})
+// A saved server starts folded; a new one (not saved yet) starts open.
+function cardIsOpen(id: string, saved: boolean): boolean {
+  return cardOpen[id] ?? !saved
+}
+function toggleCard(id: string, saved: boolean) {
+  cardOpen[id] = !cardIsOpen(id, saved)
+}
+const primaryPlexSaved = computed(() => !!settingsStore.savedServerUrls.value.plex)
+function serverSaved(server: MediaServerEntry): boolean {
+  return `ms:${server.id}` in settingsStore.savedServerUrls.value
+}
+function hostOf(url: string | undefined): string {
+  try { return url ? new URL(url).host : '' } catch { return url || '' }
+}
+const arrAdding = reactive({ radarr: false, sonarr: false })
+const arrVisible = computed(() => ({
+  radarr: arrAdding.radarr || settingsStore.arrInstances.value.some(i => i.type === 'radarr'),
+  sonarr: arrAdding.sonarr || settingsStore.arrInstances.value.some(i => i.type === 'sonarr'),
+}))
 
 function typeLabel(type: string): string {
   return ({ plex: 'Plex', jellyfin: 'Jellyfin', emby: 'Emby', silo: 'Silo' } as Record<string, string>)[type] || type
@@ -714,10 +720,11 @@ function removePrimaryPlex() {
 
 .server-groups-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
+.section .server-list:last-child { margin-bottom: 0; }
 
 .server-groups-grid .section {
   margin-bottom: 0;
@@ -727,10 +734,8 @@ function removePrimaryPlex() {
 }
 .area-head .hint { margin-bottom: 0; }
 h3.area-title {
-  font-size: 0.78rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-secondary);
   margin: 0 0 4px;
   display: flex;
@@ -738,7 +743,7 @@ h3.area-title {
   gap: 8px;
 }
 .optional-tag {
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   letter-spacing: 0.04em;
   text-transform: none;
   font-weight: 600;
@@ -755,25 +760,25 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .reentry-hint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #f5a524;
 }
 
 .hint {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin-bottom: 16px;
 }
 
@@ -785,7 +790,7 @@ h3 {
 
 .poster-api-text {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin: 0 0 12px;
   line-height: 1.5;
 }
@@ -798,7 +803,7 @@ h3 {
 .poster-api-link {
   margin-left: 16px;
   color: var(--accent, #3dd6b7);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .section {
@@ -819,7 +824,7 @@ h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .server-list {
@@ -839,7 +844,7 @@ h3 {
   border-radius: 8px;
   padding: 14px;
   background: rgba(255, 255, 255, 0.02);
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .server-card:hover {
@@ -860,12 +865,10 @@ h3 {
 }
 
 .server-type-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
@@ -880,10 +883,8 @@ h3 {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary, #9aa4b2);
@@ -894,7 +895,7 @@ h3 {
 }
 
 .primary-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
@@ -915,7 +916,7 @@ h3 {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .enabled-toggle {
@@ -923,12 +924,12 @@ h3 {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
 .test-result-inline {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -938,7 +939,7 @@ h3 {
 
 .scan-hint {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   margin: 4px 0 0 0;
 }
 
@@ -968,7 +969,7 @@ h3 {
   background: none;
   border: none;
   padding: 2px 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #f05d7b;
   cursor: pointer;
@@ -995,13 +996,13 @@ h3 {
    time. */
 button.secondary-small {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -1030,7 +1031,7 @@ button.secondary-small:hover:not(:disabled) {
 
 .add-server-title {
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .icon-btn {
@@ -1043,7 +1044,7 @@ button.secondary-small:hover:not(:disabled) {
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .icon-btn:hover {
@@ -1054,6 +1055,7 @@ button.secondary-small:hover:not(:disabled) {
 .add-server-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -1074,9 +1076,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -1113,4 +1115,38 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* v1.9.85: a server folds to one line */
+.server-card-summary { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.server-card-summary + * { margin-top: 12px; }
+.server-summary-name { font-weight: 600; font-size: var(--fs-small); color: var(--text-primary); white-space: nowrap; }
+.server-summary-host { flex: 1; min-width: 0; font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-off-chip { font-size: var(--fs-caption); font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+.card-edit-toggle { margin-left: auto; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); cursor: pointer; }
+.card-edit-toggle:hover { border-color: var(--accent); }
+
+.ms-block { margin-top: 20px; }
+.ms-block + .ms-block { margin-top: 32px; }
+.arr-block { margin-bottom: 24px; }
+.ms-block-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; font-size: var(--fs-title); color: var(--text-primary); }
+.ms-block-what { font-size: var(--fs-meta); font-weight: 400; color: var(--text-secondary); }
+.add-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.add-bar-label { font-size: var(--fs-small); color: var(--text-secondary); margin-right: 4px; }
+.silo-thumb-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.silo-thumb-toggle input { width: auto; margin: 0; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .reentry-hint { color: color-mix(in srgb, #f5a524 55%, black); }
+:root[data-theme='light'] .poster-api-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .server-type-badge.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .server-type-badge.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.silo { color: color-mix(in srgb, #4f8fd6 55%, black); }
+:root[data-theme='light'] .testing-badge { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .test-result-inline.ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .remove-btn-text { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .icon-btn:hover { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] button.danger { color: color-mix(in srgb, #f05d7b 55%, black); }
 </style>

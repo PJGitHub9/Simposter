@@ -18,9 +18,46 @@ interface Starter {
 }
 type InstallState = 'idle' | 'installing' | 'ok' | 'error'
 
-const props = defineProps<{ presetsReady: boolean }>()
+const props = defineProps<{ presetsReady: boolean; hasTv?: boolean; hasThumbServer?: boolean }>()
 const presetId = defineModel<string>('presetId', { required: true })
 const overlayIds = defineModel<string[]>('overlayIds', { required: true })
+// v1.9.139: what new titles get besides the poster (all off to start). Used in
+// each new library's plan on the Group settings step.
+type Extras = { titlecards: boolean; thumb: boolean; backdrop: boolean }
+const extras = defineModel<Extras>('extras', { default: () => ({ titlecards: false, thumb: false, backdrop: false }) })
+// v1.9.140: title cards and thumb art use the first title card / thumb art
+// preset the starter import brought; with none, the tick is off and greyed out.
+type Ref = { id: string; name?: string }
+const cardPresets = ref<Ref[]>([])
+const thumbPresets = ref<Ref[]>([])
+const extraPresetsLoaded = ref(false)
+const loadExtraPresets = async () => {
+  try {
+    const d = await (await fetch(`${getApiBase()}/api/presets?include_thumb=1`)).json()
+    cardPresets.value = d?.titlecard?.presets || []
+    thumbPresets.value = d?.thumbart?.presets || []
+  } catch { /* the ticks stay greyed out */ }
+  extraPresetsLoaded.value = true
+  // A tick whose preset is gone is turned off.
+  if (extras.value.titlecards && !cardPresets.value.length) extras.value = { ...extras.value, titlecards: false }
+  if (extras.value.thumb && !thumbPresets.value.length) extras.value = { ...extras.value, thumb: false }
+}
+const firstName = (l: Ref[]) => l[0]?.name || l[0]?.id || ''
+const EXTRA_ROWS: { key: keyof Extras; title: string; desc: () => string; show: () => boolean; ok: () => boolean }[] = [
+  { key: 'titlecards', title: 'Title cards for new episodes',
+    desc: () => cardPresets.value.length ? `Each new episode gets a title card made with the "${firstName(cardPresets.value)}" title card preset.`
+      : extraPresetsLoaded.value ? 'No title card preset was imported, so this stays off. You can add one in Presets later.' : 'Looking for a title card preset…',
+    show: () => !!props.hasTv, ok: () => cardPresets.value.length > 0 },
+  { key: 'thumb', title: 'Thumb art',
+    desc: () => thumbPresets.value.length ? `The wide picture Jellyfin and Emby show in rows (Silo shows it as the backdrop). Made with the "${firstName(thumbPresets.value)}" thumb art preset.`
+      : extraPresetsLoaded.value ? 'No thumb art preset was imported, so this stays off. You can add one in Presets later.' : 'Looking for a thumb art preset…',
+    show: () => !!props.hasThumbServer, ok: () => thumbPresets.value.length > 0 },
+  { key: 'backdrop', title: 'Backdrops', desc: () => 'The background picture, taken from TMDb.', show: () => true, ok: () => true },
+]
+const toggleExtra = (k: keyof Extras) => {
+  if (!EXTRA_ROWS.find(r => r.key === k)?.ok()) return
+  extras.value = { ...extras.value, [k]: !extras.value[k] }
+}
 
 const apiBase = getApiBase()
 const presets = ref<PresetRow[]>([])
@@ -126,9 +163,9 @@ const presetChanged = () => firstPick !== null && presetId.value !== firstPick
 
 defineExpose({ installTicked, presetChanged })
 
-watch(() => props.presetsReady, (ready) => { if (ready) loadPresets() })
+watch(() => props.presetsReady, (ready) => { if (ready) { loadPresets(); void loadExtraPresets() } })
 onMounted(() => {
-  if (props.presetsReady) loadPresets()
+  if (props.presetsReady) { loadPresets(); void loadExtraPresets() }
   loadStarters()
   loadPresetPreviews()
   window.addEventListener('keydown', onKey)
@@ -212,6 +249,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </p>
       </template>
     </div>
+    <div class="ob-lib-section">
+      <div class="ob-lib-heading">Also for new titles <span class="ob-optional">optional</span></div>
+      <template v-for="r in EXTRA_ROWS" :key="r.key">
+        <label v-if="r.show()" class="ob-lib-row" :class="{ selected: extras[r.key], 'ob-row-off': !r.ok() }" :aria-disabled="!r.ok()" @click.prevent="toggleExtra(r.key)">
+          <span class="ob-checkbox" :class="{ checked: extras[r.key] }">
+            <svg v-if="extras[r.key]" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </span>
+          <span class="ob-row-body">
+            <span class="ob-row-title">{{ r.title }}</span>
+            <span class="ob-row-desc" style="display: block;">{{ r.desc() }}</span>
+          </span>
+        </label>
+      </template>
+      <p class="ob-hint-text">You can change these per library on the next steps, or later in Settings → Libraries.</p>
+    </div>
     <Teleport to="body">
       <div v-if="lightbox" class="ob-lightbox" @click="lightbox = null">
         <img :src="lightbox" alt="Preview" referrerpolicy="no-referrer" />
@@ -222,6 +274,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <style scoped src="./onboardingForm.css"></style>
 <style scoped>
+.ob-row-off { opacity: 0.55; cursor: not-allowed; }
 .ob-thumb {
   width: 60px;
   height: 90px;
@@ -229,7 +282,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border-radius: 4px;
   flex-shrink: 0;
   cursor: zoom-in;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 .ob-lightbox {
   position: fixed;

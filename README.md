@@ -1,6 +1,6 @@
 # <img src=".github/icon-512.png" alt="Simposter logo" width="50" height="50"> Simposter
 
-> **Template-based poster generation for Plex, Jellyfin, Emby and Silo** — Create clean, consistent custom posters with TMDb/TVDB/Fanart.tv artwork, overlay badges, and full batch automation.
+> **Preset-based poster generation for Plex, Jellyfin, Emby and Silo** — Create clean, consistent custom posters with TMDb/TVDB/Fanart.tv artwork, overlay badges, and full batch automation.
 
 ![Simposter](docs/images/movies.png)
 
@@ -46,12 +46,12 @@ A full tour of every page is in the **[User Guide](docs/USER_GUIDE.md)**.
 ```bash
 git clone https://github.com/PJGitHub9/Simposter.git
 cd Simposter
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 Open `http://localhost:8003` — a setup wizard walks you through your media servers, API keys and libraries from there ([step by step](docs/GETTING_STARTED.md#first-launch-setup-wizard)). No manual config file editing required.
 
-**Updating:** `git pull && docker-compose up -d --build` — your data lives in the bind-mounted `./config` folder, untouched by rebuilds.
+**Updating:** `git pull && docker compose up -d --build` — your data lives in the bind-mounted `./config` folder, untouched by rebuilds.
 
 Prefer not to build locally? Pre-built images are published to [ghcr.io/pjgithub9/simposter](https://github.com/PJGithub9/Simposter/pkgs/container/simposter) — see **[Getting Started](docs/GETTING_STARTED.md)** for the compose snippet. That doc also covers local dev (no Docker), alternative install methods, environment variables, the setup wizard step-by-step, and your first poster.
 
@@ -80,7 +80,7 @@ Prefer not to build locally? Pre-built images are published to [ghcr.io/pjgithub
 
 A few related projects solve overlapping problems — no affiliation with any of them, just worth knowing which fits:
 
-- **[Kometa](https://kometa.wiki/)** manages your whole Plex metadata/collection setup, including posters pulled from its own defaults repo. Simposter is poster-generation-only, with a live in-app editor and per-item control — the two pair well together (Simposter's Kometa Creator for Collections is directly modeled on Kometa's own poster conventions).
+- **[Kometa](https://kometa.wiki/)** manages your whole Plex metadata/collection setup, including posters pulled from its own defaults repo. Simposter is poster-generation-only, with a live in-app editor and per-item control — the two pair well together (Simposter's Kometa-type collection posters are directly modeled on Kometa's own poster conventions).
 - **[Posterizarr](https://github.com/fscorrupt/Posterizarr)** is best for mass library operations — a similar automation-first poster tool, but it misses out on manual per-item customization. Simposter leans more toward interactive editing (live preview, manual per-item tuning) alongside its automation, rather than automation-only.
 - **[PosterTools](https://postertools.org/square-lab/)** is best for non-selfhosters — a hosted poster/title-card creation tool, no server to run yourself.
 - **[TitleCardMaker](https://github.com/CollinHeist/TitleCardMaker)** focuses specifically on TV episode title cards, a different artifact than posters.

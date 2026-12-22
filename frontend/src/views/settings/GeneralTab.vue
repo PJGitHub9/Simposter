@@ -76,6 +76,11 @@ const localTvdbApiKey = computed({
 })
 
 const settingsStore = useSettingsStore()
+// Poster API switch (stored in the settings store; saved with the rest of Settings).
+const posterApiEnabled = computed(() => !!settingsStore.posterApi.value.enabled)
+function togglePosterApi(enabled: boolean) {
+  settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
+}
 const { serverless } = useServerless()
 // Audience/critic rating sources: the media server's own rating (read during
 // scans, no key needed), TMDb's user score (audience only, uses the TMDb key
@@ -120,19 +125,17 @@ const ratingSources = [
   { value: 'myanimelist', label: 'MyAnimeList' },
   { value: 'score', label: 'MDBList score' },
 ]
-// Planned rating/list sources, shown greyed out (no settings yet).
-const upcomingSources = [
-  { name: 'AniList', note: 'Anime scores and lists.' },
-  { name: 'MyAnimeList', note: 'Anime scores and lists.' },
-  { name: 'WeTrakr, SIMKL, Floppy ratings', note: 'Their lists work now (above); ratings come later.' },
-]
-
 // ---- List sources (WeTrakr, SIMKL, Floppy): key tests and "approve this code" sign-ins.
 // Sign-in tokens live server-side (list_source_auth table), never in this page.
 type ListProvider = 'wetrakr' | 'simkl' | 'floppy'
 type SourceStatus = { configured: boolean; connected: boolean; username?: string | null }
 type ConnectState = { userCode: string; url: string; urlComplete?: string | null }
 const sourceStatus = ref<Record<string, SourceStatus>>({})
+// One-word status for each folded source row (Settings density, v1.9.10).
+function listStatus(p: 'wetrakr' | 'simkl', clientId: string | undefined) {
+  if (sourceStatus.value[p]?.connected) return { text: 'Connected', on: true }
+  return clientId ? { text: 'Client ID set', on: true } : { text: 'Not set', on: false }
+}
 const sourceTest = ref<Record<string, { ok: boolean; message: string } | null>>({})
 const sourceTesting = ref<Record<string, boolean>>({})
 const connectState = ref<Record<string, ConnectState | null>>({})
@@ -212,6 +215,15 @@ const retryUnranked = computed({
   get: () => !!settingsStore.mediux.value.retryUnranked,
   set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, retryUnranked: v } },
 })
+// pr-116 edits: followed sets switch to a higher-ranked creator's set (mediux_upgrade).
+const switchToRanked = computed({
+  get: () => !!settingsStore.mediux.value.switchToRanked,
+  set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchToRanked: v } },
+})
+const switchHandPicked = computed({
+  get: () => !!settingsStore.mediux.value.switchHandPicked,
+  set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchHandPicked: v } },
+})
 const mdxTest = ref<{ ok: boolean; message: string } | null>(null)
 async function testMediux() {
   mdxTesting.value = true
@@ -228,6 +240,25 @@ async function testMediux() {
     mdxTest.value = { ok: false, message: 'Error: could not reach the server' }
   }
   mdxTesting.value = false
+}
+
+// MediUX follow check now (the scheduled one runs daily around 4 AM)
+const mdxChecking = ref(false)
+const mdxCheck = ref<{ ok: boolean; message: string } | null>(null)
+async function checkMediuxNow() {
+  mdxChecking.value = true
+  mdxCheck.value = null
+  try {
+    const res = await fetch(`${getApiBase()}/api/mediux-follow/check`, { method: 'POST' })
+    const data = res.ok ? await res.json() : null
+    if (!data) mdxCheck.value = { ok: false, message: `Couldn't start the check (error ${res.status}).` }
+    else if (data.started) mdxCheck.value = { ok: true, message: 'Checking your MediUX titles now. New posters are sent as they turn up.' }
+    else if (data.reason === 'off') mdxCheck.value = { ok: false, message: 'MediUX is off. Switch it on above and save first.' }
+    else mdxCheck.value = { ok: true, message: 'A MediUX check is already running. New posters are sent as it finds them.' }
+  } catch {
+    mdxCheck.value = { ok: false, message: "Couldn't reach Simposter to start the check." }
+  }
+  mdxChecking.value = false
 }
 
 // ---- Maintainerr (removal dates for "leaving soon" overlays)
@@ -248,6 +279,26 @@ async function testMaintainerr() {
     mtrTest.value = { ok: false, message: 'Error: could not reach the server' }
   }
   mtrTesting.value = false
+}
+
+// ---- Seerr (who requested a title, for "Requested by" overlays)
+const srrTesting = ref(false)
+const srrTest = ref<{ ok: boolean; message: string } | null>(null)
+async function testSeerr() {
+  srrTesting.value = true
+  srrTest.value = null
+  try {
+    const res = await fetch(`${getApiBase()}/api/seerr/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: settingsStore.seerr.value.url, apiKey: settingsStore.seerr.value.apiKey }),
+    })
+    const data = await res.json()
+    srrTest.value = { ok: !!data.ok, message: (data.ok ? '✓ ' : 'Error: ') + (data.message || 'No answer') }
+  } catch {
+    srrTest.value = { ok: false, message: 'Error: could not reach the server' }
+  }
+  srrTesting.value = false
 }
 
 function stopPolling(provider: string) {
@@ -283,6 +334,8 @@ async function connectSource(provider: ListProvider) {
     try {
       const r = await fetch(`${getApiBase()}/api/list-sources/${provider}/connect/poll`, { method: 'POST' })
       const d = await r.json()
+      // The tab closed (or Cancel was pressed) while this check was in flight.
+      if (unmounted || !(provider in pollTimers)) return
       if (d.status === 'pending') {
         pollTimers[provider] = window.setTimeout(poll, interval)
         return
@@ -292,6 +345,7 @@ async function connectSource(provider: ListProvider) {
       if (d.status === 'connected') await loadSourceStatus()
       else setConnectError(provider, d.error || 'The sign-in did not finish')
     } catch {
+      if (unmounted || !(provider in pollTimers)) return
       pollTimers[provider] = window.setTimeout(poll, interval)
     }
   }
@@ -312,7 +366,8 @@ async function disconnectSource(provider: ListProvider) {
 onMounted(loadSourceStatus)
 // A key can only be used for a sign-in once it's saved, so refresh the status after a save.
 watch(() => props.unsavedChanges, (now, before) => { if (before && !now) loadSourceStatus() })
-onBeforeUnmount(() => { Object.keys(pollTimers).forEach(stopPolling) })
+let unmounted = false
+onBeforeUnmount(() => { unmounted = true; Object.keys(pollTimers).forEach(stopPolling) })
 
 const mdblistTesting = ref(false)
 const mdblistResult = ref<{ ok: boolean; message: string } | null>(null)
@@ -395,7 +450,8 @@ const timezones = computed(() => {
 
 <template>
   <div class="tab-content">
-    <h2>{{ part === 'ratings' ? 'Ratings & Lists' : 'General Settings' }}</h2>
+    <h2>{{ part === 'ratings' ? 'Sources' : 'General' }}</h2>
+    <p v-if="part === 'ratings'" class="section-description">Where artwork, metadata, ratings and lists come from.</p>
 
     <template v-if="part !== 'ratings'">
     <div :class="['section', { 'section-unsaved': changed?.appearance }]">
@@ -422,7 +478,7 @@ const timezones = computed(() => {
           max="100"
           step="1"
         />
-        <span class="help-text">Number of posters shown per page in the library grid</span>
+        <span class="help-text">Posters per page in the library grid.</span>
       </label>
 
       <label>
@@ -432,15 +488,12 @@ const timezones = computed(() => {
             {{ tz.label }}
           </option>
         </select>
-        <span class="help-text">Used for scheduling and timestamps in history</span>
+        <span class="help-text">For schedules and History times.</span>
       </label>
     </div>
 
     <div :class="['section', { 'section-unsaved': changed?.libraryDisplay }]">
       <h3>Library Display</h3>
-      <p class="section-description">
-        Configure how movies and TV shows are displayed in library and batch edit views.
-      </p>
 
       <div class="display-options">
         <label class="checkbox-option">
@@ -448,7 +501,7 @@ const timezones = computed(() => {
           <div class="checkbox-content">
             <span class="checkbox-label-text">Hide duplicate movies (multiple editions)</span>
             <span class="checkbox-description">
-              Only shows the most recently added version when you have multiple editions of the same movie (e.g., Extended Edition, Director's Cut)
+              Show only the newest edition (Extended, Director's Cut…).
             </span>
           </div>
         </label>
@@ -463,17 +516,16 @@ const timezones = computed(() => {
             <option value="added-desc">Recently Added</option>
             <option value="added-asc">Oldest Added</option>
           </select>
-          <span class="help-text">Default sorting for library and batch edit screens</span>
+          <span class="help-text">For the library and Batch Edit.</span>
         </label>
       </div>
     </div>
 
-    <div :class="['section', { 'section-unsaved': changed?.apiKeys }]">
-      <h3>API Keys</h3>
-      <p class="section-description">
-        Configure API keys for accessing metadata from external services.
-      </p>
+    </template>
 
+    <template v-else>
+    <div :class="['section', { 'section-unsaved': changed?.apiKeys }]">
+      <h3>Artwork and metadata</h3>
       <div class="api-keys-grid">
         <label>
           <span class="label-text">TMDb API Key <span class="required">*</span></span>
@@ -495,7 +547,7 @@ const timezones = computed(() => {
           <span v-if="apiKeyTestResults?.tmdb" :class="['api-test-result', apiKeyTestResults.tmdb.includes('error') || apiKeyTestResults.tmdb.includes('Error') ? 'error' : 'success']">
             {{ apiKeyTestResults.tmdb }}
           </span>
-          <span class="help-text">Required for movie and TV show posters and metadata. Get one at <a href="https://www.themoviedb.org/settings/api" target="_blank">tmdb.org</a></span>
+          <span class="help-text">Required: posters and metadata. Key from <a href="https://www.themoviedb.org/settings/api" target="_blank">tmdb.org</a>.</span>
         </label>
 
         <label>
@@ -518,7 +570,7 @@ const timezones = computed(() => {
           <span v-if="apiKeyTestResults?.tvdb" :class="['api-test-result', apiKeyTestResults.tvdb.includes('error') || apiKeyTestResults.tvdb.includes('Error') ? 'error' : 'success']">
             {{ apiKeyTestResults.tvdb }}
           </span>
-          <span class="help-text">Required for TV. Provides TV show artwork. Get one at <a href="https://www.thetvdb.com/api" target="_blank">thetvdb.com</a></span>
+          <span class="help-text">TV artwork. Key from <a href="https://www.thetvdb.com/api" target="_blank">thetvdb.com</a>.</span>
         </label>
 
         <label>
@@ -541,7 +593,7 @@ const timezones = computed(() => {
           <span v-if="apiKeyTestResults?.fanart" :class="['api-test-result', apiKeyTestResults.fanart.includes('error') || apiKeyTestResults.fanart.includes('Error') ? 'error' : 'success']">
             {{ apiKeyTestResults.fanart }}
           </span>
-          <span class="help-text">Optional, but recommended. Provides high-quality clearlogos and artwork — and it's the <strong>only</strong> source of franchise/collection logos, since TMDb doesn't offer any artwork for Collections at all. Without a Fanart key, Collection posters won't be able to auto-find a logo. Get one at <a href="https://fanart.tv/api/" target="_blank">fanart.tv</a></span>
+          <span class="help-text" title="TMDb has no artwork for collections, so without Fanart.tv collection posters can't find a logo on their own.">Logos, and the only source of collection logos. Key from <a href="https://fanart.tv/api/" target="_blank">fanart.tv</a>.</span>
         </label>
 
         <div class="mdx-block">
@@ -563,7 +615,7 @@ const timezones = computed(() => {
           <span v-if="mdxTest" :class="['api-test-result', mdxTest.ok ? 'success' : 'error']">
             {{ mdxTest.message }}
           </span>
-          <span class="help-text">Optional. Adds MediUX poster sets as a poster source; set where it comes in Settings → Advanced → API Priority Order. No account or key is needed.</span>
+          <span class="help-text">Poster sets, no key needed. Its place among sources: Advanced → API Source Priority.</span>
         </div>
 
         <div v-if="settingsStore.mediux.value.enabled" class="mdx-ranking">
@@ -581,33 +633,45 @@ const timezones = computed(() => {
             <input v-model="newCreator" type="text" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
             <button type="button" class="secondary" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
           </div>
-          <span class="help-text">Up to 5, best first. Their sets are tried first, and titles keep retrying until they get your highest-ranked creator available. Retrying needs "Retry until template is met" on (Settings → Automation).</span>
-          <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">Ranked creators are only used when MediUX comes before the source that has a poster (Settings → Advanced → API Priority Order).</span>
+          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX (auto pick) takes each title's most popular set.</span>
+          <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">MediUX has to come before the other sources for these to be used (Advanced → API Source Priority).</span>
           <label class="mdx-unranked">
             <input v-model="retryUnranked" type="checkbox" />
             Also keep retrying titles that don't have a ranked creator's poster yet, for
             <input v-model.number="retryUnrankedDays" type="number" min="1" max="365" class="mdx-days" :disabled="!retryUnranked" />
             days
           </label>
+          <label class="mdx-unranked mdx-switch">
+            <input v-model="switchToRanked" type="checkbox" />
+            <span>
+              Switch followed sets to a higher-ranked creator
+              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX (auto pick) titles already work this way.</span>
+            </span>
+          </label>
+          <label class="mdx-unranked mdx-switch mdx-switch-sub" :class="{ 'mdx-off': !switchToRanked }">
+            <input v-model="switchHandPicked" type="checkbox" :disabled="!switchToRanked" />
+            <span>
+              Sets I picked myself too
+              <span class="help-text">Off: a set you import in a title's window, or with Batch Edit's One creator, stays. Simposter knows a set was picked this way only from this version on.</span>
+            </span>
+          </label>
+          <div class="input-with-button mdx-check">
+            <span class="help-text">Followed sets and MediUX (auto pick) titles are checked every night around 4 AM.</span>
+            <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
+              {{ mdxChecking ? 'Starting...' : 'Check now' }}
+            </button>
+          </div>
+          <span v-if="mdxCheck" :class="['api-test-result', mdxCheck.ok ? 'success' : 'error']">{{ mdxCheck.message }}</span>
         </div>
       </div>
-
-      <div class="api-test-section">
-      </div>
     </div>
-    </template>
 
-    <template v-else>
     <div :class="['section', { 'section-unsaved': changed?.ratings }]">
       <h3>Overlay ratings</h3>
-      <p class="section-description">
-        Where the <code>audience_rating</code> and <code>critic_rating</code> values in overlays come from.
-        <template v-if="serverless">With no media server, the audience rating comes from TMDb (your TMDb key is enough); a critic rating needs an MDBList source and the MDBList key below.</template>
-        <template v-else>Your media server's ratings are read during library scans and need nothing else; TMDb uses your TMDb key; the MDBList sources need the MDBList key below.</template>
-      </p>
+      <p class="section-description">Where the <code>audience_rating</code> and <code>critic_rating</code> overlay values come from (0–10).</p>
       <div class="api-keys-grid">
         <label>
-          <span class="label-text">Audience rating comes from</span>
+          <span class="label-text">Audience rating</span>
           <select v-model="audienceSource">
             <optgroup label="No extra key needed">
               <template v-if="!serverless">
@@ -619,11 +683,11 @@ const timezones = computed(() => {
               <option v-for="s in ratingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
             </optgroup>
           </select>
-          <span v-if="serverless" class="help-text">Fills <code>audience_rating</code> (0–10). TMDb's user score works with no media server and no extra key. An MDBList source without an MDBList key falls back to TMDb.</span>
-          <span v-else class="help-text">Fills <code>audience_rating</code> (0–10). The default uses your media servers in the order they're listed in Media Servers, taking the first one that has a rating for the item, then TMDb's user score if none does. Plex uses the audience rating set in your Plex library (as Kometa does); Jellyfin/Emby uses the community rating. An MDBList source without an MDBList key also falls back to your media servers, then TMDb.</span>
+          <span v-if="serverless" class="help-text">TMDb needs no extra key. MDBList sources fall back to TMDb without the MDBList key.</span>
+          <span v-else class="help-text" title="Plex uses the library's audience rating (as Kometa does); Jellyfin/Emby use the community rating. An MDBList source without the MDBList key falls back to your servers, then TMDb.">Default: the first media server (in Media Servers order) with a rating, else TMDb.</span>
         </label>
         <label>
-          <span class="label-text">Critic rating comes from</span>
+          <span class="label-text">Critic rating</span>
           <select v-model="criticSource">
             <optgroup v-if="!serverless" label="Your media server (no key needed)">
               <option v-for="s in serverRatingSources" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
@@ -633,23 +697,25 @@ const timezones = computed(() => {
               <option v-for="s in ratingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
             </optgroup>
           </select>
-          <span v-if="serverless" class="help-text">Fills <code>critic_rating</code> (0–10). TMDb has no critic score, so with no media server this needs an MDBList source (e.g. Rotten Tomatoes) and the MDBList key below.</span>
-          <span v-else class="help-text">Fills <code>critic_rating</code> (0–10). Plex: the library's critic rating; Jellyfin/Emby: the critic rating (0–100, shown as 0–10). TMDb has no critic score.</span>
+          <span v-if="serverless" class="help-text">TMDb has no critic score: pick an MDBList source and add the MDBList key.</span>
+          <span v-else class="help-text">Your server's critic rating, or MDBList. TMDb has none.</span>
         </label>
       </div>
     </div>
 
     <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>MDBList (overlay ratings &amp; lists)</h3>
-      <p class="section-description">
-        Overlays can show ratings from IMDb, Rotten Tomatoes, TMDb, Trakt, Metacritic, Letterboxd and more, and only appear on
-        items in an MDBList list (for example a "trending" ribbon). Kometa overlay files that use
-        <code>mdblist_list</code> need this. Results are stored, so a render rarely calls MDBList;
-        how often they're re-fetched is set in Overlays → Scheduler.
-      </p>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">MDBList API Key</span>
+      <h3>Lists and other services</h3>
+      <p class="section-description">Optional. They let overlays show more ratings, or appear only on titles in a list.</p>
+
+      <details class="fold">
+        <summary>
+          <span class="fold-name">MDBList</span>
+          <span class="fold-what">Ratings (IMDb, Rotten Tomatoes, Trakt…) and lists</span>
+          <span :class="['fold-status', { on: !!settingsStore.mdblist.value.apiKey }]">{{ settingsStore.mdblist.value.apiKey ? 'Key set' : 'Not set' }}</span>
+        </summary>
+        <div class="fold-body api-keys-grid">
+          <label>
+            <span class="label-text">MDBList API Key</span>
           <div class="input-with-button">
             <input v-model="settingsStore.mdblist.value.apiKey" type="password" placeholder="Enter your MDBList API key" />
             <button
@@ -664,20 +730,20 @@ const timezones = computed(() => {
           <span v-if="mdblistResult" :class="['api-test-result', mdblistResult.ok ? 'success' : 'error']">
             {{ mdblistResult.message }}
           </span>
-          <span class="help-text">Free key at <a href="https://mdblist.com/preferences/" target="_blank">mdblist.com/preferences</a> (API section). The free tier has a daily request limit.</span>
-        </label>
-      </div>
-    </div>
+            <span class="help-text" title="Kometa overlay files that use mdblist_list need it. Results are stored; how often they're fetched again is set in Overlays → Scheduler.">Free key at <a href="https://mdblist.com/preferences/" target="_blank">mdblist.com/preferences</a> (daily limit).</span>
+          </label>
+        </div>
+      </details>
 
-    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>WeTrakr (overlay lists)</h3>
-      <p class="section-description">
-        Show an overlay layer only on items in a WeTrakr list. Public lists work with just the Client ID. Your own private
-        lists and your tracking lists (Watchlist, Watching, ...) need you to connect your account once.
-      </p>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">WeTrakr Client ID</span>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">WeTrakr</span>
+          <span class="fold-what">Lists, including your watchlist</span>
+          <span :class="['fold-status', { on: listStatus('wetrakr', settingsStore.wetrakr.value.clientId).on }]">{{ listStatus('wetrakr', settingsStore.wetrakr.value.clientId).text }}</span>
+        </summary>
+        <div class="fold-body api-keys-grid">
+          <label>
+            <span class="label-text">WeTrakr Client ID</span>
           <div class="input-with-button">
             <input v-model="settingsStore.wetrakr.value.clientId" type="password" placeholder="Paste the Client ID (not the secret)" />
             <button class="secondary" type="button" :disabled="!settingsStore.wetrakr.value.clientId || sourceTesting.wetrakr" @click="testSource('wetrakr')">
@@ -685,8 +751,8 @@ const timezones = computed(() => {
             </button>
           </div>
           <span v-if="sourceTest.wetrakr" :class="['api-test-result', sourceTest.wetrakr.ok ? 'success' : 'error']">{{ sourceTest.wetrakr.message }}</span>
-          <span class="help-text">Create an app at <a href="https://wetrakr.com/profile/settings/api" target="_blank">wetrakr.com → Settings → API</a> and copy its <strong>Client ID</strong>. Simposter doesn't need the client secret or the redirect URL (any value works there). Free for personal use.</span>
-        </label>
+            <span class="help-text" title="Simposter doesn't need the client secret or the redirect URL (any value works there). Free for personal use.">Create an app at <a href="https://wetrakr.com/profile/settings/api" target="_blank">wetrakr.com → Settings → API</a> and copy its Client ID. Public lists need only this.</span>
+          </label>
         <div class="connect-box">
           <span class="label-text">Your account</span>
           <template v-if="connectState.wetrakr">
@@ -700,22 +766,22 @@ const timezones = computed(() => {
           </template>
           <template v-else>
             <button class="secondary" type="button" :disabled="!sourceStatus.wetrakr?.configured || unsavedChanges" @click="connectSource('wetrakr')">Connect account</button>
-            <span class="help-text">{{ !sourceStatus.wetrakr?.configured || unsavedChanges ? 'Save the Client ID first.' : 'Only needed for your private lists and tracking lists.' }}</span>
+            <span class="help-text">{{ !sourceStatus.wetrakr?.configured || unsavedChanges ? 'Save the Client ID first.' : 'Only for your private and tracking lists.' }}</span>
           </template>
           <span v-if="connectError.wetrakr" class="api-test-result error">{{ connectError.wetrakr }}</span>
         </div>
-      </div>
-    </div>
+        </div>
+      </details>
 
-    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>SIMKL (overlay lists)</h3>
-      <p class="section-description">
-        Show an overlay layer only on items in your SIMKL Plan to Watch, Watching, Completed, On Hold or Dropped list, or in a
-        SIMKL custom list. Every SIMKL list needs you to connect your account, and custom lists need SIMKL PRO or VIP.
-      </p>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">SIMKL Client ID</span>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">SIMKL</span>
+          <span class="fold-what">Your SIMKL lists</span>
+          <span :class="['fold-status', { on: listStatus('simkl', settingsStore.simkl.value.clientId).on }]">{{ listStatus('simkl', settingsStore.simkl.value.clientId).text }}</span>
+        </summary>
+        <div class="fold-body api-keys-grid">
+          <label>
+            <span class="label-text">SIMKL Client ID</span>
           <div class="input-with-button">
             <input v-model="settingsStore.simkl.value.clientId" type="password" placeholder="Enter your SIMKL client ID" />
             <button class="secondary" type="button" :disabled="!settingsStore.simkl.value.clientId || sourceTesting.simkl" @click="testSource('simkl')">
@@ -723,8 +789,8 @@ const timezones = computed(() => {
             </button>
           </div>
           <span v-if="sourceTest.simkl" :class="['api-test-result', sourceTest.simkl.ok ? 'success' : 'error']">{{ sourceTest.simkl.message }}</span>
-          <span class="help-text">Register an app at <a href="https://simkl.com/settings/developer/" target="_blank">simkl.com/settings/developer</a> as a new app of type <strong>TV, devices &amp; command line</strong>, and copy its <strong>Client ID</strong>. That type has no secret and supports the code sign-in; Client IDs of older SIMKL apps don't work.</span>
-        </label>
+            <span class="help-text" title="That app type has no secret and supports the code sign-in; Client IDs of older SIMKL apps don't work. Custom lists need SIMKL PRO or VIP.">New app at <a href="https://simkl.com/settings/developer/" target="_blank">simkl.com/settings/developer</a>, type "TV, devices &amp; command line". Copy its Client ID.</span>
+          </label>
         <div class="connect-box">
           <span class="label-text">Your account</span>
           <template v-if="connectState.simkl">
@@ -741,26 +807,27 @@ const timezones = computed(() => {
           </template>
           <template v-else>
             <button class="secondary" type="button" :disabled="!sourceStatus.simkl?.configured || unsavedChanges" @click="connectSource('simkl')">Connect account</button>
-            <span class="help-text">{{ !sourceStatus.simkl?.configured || unsavedChanges ? 'Save the client ID first.' : 'Needed for every SIMKL list.' }}</span>
+            <span class="help-text">{{ !sourceStatus.simkl?.configured || unsavedChanges ? 'Save the client ID first.' : 'Every SIMKL list needs it.' }}</span>
           </template>
           <span v-if="connectError.simkl" class="api-test-result error">{{ connectError.simkl }}</span>
         </div>
-      </div>
-    </div>
+        </div>
+      </details>
 
-    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>Floppy (overlay lists)</h3>
-      <p class="section-description">
-        Show an overlay layer only on items in a list on your own Floppy server.
-      </p>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">Floppy server address</span>
-          <input v-model="settingsStore.floppy.value.url" type="text" placeholder="http://192.168.1.10:8000" />
-          <span class="help-text">The address you open Floppy at, including the port. If you change it, enter the app token again (the saved one is only sent to the saved address).</span>
-        </label>
-        <label>
-          <span class="label-text">Floppy App Token</span>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Floppy</span>
+          <span class="fold-what">Lists on your own Floppy server</span>
+          <span :class="['fold-status', { on: !!(settingsStore.floppy.value.url && settingsStore.floppy.value.token) }]">{{ settingsStore.floppy.value.url && settingsStore.floppy.value.token ? 'Set' : 'Not set' }}</span>
+        </summary>
+        <div class="fold-body api-keys-grid">
+          <label>
+            <span class="label-text">Floppy server address</span>
+            <input v-model="settingsStore.floppy.value.url" type="text" placeholder="http://192.168.1.10:8000" />
+            <span class="help-text">Including the port. Changing it needs the token again.</span>
+          </label>
+          <label>
+            <span class="label-text">Floppy App Token</span>
           <div class="input-with-button">
             <input v-model="settingsStore.floppy.value.token" type="password" placeholder="flp_..." />
             <button class="secondary" type="button" :disabled="!settingsStore.floppy.value.url || !settingsStore.floppy.value.token || sourceTesting.floppy" @click="testSource('floppy')">
@@ -768,27 +835,28 @@ const timezones = computed(() => {
             </button>
           </div>
           <span v-if="sourceTest.floppy" :class="['api-test-result', sourceTest.floppy.ok ? 'success' : 'error']">{{ sourceTest.floppy.message }}</span>
-          <span class="help-text">In Floppy: Settings → Integrations → App tokens, with the <code>lists:read</code> scope.</span>
-        </label>
-      </div>
-    </div>
+            <span class="help-text">Floppy: Settings → Integrations → App tokens, scope <code>lists:read</code>.</span>
+          </label>
+        </div>
+      </details>
 
-    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>Maintainerr (leaving dates)</h3>
-      <p class="section-description">
-        Show when Maintainerr will remove a movie or show, e.g. a "Leaving tomorrow" layer. Once saved, overlays can use
-        <code>{leaving}</code>, <code>{leaving_date}</code>, <code>{leaving_day}</code> and <code>{leaving_days}</code>,
-        and "Show when" rules on the removal date. Needs Maintainerr 3.20 or newer.
-      </p>
-      <p v-if="serverless" class="help-text">Maintainerr's items are matched to the libraries Simposter scans, so this needs a media server.</p>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">Maintainerr address</span>
-          <input v-model="settingsStore.maintainerr.value.url" type="text" placeholder="http://192.168.1.10:6246" />
-          <span class="help-text">The address you open Maintainerr at, including the port. If you change it, enter the API key again.</span>
-        </label>
-        <label>
-          <span class="label-text">API key (optional)</span>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Maintainerr</span>
+          <span class="fold-what">"Leaving soon" dates for overlays</span>
+          <span :class="['fold-status', { on: !!settingsStore.maintainerr.value.url }]">{{ settingsStore.maintainerr.value.url ? 'Set' : 'Not set' }}</span>
+        </summary>
+        <div class="fold-body">
+          <p class="help-text" title="Values: {leaving}, {leaving_date}, {leaving_day}, {leaving_days}. Turn off Maintainerr's own overlays for these items.">Adds <code>{leaving}</code>-style values and "Show when" rules on the removal date. Maintainerr 3.20 or newer.</p>
+          <p v-if="serverless" class="help-text">Needs a media server: Maintainerr's items are matched to scanned libraries.</p>
+          <div class="api-keys-grid">
+            <label>
+              <span class="label-text">Maintainerr address</span>
+              <input v-model="settingsStore.maintainerr.value.url" type="text" placeholder="http://192.168.1.10:6246" />
+              <span class="help-text">Including the port. Changing it needs the key again.</span>
+            </label>
+            <label>
+              <span class="label-text">API key (optional)</span>
           <div class="input-with-button">
             <input v-model="settingsStore.maintainerr.value.apiKey" type="password" placeholder="Only if a proxy needs it" />
             <button class="secondary" type="button" :disabled="!settingsStore.maintainerr.value.url || mtrTesting" @click="testMaintainerr">
@@ -796,26 +864,59 @@ const timezones = computed(() => {
             </button>
           </div>
           <span v-if="mtrTest" :class="['api-test-result', mtrTest.ok ? 'success' : 'error']">{{ mtrTest.message }}</span>
-          <span class="help-text">Maintainerr's API doesn't need a key; it's sent as <code>X-Api-Key</code> if you enter one. Remember to turn off Maintainerr's own overlays for these items.</span>
-        </label>
-      </div>
+              <span class="help-text">Only if a proxy in front of it needs one (sent as <code>X-Api-Key</code>).</span>
+            </label>
+          </div>
+        </div>
+      </details>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Seerr</span>
+          <span class="fold-what">Who requested a title, for overlays</span>
+          <span :class="['fold-status', { on: !!settingsStore.seerr.value.url }]">{{ settingsStore.seerr.value.url ? 'Set' : 'Not set' }}</span>
+        </summary>
+        <div class="fold-body">
+          <p class="help-text" title="Values: {requested_by}, {requested_by_all}, {requested_date}, {request_count}, {days_since_request}, {approved_by}, {seerr_status}. Declined requests are ignored.">Adds <code>{requested_by}</code>-style values, "Show when" rules and the requester's avatar. Also works with Overseerr and Jellyseerr.</p>
+          <div class="api-keys-grid">
+            <label>
+              <span class="label-text">Seerr address</span>
+              <input v-model="settingsStore.seerr.value.url" type="text" placeholder="http://192.168.1.10:5055" />
+              <span class="help-text">Including the port. Changing it needs the key again.</span>
+            </label>
+            <label>
+              <span class="label-text">API key</span>
+          <div class="input-with-button">
+            <input v-model="settingsStore.seerr.value.apiKey" type="password" placeholder="Seerr API key" />
+            <button class="secondary" type="button" :disabled="!settingsStore.seerr.value.url || !settingsStore.seerr.value.apiKey || srrTesting" @click="testSeerr">
+              {{ srrTesting ? 'Testing...' : 'Test' }}
+            </button>
+          </div>
+          <span v-if="srrTest" :class="['api-test-result', srrTest.ok ? 'success' : 'error']">{{ srrTest.message }}</span>
+              <span class="help-text">In Seerr: Settings → General → API Key.</span>
+            </label>
+          </div>
+        </div>
+      </details>
     </div>
 
-    <div class="section section-coming-soon" aria-disabled="true">
-      <h3>More rating &amp; list sources <span class="coming-soon-badge">Coming soon</span></h3>
-      <p class="section-description">
-        More places to get ratings and lists for overlays, alongside MDBList.
-      </p>
-      <div class="source-grid">
-        <div v-for="src in upcomingSources" :key="src.name" class="source-card">
-          <span class="source-name">{{ src.name }}</span>
-          <span class="help-text">{{ src.note }}</span>
-        </div>
+    <details :class="['fold', 'poster-api-fold', { 'section-unsaved': changed?.posterApi }]" :open="!!changed?.posterApi">
+      <summary>
+        <span class="fold-name">Poster API</span>
+        <span class="fold-what">Lets other apps ask Simposter for a poster by TMDb id</span>
+        <span :class="['fold-status', { on: posterApiEnabled }]">{{ posterApiEnabled ? 'On' : 'Off' }}</span>
+      </summary>
+      <div class="fold-body">
+      <label class="poster-api-toggle">
+        <input type="checkbox" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
+        Enable Poster API
+      </label>
+      <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
+        <p class="help-text">Turning it on adds its page to the sidebar, where you set the key and default presets.</p>
       </div>
-    </div>
+    </details>
     </template>
 
-    <div class="section">
+    <div class="actions">
       <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
         {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
       </button>
@@ -837,7 +938,7 @@ const timezones = computed(() => {
 }
 
 .connect-code strong {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 1.1em;
   letter-spacing: 1px;
 }
@@ -857,10 +958,8 @@ const timezones = computed(() => {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary, #9aa4b2);
@@ -904,14 +1003,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -932,11 +1031,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -978,7 +1077,7 @@ label {
 }
 
 .api-test-result {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 6px 12px;
   border-radius: 6px;
   font-weight: 500;
@@ -1011,7 +1110,7 @@ input[type="password"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="text"]:focus,
@@ -1046,7 +1145,7 @@ input[type="password"]:focus {
 .section-description {
   margin: -8px 0 16px 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 select,
@@ -1061,7 +1160,7 @@ select {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="range"] {
@@ -1092,9 +1191,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -1132,7 +1231,7 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 0;
 }
 
@@ -1158,11 +1257,11 @@ button:disabled {
 .checkbox-label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .checkbox-description {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -1175,7 +1274,9 @@ button:disabled {
 
 /* MediUX creator ranking (Quirk #250) */
 .mdx-block { display: flex; flex-direction: column; gap: 6px; }
-.mdx-toggle { display: flex; align-items: center; gap: 8px; flex: 1; }
+.mdx-toggle { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; margin: 0; }
+.mdx-toggle input, .poster-api-toggle input { flex: 0 0 auto; }
+.mdx-toggle input, .poster-api-toggle input, .mdx-unranked input[type="checkbox"] { width: auto; margin: 0; }
 .mdx-ranking {
   display: flex;
   flex-direction: column;
@@ -1228,11 +1329,33 @@ button:disabled {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
   margin-bottom: 0;
 }
+.mdx-switch { align-items: flex-start; flex-wrap: nowrap; }
+.mdx-switch > span { display: flex; flex-direction: column; gap: 2px; }
+.mdx-switch-sub { margin-left: 24px; }
+.mdx-off { opacity: 0.55; }
 .mdx-days {
   width: 64px;
 }
+
+.poster-api-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 4px 0 0; }
+.poster-api-link { display: inline-block; margin-top: 8px; color: var(--accent); }
+.poster-api-fold { margin-bottom: 12px; }
+.poster-api-fold.section-unsaved { border-color: rgba(255, 200, 0, 0.4); background: rgba(255, 200, 0, 0.08); }
+@media (min-width: 1100px) { .mdx-ranking { grid-column: span 2; } }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .connect-ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .help-text a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .api-test-result.success { color: var(--text-secondary); }
+:root[data-theme='light'] .api-test-result.error { color: color-mix(in srgb, #ff4757 55%, black); }
+:root[data-theme='light'] .required { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .mdx-rank { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .mdx-warning { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .poster-api-link { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

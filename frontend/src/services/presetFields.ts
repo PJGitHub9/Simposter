@@ -194,8 +194,64 @@ export const KOMETA_FIELDS: PresetField[] = [
   ...BORDER,
 ]
 
+// Thumb art presets (v1.9.77): the poster fields on the 16:9 canvas. The poster
+// filter and fallbacks are replaced by the backdrop's own (below).
+const THUMB_BASE: PresetField[] = UNIFORMLOGO_FIELDS
+  .filter(f => f.group !== 'fallback' && f.key !== 'poster_filter')
+  .map(f => f.key === 'poster_shift_y' ? { ...f, label: 'Backdrop position %', section: 'Backdrop' } : f)
+
+// v1.9.102: which backdrop a thumb art preset is drawn on, and what to do when
+// there's none of that kind (backend/batch_art.py pick_thumb_backdrop). Unset is
+// textless first, as every thumb art was before.
+const THUMB_FIELDS: PresetField[] = [
+  {
+    key: 'backdrop_filter', label: 'Backdrop', group: 'image', section: 'Backdrop', type: 'select', default: 'textless', options: [
+      { value: 'textless', label: 'Textless' },
+      { value: 'text', label: 'With text' },
+      { value: 'all', label: 'Any (first in your source order)' },
+    ],
+  },
+  ...THUMB_BASE,
+  {
+    key: 'fallbackBackdropAction', label: 'If the preferred backdrop isn’t found', group: 'fallback', section: 'Backdrop', type: 'select', seriesOnly: true, default: 'continue',
+    options: [
+      { value: 'continue', label: 'Use the first available backdrop' },
+      { value: 'skip', label: 'Skip (no thumb art is made)' },
+      { value: 'template', label: 'Use a different thumb art preset' },
+    ],
+  },
+  { key: 'fallbackBackdropPreset', label: 'Fallback preset', group: 'fallback', section: 'Backdrop', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackBackdropAction') },
+]
+
+// Title card presets (v1.9.86): the same fields, over the episode's still.
+const TITLECARD_FIELDS: PresetField[] = THUMB_BASE.map(f => {
+  if (f.key === 'poster_shift_y') return { ...f, label: 'Still position %', section: 'Episode still' }
+  if (f.key === 'custom_text') return { ...f, help: 'Values like {episode_title}, {episode_code} (S01E05), {episode}, {season number}, {title}. A new line starts a second line.' }
+  return f
+})
+
+// Backdrop presets (v1.9.161): the thumb art fields, for the title's backdrop.
+const BACKDROP_FIELDS: PresetField[] = THUMB_FIELDS.map(f => {
+  if (f.key === 'fallbackBackdropAction') {
+    return {
+      ...f, options: (f.options || []).map(o => o.value === 'skip' ? { ...o, label: 'Skip (no backdrop is sent)' }
+        : o.value === 'template' ? { ...o, label: 'Use a different backdrop preset' } : o),
+    }
+  }
+  return f
+})
+
+// Collection presets (v1.9.161): the poster fields, without fallbacks (collection
+// posters are only made by hand, so nothing falls back).
+const COLLECTION_FIELDS: PresetField[] = UNIFORMLOGO_FIELDS.filter(f => f.group !== 'fallback')
+
 export function fieldsFor(templateId: string): PresetField[] {
-  return templateId === 'kometa' ? KOMETA_FIELDS : UNIFORMLOGO_FIELDS
+  if (templateId === 'kometa') return KOMETA_FIELDS
+  if (templateId === 'thumbart') return THUMB_FIELDS
+  if (templateId === 'backdrop') return BACKDROP_FIELDS
+  if (templateId === 'collection') return COLLECTION_FIELDS
+  if (templateId === 'titlecard') return TITLECARD_FIELDS
+  return UNIFORMLOGO_FIELDS
 }
 
 /** Whether a field is shown, given the values the form currently shows. */

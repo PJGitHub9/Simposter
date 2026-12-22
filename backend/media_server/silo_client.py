@@ -57,6 +57,9 @@ _EPISODE_CACHE_SECONDS = 600
 # Server URLs whose key Silo refused include_file_paths for (shared by every
 # client instance, so the 403 and its warning happen once per run).
 _paths_refused: set = set()
+# Episode key -> (series key, season number) from the last episode listing, per
+# server URL: an episode's detail has no still, its season's listing does.
+_episode_home: Dict[Tuple[str, str], Tuple[str, int]] = {}
 
 
 def _pace(base: str) -> None:
@@ -102,6 +105,22 @@ def _retry_after(resp) -> float:
 
 _UPLOAD_TYPE = {ImageType.POSTER: "poster", ImageType.BACKDROP: "backdrop", ImageType.LOGO: "logo"}
 _DETAIL_URL_FIELD = {ImageType.POSTER: "poster_url", ImageType.BACKDROP: "backdrop_url", ImageType.LOGO: "logo_url"}
+
+
+def thumb_as_backdrop(server_id: Optional[str]) -> bool:
+    """True when this server is a Silo with "Send thumb art as the backdrop"
+    on (v1.9.98). Silo's API sets no thumb image, and Silo shows the backdrop
+    wherever a thumb is asked for. Never raises."""
+    if not server_id or server_id == "plex-1":
+        return False
+    try:
+        from .. import database as db
+        for s in (db.get_ui_settings() or {}).get("mediaServers") or []:
+            if s.get("id") == server_id:
+                return s.get("type") == "silo" and bool(s.get("thumbArtAsBackdrop"))
+    except Exception:
+        pass
+    return False
 
 
 def _with_prefix(library_id: Optional[str]) -> Optional[str]:
@@ -689,35 +708,39 @@ class SiloClient(MediaServerClient):
                            self.server_id, asset, own or "this library", ", ".join(others))
 
     def download_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        try:
+            return self.read_image(item_id, image_type)
+        except Exception as e:
+            logger.debug("[SILO_CLIENT:%s] download_image %s %s failed: %s", self.server_id, item_id,
+                         _DETAIL_URL_FIELD.get(image_type), e)
+            return None
+
+    def read_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
         field = _DETAIL_URL_FIELD.get(image_type)
         if not field:
             return None
         content_id, _lib = split_key(item_id)
-        try:
-            _url_id(content_id)
-            if content_id.startswith(COLLECTION_PREFIX):
-                if image_type not in (ImageType.POSTER, ImageType.BACKDROP):
-                    return None
-                coll_id = content_id[len(COLLECTION_PREFIX):]
-                detail = self._get(f"/admin/collections/{coll_id}") or {}
-                if not detail.get(field):
-                    # Silo's single-collection endpoint returns an empty
-                    # poster_url/backdrop_url; only the list carries the
-                    # signed link (300px poster, 1280px backdrop).
-                    detail = self._collection_from_list(coll_id, _lib) or detail
-            else:
-                detail = self._get(f"/catalog/items/{content_id}", {"image_size": "original"}, profile=True) or {}
-            url = detail.get(field)
-            if not url:
+        _url_id(content_id)
+        if content_id.startswith(COLLECTION_PREFIX):
+            if image_type not in (ImageType.POSTER, ImageType.BACKDROP):
                 return None
-            if url.startswith("/"):
-                url = f"{self.url}{url}"
-            r = self._request("GET", url, timeout=_TIMEOUT)  # signed URL; no auth needed
-            r.raise_for_status()
-            return r.content or None
-        except Exception as e:
-            logger.debug("[SILO_CLIENT:%s] download_image %s %s failed: %s", self.server_id, item_id, field, e)
+            coll_id = content_id[len(COLLECTION_PREFIX):]
+            detail = self._get(f"/admin/collections/{coll_id}") or {}
+            if not detail.get(field):
+                # Silo's single-collection endpoint returns an empty
+                # poster_url/backdrop_url; only the list carries the
+                # signed link (300px poster, 1280px backdrop).
+                detail = self._collection_from_list(coll_id, _lib) or detail
+        else:
+            detail = self._get(f"/catalog/items/{content_id}", {"image_size": "original"}, profile=True) or {}
+        url = detail.get(field)
+        if not url:
             return None
+        if url.startswith("/"):
+            url = f"{self.url}{url}"
+        r = self._request("GET", url, timeout=_TIMEOUT)  # signed URL; no auth needed
+        r.raise_for_status()
+        return r.content or None
 
     def _collection_from_list(self, coll_id: str, library_id: Optional[str]) -> Optional[dict]:
         """One collection's entry from GET /admin/collections (the only Silo
@@ -787,6 +810,92 @@ class SiloClient(MediaServerClient):
         except Exception as e:
             logger.debug("[SILO_CLIENT:%s] list_episode_media failed (series=%s): %s", self.server_id, series_item_id, e)
             return []
+
+    # ---- episode stills (title cards, v1.9.29) ----------------------------
+    # An episode takes one image, its "still" (POST /admin/items/{id}/images/
+    # upload, type=still), on Silo versions whose GET /admin/catalog/capabilities
+    # reports episode_stills. GET /catalog/series/{id}/seasons/{n}/episodes
+    # gives each episode's content id, numbers, a signed still_url and a
+    # still_thumbhash (changes when the still does: the change stamp).
+    def supports_episode_stills(self) -> bool:
+        try:
+            caps = self._get("/admin/catalog/capabilities") or {}
+            return bool(caps.get("episode_stills"))
+        except Exception as e:
+            logger.debug("[SILO_CLIENT:%s] capabilities failed: %s", self.server_id, e)
+            return False
+
+    def _season_episodes(self, series_item_id: str) -> List[dict]:
+        content_id, lib = split_key(series_item_id)
+        out = []
+        for season in self._seasons(series_item_id):
+            data = self._get(f"/catalog/series/{_url_id(content_id)}/seasons/{int(season['index'])}/episodes",
+                             profile=True) or {}
+            for ep in data.get("items") or []:
+                eid = str(ep.get("content_id") or "")
+                if not _SAFE_ID.match(eid):
+                    continue
+                own = ep.get("still_is_episode_still") is not False  # False: the series' art as a fallback
+                key = qualify(eid, lib) if lib else eid
+                _episode_home[(self.url, key)] = (series_item_id, int(season["index"]))
+                out.append({"key": key,
+                            "season": int(ep.get("season_number") or season["index"]),
+                            "episode": int(ep.get("episode_number") or 0),
+                            "title": ep.get("title") or "",
+                            "stamp": (ep.get("still_thumbhash") or None) if own else None,
+                            "still_url": (ep.get("still_url") or None) if own else None})
+        return [e for e in out if e["episode"] > 0]
+
+    def list_episodes(self, series_item_id: str) -> List[dict]:
+        """Every episode of a series: [{key, season, episode, title, stamp}].
+        Raises on a failed request (one request per season)."""
+        return [{k: v for k, v in e.items() if k != "still_url"} for e in self._season_episodes(series_item_id)]
+
+    def upload_episode_still(self, item_id: str, image_bytes: bytes, content_type: str = "image/jpeg") -> None:
+        content_id, _lib = split_key(item_id)
+        _url_id(content_id)
+        if len(image_bytes or b"") > _MAX_UPLOAD_BYTES:
+            raise ValueError("Silo accepts images up to 10 MB")
+        ext = ".png" if "png" in (content_type or "") else ".webp" if "webp" in (content_type or "") else ".jpg"
+        r = self._request(
+            "POST", f"{self.url}/api/v2/admin/items/{content_id}/images/upload",
+            headers=self._headers(),
+            data={"type": "still"},
+            files={"image": (f"image{ext}", image_bytes, content_type or "application/octet-stream")},
+            timeout=(10, 60),
+        )
+        r.raise_for_status()
+        logger.debug("[SILO_CLIENT:%s] Uploaded still for %s (%d bytes)", self.server_id, item_id, len(image_bytes))
+
+    def download_episode_still(self, item_id: str, strict: bool = False) -> Optional[bytes]:
+        """The episode's own still (None when it shows the series' art or
+        isn't known). An item's detail has no still, so the episode's season
+        is read again for a fresh signed URL; which season comes from the
+        last listing of the series (list_episodes). strict (backups,
+        v1.9.165): raises when it couldn't be read."""
+        home = _episode_home.get((self.url, str(item_id)))
+        if not home:
+            return None
+        series_key, season = home
+        content_id, lib = split_key(series_key)
+        try:
+            data = self._get(f"/catalog/series/{_url_id(content_id)}/seasons/{int(season)}/episodes",
+                             profile=True) or {}
+            want = split_key(item_id)[0]
+            ep = next((e for e in data.get("items") or [] if e.get("content_id") == want), None)
+            url = (ep or {}).get("still_url")
+            if not url or (ep or {}).get("still_is_episode_still") is False:
+                return None
+            if url.startswith("/"):
+                url = f"{self.url}{url}"
+            r = self._request("GET", url, timeout=_TIMEOUT)  # signed URL; no auth needed
+            r.raise_for_status()
+            return r.content or None
+        except Exception as e:
+            if strict:
+                raise
+            logger.debug("[SILO_CLIENT:%s] download_episode_still %s failed: %s", self.server_id, item_id, e)
+            return None
 
     def _library_episodes(self, library_id: Optional[str]) -> List[dict]:
         """Every episode in a library, fetched once and reused for every show

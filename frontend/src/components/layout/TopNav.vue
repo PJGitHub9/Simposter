@@ -488,6 +488,7 @@ onUnmounted(() => {
         @focus="searchFocused = true"
         @blur="handleBlur"
         type="search"
+        aria-label="Search"
         :placeholder="serverless ? 'Search TMDb for movies or shows...' : 'Search for movies, shows, or collections...'"
         class="search-input"
       />
@@ -554,7 +555,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .back-btn:hover {
@@ -574,27 +575,21 @@ onUnmounted(() => {
 }
 
 .logo-text {
-  font-size: 18px;
+  color: #3dd6b7;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: 0.3px;
-  background: linear-gradient(120deg, #3dd6b7, #5b8dee);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
 .logo-text.logo-warn {
-  background: linear-gradient(120deg, #f59e0b, #ef4444);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #f59e0b;
 }
 
 .unsupported-tag-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(239, 68, 68, 0.15);
@@ -602,7 +597,6 @@ onUnmounted(() => {
   border: 1px solid rgba(239, 68, 68, 0.45);
   font-weight: 600;
   cursor: default;
-  animation: pulse-warn 2.5s ease-in-out infinite;
 }
 
 @keyframes pulse-warn {
@@ -614,7 +608,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(251, 191, 36, 0.15);
@@ -627,14 +621,14 @@ onUnmounted(() => {
 .branch-notice-badge:hover { background: rgba(251, 191, 36, 0.25); color: #f59e0b; }
 
 .version-badge {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(61, 214, 183, 0.12);
   color: #a9f0dd;
   border: 1px solid rgba(61, 214, 183, 0.35);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   font-family: inherit;
   font-weight: 500;
   position: relative;
@@ -691,7 +685,7 @@ onUnmounted(() => {
 }
 
 .plex-status-badge {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
@@ -760,8 +754,8 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 14px;
-  transition: all 0.2s;
+  font-size: var(--fs-body);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .search-input:focus {
@@ -795,7 +789,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 10px 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -809,10 +803,8 @@ onUnmounted(() => {
 
 .search-separator {
   padding: 8px 12px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   color: rgba(169, 240, 221, 0.7);
   background: rgba(61, 214, 183, 0.08);
   border-bottom: 1px solid rgba(61, 214, 183, 0.2);
@@ -843,7 +835,7 @@ onUnmounted(() => {
 }
 
 .result-title {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
   white-space: nowrap;
@@ -852,7 +844,7 @@ onUnmounted(() => {
 }
 
 .result-year {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   margin-top: 2px;
 }
@@ -886,11 +878,11 @@ onUnmounted(() => {
 
   .search-input {
     padding: 9px 12px 9px 38px;
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 
   .search-input::placeholder {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -911,7 +903,7 @@ onUnmounted(() => {
 
   .search-input {
     padding: 8px 10px 8px 36px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .search-icon {
@@ -935,16 +927,36 @@ onUnmounted(() => {
   }
 
   .result-title {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .result-year {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .search-separator {
     padding: 6px 10px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .back-btn { color: var(--text-primary); }
+:root[data-theme='light'] .logo-text { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .logo-text.logo-warn { color: color-mix(in srgb, #f59e0b 55%, black); }
+:root[data-theme='light'] .unsupported-tag-badge { color: var(--text-secondary); }
+:root[data-theme='light'] .branch-notice-badge { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .branch-notice-badge:hover { color: color-mix(in srgb, #f59e0b 55%, black); }
+:root[data-theme='light'] .version-badge { color: var(--text-primary); }
+:root[data-theme='light'] .version-badge:hover { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .version-badge.update-available { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .version-badge.update-available:hover { color: color-mix(in srgb, #f59e0b 55%, black); }
+:root[data-theme='light'] .plex-status-badge.up { color: var(--text-primary); }
+:root[data-theme='light'] .plex-status-badge.down { color: var(--text-secondary); }
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .search-dropdown { background: var(--surface-soft); }
+:root[data-theme='light'] .search-separator { color: var(--text-secondary); }
+:root[data-theme='light'] .result-title { color: var(--text-primary); }
 </style>

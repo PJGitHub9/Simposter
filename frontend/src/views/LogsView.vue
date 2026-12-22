@@ -270,9 +270,9 @@ const clearLogs = async () => {
 
 <template>
   <div class="view">
-    <div class="config-panel glass">
-      <h3>Log Configuration</h3>
-      <p class="config-subtitle">Settings for log file management (does not affect logs displayed below)</p>
+    <!-- v1.9.110: the log file settings fold away below the logs. -->
+    <details class="config-panel glass">
+      <summary><h3>Log file settings</h3><span class="config-subtitle">Level, size and how many old files to keep. Doesn't change what's shown above.</span></summary>
       <div class="settings-grid">
         <div class="setting-item">
           <label for="log-level">Log Level</label>
@@ -295,13 +295,13 @@ const clearLogs = async () => {
       <div class="settings-actions">
         <button class="btn-save" @click="saveLogSettings">Save Settings</button>
       </div>
-    </div>
+    </details>
 
     <div class="logs-panel glass">
       <div class="header">
         <div>
           <p class="label">Activity</p>
-          <h2>&#x1F4DD; Logs</h2>
+          <h2 class="page-title">Logs</h2>
         </div>
         <div class="header-controls">
           <div class="filter-group">
@@ -317,7 +317,7 @@ const clearLogs = async () => {
             </div>
           </div>
           <div class="filter-group">
-            <input
+            <input aria-label="Search logs"
               v-model="searchQuery"
               type="text"
               placeholder="Search logs..."
@@ -433,14 +433,14 @@ const clearLogs = async () => {
 
 .config-panel h3 {
   margin: 0 0 8px 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   font-weight: 600;
   color: #eef2ff;
 }
 
 .config-subtitle {
   margin: 0 0 16px 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   opacity: 0.8;
 }
@@ -459,24 +459,34 @@ const clearLogs = async () => {
 }
 
 .label {
-  text-transform: uppercase;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted);
-  letter-spacing: 1px;
   margin-bottom: 4px;
 }
 
 .header h2 {
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: #eef2ff;
 }
 
 .header-controls {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
+.config-panel { order: 2; }
+.config-panel > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.config-panel > summary::-webkit-details-marker { display: none; }
+.config-panel > summary::before { content: '▸'; color: var(--muted); transition: transform 0.15s; }
+.config-panel[open] > summary::before { transform: rotate(90deg); }
+.config-panel > summary h3 { margin: 0 !important; }
+.config-panel > summary .config-subtitle { margin: 0; }
+.header-controls { flex: 1 1 400px; }
+.config-panel[open] > summary { margin-bottom: 12px; }
 
 .filter-group {
   display: flex;
@@ -485,7 +495,7 @@ const clearLogs = async () => {
 }
 
 .filter-label {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--muted);
   font-weight: 500;
 }
@@ -496,9 +506,9 @@ const clearLogs = async () => {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
   min-width: 200px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .log-search:focus {
@@ -518,9 +528,9 @@ const clearLogs = async () => {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .log-filter:focus {
@@ -538,9 +548,9 @@ const clearLogs = async () => {
   background: rgba(255, 255, 255, 0.03);
   color: #dce6ff;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .auto-refresh-btn:hover {
@@ -563,9 +573,9 @@ const clearLogs = async () => {
   background: rgba(255, 255, 255, 0.03);
   color: #dce6ff;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .ghost:hover {
@@ -591,25 +601,25 @@ const clearLogs = async () => {
 }
 
 .problems { margin: 10px 0 4px; border: 1px solid var(--border, #2a2f3e); border-radius: 10px; background: rgba(255, 255, 255, 0.015); }
-.problems-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; background: none; border: none; color: var(--text-primary, #fff); cursor: pointer; text-align: left; font-size: 0.88rem; }
+.problems-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; background: none; border: none; color: var(--text-primary, #fff); cursor: pointer; text-align: left; font-size: var(--fs-body); }
 .problems-caret { color: var(--text-secondary, #8b95a7); transition: transform 0.15s; display: inline-block; }
 .problems-caret.open { transform: rotate(90deg); }
-.problems-count { font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: rgba(248, 113, 113, 0.12); color: #f87171; }
-.problems-ok { font-size: 0.78rem; color: var(--accent, #3dd6b7); }
+.problems-count { font-size: var(--fs-meta); padding: 1px 8px; border-radius: 999px; background: rgba(248, 113, 113, 0.12); color: #f87171; }
+.problems-ok { font-size: var(--fs-meta); color: var(--accent, #3dd6b7); }
 .problems.clean .problems-caret { visibility: hidden; }
 .problems-list { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; }
 .problem { border-radius: 7px; background: rgba(255, 255, 255, 0.02); }
-.problem-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; background: none; border: none; color: var(--text-primary, #e5e7eb); cursor: pointer; text-align: left; font-size: 0.82rem; }
-.problem-level { flex-shrink: 0; width: 46px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; }
+.problem-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; background: none; border: none; color: var(--text-primary, #e5e7eb); cursor: pointer; text-align: left; font-size: var(--fs-small); }
+.problem-level { flex-shrink: 0; width: 46px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; }
 .problem.error .problem-level { color: #f87171; }
 .problem.warning .problem-level { color: #fbbf24; }
 .problem-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .problem-count { flex-shrink: 0; font-weight: 600; }
-.problem-when { flex-shrink: 0; font-size: 0.72rem; color: var(--text-secondary, #8b95a7); }
+.problem-when { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); }
 .problem-detail { padding: 0 10px 10px 66px; }
-.problem-help { margin: 0 0 6px; font-size: 0.8rem; color: var(--text-secondary, #b6bdca); }
-.problem-samples { font-family: ui-monospace, Consolas, monospace; font-size: 0.72rem; color: var(--text-secondary, #9aa4b2); background: rgba(0, 0, 0, 0.25); border-radius: 6px; padding: 6px 8px; overflow-x: auto; white-space: pre; }
-.problem-detail small { display: block; margin-top: 4px; font-size: 0.7rem; color: var(--text-secondary, #8b95a7); }
+.problem-help { margin: 0 0 6px; font-size: var(--fs-small); color: var(--text-secondary, #b6bdca); }
+.problem-samples { font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--text-secondary, #9aa4b2); background: rgba(0, 0, 0, 0.25); border-radius: 6px; padding: 6px 8px; overflow-x: auto; white-space: pre; }
+.problem-detail small { display: block; margin-top: 4px; font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); }
 @media (max-width: 600px) {
   .problem-when { display: none; }
   .problem-detail { padding-left: 10px; }
@@ -630,7 +640,7 @@ const clearLogs = async () => {
 }
 
 .empty-state p {
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .log-output {
@@ -641,7 +651,7 @@ const clearLogs = async () => {
   max-height: 65vh;
   overflow-y: auto;
   overflow-x: hidden;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 .log-output::-webkit-scrollbar {
@@ -663,30 +673,44 @@ const clearLogs = async () => {
 }
 
 .log-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  /* It sits in the header's centered row; a bottom margin lifted it above
+     the search box and filters, so "Today" looked off-center. */
+  margin-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .log-tab {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #dce6ff;
-  font-size: 12px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.12s, color 0.12s;
 }
 
 .log-tab:hover {
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
 }
 
 .log-tab.active {
-  border-color: rgba(61, 214, 183, 0.5);
-  background: rgba(61, 214, 183, 0.12);
-  color: #3dd6b7;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .ghost.danger {
@@ -705,7 +729,7 @@ const clearLogs = async () => {
   padding: 8px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.03);
   transition: background 0.15s;
-  font-size: 13px;
+  font-size: var(--fs-small);
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -725,10 +749,8 @@ const clearLogs = async () => {
   flex-shrink: 0;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   min-width: 50px;
   text-align: center;
 }
@@ -737,10 +759,8 @@ const clearLogs = async () => {
   flex-shrink: 0;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
   min-width: 45px;
   text-align: center;
   background: rgba(139, 92, 246, 0.12);
@@ -750,9 +770,9 @@ const clearLogs = async () => {
 
 .log-timestamp {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: var(--font-mono);
   opacity: 0.7;
   min-width: 130px;
 }
@@ -783,11 +803,11 @@ const clearLogs = async () => {
 
 .log-text {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #d4dde8;
   line-height: 1.5;
   word-break: break-word;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 .log-line.error .log-text {
@@ -812,7 +832,7 @@ const clearLogs = async () => {
 
 .settings-panel h3 {
   margin: 0 0 16px 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   font-weight: 600;
   color: #eef2ff;
 }
@@ -831,7 +851,7 @@ const clearLogs = async () => {
 }
 
 .setting-item label {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--muted);
   font-weight: 500;
 }
@@ -842,8 +862,8 @@ const clearLogs = async () => {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
-  transition: all 0.2s;
+  font-size: var(--fs-small);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .setting-input:focus {
@@ -863,10 +883,10 @@ const clearLogs = async () => {
   border: 1px solid rgba(61, 214, 183, 0.4);
   background: rgba(61, 214, 183, 0.1);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-save:hover {
@@ -880,10 +900,10 @@ const clearLogs = async () => {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   color: #dce6ff;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-cancel:hover {
@@ -942,7 +962,7 @@ const clearLogs = async () => {
   .auto-refresh-btn,
   .ghost {
     padding: 6px 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .log-output {
@@ -957,13 +977,13 @@ const clearLogs = async () => {
 
   .log-timestamp {
     min-width: auto;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .log-text {
     width: 100%;
     order: 3;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .log-level-badge {
@@ -990,11 +1010,11 @@ const clearLogs = async () => {
 
   .config-panel h3,
   .header h2 {
-    font-size: 16px;
+    font-size: var(--fs-lead);
   }
 
   .config-subtitle {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .settings-grid {
@@ -1002,17 +1022,17 @@ const clearLogs = async () => {
   }
 
   .setting-item label {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .setting-input {
     padding: 6px 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .btn-save {
     padding: 6px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .header-controls {
@@ -1024,18 +1044,18 @@ const clearLogs = async () => {
   }
 
   .filter-label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .log-search,
   .log-filter {
     padding: 6px 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .log-tab {
     padding: 5px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .auto-refresh-btn,
@@ -1043,37 +1063,37 @@ const clearLogs = async () => {
     flex: 1;
     justify-content: center;
     padding: 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .log-output {
     max-height: 45vh;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .log-line {
     padding: 6px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .log-level-badge {
     padding: 2px 4px;
-    font-size: 7px;
+    font-size: 10px;
     min-width: 40px;
   }
 
   .log-category-badge {
     padding: 2px 4px;
-    font-size: 7px;
+    font-size: 10px;
     min-width: 35px;
   }
 
   .log-timestamp {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .log-text {
-    font-size: 10px;
+    font-size: var(--fs-caption);
     line-height: 1.4;
   }
 
@@ -1087,7 +1107,37 @@ const clearLogs = async () => {
   }
 
   .empty-state p {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .config-panel h3 { color: var(--text-primary); }
+:root[data-theme='light'] .header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .log-search { color: var(--text-primary); }
+:root[data-theme='light'] .log-filter { color: var(--text-primary); }
+:root[data-theme='light'] .auto-refresh-btn { color: var(--text-primary); }
+:root[data-theme='light'] .auto-refresh-btn.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .ghost { color: var(--text-primary); }
+:root[data-theme='light'] .callout { color: var(--text-primary); }
+:root[data-theme='light'] .problems-count { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .problems-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .problem.error .problem-level { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .problem.warning .problem-level { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .ghost.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .log-category-badge { color: var(--text-secondary); }
+:root[data-theme='light'] .log-line.debug .log-level-badge { color: var(--text-secondary); }
+:root[data-theme='light'] .log-line.info .log-level-badge { color: color-mix(in srgb, #5b8dee 55%, black); }
+:root[data-theme='light'] .log-line.warning .log-level-badge { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .log-line.error .log-level-badge { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .log-text { color: var(--text-primary); }
+:root[data-theme='light'] .log-line.error .log-text { color: var(--text-secondary); }
+:root[data-theme='light'] .log-line.warning .log-text { color: var(--text-primary); }
+:root[data-theme='light'] .log-line.debug .log-text { color: var(--text-secondary); }
+:root[data-theme='light'] .settings-panel h3 { color: var(--text-primary); }
+:root[data-theme='light'] .setting-input { color: var(--text-primary); }
+:root[data-theme='light'] .btn-save { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .btn-cancel { color: var(--text-primary); }
 </style>

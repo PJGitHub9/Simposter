@@ -16,7 +16,7 @@ type RefreshConfig = {
   scheduleCron?: string | null
   plexLabel?: string
   lastRunAt?: string | null
-  lastRunStats?: Record<string, number> | null
+  lastRunStats?: Record<string, unknown> | null
 }
 
 type Group = {
@@ -49,9 +49,14 @@ type RunStatus = {
   failed?: number
   removed?: number
   gone?: number
+  // v1.9.128: the group's title cards (overlays on the server's own cards)
+  cards?: { checked?: number; changed?: number; updated?: number; unchanged?: number; failed?: number; removed?: number } | null
+  // v1.9.137: the overlays on the server's own thumb art (Jellyfin, Emby)
+  thumbs?: { checked?: number; changed?: number; updated?: number; unchanged?: number; failed?: number; removed?: number } | null
   error?: string | null
   items?: RunItem[]
   finished_at?: string
+  scope?: 'all' | 'posters' | 'cards' | 'thumbs'
 }
 
 type TrackedOverlay = { id: string; name: string; missing: boolean }
@@ -90,6 +95,22 @@ const serverId = computed(() => (route.query.server as string) || 'plex-1')
 const loading = ref(false)
 const group = ref<Group | null>(null)
 const tracked = ref(0)
+// v1.9.128: title cards with overlays, and whether the library draws them.
+const trackedCards = ref(0)
+const cardOverlays = ref(false)
+// v1.9.137: thumb art with overlays (the server's own thumb art), any library type.
+const trackedThumbs = ref(0)
+const thumbOverlays = ref(false)
+const canRun = computed(() => tracked.value > 0 || trackedCards.value > 0 || cardOverlays.value
+  || trackedThumbs.value > 0 || thumbOverlays.value)
+// TV libraries that draw (or drew) overlays on title cards get a Title cards
+// part next to Posters; each runs on its own (scope "posters" / "cards").
+const showCards = computed(() => isTV.value && (cardOverlays.value || trackedCards.value > 0))
+const showThumbs = computed(() => thumbOverlays.value || trackedThumbs.value > 0)
+// More than one part: each gets its own box, and "Refresh all now" runs them in turn.
+const multi = computed(() => showCards.value || showThumbs.value)
+type RunScope = 'all' | 'posters' | 'cards' | 'thumbs'
+const runScope = ref<RunScope>('all')
 const nextRun = ref<string | null>(null)
 
 const enabled = ref(false)
@@ -143,7 +164,29 @@ const resultRows = computed(() => {
   }
   return [...rows.values()]
 })
+// Title cards (keys "card:...") are refreshed by key too (pr-116 edits).
 const pendingKeys = computed(() => resultItems.value.filter(i => i.status === 'changed').map(i => i.key))
+const isCardKey = (key: string) => String(key || '').startsWith('card:')
+const isThumbKey = (key: string) => String(key || '').startsWith('thumb:')
+const isPosterKey = (key: string) => !isCardKey(key) && !isThumbKey(key)
+const posterRows = computed(() => resultRows.value.filter(i => isPosterKey(i.key)))
+const cardRows = computed(() => resultRows.value.filter(i => isCardKey(i.key)))
+const thumbRows = computed(() => resultRows.value.filter(i => isThumbKey(i.key)))
+const pendingPosterKeys = computed(() => pendingKeys.value.filter(k => isPosterKey(k)))
+const pendingCardKeys = computed(() => pendingKeys.value.filter(k => isCardKey(k)))
+const pendingThumbKeys = computed(() => pendingKeys.value.filter(k => isThumbKey(k)))
+// Which parts the last run covered (the status says, else what was started here).
+const lastScope = computed<RunScope>(() => (status.value.scope as RunScope) || runScope.value)
+const ranPosters = computed(() => lastScope.value === 'all' || lastScope.value === 'posters')
+const ranCards = computed(() => (lastScope.value === 'all' || lastScope.value === 'cards') && !!status.value.cards)
+const ranThumbs = computed(() => (lastScope.value === 'all' || lastScope.value === 'thumbs') && !!status.value.thumbs)
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const lastStats = computed(() => group.value?.overlayRefresh?.lastRunStats || null)
+const lastNum = (k: string) => Number((lastStats.value || {})[k] || 0)
+const lastCards = computed(() => ((lastStats.value || {}).cards || null) as Record<string, number> | null)
+const lastCardNum = (k: string) => Number((lastCards.value || {})[k] || 0)
+const lastThumbs = computed(() => ((lastStats.value || {}).thumbs || null) as Record<string, number> | null)
+const lastThumbNum = (k: string) => Number((lastThumbs.value || {})[k] || 0)
 
 // The same title is tracked once per server (Plex and Jellyfin each get their
 // own copy). Show one row per title with every server listed; actions on the
@@ -263,6 +306,10 @@ const fetchGroup = async () => {
     const data = res.ok ? await res.json() : {}
     group.value = data.group || null
     tracked.value = data.tracked || 0
+    trackedCards.value = data.trackedCards || 0
+    cardOverlays.value = !!data.cardOverlays
+    trackedThumbs.value = data.trackedThumbs || 0
+    thumbOverlays.value = !!data.thumbOverlays
     nextRun.value = data.schedule?.next_run_time || null
     maintainerrOverlays.value = !!data.maintainerrOverlays
     if (data.status) status.value = data.status
@@ -303,15 +350,25 @@ const saveConfig = async () => {
   }
 }
 
-const startRun = async (apply: boolean, keys?: string[], force = false, confirmed = false, remove = false) => {
+const startRun = async (apply: boolean, keys?: string[], force = false, confirmed = false, remove = false,
+  scope: RunScope = 'all') => {
   if (!group.value || running.value) return
-  if (force && !confirmed && !confirm(`Re-render and re-send all ${tracked.value} tracked poster(s), even unchanged ones?`)) return
+  if (force && !confirmed) {
+    const posters = tracked.value === 1 ? 'the 1 tracked poster' : `all ${tracked.value} tracked posters`
+    const cards = trackedCards.value === 1 ? 'the 1 title card with overlays' : `all ${trackedCards.value} title cards with overlays`
+    const thumbs = trackedThumbs.value === 1 ? 'the 1 thumb art with overlays' : `all ${trackedThumbs.value} thumb art images with overlays`
+    const parts = [posters, ...(showCards.value ? [cards] : []), ...(showThumbs.value ? [thumbs] : [])]
+    const what = scope === 'cards' ? cards : scope === 'thumbs' ? thumbs : scope === 'posters' ? posters
+      : parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : posters
+    if (!confirm(`Draw and re-send ${what}, even the ones that haven't changed?`)) return
+  }
+  runScope.value = keys ? 'all' : scope
   starting.value = true
   try {
     const res = await fetch(`${apiBase}/api/overlay-refresh/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ group_id: group.value.id, apply, keys: keys ?? null, force, remove }),
+      body: JSON.stringify({ group_id: group.value.id, apply, keys: keys ?? null, force, remove, scope: keys ? 'all' : scope }),
     })
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
@@ -395,14 +452,11 @@ onUnmounted(() => {
 <template>
   <div class="overlay-refresh-view">
     <div class="page-header">
-      <h2>🔁 Overlay Refresh</h2>
+      <h2 class="page-title">Overlay Refresh</h2>
     </div>
 
     <div class="section-note">
-      Every poster Simposter sends with overlays is remembered here, with the art it was made from. A check rebuilds
-      each poster's overlay from the item's current data (resolution, codecs, file name, ratings, lists, and your
-      current overlays) and lists the ones that would now look different. Refreshing re-renders those from the
-      same art and sends them again. New data comes from library scans and MDBList.
+      Finds posters<template v-if="showCards && showThumbs">, title cards and thumb art</template><template v-else-if="showCards"> and title cards</template><template v-else-if="showThumbs"> and thumb art</template> whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
     </div>
 
     <div v-if="loading && !group" class="state-msg">Loading...</div>
@@ -453,9 +507,11 @@ onUnmounted(() => {
           <button class="btn-primary" :disabled="saving" @click="saveConfig">{{ saving ? 'Saving...' : 'Save' }}</button>
           <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
           <span v-if="group.overlayRefresh?.lastRunAt" class="last-run">
-            Last refresh {{ formatDate(group.overlayRefresh.lastRunAt) }}<template v-if="group.overlayRefresh.lastRunStats">
-              — {{ group.overlayRefresh.lastRunStats.updated || 0 }} updated, {{ group.overlayRefresh.lastRunStats.failed || 0 }} failed,
-              {{ group.overlayRefresh.lastRunStats.checked || 0 }} checked<template v-if="group.overlayRefresh.lastRunStats.gone">, {{ group.overlayRefresh.lastRunStats.gone }} no longer in the library</template></template>
+            Last refresh {{ formatDate(group.overlayRefresh.lastRunAt) }}<template v-if="lastStats">
+              <template v-if="lastStats.scope !== 'cards' && lastStats.scope !== 'thumbs'">
+                — posters: {{ lastNum('updated') }} updated, {{ lastNum('failed') }} failed, {{ lastNum('checked') }} checked<template v-if="lastNum('gone')">, {{ lastNum('gone') }} no longer in the library</template></template><template v-if="lastCards">
+                — title cards: {{ lastCardNum('updated') }} updated, {{ lastCardNum('failed') }} failed, {{ lastCardNum('checked') }} checked</template><template v-if="lastThumbs">
+                — thumb art: {{ lastThumbNum('updated') }} updated, {{ lastThumbNum('failed') }} failed, {{ lastThumbNum('checked') }} checked</template></template>
           </span>
         </div>
       </div>
@@ -463,60 +519,134 @@ onUnmounted(() => {
       <div class="section">
         <div class="section-header-inline">
           <h3>Run now</h3>
-          <span class="tracked-count">{{ tracked }} tracked poster{{ tracked === 1 ? '' : 's' }}</span>
+          <span v-if="!multi" class="tracked-count">{{ plural(tracked, 'tracked poster', 'tracked posters') }}</span>
         </div>
 
-        <div v-if="tracked === 0" class="state-msg small">
+        <div v-if="!canRun" class="state-msg small">
           Nothing tracked yet. Posters are tracked when you send them with an overlay (editor, Batch Edit, webhooks or
           auto-generate), from now on.
         </div>
 
-        <div class="run-actions">
-          <button class="btn-secondary" :disabled="running || starting || tracked === 0" @click="startRun(false)">Check for changes</button>
-          <button class="btn-primary" :disabled="running || starting || tracked === 0" @click="startRun(true)">Refresh changed posters</button>
-          <button class="btn-link" :disabled="running || starting || tracked === 0" @click="startRun(true, undefined, true)">Re-send all</button>
+        <div class="run-kinds" :class="{ two: multi }">
+          <div class="run-kind">
+            <div v-if="multi" class="run-kind-head">
+              <h4>Posters</h4>
+              <span class="tracked-count">{{ plural(tracked, 'tracked poster', 'tracked posters') }}</span>
+            </div>
+            <div class="run-actions">
+              <button class="btn-secondary" :disabled="running || starting || !tracked" @click="startRun(false, undefined, false, false, false, 'posters')">Check for changes</button>
+              <button class="btn-primary" :disabled="running || starting || !tracked" @click="startRun(true, undefined, false, false, false, 'posters')">Refresh changed posters</button>
+              <button class="btn-link" :disabled="running || starting || !tracked" @click="startRun(true, undefined, true, false, false, 'posters')">Re-send all</button>
+            </div>
+          </div>
+
+          <div v-if="showCards" class="run-kind">
+            <div class="run-kind-head">
+              <h4>Title cards</h4>
+              <span class="tracked-count">{{ plural(trackedCards, 'title card with overlays', 'title cards with overlays') }}</span>
+            </div>
+            <span v-if="!cardOverlays" class="help-text">
+              This library doesn't draw overlays on title cards any more. A refresh puts the server's own images back.
+            </span>
+            <div class="run-actions">
+              <button class="btn-secondary" :disabled="running || starting" @click="startRun(false, undefined, false, false, false, 'cards')">Check for changes</button>
+              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'cards')">Refresh changed title cards</button>
+              <button class="btn-link" :disabled="running || starting || !trackedCards" @click="startRun(true, undefined, true, false, false, 'cards')">Re-send all</button>
+            </div>
+          </div>
+
+          <div v-if="showThumbs" class="run-kind">
+            <div class="run-kind-head">
+              <h4>Thumb art</h4>
+              <span class="tracked-count">{{ plural(trackedThumbs, 'thumb art with overlays', 'thumb art images with overlays') }}</span>
+            </div>
+            <span v-if="!thumbOverlays" class="help-text">
+              This library doesn't draw overlays on thumb art any more. A refresh puts the server's own images back.
+            </span>
+            <span v-else class="help-text">Overlays on the server's own thumb art, on Jellyfin and Emby. New titles get them on the next refresh.</span>
+            <div class="run-actions">
+              <button class="btn-secondary" :disabled="running || starting" @click="startRun(false, undefined, false, false, false, 'thumbs')">Check for changes</button>
+              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'thumbs')">Refresh changed thumb art</button>
+              <button class="btn-link" :disabled="running || starting || !trackedThumbs" @click="startRun(true, undefined, true, false, false, 'thumbs')">Re-send all</button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="multi" class="run-both">
+          <span class="help-text">A scheduled refresh does {{ showCards && showThumbs ? 'all three' : 'both' }}, posters first.</span>
+          <button class="btn-link" :disabled="running || starting" @click="startRun(true)">Refresh {{ showCards && showThumbs ? 'all' : 'both' }} now</button>
         </div>
 
         <div v-if="running" class="progress">
           <div class="progress-text">
-            {{ status.mode === 'remove' ? 'Removing overlays' : status.mode === 'apply' ? 'Refreshing' : 'Checking' }} {{ status.processed || 0 }} / {{ status.total || 0 }}
+            {{ status.mode === 'remove' ? 'Removing overlays' : status.mode === 'apply' ? 'Refreshing' : 'Checking' }}<template v-if="lastScope === 'cards'"> title cards</template><template v-else-if="lastScope === 'thumbs'"> thumb art</template><template v-else> {{ status.processed || 0 }} / {{ status.total || 0 }}</template>
             <span v-if="status.current" class="progress-current">— {{ status.current }}</span>
           </div>
-          <div class="progress-bar"><div class="progress-fill" :style="{ width: progressPct + '%' }"></div></div>
+          <div v-if="lastScope !== 'cards' && lastScope !== 'thumbs'" class="progress-bar"><div class="progress-fill" :style="{ width: progressPct + '%' }"></div></div>
         </div>
 
         <div v-if="status.state === 'error'" class="error-msg">{{ status.error }}</div>
 
         <div v-if="!running && (status.state === 'done') && status.mode" class="result-summary">
-          <template v-if="status.mode === 'check'">
-            {{ status.changed || 0 }} poster(s) would change, {{ status.unchanged || 0 }} unchanged.
-            <button v-if="pendingKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingKeys)">
-              Refresh these {{ pendingKeys.length }}
-            </button>
-          </template>
-          <template v-else-if="status.mode === 'remove'">
-            Overlays removed from {{ status.removed || 0 }} poster(s), {{ status.failed || 0 }} failed.
-          </template>
-          <template v-else>
-            {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
-          </template>
+          <div v-if="ranPosters" class="kind-summary">
+            <template v-if="multi">Posters: </template>
+            <template v-if="status.mode === 'check'">
+              {{ plural(status.changed || 0, 'poster', 'posters') }} would change, {{ status.unchanged || 0 }} unchanged.
+              <button v-if="pendingPosterKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingPosterKeys)">
+                Refresh these {{ pendingPosterKeys.length }}
+              </button>
+            </template>
+            <template v-else-if="status.mode === 'remove'">
+              Overlays removed from {{ plural(status.removed || 0, 'poster', 'posters') }}, {{ status.failed || 0 }} failed.
+            </template>
+            <template v-else>
+              {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
+            </template>
+          </div>
+          <div v-if="ranCards && status.cards" class="kind-summary">
+            Title cards:
+            <template v-if="status.mode === 'check'">
+              {{ status.cards.changed || 0 }} would change, {{ status.cards.unchanged || 0 }} unchanged.
+              <button v-if="pendingCardKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingCardKeys)">
+                Refresh these {{ pendingCardKeys.length }}
+              </button>
+            </template>
+            <template v-else-if="status.mode === 'remove'">overlays removed from {{ status.cards.removed || 0 }}, {{ status.cards.failed || 0 }} failed.</template>
+            <template v-else>{{ status.cards.updated || 0 }} updated<template v-if="status.cards.removed">, {{ status.cards.removed }} back to the server's own image</template>, {{ status.cards.failed || 0 }} failed, {{ status.cards.unchanged || 0 }} unchanged.</template>
+          </div>
+          <div v-if="ranThumbs && status.thumbs" class="kind-summary">
+            Thumb art:
+            <template v-if="status.mode === 'check'">
+              {{ status.thumbs.changed || 0 }} would change, {{ status.thumbs.unchanged || 0 }} unchanged.
+              <button v-if="pendingThumbKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingThumbKeys)">
+                Refresh these {{ pendingThumbKeys.length }}
+              </button>
+            </template>
+            <template v-else-if="status.mode === 'remove'">overlays removed from {{ status.thumbs.removed || 0 }}, {{ status.thumbs.failed || 0 }} failed.</template>
+            <template v-else>{{ status.thumbs.updated || 0 }} updated<template v-if="status.thumbs.removed">, {{ status.thumbs.removed }} back to the server's own image</template>, {{ status.thumbs.failed || 0 }} failed, {{ status.thumbs.unchanged || 0 }} unchanged.</template>
+          </div>
         </div>
 
-        <table v-if="resultItems.length" class="result-table">
-          <thead>
-            <tr><th>Item</th><th>What changed</th><th>Overlay now</th><th></th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in resultRows" :key="item.key">
-              <td>{{ item.title }} <span class="server-list">({{ item.servers.join(', ') }})</span></td>
-              <td>{{ item.reason }}</td>
-              <td class="overlay-cell">{{ (item.overlay || []).join(', ') || 'none' }}</td>
-              <td>
-                <span class="status-pill" :class="item.status">{{ item.status === 'changed' ? 'would change' : item.status }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <template v-for="part in [{ name: 'Posters', rows: posterRows }, { name: 'Title cards', rows: cardRows }, { name: 'Thumb art', rows: thumbRows }]" :key="part.name">
+          <template v-if="part.rows.length">
+            <h4 v-if="multi" class="result-heading">{{ part.name }}</h4>
+            <table class="result-table">
+              <thead>
+                <tr><th>{{ part.name === 'Title cards' ? 'Episode' : 'Item' }}</th><th>What changed</th><th>Overlay now</th><th></th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in part.rows" :key="item.key">
+                  <td>{{ item.title }} <span class="server-list">({{ item.servers.join(', ') }})</span></td>
+                  <td>{{ item.reason }}</td>
+                  <td class="overlay-cell">{{ (item.overlay || []).join(', ') || 'none' }}</td>
+                  <td>
+                    <span class="status-pill" :class="item.status">{{ item.status === 'changed' ? 'would change' : item.status }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+        </template>
       </div>
 
       <div class="section">
@@ -529,7 +659,7 @@ onUnmounted(() => {
             Changing a preset's overlays later applies to a poster the next time it's sent.
           </p>
           <div class="tracked-toolbar">
-            <input v-model="trackedSearch" type="text" class="text-input search-input" placeholder="Search title or overlay..." />
+            <input aria-label="Search title or overlay" v-model="trackedSearch" type="text" class="text-input search-input" placeholder="Search title or overlay..." />
             <select v-model="presetFilter" class="text-input overlay-filter">
               <option value="">All presets</option>
               <option v-for="p in presetOptions" :key="p.name" :value="p.name">{{ p.name }} ({{ p.count }})</option>
@@ -638,13 +768,13 @@ onUnmounted(() => {
 
 .page-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: var(--text-primary, #eef2ff);
 }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #6b7a99);
   line-height: 1.5;
   max-width: 900px;
@@ -658,7 +788,7 @@ onUnmounted(() => {
 
 .state-msg.small {
   padding: 12px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: left;
 }
 
@@ -680,9 +810,54 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 
+.run-kinds {
+  display: grid;
+  gap: 12px;
+}
+
+.run-kinds.two {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.run-kinds.two .run-kind {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.run-kind-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.run-kind-head h4,
+.result-heading {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary, #eef2ff);
+}
+
+.run-both {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kind-summary + .kind-summary {
+  margin-top: 6px;
+}
+
 .section h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary, #eef2ff);
 }
@@ -691,7 +866,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary, #c9d1e0);
   cursor: pointer;
 }
@@ -709,7 +884,7 @@ onUnmounted(() => {
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #a8b3cf);
   font-weight: 600;
 }
@@ -723,7 +898,7 @@ onUnmounted(() => {
 .toolbar-select,
 .text-input {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
   background: var(--surface-soft, rgba(255, 255, 255, 0.05));
@@ -755,14 +930,14 @@ onUnmounted(() => {
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #6b7a99);
   line-height: 1.4;
 }
 
-.daily-hint { display: block; margin-top: 0.35rem; font-size: 0.78rem; color: #f0b429; line-height: 1.4; }
+.daily-hint { display: block; margin-top: 0.35rem; font-size: var(--fs-meta); color: #f0b429; line-height: 1.4; }
 .next-run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent, #3dd6b7);
 }
 
@@ -773,23 +948,23 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary, #c9d1e0);
 }
 
 .save-msg {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--accent, #3dd6b7);
 }
 
 .last-run,
 .tracked-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #8b93a7);
 }
 
 button {
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   padding: 7px 14px;
   cursor: pointer;
@@ -822,7 +997,7 @@ button:disabled {
 
 .btn-small {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .progress {
@@ -832,7 +1007,7 @@ button:disabled {
 }
 
 .progress-text {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary, #c9d1e0);
 }
 
@@ -855,13 +1030,13 @@ button:disabled {
 
 .error-msg {
   color: #ff8a8a;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .result-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-primary, #c9d1e0);
 }
 
@@ -892,7 +1067,7 @@ button:disabled {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.08);
 }
@@ -927,7 +1102,7 @@ button:disabled {
   border: none;
   padding: 0;
   text-align: left;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary, #eef2ff);
   display: flex;
@@ -938,7 +1113,7 @@ button:disabled {
 .tracked-toolbar .search-input { flex: 1; min-width: 180px; margin: 0; }
 .overlay-filter { width: auto; min-width: 180px; color-scheme: dark; }
 :root[data-theme='light'] .overlay-filter { color-scheme: light; }
-.overlay-chip { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0.05rem 0.45rem; border-radius: 10px; border: 1px solid rgba(61, 214, 183, 0.35); background: rgba(61, 214, 183, 0.08); color: var(--accent, #3dd6b7); font-size: 0.72rem; cursor: pointer; }
+.overlay-chip { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0.05rem 0.45rem; border-radius: 10px; border: 1px solid rgba(61, 214, 183, 0.35); background: rgba(61, 214, 183, 0.08); color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
 .overlay-chip.active { background: rgba(61, 214, 183, 0.25); }
 .sort-btn { background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .sort-btn.active { color: var(--accent, #3dd6b7); }
@@ -953,4 +1128,20 @@ button:disabled {
   color: var(--text-secondary, #9aa4b2);
   font-size: 0.85em;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .daily-hint { color: color-mix(in srgb, #f0b429 55%, black); }
+:root[data-theme='light'] .next-run-note { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .save-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-msg { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .status-pill.updated { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .status-pill.failed { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .status-pill.removed { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .status-pill.changed { color: color-mix(in srgb, #ffb347 55%, black); }
+:root[data-theme='light'] .overlay-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .sort-btn.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .preset-link:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .overlay-chip.missing { color: color-mix(in srgb, #f87171 55%, black); }
 </style>

@@ -4,7 +4,27 @@
 // a LibraryGroup member. Looking only at the Plex mappings (what several views
 // used to do) shows a raw GUID for every Jellyfin/Emby library -- so every
 // place that turns a library_id into a name should go through here.
+import { ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
+import { getApiBase } from '@/services/apiBase'
+
+// v1.9.110: names the servers report for libraries that are in no group yet
+// (History showed their raw id). Loaded once, on demand.
+const serverLibraryNames = ref<Record<string, string>>({})
+let serverNamesLoad: Promise<void> | null = null
+export function loadServerLibraryNames(): Promise<void> {
+  if (!serverNamesLoad) {
+    serverNamesLoad = fetch(`${getApiBase()}/api/media-server/libraries`)
+      .then(r => r.json())
+      .then(data => {
+        const map: Record<string, string> = {}
+        for (const l of data.libraries || []) if (l?.libraryId && l?.libraryName) map[String(l.libraryId)] = String(l.libraryName)
+        serverLibraryNames.value = map
+      })
+      .catch(() => { serverNamesLoad = null })
+  }
+  return serverNamesLoad
+}
 
 export type LibraryInfo = {
   label: string
@@ -39,5 +59,5 @@ export function libraryInfo(libraryId: string | null | undefined): LibraryInfo |
 
 export function libraryLabel(libraryId: string | null | undefined, fallback = '—'): string {
   if (!libraryId) return fallback
-  return libraryInfo(libraryId)?.label || String(libraryId)
+  return libraryInfo(libraryId)?.label || serverLibraryNames.value[String(libraryId)] || String(libraryId)
 }

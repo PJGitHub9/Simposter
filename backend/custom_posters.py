@@ -258,7 +258,17 @@ def lookup_for_item(server_id: str, rating_key: str, season_index: Optional[int]
         return None
     url = None
     if season_index is None:
-        url = lookup("movie", tmdb_id) or lookup("tv", tmdb_id, tvdb_id)
+        # Movie and TV ids are separate TMDb lists (movie 1399 is not show 1399),
+        # so look only in the list this item belongs to.
+        try:
+            with db.get_db() as conn:
+                is_tv = conn.execute("SELECT 1 FROM tv_cache WHERE rating_key = ? LIMIT 1", (key,)).fetchone() is not None
+        except Exception:
+            is_tv = None
+        if is_tv is None:
+            url = lookup("movie", tmdb_id) or lookup("tv", tmdb_id, tvdb_id)
+        else:
+            url = lookup("tv", tmdb_id, tvdb_id) if is_tv else lookup("movie", tmdb_id)
     else:
         url = lookup("tv", tmdb_id, tvdb_id, season_index)
     return read_cached(url) if url else None
@@ -550,7 +560,7 @@ def _encode(data: bytes, server_id: str) -> Tuple[bytes, str]:
 
 
 def _upload_as_is(copy: Dict[str, Any], is_tv: bool, season_index: Optional[int], data: bytes,
-                  title: str, year: Any, is_collection: bool = False) -> None:
+                  title: str, year: Any, is_collection: bool = False, source: str = SOURCE) -> None:
     from . import media_server
     from .api.media_server_send import (_cache_poster_after_upload, _upload_poster_and_verify,
                                         upload_with_stale_retry)
@@ -574,7 +584,7 @@ def _upload_as_is(copy: Dict[str, Any], is_tv: bool, season_index: Optional[int]
         rating_key=str(item_id), library_id=copy.get("library_id"), title=display, year=year,
         template_id=None, preset_id=None,
         action="sent_to_plex" if sid == "plex-1" else "sent_to_media_server",
-        source=SOURCE, poster_data=payload, server_id=sid)
+        source=source, poster_data=payload, server_id=sid)
 
 
 def _season_keys(copy: Dict[str, Any]) -> Dict[int, str]:

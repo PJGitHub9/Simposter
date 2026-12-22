@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from io import BytesIO
+import re
 import shutil
 import subprocess
 import tempfile
@@ -52,6 +53,48 @@ def _mediux_auth_headers(url: str) -> dict:
     return mediux_client.auth_headers_for(url)
 
 
+_OWN_POSTER_PATH = re.compile(r"^/api/(movie|tv-show)/([A-Za-z0-9_-]+)/poster(?:\?[^#]*)?$")
+# v1.9.135: a title's backdrop or logo from the media server, as the thumb art
+# and title card designers use them when TMDb has none (or no TMDb key is set).
+_OWN_ART_PATH = re.compile(r"^/api/(backdrop|logo)/([A-Za-z0-9_-]+)(?:\?[^#]*)?$")
+
+
+def is_own_image_path(url: Optional[str]) -> bool:
+    """True for Simposter's own cached poster, backdrop or logo path, which
+    _download_image() reads from disk and never fetches over HTTP."""
+    return bool(url and (_OWN_POSTER_PATH.match(url) or _OWN_ART_PATH.match(url)))
+
+
+def _read_own_cached_poster(url: str) -> Optional[bytes]:
+    """Bytes of a title's poster from Simposter's own poster cache, for a
+    relative /api/movie/<key>/poster or /api/tv-show/<key>/poster path (what
+    /api/preview falls back to for a Jellyfin/Emby title with no TMDb poster).
+    Read from disk, never fetched over HTTP. None for any other URL, or when the
+    poster isn't cached."""
+    art = _OWN_ART_PATH.match(url or "")
+    if art:
+        from .api import asset_cache
+        find = asset_cache._art_cache_path if art.group(1) == "backdrop" else asset_cache._logo_cache_path
+        try:
+            path = find(art.group(2))
+            return path.read_bytes() if path else None
+        except OSError:
+            return None
+    m = _OWN_POSTER_PATH.match(url or "")
+    if not m:
+        return None
+    from .config import POSTER_CACHE_DIR
+    name = m.group(2) if m.group(1) == "movie" else f"tv_{m.group(2)}"
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        candidate = Path(POSTER_CACHE_DIR) / f"{name}.{ext}"
+        if candidate.is_file():
+            try:
+                return candidate.read_bytes()
+            except OSError:
+                return None
+    return None
+
+
 def _download_image(url: str) -> Image.Image:
     """
     Fetch an image from a URL and return a PIL Image (RGBA).
@@ -60,6 +103,12 @@ def _download_image(url: str) -> Image.Image:
     """
     if not url:
         raise ValueError("Empty image URL")
+
+    own = _read_own_cached_poster(url)
+    if own is not None:
+        img = Image.open(BytesIO(own))
+        img.load()
+        return img.convert("RGBA")
 
     from .middleware.validation import assert_fetch_url_safe, safe_get
     assert_fetch_url_safe(url)
@@ -95,6 +144,8 @@ def _download_image(url: str) -> Image.Image:
     # resolver returns now and then during a busy batch.
     max_retries = 0 if disk_raw is not None else 3
     resp = _BytesResponse(disk_raw) if disk_raw is not None else None
+    import time as _time
+    _dl_start = _time.perf_counter()
     for attempt in range(max_retries):
         try:
             # Increase timeout from 20s to 60s for slow connections
@@ -127,6 +178,11 @@ def _download_image(url: str) -> Image.Image:
             raise ValueError(f"Failed to download image: {url}") from e
     if is_kometa_asset and not isinstance(resp, _BytesResponse) and resp is not None:
         kometa_assets.write_image(url, resp.content)
+    # v1.9.152: say when a download is what made a render slow.
+    _dl_secs = _time.perf_counter() - _dl_start
+    if disk_raw is None and resp is not None and _dl_secs >= 1.5:
+        logger.info("[RENDER] Downloading an image took %.1f s (%.1f MB): %s",
+                    _dl_secs, len(resp.content) / 1e6, url[:120])
 
     # Store in cache (evict LRU if over limit)
     with _IMAGE_BYTE_CACHE_LOCK:
@@ -292,6 +348,8 @@ def render_poster_image(
     """
     if options is None:
         options = {}
+    from .templates.canvas import for_template
+    options = for_template(template_id, options)
     # "No Logo" means no logo, whatever logo_url a caller passes. /api/preview
     # always did this; /api/plex/send and the other render paths didn't, so a
     # season whose preset says No Logo got the series logo when sent (Quirk #242).
@@ -383,6 +441,8 @@ def render_with_overlay_cache(
     from .templates.universal import _resize_cover, _hex_to_rgb, _solid_color_logo, _render_text_overlay, _add_grain
     from PIL import ImageOps
 
+    from .templates.canvas import for_template
+    render_options = for_template(template_id, render_options)
     if str((render_options or {}).get("logo_mode") or "").lower() == "none":
         logo_url = None
 
@@ -433,8 +493,10 @@ def render_with_overlay_cache(
             # intentionally letting the black base canvas show through as a
             # border at larger shift values (Quirk #53).
             if render_options.get("canvas_mode") in ("square", "thumb"):
-                base = _resize_cover(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y, shift_x=poster_shift_x)
-                canvas.paste(base, (0, 0))
+                from .templates.universal import place_on_short_canvas
+                base, paste_y = place_on_short_canvas(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
+                                                      shift_x=poster_shift_x, thumb=render_options.get("canvas_mode") == "thumb")
+                canvas.paste(base, (0, paste_y))
             else:
                 base = _resize_cover(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_x=poster_shift_x)
                 shift_px = int(poster_shift_y * canvas_h)
@@ -453,12 +515,14 @@ def render_with_overlay_cache(
 
             # ---- Overlay configs, "below logo+text" bucket (must mirror uniformlogo.py) ----
             from .templates.universal import apply_overlay_config
-            metadata = render_options.get("metadata", {})
+            from .overlay_engine import overlay_metadata
+            metadata = overlay_metadata(render_options)
             overlay_config_ids = render_options.get("overlay_config_ids") or []
             overlay_config_ids_below = [
                 cid for cid in (render_options.get("overlay_config_ids_below") or []) if cid in overlay_config_ids
             ]
-            if overlay_config_ids_below:
+            no_overlays = bool(render_options.get("no_overlays"))  # v1.9.162: collection posters
+            if overlay_config_ids_below and not no_overlays:
                 canvas = apply_overlay_config(canvas, None, template_id, metadata, overlay_config_ids_below)
 
             # Logo handling
@@ -476,9 +540,13 @@ def render_with_overlay_cache(
                     color = _hex_to_rgb(logo_hex)
                     logo = _solid_color_logo(logo, color)
 
-                if template_id == "uniformlogo":
+                if template_id in ("uniformlogo", "thumbart", "titlecard", "backdrop", "collection"):
                     max_w = render_options.get("uniform_logo_max_w", 600)
-                    max_h = render_options.get("uniform_logo_max_h", 240)
+                    # Height-anchored limits follow the canvas, as the full render does
+                    # (uniformlogo.py -> scale_options_for_canvas): without this a thumb
+                    # or square preview drew a tall logo larger than the real render.
+                    from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
+                    max_h = _scale_for_canvas(render_options).get("uniform_logo_max_h", 240)
                     offset_x_pct = render_options.get("uniform_logo_offset_x", 0.5)
                     offset_y_pct = render_options.get("uniform_logo_offset_y", 0.78)
 
@@ -545,7 +613,8 @@ def render_with_overlay_cache(
             if text_overlay_enabled:
                 custom_text = str(render_options.get("custom_text", ""))
                 if custom_text:
-                    canvas = _render_text_overlay(canvas, custom_text, render_options)
+                    from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
+                    canvas = _render_text_overlay(canvas, custom_text, _scale_for_canvas(render_options))
 
             # Border
             if render_options.get("border_enabled", False):
@@ -556,7 +625,7 @@ def render_with_overlay_cache(
 
             # Apply overlay configurations, "above logo+text" bucket (mirrors uniformlogo.py)
             overlay_config_ids_above = [cid for cid in overlay_config_ids if cid not in overlay_config_ids_below]
-            if preset_id or overlay_config_ids_above:
+            if (preset_id or overlay_config_ids_above) and not no_overlays:
                 canvas = apply_overlay_config(canvas, preset_id, template_id, metadata, overlay_config_ids_above)
 
             logger.info("[CACHE] Successfully rendered with cached overlay")

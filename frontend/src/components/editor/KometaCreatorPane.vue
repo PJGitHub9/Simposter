@@ -771,7 +771,7 @@ onMounted(async () => {
     <div class="controls-sidebar">
       <div class="pane-header">
         <div>
-          <p class="kicker">Kometa Creator</p>
+          <p class="kicker">Collection · Kometa</p>
           <h2>{{ movie.title }}</h2>
         </div>
         <button class="close-btn" title="Close" @click="emit('close')">✕</button>
@@ -1144,12 +1144,12 @@ onMounted(async () => {
                 <svg v-if="logoSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo' }}</span>
               </button>
-              <button title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave">💾 <span class="btn-label">Save to Disk</span></button>
+              <button title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
               <button
                 :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick"
               >
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <span v-else>📺</span>
+                <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
               </button>
             </div>
@@ -1196,9 +1196,7 @@ onMounted(async () => {
 }
 
 .kicker {
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 1px;
+  font-size: var(--fs-caption);
   color: var(--muted);
 }
 
@@ -1230,7 +1228,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   border: none;
   color: inherit;
   font-weight: 600;
@@ -1250,12 +1248,10 @@ onMounted(async () => {
 }
 
 .sub-section-title {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #c9d6ff;
   margin: 14px 0 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .field-label {
@@ -1263,9 +1259,9 @@ onMounted(async () => {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
 }
 
 .field-label select,
@@ -1275,10 +1271,10 @@ onMounted(async () => {
   width: 100%;
   padding: 8px;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
-  font-size: 13px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
 }
 
 .preset-row {
@@ -1295,8 +1291,8 @@ onMounted(async () => {
 .reload-preset-btn,
 .save-preset-btn {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c4cceb;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 8px 10px;
   cursor: pointer;
@@ -1336,8 +1332,8 @@ onMounted(async () => {
 
 .randomize-btn {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c4cceb;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
@@ -1376,7 +1372,7 @@ onMounted(async () => {
   padding: 0;
   overflow: hidden;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
 }
 
 .texture-swatch img {
@@ -1409,7 +1405,7 @@ onMounted(async () => {
 }
 
 .field-hint {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted);
   margin-top: 4px;
 }
@@ -1423,15 +1419,15 @@ onMounted(async () => {
 
 .fine-tune summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
-  color: #c4cceb;
+  color: var(--text-secondary);
 }
 
 .slider label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   display: block;
 }
@@ -1451,10 +1447,10 @@ onMounted(async () => {
   width: 100%;
   padding: 6px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
-  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -1462,9 +1458,9 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
   cursor: pointer;
   margin-bottom: 10px;
 }
@@ -1486,12 +1482,12 @@ onMounted(async () => {
   position: relative;
   cursor: pointer;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
 }
 
 .poster-upload-zone.drag-over {
   border-color: var(--accent);
-  background: rgba(61, 214, 183, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .poster-upload-zone.has-upload {
@@ -1500,7 +1496,7 @@ onMounted(async () => {
 
 .upload-prompt {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: center;
   padding: 20px;
 }
@@ -1526,7 +1522,7 @@ onMounted(async () => {
   color: #fff;
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   cursor: pointer;
 }
 
@@ -1559,23 +1555,23 @@ onMounted(async () => {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .server-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 .server-toggle-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
-  color: #a8b3cf;
+  color: var(--text-secondary);
   min-width: 60px;
 }
 
@@ -1586,7 +1582,7 @@ onMounted(async () => {
 }
 
 .preview-empty.small {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 20px 8px;
   width: 160px;
   box-sizing: border-box;
@@ -1594,7 +1590,7 @@ onMounted(async () => {
 
 .existing-logo-area {
   width: 160px;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 6px;
   padding: 8px;
   display: flex;
@@ -1615,35 +1611,35 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
-  color: #a8b3cf;
+  font-size: var(--fs-meta);
+  color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
   padding: 4px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  transition: all 0.15s;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .send-logo-toggle:has(input:checked) {
-  color: #eef2ff;
-  border-color: rgba(61, 214, 183, 0.35);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .send-logo-toggle input {
   margin: 0;
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .btn-send-logo {
-  background: rgba(61, 214, 183, 0.12);
-  color: #3dd6b7;
-  border: 1px solid rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-send-logo:hover:not(:disabled) {
-  background: rgba(61, 214, 183, 0.22);
-  border-color: rgba(61, 214, 183, 0.55);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .btn-send-logo:disabled {
   opacity: 0.4;
@@ -1668,9 +1664,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   padding: 8px 0;
 }
@@ -1688,9 +1682,9 @@ onMounted(async () => {
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   color: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .btn-plex {
@@ -1703,7 +1697,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--surface-strong);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -1719,6 +1713,60 @@ onMounted(async () => {
 
 .preview-empty {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
+
+/* Action buttons (v1.9.08 polish): one vocabulary across every editor.
+   Primary = the action that finishes the job (send, preview),
+   filled with the theme accent. Everything else is a quiet outline. No
+   coloured glows, no lift on hover. Same block in EditorPane,
+   TvShowEditorPane and KometaCreatorPane. */
+.btn-plex,
+.btn-secondary.btn-plex,
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+.btn-save,
+.btn-send-logo,
+.btn-secondary,
+.btn-more,
+.save-preset-btn,
+.reload-preset-btn {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn-plex:hover:not(:disabled),
+.btn-secondary.btn-plex:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  box-shadow: none;
+  transform: none;
+}
+.btn-save:hover:not(:disabled),
+.btn-send-logo:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-more:hover:not(:disabled),
+.save-preset-btn:hover:not(:disabled),
+.reload-preset-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
+  color: var(--text-primary);
+  transform: none;
+}
+.btn-inline { border-radius: 8px; min-height: 34px; }
+.save-preset-btn, .reload-preset-btn { border-radius: 8px; }
+.btn-label { font-weight: inherit; }
+.btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .sub-section-title { color: var(--text-primary); }
 </style>

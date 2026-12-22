@@ -15,13 +15,14 @@ import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
 import OverlayWorkflowGuide from '@/components/overlay/OverlayWorkflowGuide.vue'
 import OverlayRefreshPrompt from '@/components/overlay/OverlayRefreshPrompt.vue'
 import { elementNoun, elementPlace, elementWhen } from '@/services/overlayLabels'
-import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS } from '@/services/overlayFields'
+import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS } from '@/services/overlayFields'
 import { useSettingsStore } from '@/stores/settings'
 import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { fetchTmdbTrending, searchTmdb, isTmdbKey } from '@/services/tmdbPreview'
 import { useServerless } from '@/composables/useServerless'
 import { useRoute } from 'vue-router'
+import { flash } from '@/directives/flash'
 import {
   buildContext, selectElementIndices, fillText, placeBox, offsetsFromBox, cssColor, blurAmount, queuePlacements,
   KOMETA_W, KOMETA_H, referencedLists, checkCondition, type OverlayRuleFields, type OverlayCondition,
@@ -73,6 +74,8 @@ interface OverlayConfig {
   streaming_region?: string
   /** Free-text notes / credits, e.g. who made the original overlay. */
   notes?: string
+  /** What it's made for: a poster (2:3) or a title card (16:9). The editor opens it in that shape. */
+  shape?: 'poster' | 'card' | 'thumb'
   created_at?: string
   updated_at?: string
 }
@@ -168,6 +171,16 @@ const getValuesForField = (field: string): string[] => {
 // --- State ---
 
 const configs = ref<OverlayConfig[]>([])
+// pr-116 edits: poster overlays and title card overlays are two kinds, each in
+// its own list. An overlay's kind is its shape ("card": a 16:9 title card).
+// v1.9.136: "thumb" is thumb art (a 16:9 landscape image of the whole movie or show).
+type OverlayKind = 'poster' | 'card' | 'thumb'
+const kindOf = (c: OverlayConfig): OverlayKind => (c.shape === 'card' ? 'card' : c.shape === 'thumb' ? 'thumb' : 'poster')
+const storedKind = localStorage.getItem('simposter.overlayKind')
+const overlayKind = ref<OverlayKind>(storedKind === 'card' || storedKind === 'thumb' ? storedKind : 'poster')
+watch(overlayKind, k => { try { localStorage.setItem('simposter.overlayKind', k) } catch { /* private mode */ } })
+const shownConfigs = computed(() => configs.value.filter(c => kindOf(c) === overlayKind.value))
+const kindCount = (k: OverlayKind) => configs.value.filter(c => kindOf(c) === k).length
 const assets = ref<OverlayAsset[]>([])
 const fonts = ref<string[]>([])
 const simposterAssetMap = ref<Record<string, string>>({})
@@ -179,8 +192,21 @@ const hoveredElementIdx = ref<number | null>(null)
 
 // Preview canvas
 const previewCanvas = ref<HTMLCanvasElement | null>(null)
-const PREVIEW_W = 380
-const PREVIEW_H = 570
+// A title card preview is 16:9 (the 2000x1125 card), a poster 2:3. Both keep
+// the render's proportions, so sizes and positions match what gets sent.
+// "Enlarge" pops the preview out over the page, as big as the window allows.
+const previewBig = ref(false)
+const winSize = ref({ w: window.innerWidth, h: window.innerHeight })
+const onWinResize = () => { winSize.value = { w: window.innerWidth, h: window.innerHeight } }
+const bigSize = computed(() => {
+  const availW = Math.max(320, winSize.value.w * 0.92)
+  const availH = Math.max(240, winSize.value.h - 140)
+  const ratio = previewWide.value ? 16 / 9 : 2 / 3
+  const w = Math.min(availW, availH * ratio)
+  return { w: Math.round(w), h: Math.round(w / ratio) }
+})
+const PREVIEW_W = computed(() => (previewBig.value ? bigSize.value.w : previewWide.value ? 416 : 380))
+const PREVIEW_H = computed(() => (previewBig.value ? bigSize.value.h : previewWide.value ? 234 : 570))
 const assetImageCache = ref<Record<string, HTMLImageElement>>({})
 const urlImageCache = ref<Record<string, HTMLImageElement>>({})
 
@@ -204,6 +230,8 @@ const posterLoading = ref(false)
 const previewLibraries = ref<Array<{key: string, title: string, type: string, server?: string}>>([])
 const previewLibrariesLoading = ref(false)
 const previewSelectedLibrary = ref<{key: string, title: string, type: string, server?: string} | null>(null)
+// The library the picked item came from (the picker forgets its library when reopened).
+const selectedItemLib = ref<{key: string, title: string, type: string, server?: string} | null>(null)
 
 // Preview mode: 'item' uses real Plex metadata, 'testing' uses manual dropdowns
 const previewMode = ref<'item' | 'testing'>('testing')
@@ -250,6 +278,52 @@ const previewRemovalDate = ref((() => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 })())
 const previewMaintainerrCollection = ref('Leaving Soon')
+// Seerr: who requested it (comma-separated; the first is {requested_by}).
+const previewRequestedBy = ref('Mom')
+const previewSeerrStatus = ref('available')
+const previewRequested4k = ref('no')
+const previewPosterLevel = ref('series')
+// "Title card" in the Poster test value previews on a 16:9 episode image.
+const previewCard = computed(() => previewPosterLevel.value === 'episode')
+// A thumb art overlay (v1.9.136) previews on a 16:9 canvas too, over the
+// movie's or show's own backdrop, with the title's values (not an episode's).
+const previewThumb = computed(() => !previewCard.value && selectedConfig.value?.shape === 'thumb')
+const previewWide = computed(() => previewCard.value || previewThumb.value)
+// The episode a title card preview pretends to be.
+const EXAMPLE_EPISODE: Record<string, string> = Object.fromEntries(
+  TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example]),
+)
+// A title card overlay is previewed on a TV show's episode: only TV libraries are offered.
+const shownLibraries = computed(() =>
+  previewCard.value ? previewLibraries.value.filter(l => l.type === 'show') : previewLibraries.value)
+// The real show's episodes, to pick the one the preview draws on (its title card and values).
+interface PreviewEpisode { key: string; season: number; episode: number; title: string }
+const previewEpisodes = ref<PreviewEpisode[]>([])
+const previewEpisodesLoading = ref(false)
+const previewEpisodesNote = ref('')
+const previewEpisodeKey = ref('')
+let episodesFor = ''
+const previewEpisode = computed(() => previewEpisodes.value.find(e => e.key === previewEpisodeKey.value) || null)
+const episodeCode = (e: PreviewEpisode) => `S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}`
+const episodeSeasons = computed(() => {
+  const out: Array<{ season: number; episodes: PreviewEpisode[] }> = []
+  for (const e of previewEpisodes.value) {
+    const last = out[out.length - 1]
+    if (last && last.season === e.season) last.episodes.push(e)
+    else out.push({ season: e.season, episodes: [e] })
+  }
+  return out
+})
+/** The episode values ({episode_code}, {episode_title}, ...): the picked episode's, else the examples. */
+const episodeValues = computed<Record<string, string>>(() => {
+  const e = previewEpisode.value
+  if (!e) return EXAMPLE_EPISODE
+  return { ...EXAMPLE_EPISODE, season_number: String(e.season), episode: String(e.episode), episode_code: episodeCode(e), episode_title: e.title }
+})
+const previewRequestedSeasons = ref('S1–S3')
+const previewSeasonRequested = ref('yes')
+const previewDaysSinceRequest = ref('3')
+const previewApprovedBy = ref('Admin')
 // Test mode: lists (by URL) the pretend item is on.
 const previewOnLists = ref<Set<string>>(new Set())
 
@@ -302,10 +376,49 @@ watch(() => configs.value.map(c => c.id).join('|'), () => {
   if (kept.length !== shareSelected.value.size) shareSelected.value = new Set(kept)
 })
 
-// Asset upload state
+// Asset upload state. v1.9.124: several files at once; with one file you can
+// name it, with more each takes its file name.
 const uploadFileName = ref('')
-const uploadFile = ref<File | null>(null)
+const uploadFiles = ref<File[]>([])
 const uploading = ref(false)
+const fileStem = (f: File) => (f.name || 'image').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'image'
+
+// Page menus (v1.9.124): one Import menu, and Share/Delete behind each overlay's "⋯".
+const showImportMenu = ref(false)
+const openConfigMenu = ref<string | null>(null)
+
+// Which overlays use each of your images (v1.9.124): image layers, and badges
+// that show one of your images for a value. Shown on the tiles and in Delete.
+const assetUsage = computed(() => {
+  const map = new Map<string, string[]>()
+  const add = (id: string | undefined, name: string) => {
+    if (!id) return
+    const list = map.get(id) || []
+    if (!list.includes(name)) list.push(name)
+    map.set(id, list)
+  }
+  for (const c of configs.value) {
+    for (const el of c.elements || []) {
+      add(el.asset_id, c.name)
+      for (const [val, id] of Object.entries(el.badge_assets || {})) {
+        const mode = val === '__other__' ? el.badge_modes?.['__other__'] : (el.badge_modes?.[val] ?? el.badge_modes?.['__other__'])
+        if (mode === 'image') add(id, c.name)
+      }
+    }
+  }
+  return map
+})
+const imagesUsedBy = (config: OverlayConfig): number => {
+  let n = 0
+  for (const a of assets.value) if (assetUsage.value.get(a.id)?.includes(config.name)) n++
+  return n
+}
+const assetCountLabel = computed(() => {
+  const total = assets.value.length
+  if (!total) return 'none yet'
+  const used = assets.value.filter(a => assetUsage.value.get(a.id)?.length).length
+  return `${total} image${total === 1 ? '' : 's'}, ${used} in use`
+})
 
 // --- API functions ---
 
@@ -499,7 +612,8 @@ let savedRenderSnapshot = ''
 const renderSnapshotOf = (c: OverlayConfig | null) => {
   if (!c) return ''
   const { name: _name, notes: _notes, ...rest } = c
-  return JSON.stringify({ ...rest, elements: (c.elements || []).map(({ name: _n, ...el }) => el) })
+  // The shape is only how the editor shows it (undefined drops it from the JSON).
+  return JSON.stringify({ ...rest, shape: undefined, elements: (c.elements || []).map(({ name: _n, ...el }) => el) })
 }
 const markSaved = (c: OverlayConfig | null) => {
   savedSnapshot = snapshotOf(c)
@@ -511,6 +625,7 @@ const closeEditor = () => {
   showEditor.value = false
 }
 const onEditorKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && previewBig.value) { previewBig.value = false; return }
   if (e.key === 'Escape' && showEditor.value && !showMovieSearch.value && !showAssetUpload.value) closeEditor()
 }
 
@@ -522,7 +637,10 @@ const createNewConfig = () => {
     name: 'New overlay',
     elements: [],
     streaming_region: 'US',
+    shape: overlayKind.value,
   }
+  if (overlayKind.value === 'card') previewPosterLevel.value = 'episode'
+  else if (previewCard.value || (overlayKind.value === 'thumb' && previewPosterLevel.value === 'season')) previewPosterLevel.value = 'series'
   markSaved(selectedConfig.value)
   showEditor.value = true
 }
@@ -543,6 +661,12 @@ const editConfig = (config: OverlayConfig) => {
   leftTab.value = 'layers'
   selectedConfig.value = JSON.parse(JSON.stringify(config))
   migrateLegacyLabels(selectedConfig.value?.elements || [])
+  // Open it in the shape it was made for.
+  const card = config.shape === 'card'
+  const thumb = config.shape === 'thumb'
+  if (selectedConfig.value) selectedConfig.value.shape = card ? 'card' : thumb ? 'thumb' : 'poster'
+  if (card) previewPosterLevel.value = 'episode'
+  else if (previewCard.value || (thumb && previewPosterLevel.value === 'season')) previewPosterLevel.value = 'series'
   elementFilter.value = ''
   // Small configs open fully expanded; big (e.g. imported) ones start collapsed.
   const els = selectedConfig.value?.elements || []
@@ -624,41 +748,97 @@ const deleteConfig = async (configId: string) => {
 
 const handleFileSelect = (event: Event) => {
   const target = event.target as HTMLInputElement
-  if (target.files && target.files[0]) {
-    uploadFile.value = target.files[0]
-  }
+  uploadFiles.value = Array.from(target.files || [])
+  if (uploadFiles.value.length === 1 && !uploadFileName.value.trim()) uploadFileName.value = fileStem(uploadFiles.value[0]!)
 }
 
-const uploadAsset = async () => {
-  if (!uploadFile.value || !uploadFileName.value.trim()) {
-    alert('Please provide a name and select a file')
-    return
+const openUpload = () => {
+  uploadFileName.value = ''
+  uploadFiles.value = []
+  showAssetUpload.value = true
+}
+
+// Uploads each file (one request each, as the server takes one), then opens
+// Your images and highlights the new tiles. Returns how many failed.
+const uploadImageFiles = async (files: File[], singleName?: string): Promise<number> => {
+  const images = files.filter(f => /^image\/(png|jpe?g|webp)$/i.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name))
+  const skipped = files.length - images.length
+  if (!images.length) {
+    alert('Only PNG, JPG and WebP images can be uploaded.')
+    return files.length
   }
   uploading.value = true
+  const before = new Set(assets.value.map(a => a.id))
+  const errors: string[] = []
   try {
-    const formData = new FormData()
-    formData.append('name', uploadFileName.value.trim())
-    formData.append('file', uploadFile.value)
-    const res = await fetch(`${apiBase}/api/overlay-assets/upload`, {
-      method: 'POST',
-      body: formData
-    })
-    if (res.ok) {
-      await loadAssets()
-      showAssetUpload.value = false
-      uploadFileName.value = ''
-      uploadFile.value = null
-    } else {
-      const error = await res.json().catch(() => ({ detail: 'Unknown error' }))
-      const msg = typeof error.detail === 'string' ? error.detail : JSON.stringify(error.detail)
-      alert(msg || 'Failed to upload asset')
+    for (const file of images) {
+      const name = (images.length === 1 && singleName?.trim()) || fileStem(file)
+      try {
+        const formData = new FormData()
+        formData.append('name', name)
+        formData.append('file', file)
+        const res = await fetch(`${apiBase}/api/overlay-assets/upload`, { method: 'POST', body: formData })
+        if (!res.ok) {
+          const error = await res.json().catch(() => ({ detail: 'Unknown error' }))
+          errors.push(`${file.name}: ${typeof error.detail === 'string' ? error.detail : 'upload failed'}`)
+        }
+      } catch (e) {
+        console.error('Failed to upload image:', e)
+        errors.push(`${file.name}: upload failed`)
+      }
     }
-  } catch (e) {
-    console.error('Failed to upload asset:', e)
-    alert('Failed to upload asset')
+    await loadAssets()
   } finally {
     uploading.value = false
   }
+  setAssetsOpen(true)
+  await nextTick()
+  for (const a of assets.value) {
+    if (before.has(a.id)) continue
+    const el = document.querySelector<HTMLElement>(`.asset-item[data-asset-id="${CSS.escape(a.id)}"]`)
+    if (el) flash(el)
+  }
+  if (errors.length || skipped) {
+    const lines = [...errors]
+    if (skipped) lines.push(`${skipped} file${skipped === 1 ? ' was' : 's were'} skipped: only PNG, JPG and WebP images can be uploaded.`)
+    alert(lines.join('\n'))
+  }
+  return errors.length + skipped
+}
+
+const uploadAsset = async () => {
+  if (!uploadFiles.value.length) {
+    alert('Pick one or more image files first')
+    return
+  }
+  const failed = await uploadImageFiles(uploadFiles.value, uploadFileName.value)
+  if (failed < uploadFiles.value.length) {
+    showAssetUpload.value = false
+    uploadFileName.value = ''
+    uploadFiles.value = []
+  }
+}
+
+// Drop image files on Your images to upload them. dragenter/dragleave fire for
+// every child, so count them.
+const draggingFiles = ref(false)
+let dragDepth = 0
+const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files')
+const onImagesDragEnter = (e: DragEvent) => {
+  if (!hasFiles(e)) return
+  dragDepth++
+  draggingFiles.value = true
+}
+const onImagesDragLeave = () => {
+  if (!draggingFiles.value) return
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) draggingFiles.value = false
+}
+const onImagesDrop = (e: DragEvent) => {
+  dragDepth = 0
+  draggingFiles.value = false
+  const files = Array.from(e.dataTransfer?.files || [])
+  if (files.length && !uploading.value) void uploadImageFiles(files)
 }
 
 const rescanAssets = async () => {
@@ -668,9 +848,9 @@ const rescanAssets = async () => {
       const data = await res.json()
       await loadAssets()
       if (data.added > 0) {
-        alert(`Found ${data.added} new asset${data.added > 1 ? 's' : ''}: ${data.names.join(', ')}`)
+        alert(`Found ${data.added} new image${data.added > 1 ? 's' : ''}: ${data.names.join(', ')}`)
       } else {
-        alert('No new assets found — all files in the assets folder are already registered.')
+        alert('No new images found: every file in config/assets/ is already in Your images.')
       }
     } else {
       alert('Failed to rescan assets folder')
@@ -682,17 +862,23 @@ const rescanAssets = async () => {
 }
 
 const deleteAsset = async (assetId: string) => {
-  if (!confirm('Delete this image?')) return
+  const asset = assets.value.find(a => a.id === assetId)
+  const users = assetUsage.value.get(assetId) || []
+  const what = asset ? `"${asset.name}"` : 'this image'
+  const msg = users.length
+    ? `Delete ${what}? It's used in ${users.length === 1 ? 'the overlay' : `${users.length} overlays`}: ${users.join(', ')}. Those layers will have no image until you pick another.`
+    : `Delete ${what}? No overlay uses it.`
+  if (!confirm(msg)) return
   try {
     const res = await fetch(`${apiBase}/api/overlay-assets/${assetId}`, { method: 'DELETE' })
     if (res.ok) {
       await loadAssets()
     } else {
-      alert('Failed to delete asset')
+      alert('Failed to delete the image')
     }
   } catch (e) {
     console.error('Failed to delete asset:', e)
-    alert('Failed to delete asset')
+    alert('Failed to delete the image')
   }
 }
 
@@ -880,12 +1066,16 @@ const layerWarnings = (el: OverlayElement): string[] => {
     const noUrl = keys.filter(v => mode(v) === 'url' && !(el.badge_urls?.[v] || (v !== '__other__' && el.badge_urls?.['__other__'])))
     if (noUrl.length) out.push(`No link entered for ${noUrl.map(label).join(', ')}.`)
   }
-  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url) out.push('No image picked yet.')
+  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url && el.image_source !== 'seerr_avatar') out.push('No image picked yet.')
   if (el.type === 'text_label' && !String(el.text || '').trim() && !el.box_only) out.push('No text entered yet.')
   if (el.box_only && !el.back_color && !(Number(el.back_line_width) > 0)) out.push('This box has no color or border, so it draws nothing.')
   if (!hasMaintainerr.value && ((el.conditions || []).some(c => MAINTAINERR_KEYS.has(String(c.field || '')))
     || textKeys(el).some(k => MAINTAINERR_KEYS.has(k)))) {
-    out.push("Uses Maintainerr removal dates, but Maintainerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
+    out.push("Uses Maintainerr removal dates, but Maintainerr isn't set up (Settings → Sources), so this layer never shows.")
+  }
+  if (!hasSeerr.value && ((el.conditions || []).some(c => SEERR_KEYS.has(String(c.field || '')))
+    || textKeys(el).some(k => SEERR_KEYS.has(k)) || el.image_source === 'seerr_avatar')) {
+    out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
   }
   for (const c of el.conditions || []) {
     const field = String(c.field || '')
@@ -893,7 +1083,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
     else if (field.startsWith('_')) out.push('A "Show when" condition came from Kometa and can never match, so this layer never shows.')
     else if (!fieldDef(field)) out.push(`"Show when" uses "${field}", which Simposter doesn't know.`)
     else if (field === 'list' && !hasMdblistKey.value && (Array.isArray(c.value) ? c.value : [c.value]).some(v => String(v || '').includes('mdblist.com/'))) {
-      out.push("Uses an MDBList list, but there's no MDBList API key (Settings → Ratings & Lists), so this layer never shows.")
+      out.push("Uses an MDBList list, but there's no MDBList API key (Settings → Sources), so this layer never shows.")
     }
     else if (!opDef(String(c.op || 'eq'))?.noValue) {
       const vals = Array.isArray(c.value) ? c.value : [c.value]
@@ -907,6 +1097,31 @@ const layerWarnings = (el: OverlayElement): string[] => {
 }
 
 /** What a layer's Look tab is for, shown at its top. */
+/** Poster wording made right for a title card overlay ("Full-card image", "whole title card"). */
+const cardWords = (t: string): string => selectedConfig.value?.shape === 'thumb'
+  ? t.replace('Full-poster image', 'Full-image').replace(/whole poster/g, 'whole thumb art')
+  : selectedConfig.value?.shape !== 'card' ? t
+    : t.replace('Full-poster image', 'Full-card image').replace(/whole poster/g, 'whole title card')
+/** What the overlay is drawn on, in words: "title card", "thumb art" or "poster". */
+const shapeNoun = computed(() => selectedConfig.value?.shape === 'card' ? 'title card'
+  : selectedConfig.value?.shape === 'thumb' ? 'thumb art' : 'poster')
+// An image the shape of the whole card or poster (within 2%) is meant to cover it.
+const isFullShaped = (w?: number, h?: number): boolean => {
+  if (!w || !h) return false
+  const wide = selectedConfig.value?.shape === 'card' || selectedConfig.value?.shape === 'thumb'
+  const want = wide ? 2000 / 1125 : 2000 / 3000
+  return Math.abs(w / h - want) / want < 0.02 && w >= (wide ? 960 : 500)
+}
+const assetById = (id?: string) => (id ? assets.value.find(a => a.id === id) : undefined)
+const fullShapedAsset = (el: OverlayElement) => {
+  const a = assetById(el.asset_id)
+  return a && isFullShaped(a.width, a.height) ? a : undefined
+}
+/** Picking a full-size image for an Image layer makes it cover the whole card/poster. */
+const pickImageAsset = (el: OverlayElement, id: string) => {
+  el.asset_id = id || undefined
+  if (el.type === 'custom_image' && el.placement !== 'kometa' && fullShapedAsset(el)) el.type = 'full_cover_image'
+}
 const TYPE_HELP: Record<string, string> = {
   video_badge: 'Changes with each movie. Pick a field, then choose what to show for each value (an image, text, or nothing).',
   resolution_badge: 'Changes with each movie. Choose what to show for each resolution.',
@@ -1149,7 +1364,7 @@ const openMovieSearch = async () => {
   backToLibraries()
   showMovieSearch.value = true
   await loadPreviewLibraries()
-  if (tmdbMode.value) await setTmdbType('movie')
+  if (tmdbMode.value) await setTmdbType(previewCard.value ? 'tv' : 'movie')
 }
 
 const selectLibrary = async (lib: {key: string, title: string, type: string, server?: string}) => {
@@ -1191,6 +1406,11 @@ const itemNeeds = computed(() => {
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].filter(k => MAINTAINERR_KEYS.has(k))
   if (mtrUsed.length) used.add('removal_date')
   if (mtrUsed.includes('maintainerr_collection')) used.add('maintainerr_collection')
+  // Seerr: the requesters and the request date.
+  const srrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
+    ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
+    || els.some(el => el.image_source === 'seerr_avatar')
+  if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
   return { ratings, lists: configLists.value, types, fields: [...used].sort() }
 })
 const itemNeedsKey = computed(() => JSON.stringify(itemNeeds.value))
@@ -1206,6 +1426,8 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
     if (needs.lists.length) params.set('lists', needs.lists.join(','))
     if (needs.types.length) params.set('badge_types', needs.types.join(','))
     if (needs.fields.length) params.set('fields', needs.fields.join(','))
+    // A title card: the picked episode's own data (its Maintainerr collections).
+    if (previewCard.value && previewEpisodeKey.value) params.set('episode_key', previewEpisodeKey.value)
     const res = await fetch(`${apiBase}/api/overlay-preview-metadata?${params}`)
     if (!res.ok) return null
     const data = await res.json()
@@ -1219,13 +1441,74 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
 const posterUrlFor = (movie: SimpleMovie) =>
   movie.posterUrl || `${apiBase}/api/movie/${movie.key}/poster?raw=1`
 
-const loadPosterImage = (movie: SimpleMovie) => new Promise<HTMLImageElement | null>(resolve => {
+const loadImage = (url: string) => new Promise<HTMLImageElement | null>(resolve => {
   const img = new Image()
   img.crossOrigin = 'anonymous'
   img.onload = () => resolve(img)
   img.onerror = () => resolve(null)
-  img.src = posterUrlFor(movie)
+  img.src = url
 })
+const loadPosterImage = (movie: SimpleMovie) => loadImage(posterUrlFor(movie))
+// A title card preview sits on the item's backdrop (the poster, cropped, if it has none).
+const loadBackdropImage = (movie: SimpleMovie) => loadImage(`${apiBase}/api/backdrop/${encodeURIComponent(movie.key)}`)
+
+const cardBgImage = ref<HTMLImageElement | null>(null)
+let cardBgKey = ''
+const episodeImageUrl = (server: string, itemId: string) =>
+  `${apiBase}/api/overlay-preview/episode-image?server_id=${encodeURIComponent(server)}&item_id=${encodeURIComponent(itemId)}`
+const loadCardBg = async () => {
+  const movie = selectedMovie.value
+  if (!movie) {
+    cardBgImage.value = null
+    cardBgKey = ''
+    return
+  }
+  if (!previewWide.value) return
+  const ep = previewCard.value ? previewEpisode.value : null
+  const server = selectedItemLib.value?.server
+  const want = `${movie.key}|${ep && server ? ep.key : ''}`
+  if (cardBgKey === want) return
+  cardBgKey = want
+  cardBgImage.value = null
+  // The episode's title card as the server has it, else the show's backdrop.
+  let img = ep && server ? await loadImage(episodeImageUrl(server, ep.key)) : null
+  if (cardBgKey !== want) return
+  if (!img) img = await loadBackdropImage(movie)
+  if (cardBgKey !== want) return
+  cardBgImage.value = img
+  nextTick(renderPreview)
+}
+/** Lists the picked show's episodes (title card overlays only) and picks the first one. */
+const loadEpisodes = async () => {
+  const movie = selectedMovie.value
+  const lib = selectedItemLib.value
+  if (!previewCard.value || !movie || isTmdbKey(movie.key) || lib?.type !== 'show' || !lib.server) {
+    if (!movie) { previewEpisodes.value = []; previewEpisodeKey.value = ''; previewEpisodesNote.value = ''; episodesFor = '' }
+    return
+  }
+  const want = `${lib.server}|${movie.key}`
+  if (episodesFor === want) return
+  episodesFor = want
+  previewEpisodes.value = []
+  previewEpisodeKey.value = ''
+  previewEpisodesNote.value = ''
+  previewEpisodesLoading.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-preview/episodes?server_id=${encodeURIComponent(lib.server)}&rating_key=${encodeURIComponent(movie.key)}`)
+    if (episodesFor !== want) return
+    const data = res.ok ? await res.json() : null
+    const eps: PreviewEpisode[] = data?.episodes || []
+    previewEpisodes.value = eps
+    previewEpisodeKey.value = (eps.find(e => e.season > 0) || eps[0])?.key || ''
+    if (!res.ok) previewEpisodesNote.value = "Couldn't list this show's episodes, so the show's backdrop is used."
+    else if (!eps.length) previewEpisodesNote.value = 'This show has no episodes on the server yet.'
+  } catch {
+    if (episodesFor === want) previewEpisodesNote.value = "Couldn't list this show's episodes, so the show's backdrop is used."
+  } finally {
+    if (episodesFor === want) previewEpisodesLoading.value = false
+  }
+}
+const mainBg = () => (previewWide.value && cardBgImage.value) || posterBgImage.value
 
 const fetchItemMetadata = async (ratingKey: string) => {
   const d = await loadItemData(ratingKey, previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie')
@@ -1244,6 +1527,7 @@ const selectMovie = async (movie: SimpleMovie) => {
     return
   }
   selectedMovie.value = movie
+  selectedItemLib.value = previewSelectedLibrary.value
   previewItemMetadata.value = {}
   previewItemLabels.value = []
   previewItemFilePaths.value = []
@@ -1276,6 +1560,7 @@ const selectMovie = async (movie: SimpleMovie) => {
 
 const clearPoster = () => {
   selectedMovie.value = null
+  selectedItemLib.value = null
   previewMode.value = 'testing'
   posterBgImage.value = null
   previewItemMetadata.value = {}
@@ -1328,10 +1613,11 @@ const previewServerValues = (): string[] => {
   return [id, type]
 }
 
-const itemContext = (d: ItemData, mediaType: string, title?: string) => buildContext({
+const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
+  ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
 })
 
 /** Context from the example values, with some fields swapped (used by compare tiles). */
@@ -1362,6 +1648,29 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (previewReleaseDate.value) meta.release_date = previewReleaseDate.value
   if (previewRemovalDate.value) meta.removal_date = previewRemovalDate.value
   if (previewMaintainerrCollection.value.trim()) meta.maintainerr_collection = [previewMaintainerrCollection.value.trim()]
+  const requesters = previewRequestedBy.value.split(',').map(s => s.trim()).filter(Boolean)
+  if (requesters.length) {
+    meta.requested_by = requesters
+    meta.requested_by_all = requesters.join(', ')
+    meta.requested_date = previewAddedDate.value || '2026-11-02'
+    meta.request_count = requesters.length
+    if (String(previewDaysSinceRequest.value).trim() !== '') meta.days_since_request = Number(previewDaysSinceRequest.value)
+    if (previewApprovedBy.value.trim()) meta.approved_by = previewApprovedBy.value.trim()
+    if (previewSeerrStatus.value) meta.seerr_status = previewSeerrStatus.value
+    meta.requested_4k = previewRequested4k.value
+    const seasons = previewRequestedSeasons.value.trim()
+    if (seasons) {
+      meta.requested_seasons = seasons
+      meta.requested_season_count = seasons.split(',').reduce((n, part) => {
+        const m = part.trim().match(/^S(\d+)(?:\s*[–-]\s*S?(\d+))?$/i)
+        return n + (m ? (m[2] ? Math.max(1, Number(m[2]) - Number(m[1]) + 1) : 1) : part.trim() ? 1 : 0)
+      }, 0)
+    }
+    if (previewPosterLevel.value === 'season') meta.season_requested = previewSeasonRequested.value
+  }
+  meta.poster_level = previewPosterLevel.value
+  if (previewCard.value) Object.assign(meta, episodeValues.value)
+  else if (previewPosterLevel.value === 'season') meta.season_number = EXAMPLE_EPISODE.season_number
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
@@ -1380,6 +1689,7 @@ const previewContext = computed(() => {
       { metadata: { ...meta, ...previewItemMetadata.value }, labels: previewItemLabels.value, file_paths: previewItemFilePaths.value, lists: previewItemLists.value },
       previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie',
       selectedMovie.value?.title,
+      episodeValues.value,
     )
   }
   return exampleContext({}, selectedMovie.value?.title)
@@ -1455,12 +1765,12 @@ const getCanvasMousePos = (e: MouseEvent): { x: number; y: number } | null => {
 
 const hitTestElement = (normX: number, normY: number): number | null => {
   if (!selectedConfig.value) return null
-  const px = normX * PREVIEW_W, py = normY * PREVIEW_H
+  const px = normX * PREVIEW_W.value, py = normY * PREVIEW_H.value
   for (let i = selectedConfig.value.elements.length - 1; i >= 0; i--) {
     const b = kometaBoxes.get(i)
     if (b && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return i
   }
-  const hitRadius = 25 / PREVIEW_W // ~25px radius in canvas space
+  const hitRadius = 25 / PREVIEW_W.value // ~25px radius in canvas space
   // Iterate in reverse so topmost element (last drawn) is hit first
   for (let i = selectedConfig.value.elements.length - 1; i >= 0; i--) {
     const el = selectedConfig.value.elements[i]
@@ -1478,7 +1788,7 @@ const startDrag = (idx: number, pos: { x: number; y: number }) => {
   const grabbed = selectedConfig.value?.elements[idx]
   if (grabbed) { setTab(grabbed, 'position'); revealElement(grabbed) }
   const b = kometaBoxes.get(idx)
-  dragGrab = b ? { dx: pos.x * PREVIEW_W - b.x, dy: pos.y * PREVIEW_H - b.y } : { dx: 0, dy: 0 }
+  dragGrab = b ? { dx: pos.x * PREVIEW_W.value - b.x, dy: pos.y * PREVIEW_H.value - b.y } : { dx: 0, dy: 0 }
 }
 
 const moveDragged = (pos: { x: number; y: number }) => {
@@ -1487,9 +1797,9 @@ const moveDragged = (pos: { x: number; y: number }) => {
   if (!el) return
   const b = kometaBoxes.get(draggingIdx.value)
   if (isKometaPlaced(el) && b) {
-    const nx = pos.x * PREVIEW_W - dragGrab.dx
-    const ny = pos.y * PREVIEW_H - dragGrab.dy
-    const o = offsetsFromBox(el, PREVIEW_W, PREVIEW_H, b.w, b.h, nx, ny)
+    const nx = pos.x * PREVIEW_W.value - dragGrab.dx
+    const ny = pos.y * PREVIEW_H.value - dragGrab.dy
+    const o = offsetsFromBox(el, PREVIEW_W.value, PREVIEW_H.value, b.w, b.h, nx, ny)
     el.horizontal_offset = o.horizontal_offset
     el.vertical_offset = o.vertical_offset
     return
@@ -1585,6 +1895,49 @@ const loadAssetImage = (assetId: string): Promise<HTMLImageElement> => {
   })
 }
 
+/** The first Seerr requester's avatar. A real item loads it from Seerr (via the
+ *  server); example values, or a requester without one, get a placeholder
+ *  circle with their initial so the layer can still be placed. */
+const avatarImageCache: Record<string, HTMLImageElement> = {}
+const placeholderAvatar = (name: string, round: boolean): Promise<HTMLImageElement> => {
+  const c = document.createElement('canvas')
+  c.width = c.height = 150
+  const g = c.getContext('2d') as CanvasRenderingContext2D
+  g.fillStyle = '#6366f1'
+  if (round) { g.beginPath(); g.arc(75, 75, 75, 0, Math.PI * 2); g.fill() } else g.fillRect(0, 0, 150, 150)
+  g.fillStyle = '#ffffff'
+  g.font = '700 72px Arial'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText((name.trim()[0] || '?').toUpperCase(), 75, 80)
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = reject
+    img.src = c.toDataURL('image/png')
+  })
+}
+const loadAvatarImage = async (el: OverlayElement, sceneCtx: Record<string, unknown>): Promise<HTMLImageElement | null> => {
+  const who = sceneCtx.requested_by
+  const name = String((Array.isArray(who) ? who[0] : who) ?? '').trim()
+  if (!name) return null
+  const round = el.avatar_round !== false
+  const key = `${isItemMode.value ? 'item' : 'example'}|${name}|${round}`
+  if (avatarImageCache[key]) return avatarImageCache[key]
+  let img: HTMLImageElement | null = null
+  if (isItemMode.value) {
+    img = await new Promise<HTMLImageElement | null>(resolve => {
+      const i = new Image()
+      i.onload = () => resolve(i)
+      i.onerror = () => resolve(null)
+      i.src = `${apiBase}/api/seerr/avatar?name=${encodeURIComponent(name)}&round=${round}`
+    })
+  }
+  img = img || await placeholderAvatar(name, round)
+  avatarImageCache[key] = img
+  return img
+}
+
 const loadUrlImage = (url: string): Promise<HTMLImageElement> => {
   const proxyUrl = `${apiBase}/api/proxy-image?url=${encodeURIComponent(url)}`
   return new Promise((resolve, reject) => {
@@ -1643,7 +1996,7 @@ const renderPreview = () => {
   const canvas = previewCanvas.value
   if (canvas) {
     renderScene({
-      key: 'main', canvas, bg: posterBgImage.value, value: getPreviewValue, ctx: previewContext.value,
+      key: 'main', canvas, bg: mainBg(), value: getPreviewValue, ctx: previewContext.value,
       meta: previewItemMetadata.value, visible: visibleElements.value, interactive: true,
     })
   }
@@ -1665,8 +2018,8 @@ const renderScene = async (scene: Scene) => {
   if (!ctx) return
 
   const dpr = window.devicePixelRatio || 1
-  canvas.width = PREVIEW_W * dpr
-  canvas.height = PREVIEW_H * dpr
+  canvas.width = PREVIEW_W.value * dpr
+  canvas.height = PREVIEW_H.value * dpr
   ctx.scale(dpr, dpr)
 
   // Background: poster image or gradient
@@ -1674,7 +2027,7 @@ const renderScene = async (scene: Scene) => {
     const img = scene.bg
     // Cover-fill the canvas maintaining aspect ratio
     const imgAspect = img.width / img.height
-    const canvasAspect = PREVIEW_W / PREVIEW_H
+    const canvasAspect = PREVIEW_W.value / PREVIEW_H.value
     let sx = 0, sy = 0, sw = img.width, sh = img.height
     if (imgAspect > canvasAspect) {
       sw = img.height * canvasAspect
@@ -1683,54 +2036,79 @@ const renderScene = async (scene: Scene) => {
       sh = img.width / canvasAspect
       sy = (img.height - sh) / 2
     }
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, PREVIEW_W, PREVIEW_H)
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, PREVIEW_W.value, PREVIEW_H.value)
   } else {
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, PREVIEW_H)
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, PREVIEW_H.value)
     bgGrad.addColorStop(0, '#1a1a2e')
     bgGrad.addColorStop(0.5, '#16162a')
     bgGrad.addColorStop(1, '#0f0f1a')
     ctx.fillStyle = bgGrad
-    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H)
+    ctx.fillRect(0, 0, PREVIEW_W.value, PREVIEW_H.value)
   }
 
   // Kometa blur: blur what's drawn so far, like the backend does before the layers.
-  const blurPx = blurAmount(selectedConfig.value.elements, scene.visible) * Math.min(PREVIEW_W / KOMETA_W, PREVIEW_H / KOMETA_H)
+  const blurPx = blurAmount(selectedConfig.value.elements, scene.visible) * Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   if (blurPx > 0) {
-    const copy = document.createElement('canvas')
-    copy.width = ctx.canvas.width
-    copy.height = ctx.canvas.height
-    copy.getContext('2d')?.drawImage(ctx.canvas, 0, 0)
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.filter = `blur(${blurPx * (ctx.canvas.width / PREVIEW_W)}px)`
-    ctx.drawImage(copy, 0, 0)
-    ctx.restore()
+    // The canvas blur fades to see-through at the edges, which left the sharp
+    // image showing round the sides. The backend's blur repeats the edge
+    // pixels, so do the same: pad with the edge pixels, blur, crop back.
+    const W = ctx.canvas.width
+    const H = ctx.canvas.height
+    const r = blurPx * (W / PREVIEW_W.value)
+    const p = Math.ceil(r * 3) + 1
+    const padded = document.createElement('canvas')
+    padded.width = W + 2 * p
+    padded.height = H + 2 * p
+    const pc = padded.getContext('2d')
+    const blurred = document.createElement('canvas')
+    blurred.width = padded.width
+    blurred.height = padded.height
+    const bc = blurred.getContext('2d')
+    if (pc && bc) {
+      const src = ctx.canvas
+      pc.drawImage(src, p, p)
+      pc.drawImage(src, 0, 0, W, 1, p, 0, W, p)              // top
+      pc.drawImage(src, 0, H - 1, W, 1, p, H + p, W, p)      // bottom
+      pc.drawImage(src, 0, 0, 1, H, 0, p, p, H)              // left
+      pc.drawImage(src, W - 1, 0, 1, H, W + p, p, p, H)      // right
+      pc.drawImage(src, 0, 0, 1, 1, 0, 0, p, p)              // corners
+      pc.drawImage(src, W - 1, 0, 1, 1, W + p, 0, p, p)
+      pc.drawImage(src, 0, H - 1, 1, 1, 0, H + p, p, p)
+      pc.drawImage(src, W - 1, H - 1, 1, 1, W + p, H + p, p, p)
+      bc.filter = `blur(${r}px)`
+      bc.drawImage(padded, 0, 0)
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, W, H)
+      ctx.drawImage(blurred, p, p, W, H, 0, 0, W, H)
+      ctx.restore()
+    }
   }
 
   // Poster border
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
   ctx.lineWidth = 1
-  ctx.strokeRect(0.5, 0.5, PREVIEW_W - 1, PREVIEW_H - 1)
+  ctx.strokeRect(0.5, 0.5, PREVIEW_W.value - 1, PREVIEW_H.value - 1)
 
   // Grid guides (only without poster bg)
   if (!scene.bg) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)'
     ctx.setLineDash([4, 4])
     ctx.beginPath()
-    ctx.moveTo(PREVIEW_W / 2, 0)
-    ctx.lineTo(PREVIEW_W / 2, PREVIEW_H)
-    ctx.moveTo(0, PREVIEW_H / 2)
-    ctx.lineTo(PREVIEW_W, PREVIEW_H / 2)
+    ctx.moveTo(PREVIEW_W.value / 2, 0)
+    ctx.lineTo(PREVIEW_W.value / 2, PREVIEW_H.value)
+    ctx.moveTo(0, PREVIEW_H.value / 2)
+    ctx.lineTo(PREVIEW_W.value, PREVIEW_H.value / 2)
     ctx.stroke()
     ctx.setLineDash([])
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)'
     for (let i = 1; i < 4; i++) {
       ctx.beginPath()
-      ctx.moveTo(PREVIEW_W * (i / 4), 0)
-      ctx.lineTo(PREVIEW_W * (i / 4), PREVIEW_H)
-      ctx.moveTo(0, PREVIEW_H * (i / 4))
-      ctx.lineTo(PREVIEW_W, PREVIEW_H * (i / 4))
+      ctx.moveTo(PREVIEW_W.value * (i / 4), 0)
+      ctx.lineTo(PREVIEW_W.value * (i / 4), PREVIEW_H.value)
+      ctx.moveTo(0, PREVIEW_H.value * (i / 4))
+      ctx.lineTo(PREVIEW_W.value, PREVIEW_H.value * (i / 4))
       ctx.stroke()
     }
   }
@@ -1748,8 +2126,8 @@ const renderScene = async (scene: Scene) => {
     const slot = queued.get(idx)
     if (queued.has(idx) && slot === null) continue
     const el: OverlayElement = slot ? { ...raw, ...slot, placement: 'kometa' } : raw
-    const x = el.position_x * PREVIEW_W
-    const y = el.position_y * PREVIEW_H
+    const x = el.position_x * PREVIEW_W.value
+    const y = el.position_y * PREVIEW_H.value
     const isHovered = scene.interactive && (hoveredElementIdx.value === idx || draggingIdx.value === idx)
 
     ctx.save()
@@ -1772,7 +2150,7 @@ const renderScene = async (scene: Scene) => {
 const renderKometaPreview = async (
   ctx: CanvasRenderingContext2D, el: OverlayElement, idx: number, isHovered: boolean, ver: number, scene: Scene
 ) => {
-  const s = Math.min(PREVIEW_W / KOMETA_W, PREVIEW_H / KOMETA_H)
+  const s = Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   let cw = 0, ch = 0
   let drawContent: ((cx: number, cy: number) => void) | null = null
 
@@ -1797,7 +2175,10 @@ const renderKometaPreview = async (
     const missing = filled === null
     // Image next to the text (Kometa text addon), laid out like the backend.
     let addon: HTMLImageElement | null = null
-    if (el.asset_id || el.url) {
+    if (el.image_source === 'seerr_avatar') {
+      addon = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      if (isStale(scene, ver)) return
+    } else if (el.asset_id || el.url) {
       try {
         addon = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
       } catch { addon = null }
@@ -1849,7 +2230,8 @@ const renderKometaPreview = async (
   } else {
     let img: HTMLImageElement | null = null
     try {
-      if (el.asset_id) img = await loadAssetImage(el.asset_id)
+      if (el.image_source === 'seerr_avatar') img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      else if (el.asset_id) img = await loadAssetImage(el.asset_id)
       else if (el.url) img = await loadUrlImage(el.url)
     } catch { img = null }
     if (isStale(scene, ver)) return
@@ -1872,9 +2254,9 @@ const renderKometaPreview = async (
   }
 
   const pad = (el.back_padding || 0) * s
-  const bw = el.back_width ? el.back_width * s : el.box_only ? PREVIEW_W : cw + pad * 2
-  const bh = el.back_height ? el.back_height * s : el.box_only ? PREVIEW_H : ch + pad * 2
-  const { x, y } = placeBox(el, PREVIEW_W, PREVIEW_H, bw, bh)
+  const bw = el.back_width ? el.back_width * s : el.box_only ? PREVIEW_W.value : cw + pad * 2
+  const bh = el.back_height ? el.back_height * s : el.box_only ? PREVIEW_H.value : ch + pad * 2
+  const { x, y } = placeBox(el, PREVIEW_W.value, PREVIEW_H.value, bw, bh)
   if (scene.interactive) kometaBoxes.set(idx, { x, y, w: bw, h: bh })
 
   const lineW = (el.back_line_width || 0) * s
@@ -1920,7 +2302,7 @@ const renderPreviewElement = async (
   ver: number,
   scene: Scene,
 ) => {
-  const scale = PREVIEW_W / 2000
+  const scale = PREVIEW_W.value / 2000
 
   // Badge type rendering config
   const badgeConfig: Record<string, { defaultField: string; defaultFontSize: number; accent: string; accentRgba: string }> = {
@@ -2019,7 +2401,13 @@ const renderPreviewElement = async (
     const displayText = el.badge_texts?.[value] || value.toUpperCase()
     drawBadge(ctx, x, y, displayText, fontSize, color, cfg.accentRgba, idx, isHovered, el.text_align || 'center')
   } else if (el.type === 'custom_image') {
-    if (el.asset_id) {
+    if (el.image_source === 'seerr_avatar') {
+      const img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      if (isStale(scene, ver)) return  // stale render
+      if (img) { drawAssetOnCanvas(ctx, img, el, x, y, scale, idx, isHovered, '#34d399'); return }
+      if (!scene.interactive) return
+      drawBadge(ctx, x, y, 'AVATAR', 9, '#34d399', 'rgba(52, 211, 153, 0.15)', idx, isHovered)
+    } else if (el.asset_id) {
       try {
         const img = await loadAssetImage(el.asset_id)
         if (isStale(scene, ver)) return  // stale render
@@ -2035,18 +2423,18 @@ const renderPreviewElement = async (
       try {
         const img = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
         if (isStale(scene, ver)) return  // stale render
-        ctx.drawImage(img, 0, 0, PREVIEW_W, PREVIEW_H)
+        ctx.drawImage(img, 0, 0, PREVIEW_W.value, PREVIEW_H.value)
         if (isHovered) {
           ctx.strokeStyle = '#22d3ee'
           ctx.lineWidth = 2
-          ctx.strokeRect(1, 1, PREVIEW_W - 2, PREVIEW_H - 2)
+          ctx.strokeRect(1, 1, PREVIEW_W.value - 2, PREVIEW_H.value - 2)
         }
         drawElementIndex(ctx, 14, 14, idx)
         return
       } catch { /* fallback */ }
-      drawBadge(ctx, PREVIEW_W / 2, PREVIEW_H / 2, 'IMG?', 9, '#22d3ee', 'rgba(34, 211, 238, 0.2)', idx, isHovered)
+      drawBadge(ctx, PREVIEW_W.value / 2, PREVIEW_H.value / 2, 'IMG?', 9, '#22d3ee', 'rgba(34, 211, 238, 0.2)', idx, isHovered)
     } else {
-      drawBadge(ctx, PREVIEW_W / 2, PREVIEW_H / 2, 'FULL COVER', 9, '#22d3ee', 'rgba(34, 211, 238, 0.15)', idx, isHovered)
+      drawBadge(ctx, PREVIEW_W.value / 2, PREVIEW_H.value / 2, 'FULL COVER', 9, '#22d3ee', 'rgba(34, 211, 238, 0.15)', idx, isHovered)
     }
   } else if (el.type === 'text_label') {
     // Same as the real render: {variables} filled in; a missing value skips the layer
@@ -2110,13 +2498,13 @@ const drawAssetOnCanvas = (
   // (backend/templates/universal.py: badges are drawn at their own size x scale, uncapped).
   if (el.type === 'custom_image') {
     if (el.width && el.width > 0) {
-      const targetW = PREVIEW_W * el.width
+      const targetW = PREVIEW_W.value * el.width
       const r = targetW / drawW
       drawW = targetW
       drawH *= r
     }
     if (el.height && el.height > 0) {
-      const targetH = PREVIEW_H * el.height
+      const targetH = PREVIEW_H.value * el.height
       const r = targetH / drawH
       drawH = targetH
       drawW *= r
@@ -2227,9 +2615,23 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
+watch([previewCard, previewThumb, selectedMovie], async () => {
+  // A movie can't be a title card's background: drop it when the overlay is for title cards.
+  if (previewCard.value && selectedMovie.value && selectedItemLib.value && selectedItemLib.value.type !== 'show') {
+    clearPoster()
+    return
+  }
+  await loadEpisodes()
+  loadCardBg()
+})
+watch(previewEpisodeKey, async () => {
+  loadCardBg()
+  if (previewMode.value === 'item' && selectedMovie.value) await fetchItemMetadata(selectedMovie.value.key)
+  nextTick(renderPreview)
+})
 // A new rating/list/badge type in the layers: fetch it for the real items being previewed.
 let needsTimer: ReturnType<typeof setTimeout> | undefined
 watch(itemNeedsKey, () => {
@@ -2262,6 +2664,11 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   content_rating: 'content_rating', network: 'network', streaming: 'streaming',
   removal_date: 'removal_date', days_until_removal: 'removal_date', leaving: 'removal_date', leaving_date: 'removal_date',
   leaving_day: 'removal_date', leaving_days: 'removal_date', maintainerr_collection: 'maintainerr_collection',
+  requested_by: 'requested_by', requested_by_all: 'requested_by', requested_date: 'requested_by',
+  request_count: 'requested_by', days_since_request: 'days_since_request', approved_by: 'approved_by',
+  seerr_status: 'seerr_status', requested_4k: 'requested_4k',
+  requested_seasons: 'requested_seasons', requested_season_count: 'requested_seasons',
+  season_requested: 'poster_level', poster_level: 'poster_level',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -2271,6 +2678,7 @@ const usedTestFields = computed(() => {
     if (el.type === 'edition_badge') out.add('edition')
     if (el.type === 'streaming_platform_badge') out.add('platform')
     if (el.type === 'studio_badge') out.add('studio')
+    if (el.image_source === 'seerr_avatar') out.add('requested_by')
     for (const c of el.conditions || []) {
       const f = CONDITION_TEST_FIELD[String(c.field || '').toLowerCase()]
       if (f) out.add(f)
@@ -2304,9 +2712,21 @@ const useRealItem = () => {
   openMovieSearch()
 }
 
-const showAssets = ref(false)
+// Your images open or closed, remembered in this browser (v1.9.124).
+const ASSETS_OPEN_KEY = 'simposter-overlay-images-open'
+const showAssets = ref((() => { try { return localStorage.getItem(ASSETS_OPEN_KEY) === '1' } catch { return false } })())
+const setAssetsOpen = (open: boolean) => {
+  showAssets.value = open
+  try { localStorage.setItem(ASSETS_OPEN_KEY, open ? '1' : '0') } catch { /* private window */ }
+}
+const toggleAssets = () => setAssetsOpen(!showAssets.value)
 
 /** Image layers can use a link instead of (or as a fallback for) an uploaded image. */
+/** Image layer / text addon source: '' (an image or link) or 'seerr_avatar'. */
+const setImageSource = (el: OverlayElement, value: string) => {
+  if (value) el.image_source = value
+  else { delete el.image_source; delete el.avatar_round }
+}
 const setOptionalText = (el: OverlayElement, key: 'font_style' | 'asset_id', value: string) => {
   const v = value.trim()
   if (v) el[key] = v
@@ -2320,9 +2740,9 @@ const setElementUrl = (el: OverlayElement, value: string) => {
 }
 
 // Advanced section (live Kometa files), closed by default.
-const showAdvanced = ref(false)
+const showAdvanced = ref(true)
 // Scheduler section (how often ratings/lists are re-fetched), closed by default.
-const showScheduler = ref(false)
+const showScheduler = ref(true)
 const schedulerCard = ref<HTMLElement | null>(null)
 const advancedCard = ref<HTMLElement | null>(null)
 // Links in the "How overlays work" guide open a section and scroll to it.
@@ -2369,9 +2789,12 @@ const commitRename = (el: OverlayElement) => {
 const settingsStore = useSettingsStore()
 const hasMdblistKey = computed(() => !!settingsStore.mdblist.value.apiKey)
 const hasMaintainerr = computed(() => !!settingsStore.maintainerr.value.url)
+const hasSeerr = computed(() => !!(settingsStore.seerr.value.url && settingsStore.seerr.value.apiKey))
 const textVariableGroups = computed(() => TEXT_VARIABLE_GROUPS
   .map(g => ({ group: g, vars: TEXT_VARIABLES.filter(v => v.group === g
-    && (needsMaintainerr(v) ? hasMaintainerr.value : (hasMdblistKey.value || !needsMdblist(v)))) }))
+    && (needsMaintainerr(v) ? hasMaintainerr.value
+      : needsSeerr(v) ? hasSeerr.value
+      : (hasMdblistKey.value || !needsMdblist(v)))) }))
   .filter(g => g.vars.length))
 
 /** Put {key} into a text layer at the cursor (or at the end), from the "Insert value" list. */
@@ -2416,6 +2839,8 @@ interface CompareTile {
   mediaType?: string
   data?: ItemData
   bg: HTMLImageElement | null
+  /** The item's backdrop, for the title card preview. */
+  cardBg?: HTMLImageElement | null
 }
 let nextTileId = 1
 const exampleTile = (label: string, values: Record<string, string>): CompareTile => ({ id: nextTileId++, label, values, bg: null })
@@ -2444,8 +2869,8 @@ const addCompareItem = async (movie: SimpleMovie) => {
   const mediaType = previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie'
   const tile: CompareTile = { id: nextTileId++, label: movie.title, movie, mediaType, bg: null }
   compareTiles.value = [...compareTiles.value, tile]
-  const [data, bg] = await Promise.all([loadItemData(movie.key, mediaType), loadPosterImage(movie)])
-  compareTiles.value = compareTiles.value.map(t => (t.id === tile.id ? { ...t, data: data || undefined, bg } : t))
+  const [data, bg, cardBg] = await Promise.all([loadItemData(movie.key, mediaType), loadPosterImage(movie), loadBackdropImage(movie)])
+  compareTiles.value = compareTiles.value.map(t => (t.id === tile.id ? { ...t, data: data || undefined, bg, cardBg } : t))
   nextTick(renderPreview)
 }
 const removeCompareTile = (id: number) => {
@@ -2456,12 +2881,12 @@ const tileScene = (tile: CompareTile, canvas: HTMLCanvasElement): Scene => {
   if (tile.movie) {
     const meta = tile.data?.metadata || {}
     const ctx = itemContext(tile.data || { metadata: {}, labels: [], file_paths: [], lists: [] }, tile.mediaType || 'movie', tile.movie.title)
-    return { key: `tile-${tile.id}`, canvas, bg: tile.bg, value: f => meta[f] || '', ctx, meta, visible: selectVisible(ctx), interactive: false }
+    return { key: `tile-${tile.id}`, canvas, bg: (previewWide.value && tile.cardBg) || tile.bg, value: f => meta[f] || '', ctx, meta, visible: selectVisible(ctx), interactive: false }
   }
   const values = tile.values || {}
   const ctx = exampleContext(values, selectedMovie.value?.title)
   return {
-    key: `tile-${tile.id}`, canvas, bg: posterBgImage.value,
+    key: `tile-${tile.id}`, canvas, bg: mainBg(),
     value: f => values[f] ?? previewMetadataValues[f]?.value ?? '',
     ctx, meta: {}, visible: selectVisible(ctx), interactive: false,
   }
@@ -2474,7 +2899,9 @@ const hasStudioBadge = computed(() =>
   selectedConfig.value?.elements.some(e => e.type === 'studio_badge') ?? false
 )
 
+watch([PREVIEW_W, PREVIEW_H], () => { nextTick(renderPreview) })
 watch(showEditor, (val) => {
+  if (!val) previewBig.value = false
   if (val) {
     nextTick(renderPreview)
   } else {
@@ -2482,13 +2909,18 @@ watch(showEditor, (val) => {
     dragEnabled.value = false
     draggingIdx.value = null
     selectedMovie.value = null
+    selectedItemLib.value = null
     posterBgImage.value = null
     showMovieSearch.value = false
   }
 })
 
-onUnmounted(() => window.removeEventListener('keydown', onEditorKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onEditorKeydown)
+  window.removeEventListener('resize', onWinResize)
+})
 onMounted(() => {
+  window.addEventListener('resize', onWinResize)
   window.addEventListener('keydown', onEditorKeydown)
   loadConfigs()
   loadAssets()
@@ -2497,6 +2929,9 @@ onMounted(() => {
   // Links from Settings → Advanced ("Settings on other pages") open a section.
   const section = route.query.section
   if (section === 'scheduler' || section === 'advanced') openSection(section)
+  // v1.9.147: a preset's "Make one in Overlays" link opens the matching kind.
+  const kind = route.query.kind
+  if (kind === 'poster' || kind === 'card' || kind === 'thumb') overlayKind.value = kind
 })
 </script>
 
@@ -2504,19 +2939,19 @@ onMounted(() => {
   <div class="overlay-manager">
     <div class="page-header">
       <div>
-        <h1>&#x1F4D0; Overlays</h1>
+        <h1 class="page-title">Overlays</h1>
         <p class="page-subtitle">Badges, images and text drawn on top of a poster, kept up to date when ratings, lists or labels change.</p>
       </div>
     </div>
 
     <OverlayWorkflowGuide @open-scheduler="openSection('scheduler')" @open-advanced="openSection('advanced')" />
 
-    <div class="content-grid">
-      <!-- Left: Configs List -->
-      <div class="section-card">
-        <div class="section-header">
-          <h2>Your overlays</h2>
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <!-- v1.9.124: Your overlays and Your images each take the full width (they
+         were two half-width boxes side by side, with Your images mostly empty). -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2>Your overlays</h2>
+        <div class="header-actions">
           <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="12 2 15 9 22 9.3 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9.3 9 9"/>
@@ -2526,119 +2961,158 @@ onMounted(() => {
           <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
             Share {{ shareSelected.size }} selected
           </button>
-          <button class="btn-secondary-sm" title="Import an overlay shared from another Simposter (.yml or .zip)" @click="showOverlayImport = true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Import overlay
-          </button>
-          <button class="btn-secondary-sm" title="Import Kometa overlay files" @click="showKometaImport = true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Import Kometa <span class="beta-badge" title="Beta: works, but may still have small issues. Please report anything odd.">Beta</span>
-          </button>
+          <div class="menu-wrap">
+            <button class="btn-secondary-sm" aria-haspopup="menu" :aria-expanded="showImportMenu" @click.stop="showImportMenu = !showImportMenu">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Import
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div v-if="showImportMenu" class="menu-backdrop" @click="showImportMenu = false"></div>
+            <div v-if="showImportMenu" class="drop-menu" role="menu">
+              <button role="menuitem" @click="showImportMenu = false; showOverlayImport = true">
+                <strong>Simposter overlay</strong>
+                <span>A .yml or .zip shared from another Simposter</span>
+              </button>
+              <button role="menuitem" @click="showImportMenu = false; showKometaImport = true">
+                <strong>Kometa overlay files <span class="beta-badge" title="Beta: works, but may still have small issues. Please report anything odd.">Beta</span></strong>
+                <span>Your Kometa overlay .yml files and their images</span>
+              </button>
+            </div>
+          </div>
           <button class="btn-primary-sm" @click="createNewConfig">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            New overlay
+            {{ overlayKind === 'card' ? 'New title card overlay' : overlayKind === 'thumb' ? 'New thumb art overlay' : 'New poster overlay' }}
           </button>
-          </div>
         </div>
+      </div>
+      <div class="kind-tabs" role="tablist" aria-label="Kind of overlay">
+        <button role="tab" :aria-selected="overlayKind === 'poster'" :class="['kind-tab', overlayKind === 'poster' && 'active']" @click="overlayKind = 'poster'">
+          Poster overlays <span class="kind-count">{{ kindCount('poster') }}</span>
+        </button>
+        <button role="tab" :aria-selected="overlayKind === 'card'" :class="['kind-tab', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
+          Title card overlays <span class="kind-count">{{ kindCount('card') }}</span>
+        </button>
+        <button role="tab" :aria-selected="overlayKind === 'thumb'" :class="['kind-tab', overlayKind === 'thumb' && 'active']" title="Drawn on thumb art (16:9 images of the whole movie or show), through a thumb art preset" @click="overlayKind = 'thumb'">
+          Thumb art overlays <span class="kind-count">{{ kindCount('thumb') }}</span>
+        </button>
+      </div>
 
-        <div v-if="loading" class="loading">Loading...</div>
-        <div v-else-if="configs.length === 0" class="empty-state">
-          No overlays yet. Click <strong>New overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import Kometa</strong> if you already have Kometa overlay files.
-        </div>
-        <div v-else class="configs-list">
-          <div v-for="config in configs" :key="config.id" class="config-item">
-            <input
-              type="checkbox"
-              class="share-check"
-              :checked="shareSelected.has(config.id)"
-              title="Tick to share several overlays at once"
-              @change="toggleShareSelected(config.id)"
-            />
-            <div class="config-info">
-              <div class="config-name">
-                {{ config.name }}
-                <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
-                  {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
-                </span>
-              </div>
-              <div class="config-meta">{{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}</div>
-              <div v-if="config.notes" class="config-notes">
-                <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
-                  <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
-                  <template v-else>{{ part.text }}</template>
-                </template>
-              </div>
+      <p v-if="overlayKind === 'card' && !loading" class="kind-help">
+        Title card overlays go on the server's own title cards. Add them to a title card preset in Presets, then pick that preset for the library's title cards (Keep the server's) or in a rule.
+      </p>
+      <p v-if="overlayKind === 'thumb' && !loading" class="kind-help">
+        Thumb art overlays go on the thumb art Simposter makes. Add them to a thumb art preset (Presets, or Extras in the thumb art designer). Every thumb art made with that preset gets them, checked against that movie's or show's values.
+      </p>
+      <div v-if="loading" class="loading">Loading...</div>
+      <div v-else-if="configs.length === 0" class="empty-state">
+        No overlays yet. Click <strong>New poster overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
+      </div>
+      <div v-else-if="shownConfigs.length === 0" class="empty-state">
+        <template v-if="overlayKind === 'card'">No title card overlays yet. Click <strong>New title card overlay</strong> to build one.</template>
+        <template v-else-if="overlayKind === 'thumb'">No thumb art overlays yet. Click <strong>New thumb art overlay</strong> to build one.</template>
+        <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
+      </div>
+      <div v-else class="configs-list">
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id }">
+          <input
+            type="checkbox"
+            class="share-check"
+            :checked="shareSelected.has(config.id)"
+            :aria-label="`Select ${config.name} to share`"
+            title="Tick to share several overlays at once"
+            @change="toggleShareSelected(config.id)"
+          />
+          <div class="config-info">
+            <div class="config-name">
+              {{ config.name }}
+              <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
+                {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
+              </span>
             </div>
-            <div class="config-actions">
-              <button class="btn-icon" @click="openShare(config)" title="Share with another Simposter (.yml / .zip)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-                </svg>
+            <div class="config-meta">
+              {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
+            </div>
+            <div v-if="config.notes" class="config-notes">
+              <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
+                <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
+                <template v-else>{{ part.text }}</template>
+              </template>
+            </div>
+          </div>
+          <div class="config-actions">
+            <button class="btn-act" @click="editConfig(config)">Edit</button>
+            <div class="menu-wrap">
+              <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
               </button>
-              <button class="btn-icon" @click="editConfig(config)" title="Edit">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                </svg>
-              </button>
-              <button class="btn-icon danger" @click="deleteConfig(config.id)" title="Delete">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                </svg>
-              </button>
+              <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
+              <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
+                <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
+                <div class="menu-sep" aria-hidden="true"></div>
+                <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Right: your images (collapsed by default; only needed when building image badges) -->
-      <div class="section-card">
-        <div class="section-header">
-          <button type="button" class="section-toggle" @click="showAssets = !showAssets">
-            <span class="section-chev" :class="{ open: showAssets }">›</span>
-            <h2>Your images <span class="elements-count">{{ assets.length }}</span></h2>
-          </button>
-          <button class="btn-primary-sm" @click="showAssetUpload = true">
+    <!-- Your images: full width, closed until opened (the choice is remembered
+         in this browser). Drop image files anywhere on it to upload them. -->
+    <div
+      class="section-card images-card"
+      :class="{ dragging: draggingFiles }"
+      @dragenter.prevent="onImagesDragEnter"
+      @dragover.prevent
+      @dragleave="onImagesDragLeave"
+      @drop.prevent="onImagesDrop"
+    >
+      <div class="section-header">
+        <button type="button" class="section-toggle" :aria-expanded="showAssets" @click="toggleAssets">
+          <span class="section-chev" :class="{ open: showAssets }">›</span>
+          <h2>Your images</h2>
+          <span class="images-count">{{ assetCountLabel }}</span>
+        </button>
+        <div class="header-actions">
+          <button v-if="showAssets" class="btn-secondary-sm" title="Look for images you copied into config/assets/ yourself" @click="rescanAssets">Check config/assets again</button>
+          <button class="btn-primary-sm" :disabled="uploading" @click="openUpload">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
-            Upload image
+            {{ uploading ? 'Uploading…' : 'Upload images' }}
           </button>
         </div>
+      </div>
 
-        <p v-if="!showAssets" class="section-note">
-          Images you can use in badges and image layers.<template v-if="assets.length"> Click the title to see them.</template>
-        </p>
-        <template v-else>
-          <div v-if="assets.length === 0" class="empty-state">
-            No images yet. Upload one, or copy files into <code>config/assets/</code> and
-            <button type="button" class="btn-link" @click="rescanAssets">check the folder</button>.
-          </div>
-          <template v-else>
-            <div class="assets-grid">
-              <div v-for="asset in assets" :key="asset.id" class="asset-item">
-                <img :src="getAssetUrl(asset)" :alt="asset.name" class="asset-thumbnail" />
-                <div class="asset-info">
-                  <div class="asset-name">{{ asset.name }}</div>
-                  <div class="asset-meta">{{ asset.width }}x{{ asset.height }}</div>
-                </div>
-                <button class="btn-icon-sm danger" @click="deleteAsset(asset.id)" title="Delete">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                </button>
+      <p class="section-note">
+        Images for badges and image layers. Drop image files on this box to upload several at once.
+      </p>
+      <div v-if="draggingFiles" class="drop-hint">Drop to upload</div>
+      <div v-if="showAssets" class="images-body">
+        <div v-if="assets.length === 0" class="empty-state">
+          No images yet. Upload some, or copy files into <code>config/assets/</code> and
+          <button type="button" class="btn-link" @click="rescanAssets">check the folder</button>.
+        </div>
+        <TransitionGroup v-else name="tile" tag="div" class="assets-grid">
+          <div v-for="asset in assets" :key="asset.id" class="asset-item" :class="{ unused: !assetUsage.get(asset.id)?.length }" :data-asset-id="asset.id">
+            <div class="asset-thumb-wrap">
+              <img :src="getAssetUrl(asset)" :alt="asset.name" class="asset-thumbnail" loading="lazy" />
+            </div>
+            <div class="asset-info">
+              <div class="asset-name" :title="asset.name">{{ asset.name }}</div>
+              <div class="asset-meta">{{ asset.width }}×{{ asset.height }}</div>
+              <div class="asset-use" :title="assetUsage.get(asset.id)?.join(', ') || ''">
+                <template v-if="assetUsage.get(asset.id)?.length">In {{ assetUsage.get(asset.id)!.length }} overlay{{ assetUsage.get(asset.id)!.length === 1 ? '' : 's' }}</template>
+                <template v-else>Not used</template>
               </div>
             </div>
-            <p class="section-note">Added files to <code>config/assets/</code> yourself? <button type="button" class="btn-link" @click="rescanAssets">Check the folder again</button></p>
-          </template>
-        </template>
+            <button class="btn-tile-delete" :aria-label="`Delete ${asset.name}`" @click="deleteAsset(asset.id)">Delete…</button>
+          </div>
+        </TransitionGroup>
       </div>
     </div>
 
@@ -2733,15 +3207,15 @@ onMounted(() => {
                         <div class="add-menu-title">{{ section.title }}</div>
                         <button v-for="item in section.items" :key="item.type" class="add-menu-item" @click="addElement(item.type)">
                           <span class="add-menu-dot" :style="{ background: elementTypeColor(item.type) }"></span>
-                          <span class="add-menu-label">{{ item.label }}</span>
-                          <span class="add-menu-hint" :title="needsServerHere(item.type) ? NEEDS_SERVER_TITLE : undefined">{{ needsServerHere(item.type) ? 'Needs a media server' : item.hint }}</span>
+                          <span class="add-menu-label">{{ cardWords(item.label) }}</span>
+                          <span class="add-menu-hint" :title="needsServerHere(item.type) ? NEEDS_SERVER_TITLE : undefined">{{ needsServerHere(item.type) ? 'Needs a media server' : cardWords(item.hint) }}</span>
                         </button>
                       </div>
                     </div>
                   </div>
                 </div>
                 <div v-if="leftTab === 'layers' && selectedConfig.elements.length > 3" class="elements-toolbar">
-                  <input v-model="elementFilter" class="elements-search" type="search" placeholder="Find a layer..." />
+                  <input aria-label="Find a layer" v-model="elementFilter" class="elements-search" type="search" placeholder="Find a layer..." />
                   <button class="btn-link" @click="setAllExpanded(true)">Expand all</button>
                   <button class="btn-link" @click="setAllExpanded(false)">Collapse all</button>
                 </div>
@@ -2779,18 +3253,18 @@ onMounted(() => {
                           v-if="renamingKey === elementKey(element)"
                           v-model="renameDraft"
                           class="element-rename"
-                          :placeholder="elementNoun(element)"
+                          :placeholder="cardWords(elementNoun(element))"
                           @click.stop
                           @keyup.enter="commitRename(element)"
                           @keyup.esc.stop="renamingKey = null"
                           @blur="commitRename(element)"
                         />
                         <span v-else class="element-name" title="Double-click to rename" @dblclick.stop="startRename(element)">
-                          {{ element.name || elementNoun(element) }}
+                          {{ element.name || cardWords(elementNoun(element)) }}
                           <button type="button" class="rename-btn" title="Rename" @click.stop="startRename(element)">✎</button>
                         </span>
                         <span class="element-summary">
-                          {{ elementPlace(element) }} · {{ elementWhen(element) }}<template v-if="element.group"> · in set "{{ element.group }}"</template>
+                          {{ cardWords(elementPlace(element)) }} · {{ elementWhen(element) }}<template v-if="element.group"> · in set "{{ element.group }}"</template>
                         </span>
                       </div>
                       <span v-if="needsServerHere(element.type)" class="element-hidden" :title="NEEDS_SERVER_TITLE">needs a media server</span>
@@ -2835,7 +3309,7 @@ onMounted(() => {
 
                     <template v-else>
                     <p v-if="element.box_only" class="look-help">A plain box with no text or image (a Kometa "backdrop"). Set its color and size below; without a color or border it draws nothing.</p>
-                    <p v-else-if="TYPE_HELP[element.type]" class="look-help">{{ TYPE_HELP[element.type] }}</p>
+                    <p v-else-if="TYPE_HELP[element.type]" class="look-help">{{ cardWords(TYPE_HELP[element.type] || '') }}</p>
                     <!-- Video Badge (+ legacy resolution_badge) -->
                     <template v-if="element.type === 'video_badge' || element.type === 'resolution_badge'">
                       <div class="look-sec"><div class="look-sec-title">What it shows</div><div class="look-sec-grid">
@@ -2879,7 +3353,7 @@ onMounted(() => {
                                 @change="setBadgeAsset(element, val, ($event.target as HTMLSelectElement).value || undefined)"
                                 class="badge-asset-select"
                               >
-                                <option value="">Select asset...</option>
+                                <option value="">Pick an image...</option>
                                 <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
                               </select>
                               <input
@@ -3000,7 +3474,7 @@ onMounted(() => {
                                 @change="setBadgeAsset(element, val, ($event.target as HTMLSelectElement).value || undefined)"
                                 class="badge-asset-select"
                               >
-                                <option value="">Select asset...</option>
+                                <option value="">Pick an image...</option>
                                 <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
                               </select>
                               <input
@@ -3111,7 +3585,7 @@ onMounted(() => {
                                 @change="setBadgeAsset(element, val, ($event.target as HTMLSelectElement).value || undefined)"
                                 class="badge-asset-select"
                               >
-                                <option value="">Select asset...</option>
+                                <option value="">Pick an image...</option>
                                 <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
                               </select>
                               <input
@@ -3202,7 +3676,7 @@ onMounted(() => {
                               <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                             </select>
                             <template v-if="['image','url','asset'].includes(getBadgeMode(element,'__other__'))">
-                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                               <input v-if="getBadgeMode(element,'__other__')==='url'" type="url" :value="getBadgeUrl(element,'__other__')" @input="setBadgeUrl(element,'__other__',($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,'__other__',normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                               <input type="number" :value="getBadgeScale(element,'__other__')" @input="setBadgeScale(element,'__other__',($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                               <select :value="getBadgeAnchor(element,'__other__')" @change="setBadgeAnchor(element,'__other__',($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3224,7 +3698,7 @@ onMounted(() => {
                                 <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                               </select>
                               <template v-if="['image','url','asset'].includes(getBadgeMode(element,val))">
-                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                                 <input v-if="getBadgeMode(element,val)==='url'" type="url" :value="getBadgeUrl(element,val)" @input="setBadgeUrl(element,val,($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,val,normalizeBadgeUrl(($event.target as HTMLInputElement).value));prefetchBadgeUrl(normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                                 <input type="number" :value="getBadgeScale(element,val)" @input="setBadgeScale(element,val,($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                                 <select :value="getBadgeAnchor(element,val)" @change="setBadgeAnchor(element,val,($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3284,7 +3758,7 @@ onMounted(() => {
                               <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                             </select>
                             <template v-if="['image','url','asset'].includes(getBadgeMode(element,'__other__'))">
-                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                              <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                               <input v-if="getBadgeMode(element,'__other__')==='url'" type="url" :value="getBadgeUrl(element,'__other__')" @input="setBadgeUrl(element,'__other__',($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,'__other__',normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                               <input type="number" :value="getBadgeScale(element,'__other__')" @input="setBadgeScale(element,'__other__',($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                               <select :value="getBadgeAnchor(element,'__other__')" @change="setBadgeAnchor(element,'__other__',($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3306,7 +3780,7 @@ onMounted(() => {
                                 <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                               </select>
                               <template v-if="['image','url','asset'].includes(getBadgeMode(element,val))">
-                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Select asset...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
+                                <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
                                 <input v-if="getBadgeMode(element,val)==='url'" type="url" :value="getBadgeUrl(element,val)" @input="setBadgeUrl(element,val,($event.target as HTMLInputElement).value)" @change="setBadgeUrl(element,val,normalizeBadgeUrl(($event.target as HTMLInputElement).value));prefetchBadgeUrl(normalizeBadgeUrl(($event.target as HTMLInputElement).value))" placeholder="https://..." class="badge-compact-flex badge-compact-url-input" />
                                 <input type="number" :value="getBadgeScale(element,val)" @input="setBadgeScale(element,val,($event.target as HTMLInputElement).value)" min="0.05" max="3.0" step="0.05" placeholder="1.0" class="badge-cr-scale" />
                                 <select :value="getBadgeAnchor(element,val)" @change="setBadgeAnchor(element,val,($event.target as HTMLSelectElement).value)" class="badge-cr-anchor">
@@ -3355,13 +3829,28 @@ onMounted(() => {
                     <!-- Custom Image -->
                     <template v-if="element.type === 'custom_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
-                      <label class="field-full">
+                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                        <span>Source</span>
+                        <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">One of your images, or a link</option>
+                          <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                        </select>
+                      </label>
+                      <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
+                        <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
+                        <span>Round (cut to a circle). The avatar is 150 px square at scale 1; titles nobody requested get no image.</span>
+                      </label>
+                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
-                        <select v-model="element.asset_id">
-                          <option :value="undefined">Select asset...</option>
+                        <select :value="element.asset_id || ''" @change="pickImageAsset(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
+                      <p v-if="element.image_source !== 'seerr_avatar' && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
+                        This image is the size of a whole {{ shapeNoun }}, but here it's drawn at its own size, so it may not reach the edges.
+                        <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ shapeNoun }}</button>
+                      </p>
                       <label>
                         <span>Max Width (px)</span>
                         <input type="number" v-model.number="element.max_width" min="0" step="10" placeholder="none" />
@@ -3374,7 +3863,7 @@ onMounted(() => {
                         <span>Scale{{ element.placement === 'kometa' ? ' (Kometa size)' : '' }}</span>
                         <input type="number" v-model.number="element.scale" min="0.05" max="4" step="0.05" placeholder="1.0" />
                       </label>
-                      <label v-if="element.placement !== 'kometa'" class="field-full">
+                      <label v-if="element.placement !== 'kometa' && element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
@@ -3384,10 +3873,14 @@ onMounted(() => {
                     <!-- Full Cover Image -->
                     <template v-if="element.type === 'full_cover_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
+                      <p class="field-full look-help">
+                        Stretched over the whole {{ shapeNoun }}.
+                        <button type="button" class="btn-link" @click="element.type = 'custom_image'">Use it at its own size instead</button>
+                      </p>
                       <label class="field-full">
                         <span>Image</span>
                         <select v-model="element.asset_id">
-                          <option :value="undefined">Select asset...</option>
+                          <option :value="undefined">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
@@ -3409,18 +3902,18 @@ onMounted(() => {
                             <option value="" disabled>+ Insert value…</option>
                             <optgroup v-for="g in textVariableGroups" :key="g.group" :label="g.group">
                               <option v-for="v in g.vars" :key="v.key" :value="v.key">
-                                {{ v.label }} (e.g. {{ v.example }}){{ v.note && !needsMdblist(v) && !needsMaintainerr(v) ? ` · ${v.note}` : '' }}
+                                {{ v.label }} (e.g. {{ v.example }}){{ v.note && !needsMdblist(v) && !needsMaintainerr(v) && !needsSeerr(v) ? ` · ${v.note}` : '' }}
                               </option>
                             </optgroup>
                           </select>
                         </div>
-                        <small class="text-var-hint">Values in {curly braces} are filled in per movie. If a value is missing for a movie, this layer is skipped on that poster.<template v-if="!hasMdblistKey"> Ratings appear in the list once you add an MDBList API key in Settings → Ratings & Lists.</template></small>
+                        <small class="text-var-hint">Values in {curly braces} are filled in per movie. If a value is missing for a movie, this layer is skipped on that poster.<template v-if="!hasMdblistKey"> Ratings appear in the list once you add an MDBList API key in Settings → Sources.</template></small>
                       </label>
                       <div v-if="usesCountdown(element)" class="field-full countdown-row">
                         <span>Countdown to</span>
                         <DateRangeInput :model-value="element.countdown_to || ''" :range="false" :allow-yearly="true" :yearly-default="true"
                           @update:model-value="(v: unknown) => { element.countdown_to = (typeof v === 'string' && v) ? v : null }" />
-                        <small class="text-var-hint">{countdown} shows the days left until this date (0 on the day). An every-year date starts again after it passes; a fixed date stops showing once it has passed. The number on a poster only changes when the poster is made again, so set a daily Overlay Refresh for the groups using it.</small>
+                        <small class="text-var-hint">{countdown} shows the days left until this date. Posters only update when they're made again, so set a daily Overlay Refresh for libraries that use it.</small>
                       </div>
                       </div></div>
                       <div class="look-sec"><div class="look-sec-title">Font</div><div class="look-sec-grid">
@@ -3460,18 +3953,29 @@ onMounted(() => {
                       </label>
                       </div></div>
                       <div v-if="element.placement === 'kometa'" class="look-sec"><div class="look-sec-title">Image next to the text</div><div class="look-sec-grid">
-                      <label class="field-full">
+                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                        <span>Source</span>
+                        <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
+                          <option value="">One of your images, or a link</option>
+                          <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                        </select>
+                      </label>
+                      <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
+                        <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
+                        <span>Round (cut to a circle)</span>
+                      </label>
+                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image</span>
                         <select :value="element.asset_id" @change="setOptionalText(element, 'asset_id', ($event.target as HTMLSelectElement).value)">
                           <option value="">None</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
-                      <label class="field-full">
+                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
-                      <template v-if="element.asset_id || element.url">
+                      <template v-if="element.asset_id || element.url || element.image_source === 'seerr_avatar'">
                         <label>
                           <span>Side</span>
                           <select :value="element.addon_position || 'left'" @change="element.addon_position = ($event.target as HTMLSelectElement).value">
@@ -3560,15 +4064,19 @@ onMounted(() => {
                   <span class="preview-as-label">Preview with</span>
                   <div class="preview-mode-toggle">
                     <button :class="['mode-btn', previewMode === 'testing' && 'active']" @click="previewMode = 'testing'">Example values</button>
-                    <button :class="['mode-btn', previewMode === 'item' && 'active']" @click="useRealItem">A real movie or show</button>
+                    <button :class="['mode-btn', previewMode === 'item' && 'active']" @click="useRealItem">{{ previewCard ? 'A real show' : 'A real movie or show' }}</button>
                   </div>
+                </div>
+                <div class="preview-as">
+                  <span class="preview-as-label">Made for</span>
+                  <span class="preview-kind">{{ selectedConfig?.shape === 'card' ? 'Title cards (16:9 episode images)' : selectedConfig?.shape === 'thumb' ? 'Thumb art (16:9 images of the movie or show)' : 'Posters' }}</span>
                 </div>
                 <div class="poster-search-row">
                   <button class="btn-search" @click="openMovieSearch" :disabled="posterLoading">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
-                    {{ selectedMovie ? selectedMovie.title : (previewMode === 'item' ? 'Pick a movie or show...' : 'Use a real poster as the background...') }}
+                    {{ selectedMovie ? selectedMovie.title : previewCard ? (previewMode === 'item' ? 'Pick a show...' : 'Use a real episode as the background...') : (previewMode === 'item' ? 'Pick a movie or show...' : 'Use a real poster as the background...') }}
                   </button>
                   <button v-if="selectedMovie" class="btn-clear-poster" @click="clearPoster" title="Clear">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3576,6 +4084,17 @@ onMounted(() => {
                     </svg>
                   </button>
                 </div>
+
+                <label v-if="previewCard && selectedMovie && (previewEpisodes.length || previewEpisodesLoading || previewEpisodesNote)" class="preview-value-field preview-today preview-episode">
+                  <span>Episode</span>
+                  <span v-if="previewEpisodesLoading" class="item-val">Loading episodes...</span>
+                  <span v-else-if="previewEpisodesNote" class="item-val">{{ previewEpisodesNote }}</span>
+                  <select v-else v-model="previewEpisodeKey">
+                    <optgroup v-for="sg in episodeSeasons" :key="sg.season" :label="sg.season === 0 ? 'Specials' : `Season ${sg.season}`">
+                      <option v-for="ep in sg.episodes" :key="ep.key" :value="ep.key">{{ episodeCode(ep) }}{{ ep.title ? ` · ${ep.title}` : '' }}</option>
+                    </optgroup>
+                  </select>
+                </label>
 
                 <label v-if="usesToday" class="preview-value-field preview-today">
                   <span>Pretend today is</span>
@@ -3587,20 +4106,29 @@ onMounted(() => {
                   This overlay's own conditions don't match this preview, so nothing is drawn.
                   <button type="button" class="btn-link" @click="leftTab = 'when'">See conditions</button>
                 </p>
-                <div class="preview-frame">
-                  <canvas
-                    ref="previewCanvas"
-                    :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
-                    class="preview-canvas"
-                    @mousedown="onCanvasMouseDown"
-                    @mousemove="onCanvasMouseMove"
-                    @mouseup="onCanvasMouseUp"
-                    @mouseleave="onCanvasMouseUp"
-                    @touchstart="onCanvasTouchStart"
-                    @touchmove="onCanvasTouchMove"
-                    @touchend="onCanvasTouchEnd"
-                  ></canvas>
+                <Teleport to="body" :disabled="!previewBig">
+                <div :class="['preview-frame', previewBig && 'is-big']" @click.self="previewBig = false">
+                  <div class="preview-pop">
+                    <canvas
+                      ref="previewCanvas"
+                      :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
+                      :class="['preview-canvas', previewWide && 'is-card']"
+                      @mousedown="onCanvasMouseDown"
+                      @mousemove="onCanvasMouseMove"
+                      @mouseup="onCanvasMouseUp"
+                      @mouseleave="onCanvasMouseUp"
+                      @touchstart="onCanvasTouchStart"
+                      @touchmove="onCanvasTouchMove"
+                      @touchend="onCanvasTouchEnd"
+                    ></canvas>
+                    <button type="button" class="btn-preview-size" :title="previewBig ? 'Close the big preview (Esc)' : 'Enlarge the preview'" @click="previewBig = !previewBig">
+                      <svg v-if="!previewBig" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                      <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                  <p v-if="previewBig" class="preview-big-hint">{{ selectedConfig?.name }}<template v-if="previewCard && previewEpisode"> · {{ selectedMovie?.title }} {{ episodeCode(previewEpisode) }}</template><template v-else-if="selectedMovie"> · {{ selectedMovie.title }}</template>. Drag layers to move them. Esc or a click outside closes it.</p>
                 </div>
+                </Teleport>
 
                 <!-- Preview value switchers -->
                 <div v-if="previewMode === 'item' && selectedMovie" class="preview-values item-values">
@@ -3715,6 +4243,55 @@ onMounted(() => {
                       <span>Maintainerr collection</span>
                       <input type="text" v-model="previewMaintainerrCollection" placeholder="Leaving Soon" />
                     </label>
+                    <label v-if="showTest('requested_by')" class="preview-value-field">
+                      <span>Requested by (Seerr)</span>
+                      <input type="text" v-model="previewRequestedBy" placeholder="Mom, Aunt Mary" />
+                    </label>
+                    <label v-if="showTest('seerr_status')" class="preview-value-field">
+                      <span>Seerr status</span>
+                      <select v-model="previewSeerrStatus">
+                        <option value="available">Available</option>
+                        <option value="partially_available">Partially available</option>
+                        <option value="processing">Processing</option>
+                        <option value="pending">Pending</option>
+                        <option value="deleted">Deleted</option>
+                      </select>
+                    </label>
+                    <label v-if="showTest('requested_4k')" class="preview-value-field">
+                      <span>Requested in 4K</span>
+                      <select v-model="previewRequested4k"><option value="yes">Yes</option><option value="no">No</option></select>
+                    </label>
+                    <label v-if="showTest('poster_level')" class="preview-value-field">
+                      <span>Poster</span>
+                      <select v-model="previewPosterLevel" :disabled="selectedConfig?.shape === 'card'">
+                        <template v-if="selectedConfig?.shape === 'thumb'">
+                          <option value="series">Show's thumb art</option>
+                          <option value="movie">Movie's thumb art</option>
+                        </template>
+                        <template v-else-if="selectedConfig?.shape !== 'card'">
+                          <option value="series">Series poster</option>
+                          <option value="season">Season poster</option>
+                          <option value="movie">Movie poster</option>
+                        </template>
+                        <option v-else value="episode">Title card</option>
+                      </select>
+                    </label>
+                    <label v-if="showTest('poster_level') && previewPosterLevel === 'season'" class="preview-value-field">
+                      <span>This season requested</span>
+                      <select v-model="previewSeasonRequested"><option value="yes">Yes</option><option value="no">No</option></select>
+                    </label>
+                    <label v-if="showTest('requested_seasons')" class="preview-value-field">
+                      <span>Requested seasons</span>
+                      <input type="text" v-model="previewRequestedSeasons" placeholder="S1–S3, S5" />
+                    </label>
+                    <label v-if="showTest('days_since_request')" class="preview-value-field">
+                      <span>Days since requested</span>
+                      <input type="number" min="0" step="1" v-model.lazy="previewDaysSinceRequest" />
+                    </label>
+                    <label v-if="showTest('approved_by')" class="preview-value-field">
+                      <span>Approved by</span>
+                      <input type="text" v-model="previewApprovedBy" placeholder="Admin" />
+                    </label>
                     <label v-if="showTest('media_server')" class="preview-value-field">
                       <span>Sending to</span>
                       <select v-model="previewMediaServer">
@@ -3768,20 +4345,20 @@ onMounted(() => {
                   </label>
                   <div v-if="showCompare" class="compare-grid">
                     <div v-for="tile in compareTiles" :key="tile.id" class="compare-tile">
-                      <canvas :ref="el => setCompareCanvas(tile.id, el)" class="compare-canvas" :width="PREVIEW_W" :height="PREVIEW_H"></canvas>
+                      <canvas :ref="el => setCompareCanvas(tile.id, el)" :class="['compare-canvas', previewWide && 'is-card']" :width="PREVIEW_W" :height="PREVIEW_H"></canvas>
                       <div class="compare-label" :title="tile.label">
                         <span>{{ tile.label }}</span>
                         <button type="button" class="compare-x" title="Remove" @click="removeCompareTile(tile.id)">✕</button>
                       </div>
                     </div>
-                    <button type="button" class="compare-add" @click="pickCompareItem">+ Add a real movie or show</button>
+                    <button type="button" :class="['compare-add', previewWide && 'is-card']" @click="pickCompareItem">+ Add a real movie or show</button>
                   </div>
                   <p v-if="showCompare" class="compare-hint">Example posters use the example values above, with only resolution and audio changed.</p>
                 </div>
 
                 <div class="preview-info">
                   <span>{{ selectedConfig.elements.length }} layer{{ selectedConfig.elements.length !== 1 ? 's' : '' }}<template v-if="visibleElements.size !== selectedConfig.elements.length"> · {{ visibleElements.size }} drawn on this preview</template></span>
-                  <span>2000 x 3000</span>
+                  <span>{{ previewWide ? '2000 x 1125' : '2000 x 3000' }}</span>
                 </div>
               </div>
             </div>
@@ -3807,7 +4384,7 @@ onMounted(() => {
                 <polyline points="15 18 9 12 15 6"/>
               </svg>
             </button>
-            <h3>{{ previewSelectedLibrary ? previewSelectedLibrary.title : 'Select library' }}</h3>
+            <h3>{{ previewSelectedLibrary ? previewSelectedLibrary.title : (previewCard ? 'Select a TV library' : 'Select library') }}</h3>
           </div>
           <button class="btn-close" @click="showMovieSearch = false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3820,9 +4397,10 @@ onMounted(() => {
           <template v-if="!previewSelectedLibrary">
             <div v-if="previewLibrariesLoading" class="search-empty">Loading libraries...</div>
             <div v-else-if="previewLibraries.length === 0" class="search-empty">No libraries found. Check your media servers in Settings.</div>
+            <div v-else-if="shownLibraries.length === 0" class="search-empty">No TV show libraries found. A title card overlay is previewed on a show's episode.</div>
             <div v-else class="library-list">
               <button
-                v-for="lib in previewLibraries"
+                v-for="lib in shownLibraries"
                 :key="`${lib.server || ''}:${lib.key}`"
                 class="library-btn"
                 @click="selectLibrary(lib)"
@@ -3836,7 +4414,7 @@ onMounted(() => {
           <!-- Step 2: item search -->
           <template v-else>
             <div v-if="tmdbMode" class="library-list" style="flex-direction: row; margin-bottom: 8px;">
-              <button class="library-btn" :style="previewSelectedLibrary.type !== 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('movie')"><span class="library-name">Movies (TMDb)</span></button>
+              <button v-if="!previewCard" class="library-btn" :style="previewSelectedLibrary.type !== 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('movie')"><span class="library-name">Movies (TMDb)</span></button>
               <button class="library-btn" :style="previewSelectedLibrary.type === 'show' ? 'outline: 2px solid var(--accent, #6366f1);' : ''" @click="setTmdbType('tv')"><span class="library-name">TV Shows (TMDb)</span></button>
             </div>
             <input
@@ -3871,7 +4449,7 @@ onMounted(() => {
     <div v-if="showAssetUpload" class="modal-overlay" style="z-index: 1100;" @click.self="showAssetUpload = false">
       <div class="upload-modal">
         <div class="upload-header">
-          <h3>Upload image</h3>
+          <h3>Upload images</h3>
           <button class="btn-close" @click="showAssetUpload = false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -3880,18 +4458,19 @@ onMounted(() => {
         </div>
         <div class="upload-body">
           <label>
-            <span>Asset Name</span>
-            <input type="text" v-model="uploadFileName" placeholder="e.g., 4K Badge" />
+            <span>Image files (PNG, JPG, WebP)</span>
+            <input type="file" multiple accept="image/png,image/jpeg,image/webp" @change="handleFileSelect" />
           </label>
-          <label>
-            <span>Image File (PNG, JPG, WebP)</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp" @change="handleFileSelect" />
+          <label v-if="uploadFiles.length <= 1">
+            <span>Image name</span>
+            <input type="text" v-model="uploadFileName" placeholder="e.g., 4K badge" />
           </label>
+          <p v-else class="upload-many">{{ uploadFiles.length }} images. Each is named after its file: {{ uploadFiles.map(fileStem).join(', ') }}.</p>
         </div>
         <div class="upload-footer">
           <button class="btn-secondary" @click="showAssetUpload = false">Cancel</button>
-          <button class="btn-primary" @click="uploadAsset" :disabled="uploading">
-            {{ uploading ? 'Uploading...' : 'Upload' }}
+          <button class="btn-primary" @click="uploadAsset" :disabled="uploading || !uploadFiles.length">
+            {{ uploading ? 'Uploading...' : uploadFiles.length > 1 ? `Upload ${uploadFiles.length} images` : 'Upload' }}
           </button>
         </div>
       </div>
@@ -3916,69 +4495,92 @@ onMounted(() => {
 .page-header { margin-bottom: 1.5rem; }
 .page-header h1 { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: 2rem; font-weight: 700; }
 .page-header h1 svg { color: var(--accent, #3dd6b7); }
-.page-subtitle { margin: 0; color: var(--text-secondary, #aaa); font-size: 0.95rem; }
+.page-subtitle { margin: 0; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.content-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.section-card + .section-card { margin-top: 1.25rem; }
+.header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .section-card { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
-.section-header { display: flex; justify-content: space-between; align-items: center; }
-.section-header h2 { margin: 0; color: var(--text-primary, #fff); font-size: 1.15rem; font-weight: 600; }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.section-header h2 { margin: 0; color: var(--text-primary, #fff); font-size: var(--fs-title); font-weight: 600; }
 
-.btn-primary-sm { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; background: linear-gradient(135deg, var(--accent, #3dd6b7), #2bc4a6); color: #000; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 500; }
+.btn-primary-sm { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; background: var(--accent, #3dd6b7); color: #000; border: none; border-radius: 6px; cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
 .btn-primary-sm:hover { opacity: 0.9; }
-.btn-secondary-sm { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; background: transparent; color: var(--text-secondary, #aaa); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 500; }
+.btn-secondary-sm { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; background: transparent; color: var(--text-secondary, #aaa); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
 .btn-secondary-sm:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 
-.loading, .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: 0.9rem; }
+.loading, .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.configs-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0.5rem; }
+.btn-act { padding: 0.35rem 0.75rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
+.btn-act:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
+.menu-wrap { position: relative; }
+.drop-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 41; min-width: 280px; background: var(--surface, #1b1f2a); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); padding: 0.35rem; display: flex; flex-direction: column; transform-origin: top right; }
+.drop-menu.small { min-width: 170px; }
+.drop-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0.5rem 0.65rem; background: none; border: none; border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); text-align: left; }
+.drop-menu > button span { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-caption); }
+.drop-menu > button:hover { background: rgba(255, 255, 255, 0.06); }
+.drop-menu > button.danger { color: #f87171; }
+.menu-sep { height: 1px; background: var(--border, #2a2f3e); margin: 0.25rem 0; }
 .config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
+/* An open ... menu sits above the sections below it (a hover lift would
+   otherwise trap it under them). */
+.config-item.menu-open { position: relative; z-index: 45; transform: none !important; }
 .config-info { flex: 1; min-width: 0; }
 .share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
-.config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: 0.95rem; }
-.config-meta { color: var(--text-secondary, #777); font-size: 0.8rem; margin-top: 2px; }
-.live-badge { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
+.config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: var(--fs-body); }
+.config-meta { color: var(--text-secondary, #777); font-size: var(--fs-small); margin-top: 2px; }
+.live-badge { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
 .live-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .live-badge.paused { color: var(--text-secondary, #8b95a7); background: rgba(255, 255, 255, 0.05); border-color: var(--border, #2a2f3e); }
-.live-note { margin: 0.4rem 0 0; font-size: 0.75rem; color: var(--text-secondary, #8b95a7); }
-.config-notes { margin-top: 4px; font-size: 0.78rem; color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
+.live-note { margin: 0.4rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); }
+.config-notes { margin-top: 4px; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
 .config-notes a { color: var(--accent, #3dd6b7); text-decoration: none; }
 .config-notes a:hover { text-decoration: underline; }
 /* The header's left side takes the free width, so the notes box isn't squeezed to the name field's width. */
 .editor-header > div:first-child { flex: 1; min-width: 0; margin-right: 1rem; }
 .notes-field { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; max-width: 1100px; }
-.notes-field span { font-size: 0.72rem; color: var(--text-secondary, #8b95a7); font-weight: 500; }
-.notes-field textarea { padding: 0.4rem 0.55rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: 0.82rem; font-family: inherit; resize: vertical; }
+.notes-field span { font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); font-weight: 500; }
+.notes-field textarea { padding: 0.4rem 0.55rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-small); font-family: inherit; resize: vertical; }
 .notes-field textarea:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .config-actions { display: flex; gap: 0.5rem; }
 
-.btn-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #aaa); cursor: pointer; transition: all 0.15s; }
+.btn-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #aaa); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .btn-icon:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .btn-icon.danger:hover { border-color: #f87171; color: #f87171; }
 
-.assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.75rem; }
+.images-card { position: relative; transition: border-color 0.15s, background-color 0.15s; }
+.images-card.dragging { border-color: var(--accent, #3dd6b7); border-style: dashed; background: color-mix(in srgb, var(--accent, #3dd6b7) 6%, var(--surface, #1a1f2e)); }
+.images-count { font-size: var(--fs-small); color: var(--text-secondary, #888); font-weight: 500; }
+.drop-hint { text-align: center; padding: 0.75rem; border-radius: 8px; color: var(--accent, #3dd6b7); font-weight: 600; font-size: var(--fs-body); pointer-events: none; }
+.upload-many { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
+.assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
 .asset-item { position: relative; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.asset-thumbnail { width: 100%; height: 80px; object-fit: contain; background: rgba(0, 0, 0, 0.2); border-radius: 4px; }
+.asset-item.unused { border-style: dashed; }
+/* Checkerboard behind each image, so white or see-through badges show. */
+.asset-thumb-wrap { height: 96px; border-radius: 6px; overflow: hidden; background-color: #1d2333; background-image: linear-gradient(45deg, #262d40 25%, transparent 25%, transparent 75%, #262d40 75%), linear-gradient(45deg, #262d40 25%, transparent 25%, transparent 75%, #262d40 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.asset-thumbnail { width: 100%; height: 100%; object-fit: contain; display: block; }
+.asset-use { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-caption); }
+.asset-item.unused .asset-use { color: #fbbf24; }
+.btn-tile-delete { margin-top: auto; padding: 0.3rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-secondary, #aaa); cursor: pointer; font-size: var(--fs-caption); }
+.btn-tile-delete:hover { border-color: rgba(248, 113, 113, 0.6); color: #f87171; }
 .asset-info { display: flex; flex-direction: column; }
-.asset-name { color: var(--text-primary, #fff); font-size: 0.8rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.asset-meta { color: var(--text-secondary, #777); font-size: 0.7rem; }
+.asset-name { color: var(--text-primary, #fff); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asset-meta { color: var(--text-secondary, #777); font-size: var(--fs-caption); }
 
-.btn-icon-sm { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(248, 113, 113, 0.5); border-radius: 4px; color: #f87171; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
-.asset-item:hover .btn-icon-sm { opacity: 1; }
-.btn-icon-sm:hover { background: rgba(248, 113, 113, 0.2); }
 
 /* Modals */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(2px); }
 
 .editor-modal { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 14px; width: 96vw; max-width: 1760px; height: 94vh; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; }
 .editor-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border, #2a2f3e); }
-.editor-header h2 { margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: 1.15rem; }
+.editor-header h2 { margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: var(--fs-title); }
 .editor-name-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.config-name-input { flex: 1; min-width: 160px; max-width: 420px; padding: 0.45rem 0.6rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: 0.95rem; }
+.config-name-input { flex: 1; min-width: 160px; max-width: 420px; padding: 0.45rem 0.6rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-body); }
 .config-name-input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .region-selector { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
-.region-label { color: var(--text-secondary, #888); font-size: 0.78rem; font-weight: 500; }
-.region-select { padding: 0.4rem 0.5rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: 0.8rem; cursor: pointer; }
+.region-label { color: var(--text-secondary, #888); font-size: var(--fs-meta); font-weight: 500; }
+.region-select { padding: 0.4rem 0.5rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-small); cursor: pointer; }
 .region-select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 
 .btn-close { background: none; border: none; color: var(--text-secondary, #aaa); cursor: pointer; padding: 4px; border-radius: 4px; transition: color 0.2s; }
@@ -3991,28 +4593,28 @@ onMounted(() => {
 .elements-column { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .elements-header { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.25rem; }
 .elements-title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.elements-count { font-size: 0.7rem; font-weight: 600; color: var(--text-secondary, #aaa); background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 0.05rem 0.45rem; }
+.elements-count { font-size: var(--fs-caption); font-weight: 600; color: var(--text-secondary, #aaa); background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 0.05rem 0.45rem; }
 
 .add-menu-wrap { position: relative; }
-.btn-add-main { display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; background: rgba(61, 214, 183, 0.1); border: 1px solid rgba(61, 214, 183, 0.3); border-radius: 6px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 0.78rem; font-weight: 600; transition: all 0.15s; }
+.btn-add-main { display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; background: rgba(61, 214, 183, 0.1); border: 1px solid rgba(61, 214, 183, 0.3); border-radius: 6px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-meta); font-weight: 600; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .btn-add-main:hover { background: rgba(61, 214, 183, 0.2); }
 .menu-backdrop { position: fixed; inset: 0; z-index: 40; }
 .add-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 41; width: 300px; background: var(--surface, #1b1f2a); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); padding: 0.35rem; }
 .add-menu-section + .add-menu-section { border-top: 1px solid var(--border, #2a2f3e); margin-top: 0.3rem; padding-top: 0.3rem; }
-.add-menu-title { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #888); padding: 0.25rem 0.5rem; }
-.add-menu-item { display: grid; grid-template-columns: 10px auto 1fr; align-items: center; gap: 0.5rem; width: 100%; padding: 0.4rem 0.5rem; background: transparent; border: none; border-radius: 5px; color: var(--text-primary, #fff); cursor: pointer; text-align: left; font-size: 0.8rem; }
+.add-menu-title { font-size: var(--fs-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #888); padding: 0.25rem 0.5rem; }
+.add-menu-item { display: grid; grid-template-columns: 10px auto 1fr; align-items: center; gap: 0.5rem; width: 100%; padding: 0.4rem 0.5rem; background: transparent; border: none; border-radius: 5px; color: var(--text-primary, #fff); cursor: pointer; text-align: left; font-size: var(--fs-small); }
 .add-menu-item:hover { background: rgba(61, 214, 183, 0.1); }
 .add-menu-dot { width: 8px; height: 8px; border-radius: 50%; }
 .add-menu-label { font-weight: 600; white-space: nowrap; }
-.add-menu-hint { color: var(--text-secondary, #888); font-size: 0.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-menu-hint { color: var(--text-secondary, #888); font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .elements-toolbar { display: flex; align-items: center; gap: 0.5rem; }
-.elements-search { flex: 1; min-width: 0; padding: 0.35rem 0.55rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: 0.8rem; }
+.elements-search { flex: 1; min-width: 0; padding: 0.35rem 0.55rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-small); }
 .elements-search:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.btn-link { background: none; border: none; padding: 0.2rem 0.3rem; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 0.74rem; white-space: nowrap; }
+.btn-link { background: none; border: none; padding: 0.2rem 0.3rem; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-meta); white-space: nowrap; }
 .btn-link:hover { text-decoration: underline; }
 
-.empty-elements { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: 0.9rem; }
+.empty-elements { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
 .elements-list { display: flex; flex-direction: column; gap: 0.6rem; }
 .element-card { background: rgba(255, 255, 255, 0.015); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; padding: 0.55rem 0.7rem; transition: border-color 0.15s; }
@@ -4025,66 +4627,76 @@ onMounted(() => {
 .element-chevron { flex-shrink: 0; color: var(--text-secondary, #888); transition: transform 0.15s; }
 .element-chevron.open { transform: rotate(90deg); }
 .element-title { display: flex; flex-direction: column; min-width: 0; }
-.element-summary { font-size: 0.68rem; color: var(--text-secondary, #888); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.element-summary { font-size: var(--fs-caption); color: var(--text-secondary, #888); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .element-actions { display: flex; gap: 0.15rem; flex-shrink: 0; opacity: 0.55; transition: opacity 0.15s; }
 .element-card:hover .element-actions { opacity: 1; }
-.btn-mini { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text-secondary, #888); cursor: pointer; transition: all 0.15s; }
+.btn-mini { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text-secondary, #888); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .btn-mini:hover:not(:disabled) { border-color: var(--border, #2a2f3e); color: var(--text-primary, #fff); background: rgba(255, 255, 255, 0.05); }
 .btn-mini.danger:hover:not(:disabled) { border-color: #f87171; color: #f87171; background: rgba(248, 113, 113, 0.1); }
 .btn-mini:disabled { opacity: 0.3; cursor: default; }
-.element-index { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: rgba(255, 255, 255, 0.08); border-radius: 50%; color: var(--text-secondary, #aaa); font-size: 0.7rem; font-weight: 600; }
+.element-index { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: rgba(255, 255, 255, 0.08); border-radius: 50%; color: var(--text-secondary, #aaa); font-size: var(--fs-caption); font-weight: 600; }
 
 
 .advanced-card { margin-top: 1.25rem; }
-.advanced-sub { margin: 0.6rem 0 0.4rem; font-size: 0.95rem; color: var(--text-primary, #fff); }
-.look-help { grid-column: 1 / -1; margin: 0; font-size: 0.72rem; color: var(--text-secondary, #888); line-height: 1.4; }
+.advanced-sub { margin: 0.6rem 0 0.4rem; font-size: var(--fs-body); color: var(--text-primary, #fff); }
+.look-help { grid-column: 1 / -1; margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); line-height: 1.4; }
 .element-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .section-toggle { display: flex; align-items: center; gap: 0.45rem; background: none; border: none; padding: 0; cursor: pointer; color: inherit; }
-.section-chev { display: inline-block; transition: transform 0.15s; color: var(--text-secondary, #888); font-size: 1.1rem; }
+.section-chev { display: inline-block; transition: transform 0.15s; color: var(--text-secondary, #888); font-size: var(--fs-title); }
 .section-chev.open { transform: rotate(90deg); }
-.section-note { margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--text-secondary, #888); }
+.section-note { margin: 0.25rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .preview-as { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
-.preview-as-label { font-size: 0.75rem; color: var(--text-secondary, #888); }
-.more-values { grid-column: 1 / -1; justify-self: start; font-size: 0.72rem; }
+.preview-as-label { font-size: var(--fs-meta); color: var(--text-secondary, #888); }
+.preview-kind { font-size: var(--fs-meta); color: var(--text-primary, inherit); font-weight: 600; }
+/* v1.9.149: Poster / Title card / Thumb art tabs get their own full row under
+   the header, sized like the Settings tabs (they were a tiny segmented toggle). */
+.kind-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); }
+.kind-tab { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem; margin-bottom: -1px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary, #888); font-size: var(--fs-body); font-weight: 500; cursor: pointer; transition: color 0.12s, border-color 0.12s; }
+.kind-tab:hover { color: var(--text-primary, #fff); }
+.kind-tab.active { color: var(--text-primary, #fff); font-weight: 600; border-bottom-color: var(--accent, #3dd6b7); }
+.kind-count { min-width: 22px; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: var(--fs-caption); font-weight: 600; text-align: center; }
+.kind-tab.active .kind-count { background: color-mix(in srgb, var(--accent, #3dd6b7) 18%, transparent); color: var(--accent, #3dd6b7); }
+.kind-help { margin: 0 0 0.6rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
+.more-values { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-caption); }
 .el-tabs { grid-column: 1 / -1; display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); margin-bottom: 0.2rem; }
-.el-tabs button { padding: 0.35rem 0.7rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-secondary, #888); font-size: 0.76rem; cursor: pointer; }
+.el-tabs button { padding: 0.35rem 0.7rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-secondary, #888); font-size: var(--fs-meta); cursor: pointer; }
 .el-tabs button:hover { color: var(--text-primary, #fff); }
 .el-tabs button.on { color: var(--accent, #3dd6b7); border-bottom-color: var(--accent, #3dd6b7); font-weight: 600; }
-.el-tab-count { display: inline-block; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 8px; background: rgba(61, 214, 183, 0.15); font-size: 0.65rem; }
+.el-tab-count { display: inline-block; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 8px; background: rgba(61, 214, 183, 0.15); font-size: var(--fs-caption); }
 .text-var-row { display: flex; gap: 0.4rem; align-items: stretch; }
 .text-var-row input { flex: 1; min-width: 0; }
 .text-var-select { flex: 0 0 auto; max-width: 13rem; background-color: var(--surface-soft, #141824); color-scheme: dark; }
 :root[data-theme='light'] .text-var-select { color-scheme: light; }
 .text-var-select option, .text-var-select optgroup { background: var(--surface, #1b1f2a); color: var(--text-primary, #fff); }
-.text-var-hint { font-size: 0.68rem; color: var(--text-secondary, #888); }
-.element-rename { width: 100%; max-width: 22rem; padding: 0.2rem 0.4rem; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--accent, #3dd6b7); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.82rem; font-weight: 600; }
-.rename-btn { margin-left: 0.3rem; padding: 0 0.2rem; background: none; border: none; color: var(--text-secondary, #888); font-size: 0.78rem; cursor: pointer; opacity: 0; }
+.text-var-hint { font-size: var(--fs-caption); color: var(--text-secondary, #888); }
+.element-rename { width: 100%; max-width: 22rem; padding: 0.2rem 0.4rem; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--accent, #3dd6b7); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-small); font-weight: 600; }
+.rename-btn { margin-left: 0.3rem; padding: 0 0.2rem; background: none; border: none; color: var(--text-secondary, #888); font-size: var(--fs-meta); cursor: pointer; opacity: 0; }
 .element-header:hover .rename-btn, .rename-btn:focus { opacity: 1; }
 .rename-btn:hover { color: var(--accent, #3dd6b7); }
 .overlay-when { display: flex; flex-direction: column; gap: 0.6rem; }
-.overlay-when-help { margin: 0; font-size: 0.8rem; color: var(--text-secondary, #aaa); line-height: 1.45; }
-.overlay-off-note { margin: 0; padding: 0.45rem 0.6rem; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); border-radius: 6px; color: #fbbf24; font-size: 0.72rem; }
+.overlay-when-help { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, #aaa); line-height: 1.45; }
+.overlay-off-note { margin: 0; padding: 0.45rem 0.6rem; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); border-radius: 6px; color: #fbbf24; font-size: var(--fs-caption); }
 .left-tabs { display: flex; gap: 0.25rem; }
-.left-tabs button { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary, #888); font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.left-tabs button { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary, #888); font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
 .left-tabs button:hover { color: var(--text-primary, #fff); }
 .left-tabs button.on { color: var(--text-primary, #fff); border-bottom-color: var(--accent, #3dd6b7); }
-.left-tabs .step { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-size: 0.68rem; }
+.left-tabs .step { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-size: var(--fs-caption); }
 .left-tabs button.on .step { background: var(--accent, #3dd6b7); color: #0b0f17; }
-.layer-hint { margin: 0 0 0.4rem; font-size: 0.7rem; color: var(--text-secondary, #888); }
+.layer-hint { margin: 0 0 0.4rem; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .element-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; }
 .element-fields label { display: flex; flex-direction: column; gap: 0.2rem; }
 .element-fields label.field-full { grid-column: 1 / -1; }
-.element-fields label span { color: var(--text-secondary, #888); font-size: 0.72rem; font-weight: 500; }
+.element-fields label span { color: var(--text-secondary, #888); font-size: var(--fs-caption); font-weight: 500; }
 .countdown-row { display: flex; flex-direction: column; gap: 4px; }
-.countdown-row > span { color: var(--text-secondary, #888); font-size: 0.72rem; font-weight: 500; }
-.element-fields input, .element-fields select { padding: 0.35rem 0.45rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.8rem; }
+.countdown-row > span { color: var(--text-secondary, #888); font-size: var(--fs-caption); font-weight: 500; }
+.element-fields input, .element-fields select { padding: 0.35rem 0.45rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-small); }
 .element-fields input:focus, .element-fields select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 
-.element-name { font-size: 0.74rem; color: var(--text-primary, #fff); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.element-hidden { flex-shrink: 0; font-size: 0.66rem; color: var(--text-secondary, #888); border: 1px dashed var(--border, #2a2f3e); border-radius: 4px; padding: 0.05rem 0.35rem; }
+.element-name { font-size: var(--fs-meta); color: var(--text-primary, #fff); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.element-hidden { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); border: 1px dashed var(--border, #2a2f3e); border-radius: 4px; padding: 0.05rem 0.35rem; }
 .preview-value-wide { grid-column: 1 / -1; }
 .preview-list-toggles { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; }
-.preview-list-toggle { display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: var(--text-primary, #fff); cursor: pointer; }
+.preview-list-toggle { display: flex; align-items: center; gap: 0.3rem; font-size: var(--fs-meta); color: var(--text-primary, #fff); cursor: pointer; }
 .preview-value-field input { min-width: 0; }
 .item-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .field-full { grid-column: 1 / -1; }
@@ -4093,19 +4705,21 @@ onMounted(() => {
 .color-picker { width: 32px; height: 28px; padding: 1px; border: 1px solid var(--border, #2a2f3e); border-radius: 4px; background: transparent; cursor: pointer; flex-shrink: 0; }
 .color-picker::-webkit-color-swatch-wrapper { padding: 1px; }
 .color-picker::-webkit-color-swatch { border: none; border-radius: 2px; }
-.color-text { flex: 1; min-width: 0; padding: 0.35rem 0.45rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.78rem; font-family: monospace; }
+.color-text { flex: 1; min-width: 0; padding: 0.35rem 0.45rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-meta); font-family: var(--font-mono); }
 
 /* Badge assets mapping */
 .badge-assets-section { display: flex; flex-direction: column; gap: 0.4rem; }
 /* Look tab: each group of settings in its own titled box */
 .look-sec { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.7rem 0.7rem; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }
-.look-sec-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #3dd6b7); }
+.look-sec-title { font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #3dd6b7); }
 .look-sec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
-.look-sec-help { margin: -0.2rem 0 0; font-size: 0.7rem; color: var(--text-secondary, #888); }
+.element-fields label.checkbox-inline { flex-direction: row; align-items: center; gap: 0.5rem; }
+.element-fields label.checkbox-inline input { width: auto; flex: none; }
+.look-sec-help { margin: -0.2rem 0 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 
 /* Compact badge rows for streaming/studio (override-based layout) */
 .badge-override-section { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
-.badge-override-section-label { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #666); }
+.badge-override-section-label { font-size: var(--fs-caption); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #666); }
 .badge-default-label { color: var(--text-primary, #ccc) !important; font-style: normal !important; }
 .badge-compact-rows { display: flex; flex-direction: column; gap: 3px; }
 .badge-compact-row { display: flex; align-items: center; gap: 6px; min-height: 26px; }
@@ -4113,7 +4727,7 @@ onMounted(() => {
   min-width: 90px;
   max-width: 90px;
   text-align: right;
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
   color: var(--text-secondary, #aaa);
   font-weight: 500;
   white-space: nowrap;
@@ -4129,7 +4743,7 @@ onMounted(() => {
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
   color: var(--text-primary, #fff);
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
 }
 .badge-compact-mode:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .badge-cr-scale {
@@ -4140,7 +4754,7 @@ onMounted(() => {
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
   color: var(--text-primary, #fff);
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
   text-align: center;
 }
 .badge-cr-scale:focus { outline: none; border-color: var(--accent, #3dd6b7); }
@@ -4152,7 +4766,7 @@ onMounted(() => {
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
   color: var(--text-primary, #fff);
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
 }
 .badge-cr-anchor:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .badge-compact-flex {
@@ -4163,10 +4777,10 @@ onMounted(() => {
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
   color: var(--text-primary, #fff);
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
 }
 .badge-compact-flex:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.badge-compact-url-input { font-family: monospace; }
+.badge-compact-url-input { font-family: var(--font-mono); }
 .badge-compact-url-input:focus { border-color: #10b981; }
 .badge-remove-override {
   flex-shrink: 0;
@@ -4177,13 +4791,13 @@ onMounted(() => {
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 3px;
   color: var(--text-secondary, #888);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   line-height: 1;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .badge-remove-override:hover { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #ef4444; }
 .badge-add-override-select {
@@ -4194,7 +4808,7 @@ onMounted(() => {
   border: 1px dashed rgba(255,255,255,0.15);
   border-radius: 4px;
   color: var(--text-secondary, #888);
-  font-size: 0.72rem;
+  font-size: var(--fs-caption);
   cursor: pointer;
   transition: border-color 0.15s;
 }
@@ -4205,13 +4819,13 @@ onMounted(() => {
 .badge-alias-section { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; }
 .badge-alias-hint { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-secondary, #666); font-style: italic; }
 .badge-alias-row { display: flex; align-items: center; gap: 6px; }
-.badge-alias-from { font-size: 0.72rem; color: var(--text-secondary, #aaa); font-family: monospace; min-width: 0; }
-.badge-alias-to { font-size: 0.72rem; color: var(--accent, #3dd6b7); font-family: monospace; min-width: 0; }
-.badge-alias-arrow { color: var(--text-secondary, #555); font-size: 0.72rem; flex-shrink: 0; }
+.badge-alias-from { font-size: var(--fs-caption); color: var(--text-secondary, #aaa); font-family: var(--font-mono); min-width: 0; }
+.badge-alias-to { font-size: var(--fs-caption); color: var(--accent, #3dd6b7); font-family: var(--font-mono); min-width: 0; }
+.badge-alias-arrow { color: var(--text-secondary, #555); font-size: var(--fs-caption); flex-shrink: 0; }
 .badge-alias-add-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.badge-alias-input { flex: 1; min-width: 0; padding: 0.2rem 0.3rem; background: rgba(255,255,255,0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; font-family: monospace; }
+.badge-alias-input { flex: 1; min-width: 0; padding: 0.2rem 0.3rem; background: rgba(255,255,255,0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); font-family: var(--font-mono); }
 .badge-alias-input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.badge-alias-add-btn { flex-shrink: 0; padding: 0.2rem 0.5rem; background: rgba(61,214,183,0.1); border: 1px solid rgba(61,214,183,0.3); border-radius: 4px; color: var(--accent, #3dd6b7); font-size: 0.72rem; cursor: pointer; transition: all 0.15s; }
+.badge-alias-add-btn { flex-shrink: 0; padding: 0.2rem 0.5rem; background: rgba(61,214,183,0.1); border: 1px solid rgba(61,214,183,0.3); border-radius: 4px; color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .badge-alias-add-btn:hover:not(:disabled) { background: rgba(61,214,183,0.2); border-color: var(--accent, #3dd6b7); }
 .badge-alias-add-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
@@ -4219,22 +4833,22 @@ onMounted(() => {
 .badge-asset-item { display: flex; flex-direction: column; gap: 0.25rem; }
 .badge-asset-row { display: flex; align-items: center; gap: 0.4rem; }
 .badge-image-overrides { display: flex; align-items: center; gap: 0.6rem; padding-left: 76px; }
-.badge-image-overrides label { display: flex; align-items: center; gap: 0.3rem; color: var(--text-secondary, #888); font-size: 0.7rem; }
-.badge-image-overrides input[type="number"] { width: 4.5rem; padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; }
-.badge-image-overrides select { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; }
+.badge-image-overrides label { display: flex; align-items: center; gap: 0.3rem; color: var(--text-secondary, #888); font-size: var(--fs-caption); }
+.badge-image-overrides input[type="number"] { width: 4.5rem; padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
+.badge-image-overrides select { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
 .badge-image-overrides input:focus, .badge-image-overrides select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.badge-value-label { color: var(--text-secondary, #aaa); font-size: 0.72rem; font-weight: 600; min-width: 80px; text-align: right; }
-.badge-mode-select { width: 68px; flex-shrink: 0; padding: 0.3rem 0.3rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; }
-.badge-asset-select { flex: 1; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; }
-.badge-text-input { flex: 1; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; }
+.badge-value-label { color: var(--text-secondary, #aaa); font-size: var(--fs-caption); font-weight: 600; min-width: 80px; text-align: right; }
+.badge-mode-select { width: 68px; flex-shrink: 0; padding: 0.3rem 0.3rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
+.badge-asset-select { flex: 1; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
+.badge-text-input { flex: 1; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
 .badge-text-input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.badge-url-input { flex: 1; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; font-family: monospace; }
+.badge-url-input { flex: 1; padding: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); font-family: var(--font-mono); }
 .badge-url-input:focus { outline: none; border-color: #10b981; }
 .badge-asset-row select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 
 /* Text align button group */
 .align-btn-group { display: flex; gap: 0; border-radius: 5px; overflow: hidden; border: 1px solid var(--border, #2a2f3e); }
-.align-btn-group button { flex: 1; padding: 0.3rem 0.5rem; background: rgba(255, 255, 255, 0.04); border: none; border-right: 1px solid var(--border, #2a2f3e); color: var(--text-secondary, #888); cursor: pointer; font-size: 0.72rem; font-weight: 500; transition: all 0.15s; }
+.align-btn-group button { flex: 1; padding: 0.3rem 0.5rem; background: rgba(255, 255, 255, 0.04); border: none; border-right: 1px solid var(--border, #2a2f3e); color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-caption); font-weight: 500; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .align-btn-group button:last-child { border-right: none; }
 .align-btn-group button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary, #fff); }
 .align-btn-group button.active { background: rgba(61, 214, 183, 0.15); color: var(--accent, #3dd6b7); font-weight: 600; }
@@ -4244,104 +4858,118 @@ onMounted(() => {
 .preview-panel { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 10px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; overflow-y: auto; max-height: calc(94vh - 170px); }
 
 .preview-top-row { display: flex; justify-content: space-between; align-items: center; }
-.preview-label { color: var(--text-secondary, #888); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.preview-label { color: var(--text-secondary, #888); font-size: var(--fs-meta); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 
 .preview-toggles { display: flex; align-items: center; gap: 0.75rem; }
 .drag-toggle { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
 .drag-toggle input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent, #3dd6b7); cursor: pointer; }
-.drag-toggle span { color: var(--text-secondary, #888); font-size: 0.7rem; }
+.drag-toggle span { color: var(--text-secondary, #888); font-size: var(--fs-caption); }
 
 /* Poster search */
 .poster-search-row { display: flex; gap: 0.3rem; }
-.btn-search { flex: 1; display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.5rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #888); cursor: pointer; font-size: 0.72rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color 0.15s; }
+.btn-search { flex: 1; display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.5rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-caption); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color 0.15s; }
 .btn-search:hover { border-color: var(--accent, #3dd6b7); color: var(--text-primary, #fff); }
 .btn-search:disabled { opacity: 0.5; cursor: wait; }
 .btn-search svg { flex-shrink: 0; }
 
-.btn-clear-poster { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-secondary, #888); cursor: pointer; transition: all 0.15s; flex-shrink: 0; }
+.btn-clear-poster { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-secondary, #888); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; flex-shrink: 0; }
 .btn-clear-poster:hover { border-color: #f87171; color: #f87171; }
 
 .preview-mode-toggle { display: flex; flex-shrink: 0; border: 1px solid var(--border, #2a2f3e); border-radius: 4px; overflow: hidden; }
-.mode-btn { padding: 0 0.45rem; height: 24px; background: transparent; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: 0.68rem; font-weight: 500; transition: all 0.15s; }
+.mode-btn { padding: 0 0.45rem; height: 24px; background: transparent; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-caption); font-weight: 500; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .mode-btn.active { background: var(--accent, #3dd6b7); color: #000; }
 .mode-btn:not(.active):hover { background: rgba(255,255,255,0.06); color: var(--text-primary,#fff); }
 
 .preview-frame { display: flex; justify-content: center; background: rgba(0, 0, 0, 0.3); border-radius: 6px; padding: 0.5rem; }
 .preview-canvas { border-radius: 4px; display: block; }
+.preview-pop { position: relative; }
+.btn-preview-size { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; opacity: 0.75; transition: opacity 0.15s, background-color 0.15s; }
+.btn-preview-size:hover { opacity: 1; background: rgba(0, 0, 0, 0.8); }
+.preview-frame.is-big { position: fixed; inset: 0; z-index: 1300; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem; border-radius: 0; background: rgba(5, 7, 12, 0.82); backdrop-filter: blur(6px); }
+.preview-frame.is-big .preview-canvas { border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+.preview-frame.is-big .btn-preview-size { top: 10px; right: 10px; width: 32px; height: 32px; opacity: 0.9; }
+.preview-big-hint { margin: 0; color: rgba(255, 255, 255, 0.7); font-size: var(--fs-caption); text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .preview-frame.is-big { animation: preview-dim 0.22s ease-out; }
+  :root[data-motion='on'] .preview-frame.is-big .preview-pop { animation: preview-zoom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes preview-dim { from { background-color: rgba(5, 7, 12, 0); backdrop-filter: blur(0); } }
+@keyframes preview-zoom { from { opacity: 0; transform: scale(0.9); } }
 
 /* Preview value switchers */
 .preview-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
 .preview-value-field { display: flex; flex-direction: column; gap: 0.15rem; }
-.preview-value-field span { color: var(--text-secondary, #666); font-size: 0.65rem; font-weight: 500; }
-.preview-value-field select { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; }
+.preview-value-field span { color: var(--text-secondary, #666); font-size: var(--fs-caption); font-weight: 500; }
+.preview-value-field select { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
 .preview-value-field select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.preview-value-field input[type='date'] { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: 0.72rem; color-scheme: dark; }
+.preview-value-field input[type='date'] { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); color-scheme: dark; }
 :root[data-theme='light'] .preview-value-field input[type='date'] { color-scheme: light; }
 .preview-today { flex-direction: row; align-items: center; gap: 0.4rem; margin: 0.35rem 0; }
+.preview-episode select { flex: 1; min-width: 0; }
 
-.element-warn { color: #fbbf24; font-size: 0.85rem; cursor: help; flex-shrink: 0; }
-.warn-list { grid-column: 1 / -1; margin: 0; padding: 0.4rem 0.6rem; list-style: none; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); border-radius: 6px; color: #fbbf24; font-size: 0.74rem; line-height: 1.45; }
+.element-warn { color: #fbbf24; font-size: var(--fs-body); cursor: help; flex-shrink: 0; }
+.warn-list { grid-column: 1 / -1; margin: 0; padding: 0.4rem 0.6rem; list-style: none; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); border-radius: 6px; color: #fbbf24; font-size: var(--fs-meta); line-height: 1.45; }
 .compare { display: flex; flex-direction: column; gap: 0.4rem; }
 .compare-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .compare-tile { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .compare-canvas { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 4px; background: rgba(0, 0, 0, 0.3); display: block; }
-.compare-label { display: flex; align-items: center; gap: 0.2rem; font-size: 0.66rem; color: var(--text-secondary, #aaa); min-width: 0; }
+.compare-canvas.is-card, .compare-add.is-card { aspect-ratio: 16 / 9; }
+.compare-label { display: flex; align-items: center; gap: 0.2rem; font-size: var(--fs-caption); color: var(--text-secondary, #aaa); min-width: 0; }
 .compare-label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.compare-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: 0.7rem; padding: 0 0.15rem; }
+.compare-x { background: none; border: none; color: var(--text-secondary, #888); cursor: pointer; font-size: var(--fs-caption); padding: 0 0.15rem; }
 .compare-x:hover { color: #f87171; }
-.compare-add { aspect-ratio: 2 / 3; border: 1px dashed var(--border, #3a4050); border-radius: 4px; background: transparent; color: var(--accent, #3dd6b7); font-size: 0.72rem; cursor: pointer; padding: 0.4rem; }
-.compare-hint { margin: 0; font-size: 0.66rem; color: var(--text-secondary, #888); }
-.preview-info { display: flex; justify-content: space-between; color: var(--text-secondary, #666); font-size: 0.7rem; }
+.compare-add { aspect-ratio: 2 / 3; border: 1px dashed var(--border, #3a4050); border-radius: 4px; background: transparent; color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; padding: 0.4rem; }
+.compare-hint { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
+.preview-info { display: flex; justify-content: space-between; color: var(--text-secondary, #666); font-size: var(--fs-caption); }
 
 .editor-footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid var(--border, #2a2f3e); }
 
-.btn-secondary { padding: 0.55rem 1.1rem; background: transparent; color: var(--text-secondary, #aaa); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; cursor: pointer; font-size: 0.88rem; }
+.btn-secondary { padding: 0.55rem 1.1rem; background: transparent; color: var(--text-secondary, #aaa); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; cursor: pointer; font-size: var(--fs-body); }
 .btn-secondary:hover { border-color: var(--text-secondary, #aaa); }
 
-.btn-primary { padding: 0.55rem 1.1rem; background: linear-gradient(135deg, var(--accent, #3dd6b7), #2bc4a6); color: #000; border: none; border-radius: 6px; cursor: pointer; font-size: 0.88rem; font-weight: 500; }
+.btn-primary { padding: 0.55rem 1.1rem; background: var(--accent, #3dd6b7); color: #000; border: none; border-radius: 6px; cursor: pointer; font-size: var(--fs-body); font-weight: 500; }
 .btn-primary:hover { opacity: 0.9; }
 .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Item values read-only display */
 .item-values .preview-value-field { flex-direction: row; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); border: 1px solid var(--border,#2a2f3e); border-radius: 4px; padding: 0.2rem 0.4rem; }
-.item-val { color: var(--accent, #3dd6b7); font-size: 0.72rem; font-weight: 600; }
+.item-val { color: var(--accent, #3dd6b7); font-size: var(--fs-caption); font-weight: 600; }
 
 /* Item picker modal */
 .search-modal { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; width: 90%; max-width: 440px; max-height: 70vh; display: flex; flex-direction: column; overflow: hidden; }
 .search-modal-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border, #2a2f3e); }
 .search-modal-title { display: flex; align-items: center; gap: 0.5rem; }
-.search-modal-header h3 { margin: 0; color: var(--text-primary, #fff); font-size: 1rem; }
-.btn-back { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid var(--border,#2a2f3e); border-radius: 5px; color: var(--text-secondary,#888); cursor: pointer; transition: all 0.15s; }
+.search-modal-header h3 { margin: 0; color: var(--text-primary, #fff); font-size: var(--fs-lead); }
+.btn-back { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid var(--border,#2a2f3e); border-radius: 5px; color: var(--text-secondary,#888); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .btn-back:hover { border-color: var(--accent,#3dd6b7); color: var(--accent,#3dd6b7); }
 .library-list { display: flex; flex-direction: column; gap: 0.4rem; }
-.library-btn { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border,#2a2f3e); border-radius: 7px; color: var(--text-primary,#fff); cursor: pointer; font-size: 0.88rem; text-align: left; transition: all 0.15s; }
+.library-btn { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border,#2a2f3e); border-radius: 7px; color: var(--text-primary,#fff); cursor: pointer; font-size: var(--fs-body); text-align: left; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .library-btn:hover { border-color: var(--accent,#3dd6b7); background: rgba(61,214,183,0.07); }
-.library-icon { font-size: 1rem; }
+.library-icon { font-size: var(--fs-lead); }
 .library-name { flex: 1; font-weight: 500; }
-.library-type { font-size: 0.72rem; color: var(--text-secondary,#888); background: rgba(255,255,255,0.06); border-radius: 3px; padding: 0.1rem 0.35rem; }
+.library-type { font-size: var(--fs-caption); color: var(--text-secondary,#888); background: rgba(255,255,255,0.06); border-radius: 3px; padding: 0.1rem 0.35rem; }
 .search-modal-body { padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; overflow: hidden; }
-.search-input { padding: 0.5rem 0.6rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: 0.9rem; }
+.search-input { padding: 0.5rem 0.6rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-body); }
 .search-input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .search-results { overflow-y: auto; max-height: 45vh; display: flex; flex-direction: column; gap: 2px; }
-.search-result { display: block; width: 100%; text-align: left; padding: 0.5rem 0.6rem; background: transparent; border: none; border-radius: 5px; color: var(--text-primary, #fff); cursor: pointer; font-size: 0.85rem; transition: background 0.1s; }
+.search-result { display: block; width: 100%; text-align: left; padding: 0.5rem 0.6rem; background: transparent; border: none; border-radius: 5px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-body); transition: background 0.1s; }
 .search-result:hover { background: rgba(61, 214, 183, 0.1); }
-.search-empty { padding: 1rem; text-align: center; color: var(--text-secondary, #777); font-size: 0.85rem; }
+.search-empty { padding: 1rem; text-align: center; color: var(--text-secondary, #777); font-size: var(--fs-body); }
 
 /* Upload Modal */
 .upload-modal { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; width: 90%; max-width: 480px; display: flex; flex-direction: column; }
 .upload-header { display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border, #2a2f3e); }
-.upload-header h3 { margin: 0; color: var(--text-primary, #fff); font-size: 1.05rem; }
+.upload-header h3 { margin: 0; color: var(--text-primary, #fff); font-size: var(--fs-lead); }
 .upload-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
 .upload-body label { display: flex; flex-direction: column; gap: 0.4rem; }
-.upload-body label span { color: var(--text-secondary, #aaa); font-size: 0.85rem; font-weight: 500; }
-.upload-body input[type="text"] { padding: 0.6rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: 0.9rem; }
+.upload-body label span { color: var(--text-secondary, #aaa); font-size: var(--fs-body); font-weight: 500; }
+.upload-body input[type="text"] { padding: 0.6rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-body); }
 .upload-body input[type="text"]:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.upload-body input[type="file"] { padding: 0.5rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-secondary, #aaa); font-size: 0.85rem; cursor: pointer; }
+.upload-body input[type="file"] { padding: 0.5rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-secondary, #aaa); font-size: var(--fs-body); cursor: pointer; }
 .upload-footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid var(--border, #2a2f3e); }
 
 @media (max-width: 900px) {
   .overlay-manager { padding: 1rem; }
-  .content-grid { grid-template-columns: minmax(0, 1fr); }
   .editor-modal { width: 96%; height: 94vh; }
   .editor-columns { grid-template-columns: minmax(0, 1fr); }
   .preview-column { position: static; order: -1; }
@@ -4354,8 +4982,6 @@ onMounted(() => {
   border-radius: 6px;
   font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(139, 92, 246, 0.18);
   color: #a78bfa;
@@ -4376,8 +5002,9 @@ onMounted(() => {
   .preview-panel { max-height: none; overflow: visible; padding: 0.6rem; }
   .preview-top-row, .preview-toggles { flex-wrap: wrap; gap: 0.4rem; }
   .preview-canvas { width: auto !important; height: min(48vh, calc((100vw - 3.5rem) * 1.5)) !important; max-width: 100%; }
+  .preview-canvas.is-card { height: calc((100vw - 3.5rem) * 0.5625) !important; }
   .left-tabs { overflow-x: auto; }
-  .left-tabs button { padding: 0.4rem 0.5rem; font-size: 0.85rem; white-space: nowrap; }
+  .left-tabs button { padding: 0.4rem 0.5rem; font-size: var(--fs-body); white-space: nowrap; }
   /* Layer cards: the name gets the first line, status pills and the
      move/duplicate/remove buttons wrap below it. */
   .element-header { flex-wrap: wrap; row-gap: 0.3rem; }
@@ -4385,4 +5012,36 @@ onMounted(() => {
   .element-title { flex: 1 1 150px; }
   .element-actions { margin-left: auto; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .asset-thumb-wrap { background-color: #eef0f4; background-image: linear-gradient(45deg, #dde1e8 25%, transparent 25%, transparent 75%, #dde1e8 75%), linear-gradient(45deg, #dde1e8 25%, transparent 25%, transparent 75%, #dde1e8 75%); }
+:root[data-theme='light'] .asset-item.unused .asset-use { color: #b45309; }
+:root[data-theme='light'] .drop-menu > button:hover { background: rgba(0, 0, 0, 0.05); }
+:root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-secondary-sm:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .live-badge { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .config-notes a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-icon:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-icon.danger:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .btn-add-main { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-mini.danger:hover:not(:disabled) { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .el-tabs button.on { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rename-btn:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .overlay-off-note { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .look-sec-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge-remove-override:hover { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .badge-alias-to { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .badge-alias-add-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .align-btn-group button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-clear-poster:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .element-warn { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .warn-list { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .compare-x:hover { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .compare-add { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .item-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-back:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .beta-badge { color: var(--text-secondary); }
 </style>

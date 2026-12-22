@@ -14,11 +14,13 @@ written to the overlay refresh log.
 """
 from __future__ import annotations
 
+import json
 import threading
 import time
+from collections import OrderedDict
 import uuid
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .config import logger
 from . import database as db
@@ -134,6 +136,11 @@ def record_send(
     try:
         if not rating_key or not template_id:
             return
+        # v1.9.162: collection posters have no overlays and Overlay Refresh never
+        # touches them (pj: collections are made by hand, without overlays).
+        if is_collection or template_id == "collection" or db.is_collection_key(rating_key):
+            db.delete_overlay_state(server_id, rating_key, season_index)
+            return
         opts = dict(options or {})
         if not _has_overlays(opts, template_id):
             db.delete_overlay_state(server_id, rating_key, season_index)
@@ -200,6 +207,15 @@ def record_send(
         logger.debug("[OVERLAY_REFRESH] record_send failed for %s/%s: %s", server_id, rating_key, e)
 
 
+def _is_collection_state(state: Dict[str, Any]) -> bool:
+    """A tracked collection poster (tracked before v1.9.162)."""
+    try:
+        return bool(state.get("is_collection")) or db.is_collection_key(str(state.get("rating_key") or "")) \
+            or db.is_collection_key(str(state.get("meta_rating_key") or ""))
+    except Exception:
+        return bool(state.get("is_collection"))
+
+
 def is_clean_base(state: Dict[str, Any]) -> bool:
     """An overlay-only tracked poster (poster modes): its base is the clean copy."""
     return (state.get("options") or {}).get("_source_kind") == CLEAN_BASE
@@ -238,6 +254,8 @@ def _fresh_options(state: Dict[str, Any]) -> Dict[str, Any]:
         log_prefix="[OVERLAY_REFRESH] ",
     )
     opts["metadata"] = dict(opts.get("metadata") or {}, media_server=state.get("server_id"))
+    if state.get("season_index") is not None and opts.get("season_number") in (None, ""):
+        opts["season_number"] = str(state["season_index"])
     return opts
 
 
@@ -306,7 +324,7 @@ _DESIGN_WORDS = [
     ("position", ("position_x", "position_y", "anchor", "horizontal_align", "vertical_align",
                   "horizontal_offset", "vertical_offset", "queue", "queue_positions")),
     ("size", ("scale", "max_width", "max_height", "font_size", "addon_scale", "width", "height")),
-    ("image", ("asset_id", "url", "image", "badge_assets", "full_cover")),
+    ("image", ("asset_id", "url", "image", "badge_assets", "full_cover", "avatar_round")),
     ("text", ("text",)),
     ("font", ("font_family", "font_path", "font_weight", "font_style")),
     ("outline", ("stroke_width", "stroke_color")),
@@ -541,6 +559,52 @@ def _upload_tracked(client, server_id: str, state: Dict[str, Any], payload: byte
     return new_key
 
 
+# v1.9.150: one title tracked on Plex, Jellyfin and Silo was drawn three times
+# per refresh, with the same inputs. The last few renders are kept by their
+# inputs, so the copies after the first reuse it (the "Media server" overlay rule
+# puts the server in the options, so a copy that looks different still renders).
+_RENDER_MEMO: "OrderedDict[str, Dict[Any, Any]]" = OrderedDict()
+_RENDER_MEMO_LOCK = threading.Lock()
+_RENDER_MEMO_SIZE = 2  # a drawn poster is ~25 MB in memory; copies of one title come one after another
+
+
+def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool) -> Tuple[bytes, str]:
+    from .rendering import render_poster_image
+    from .api.save import encode_poster_for_plex
+    key: Optional[str] = None
+    try:
+        from .overlay_engine import overlay_elements_for_options
+        key_opts = opts
+        elements = overlay_elements_for_options(dict(state.get("options") or {}), state.get("template_id"))
+        if not any(str(c.get("field") or "").lower() == "media_server"
+                   for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):
+            # No overlay looks at the server, so its name doesn't change the picture.
+            meta = dict(opts.get("metadata") or {})
+            meta.pop("media_server", None)
+            key_opts = {**opts, "metadata": meta}
+        key = json.dumps([state.get("template_id"), state.get("background_url"), state.get("logo_url"), key_opts],
+                         sort_keys=True, default=str)
+    except Exception:
+        key = None
+    entry: Optional[Dict[Any, Any]] = None
+    if key is not None:
+        with _RENDER_MEMO_LOCK:
+            entry = _RENDER_MEMO.get(key)
+            if entry is not None and for_plex in entry:
+                return entry[for_plex]
+    img = entry["img"] if entry is not None else render_poster_image(
+        state["template_id"], state["background_url"], state.get("logo_url"), opts)
+    out = encode_poster_for_plex(img, for_plex=for_plex)
+    if key is not None:
+        with _RENDER_MEMO_LOCK:
+            slot = _RENDER_MEMO.setdefault(key, {"img": img})
+            slot[for_plex] = out
+            _RENDER_MEMO.move_to_end(key)
+            while len(_RENDER_MEMO) > _RENDER_MEMO_SIZE:
+                _RENDER_MEMO.popitem(last=False)
+    return out
+
+
 def refresh_state(state: Dict[str, Any], checked: Optional[Dict[str, Any]] = None, source: str = "overlay_refresh") -> Dict[str, Any]:
     """Re-render one tracked poster from its stored source art and upload it.
     Returns {"status": "updated"|"failed", "detail": ...}."""
@@ -571,9 +635,9 @@ def refresh_state(state: Dict[str, Any], checked: Optional[Dict[str, Any]] = Non
     opts = checked["options"]
     if clean_base:
         img = overlay_only.render_overlay_only(base, opts, template_id=state["template_id"])
+        payload, content_type = encode_poster_for_plex(img, for_plex=is_plex)
     else:
-        img = render_poster_image(state["template_id"], state["background_url"], state.get("logo_url"), opts)
-    payload, content_type = encode_poster_for_plex(img, for_plex=is_plex)
+        payload, content_type = _render_shared(state, opts, is_plex)
     original_key = rating_key
     rating_key = _upload_tracked(client, server_id, state, payload, content_type)
     if clean_base and str(rating_key) != str(original_key):
@@ -1005,7 +1069,8 @@ def prune_without_overlays(pairs: Optional[List[tuple]] = None) -> int:
     try:
         states = db.get_overlay_states(pairs) if pairs is not None else db.get_all_overlay_states()
         for state in states:
-            if not state_overlay_ids(state):
+            # v1.9.162: collection posters are no longer tracked (they get no overlays).
+            if not state_overlay_ids(state) or _is_collection_state(state):
                 db.delete_overlay_state(state["server_id"], state["rating_key"], state.get("season_index"))
                 removed += 1
     except Exception as e:
@@ -1040,6 +1105,10 @@ def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
             from . import maintainerr_client, maintainerr_data
             if maintainerr_client.is_configured() and maintainerr_data.sync(force=True):
                 out["maintainerr"] = 1
+        if needs.get("seerr"):
+            from . import seerr_client, seerr_data
+            if seerr_client.is_configured() and seerr_data.sync(force=True):
+                out["seerr"] = 1
         if needs["lists"]:
             out["lists"] = list_sources.refresh_due(needs["lists"])
         if needs["ratings"]:
@@ -1051,9 +1120,10 @@ def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
                         out["ratings"] += mdb.prefetch_ratings(kind, ids)
     except Exception as e:
         logger.info("[OVERLAY_REFRESH] Updating lists/ratings before the run failed: %s", e)
-    if out["lists"] or out["ratings"] or out.get("maintainerr"):
-        logger.info("[OVERLAY_REFRESH] Updated %d list(s), %d rating(s)%s before checking", out["lists"], out["ratings"],
-                    " and the Maintainerr removal dates" if out.get("maintainerr") else "")
+    if out["lists"] or out["ratings"] or out.get("maintainerr") or out.get("seerr"):
+        logger.info("[OVERLAY_REFRESH] Updated %d list(s), %d rating(s)%s%s before checking", out["lists"], out["ratings"],
+                    " and the Maintainerr removal dates" if out.get("maintainerr") else "",
+                    " and the Seerr requests" if out.get("seerr") else "")
     return out
 
 
@@ -1098,6 +1168,10 @@ def refresh_all_data() -> Dict[str, Any]:
             from . import maintainerr_client, maintainerr_data
             if maintainerr_client.is_configured():
                 out["maintainerr"] = 1 if maintainerr_data.sync(force=True) else 0
+        if needs.get("seerr"):
+            from . import seerr_client, seerr_data
+            if seerr_client.is_configured():
+                out["seerr"] = 1 if seerr_data.sync(force=True) else 0
         if needs["lists"]:
             out["lists"] = list_sources.refresh_due(needs["lists"], force=True)
             data_refresh_status["lists"] = out["lists"]
@@ -1145,17 +1219,22 @@ def start_data_refresh() -> bool:
 
 
 def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
-              force: bool = False, scheduled: bool = False, remove: bool = False) -> Dict[str, Any]:
+              force: bool = False, scheduled: bool = False, remove: bool = False,
+              scope: str = "all") -> Dict[str, Any]:
     """Check (apply=False) or check-and-refresh (apply=True) every tracked
     poster in one group, or with remove=True re-send them without overlays.
-    Progress goes to run_status[group_id]."""
+    scope (v1.9.128): "all", "posters" (no title cards) or "cards" (the
+    group's title cards only); v1.9.137 adds "thumbs" (the overlays on the
+    server's own thumb art only). Progress goes to run_status[group_id]."""
+    if scope not in ("all", "posters", "cards", "thumbs"):
+        scope = "all"
     run_id = uuid.uuid4().hex[:12]
     apply = apply or remove
     mode = "remove" if remove else ("apply" if apply else "check")
     _update_status(group_id, {
         "state": "running", "mode": mode, "run_id": run_id, "total": 0, "processed": 0,
         "current": "", "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0,
-        "error": None, "items": [], "started_at": datetime.now().isoformat(timespec="seconds"),
+        "error": None, "items": [], "cards": None, "thumbs": None, "scope": scope, "started_at": datetime.now().isoformat(timespec="seconds"),
     })
     group = None
     log_entries: List[Dict[str, Any]] = []
@@ -1163,14 +1242,17 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         group = find_group(group_id)
         if not group:
             raise ValueError("Library group not found")
-        prune_without_overlays(group_pairs(group))
-        restored = {} if remove else restore_parked(group_pairs(group))
-        if not remove:
-            try:
-                adopt_group_copies(group)
-            except Exception as e:
-                logger.warning("[OVERLAY_REFRESH] tracking other servers' copies failed: %s", e)
-        states = db.get_overlay_states(group_pairs(group))
+        restored = {}
+        do_posters = scope in ("all", "posters")
+        if do_posters:
+            prune_without_overlays(group_pairs(group))
+            restored = {} if remove else restore_parked(group_pairs(group))
+            if not remove:
+                try:
+                    adopt_group_copies(group)
+                except Exception as e:
+                    logger.warning("[OVERLAY_REFRESH] tracking other servers' copies failed: %s", e)
+        states = db.get_overlay_states(group_pairs(group)) if do_posters else []
         if only_keys is not None:
             wanted = set(only_keys)
             states = [s for s in states if state_key(s) in wanted]
@@ -1179,6 +1261,10 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         kept_states = []
         overlay_only_keys = set()
         for st in states:
+            if _is_collection_state(st):
+                # v1.9.162: collection posters are never refreshed; stop tracking them.
+                db.delete_overlay_state(st["server_id"], st["rating_key"], st.get("season_index"))
+                continue
             pmode = poster_mode.gate(st["server_id"], str(st["rating_key"]), st.get("library_id"),
                                      st.get("media_type") == "tv")
             if pmode == "leave_alone":
@@ -1188,9 +1274,19 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                 if pmode == "overlay_only":
                     overlay_only_keys.add(state_key(st))
         states = kept_states
+        # v1.9.128: the group's title cards (title_card_overlays.py) are done
+        # after the posters: all of them on a whole-group run, else only the
+        # episodes whose "card:" keys were picked.
+        from . import title_card_overlays, thumb_overlays
+        card_only = title_card_overlays.parse_keys(only_keys) if only_keys is not None else None
+        do_cards = scope in ("all", "cards") and (only_keys is None or bool(card_only))
+        # v1.9.137: then the overlays on the server's own thumb art.
+        thumb_only = thumb_overlays.parse_keys(only_keys) if only_keys is not None else None
+        do_thumbs = scope in ("all", "thumbs") and (only_keys is None or bool(thumb_only))
         if not remove:
             _update_status(group_id, {"current": "Updating lists and ratings"})
-            prepare_data(states)
+            prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else [])
+                         + (thumb_overlays.prepare_states(group) if do_thumbs else []))
         _update_status(group_id, {"total": len(states)})
         items: List[Dict[str, Any]] = []
         counts = {"changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0, "gone": 0}
@@ -1293,8 +1389,51 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                 })
             _update_status(group_id, {**counts, "items": items[-500:]})
 
+        cards: Dict[str, int] = {}
+        if do_cards:
+            def card_item(entry: Dict[str, Any]) -> None:
+                items.append(entry)
+                if apply:
+                    log_entries.append({
+                        "server_id": entry["server_id"], "rating_key": entry["rating_key"],
+                        "season_index": None, "title": entry["title"],
+                        "status": entry["status"], "detail": entry["reason"],
+                    })
+                _update_status(group_id, {"items": items[-500:]})
+
+            cards = title_card_overlays.run_for_group(
+                group, mode, force=force, report=card_item, only=card_only,
+                progress=lambda text: _update_status(group_id, {"current": text}))
+            if not any(cards.values()):  # failures count, even with nothing checked
+                cards = {}
+
+        thumbs: Dict[str, int] = {}
+        if do_thumbs:
+            def thumb_item(entry: Dict[str, Any]) -> None:
+                items.append(entry)
+                if apply:
+                    log_entries.append({
+                        "server_id": entry["server_id"], "rating_key": entry["rating_key"],
+                        "season_index": None, "title": entry["title"],
+                        "status": entry["status"], "detail": entry["reason"],
+                    })
+                _update_status(group_id, {"items": items[-500:]})
+
+            thumbs = thumb_overlays.run_for_group(
+                group, mode, force=force, report=thumb_item, only=thumb_only,
+                progress=lambda text: _update_status(group_id, {"current": text}))
+            if not any(thumbs.values()):
+                thumbs = {}
+
         stats = {"checked": len(states), **counts}
+        if scope != "all":
+            stats["scope"] = scope
+        if cards:
+            stats["cards"] = cards
+        if thumbs:
+            stats["thumbs"] = thumbs
         _update_status(group_id, {"state": "done", "processed": len(states), "current": "", **counts,
+                                  "cards": cards or None, "thumbs": thumbs or None,
                                   "items": items[-500:], "finished_at": datetime.now().isoformat(timespec="seconds")})
         if apply:
             db.add_overlay_refresh_log(run_id, group_id, log_entries)
@@ -1314,19 +1453,24 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
 
 
 def start_run(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
-              force: bool = False, scheduled: bool = False, remove: bool = False) -> bool:
+              force: bool = False, scheduled: bool = False, remove: bool = False,
+              scope: str = "all") -> bool:
     """Start run_group() in a background thread. False if one is already running."""
     with run_status_lock:
         if (run_status.get(group_id) or {}).get("state") == "running":
             return False
         run_status.setdefault(group_id, {})["state"] = "running"
-    threading.Thread(target=run_group, args=(group_id, apply, only_keys, force, scheduled, remove), daemon=True).start()
+    threading.Thread(target=run_group, args=(group_id, apply, only_keys, force, scheduled, remove, scope), daemon=True).start()
     return True
 
 
 def _notify(group: dict, stats: Dict[str, int], items: List[Dict[str, Any]], scheduled: bool) -> None:
     """Summary notification; a scheduled run that changed nothing stays quiet."""
-    if scheduled and not stats.get("updated") and not stats.get("failed") and not stats.get("removed"):
+    cards = stats.get("cards") or {}
+    thumbs = stats.get("thumbs") or {}
+    if (scheduled and not stats.get("updated") and not stats.get("failed") and not stats.get("removed")
+            and not cards.get("updated") and not cards.get("failed") and not cards.get("removed")
+            and not thumbs.get("updated") and not thumbs.get("failed") and not thumbs.get("removed")):
         return
     try:
         from .api.notifications import send_overlay_refresh_notification

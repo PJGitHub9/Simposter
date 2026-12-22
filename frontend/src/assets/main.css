@@ -1,5 +1,30 @@
 @import './base.css';
 
+/* Type system (same for every theme). One sans for the whole UI, one mono for
+   code, ids and logs, and a fixed size scale with roughly 1.15 steps. */
+:root {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --fs-caption: 11px;
+  --fs-meta: 12px;
+  --fs-small: 13px;
+  --fs-body: 14px;
+  --fs-lead: 16px;
+  --fs-title: 18px;
+  --fs-heading: 20px;
+  --fs-page: 24px;
+  --accent-contrast: #06120f;
+}
+
+/* Form controls use the browser's own font unless told otherwise (Arial on
+   Windows), which is why buttons never matched the text around them. */
+button, input, select, textarea, optgroup {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
 :root,
 :root[data-theme='neon'] {
   --surface: #0f1117;
@@ -9,16 +34,12 @@
   --accent-2: #5b8dee;
   --muted: #9aa4bf;
   --border: #1c2233;
-  --radius: 18px;
-  --shadow:
-    0 20px 70px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(255, 255, 255, 0.02);
-  --bg: radial-gradient(circle at 20% 20%, rgba(61, 214, 183, 0.14), transparent 35%),
-    radial-gradient(circle at 80% 0%, rgba(91, 141, 238, 0.1), transparent 30%),
-    #070910;
-  --text-primary: #eef2ff;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --bg: #070910;
+  --text-primary: #e4e7ee;
   --text-secondary: #9aa4bf;
-  --text-tertiary: #5c6580;
+  --text-tertiary: #727b96;
   --text-muted: #9aa4bf;
   --bg-primary: #0a0c12;
 }
@@ -32,10 +53,10 @@
   --accent-2: #818cf8;
   --muted: #94a3b8;
   --border: #334155;
-  --bg: radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.08), transparent 40%), #0f172a;
+  --bg: #0f172a;
   --text-primary: #e2e8f0;
   --text-secondary: #94a3b8;
-  --text-tertiary: #64748b;
+  --text-tertiary: #8190a5;
   --text-muted: #94a3b8;
   --bg-primary: #0f172a;
 }
@@ -48,10 +69,10 @@
   --accent-2: #8be9fd;
   --muted: #c3c8e8;
   --border: #313244;
-  --bg: radial-gradient(circle at 30% 20%, rgba(255, 121, 198, 0.12), transparent 40%), #181825;
+  --bg: #181825;
   --text-primary: #f8f8f2;
   --text-secondary: #c3c8e8;
-  --text-tertiary: #6272a4;
+  --text-tertiary: #7d8bbd;
   --text-muted: #c3c8e8;
   --bg-primary: #181825;
 }
@@ -64,7 +85,7 @@
   --accent-2: #81a1c1;
   --muted: #c0c8d7;
   --border: #2e3a46;
-  --bg: radial-gradient(circle at 20% 10%, rgba(136, 192, 208, 0.12), transparent 40%), #1b2630;
+  --bg: #1b2630;
   --text-primary: #eceff4;
   --text-secondary: #c0c8d7;
   --text-tertiary: #8896b3;
@@ -83,7 +104,7 @@
   --bg: #000000;
   --text-primary: #f0f0f5;
   --text-secondary: #a8b0c0;
-  --text-tertiary: #5c6480;
+  --text-tertiary: #727a96;
   --text-muted: #a8b0c0;
   --bg-primary: #000000;
 }
@@ -97,14 +118,20 @@
   --muted: #5c6475;
   --border: #dbe2ef;
   --bg: #f4f6fb;
-  --shadow:
-    0 10px 40px rgba(0, 0, 0, 0.08),
-    0 0 0 1px rgba(0, 0, 0, 0.03);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --text-primary: #1e293b;
   --text-secondary: #5c6475;
-  --text-tertiary: #94a3b8;
+  --text-tertiary: #5f6b7d;
   --text-muted: #5c6475;
   --bg-primary: #eef1f7;
+  /* Used by components with a dark fallback; defined for light only so dark themes keep it. */
+  --surface-alt: #eef1f7;
+  --input-bg: #ffffff;
+  --bg-secondary: #eef1f7;
+  --hover: #e6eaf2;
+  --surface-hover: #e6eaf2;
+  --fg: #1e293b;
+  --text-color: #1e293b;
 }
 
 body {
@@ -129,60 +156,54 @@ a {
 }
 
 .glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
 }
 
 :root[data-theme='light'] .glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.9));
-  backdrop-filter: blur(20px);
+  background: #ffffff;
 }
 
-/* Send-to-Plex button variant */
+/* Primary action (send to the server). Filled with the theme accent. */
 .btn-plex {
-  background: linear-gradient(120deg, #ff8a65, #ff7043);
-  color: #fff;
-  border: none;
-  box-shadow: 0 6px 18px rgba(255, 112, 67, 0.12);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
 }
 .btn-plex:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(255, 112, 67, 0.18);
+  background: color-mix(in srgb, var(--accent) 88%, white);
 }
 
-/* Save-to-disk button variant */
+/* Secondary action (save to disk and the like). Quiet outline. */
 .btn-save {
-  background: linear-gradient(120deg, #7a6bff, #9b8bff);
-  color: #fff;
-  border: none;
-  box-shadow: 0 6px 18px rgba(122, 107, 255, 0.12);
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
   padding: 8px 12px;
-  border-radius: 10px;
-  font-weight: 600;
+  border-radius: 8px;
+  font-weight: 500;
   cursor: pointer;
 }
 .btn-save:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(122, 107, 255, 0.18);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
 }
 
 /* Select dropdown styling for better contrast */
 select {
   background: var(--surface-soft);
-  color: #ffffff;
+  color: var(--text-primary);
   border: 1px solid var(--border);
 }
 
 select option {
   background: var(--surface);
-  color: #ffffff;
+  color: var(--text-primary);
   padding: 8px;
 }
 
@@ -231,8 +252,8 @@ select optgroup {
    ============================================ */
 
 /* Smooth transitions for all interactive elements */
-input, select, textarea, .glass, a {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+input, select, textarea, a {
+  transition: border-color 0.12s, background-color 0.12s, color 0.12s;
 }
 
 /* Button hover: only apply lift to primary CTAs (.btn-plex, .btn-save) via their own rules */
@@ -250,7 +271,7 @@ select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(61, 214, 183, 0.1);
+  box-shadow: none;
 }
 
 :root[data-theme='light'] input:focus,
@@ -260,18 +281,7 @@ textarea:focus {
 }
 
 /* Glass panel hover effect */
-.glass:hover {
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(255, 255, 255, 0.04);
-}
 
-:root[data-theme='light'] .glass:hover {
-  box-shadow:
-    0 12px 48px rgba(0, 0, 0, 0.12),
-    0 0 0 1px rgba(0, 0, 0, 0.05);
-}
 
 /* Loading spinner animation (can be used with .spinner class) */
 @keyframes pulse {
@@ -296,7 +306,7 @@ textarea:focus {
 }
 
 .badge-active {
-  animation: badge-pulse 2s ease-in-out infinite;
+  animation: none;
 }
 
 /* Smooth scroll behavior */
@@ -408,3 +418,254 @@ select:disabled {
   background: rgba(0, 0, 0, 0.22);
   background-clip: padding-box;
 }
+
+
+/* ============================================
+   Quieter look (simposter-v2): the app frame sits flush with the window
+   instead of floating rounded panels, keyboard focus is always visible,
+   and motion respects the system setting.
+   ============================================ */
+#app { padding: 0; }
+.shell { gap: 0 !important; min-height: 100vh !important; }
+.workspace { gap: 0 !important; }
+.top-nav.glass { border-radius: 0; border-width: 0 0 1px 0; background: var(--surface-strong); }
+.workspace > .sidebar.glass { border-radius: 0; border-width: 0 1px 0 0; }
+.main-pane.glass { border: 0; border-radius: 0; background: transparent !important; padding: 20px 24px !important; }
+
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* One page-title style everywhere (simposter-v2 UI cleanup). */
+.main-pane h1.page-title,
+.main-pane h2.page-title {
+  font-size: var(--fs-page) !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+  margin: 0 0 4px !important;
+  color: var(--text-primary) !important;
+}
+
+/* UI animations (v1.9.111): only with Settings > Performance > UI animations on,
+   and never for reduced-motion systems. Short, and no fill after the end, so
+   nothing stays transformed (a transform breaks position:fixed children). */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] .main-pane > :not(.section-tabs):last-child {
+    animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* History (v1.9.136): rows slide in one after another when the page opens
+     (and when a filter or a new page brings new rows). */
+  :root[data-motion='on'] .history-table > tbody > tr {
+    animation: sp-slide 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(var(--row-i, 0) * 0.025s);
+  }
+  :root[data-motion='on'] .grid-block .grid > .card,
+  :root[data-motion='on'] .movie-card {
+    animation: sp-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(2), :root[data-motion='on'] .movie-card:nth-child(2) { animation-delay: 0.03s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(3), :root[data-motion='on'] .movie-card:nth-child(3) { animation-delay: 0.06s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(4), :root[data-motion='on'] .movie-card:nth-child(4) { animation-delay: 0.09s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(5), :root[data-motion='on'] .movie-card:nth-child(5) { animation-delay: 0.12s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(6), :root[data-motion='on'] .movie-card:nth-child(6) { animation-delay: 0.15s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(7), :root[data-motion='on'] .movie-card:nth-child(7) { animation-delay: 0.18s; }
+  :root[data-motion='on'] .grid-block .grid > .card:nth-child(n+8), :root[data-motion='on'] .movie-card:nth-child(n+8) { animation-delay: 0.21s; }
+
+  /* Poster cards react to the pointer: lift, glow and a slight zoom. */
+  :root[data-motion='on'] .grid-block .grid > .card:hover { transform: translateY(-5px); }
+  :root[data-motion='on'] .grid-block .grid > .card .thumb {
+    transition: box-shadow 0.22s ease, transform 0.22s ease;
+  }
+  :root[data-motion='on'] .grid-block .grid > .card:hover .thumb {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+    transform: scale(1.02);
+  }
+  :root[data-motion='on'] .movie-card:hover {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  :root[data-motion='on'] .preset-card { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+  :root[data-motion='on'] .preset-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  }
+
+  /* Windows and pop-outs grow into place; their backdrop fades. */
+  :root[data-motion='on'] .modal-overlay,
+  :root[data-motion='on'] .modal-backdrop { animation: sp-fade 0.2s ease; }
+  :root[data-motion='on'] .modal-overlay > *,
+  :root[data-motion='on'] .modal-backdrop > * { animation: sp-grow 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Toasts slide in from the right. */
+  :root[data-motion='on'] .notification-container > .notification { animation: sp-slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Side menu: links ease their colour and background. */
+  :root[data-motion='on'] .nav-btn,
+  :root[data-motion='on'] .submenu-btn { transition: background-color 0.18s ease, color 0.18s ease, padding-left 0.18s ease; }
+  :root[data-motion='on'] .submenu-btn:hover:not(.active) { padding-left: 14px; }
+
+  /* Change highlights (v1.9.122, directives/flash.ts). Something that just
+     changed glows once in the accent colour (red for a failure); a badge
+     pops; a table row lights up; a new editor preview fades in. */
+  :root[data-motion='on'] .sp-flash { animation: sp-glow 0.9s ease-out; }
+  :root[data-motion='on'] .sp-flash-bad { animation: sp-glow-bad 0.9s ease-out; }
+  :root[data-motion='on'] .sp-flash-pop { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  :root[data-motion='on'] .sp-flash-row { animation: sp-row 1s ease-out; }
+  :root[data-motion='on'] .sp-swap { animation: sp-swap 0.3s ease-out; }
+  /* Resend on a poster card: the tick draws itself. */
+  :root[data-motion='on'] .sp-check { stroke-dasharray: 24; animation: sp-draw 0.32s ease-out 0.05s backwards; }
+
+  /* v1.9.124, Presets and Overlays pages. */
+  /* Small menus (Import, the ⋯ menus) grow down from their button. */
+  :root[data-motion='on'] .drop-menu,
+  :root[data-motion='on'] .template-manager .more-menu { transform-origin: top right; animation: sp-menu 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Things that open on the page rise into place: an opened preset, a New
+     preset form, the Your images grid. */
+  :root[data-motion='on'] .preset-card-body,
+  :root[data-motion='on'] .new-form,
+  :root[data-motion='on'] .images-body { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Walkthroughs (Poster setup, a library's Artwork, Batch Edit's import): each
+     step rises in and the progress bar slides along. */
+  :root[data-motion='on'] .gs-step { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .gs-progress-fill { transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Jump bar chips and the In preview tag. */
+  :root[data-motion='on'] .jump-chip { transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease; }
+  :root[data-motion='on'] .jump-chip:hover { transform: translateY(-1px); }
+  :root[data-motion='on'] .in-preview { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  /* Image tiles and overlay rows lift a little under the pointer. */
+  :root[data-motion='on'] .asset-item,
+  :root[data-motion='on'] .config-item { transition: background 0.15s ease, transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+  :root[data-motion='on'] .asset-item:hover,
+  :root[data-motion='on'] .config-item:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+  /* New image tiles pop in, deleted ones shrink away, the rest slide over. */
+  :root[data-motion='on'] .tile-enter-active { transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1.3); }
+  :root[data-motion='on'] .tile-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+  :root[data-motion='on'] .tile-enter-from,
+  :root[data-motion='on'] .tile-leave-to { opacity: 0; transform: scale(0.9); }
+  :root[data-motion='on'] .tile-move { transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Dragging files over Your images: the box breathes until they're dropped. */
+  :root[data-motion='on'] .images-card.dragging { animation: sp-breathe 1.2s ease-in-out infinite; }
+
+  /* v1.9.134. */
+  /* Buttons give a little under a press. */
+  :root[data-motion='on'] :is(.btn-plex, .btn-save, .bb-primary, .bb-ghost, .bt-btn-sm, .tc-chip, .chip, .section-tab, .batch-mode button) {
+    transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  }
+  :root[data-motion='on'] :is(.btn-plex, .btn-save, .bb-primary, .bb-ghost, .bt-btn-sm, .tc-chip, .chip):active:not(:disabled) { transform: scale(0.97); }
+
+  /* Batch Edit: the three mode cards lift under the pointer, the picked one
+     glows, and the options below rise in when you switch. */
+  :root[data-motion='on'] .batch-mode button:hover:not(.on) { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); }
+  :root[data-motion='on'] .batch-mode button.on { box-shadow: 0 0 0 1px var(--accent), 0 6px 22px color-mix(in srgb, var(--accent) 22%, transparent); }
+  :root[data-motion='on'] .controls-panel > .bt,
+  :root[data-motion='on'] .controls-panel > section.bt { animation: sp-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* The bar at the bottom slides up when you pick titles; the count pops. */
+  :root[data-motion='on'] .batch-bar { animation: sp-bar-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* A running import or batch: a light sweeps across the button and the bar. */
+  :root[data-motion='on'] .bb-primary.busy::after,
+  :root[data-motion='on'] .bt-bar span::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+    animation: sp-sheen 1.6s ease-in-out infinite;
+  }
+  :root[data-motion='on'] .bt-bar span { position: relative; overflow: hidden; }
+  /* Each title's result slides in as it finishes; the closing line rises in
+     with a glow, an error with a small shake. */
+  :root[data-motion='on'] .bt-results > li { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .bt-done { animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), sp-glow-text 1.4s ease-out; }
+  :root[data-motion='on'] .bt-error { animation: sp-nudge 0.4s ease; }
+  :root[data-motion='on'] .bt-warn { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Walkthrough steps at the top of Import: a finished step's tick pops. */
+  :root[data-motion='on'] .mba-steps li.done::before { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+
+  /* Unsaved changes: the marks pop in and the amber edge draws down the
+     section, so you see the moment something changes. */
+  :root[data-motion='on'] :is(.unsaved-dot, .unsaved-badge, .lp-nav-unsaved) { display: inline-block; animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
+  :root[data-motion='on'] .lp-sec-unsaved > .lp-panel { animation: sp-edge 0.45s ease-out; }
+  :root[data-motion='on'] .section-unsaved { transition: border-color 0.3s ease, background-color 0.3s ease; }
+
+  /* List view: rows fade in a few at a time and ease their highlight. */
+  :root[data-motion='on'] .list-row { animation: sp-fade 0.3s ease backwards; }
+  :root[data-motion='on'] .list-row:nth-child(2) { animation-delay: 0.02s; }
+  :root[data-motion='on'] .list-row:nth-child(3) { animation-delay: 0.04s; }
+  :root[data-motion='on'] .list-row:nth-child(4) { animation-delay: 0.06s; }
+  :root[data-motion='on'] .list-row:nth-child(5) { animation-delay: 0.08s; }
+  :root[data-motion='on'] .list-row:nth-child(6) { animation-delay: 0.1s; }
+  :root[data-motion='on'] .list-row:nth-child(7) { animation-delay: 0.12s; }
+  :root[data-motion='on'] .list-row:nth-child(8) { animation-delay: 0.14s; }
+  :root[data-motion='on'] .list-row:nth-child(n+9) { animation-delay: 0.16s; }
+  :root[data-motion='on'] .list-row td { transition: background-color 0.15s ease; }
+
+  /* Title cards on a show's page pop in like poster cards and lift under the pointer. */
+  :root[data-motion='on'] .tc-grid > .tc-item { animation: sp-pop 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(2) { animation-delay: 0.03s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(3) { animation-delay: 0.06s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(4) { animation-delay: 0.09s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(5) { animation-delay: 0.12s; }
+  :root[data-motion='on'] .tc-grid > .tc-item:nth-child(n+6) { animation-delay: 0.15s; }
+  :root[data-motion='on'] .tc-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  :root[data-motion='on'] .tc-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
+
+  /* Toasts and the Activity panel: the tick draws itself, a cross draws in. */
+  :root[data-motion='on'] .notification .sp-tick { stroke-dasharray: 20; animation: sp-draw20 0.4s ease-out 0.15s backwards; }
+  :root[data-motion='on'] .notification .sp-x { stroke-dasharray: 9; animation: sp-draw9 0.25s ease-out 0.15s backwards; }
+  :root[data-motion='on'] .act-ring .ok path { stroke-dasharray: 24; animation: sp-draw 0.35s ease-out backwards; }
+
+  /* Side menu and Settings sections: the accent bar by the open page grows
+     in; a Settings section fades in when you switch to it. Fade only, as the
+     sections hold windows that a moving parent would shift. */
+  :root[data-motion='on'] :is(.nav-btn, .submenu-btn).active::before,
+  :root[data-motion='on'] .tabs-container .tab.active::before { animation: sp-bar-grow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .tabs-container .tab { transition: background-color 0.18s ease, color 0.18s ease; }
+  @media (max-width: 900px) {
+    :root[data-motion='on'] .tabs-container .tab.active::before { animation-name: sp-bar-grow-x; }
+  }
+  :root[data-motion='on'] .tab-content-wrapper > * { animation: sp-fade 0.22s ease; }
+  /* The Saved line at the top of Settings rises in; a save error shakes. */
+  :root[data-motion='on'] .save-status.success { display: inline-block; animation: sp-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), sp-glow-text 1.4s ease-out; }
+  :root[data-motion='on'] .save-status.error { display: inline-block; animation: sp-nudge 0.4s ease; }
+}
+@keyframes sp-bar-grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes sp-bar-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes sp-bar-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes sp-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes sp-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@keyframes sp-edge { from { box-shadow: inset 0 0 0 #fbbf24; } 40% { box-shadow: inset 6px 0 0 #fbbf24; } to { box-shadow: inset 3px 0 0 #fbbf24; } }
+@keyframes sp-glow-text { 0% { text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); } 100% { text-shadow: none; } }
+@keyframes sp-draw20 { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+@keyframes sp-draw9 { from { stroke-dashoffset: 9; } to { stroke-dashoffset: 0; } }
+@keyframes sp-menu { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-breathe {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 24px color-mix(in srgb, var(--accent) 30%, transparent); }
+}
+@keyframes sp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sp-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sp-grow { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sp-glow {
+  0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 85%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; }
+}
+@keyframes sp-glow-bad {
+  0% { box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.85), 0 0 22px rgba(255, 107, 107, 0.5); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; }
+}
+@keyframes sp-badge-pop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes sp-row {
+  0% { background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+  100% { background-color: transparent; }
+}
+@keyframes sp-swap { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes sp-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes sp-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }

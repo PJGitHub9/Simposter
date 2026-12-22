@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref, computed, onMounted, watch } from 'vue'
 import { candidateThumb } from '@/services/mediuxImage'
 import { getApiBase } from '@/services/apiBase'
@@ -90,6 +91,13 @@ const saving = ref(false)
 const saveMessage = ref<string | null>(null)
 const saveError = ref<string | null>(null)
 
+// Square and thumb art start on the stock poster preset (the plain poster with
+// its logo), which suits most titles; the first preset otherwise.
+const DEFAULT_PRESET = 'stock-poster'
+function defaultPresetId(presets: PresetRecord[]): string {
+  return (presets.find((p) => p.id === DEFAULT_PRESET) || presets[0])?.id || ''
+}
+
 async function loadPresets() {
   loadingPresets.value = true
   try {
@@ -102,7 +110,7 @@ async function loadPresets() {
       }
       const presets = templatesData.value[selectedTemplate.value]?.presets || []
       if (!presets.find((p) => p.id === selectedPreset.value)) {
-        selectedPreset.value = presets[0]?.id || ''
+        selectedPreset.value = defaultPresetId(presets)
       }
     }
   } catch {
@@ -115,7 +123,7 @@ async function loadPresets() {
 watch(selectedTemplate, () => {
   const presets = availablePresets.value
   if (!presets.find((p) => p.id === selectedPreset.value)) {
-    selectedPreset.value = presets[0]?.id || ''
+    selectedPreset.value = defaultPresetId(presets)
   }
 })
 
@@ -427,15 +435,15 @@ onMounted(async () => {
 
         <template v-else>
           <div class="controls-row">
-            <div class="control">
+            <div v-if="templateKeys.length > 1" class="control">
               <label>Template</label>
-              <select v-model="selectedTemplate" :disabled="loadingPresets">
-                <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
+              <select aria-label="Template" v-model="selectedTemplate" :disabled="loadingPresets">
+                <option v-for="t in templateKeys" :key="t" :value="t">{{ templateLabel(t) }}</option>
               </select>
             </div>
             <div class="control">
               <label>Preset</label>
-              <select v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
+              <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
                 <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </div>
@@ -523,10 +531,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Renders this title's existing template/preset against a square (1:1) canvas, using
-            the poster/logo you pick above. Sends to Plex's dedicated square art slot (separate
-            from the regular poster and background/art — sending it won't overwrite either),
-            and/or saves a copy to disk for use with an external tool or client.
+            Makes a square version with this title's preset. Sending it fills Plex's square art slot; the poster and background stay as they are.
           </div>
         </template>
 
@@ -573,8 +578,8 @@ onMounted(async () => {
 }
 
 .modal-panel {
-  background: #12151f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 14px;
   width: 100%;
   max-width: 760px;
@@ -590,21 +595,21 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
-  color: #eef2ff;
+  color: var(--text-primary);
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
 .modal-year {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #6b7a99;
   font-weight: 400;
 }
@@ -619,7 +624,7 @@ onMounted(async () => {
   display: flex;
   transition: color 0.15s;
 }
-.btn-close:hover { color: #eef2ff; }
+.btn-close:hover { color: var(--text-primary); }
 
 .modal-body {
   padding: 18px 20px;
@@ -643,20 +648,18 @@ onMounted(async () => {
 }
 
 .control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
 }
 
 .control select {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   outline: none;
 }
 
@@ -676,9 +679,9 @@ onMounted(async () => {
 
 .preview-area {
   position: relative;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   aspect-ratio: 1 / 1;
   width: 100%;
   display: flex;
@@ -694,10 +697,8 @@ onMounted(async () => {
 }
 
 .poster-shift-control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
 }
 
@@ -710,17 +711,17 @@ onMounted(async () => {
 
 .poster-shift-control input[type='range'] {
   width: 100%;
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .poster-shift-control .slider-num {
   width: 100%;
   padding: 5px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -732,7 +733,7 @@ onMounted(async () => {
 
 .preview-loading, .preview-empty {
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: center;
   padding: 0 16px;
 }
@@ -744,8 +745,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #eef2ff;
-  font-size: 13px;
+  color: var(--text-primary);
+  font-size: var(--fs-small);
 }
 
 .picker-column {
@@ -757,10 +758,8 @@ onMounted(async () => {
 }
 
 .section-label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
   margin-bottom: 8px;
   display: flex;
@@ -779,18 +778,18 @@ onMounted(async () => {
   display: flex;
   transition: color 0.15s;
 }
-.refresh-btn:hover { color: #eef2ff; }
+.refresh-btn:hover { color: var(--text-primary); }
 
 .mini-select {
   padding: 2px 6px;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   text-transform: none;
   letter-spacing: normal;
   font-weight: 500;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   outline: none;
 }
@@ -798,14 +797,14 @@ onMounted(async () => {
 .section-empty {
   grid-column: 1 / -1;
   color: #4a5568;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 0;
 }
 
 .current-square-art-area {
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   aspect-ratio: 1 / 1;
   width: 140px;
   display: flex;
@@ -825,8 +824,8 @@ onMounted(async () => {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  color: rgba(255, 255, 255, 0.25);
-  font-size: 11px;
+  color: color-mix(in srgb, var(--text-primary) 25%, transparent);
+  font-size: var(--fs-caption);
   text-align: center;
   padding: 0 8px;
 }
@@ -842,15 +841,15 @@ onMounted(async () => {
 .poster-thumb {
   position: relative;
   aspect-ratio: 2 / 3;
-  background: #0a0b12;
-  border: 2px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-strong);
+  border: 2px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
   transition: border-color 0.15s, transform 0.1s;
 }
-.poster-thumb:hover { border-color: rgba(61, 214, 183, 0.35); }
-.poster-thumb.active { border-color: var(--accent, #3dd6b7); }
+.poster-thumb:hover { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.poster-thumb.active { border-color: var(--accent, var(--accent)); }
 .poster-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .textless-badge {
@@ -862,7 +861,7 @@ onMounted(async () => {
   font-weight: 700;
   text-align: center;
   color: #0a0b12;
-  background: var(--accent, #3dd6b7);
+  background: var(--accent, var(--accent));
   border-radius: 3px;
   padding: 1px 2px;
 }
@@ -877,8 +876,8 @@ onMounted(async () => {
 
 .logo-thumb {
   position: relative;
-  background: #0a0b12;
-  border: 2px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-strong);
+  border: 2px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 6px;
   padding: 6px 10px;
   cursor: pointer;
@@ -889,22 +888,22 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
 }
-.logo-thumb:hover { border-color: rgba(61, 214, 183, 0.35); }
-.logo-thumb.active { border-color: var(--accent, #3dd6b7); }
+.logo-thumb:hover { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.logo-thumb.active { border-color: var(--accent, var(--accent)); }
 .logo-thumb img { max-height: 28px; max-width: 100px; object-fit: contain; display: block; }
-.logo-thumb.no-logo { font-size: 11px; color: #6b7a99; }
+.logo-thumb.no-logo { font-size: var(--fs-caption); color: #6b7a99; }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
-  color: #a8b3cf;
+  color: var(--text-secondary);
 }
 .feedback.error {
   background: rgba(255, 80, 80, 0.1);
@@ -912,9 +911,9 @@ onMounted(async () => {
   color: #ff8080;
 }
 .feedback.success {
-  background: rgba(61, 214, 183, 0.1);
-  border: 1px solid rgba(61, 214, 183, 0.25);
-  color: #3dd6b7;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
 }
 
 .modal-footer {
@@ -923,34 +922,34 @@ onMounted(async () => {
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .btn-cancel {
   background: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #a8b3cf;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.btn-cancel:hover:not(:disabled) { color: #eef2ff; border-color: rgba(255,255,255,0.2); }
+.btn-cancel:hover:not(:disabled) { color: var(--text-primary); border-color: color-mix(in srgb, var(--text-primary) 20%, transparent); }
 .btn-cancel:disabled { opacity: 0.5; cursor: default; }
 
 .btn-send {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--accent, #3dd6b7);
+  background: var(--accent, var(--accent));
   border: none;
   color: #0a0b12;
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -972,4 +971,19 @@ onMounted(async () => {
     width: 100%;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-year { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .control label { color: var(--text-secondary); }
+:root[data-theme='light'] .poster-shift-control label { color: var(--text-secondary); }
+:root[data-theme='light'] .preview-loading,
+:root[data-theme='light'] .preview-empty { color: var(--text-secondary); }
+:root[data-theme='light'] .section-label { color: var(--text-secondary); }
+:root[data-theme='light'] .refresh-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .logo-thumb.no-logo { color: var(--text-secondary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
 </style>

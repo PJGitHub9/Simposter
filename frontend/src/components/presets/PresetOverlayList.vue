@@ -10,6 +10,8 @@ const props = defineProps<{
   modelValue: OverlayLists
   configs: { id: string; name: string }[]
   inherited?: boolean
+  /** No logo or text to draw under (title card overlays): hide the Above/Below choice. */
+  noBelow?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: OverlayLists]; override: [] }>()
 
@@ -52,7 +54,7 @@ function add() {
 </script>
 
 <template>
-  <div class="pol">
+  <div class="pol" :class="{ 'no-below': noBelow }">
     <div v-if="inherited" class="pol-inherited">
       <span>Same as series</span>
       <button type="button" class="pol-btn" @click="emit('override')">Use different overlays for seasons</button>
@@ -64,7 +66,7 @@ function add() {
         <span class="pol-name">{{ nameById.get(id) || 'Missing overlay' }}</span>
         <template v-if="!inherited">
           <template v-if="nameById.has(id)">
-            <select class="pol-where" :value="modelValue.below.includes(id) ? 'below' : 'above'"
+            <select v-if="!noBelow" class="pol-where" :value="modelValue.below.includes(id) ? 'below' : 'above'"
               @change="setBelow(id, ($event.target as HTMLSelectElement).value === 'below')">
               <option value="above">Above logo &amp; text</option>
               <option value="below">Below logo &amp; text</option>
@@ -74,7 +76,7 @@ function add() {
           </template>
           <button type="button" class="pol-icon danger" title="Remove from this preset" @click="remove(id)">×</button>
         </template>
-        <span v-else class="pol-where-static">{{ modelValue.below.includes(id) ? 'Below logo & text' : 'Above logo & text' }}</span>
+        <span v-else-if="!noBelow" class="pol-where-static">{{ modelValue.below.includes(id) ? 'Below logo & text' : 'Above logo & text' }}</span>
       </li>
     </ol>
     <div v-if="!inherited && addable.length" class="pol-add">
@@ -90,20 +92,28 @@ function add() {
 
 <style scoped>
 .pol { display: flex; flex-direction: column; gap: 8px; }
-.pol-inherited { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-secondary, #9aa); }
-.pol-empty, .pol-hint { margin: 0; font-size: 0.78rem; color: var(--text-secondary, #9aa); }
+.pol-inherited { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--fs-small); color: var(--text-secondary, #9aa); }
+.pol-empty, .pol-hint { margin: 0; font-size: var(--fs-meta); color: var(--text-secondary, #9aa); }
 .pol-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .pol-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; background: rgba(255, 255, 255, 0.02); }
+.pol.no-below .pol-row { flex-wrap: nowrap; }
+.pol.no-below .pol-name { flex-basis: 0; }
 .pol-row.missing .pol-name { color: #ffa502; font-style: italic; }
-.pol-pos { min-width: 18px; font-size: 0.72rem; color: var(--text-secondary, #9aa); }
-.pol-name { flex: 1 1 140px; min-width: 0; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pol-where { padding: 4px 6px; font-size: 0.78rem; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: var(--input-bg, #1b2030); color: var(--text-primary, #fff); }
-.pol-where-static { font-size: 0.75rem; color: var(--text-secondary, #9aa); }
+.pol-pos { min-width: 18px; font-size: var(--fs-caption); color: var(--text-secondary, #9aa); }
+.pol-name { flex: 1 1 140px; min-width: 0; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pol-where { padding: 4px 6px; font-size: var(--fs-meta); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: var(--input-bg, #1b2030); color: var(--text-primary, #fff); }
+.pol-where-static { font-size: var(--fs-meta); color: var(--text-secondary, #9aa); }
 .pol-icon { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
 .pol-icon:disabled { opacity: 0.35; cursor: not-allowed; }
 .pol-icon.danger:hover { border-color: #ff6b6b; color: #ff6b6b; }
 .pol-add { display: flex; gap: 6px; flex-wrap: wrap; }
-.pol-btn { padding: 5px 10px; font-size: 0.78rem; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
+.pol-btn { padding: 5px 10px; font-size: var(--fs-meta); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
 .pol-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .pol-btn:hover:not(:disabled), .pol-icon:hover:not(:disabled) { border-color: var(--accent, #3dd6b7); }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .pol-row.missing .pol-name { color: color-mix(in srgb, #ffa502 55%, black); }
+:root[data-theme='light'] .pol-icon.danger:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

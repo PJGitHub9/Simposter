@@ -45,6 +45,8 @@ def scale_options_for_canvas(options: Dict[str, Any] | None) -> Dict[str, Any]:
     (returns options unchanged) for the default canvas height."""
     if not options:
         return options or {}
+    if options.get("canvas_native"):
+        return options
     canvas_w, canvas_h = resolve_canvas_size(options)
     default_h = CANVAS_SIZES["default"][1]
     if canvas_h == default_h:
@@ -59,3 +61,30 @@ def scale_options_for_canvas(options: Dict[str, Any] | None) -> Dict[str, Any]:
             except (TypeError, ValueError):
                 pass
     return scaled
+
+
+# Thumb art presets (v1.9.77): their own template id, drawn by the uniformlogo renderer
+# on the Thumb canvas. Their values are designed on that canvas, so they're used as
+# they are ("canvas_native"), never rescaled from the poster's height like a poster
+# preset fitted onto the Thumb canvas is.
+THUMB_TEMPLATE = "thumbart"
+# Title card presets (v1.9.86): episode title cards, the same 16:9 canvas and renderer.
+TITLECARD_TEMPLATE = "titlecard"
+# Backdrop presets (v1.9.161): a title's backdrop, designed on the same 16:9 canvas.
+BACKDROP_TEMPLATE = "backdrop"
+NATIVE_16X9 = (THUMB_TEMPLATE, TITLECARD_TEMPLATE, BACKDROP_TEMPLATE)
+# Collection presets (v1.9.161), Simposter-type collection posters, stay on the
+# poster canvas, so they need nothing here.
+
+
+def for_template(template_id: str, options: Dict[str, Any] | None) -> Dict[str, Any]:
+    """Options as a template renders them: a thumb art preset always draws on the
+    Thumb canvas with its own values. Anything else is returned unchanged."""
+    if template_id == TITLECARD_TEMPLATE:
+        # Title cards are new in v1.9.86, so they can draw text with its shadow
+        # correctly from the start (see _render_text_overlay); other templates keep
+        # their existing pixels.
+        return {**(options or {}), "canvas_mode": "thumb", "canvas_native": True, "text_shadow_keeps_fill": True}
+    if template_id in NATIVE_16X9:
+        return {**(options or {}), "canvas_mode": "thumb", "canvas_native": True}
+    return options or {}

@@ -1,7 +1,10 @@
 """Poster modes: per library group and title, who makes the poster.
 
 full: Simposter makes it. overlay_only: Simposter adds overlays to a clean
-copy. leave_alone: Simposter does not touch it. Effective mode = manual, else
+copy. leave_alone: Simposter does not touch it. mediux / mediux_overlay
+(v1.9.30): each piece from the best-ranked MediUX creator, else the group's
+template, upgraded later (backend/mediux_first.py); automatic renders treat
+it as Leave alone (or Overlay only for pieces followed with overlays). Effective mode = manual, else
 rule, else full. A title is keyed by TMDb id (movies) or TVDB-else-TMDb id
 (shows); a title with no id is always full.
 """
@@ -13,7 +16,8 @@ from . import database as db
 
 logger = logging.getLogger("simposter")
 
-MODES = ("full", "overlay_only", "leave_alone")
+MODES = ("full", "overlay_only", "leave_alone", "mediux", "mediux_overlay")
+MEDIUX_MODES = ("mediux", "mediux_overlay")
 
 
 def group_id_for(server_id: str, library_id: str, media_type: str) -> str:
@@ -57,6 +61,32 @@ def _eff(row) -> Tuple[str, str]:
 
 _WHERE = "group_id=? AND media_type=? AND id_type=? AND item_id=?"
 
+# v1.9.43: a library's default poster plan (LibraryGroup.posterModeDefault)
+# for the titles no label/tag rule matches. Stored per title as a rule mode
+# with this reason, so everything that reads rule modes (MediUX first's title
+# list, the grid, the editor) sees it; it never wins over a real rule.
+DEFAULT_REASON = "library default"
+
+
+def default_for(group_id: str) -> Optional[str]:
+    """The group's default poster plan mode, or None (Simposter design)."""
+    if str(group_id).startswith("lib:"):
+        return None
+    g = _find_group(group_id)
+    m = (g or {}).get("posterModeDefault")
+    return m if m in _RULE_RANK and m != "full" else None
+
+
+def _eff_d(row, group_id: str) -> Tuple[str, str]:
+    """_eff(), with the library default for a title nothing else decides (a
+    title not evaluated yet, such as a new webhook item)."""
+    mode, reason = _eff(row)
+    if mode == "full" and not reason:
+        d = default_for(group_id)
+        if d:
+            return d, DEFAULT_REASON
+    return mode, reason
+
 
 def _row(conn, group_id, media_type, key):
     return conn.execute(f"SELECT * FROM poster_modes WHERE {_WHERE}",
@@ -68,7 +98,7 @@ def effective(group_id: str, media_type: str, tmdb_id=None, tvdb_id=None) -> Tup
     if not key:
         return ("full", "")
     with db.get_db() as conn:
-        return _eff(_row(conn, group_id, media_type, key))
+        return _eff_d(_row(conn, group_id, media_type, key), group_id)
 
 
 def _resolve(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
@@ -96,16 +126,19 @@ def _resolve(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
 
 
 def effective_for_item(server_id: str, rating_key: str, library_id: Optional[str],
-                       is_tv: bool, tmdb_id=None, tvdb_id=None) -> Tuple[str, str]:
-    """Mode for a library item by its server key (see _resolve())."""
+                       is_tv: bool, tmdb_id=None, tvdb_id=None, strict: bool = False) -> Tuple[str, str]:
+    """Mode for a library item by its server key (see _resolve()). strict:
+    raise when the lookup fails, instead of treating the item as Full."""
     try:
         res = _resolve(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         if not res:
             return ("full", "")
         group_id, media_type, key = res
         with db.get_db() as conn:
-            return _eff(_row(conn, group_id, media_type, key))
+            return _eff_d(_row(conn, group_id, media_type, key), group_id)
     except Exception as e:
+        if strict:
+            raise
         logger.warning("[MODE] lookup failed for %s, treating it as Full: %s", rating_key, e)
         return ("full", "")
 
@@ -121,12 +154,16 @@ def _log_title(rating_key: str) -> str:
 
 
 def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
-         labels: Optional[List[str]] = None, tmdb_id=None, tvdb_id=None, fresh_tags: bool = False) -> str:
+         labels: Optional[List[str]] = None, tmdb_id=None, tvdb_id=None, fresh_tags: bool = False,
+         allow_followed: bool = False) -> str:
     """The effective mode for an automatic path (webhook, auto-generate, retry,
     batch, drift, mirror). `labels`: fresh Plex labels (webhooks) -- applied to
     the group's rules first, so a label added a moment ago counts in the same
     request. `fresh_tags`: also re-read the linked Radarr/Sonarr's tags (at most
     once a minute) for this title, so a tag added since the last scan counts.
+    A title whose poster follows a MediUX set (backend/mediux_follow.py) is
+    Leave alone (Overlay only if it follows with overlays) unless
+    `allow_followed` (the follow job itself).
     Logs once at INFO for a non-full title. Never raises."""
     server_id = server_id or "plex-1"
     if (labels is not None and server_id == "plex-1") or fresh_tags:
@@ -136,9 +173,129 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     else:
         mode, reason = effective_for_item(server_id, rating_key, library_id, is_tv,
                                           tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    if mode in MEDIUX_MODES:
+        # MediUX first sends this title's pieces itself: an automatic render
+        # only prompts it to look (new season, new title), and is skipped.
+        from . import mediux_first
+        mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+    followed = None
+    if not allow_followed and mode in ("full",) + MEDIUX_MODES:
+        followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+    mode, reason = automatic_mode(mode, reason, followed)
+    if mode == "full" and not allow_followed:
+        # A followed boxset will send this new title's poster: don't render a
+        # template first (v1.9.41).
+        box = _boxset_claim(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        if box:
+            mode, reason = "leave_alone", f"{_boxset_name(box)} sends its poster"
     if mode != "full":
         logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     return mode
+
+
+def _boxset_name(title: str) -> str:
+    """"the Marvel boxset", without doubling words the title already has."""
+    name = str(title or "").strip()
+    if not name.lower().startswith(("the ", "a ")):
+        name = f"the {name}"
+    return name if name.lower().endswith("boxset") else f"{name} boxset"
+
+
+def _claim_key(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool, tmdb_id, tvdb_id):
+    """(group_id, media_type, tmdb_id) a boxset claim is looked up by, or None."""
+    from . import mediux_boxset
+    if not mediux_boxset.any_followed():
+        return None
+    res = _resolve(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
+    if not res:
+        return None
+    group_id, media_type, (id_type, item_id) = res
+    tmdb = int(item_id) if id_type == "tmdb" else None
+    if tmdb is None:
+        from . import mediux_first
+        tmdb = mediux_first._tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
+    return (group_id, media_type, tmdb) if tmdb else None
+
+
+def boxset_pieces(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
+                  tmdb_id=None, tvdb_id=None) -> Optional[set]:
+    """The pieces a followed boxset sends for a Simposter design title gate()
+    left to it (v1.9.165), else None: the library's other pieces still go out
+    (auto_extras.send_for_boxset_title). Never raises."""
+    try:
+        from . import mediux_boxset
+        sid = server_id or "plex-1"
+        key = _claim_key(sid, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        if not key or not mediux_boxset.claims(*key):
+            return None
+        if effective_for_item(sid, str(rating_key), library_id, is_tv, tmdb_id=tmdb_id, tvdb_id=tvdb_id)[0] != "full" \
+                or _followed_mode(sid, rating_key, library_id, is_tv, tmdb_id, tvdb_id):
+            return None
+        return mediux_boxset.claim_pieces(*key)
+    except Exception as e:
+        logger.debug("[MODE] boxset pieces failed for %s: %s", rating_key, e)
+        return None
+
+
+def _boxset_claim(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                  tmdb_id=None, tvdb_id=None) -> Optional[str]:
+    """The followed boxset that will send this title's poster (and start it
+    now), else None. Never raises."""
+    try:
+        from . import mediux_boxset
+        key = _claim_key(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        box = mediux_boxset.claims(*key) if key else None
+        if box:
+            mediux_boxset.queue_apply_new(delay=5.0)
+        return box
+    except Exception as e:
+        logger.debug("[MODE] boxset check failed for %s: %s", rating_key, e)
+        return None
+
+
+def automatic_mode(mode: str, reason: str, followed: Optional[str]) -> Tuple[str, str]:
+    """What an automatic path does with a title (v1.9.36, shared by gate() and
+    poster_plan): "full" renders it, "overlay_only" draws overlays on the
+    server's poster, "leave_alone" skips it. `followed` is _followed_mode():
+    a poster that follows a MediUX set is left to the follow job (overlays
+    only if it follows with overlays). MediUX first titles are sent by
+    mediux_first, never rendered here."""
+    if mode == "full" and followed:
+        return followed, "following a MediUX set"
+    if mode in MEDIUX_MODES:
+        return followed or "leave_alone", "MediUX (auto pick)"
+    return mode, reason
+
+
+def _followed_mode(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                   tmdb_id=None, tvdb_id=None) -> Optional[str]:
+    """leave_alone/overlay_only when this title's show/movie poster follows a
+    MediUX set, else None. Never raises."""
+    try:
+        from . import custom_posters, mediux_follow
+        media_type = "tv" if is_tv else "movie"
+        key = str(rating_key)
+        tmdb, tvdb = db.get_ids_for_rating_key(key)
+        if not tmdb and not tvdb and is_tv:
+            with db.get_db() as conn:
+                r = conn.execute("SELECT show_rating_key FROM season_media_info WHERE rating_key=?",
+                                 (key,)).fetchone()
+            if r and r["show_rating_key"]:
+                key = str(r["show_rating_key"])
+                tmdb, tvdb = db.get_ids_for_rating_key(key)
+        if not tmdb and not tvdb:
+            tmdb, tvdb = tmdb_id, tvdb_id
+        ikey = custom_posters._item_key(media_type, tmdb, tvdb)
+        lib = library_id or db.get_library_id_for_rating_key(key)
+        if not ikey or not lib:
+            return None
+        gid = group_id_for(server_id, str(lib), media_type)
+        if not mediux_follow.is_followed(gid, media_type, ikey, "poster"):
+            return None
+        return "overlay_only" if mediux_follow.follows_with_overlays(gid, media_type, ikey) else "leave_alone"
+    except Exception as e:
+        logger.debug("[MODE] MediUX follow lookup failed for %s: %s", rating_key, e)
+        return None
 
 
 def infer_is_tv(rating_key: str) -> bool:
@@ -153,8 +310,15 @@ def infer_is_tv(rating_key: str) -> bool:
 
 RULE_SOURCES = ("plex_label", "arr_tag")
 _ARR_REASONS = ("radarr tag", "sonarr tag")
-_MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full"}
-_RULE_RANK = {"overlay_only": 1, "leave_alone": 2}
+_MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full",
+               "mediux": "MediUX (auto pick)", "mediux_overlay": "MediUX (auto pick) + overlays"}
+# Leave alone wins over the others; among equals the earlier rule wins.
+# "full" (v1.9.89): a rule can say Simposter design, usually with its own
+# preset. It ranks below the others, so Keep server poster or MediUX still win.
+_RULE_RANK = {"full": 0, "overlay_only": 1, "mediux": 1, "mediux_overlay": 1, "leave_alone": 2}
+# v1.9.121: a rule whose poster plan is "Same as library" sets only its other
+# pieces (piece_plan.py). It matches titles but never decides the poster plan.
+LIBRARY_POSTER = "library"
 
 
 def _find_group(group_id: str) -> Optional[Dict[str, Any]]:
@@ -204,9 +368,17 @@ def rules_for(group_id: str) -> List[Dict[str, Any]]:
         source = r.get("source") or "plex_label"
         value = str(r.get("value") or "").strip()
         mode = r.get("mode")
-        if source in RULE_SOURCES and value and mode in _RULE_RANK:
-            out.append({"source": source, "value": value, "mode": mode})
+        if source in RULE_SOURCES and value and (mode in _RULE_RANK or mode == LIBRARY_POSTER):
+            rule = {"source": source, "value": value, "mode": mode}
+            if mode == "full" and _s(r.get("presetId")):
+                rule.update(template_id=_s(r.get("templateId")) or "uniformlogo", preset_id=_s(r.get("presetId")))
+            out.append(rule)
     return out
+
+
+def rule_ident(rule: Dict[str, Any]) -> str:
+    """A rule's identity for its stored matches (source and value, case-insensitive)."""
+    return f'{rule.get("source") or "plex_label"}:{str(rule.get("value") or "").strip().lower()}'
 
 
 def _rule_reason(rule: Dict[str, Any], arr_type: Optional[str] = None) -> str:
@@ -231,10 +403,11 @@ def group_arr(group_id: str, max_age: Optional[int] = 60) -> Tuple[Optional[str]
     usable: its tags are unknown, so tag-rule modes must be left as they are.
     max_age None: don't contact Radarr/Sonarr, use the tags read last time."""
     g = _find_group(group_id)
-    iid = _s((g or {}).get("arrInstanceId"))
+    from . import arr_client
+    # Its link, else the first enabled one of its kind (v1.9.145).
+    iid = arr_client.library_arr_id(g or {}, arr_client._instances()) if g else ""
     if not iid:
         return (None, None, False)
-    from . import arr_client
     inst = arr_client.get_instance(iid)
     want = "sonarr" if (g.get("mediaType") or "movie") == "tv" else "radarr"
     if not inst or inst.get("type") != want:
@@ -267,14 +440,15 @@ def _best_rule(rules: List[Dict[str, Any]], labels, tags=None):
     hits: List[int] = []
     for i, r in enumerate(rules):
         value = r["value"].strip().lower()
+        poster = r["mode"] != LIBRARY_POSTER  # "Same as library" rules only set other pieces
         if r["source"] == "plex_label":
             if value in have:
                 hits.append(i)
-                if lab is None or _RULE_RANK[r["mode"]] > _RULE_RANK[lab["mode"]]:
+                if poster and (lab is None or _RULE_RANK[r["mode"]] > _RULE_RANK[lab["mode"]]):
                     lab = r
         elif have_tags is not None and value in have_tags:
             hits.append(i)
-            if tag is None or _RULE_RANK[r["mode"]] > _RULE_RANK[tag["mode"]]:
+            if poster and (tag is None or _RULE_RANK[r["mode"]] > _RULE_RANK[tag["mode"]]):
                 tag = r
     return lab, tag, hits
 
@@ -338,6 +512,7 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
     applied), and the match count of a tag rule is None (unknown).
     apply False: only count the matches (Settings shows them), change nothing."""
     media_types, members, rules = _group_shape(group_id)
+    default = default_for(group_id)
     matched = changed = 0
     per_rule: List[Optional[int]] = [0] * len(rules)
     tags: Optional[Dict[Tuple[str, str], List[str]]] = None
@@ -356,10 +531,12 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
                            "are kept as they are", group_id)
     for mt in media_types:
         stored = _stored_tag_modes(group_id, mt) if outage else {}
+        stored_hits = _group_hits(group_id, mt) if outage else {}
         matches: Dict[Tuple[str, str], Tuple[str, str]] = {}
         tag_modes: Dict[Tuple[str, str], Tuple[str, str]] = {}
         rule_keys: List[set] = [set() for _ in rules]
-        if rules:
+        hit_idx: Dict[Tuple[str, str], set] = {}
+        if rules or default:
             for row in _cached_rows(members, mt):
                 key = item_key(mt, row["tmdb_id"], row["tvdb_id"] if mt == "tv" else None)
                 if not key:
@@ -369,6 +546,8 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
                 lab_rule, tag_rule, hits = _best_rule(rules, labels, item_tags)
                 for i in hits:
                     rule_keys[i].add(key)
+                if hits:
+                    hit_idx.setdefault(key, set()).update(hits)
                 if outage:
                     tag = stored.get(key)
                 else:
@@ -377,14 +556,23 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
                     tag_modes[key] = tag
                 best = _combine((lab_rule["mode"], _rule_reason(lab_rule)) if lab_rule else None, tag)
                 if best is None:
-                    continue
+                    if not default:
+                        continue
+                    best = (default, DEFAULT_REASON)
                 prev = matches.get(key)
-                if prev is None or _RULE_RANK[best[0]] > _RULE_RANK[prev[0]]:
+                if prev is None or _rank(best) > _rank(prev):
                     matches[key] = best
         if outage:
             # A tag-ruled title that isn't in the cache right now keeps its mode too.
             for key, tag in stored.items():
                 matches.setdefault(key, tag)
+        hits_by_key = {key: [rule_ident(rules[i]) for i in sorted(idx)] for key, idx in hit_idx.items()}
+        if outage:
+            # Tags unknown: each title keeps the tag rules it matched last time.
+            for key, old in stored_hits.items():
+                kept = [h for h in old if h.startswith("arr_tag:")]
+                if kept:
+                    hits_by_key[key] = _ordered_hits(rules, (hits_by_key.get(key) or []) + kept)
         for i, keys in enumerate(rule_keys):
             if outage and rules[i]["source"] == "arr_tag":
                 per_rule[i] = None
@@ -393,10 +581,94 @@ def evaluate_group(group_id: str, tags_max_age: Optional[int] = 60, apply: bool 
         matched += len(matches)
         if not apply:
             continue
+        replace_group_hits(group_id, mt, hits_by_key)
         changed += len(set_rule_modes(group_id, mt, matches, None if outage else tag_modes))
     if changed:
-        logger.info("[MODE] %s: %d title(s) matched poster mode rules, %d changed", group_id, matched, changed)
+        logger.info("[MODE] %s: %d title(s) matched poster mode rules%s, %d changed", group_id, matched,
+                    f" or the library default ({_MODE_NAMES.get(default, default)})" if default else "", changed)
     return {"matched": matched, "changed": changed, "per_rule": per_rule}
+
+
+# v1.9.121: every rule a title matches (not just the one that set its poster
+# plan), as rule_ident()s in rule-list order, so piece_plan can stack the
+# rules' pieces. Kept apart from poster_modes, whose rows mean "a mode".
+_HITS_TABLE = ("CREATE TABLE IF NOT EXISTS poster_rule_hits (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
+               "id_type TEXT NOT NULL, item_id TEXT NOT NULL, hits TEXT NOT NULL, "
+               "PRIMARY KEY (group_id, media_type, id_type, item_id))")
+
+
+def _ordered_hits(rules: List[Dict[str, Any]], hits: List[str]) -> List[str]:
+    """hits without repeats, in rule-list order (ones no rule has any more last)."""
+    order = {}
+    for i, r in enumerate(rules):
+        order.setdefault(rule_ident(r), i)
+    seen: List[str] = []
+    for h in hits:
+        if h not in seen:
+            seen.append(h)
+    return sorted(seen, key=lambda h: order.get(h, len(order)))
+
+
+def _parse_hits(raw) -> List[str]:
+    try:
+        v = json.loads(raw) if raw else []
+        return [str(h) for h in v] if isinstance(v, list) else []
+    except Exception:
+        return []
+
+
+def stored_hits_for(group_id: str, media_type: str, key: Tuple[str, str]) -> Optional[List[str]]:
+    """The rules this title matched at its last evaluation ([] none), or None
+    when it hasn't been evaluated since v1.9.121. Never raises."""
+    try:
+        with db.get_db() as conn:
+            conn.execute(_HITS_TABLE)
+            r = conn.execute("SELECT hits FROM poster_rule_hits WHERE group_id=? AND media_type=? AND id_type=? "
+                             "AND item_id=?", (group_id, media_type, key[0], str(key[1]))).fetchone()
+            if r is not None:
+                return _parse_hits(r[0])
+            # A group evaluated since then stores a marker row: no row means no matches.
+            m = conn.execute("SELECT 1 FROM poster_rule_hits WHERE group_id=? AND media_type=? AND id_type='' "
+                             "AND item_id=''", (group_id, media_type)).fetchone()
+        return [] if m is not None else None
+    except Exception as e:
+        logger.debug("[MODE] Couldn't read rule matches for %s %s: %s", group_id, key, e)
+        return None
+
+
+def _group_hits(group_id: str, media_type: str) -> Dict[Tuple[str, str], List[str]]:
+    with db.get_db() as conn:
+        conn.execute(_HITS_TABLE)
+        rows = conn.execute("SELECT id_type, item_id, hits FROM poster_rule_hits WHERE group_id=? AND media_type=? "
+                            "AND id_type != ''", (group_id, media_type)).fetchall()
+    return {(r[0], r[1]): _parse_hits(r[2]) for r in rows}
+
+
+def _write_hits(conn, group_id: str, media_type: str, key: Tuple[str, str], hits: List[str]) -> None:
+    conn.execute(_HITS_TABLE)
+    args = (group_id, media_type, key[0], str(key[1]))
+    if hits:
+        conn.execute("INSERT OR REPLACE INTO poster_rule_hits (group_id, media_type, id_type, item_id, hits) "
+                     "VALUES (?,?,?,?,?)", args + (json.dumps(hits),))
+    else:
+        conn.execute("DELETE FROM poster_rule_hits WHERE group_id=? AND media_type=? AND id_type=? AND item_id=?", args)
+
+
+def replace_group_hits(group_id: str, media_type: str, hits_by_key: Dict[Tuple[str, str], List[str]]) -> None:
+    """Store a whole group's rule matches (an empty marker row says it was evaluated)."""
+    with db.get_db() as conn:
+        conn.execute(_HITS_TABLE)
+        conn.execute("DELETE FROM poster_rule_hits WHERE group_id=? AND media_type=?", (group_id, media_type))
+        conn.execute("INSERT INTO poster_rule_hits (group_id, media_type, id_type, item_id, hits) "
+                     "VALUES (?, ?, '', '', '[]')", (group_id, media_type))
+        conn.executemany("INSERT INTO poster_rule_hits (group_id, media_type, id_type, item_id, hits) "
+                         "VALUES (?,?,?,?,?)", [(group_id, media_type, k[0], str(k[1]), json.dumps(h))
+                                                for k, h in hits_by_key.items() if h])
+
+
+def _rank(result: Tuple[str, str]) -> int:
+    """A rule result's strength: the library default is below every rule."""
+    return -1 if result[1] == DEFAULT_REASON else _RULE_RANK.get(result[0], 0)
 
 
 def _cached_labels(group_id: str, media_type: str, key: Tuple[str, str]) -> List[str]:
@@ -441,7 +713,7 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
         use_tags = fresh_tags and tag_rules
         if not (use_labels or use_tags):
             with db.get_db() as conn:
-                return _eff(_row(conn, group_id, media_type, key))
+                return _eff_d(_row(conn, group_id, media_type, key), group_id)
         if not use_labels:
             labels = _cached_labels(group_id, media_type, key)
         item_tags: Optional[List[str]] = None
@@ -453,11 +725,17 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
             elif usable:
                 from . import arr_client
                 item_tags = _lookup_tags(lambda k: arr_client.tags_of(iid, k), media_type, key)
-        lab_rule, tag_rule, _hits = _best_rule(rules, labels, item_tags)
+        lab_rule, tag_rule, hit_list = _best_rule(rules, labels, item_tags)
         lab = (lab_rule["mode"], _rule_reason(lab_rule)) if lab_rule else None
+        new_hits = [rule_ident(rules[i]) for i in hit_list]
+        if item_tags is None:
+            # Tags weren't read now: keep the tag rules this title matched last time.
+            kept = [h for h in (stored_hits_for(group_id, media_type, key) or []) if h.startswith("arr_tag:")]
+            new_hits = _ordered_hits(rules, new_hits + kept)
         with db.get_db() as conn:
+            _write_hits(conn, group_id, media_type, key, new_hits)
             row = _row(conn, group_id, media_type, key)
-            before = _eff(row)[0]
+            before = _eff_d(row, group_id)[0]
             if not tag_rules:
                 tag_val, tag_write = None, (None, None)
             elif item_tags is not None:
@@ -466,9 +744,11 @@ def evaluate_item(server_id: str, rating_key: str, library_id: Optional[str], is
             else:
                 tag_val, tag_write = _stored_tag(row), _KEEP
             best = _combine(lab, tag_val)
+            if best is None and default_for(group_id):
+                best = (default_for(group_id), DEFAULT_REASON)
             _apply_rule(conn, group_id, media_type, key, row,
                         best[0] if best else None, best[1] if best else None, tag_write)
-            result = _eff(_row(conn, group_id, media_type, key))
+            result = _eff_d(_row(conn, group_id, media_type, key), group_id)
         if result[0] != before:
             on_mode_change(group_id, media_type, key[0], key[1], result[0])
         return result
@@ -506,8 +786,11 @@ def _member_copies(group_id: str, media_type: str, id_type: str, item_id: str) -
 def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, new_mode: str) -> None:
     """Clean up after a title's effective mode changes. leave_alone: drop its
     retry-queue rows, Overlay Refresh tracking and drift marks on every member
-    server. overlay_only: drop its retry-queue rows and drift marks. full: nothing. Never raises."""
-    if new_mode not in ("leave_alone", "overlay_only"):
+    server. overlay_only and MediUX first: drop its retry-queue rows and drift
+    marks. full: nothing. MediUX first starts (or stops) managing it. Never raises."""
+    from . import mediux_first
+    mediux_first.on_mode_change(group_id, media_type, id_type, item_id, new_mode)
+    if new_mode not in ("leave_alone", "overlay_only") + MEDIUX_MODES:
         return
     try:
         copies = _member_copies(group_id, media_type, id_type, item_id)
@@ -543,18 +826,50 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
 def annotate(items: List[Dict[str, Any]], server_id: str, library_id: Optional[str], media_type: str) -> List[Dict[str, Any]]:
     """Add poster_mode/poster_mode_reason to list items with one lookup per request."""
     modes: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    default = None
     if library_id:
         try:
-            modes = modes_for_group(group_id_for(server_id or "plex-1", str(library_id), media_type), media_type)
+            gid = group_id_for(server_id or "plex-1", str(library_id), media_type)
+            modes = modes_for_group(gid, media_type)
+            default = default_for(gid)
         except Exception as e:
             logger.debug("[MODE] Couldn't load poster modes for %s: %s", library_id, e)
+    if default:
+        default_m = {"mode": default, "reason": DEFAULT_REASON, "warning": ""}
+    follows = _poster_follows(server_id, library_id, media_type)
     for it in items:
         key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
         m = modes.get(key) if key else None
+        if default and (m is None or (m["mode"] == "full" and not m["reason"])):
+            m = default_m
         it["poster_mode"] = m["mode"] if m else "full"
         it["poster_mode_reason"] = m["reason"] if m else ""
         it["poster_mode_warning"] = m["warning"] if m else ""
+        # A poster that follows a MediUX set shows as that set (v1.9.42), as
+        # the editor's Poster plan does; MediUX first keeps its own label.
+        tmdb, tvdb = _s(it.get("tmdb_id")), _s(it.get("tvdb_id"))
+        fkey = f"tmdb:{tmdb}" if tmdb else (f"tvdb:{tvdb}" if media_type == "tv" and tvdb else None)
+        f = follows.get(fkey) if fkey and follows else None
+        it["poster_following"] = f if f and it["poster_mode"] not in MEDIUX_MODES else None
     return items
+
+
+def _poster_follows(server_id: str, library_id: Optional[str], media_type: str) -> Dict[str, Dict[str, Any]]:
+    """item_key -> {creator, overlays} for the group's posters that follow a MediUX set. Never raises."""
+    if not library_id:
+        return {}
+    try:
+        from . import mediux_follow
+        mediux_follow.ensure_tables()
+        gid = group_id_for(server_id or "plex-1", str(library_id), media_type)
+        with db.get_db() as conn:
+            rows = conn.execute(
+                "SELECT item_key, creator, with_overlays FROM mediux_follows WHERE group_id=? AND media_type=? "
+                "AND piece='poster' AND season_index=-1 AND status='following'", (gid, media_type)).fetchall()
+        return {r[0]: {"creator": r[1] or "", "overlays": bool(r[2])} for r in rows}
+    except Exception as e:
+        logger.debug("[MODE] Couldn't load MediUX follows for %s: %s", library_id, e)
+        return {}
 
 
 def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str]) -> int:
@@ -568,7 +883,7 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
             if not key:
                 continue
             row = _row(conn, group_id, media_type, key)
-            before = _eff(row)[0]
+            before = _eff_d(row, group_id)[0]
             args = (group_id, media_type, key[0], key[1])
             if row is None:
                 if mode is None:
@@ -586,7 +901,7 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
                     conn.execute(f"UPDATE poster_modes SET manual_mode=?, lost_mode=NULL, lost_reason=NULL, "
                                  f"lost_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}", (mode,) + args)
             count += 1
-            after = _eff(_row(conn, group_id, media_type, key))[0]
+            after = _eff_d(_row(conn, group_id, media_type, key), group_id)[0]
             if after != before:
                 changes.append((key[0], key[1], after))
     for id_type, item_id, new_mode in changes:
@@ -626,6 +941,13 @@ def _apply_rule(conn, group_id: str, media_type: str, key: Tuple[str, str], row,
     if row["manual_mode"]:
         conn.execute(f"UPDATE poster_modes SET rule_mode=NULL, rule_reason=NULL, tag_mode=NULL, tag_reason=NULL, "
                      f"updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}", args)
+    elif row["rule_mode"] and row["rule_reason"] == DEFAULT_REASON:
+        # The library default was changed back to Simposter design: no "lost its rule" heads-up.
+        if row["lost_mode"]:
+            conn.execute(f"UPDATE poster_modes SET rule_mode=NULL, rule_reason=NULL, tag_mode=NULL, tag_reason=NULL "
+                         f"WHERE {_WHERE}", args)
+        else:
+            conn.execute(f"DELETE FROM poster_modes WHERE {_WHERE}", args)
     elif row["rule_mode"]:
         conn.execute(f"UPDATE poster_modes SET rule_mode=NULL, rule_reason=NULL, tag_mode=NULL, tag_reason=NULL, "
                      f"lost_mode=?, lost_reason=?, lost_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP "

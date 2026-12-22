@@ -50,14 +50,14 @@ watch(open, (val) => {
 
 <style scoped>
 .editor-card {
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
   margin-top: 10px;
 }
 
 .editor-card.open {
-  border-color: rgba(61, 214, 183, 0.22);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .editor-card-header {
@@ -69,14 +69,14 @@ watch(open, (val) => {
   background: none;
   border: none;
   color: #dbe4ff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
   text-align: left;
 }
 
 .editor-card-header:hover .editor-card-title {
-  color: var(--accent, #3dd6b7);
+  color: var(--accent, var(--accent));
 }
 
 .editor-card-chevron {
@@ -95,7 +95,7 @@ watch(open, (val) => {
 }
 
 .editor-card-summary {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
@@ -107,4 +107,9 @@ watch(open, (val) => {
 .editor-card-body {
   padding: 2px 12px 12px;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .editor-card-header { color: var(--text-primary); }
 </style>

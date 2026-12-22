@@ -13,6 +13,7 @@ const props = defineProps<{
   memoryLimit: number
   trustedProxies: string
   performanceChanged?: boolean
+  uiAnimations?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,10 +23,16 @@ const emit = defineEmits<{
   'update:tvdbRateLimit': [value: number]
   'update:memoryLimit': [value: number]
   'update:trustedProxies': [value: string]
+  'update:uiAnimations': [value: boolean]
   'clear-frontend-cache': []
   'clear-backend-cache': []
   'save': []
 }>()
+
+const localUiAnimations = computed({
+  get: () => !!props.uiAnimations,
+  set: (val) => emit('update:uiAnimations', val)
+})
 
 const localConcurrentRenders = computed({
   get: () => props.concurrentRenders,
@@ -64,21 +71,18 @@ const localTrustedProxies = computed({
 
     <!-- Rendering Performance -->
     <div class="section" :class="{ 'unsaved-changes': performanceChanged }">
-      <h3>Rendering Performance</h3>
-      <p class="section-description">
-        Configure rendering options to optimize speed and quality balance.
-      </p>
+      <h3>Rendering</h3>
 
       <label class="checkbox-label">
         <input type="checkbox" v-model="localUseOverlayCache" />
-        <span>Use Overlay Cache</span>
+        <span>Use the overlay cache</span>
       </label>
       <span class="help-text checkbox-help">
-        Pre-generate template effect overlays for 3-5x faster batch rendering. Recommended for most users.
+        Pre-renders each preset's effects (matte, fade, vignette): 3 to 5 times faster batches. Recommended.
       </span>
 
       <label>
-        <span class="label-text">Concurrent Rendering: {{ localConcurrentRenders }}</span>
+        <span class="label-text">Posters rendered at once: {{ localConcurrentRenders }}</span>
         <input
           type="range"
           v-model.number="localConcurrentRenders"
@@ -86,13 +90,11 @@ const localTrustedProxies = computed({
           max="10"
           step="1"
         />
-        <span class="help-text">
-          Number of posters to render simultaneously during batch operations. Higher = faster but more CPU usage.
-        </span>
+        <span class="help-text">In batches. Higher is faster but uses more CPU.</span>
       </label>
 
       <label>
-        <span class="label-text">Memory Limit: {{ localMemoryLimit }} MB</span>
+        <span class="label-text">Memory limit: {{ localMemoryLimit }} MB</span>
         <input
           type="range"
           v-model.number="localMemoryLimit"
@@ -100,19 +102,26 @@ const localTrustedProxies = computed({
           max="8192"
           step="256"
         />
-        <span class="help-text">Maximum memory to use during batch operations</span>
+        <span class="help-text">For batches.</span>
       </label>
     </div>
 
-    <!-- API Rate Limits -->
-    <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
-      <h3>API Rate Limits</h3>
-      <p class="section-description">
-        Control request rates to external APIs (per 10 seconds)
-      </p>
+    <!-- UI animations (moved here from Advanced in v1.9.136) -->
+    <div :class="['section', { 'section-unsaved': changed?.animations }]">
+      <h3>Animations</h3>
+      <label class="checkbox-label">
+        <input type="checkbox" v-model="localUiAnimations" />
+        <span>UI animations</span>
+      </label>
+      <span class="help-text checkbox-help">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Things that change show it: a poster that was just replaced glows, a poster plan badge pops when it changes, a new editor preview fades in, and the Try a title table lights up the rows your ticks changed. Background jobs slide in and out of the activity tray, which pulses when one finishes (red if it failed). Messages slide away when they go and show how long they'll stay. Libraries show placeholder posters while they load. Applies to every browser once you save. Stays off if your computer is set to reduce motion.</span>
+    </div>
 
+    <!-- API rate limits + trusted proxies (merged, v1.9.10) -->
+    <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
+      <h3>Rate limits</h3>
+      <div class="rate-grid">
       <label>
-        <span class="label-text">TMDb Rate Limit: {{ localTmdbRateLimit }} req/10s</span>
+        <span class="label-text">TMDb: {{ localTmdbRateLimit }} requests per 10 s</span>
         <input
           type="range"
           v-model.number="localTmdbRateLimit"
@@ -120,11 +129,10 @@ const localTrustedProxies = computed({
           max="100"
           step="5"
         />
-        <span class="help-text">Default: 40 (TMDb free tier: 40 req/10s)</span>
+        <span class="help-text">Default and free tier: 40.</span>
       </label>
-
       <label>
-        <span class="label-text">TVDB Rate Limit: {{ localTvdbRateLimit }} req/10s</span>
+        <span class="label-text">TVDB: {{ localTvdbRateLimit }} requests per 10 s</span>
         <input
           type="range"
           v-model.number="localTvdbRateLimit"
@@ -132,23 +140,18 @@ const localTrustedProxies = computed({
           max="100"
           step="5"
         />
-        <span class="help-text">Default: 20 (TVDB free tier: 20 req/10s)</span>
+        <span class="help-text">Default and free tier: 20.</span>
       </label>
-    </div>
-
-    <!-- Internal rate-limit bypass for trusted reverse proxies -->
-    <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
-      <h3>Trusted Proxies</h3>
-      <p class="section-description">
-        IPs or CIDR ranges that bypass Simposter's own internal API rate limits entirely —
-        for a reverse proxy sitting in front of Simposter, whose address Simposter sees as
-        one single client. Without this, a page that auto-refreshes (like Logs) can trip a
-        limit meant for one browser tab, especially with more than one tab/device going
-        through the same proxy.
-      </p>
-
-      <label>
-        <span class="label-text">Trusted Proxy IPs</span>
+      </div>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Trusted proxies</span>
+          <span class="fold-what">Addresses Simposter's own rate limits skip, such as your reverse proxy</span>
+          <span :class="['fold-status', { on: !!localTrustedProxies.trim() }]">{{ localTrustedProxies.trim() ? 'Set' : 'None' }}</span>
+        </summary>
+        <div class="fold-body">
+          <label>
+            <span class="label-text">Trusted proxy IPs</span>
         <textarea
           v-model="localTrustedProxies"
           rows="3"
@@ -156,26 +159,22 @@ const localTrustedProxies = computed({
           placeholder="10.50.49.4
 172.17.0.0/16"
         ></textarea>
-        <span class="help-text">
-          One per line, or comma-separated. Exact IPs ("10.50.49.4") or CIDR ranges
-          ("172.17.0.0/16") are both accepted. Leave empty to rate-limit every client
-          normally — this is the address rate-limit warnings in the log already name.
-        </span>
-      </label>
+            <span class="help-text" title="Simposter sees everyone behind a reverse proxy as one client, so pages that refresh on their own (like Logs) can hit a limit meant for one tab. The rate-limit warnings in the log name the address.">One per line or comma-separated: IPs ("10.50.49.4") or ranges ("172.17.0.0/16"). Blank: limit every client.</span>
+          </label>
+        </div>
+      </details>
     </div>
 
     <!-- Cache Management -->
     <div class="section">
-      <h3>Cache Management</h3>
-      <p class="section-description">
-        Clear cached data to free up space or troubleshoot issues. All caches will rebuild automatically when needed.
-      </p>
+      <h3>Caches</h3>
+      <p class="section-description">Clear them to fix display problems. They rebuild on their own.</p>
 
       <div class="cache-actions">
         <div class="cache-action-item">
           <div class="cache-info">
-            <strong>Frontend Cache</strong>
-            <p>Clears browser session storage (movies, posters, labels)</p>
+            <strong>This browser</strong>
+            <p>Lists, posters and labels kept by this browser.</p>
           </div>
           <button
             @click="emit('clear-frontend-cache')"
@@ -188,8 +187,8 @@ const localTrustedProxies = computed({
 
         <div class="cache-action-item">
           <div class="cache-info">
-            <strong>Backend Cache</strong>
-            <p>Clears server cache and database (poster files, metadata cache)</p>
+            <strong>Server</strong>
+            <p>Poster files and the metadata cache on the server.</p>
           </div>
           <button
             @click="emit('clear-backend-cache')"
@@ -202,7 +201,7 @@ const localTrustedProxies = computed({
       </div>
 
       <div v-if="scanRunning" class="warning-message">
-        ⚠️ Cache operations are disabled while a library scan is in progress
+        Clearing is off while a library scan runs.
       </div>
     </div>
 
@@ -224,21 +223,21 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 h4 {
   margin-top: 0;
   margin-bottom: 12px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .section {
@@ -257,7 +256,7 @@ h4 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: -8px 0 16px 0;
   line-height: 1.5;
 }
@@ -272,11 +271,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -312,7 +311,7 @@ label {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-family: inherit;
   resize: vertical;
 }
@@ -366,13 +365,13 @@ input[type="range"]::-moz-range-thumb {
 .cache-info strong {
   display: block;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 4px;
 }
 
 .cache-info p {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 0;
 }
 
@@ -382,7 +381,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid rgba(255, 200, 0, 0.3);
   border-radius: 8px;
   color: #ffb000;
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-top: 16px;
 }
 
@@ -399,9 +398,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -445,4 +444,11 @@ button:disabled {
   background: rgba(255, 200, 0, 0.08);
   border-color: rgba(255, 200, 0, 0.4);
 }
+.rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 24px; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .warning-message { color: color-mix(in srgb, #ffb000 55%, black); }
+:root[data-theme='light'] button.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

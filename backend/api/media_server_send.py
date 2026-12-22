@@ -261,6 +261,14 @@ def _resolve_non_plex_client(rating_key: str, server_id_hint: Optional[str] = No
     return server_id, client
 
 
+def _server_type_of(server_id: str) -> str:
+    try:
+        from .. import mediux_follow as mf
+        return mf._server_type(server_id)
+    except Exception:
+        return ""
+
+
 _STALE_ID_MESSAGE = ("This title isn't on the server under the id Simposter has, and it couldn't be found "
                      "again by its TMDb/TVDB id. Scan the library in Simposter, then try again.")
 
@@ -540,6 +548,9 @@ def _editor_render_for_server(req: "MediaServerSendRequest", server_id: str):
         from .. import database as db
         from ..overlay_engine import overlay_elements_for_options, media_server_outcome
         opts = dict(r.get("options") or {})
+        meta_key0 = str(r.get("meta_rating_key") or req.rating_key)
+        if r.get("media_type") == "collection" or db.is_collection_key(meta_key0):
+            return None  # v1.9.162: collection posters have no overlays, so the preview is it
         elements = overlay_elements_for_options(opts, template_id)
         if not any(str(c.get("field") or "").lower() == "media_server"
                    for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):
@@ -683,6 +694,11 @@ def api_send_logo(req: MediaServerSendRequest):
                 f" (season {req.season_index} of series {current_key})" if req.season_index is not None else "")
     if req.notify:
         _notify_manual_send(current_key, server_id, "logo")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(current_key, server_id, "logo", season_index=req.season_index)
+    except Exception:
+        pass
     return {"status": "ok", "logo_url": new_logo_url, "item_id": item_id, "rating_key": current_key}
 
 
@@ -866,6 +882,7 @@ def sync_render_to_linked_servers(
             continue
         did_something = False
         poster_res = logo_res = None
+        sent_poster = None  # the poster this server actually got (its own render, maybe)
         try:
             if poster_bytes:
                 # A poster whose overlays use the "Media server" rule may need
@@ -879,6 +896,7 @@ def sync_render_to_linked_servers(
                 _cache_poster_after_upload(item_id, p_bytes, p_ct, is_tv=(media_type == "tv"))
                 did_something = True
                 poster_res = ("sent", None)
+                sent_poster = p_bytes
         except Exception as e:
             logger.warning("[MEDIA_SERVER_SEND:%s] Poster sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
             poster_res = ("failed", str(e))
@@ -893,7 +911,10 @@ def sync_render_to_linked_servers(
             logo_res = ("failed", str(e))
         _add_report(report, server_id, poster_res, logo_res)
         if did_something:
-            synced.append({"server_id": server_id, "item_id": item_id})
+            # poster_bytes: what this server got, for its History row and drift
+            # fingerprint (v1.9.100: a per-server render was fingerprinted as
+            # the shared one, so the next scan reported it changed outside Simposter).
+            synced.append({"server_id": server_id, "item_id": item_id, "poster_bytes": sent_poster})
             logger.info("[MEDIA_SERVER_SEND:%s] Synced poster/logo for tmdb_id=%s [%s] -> item_id=%s", server_id, tmdb_id, title_hint, item_id)
     return synced
 
@@ -904,6 +925,13 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     Plex has no such slot, and _resolve_non_plex_client() already rejects a Plex
     item. Same shape as api_send_backdrop()."""
     server_id, client = _resolve_non_plex_client(req.rating_key, req.server_id)
+    from ..media_server.silo_client import thumb_as_backdrop
+    if thumb_as_backdrop(server_id):
+        # Silo: thumb art goes to the backdrop (Silo shows it as the thumb).
+        return api_send_backdrop(req)
+    if _server_type_of(server_id) == "silo":
+        raise HTTPException(400, "Silo has no thumb art. To send it as Silo's backdrop, turn on "
+                                 "\"Send thumb art as the backdrop\" for Silo in Settings, Media Servers.")
     image_bytes, content_type = _resolve_image_bytes(req)
 
     from .save import normalize_backdrop_for_plex
@@ -935,6 +963,11 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     logger.info("[MEDIA_SERVER_SEND:%s] Thumb art sent for rating_key=%s", server_id, rating_key)
     if req.notify:
         _notify_manual_send(rating_key, server_id, "thumb_art")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(rating_key, server_id, "thumb", season_index=None)
+    except Exception:
+        pass
     return {"status": "ok", "thumb_art_url": new_url, "rating_key": rating_key}
 
 
@@ -980,4 +1013,9 @@ def api_send_backdrop(req: MediaServerSendRequest):
     # excludes square_art for a real reason -- Jellyfin has no equivalent).
     if req.notify:
         _notify_manual_send(rating_key, server_id, "backdrop")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(rating_key, server_id, "backdrop", season_index=None)
+    except Exception:
+        pass
     return {"status": "ok", "art_url": new_art_url, "rating_key": rating_key}

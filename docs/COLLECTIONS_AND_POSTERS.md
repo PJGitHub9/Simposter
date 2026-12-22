@@ -6,13 +6,17 @@ How templates, presets, logos, and badges fit together, how batch processing wor
 
 ## Templates & Presets
 
-**Templates** define the rendering logic. There are two:
-- **Uniform Logo** — the main template for movies and TV shows: places the clearlogo inside a configurable bounding box zone, with matte, fade, top-matte/top-fade, vignette, grain, and wash effects, plus optional overlay badges.
-- **Kometa** — for Collections specifically (see below): flat/gradient background, centered logo, optional text and border. Deliberately simpler — collections have no resolution/codec/edition metadata to badge.
+A **template** is a kind of image Simposter draws, and a **preset** is a saved look for one template. The templates:
+- **Poster** — movies and TV shows (and their season posters): places the clearlogo inside a configurable bounding box zone, with matte, fade, top-matte/top-fade, vignette, grain, and wash effects, plus optional overlay badges. (Internally `uniformlogo`.)
+- **Thumb art** — the 16:9 image Jellyfin and Emby show in thumbnail views.
+- **Title card** — an episode's 16:9 image: its still, the show's logo and the episode's name.
+- **Collection** — Plex collections (see below), in two types: **Kometa** (flat/gradient background, centered logo, optional text and border, with its own presets; internally `kometa`) and **Simposter** (the poster editor with your poster presets).
 
-![Template Manager](images/templates-edit.png)
+Backdrops are sent as they are (from TMDb, MediUX or the server), so they have no template or presets.
 
-**Presets** store a named snapshot of template settings — logo zone, effect intensities, text overlays (with `{title}`/`{year}`/`{season}` variables), linked overlay badge configuration, and fallback rules (switch templates/presets when a logo or textless poster is missing). Presets can be exported and imported as JSON, and shared between installs. A small set of starter presets ships with Simposter (a few Uniform Logo looks plus Kometa Creator presets) — imported automatically at the end of the setup wizard, or pull them in any time via **Import Simposter defaults** in Template Manager's Import/Export section. The starter presets are read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update; importing again updates the defaults (presets with other names aren't touched).
+![Presets](images/templates-edit.png)
+
+**Presets** store a named snapshot of a template's settings — logo zone, effect intensities, text overlays (with `{title}`/`{year}`/`{season}` variables), linked overlay badge configuration, and fallback rules (switch to another preset when a logo or textless poster is missing). Presets can be exported and imported as JSON, and shared between installs. A small set of starter presets ships with Simposter (a few poster presets plus Kometa collection presets) — imported automatically at the end of the setup wizard, or pull them in any time via **Import** → **Import Simposter defaults** at the top of the Presets page. The starter presets are read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update; importing again updates the defaults (presets with other names aren't touched).
 
 ---
 
@@ -36,9 +40,9 @@ Logos are sourced from TMDb, Fanart.tv, and TVDB, then merged with priority/fall
 **Fallback options when no logo is found:**
 - Continue without logo
 - Skip rendering entirely
-- Switch to a different template/preset (e.g. a text-only fallback)
+- Switch to a different preset (e.g. a text-only fallback)
 
-A logo drop shadow (Photoshop-style — angle, distance, size, opacity) is also available in the Logo section for the Uniform Logo template.
+A logo drop shadow (Photoshop-style — angle, distance, size, opacity) is also available in the Logo section of poster presets.
 
 ![Logo tab in the editor](images/editor-movie-logo.png)
 
@@ -108,13 +112,13 @@ Every layer can have **Show when** rules (file name, ratings, MDBList lists, sho
 
 ## Logos, Backdrops, Square Art & Thumb Art
 
-Each library's **Artwork** page (in its sidebar menu) has a tab per artwork type, showing what every item currently has on your server, with search, sort and label filters (Logos, Backdrops and Square Art also filter by "missing"). Click an item to open its editor:
+Each library's **Show** switch (at the top of the library page) has a tab per artwork type next to **Posters**, showing what every item currently has on your server, with search, sort and label filters (Logos, Backdrops and Square Art also filter by "missing"). Click an item to open its editor:
 
 ![Artwork → Logos](images/logos.png)
 
 - **🖼️ Logos**: pick a clear logo from TMDb, Fanart.tv or TVDB (or upload one) and send it.
 - **🎞️ Backdrops**: pick a background image and send it.
-- **🔳 Square Art** (Plex only): renders a 1:1 version of the poster with your template and preset, and sends it to Plex's square art slot.
+- **🔳 Square Art** (Plex only): renders a 1:1 version of the poster with your poster preset, and sends it to Plex's square art slot.
 - **🌄 Thumb Art** (Jellyfin/Emby only, shown when the library group has a Jellyfin or Emby library): a 16:9 landscape image with the logo, sent to Jellyfin/Emby's Thumb image.
 
 If the item is on more than one server, Send asks which servers get it. In the poster editor you can also use a **backdrop as the poster background** (Images: Backdrops), with zoom and left/right pan.
@@ -129,33 +133,33 @@ If the item is on more than one server, Send asks which servers get it. In the p
 
 ## Collections
 
-Plex Collections don't have their own TMDb/TVDB entry — there's no built-in metadata match, and critically, **no built-in logo source at all**. Selecting a collection opens a picker between two creators:
+Plex Collections don't have their own TMDb/TVDB entry — there's no built-in metadata match, and critically, **no built-in logo source at all**.
 
 ![Collections](images/collections.png)
 
-Click a collection to pick a creator:
+Click a collection to pick its **Collection type**, Simposter or Kometa:
 
-![Choosing a creator](images/collection-chooser.png)
+![Choosing a collection type](images/collection-chooser.png)
 
-### Simposter Creator
-The same manual editor used for movies/TV, made collection-aware — upload your own poster/logo, or let it pull one in automatically (see Fanart.tv below). Good if you want full manual control per collection.
+### Simposter collections
+The same manual editor used for movies/TV, with your poster presets, made collection-aware — upload your own poster/logo, or let it pull one in automatically (see Fanart.tv below). Good if you want full manual control per collection.
 
-### Kometa Creator
-A dedicated creator modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions — flat color or a live-referenced background texture, a 5-style gradient dropdown, centered logo (width-only resize, vertical-offset positioning — matching that script's own logo placement, not a bounding-box system), text, border. Credit to bullmoose00 for the original tool this creator's mechanics are built on. Pulls its background textures and a categorized logo library (aspect ratio, award, franchise, genre, streaming platform, studio, etc.) live from the [Kometa-Team/Defaults-Image-Creation](https://github.com/Kometa-Team/Defaults-Image-Creation) repo, so new textures/logos there show up automatically with no update needed on your end.
+### Kometa collections
+A dedicated editor, with its own Collection (Kometa) presets, modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions — flat color or a live-referenced background texture, a 5-style gradient dropdown, centered logo (width-only resize, vertical-offset positioning — matching that script's own logo placement, not a bounding-box system), text, border. Credit to bullmoose00 for the original tool this editor's mechanics are built on. Pulls its background textures and a categorized logo library (aspect ratio, award, franchise, genre, streaming platform, studio, etc.) live from the [Kometa-Team/Defaults-Image-Creation](https://github.com/Kometa-Team/Defaults-Image-Creation) repo, so new textures/logos there show up automatically with no update needed on your end.
 
-![Kometa Creator](images/kometa-creator.png)
+![Kometa collection editor](images/kometa-creator.png)
 
-Both creators support Save to Disk and sending to your media servers, same as movies/TV.
+Both types support Save to Disk and sending to your media servers, same as movies/TV.
 
 ### Collections across servers
 
-Collections work the same on Plex, Jellyfin and Emby, and both creators can send to any server that has the collection. When a library group spans several servers, the same collection on each is matched by name (a trailing "Collection" is ignored) and shown as one card, with a **Show from** switch and a server filter. For collections whose names don't match, use **Collection matching** on the Collections page — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#collections-across-servers).
+Collections work the same on Plex, Jellyfin and Emby, and both types can send to any server that has the collection. When a library group spans several servers, the same collection on each is matched by name (a trailing "Collection" is ignored) and shown as one card, with a **Show from** switch and a server filter. For collections whose names don't match, use **Collection matching** on the Collections page — see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#collections-across-servers).
 
 ### Fanart.tv and Collections
 
-This is the one non-obvious part: TMDb has **no artwork endpoint for Collections at all** — but Fanart.tv's contributor community tags franchise-wide logos under the TMDb collection's own ID (inside its regular movie-artwork namespace). Both creators fetch this automatically. **Without a Fanart.tv API key, Collection posters have no automatic logo source** — you'd be uploading every collection logo by hand. Set one in Settings → General or during onboarding; it's free at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/).
+This is the one non-obvious part: TMDb has **no artwork endpoint for Collections at all** — but Fanart.tv's contributor community tags franchise-wide logos under the TMDb collection's own ID (inside its regular movie-artwork namespace). Both collection types fetch this automatically. **Without a Fanart.tv API key, Collection posters have no automatic logo source** — you'd be uploading every collection logo by hand. Set one in Settings → Sources or during the setup wizard; it's free at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/).
 
-For collections Fanart has no art for (studio/curated/genre collections with no single representative franchise, e.g. "Christmas Movies"), the Simposter Creator's Logo section has an **"Import Logo From Movie"** picker — pulls in a member movie's own logo instead.
+For collections Fanart has no art for (studio/curated/genre collections with no single representative franchise, e.g. "Christmas Movies"), the Simposter collection editor's Logo section has an **"Import Logo From Movie"** picker — pulls in a member movie's own logo instead.
 
 ---
 
@@ -163,14 +167,14 @@ For collections Fanart has no art for (studio/curated/genre collections with no 
 
 1. Go to **Batch Edit** (Movies or TV)
 2. Select items — search, label filters, or select all
-3. Choose template + preset
+3. Choose a preset
 4. **Preview** — step through selected items to spot-check renders before committing
 5. Set labels to remove (optional)
 6. Run the batch — progress tracked live, results summary shown when complete
 
 ![Batch Edit](images/batch-edit.png)
 
-If Settings → Automation's **Label to Add After Sending** is set, every successfully-sent item in the batch gets tagged with it too — that's a global setting, not something you configure per batch run.
+If Settings → Automation's **Plex label to add** is set, every successfully-sent item in the batch gets tagged with it too — that's a global setting, not something you configure per batch run.
 
 Batch rendering uses the **overlay cache** (pre-rendered effect layers) for a 3-5x speedup over a from-scratch render, and runs multiple items concurrently — see the concurrency tip in [Getting Started → Settings Reference](GETTING_STARTED.md#settings-reference) if a batch feels slow.
 
@@ -178,7 +182,7 @@ Batch rendering uses the **overlay cache** (pre-rendered effect layers) for a 3-
 
 ## Smart Retry Queue
 
-When a poster is generated via batch, webhook, or auto-scan and the ideal template conditions aren't met (no clearlogo found, or no textless poster available), Simposter adds the item to a retry queue instead of leaving a compromise poster in place forever. A background job periodically re-attempts it and only re-sends to Plex once the ideal result is actually achieved — a retry that still doesn't meet spec updates the attempt count and leaves it queued, it never re-sends a worse result on top of nothing changing.
+When a poster is generated via batch, webhook, or auto-scan and the ideal template conditions aren't met (no clearlogo found, or no textless poster available), Simposter adds the item to a retry queue instead of leaving a compromise poster in place forever. A background job periodically re-attempts it and only re-sends to your servers once the ideal result is actually achieved — a retry that still doesn't meet spec updates the attempt count and leaves it queued, it never re-sends a worse result on top of nothing changing.
 
 ![History → Retry Queue](images/history-retry.png)
 
@@ -195,7 +199,7 @@ Visible in **History → Retry Queue tab**, with per-item reason badges (*No Log
 
 Every poster generation is logged in the **History** tab:
 - Timestamp, template, preset, source (manual / batch / webhook / auto-generate)
-- Whether a fallback template was used
+- Whether a fallback preset was used
 - Hover "View" to preview the poster thumbnail
 - Filter by library, template, action
 
@@ -208,6 +212,7 @@ After Simposter sends a poster, logo or backdrop, it remembers what it looked li
 - Choose what happens when a change is found: don't check, only list it, list it and send a notification, or put Simposter's version back automatically. If another tool keeps changing it, the two will take turns, so automatic put-back is best used when nothing else manages that item's art.
 - Per item: **Put Simposter's back** sends what Simposter last sent, **Keep server's** accepts the change and stops reporting it.
 - A **Changed** badge marks these items on the Movies, TV Shows, Logos and Backdrops grids; click it to open the list.
+- Collection posters are made by hand, so a changed collection poster is only reported: it's listed, and with notify or put-back chosen you get a notification. Simposter never puts a collection poster back or redraws it on its own; **Put Simposter's back** in the list still works when you press it.
 
 Only art Simposter sent is tracked, and only from the version that added this onward.
 
@@ -221,4 +226,4 @@ Only art Simposter sent is tracked, and only from the version that added this on
 - **Concurrent Rendering** can go much higher than you'd expect (up to 10) — see the tip in [Getting Started](GETTING_STARTED.md#settings-reference)
 - **Retry queue** means a missing logo today won't be missing forever — Fanart.tv gets new logos regularly
 - **A Fanart.tv key matters more than it looks like** if you make Collection posters — it's the only automatic logo source for them
-- **Check logs** in Settings → Logs to diagnose webhook or API key issues — every send/batch item now logs its name and how long it took, not just an internal ID
+- **Check the Logs page** (bottom of the sidebar) to diagnose webhook or API key issues — every send/batch item now logs its name and how long it took, not just an internal ID

@@ -14,13 +14,13 @@ from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import database as db
-from ..config import logger, settings, SECRET_FIELD_PATHS, same_origin
+from ..config import logger, settings, SECRET_FIELD_PATHS, SECRET_LIST_FIELD_PATHS, same_origin
 
 router = APIRouter()
 
 # Dotted DB keys ("section.field") that hold credentials — see database.save_ui_settings
 # for how the nested UISettings shape gets flattened into these keys.
-_SECRET_DB_KEYS = {f"{section}.{field}" for section, field in SECRET_FIELD_PATHS}
+_SECRET_DB_KEYS = {f"{section}.{field}" for section, field in SECRET_FIELD_PATHS + SECRET_LIST_FIELD_PATHS}
 _MEDIA_SERVER_SECRET_FIELDS = ("token", "apiKey", "pin")
 _BACKUP_FORMAT = "simposter-db-backup"
 _BACKUP_VERSION = 2
@@ -31,6 +31,7 @@ _HOST_BOUND_SECRETS = {
     "plex.token": "plex.url",
     "floppy.token": "floppy.url",
     "maintainerr.apiKey": "maintainerr.url",
+    "seerr.apiKey": "seerr.url",
 }
 
 
@@ -134,7 +135,9 @@ def api_export_database(
         }
     except Exception as e:
         logger.error(f"[DB EXPORT] Failed to export database: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export database: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export the database. The log has the details.")
 
 
 def _export_pinned_posters() -> list:
@@ -318,4 +321,6 @@ def api_import_database(data: Dict[str, Any]):
         raise
     except Exception as e:
         logger.error(f"[DB IMPORT] Failed to import database: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to import database: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't import the database. The log has the details.")

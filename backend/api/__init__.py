@@ -20,6 +20,7 @@ from . import (
     test_api_keys,
     scheduler,
     database,
+    database_file,
     notifications,
     backup,
     overlay_config,
@@ -30,6 +31,7 @@ from . import (
     mdblist,
     list_sources,
     maintainerr,
+    seerr,
     mediux,
     plex_auth,
     arr,
@@ -38,12 +40,14 @@ from . import (
     media_server,
     media_server_send,
     media_mirror,
+    activity,
     overlay_refresh,
     poster_api,
     poster_modes,
     overlay_only,
     poster_import,
     first_run,
+    mediux_follow,
 )
 
 router = APIRouter()
@@ -67,6 +71,7 @@ router.include_router(cache_api.router)
 router.include_router(test_api_keys.router)
 router.include_router(scheduler.router)
 router.include_router(database.router)
+router.include_router(database_file.router)
 router.include_router(notifications.router)
 router.include_router(backup.router)
 router.include_router(overlay_config.router)
@@ -76,6 +81,7 @@ router.include_router(live_kometa.router)
 router.include_router(mdblist.router)
 router.include_router(list_sources.router)
 router.include_router(maintainerr.router)
+router.include_router(seerr.router)
 router.include_router(mediux.router)
 router.include_router(plex_auth.router)
 router.include_router(arr.router)
@@ -91,3 +97,5 @@ router.include_router(poster_api.router)
 router.include_router(poster_modes.router)
 router.include_router(overlay_only.router)
 router.include_router(first_run.router)
+router.include_router(mediux_follow.router)
+router.include_router(activity.router)

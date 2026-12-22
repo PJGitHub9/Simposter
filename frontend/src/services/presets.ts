@@ -1,10 +1,15 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { PresetOptions } from './types'
 import { getApiBase } from './apiBase'
 
 const apiBase = getApiBase()
 
-type PresetRecord = { id: string; name?: string; options?: PresetOptions; season_options?: PresetOptions }
+type PresetRecord = { id: string; name?: string; options?: PresetOptions; season_options?: PresetOptions; template_id?: string }
+
+// v1.9.161: Simposter-type collections list their own collection presets first,
+// then the poster presets (which they used before and still can). A preset id is
+// unique across templates, so the picked id says which template it belongs to.
+export const COLLECTION_TEMPLATE = 'collection'
 
 export function usePresetService() {
   const templates = ref<string[]>(['uniformlogo'])
@@ -13,11 +18,37 @@ export function usePresetService() {
   const selectedPreset = ref('')
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const collectionMode = ref(false)
+
+  // Collection mode: the picked preset's template follows the pick.
+  watch(selectedPreset, id => {
+    if (!collectionMode.value) return
+    const t = presets.value.find(p => p.id === id)?.template_id
+    if (t) selectedTemplate.value = t
+  })
+
+  const loadForCollection = async () => {
+    const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    const data = await res.json()
+    const tag = (tid: string) => ((data?.[tid]?.presets || []) as PresetRecord[]).map(p => ({ ...p, template_id: tid }))
+    presets.value = [...tag(COLLECTION_TEMPLATE), ...tag('uniformlogo')]
+    templates.value = [COLLECTION_TEMPLATE, 'uniformlogo']
+    const picked = presets.value.find(p => p.id === selectedPreset.value && p.template_id === selectedTemplate.value)
+      || presets.value.find(p => p.id === selectedPreset.value)
+      || presets.value[0]
+    selectedPreset.value = picked?.id || ''
+    selectedTemplate.value = picked?.template_id || 'uniformlogo'
+  }
 
   const load = async () => {
     loading.value = true
     error.value = null
     try {
+      if (collectionMode.value) {
+        await loadForCollection()
+        return
+      }
       const res = await fetch(`${apiBase}/api/presets`)
       if (!res.ok) throw new Error(`API error ${res.status}`)
       const data = await res.json()
@@ -107,12 +138,15 @@ export function usePresetService() {
         ?? (Object.keys(sourceSeason).length
           ? ({ ...(baseOptions as Record<string, any>), ...sourceSeason } as PresetOptions)
           : deriveSeasonOptions(baseOptions))
-      const payload = {
-        template_id: selectedTemplate.value || 'uniformlogo',
-        preset_id: targetId,
-        options: baseOptions,
-        season_options: season
-      }
+      // A new look saved from a collection is a collection preset (v1.9.161).
+      const payload = collectionMode.value
+        ? { template_id: COLLECTION_TEMPLATE, preset_id: targetId, options: baseOptions }
+        : {
+            template_id: selectedTemplate.value || 'uniformlogo',
+            preset_id: targetId,
+            options: baseOptions,
+            season_options: season
+          }
       const res = await fetch(`${apiBase}/api/presets/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -132,5 +166,5 @@ export function usePresetService() {
     }
   }
 
-  return { templates, presets, selectedTemplate, selectedPreset, loading, error, load, savePreset, savePresetAs }
+  return { templates, presets, selectedTemplate, selectedPreset, loading, error, collectionMode, load, savePreset, savePresetAs }
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { PosterModeRule } from '@/stores/settings'
+import type { PosterModeRule, RulePieces } from '@/stores/settings'
 import { fetchRuleCounts, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
+import { piecesFor, PIECE_LABELS, ruleKey, ruleName, ruleSets, stackFor, type StackPiece } from '@/services/ruleStack'
 
 const props = defineProps<{
   groupId: string
@@ -14,11 +15,136 @@ const props = defineProps<{
   arrLabel: string
   // The linked Radarr/Sonarr instance, if any (tag rules can match).
   arrInstanceId?: string | null
+  // Labels or tags can match here (a Plex library or a linked Radarr/Sonarr).
+  canRule?: boolean
+  // v1.9.89: poster presets ("template:preset" ids) for a Simposter design rule.
+  presets?: { id: string; name: string }[]
+  // v1.9.104: a rule's other pieces.
+  isTv?: boolean
+  thumbPresets?: { id: string; name?: string }[]
+  cardPresets?: { id: string; name?: string }[]
+  // v1.9.107: the library's design preset name, shown in the options that use it.
+  designPresetName?: string
+  // What each piece gets from the Library default, shown after "Library default".
+  libraryDefaults?: Partial<Record<StackPiece, string>>
 }>()
+const designLabel = computed(() => props.designPresetName ? ` (${props.designPresetName})` : ' (none set)')
 
 const emit = defineEmits<{
   (e: 'update:rules', rules: PosterModeRule[]): void
 }>()
+
+function rulePresetValue(rule: PosterModeRule): string {
+  return rule.presetId ? `${rule.templateId || 'uniformlogo'}:${rule.presetId}` : ''
+}
+// pr-116 edits: a MediUX + overlays rule's own poster overlay preset.
+function ruleOverlayValue(rule: PosterModeRule): string {
+  return rule.overlayPresetId ? `${rule.overlayTemplateId || 'uniformlogo'}:${rule.overlayPresetId}` : ''
+}
+function setRuleOverlay(i: number, value: string) {
+  const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
+  update(i, value ? { overlayTemplateId: t || 'uniformlogo', overlayPresetId: p || null } : { overlayTemplateId: null, overlayPresetId: null })
+}
+function setRulePreset(i: number, value: string) {
+  const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
+  update(i, value ? { templateId: t || 'uniformlogo', presetId: p || null } : { templateId: null, presetId: null })
+}
+
+// v1.9.104: a rule's other pieces (season posters, backdrop, thumb art,
+// title cards). A piece left out is the same as the library.
+const openPieces = ref<Set<number>>(new Set())
+function togglePieces(i: number) {
+  const next = new Set(openPieces.value)
+  if (next.has(i)) next.delete(i)
+  else next.add(i)
+  openPieces.value = next
+}
+type PieceName = keyof RulePieces
+function pieceCount(rule: PosterModeRule): number {
+  const p = rule.pieces || {}
+  return (['season', 'backdrop', 'thumb', 'titlecard'] as PieceName[])
+    .filter(k => p[k] && (props.isTv || (k !== 'season' && k !== 'titlecard'))).length
+}
+function setPiece(i: number, key: PieceName, value: RulePieces[PieceName] | null) {
+  const pieces: RulePieces = { ...(props.rules[i]?.pieces || {}) }
+  if (value) (pieces as Record<string, unknown>)[key] = value
+  else delete pieces[key]
+  update(i, { pieces: Object.keys(pieces).length ? pieces : null })
+}
+function sel(e: Event): string {
+  return (e.target as HTMLSelectElement).value
+}
+function seasonValue(rule: PosterModeRule): string {
+  return rule.pieces?.season?.source || ''
+}
+function seasonPresetValue(rule: PosterModeRule): string {
+  const s = rule.pieces?.season
+  return s?.presetId ? `${s.templateId || 'uniformlogo'}:${s.presetId}` : ''
+}
+function onSeason(i: number, v: string) {
+  setPiece(i, 'season', v ? { source: v as 'series' | 'design' | 'server' } : null)
+}
+function onSeasonPreset(i: number, v: string) {
+  const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
+  setPiece(i, 'season', { source: 'design', templateId: v ? t || 'uniformlogo' : null, presetId: v ? p : null })
+}
+// v1.9.105: a MediUX rule's "Until then". '' = the library's choice.
+function waitingValue(rule: PosterModeRule): string {
+  const w = rule.pieces?.poster
+  if (!w) return ''
+  if (w.waiting === 'server') return 'server'
+  return w.presetId ? `${w.templateId || 'uniformlogo'}:${w.presetId}` : 'design'
+}
+function onWaiting(i: number, v: string) {
+  if (!v) { setPiece(i, 'poster', null); return }
+  if (v === 'server' || v === 'design') { setPiece(i, 'poster', { waiting: v }); return }
+  const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
+  setPiece(i, 'poster', { waiting: 'design', templateId: t || 'uniformlogo', presetId: p || null })
+}
+const isMediux = (rule: PosterModeRule) => rule.mode === 'mediux' || rule.mode === 'mediux_overlay'
+
+function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'): string {
+  const p = rule.pieces?.[key]
+  // v1.9.128: keep the server's title cards, with a title card preset's overlays
+  if (key === 'titlecard' && p && !p.send && rule.pieces?.titlecard?.overlayPresetId) return 'overlays'
+  // v1.9.137: keep the server's thumb art, with a thumb art preset's overlays
+  if (key === 'thumb' && p && !p.send && rule.pieces?.thumb?.overlayPresetId) return 'overlays'
+  if (p?.send && p.source === 'mediux') return 'mediux'
+  return p ? (p.send ? 'send' : 'off') : ''
+}
+function onSend(i: number, key: 'backdrop' | 'thumb' | 'titlecard', v: string) {
+  if (!v) { setPiece(i, key, null); return }
+  const cur = (props.rules[i]?.pieces?.[key] || {}) as { presetId?: string | null; overlayPresetId?: string | null;
+    mediuxOverlayPresetId?: string | null }
+  if (v === 'mediux') {
+    // v1.9.128: From MediUX; the library's choice while no ranked creator has it
+    setPiece(i, key, key === 'titlecard'
+      ? { send: true, source: 'mediux', mediuxOverlayPresetId: cur.mediuxOverlayPresetId || null }
+      : { send: true, source: 'mediux' })
+    return
+  }
+  if (key === 'titlecard' && v === 'overlays') {
+    setPiece(i, key, { send: false, overlayPresetId: cur.overlayPresetId || props.cardPresets?.[0]?.id || null })
+    return
+  }
+  if (key === 'thumb' && v === 'overlays') {
+    setPiece(i, key, { send: false, overlayPresetId: cur.overlayPresetId || props.thumbPresets?.[0]?.id || null })
+    return
+  }
+  setPiece(i, key, key === 'backdrop' ? { send: v === 'send' } : { send: v === 'send', presetId: v === 'send' ? cur.presetId || null : null })
+}
+function onPiecePreset(i: number, key: 'thumb' | 'titlecard', v: string) {
+  setPiece(i, key, { send: true, presetId: v || null })
+}
+function onMediuxCardOverlays(i: number, v: string) {
+  setPiece(i, 'titlecard', { send: true, source: 'mediux', mediuxOverlayPresetId: v || null })
+}
+function onThumbOverlayPreset(i: number, v: string) {
+  setPiece(i, 'thumb', v ? { send: false, overlayPresetId: v } : { send: false })
+}
+function onCardOverlayPreset(i: number, v: string) {
+  setPiece(i, 'titlecard', v ? { send: false, overlayPresetId: v } : { send: false })
+}
 
 const labelListId = computed(() => `pm-labels-${props.groupId}`)
 const tagListId = computed(() => `pm-tags-${props.groupId}`)
@@ -49,6 +175,43 @@ watch(() => props.groupId, loadCounts, { immediate: true })
 function update(i: number, patch: Partial<PosterModeRule>) {
   emit('update:rules', props.rules.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
 }
+// v1.9.121: what each rule sets (lit) and leaves to the library (dimmed).
+const pieceList = computed(() => piecesFor(!!props.isTv))
+function chips(rule: PosterModeRule): { piece: StackPiece; label: string; value: string | null }[] {
+  return pieceList.value.map(piece => ({ piece, label: PIECE_LABELS[piece], value: ruleSets(rule, piece) }))
+}
+function onChip(i: number, piece: StackPiece) {
+  if (piece !== 'poster' && !openPieces.value.has(i)) togglePieces(i)
+}
+
+// v1.9.121: "Try a title": tick the labels or tags a title has, see which rule
+// decides each piece.
+const tryHave = ref<Set<string>>(new Set())
+const tryChoices = computed(() => {
+  const seen = new Set<string>()
+  const out: { key: string; text: string }[] = []
+  for (const r of props.rules) {
+    if (!r.value?.trim()) continue
+    const k = ruleKey(r)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push({ key: k, text: (r.source === 'arr_tag' ? `${props.arrLabel} tag ` : 'Plex label ') + r.value.trim() })
+  }
+  return out
+})
+function toggleTry(k: string) {
+  const next = new Set(tryHave.value)
+  if (next.has(k)) next.delete(k)
+  else next.add(k)
+  tryHave.value = next
+}
+const tryRows = computed(() => stackFor(props.rules, tryHave.value, !!props.isTv))
+function deciderText(i: number | null): string {
+  if (i == null) return tryHave.value.size ? 'No ticked rule sets it' : ''
+  const r = props.rules[i]
+  return r ? `Rule ${i + 1}: ${ruleName(r, !!props.isTv)}` : ''
+}
+
 function remove(i: number) {
   emit('update:rules', props.rules.filter((_, idx) => idx !== i))
 }
@@ -69,12 +232,28 @@ function inactiveNote(rule: PosterModeRule): string {
 
 <template>
   <div class="mode-rules">
-    <span class="rules-title">Poster mode rules</span>
-    <span class="rules-help">
-      A title with the Plex label, or with the tag in the linked {{ arrLabel }}, gets that mode.
-      "Leave alone" wins over "Overlay only"; a mode set by hand wins over both.
-    </span>
+    <template v-if="canRule !== false || rules.length">
+    <span class="rules-title">Poster plan rules</span>
+<p class="rules-help">A Plex label or a {{ arrLabel }} tag changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
+    <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
+      <span class="how-title">How rules work together</span>
+      <ol class="how-steps">
+        <li>A title uses <b>every</b> rule whose label or tag it has.</li>
+        <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
+        <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>Keep server poster</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
+        <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
+      </ol>
+    </div>
+    <details class="rules-help">
+      <summary>Learn more</summary>
+      The label is a Plex label, or a tag in the linked {{ arrLabel }}.
+      For the poster, "Keep server poster" beats "Server poster + overlays" and MediUX, and those beat "Simposter design".
+      A MediUX rule's "Until then" is what the title gets while none of your ranked creators has the poster.
+      "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.
+    </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
+      <span class="rule-num" :title="`Rule ${i + 1}: wins a tie with the rules below it`">{{ i + 1 }}</span>
       <select
         :value="sourceOf(rule)"
         class="rule-select"
@@ -96,12 +275,162 @@ function inactiveNote(rule: PosterModeRule): string {
         class="rule-select"
         @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
       >
-        <option value="overlay_only">Overlay only</option>
-        <option value="leave_alone">Leave alone</option>
+        <option value="library">Poster: same as library</option>
+        <option value="full">Simposter design</option>
+        <option value="mediux">MediUX (auto pick)</option>
+        <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
+        <option value="leave_alone">Keep server poster</option>
+        <option value="overlay_only">Server poster + overlays</option>
       </select>
+      <select
+        v-if="rule.mode === 'full'"
+        :value="rulePresetValue(rule)"
+        class="rule-select"
+        aria-label="Preset for this rule"
+        @change="setRulePreset(i, ($event.target as HTMLSelectElement).value)"
+      >
+        <option value="">Library design preset{{ designLabel }}</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
+      <select
+        v-if="isMediux(rule)"
+        :value="waitingValue(rule)"
+        class="rule-select"
+        aria-label="Until a ranked creator has it"
+        title="What these titles get while none of your ranked creators has the piece"
+        @change="onWaiting(i, sel($event))"
+      >
+        <option value="">Until then: the library's choice</option>
+        <option value="server">Until then: keep the server's</option>
+        <option value="design">Until then: the library design preset{{ designLabel }}</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">Until then: make it with {{ p.name }}</option>
+      </select>
+      <select
+        v-if="rule.mode === 'mediux_overlay'"
+        :value="ruleOverlayValue(rule)"
+        class="rule-select"
+        aria-label="Overlays on this rule's MediUX posters"
+        title="Whose overlays go on the MediUX posters of these titles"
+        @change="setRuleOverlay(i, sel($event))"
+      >
+        <option value="">Poster overlays: the library's</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">Poster overlays from {{ p.name }}</option>
+      </select>
+      <select
+        v-if="isMediux(rule) && isTv"
+        :value="rule.cardOverlayPresetId || ''"
+        class="rule-select"
+        aria-label="Overlays on this rule's MediUX title cards"
+        title="A title card preset whose overlays go on the MediUX title cards of these shows"
+        @change="update(i, { cardOverlayPresetId: sel($event) || null })"
+      >
+        <option value="">Title card overlays: the library's</option>
+        <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Title card overlays from {{ p.name || p.id }}</option>
+      </select>
+      <button type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
+              :aria-expanded="openPieces.has(i)" title="Season posters, backdrop, thumb art and title cards for these titles"
+              @click="togglePieces(i)">
+        Other pieces<span v-if="pieceCount(rule)" class="rule-pieces-n">{{ pieceCount(rule) }}</span>
+      </button>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
       <button type="button" class="rule-remove" title="Remove rule" @click="remove(i)">✕</button>
+      <div class="rule-sets" :aria-label="`What rule ${i + 1} sets`">
+        <button v-for="c in chips(rule)" :key="c.piece" type="button" class="set-chip" :class="{ set: c.value }"
+                :title="c.value ? `This rule sets ${c.label.toLowerCase()}: ${c.value}` : `Same as library: this rule leaves ${c.label.toLowerCase()} alone`"
+                @click="onChip(i, c.piece)">
+          <span class="set-name">{{ c.label }}</span>
+          <span class="set-val">{{ c.value || 'library' }}</span>
+        </button>
+      </div>
+      <div v-if="openPieces.has(i)" class="rule-pieces">
+        <template v-if="isTv">
+          <span class="rp-label">Season posters</span>
+          <div class="rp-fields">
+            <select :value="seasonValue(rule)" class="rule-select" aria-label="Season posters for this rule" @change="onSeason(i, sel($event))">
+              <option value="">Same as library</option>
+              <option value="series">Same as the poster</option>
+              <option value="design">Simposter design</option>
+              <option value="server">Keep the server's</option>
+            </select>
+            <select v-if="seasonValue(rule) === 'design'" :value="seasonPresetValue(rule)" class="rule-select" aria-label="Season poster preset for this rule" @change="onSeasonPreset(i, sel($event))">
+              <option value="">The library design preset{{ designLabel }}</option>
+              <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+        </template>
+        <span class="rp-label">Backdrop</span>
+        <div class="rp-fields">
+          <select :value="sendValue(rule, 'backdrop')" class="rule-select" aria-label="Backdrop for this rule" @change="onSend(i, 'backdrop', sel($event))">
+            <option value="">Same as library</option>
+            <option value="send">Send it (the library's source)</option>
+            <option value="mediux">From MediUX</option>
+            <option value="off">Don't send</option>
+          </select>
+        </div>
+        <span class="rp-label">Thumb art</span>
+        <div class="rp-fields">
+          <select :value="sendValue(rule, 'thumb')" class="rule-select" aria-label="Thumb art for this rule" @change="onSend(i, 'thumb', sel($event))">
+            <option value="">Same as library</option>
+            <option value="send">Make it with a preset</option>
+            <option value="mediux">From MediUX</option>
+            <option value="off">Don't send</option>
+            <option value="overlays" :disabled="!(thumbPresets || []).length">Keep the server's, with overlays</option>
+          </select>
+          <select v-if="sendValue(rule, 'thumb') === 'overlays'" :value="rule.pieces?.thumb?.overlayPresetId || ''" class="rule-select" aria-label="Thumb art overlays for this rule" @change="onThumbOverlayPreset(i, sel($event))">
+            <option v-for="p in thumbPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
+          </select>
+          <select v-if="sendValue(rule, 'thumb') === 'send'" :value="rule.pieces?.thumb?.presetId || ''" class="rule-select" aria-label="Thumb art preset for this rule" @change="onPiecePreset(i, 'thumb', sel($event))">
+            <option value="">The library's thumb art preset</option>
+            <option v-for="p in thumbPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          </select>
+        </div>
+        <template v-if="isTv">
+          <span class="rp-label">Title cards</span>
+          <div class="rp-fields">
+            <select :value="sendValue(rule, 'titlecard')" class="rule-select" aria-label="Title cards for this rule" @change="onSend(i, 'titlecard', sel($event))">
+              <option value="">Same as library</option>
+              <option value="send">Make them with a preset</option>
+              <option value="mediux">From MediUX</option>
+              <option value="off">Don't send</option>
+              <option value="overlays" :disabled="!(cardPresets || []).length">Keep the server's, with overlays</option>
+            </select>
+            <select v-if="sendValue(rule, 'titlecard') === 'mediux'" :value="rule.pieces?.titlecard?.mediuxOverlayPresetId || ''" class="rule-select" aria-label="Overlays on this rule's MediUX title cards" @change="onMediuxCardOverlays(i, sel($event))">
+              <option value="">The library's MediUX card overlays</option>
+              <option value="none">No overlays</option>
+              <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
+            </select>
+            <select v-if="sendValue(rule, 'titlecard') === 'overlays'" :value="rule.pieces?.titlecard?.overlayPresetId || ''" class="rule-select" aria-label="Title card overlays for this rule" @change="onCardOverlayPreset(i, sel($event))">
+              <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
+            </select>
+            <select v-if="sendValue(rule, 'titlecard') === 'send'" :value="rule.pieces?.titlecard?.presetId || ''" class="rule-select" aria-label="Title card preset for this rule" @change="onPiecePreset(i, 'titlecard', sel($event))">
+              <option value="">The library's title card preset</option>
+              <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+            </select>
+          </div>
+        </template>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX (auto pick) title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
+      </div>
+    </div>
+    <div v-if="tryChoices.length" class="rules-try">
+      <span class="how-title">Try a title</span>
+      <span class="try-help">Tick the labels or tags a title has to see which rule decides each piece.</span>
+      <div class="try-chips">
+        <button v-for="c in tryChoices" :key="c.key" type="button" class="try-chip" :class="{ on: tryHave.has(c.key) }"
+                :aria-pressed="tryHave.has(c.key)" @click="toggleTry(c.key)">
+          <span aria-hidden="true">{{ tryHave.has(c.key) ? '✓' : '+' }}</span> {{ c.text }}
+        </button>
+      </div>
+      <table class="try-table">
+        <thead><tr><th>Piece</th><th>Gets</th><th>Decided by</th></tr></thead>
+        <tbody>
+          <tr v-for="row in tryRows" :key="row.piece" v-flash:row="`${row.text}|${row.rule}`" :class="{ lib: row.rule == null }">
+            <td>{{ row.label }}</td>
+            <td>{{ row.rule == null && libraryDefaults?.[row.piece] ? `${row.text} (${libraryDefaults[row.piece]})` : row.text }}</td>
+            <td>{{ deciderText(row.rule) }}<span v-if="row.tie" class="try-tie"> (rules disagreed; hands-off choice won)</span></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     <datalist :id="labelListId">
       <option v-for="l in availableLabels" :key="l" :value="l" />
@@ -110,6 +439,7 @@ function inactiveNote(rule: PosterModeRule): string {
       <option v-for="t in knownTags" :key="t" :value="t" />
     </datalist>
     <button type="button" class="rule-add" @click="add">+ Add rule</button>
+    </template>
   </div>
 </template>
 
@@ -125,21 +455,27 @@ function inactiveNote(rule: PosterModeRule): string {
 
 .rules-title {
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
 }
 
 .rules-help {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
-  line-height: 1.3;
+  line-height: 1.45;
 }
+.rules-help > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-small); width: fit-content; }
+.rules-help[open] > summary { margin-bottom: 6px; }
 
 .rule-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .rule-input,
@@ -149,7 +485,7 @@ function inactiveNote(rule: PosterModeRule): string {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .rule-input {
@@ -158,14 +494,207 @@ function inactiveNote(rule: PosterModeRule): string {
 }
 
 .rule-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent);
 }
 
 .rule-inactive {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #fbbf24;
 }
+
+.rule-pieces-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.rule-pieces-btn.on,
+.rule-pieces-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(61, 214, 183, 0.5);
+}
+
+.rule-pieces-n {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(61, 214, 183, 0.18);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  text-align: center;
+}
+
+.rule-pieces {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  margin: 2px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.rp-label {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.rp-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rp-fields .rule-select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.rp-help {
+  grid-column: 1 / -1;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 600px) {
+  .rule-pieces { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .rule-pieces .rp-label:not(:first-child) { margin-top: 6px; }
+}
+
+.rule-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(61, 214, 183, 0.16);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.rules-how,
+.rules-try {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(61, 214, 183, 0.22);
+  border-radius: 8px;
+  background: rgba(61, 214, 183, 0.04);
+}
+
+.how-title {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.how-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.how-steps b { color: var(--text-primary); font-weight: 500; }
+
+.rule-sets {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.set-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.set-chip.set {
+  border: 1px solid rgba(61, 214, 183, 0.55);
+  background: rgba(61, 214, 183, 0.12);
+  color: var(--text-primary);
+  opacity: 1;
+}
+
+.set-name { font-size: var(--fs-caption); color: var(--text-secondary); }
+.set-chip.set .set-val { color: var(--accent); font-weight: 500; }
+.set-val { font-style: italic; }
+.set-chip.set .set-val { font-style: normal; }
+
+.try-help { font-size: var(--fs-caption); color: var(--text-muted); }
+
+.try-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.try-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.try-chip.on {
+  border-color: rgba(61, 214, 183, 0.6);
+  background: rgba(61, 214, 183, 0.14);
+  color: var(--text-primary);
+}
+
+.try-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-caption);
+}
+
+.try-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.try-table td {
+  padding: 4px 6px;
+  color: var(--text-primary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  vertical-align: top;
+}
+
+.try-table tr.lib td { color: var(--text-muted); }
+.try-tie { color: var(--text-muted); }
 
 .rule-remove {
   padding: 4px 8px;
@@ -188,7 +717,23 @@ function inactiveNote(rule: PosterModeRule): string {
   border-radius: 6px;
   background: rgba(61, 214, 183, 0.1);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .rule-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-inactive { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .rule-remove:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .rule-pieces-n { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-pieces { border-color: rgba(0, 0, 0, 0.08); background: rgba(0, 0, 0, 0.02); }
+:root[data-theme='light'] .rule-add { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-row { border-color: rgba(0, 0, 0, 0.1); background: rgba(0, 0, 0, 0.015); }
+:root[data-theme='light'] .rule-num,
+:root[data-theme='light'] .set-chip.set .set-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .set-chip { border-color: rgba(0, 0, 0, 0.18); }
+:root[data-theme='light'] .try-table th { border-bottom-color: rgba(0, 0, 0, 0.1); }
+:root[data-theme='light'] .try-table td { border-bottom-color: rgba(0, 0, 0, 0.05); }
 </style>

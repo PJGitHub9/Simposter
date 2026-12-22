@@ -475,6 +475,18 @@ class JellyfinClient(MediaServerClient):
             logger.debug("[JELLYFIN_CLIENT:%s] download_image failed for %s/%s: %s", self.server_id, item_id, image_type.value, e)
             return None
 
+    def read_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        jellyfin_image_type = _UPLOAD_IMAGE_TYPE.get(image_type)
+        if image_type == ImageType.SQUARE_ART or not jellyfin_image_type:
+            return None
+        r = requests.get(f"{self.url}/items/{item_id}/images/{jellyfin_image_type}/",
+                         headers=self._headers(), timeout=15)
+        if r.status_code == 200:
+            return r.content or None
+        if r.status_code == 404:
+            return None
+        raise RuntimeError(f"the server answered {r.status_code}")
+
     def remove_label(self, item_id: str, label: str, content_type: Optional[str] = None) -> bool:
         # Deliberately a no-op -- no Jellyfin/Emby tag-write mechanism is
         # confirmed to exist in practice. Simposter's own dedup doesn't need
@@ -591,6 +603,25 @@ class JellyfinClient(MediaServerClient):
             logger.debug("[JELLYFIN_CLIENT:%s] list_episode_media failed (series=%s): %s", self.server_id, series_item_id, e)
             return []
 
+    def list_episodes(self, series_item_id: str) -> List[dict]:
+        """Every episode of a series: [{key, season, episode, title, stamp,
+        season_key}] (v1.9.24, title cards; an episode's Primary image is its
+        title card). Raises on a failed request."""
+        params = {"ParentId": series_item_id, "IncludeItemTypes": "Episode", "Recursive": "true"}
+        r = requests.get(f"{self.url}/Items", headers=self._headers(), params=params, timeout=30)
+        r.raise_for_status()
+        out = []
+        for item in r.json().get("Items", []):
+            try:
+                # ImageTags.Primary changes when the image does (the change stamp).
+                out.append({"key": str(item["Id"]), "season": int(item.get("ParentIndexNumber")),
+                            "episode": int(item.get("IndexNumber")), "title": item.get("Name") or "",
+                            "stamp": (item.get("ImageTags") or {}).get("Primary") or None,
+                            "season_key": str(item["SeasonId"]) if item.get("SeasonId") else None})
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
+
     def list_seasons(self, series_item_id: str) -> List[dict]:
         # Same confirmed /Items?ParentId=...&IncludeItemTypes=Season query as
         # find_season_by_index() (Quirk #100), just returning every season
@@ -651,6 +682,15 @@ class JellyfinClient(MediaServerClient):
 def _record_art_sent(server_id, item_id, image_type, image_bytes) -> None:
     """Logos/backdrops: remember what was sent for drift detection
     (poster_drift.py; posters are recorded by their own send paths)."""
+    if image_type == ImageType.THUMB_ART:
+        # v1.9.137: Simposter's own thumb art is left alone by the overlays
+        # drawn on the server's thumb art (thumb_overlays.py).
+        try:
+            from ..thumb_overlays import on_sent
+            on_sent(server_id, str(item_id), image_bytes)
+        except Exception:
+            pass
+        return
     asset = {ImageType.LOGO: "logo", ImageType.BACKDROP: "backdrop"}.get(image_type)
     if not asset:
         return

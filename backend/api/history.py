@@ -294,8 +294,17 @@ def api_get_poster_drift():
         "action": poster_drift.get_action(),
         "actions": list(poster_drift.ACTIONS),
         "tracked": poster_drift.tracked_count(),
-        "items": poster_drift.list_drifted(),
+        # v1.9.69: title cards changed outside Simposter are listed too.
+        "items": poster_drift.list_drifted() + _title_card_changes(),
     }
+
+
+def _title_card_changes():
+    try:
+        from .. import title_cards
+        return title_cards.changed_list()
+    except Exception:
+        return []
 
 
 @router.post("/poster-drift/config")
@@ -338,6 +347,14 @@ def api_poster_drift_sent_copy(server_id: str, rating_key: str, asset: str = "lo
     """The logo/backdrop Simposter last sent to this item (posters: use the
     resend cache preview instead)."""
     from .. import poster_drift
+    if asset == "title_card":
+        from fastapi import Response
+        from .. import title_cards
+        data = title_cards.sent_image(server_id, rating_key)
+        if not data:
+            raise HTTPException(404, "This card no longer follows a set")
+        return Response(content=data, media_type="image/png" if data[1:4] == b"PNG" else "image/jpeg",
+                        headers={"Cache-Control": "private, max-age=300"})
     asset = _drift_asset(asset)
     if asset == "poster":
         raise HTTPException(400, "Posters use /api/render-cache/{rating_key}/preview")
@@ -353,6 +370,12 @@ def api_poster_drift_sent_copy(server_id: str, rating_key: str, asset: str = "lo
 def api_poster_drift_resend(server_id: str, rating_key: str, asset: str = "poster"):
     """Put Simposter's last poster/logo/backdrop back on the server."""
     from .. import poster_drift
+    if asset == "title_card":
+        from .. import title_cards
+        if not title_cards.resend_changed(server_id, rating_key):
+            raise HTTPException(502, "Couldn't put the card back: it no longer follows a set with this card, "
+                                     "or the upload failed (see the log).")
+        return {"status": "ok"}
     asset = _drift_asset(asset)
     if asset == "poster":
         mode, season_index = poster_drift.poster_mode_for(server_id, rating_key)
@@ -375,6 +398,10 @@ def api_poster_drift_resend(server_id: str, rating_key: str, asset: str = "poste
 def api_poster_drift_dismiss(server_id: str, rating_key: str, asset: str = "poster"):
     """Keep the server's version and stop reporting it."""
     from .. import poster_drift
+    if asset == "title_card":
+        from .. import title_cards
+        title_cards.dismiss_changed(server_id, rating_key)
+        return {"status": "ok"}
     asset = _drift_asset(asset)
     path = _current_art_path(asset, server_id, rating_key, poster_drift._is_tv(rating_key))
     poster_drift.dismiss(server_id, rating_key, path, asset)

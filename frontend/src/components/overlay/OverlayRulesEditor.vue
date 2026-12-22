@@ -4,7 +4,7 @@
 // when several overlap lives in the config-level Badge sets panel.
 import { normalizeListUrl, type OverlayCondition, type OverlayRuleFields } from '@/services/overlayEngine'
 import { computed, onMounted, ref, watchEffect } from 'vue'
-import { FIELDS, FIELD_GROUPS, fieldDef, opsFor, opDef, needsMdblist, needsMaintainerr, rangeParts, setMediaServerOptions } from '@/services/overlayFields'
+import { FIELDS, FIELD_GROUPS, fieldDef, opsFor, opDef, needsMdblist, needsMaintainerr, needsSeerr, rangeParts, setMediaServerOptions } from '@/services/overlayFields'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import DateRangeInput from '@/components/overlay/DateRangeInput.vue'
 import { useSettingsStore } from '@/stores/settings'
@@ -23,16 +23,19 @@ watchEffect(() => {
   setMediaServerOptions(servers.map(s => ({ id: s.id, label: mediaServerLabel(s.id, servers) })))
 })
 const hasMdblistKey = computed(() => !!settings.mdblist.value.apiKey)
-// "On a list" works with any list service set up in Settings → Ratings & Lists.
+// "On a list" works with any list service set up in Settings → Sources.
 const hasListSource = computed(() => hasMdblistKey.value || !!settings.wetrakr.value.clientId
   || !!settings.simkl.value.clientId || !!(settings.floppy.value.url && settings.floppy.value.token))
 // Maintainerr removal dates once a Maintainerr address is saved.
 const hasMaintainerr = computed(() => !!settings.maintainerr.value.url)
+// Seerr requesters once a Seerr address and API key are saved.
+const hasSeerr = computed(() => !!(settings.seerr.value.url && settings.seerr.value.apiKey))
 const fieldsFor = (c: OverlayCondition) => {
   const current = fieldDef(String(c.field || ''))?.value
   const offered = (f: (typeof FIELDS)[number]) => f.value === current
     || (f.kind === 'list' ? hasListSource.value
       : needsMaintainerr(f) ? hasMaintainerr.value
+      : needsSeerr(f) ? hasSeerr.value
       : (hasMdblistKey.value || !needsMdblist(f)))
   return FIELD_GROUPS
     .map(g => ({ group: g, fields: FIELDS.filter(f => f.group === g && offered(f)) }))
@@ -209,10 +212,10 @@ const removeCondition = (i: number) => {
           </div>
           <p v-if="pasteMsg[i]" class="cond-note inline" :class="{ warn: !pasteMsg[i]?.ok }">{{ pasteMsg[i]?.text }}</p>
           <p v-if="!hasMdblistKey && listKeys(c).some(k => k.includes('mdblist.com/'))" class="cond-note inline warn">
-            MDBList lists need an MDBList API key (Settings → Ratings & Lists). Until one is added, this layer never shows.
+            MDBList lists need an MDBList API key (Settings → Sources). Until one is added, this layer never shows.
           </p>
           <p v-if="listSources.loaded.value && !listSources.groups.value.length" class="cond-note inline">
-            No lists found yet. Connect WeTrakr, SIMKL or Floppy in Settings → Ratings & Lists, or paste a list link.
+            No lists found yet. Connect WeTrakr, SIMKL or Floppy in Settings → Sources, or paste a list link.
           </p>
           <p v-for="(msg, svc) in listSources.errors.value" :key="svc" class="cond-note inline warn">
             Your {{ providerLabel(String(svc)) }} lists couldn't be loaded into this menu ({{ msg }}). Lists from other services aren't affected.
@@ -287,7 +290,7 @@ const removeCondition = (i: number) => {
 
       <div class="rules-actions">
         <button type="button" class="btn-small" @click="addCondition">+ Add condition</button>
-        <p v-if="!hasMdblistKey" class="hint">Ratings show up here once you add an MDBList API key in Settings → Ratings & Lists{{ hasListSource ? '' : ', and lists once you set up MDBList, WeTrakr, SIMKL or Floppy there' }}.</p>
+        <p v-if="!hasMdblistKey" class="hint">Ratings show up here once you add an MDBList API key in Settings → Sources{{ hasListSource ? '' : ', and lists once you set up MDBList, WeTrakr, SIMKL or Floppy there' }}.</p>
         <span v-if="(element.conditions?.length || 0) > 1" class="hint">All conditions must match.</span>
       </div>
 
@@ -302,37 +305,45 @@ const removeCondition = (i: number) => {
 .cond { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.45rem; border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 6px; background: rgba(255, 255, 255, 0.015); }
 .cond.bad { border-color: rgba(248, 113, 113, 0.35); }
 .cond-row { display: flex; align-items: center; gap: 0.35rem; }
-.cond-lead { font-size: 0.72rem; color: var(--text-secondary, #888); width: 2.4rem; flex-shrink: 0; }
+.cond-lead { font-size: var(--fs-caption); color: var(--text-secondary, #888); width: 2.4rem; flex-shrink: 0; }
 .cond-field { flex: 1.3; min-width: 0; }
 .cond-op { flex: 1; min-width: 0; }
 .cond-value-row { padding-left: 2.75rem; }
 .cond-value { width: 100%; box-sizing: border-box; }
 .cond-region { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.cond-region-label { font-size: 12px; color: var(--text-muted, #a8b3cf); }
+.cond-region-label { font-size: var(--fs-meta); color: var(--text-muted, #a8b3cf); }
 .cond-region-input { width: 4.5em; text-transform: uppercase; }
-.cond select, .cond input { padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.78rem; }
+.cond select, .cond input { padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-meta); }
 .cond select { background-color: var(--surface-soft, #141824); color-scheme: dark; }
 :root[data-theme='light'] .cond select { color-scheme: light; }
 .cond select option { background: var(--surface, #1b1f2a); color: var(--text-primary, #fff); font-weight: 400; }
 .cond select optgroup { background: var(--surface, #1b1f2a); color: var(--text-secondary, #8b95a7); font-style: normal; font-weight: 700; }
 .cond select:focus, .cond input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.cond-note { margin: 0; padding-left: 2.75rem; font-size: 0.68rem; color: var(--text-secondary, #888); }
+.cond-note { margin: 0; padding-left: 2.75rem; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .cond-note.warn { color: #f87171; }
-.cond-note code { font-size: 0.68rem; background: rgba(255, 255, 255, 0.06); padding: 0 0.25rem; border-radius: 3px; }
+.cond-note code { font-size: var(--fs-caption); background: rgba(255, 255, 255, 0.06); padding: 0 0.25rem; border-radius: 3px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.chip { padding: 0.2rem 0.55rem; border-radius: 12px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #aaa); font-size: 0.72rem; cursor: pointer; }
+.chip { padding: 0.2rem 0.55rem; border-radius: 12px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #aaa); font-size: var(--fs-caption); cursor: pointer; }
 .chip.on { background: rgba(61, 214, 183, 0.15); border-color: rgba(61, 214, 183, 0.5); color: var(--accent, #3dd6b7); }
 
 .rules-actions { display: flex; align-items: center; gap: 0.6rem; }
-.btn-small { padding: 0.25rem 0.6rem; background: rgba(61, 214, 183, 0.08); border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 5px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: 0.72rem; }
+.btn-small { padding: 0.25rem 0.6rem; background: rgba(61, 214, 183, 0.08); border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 5px; color: var(--accent, #3dd6b7); cursor: pointer; font-size: var(--fs-caption); }
 .btn-x { flex-shrink: 0; width: 24px; height: 24px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--text-secondary, #888); cursor: pointer; }
 .btn-x:hover { border-color: #f87171; color: #f87171; }
-.hint { margin: 0; font-size: 0.7rem; color: var(--text-secondary, #888); }
+.hint { margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .list-pick { display: flex; flex-direction: column; gap: 0.35rem; }
 .paste-row { display: flex; gap: 0.35rem; }
 .paste-row .cond-value { flex: 1; }
 .cond-note.inline { padding-left: 0; }
-.chip-x { margin-left: 0.25rem; padding: 0; background: none; border: none; color: inherit; cursor: pointer; font-size: 0.65rem; }
+.chip-x { margin-left: 0.25rem; padding: 0; background: none; border: none; color: inherit; cursor: pointer; font-size: var(--fs-caption); }
 
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .cond-note.warn { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .chip.on { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-small { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-x:hover { color: color-mix(in srgb, #f87171 55%, black); }
 </style>

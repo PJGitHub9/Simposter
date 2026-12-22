@@ -66,7 +66,10 @@ def _read_log_config() -> LogConfig:
         db.save_log_config(defaults.model_dump())
         return defaults
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to read log config: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        logger.exception("Failed to read log config")
+        raise HTTPException(status_code=500, detail="Couldn't read the log settings.")
 
 def _list_log_files() -> List[Dict[str, str]]:
     log_dir = Path(settings.LOG_DIR)
@@ -131,7 +134,10 @@ def get_log_problems(date: Optional[str] = Query(default=None, description="Log 
     try:
         return {**summarize(path), "date": date or "current"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to read log: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        logger.exception("Failed to read log")
+        raise HTTPException(status_code=500, detail="Couldn't read the log.")
 
 
 @router.get("/logs")
@@ -169,7 +175,10 @@ def get_logs(date: Optional[str] = Query(default=None, description="Log date YYY
         if used_path is None:
             return {"text": "", "date": date or "current"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to read log: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        logger.exception("Failed to read log")
+        raise HTTPException(status_code=500, detail="Couldn't read the log.")
 
     return {
         "text": "".join(lines[-tail:]),
@@ -201,7 +210,9 @@ def clear_logs():
         logger.info("[LOGS] Cleared current log and removed %d backup files", removed)
         return {"status": "ok", "removed": removed, "cleared_current": True}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to clear logs: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't clear the logs.")
 
 @router.get("/log-config")
 def get_log_config():
@@ -214,4 +225,7 @@ def save_log_config(payload: LogConfig):
         db.save_log_config(payload.model_dump())
         return payload.model_dump()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to save log config: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        logger.exception("Failed to save log config")
+        raise HTTPException(status_code=500, detail="Couldn't save the log settings.")

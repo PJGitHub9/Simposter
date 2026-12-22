@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Body
 from ..preset_compact import COMPACT_VERSION, compact_options, expand_payload
 from ..config import load_presets, save_presets, USER_PRESETS_PATH, logger, settings
 from ..schemas import PresetAddOverlaysRequest, PresetDeleteRequest, PresetSaveRequest
+from pydantic import BaseModel
 from .. import database as db
 from .template_manager import _get_fallback_settings
 from ..middleware.validation import validate_preset_id
@@ -42,9 +43,25 @@ def _apply_global_template_defaults(options: dict) -> dict:
     return opts
 
 
+# Templates whose presets never show in a poster picker (v1.9.161).
+NOT_POSTER_TEMPLATES = ("thumbart", "titlecard", "backdrop", "collection")
+
+
 @router.get("/presets")
-def api_presets():
-    """Get all presets, reading from database with JSON fallback."""
+def api_presets(include_thumb: bool = False):
+    """Get all presets, reading from database with JSON fallback.
+
+    Thumb art presets (template "thumbart", v1.9.77) are left out unless
+    include_thumb=1: every poster picker lists this response's templates, and
+    a thumb art preset isn't a poster preset. The same goes for title card,
+    backdrop and Simposter collection presets (v1.9.161)."""
+    data = _api_presets_all()
+    if not include_thumb and isinstance(data, dict):
+        data = {k: v for k, v in data.items() if k not in NOT_POSTER_TEMPLATES}
+    return data
+
+
+def _api_presets_all():
     try:
         # Try database first
         data = db.get_all_presets()
@@ -756,12 +773,20 @@ def _selected_presets(keys: Optional[list]) -> dict:
     return out
 
 
+# Kinds that never use season settings (thumb art, title cards, collection
+# art): exports leave their season_options out (v1.9.118). Rendering already
+# ignores them for these kinds; they were leftovers from the poster preset a
+# thumb art / title card preset was started from.
+_NO_SEASON_TEMPLATES = ("thumbart", "titlecard", "kometa", "backdrop", "collection")
+
+
 def _full_export(data: dict) -> dict:
     raw_entries = [p for tdata in data.values() for p in tdata.get("presets", [])]
     export: dict = {}
     for template_id, tdata in data.items():
         # Strip internal IDs — export is name+options only
-        export[template_id] = {"presets": [{k: v for k, v in p.items() if k != "id"} for p in tdata.get("presets", [])]}
+        drop = {"id", "season_options"} if template_id in _NO_SEASON_TEMPLATES else {"id"}
+        export[template_id] = {"presets": [{k: v for k, v in p.items() if k not in drop} for p in tdata.get("presets", [])]}
     return _attach_overlays(export, raw_entries)
 
 
@@ -773,7 +798,9 @@ def api_presets_export():
         return _full_export(db.get_all_presets())
     except Exception as e:
         logger.error(f"[PRESETS] Error exporting presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export presets: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export the presets. The log has the details.")
 
 
 def _compact_options(opts: dict) -> dict:
@@ -796,7 +823,7 @@ def _compact_export(data: dict) -> dict:
             season_diff = db.diff_season_options(raw_options, preset.get("season_options") or {})
             # id is intentionally omitted — import will generate a fresh one to avoid conflicts
             entry: dict = {"name": preset["name"], "options": opts}
-            if season_diff:
+            if season_diff and template_id not in _NO_SEASON_TEMPLATES:
                 entry["season_options"] = season_diff
             compact_presets.append(entry)
         compact[template_id] = {"presets": compact_presets}
@@ -813,7 +840,9 @@ def api_presets_export_compact():
         return _compact_export(db.get_all_presets())
     except Exception as e:
         logger.error(f"[PRESETS] Error exporting compact presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export. The log has the details.")
 
 
 @router.post("/presets/export-selected")
@@ -825,7 +854,9 @@ def api_presets_export_selected(req: dict = Body(...)):
         return _compact_export(data) if req.get("compact") else _full_export(data)
     except Exception as e:
         logger.error(f"[PRESETS] Error exporting selected presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to export: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't export. The log has the details.")
 
 
 def _generate_overlay_caches_async(payload: dict) -> None:
@@ -861,7 +892,7 @@ def _generate_overlay_caches_async(payload: dict) -> None:
 # Plain def (not async): FastAPI runs it in a worker thread, so file writes in
 # restore_bundle()/merge_presets() never block other requests.
 @router.post("/presets/import")
-def api_presets_import(payload: dict = Body(...)):
+def api_presets_import(payload: dict = Body(...), keep_existing: bool = False):
     """
     Import presets from JSON (merges with existing presets).
     Expected shape matches /presets: { template_id: { presets: [{id,name,options}, ...] } }
@@ -894,7 +925,9 @@ def api_presets_import(payload: dict = Body(...)):
         if compact_version is not None:
             payload = expand_payload(payload, compact_version)
 
-        db.merge_presets(payload)
+        # keep_existing (v1.9.139): presets that already exist are left as they are
+        # (the setup wizard and the v2 tour, so your edits to a starter preset stay).
+        db.merge_presets(payload, keep_existing=keep_existing)
         logger.info("[PRESETS] Imported and merged presets from JSON")
         _prefetch_preset_fonts(payload, extra_fonts, all_asset_fonts)
 
@@ -925,7 +958,9 @@ def api_presets_import(payload: dict = Body(...)):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error importing presets: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to import presets: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't import the presets. The log has the details.")
 
 
 @router.post("/presets/save")
@@ -935,6 +970,14 @@ def api_save_preset(req: PresetSaveRequest):
 
     template_id = req.template_id or "uniformlogo"
     preset_id = validate_preset_id(req.preset_id)
+    if template_id in ("thumbart", "titlecard", "backdrop"):
+        # Designed on the Thumb canvas: stored that way (canvas.for_template), no season settings.
+        req.options = {**(req.options or {}), "canvas_mode": "thumb", "canvas_native": True}
+        req.season_options = None
+    elif template_id == "collection":
+        # Collection posters have no seasons (v1.9.161) and no overlays (v1.9.162).
+        req.season_options = None
+        req.options = {**(req.options or {}), "overlay_config_ids": [], "overlay_config_ids_below": []}
     # Keep season_options as None when not provided — db.save_preset will preserve the existing value
     season_options = req.season_options
 
@@ -948,10 +991,21 @@ def api_save_preset(req: PresetSaveRequest):
         merged = dict(req.options)
     options = _apply_global_template_defaults(merged)
 
+    owner = db.get_preset_template_for_id(preset_id)
+    if owner and owner != template_id:
+        raise HTTPException(
+            status_code=409,
+            detail=f"The name '{preset_id}' is already used by a preset in another template. Pick another name.",
+        )
+
     try:
         # Save to database (use explicit name if provided, fall back to preset_id)
         preset_name = req.name if req.name else preset_id
-        db.save_preset(template_id, preset_id, preset_name, options, season_options)
+        if not db.save_preset(template_id, preset_id, preset_name, options, season_options):
+            raise HTTPException(
+                status_code=409,
+                detail=f"The name '{preset_id}' is already used by a preset in another template. Pick another name.",
+            )
         logger.info(f"[PRESETS] Saved preset {preset_id} for template {template_id}")
         
         # Overlay effect caches for this preset (series + season settings).
@@ -959,9 +1013,80 @@ def api_save_preset(req: PresetSaveRequest):
         refresh_preset(template_id, preset_id)
 
         return {"message": f"Preset '{preset_id}' saved."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[PRESETS] Error saving preset: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to save preset: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't save the preset. The log has the details.")
+
+
+class ThumbPresetCreateRequest(BaseModel):
+    name: str
+    from_template_id: str = "uniformlogo"
+    from_preset_id: Optional[str] = None
+    logo_scale: float = 1.5  # the Thumb Art editor's Logo Size, 150% by default
+    poster_shift_y: Optional[float] = None
+
+
+def _thumb_options_from(from_template_id: str, from_preset_id: Optional[str],
+                        logo_scale: float = 1.5, poster_shift_y: Optional[float] = None) -> dict:
+    """A preset's options as a thumb art preset starts out: rescaled to the 16:9
+    canvas (scale_options_for_canvas), the logo box times logo_scale, overlays,
+    fallbacks and season settings left out."""
+    from ..templates.canvas import scale_options_for_canvas
+    src = db.get_preset(from_template_id, from_preset_id) if from_preset_id else None
+    if from_preset_id and not src:
+        raise HTTPException(status_code=404, detail="Poster preset not found")
+    opts = dict((src or {}).get("options") or {})
+    for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id",
+              "fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
+              "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
+              "canvas_native"):
+        opts.pop(k, None)
+    if from_template_id != "thumbart":  # a thumb art preset's values are already on the 16:9 canvas
+        opts = scale_options_for_canvas({**opts, "canvas_mode": "thumb"})
+    scale = max(0.1, min(5.0, float(logo_scale or 1.0)))
+    for k in ("uniform_logo_max_w", "uniform_logo_max_h"):
+        if opts.get(k) is not None:
+            opts[k] = round(float(opts[k]) * scale, 1)
+    if poster_shift_y is not None:
+        opts["poster_shift_y"] = poster_shift_y
+    opts.update(canvas_mode="thumb", canvas_native=True)
+    return opts
+
+
+@router.get("/presets/thumb-fit")
+def api_thumb_fit(template_id: str = "uniformlogo", preset_id: str = "", logo_scale: float = 1.5):
+    """A poster preset fitted to 16:9, unsaved (v1.9.79): what the Thumb art
+    designer shows when a poster preset is opened. The poster preset is never
+    changed from there; Save as new stores these values as a thumb art preset."""
+    return {"options": _thumb_options_from(template_id, validate_preset_id(preset_id), logo_scale)}
+
+
+@router.post("/presets/thumb-from-poster")
+def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
+    """New thumb art preset (v1.9.77) that starts as a poster preset looks on the
+    Thumb canvas today: its options rescaled to the 16:9 canvas
+    (scale_options_for_canvas), the logo box times the Thumb Art editor's Logo Size,
+    and its backdrop position. Overlays and season settings are left out."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    opts = _thumb_options_from(req.from_template_id, req.from_preset_id, req.logo_scale, req.poster_shift_y)
+    # Preset ids are unique across all templates (they're the table's key), so a
+    # new id must not match a preset of any other template either.
+    existing = db.get_all_preset_ids()
+    base_id = _slugify_preset_name(name) or "thumb"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("thumbart", preset_id, name, opts, None)
+    from ..overlay_cache import refresh_preset
+    refresh_preset("thumbart", preset_id)
+    logger.info("[PRESETS] New thumb art preset %s from %s:%s", preset_id, req.from_template_id, req.from_preset_id)
+    return {"template_id": "thumbart", "preset_id": preset_id, "name": name, "options": opts}
 
 
 @router.post("/presets/add-overlays")
@@ -1038,7 +1163,9 @@ def api_save_season_options(req: dict = Body(...)):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error saving season options: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to save season options: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't save the season options. The log has the details.")
 
 
 @router.post("/presets/delete")
@@ -1060,4 +1187,201 @@ def api_delete_preset(req: PresetDeleteRequest):
         raise
     except Exception as e:
         logger.error(f"[PRESETS] Error deleting preset: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete preset: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't delete the preset. The log has the details.")
+
+
+# ---------------------------------------------------------------------------
+# Title card presets (v1.9.86): episode title cards on the 16:9 canvas, drawn
+# like thumb art. The episode's still is the background; the text can use
+# {episode_title}, {episode}, {episode_code} (S01E05) and {season number}.
+# ---------------------------------------------------------------------------
+
+TITLECARD_DEFAULTS = {
+    "canvas_mode": "thumb",
+    "canvas_native": True,
+    "poster_zoom": 1.0,
+    "poster_shift_y": 0.0,
+    "matte_height_ratio": 0.0,
+    "fade_height_ratio": 0.45,
+    "top_matte_height_ratio": 0.0,
+    "top_fade_height_ratio": 0.0,
+    "vignette_strength": 0.15,
+    "grain_amount": 0.0,
+    "logo_mode": "stock",
+    "logo_preference": "white",
+    "uniform_logo_max_w": 460,
+    "uniform_logo_max_h": 170,
+    "uniform_logo_offset_x": 0.15,
+    "uniform_logo_offset_y": 0.12,
+    "uniform_logo_h_align": "left",
+    "uniform_logo_v_align": "top",
+    "text_overlay_enabled": True,
+    "custom_text": "{episode_code}\n{episode_title}",
+    "font_family": "Arimo",
+    "font_size": 84,
+    "font_weight": "700",
+    "text_color": "#ffffff",
+    "text_align": "center",
+    "text_transform": "uppercase",
+    "letter_spacing": 0,
+    "line_height": 1.15,
+    "text_bbox_enabled": True,
+    "text_box_max_w": 1500,
+    "text_box_max_h": 240,
+    "text_box_offset_x": 0.5,
+    "text_box_offset_y": 0.84,
+    "text_box_h_align": "center",
+    "text_box_v_align": "center",
+    "shadow_enabled": True,
+    "shadow_blur": 12,
+    "shadow_offset_x": 0,
+    "shadow_offset_y": 4,
+    "shadow_color": "#000000",
+    "shadow_opacity": 0.8,
+    "stroke_enabled": False,
+}
+
+
+class TitleCardPresetCreateRequest(BaseModel):
+    name: str
+    # Start from another title card or thumb art preset (both are 16:9), else the defaults.
+    from_template_id: Optional[str] = None
+    from_preset_id: Optional[str] = None
+
+
+@router.post("/presets/titlecard-new")
+def api_titlecard_preset_new(req: TitleCardPresetCreateRequest):
+    """New title card preset (v1.9.86), from the defaults or a copy of a title
+    card / thumb art preset (same canvas, so no rescale)."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    opts = dict(TITLECARD_DEFAULTS)
+    if req.from_preset_id:
+        tpl = req.from_template_id if req.from_template_id in ("titlecard", "thumbart") else "titlecard"
+        src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
+        if not src:
+            raise HTTPException(status_code=404, detail="Preset not found")
+        opts = dict(src.get("options") or {})
+        for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
+            opts.pop(k, None)
+        opts.update(canvas_mode="thumb", canvas_native=True)
+    # Preset ids are unique across all templates (they're the table's key), so a
+    # new id must not match a preset of any other template either.
+    existing = db.get_all_preset_ids()
+    base_id = _slugify_preset_name(name) or "title-card"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("titlecard", preset_id, name, opts, None)
+    logger.info("[PRESETS] New title card preset %s", preset_id)
+    return {"template_id": "titlecard", "preset_id": preset_id, "name": name, "options": opts}
+
+
+# ---------------------------------------------------------------------------
+# Backdrop presets (v1.9.161): a title's backdrop (Plex's background art, and
+# Jellyfin/Emby/Silo's backdrop), designed on the 16:9 canvas like thumb art.
+# A new one starts as the plain backdrop: no fade, no logo, no text.
+# ---------------------------------------------------------------------------
+
+BACKDROP_DEFAULTS = {
+    "canvas_mode": "thumb",
+    "canvas_native": True,
+    "poster_zoom": 1.0,
+    "poster_shift_y": 0.0,
+    "matte_height_ratio": 0.0,
+    "fade_height_ratio": 0.0,
+    "top_matte_height_ratio": 0.0,
+    "top_fade_height_ratio": 0.0,
+    "vignette_strength": 0.0,
+    "grain_amount": 0.0,
+    "logo_mode": "none",
+    "uniform_logo_max_w": 700,
+    "uniform_logo_max_h": 260,
+    "uniform_logo_offset_x": 0.5,
+    "uniform_logo_offset_y": 0.5,
+    "text_overlay_enabled": False,
+    "backdrop_filter": "textless",
+}
+
+# 16:9 presets a backdrop preset can start from (same canvas, so no rescale).
+_BACKDROP_SOURCES = ("backdrop", "thumbart", "titlecard")
+
+
+class BackdropPresetCreateRequest(BaseModel):
+    name: str
+    from_template_id: Optional[str] = None
+    from_preset_id: Optional[str] = None
+
+
+@router.post("/presets/backdrop-new")
+def api_backdrop_preset_new(req: BackdropPresetCreateRequest):
+    """New backdrop preset (v1.9.161), from the defaults (the plain backdrop) or a
+    copy of another backdrop, thumb art or title card preset. Overlays aren't copied."""
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    opts = dict(BACKDROP_DEFAULTS)
+    if req.from_preset_id:
+        tpl = req.from_template_id if req.from_template_id in _BACKDROP_SOURCES else "backdrop"
+        src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
+        if not src:
+            raise HTTPException(status_code=404, detail="Preset not found")
+        opts = dict(src.get("options") or {})
+        for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
+            opts.pop(k, None)
+        opts.update(canvas_mode="thumb", canvas_native=True)
+    existing = db.get_all_preset_ids()
+    base_id = _slugify_preset_name(name) or "backdrop"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("backdrop", preset_id, name, opts, None)
+    from ..overlay_cache import refresh_preset
+    refresh_preset("backdrop", preset_id)
+    logger.info("[PRESETS] New backdrop preset %s", preset_id)
+    return {"template_id": "backdrop", "preset_id": preset_id, "name": name, "options": opts}
+
+
+# ---------------------------------------------------------------------------
+# Collection presets (v1.9.161): saved looks for Simposter-type collection
+# posters, kept apart from the poster presets. A new one starts as a copy of a
+# poster preset (or another collection preset), without its season settings,
+# fallbacks or Retry Queue choices, which collections don't use.
+# ---------------------------------------------------------------------------
+
+class CollectionPresetCreateRequest(BaseModel):
+    name: str
+    from_template_id: str = "uniformlogo"
+    from_preset_id: str
+
+
+@router.post("/presets/collection-new")
+def api_collection_preset_new(req: CollectionPresetCreateRequest):
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the preset a name")
+    tpl = req.from_template_id if req.from_template_id in ("uniformlogo", "collection") else "uniformlogo"
+    src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
+    if not src:
+        raise HTTPException(status_code=404, detail="Preset not found")
+    opts = dict(src.get("options") or {})
+    for k in ("fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
+              "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
+              "canvas_mode", "canvas_native", "overlay_config_id"):
+        opts.pop(k, None)
+    # v1.9.162: collection posters get no overlays.
+    opts["overlay_config_ids"] = []
+    opts["overlay_config_ids_below"] = []
+    existing = db.get_all_preset_ids()
+    base_id = _slugify_preset_name(name) or "collection"
+    preset_id, n = base_id, 2
+    while preset_id in existing:
+        preset_id, n = f"{base_id}-{n}", n + 1
+    db.save_preset("collection", preset_id, name, opts, None)
+    from ..overlay_cache import refresh_preset
+    refresh_preset("collection", preset_id)
+    logger.info("[PRESETS] New collection preset %s from %s:%s", preset_id, tpl, req.from_preset_id)
+    return {"template_id": "collection", "preset_id": preset_id, "name": name, "options": opts}

@@ -19,6 +19,8 @@ import ImagePickerModal from './ImagePickerModal.vue'
 import UploadPosterModal from './UploadPosterModal.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
+import MediuxFollowLine from './MediuxFollowLine.vue'
+import MediuxFirstBanner from './MediuxFirstBanner.vue'
 import { notifySendSummary } from '../../services/sendNotify'
 import { getApiBase } from '../../services/apiBase'
 import { mediaServerLabel } from '../../services/mediaServerLabel'
@@ -124,6 +126,11 @@ const sendButtonLabel = computed(() => {
 // For an Overlay only title the manual settings don't apply: the poster is the
 // server's current one and only the preset's overlays are drawn on it.
 const posterMode = ref('full')
+type MediuxFirstInfo = {
+  status: string; creator?: string; rank?: number; set_title?: string; image_data?: string; reason?: string
+  preset_name?: string; overlays?: boolean; kept_by_hand?: boolean; pending?: boolean
+  overlay_preset?: { template_id: string; preset_id: string; preset_name: string; source: string; source_text?: string } | null
+}
 const overlayOnly = computed(() => posterMode.value === 'overlay_only' && !isApiMode.value && props.movie.mediaType !== 'collection')
 const overlayOnlyMessage = ref('')
 // The big empty-preview text in Overlay only mode: the backend's reason when
@@ -202,6 +209,7 @@ async function doOverlayOnlyPreview(refreshBase = false) {
     const data = await res.json().catch(() => ({}))
     if (seq !== overlayOnlySeq || key !== props.movie.key) return
     if (data.status === 'ok' && data.image_data) {
+      previewRequestSeq++ // a design render still in flight must not overwrite this
       render.lastPreview.value = data.image_data
       overlayOnlyHasOverlays.value = !!data.has_overlays
       overlayOnlyOverlaidBase.value = !!data.overlaid_base
@@ -232,6 +240,7 @@ async function doOverlayOnlySend() {
     if (!res.ok) throw new Error(data.detail || 'Failed to send')
     if (!data.sent) throw new Error(data.results?.[0]?.reason || 'Failed to send')
     success(data.sent === data.total ? 'Overlays applied and sent!' : `Sent to ${data.sent}/${data.total} server(s)`)
+    followRefresh.value += 1
     await new Promise(resolve => setTimeout(resolve, 600))
     await fetchExistingPoster()
   } catch (err: unknown) {
@@ -241,13 +250,105 @@ async function doOverlayOnlySend() {
   }
 }
 watch([overlayOnly, () => props.movie.key, viewingServerId], ([on]) => { if (on) doOverlayOnlyPreview() })
+
+// ── MediUX first titles (v1.9.33) ──────────────────────────────────────────
+// The preview shows the poster MediUX first sends (the best-ranked creator's,
+// with the design preset's overlays in the overlays variant). "Preview
+// my own render" switches back to the normal editor render, which Send sends.
+const mediuxFirst = computed(() => (posterMode.value === 'mediux' || posterMode.value === 'mediux_overlay')
+  && !isApiMode.value && props.movie.mediaType !== 'collection')
+const mxOwn = ref(false)
+const mxInfo = ref<MediuxFirstInfo | null>(null)
+const mxBusy = ref(false)
+const mxApplying = ref(false)
+let mxSeq = 0
+const mxShowing = computed(() => mediuxFirst.value && !mxOwn.value && mxInfo.value?.status === 'mediux')
+async function doMediuxFirstPreview(): Promise<string> {
+  const seq = ++mxSeq
+  const key = props.movie.key
+  mxBusy.value = true
+  render.loading.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/preview`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '',
+        media_type: 'movie', tmdb_id: props.movie.tmdb_id || null, rating_key: String(props.movie.key), mode: posterMode.value,
+      }),
+    })
+    const data: MediuxFirstInfo = await res.json().catch(() => ({ status: 'error', reason: 'Could not read the answer.' }))
+    if (seq !== mxSeq || key !== props.movie.key) return 'stale'
+    mxInfo.value = data
+    if (data.status === 'mediux' && data.image_data) {
+      previewRequestSeq++ // a design render still in flight must not overwrite this
+      render.lastPreview.value = data.image_data
+      lastPreviewKey.value = key
+      previewDirty.value = false
+    }
+    return data.status
+  } catch {
+    if (seq === mxSeq) mxInfo.value = { status: 'error', reason: 'Could not reach Simposter.' }
+    return 'error'
+  } finally {
+    if (seq === mxSeq) { mxBusy.value = false; render.loading.value = false }
+  }
+}
+const mxChoosing = ref(false)
+async function mxUseEditorOverlays() {
+  mxChoosing.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/overlay-preset`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...{ server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '', media_type: 'movie', tmdb_id: props.movie.tmdb_id || null }, template_id: selectedTemplate.value, preset_id: selectedPreset.value }),
+    })
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not save the overlays')
+    success(`MediUX now draws the ${selectedPreset.value} overlays`)
+    mxInfo.value = null
+    render.lastPreview.value = ''
+    doPreview()
+    setTimeout(() => { refreshCurrentPoster() }, 10000)
+  } catch (err: unknown) {
+    notifyError(err instanceof Error ? err.message : 'Could not save the overlays')
+  } finally {
+    mxChoosing.value = false
+  }
+}
+function mxUseOwn(own: boolean) {
+  mxOwn.value = own
+  render.lastPreview.value = ''
+  doPreview()
+}
+async function mxApply() {
+  mxApplying.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/mediux-first/apply`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: props.movie.server_id || 'plex-1', library_id: props.movie.library_id != null ? String(props.movie.library_id) : '',
+        media_type: 'movie', tmdb_id: props.movie.tmdb_id || null }),
+    })
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Could not apply MediUX')
+    if (mxInfo.value) mxInfo.value = { ...mxInfo.value, pending: false }
+    success('Sending the MediUX posters now')
+    setTimeout(() => { refreshCurrentPoster(); followRefresh.value += 1 }, 8000)
+  } catch (err: unknown) {
+    notifyError(err instanceof Error ? err.message : 'Could not apply MediUX')
+  } finally {
+    mxApplying.value = false
+  }
+}
+watch([mediuxFirst, posterMode, () => props.movie.key], ([on], old) => {
+  mxInfo.value = null
+  if (old && old[2] !== props.movie.key) mxOwn.value = false
+  if (on && !mxOwn.value) { render.lastPreview.value = ''; doPreview() }
+  else if (!on && old && old[0]) { mxOwn.value = false; render.lastPreview.value = ''; doPreview() }
+})
 function refreshCurrentPoster() {
   fetchExistingPoster(true)
   if (overlayOnly.value) doOverlayOnlyPreview(true)
 }
 
 const tmdbId = ref<number | null>(null)
-const posters = ref<{ url: string; thumb?: string; has_text?: boolean; language?: string; source?: string; mediux_creator?: string }[]>([])
+const posters = ref<{ url: string; thumb?: string; has_text?: boolean; language?: string; source?: string; mediux_creator?: string; mediux_set_id?: string }[]>([])
 // Backdrops offered as poster backgrounds. Editor-only: which list is shown, and the
 // per-background zoom/pan below, are never saved into a preset.
 const backdrops = ref<{ url: string; thumb?: string; has_text?: boolean; language?: string; source?: string; mediux_creator?: string }[]>([])
@@ -290,6 +391,10 @@ const normalizeLogoMode = (mode: unknown): 'original' | 'match' | 'hex' | 'none'
 }
 
 const selectedPoster = ref<string | null>(null)
+// The picked poster when it came from a MediUX set: the editor offers to
+// send that set and follow it (MediuxFollowLine).
+const pickedMediuxPoster = computed(() =>
+  posters.value.find(p => p.url === selectedPoster.value && p.source === 'mediux' && p.mediux_set_id) || null)
 const selectedLogo = ref<string | null>(null)
 const POSTER_CACHE_KEY = 'simposter-poster-cache'
 
@@ -419,11 +524,9 @@ watch(currentCollapsed, (v) => {
 })
 
 // "More actions" menu next to the send buttons.
-const moreMenuOpen = ref(false)
-const closeMoreMenu = () => { moreMenuOpen.value = false }
-onMounted(() => window.addEventListener('click', closeMoreMenu))
-onBeforeUnmount(() => window.removeEventListener('click', closeMoreMenu))
 const posterRefreshKey = ref(0)
+// Bumped after a send so the MediUX follow line re-reads (a hand-made send stops following).
+const followRefresh = ref(0)
 
 const options = ref({
   posterZoom: 100,
@@ -565,6 +668,11 @@ let previewRequestSeq = 0
 const { success, error: notifyError, info: notifyInfo } = useNotification()
 
 const presetService = usePresetService()
+// v1.9.161: a Simposter-type collection offers its own collection presets first.
+presetService.collectionMode.value = props.movie.mediaType === 'collection'
+watch(() => props.movie.mediaType, t => { presetService.collectionMode.value = t === 'collection' })
+const collectionPresetList = computed(() => presets.value.filter(p => p.template_id === 'collection'))
+const posterPresetListForCollection = computed(() => presets.value.filter(p => p.template_id !== 'collection'))
 const templates = presetService.templates
 const presets = presetService.presets
 const selectedTemplate = presetService.selectedTemplate
@@ -572,7 +680,8 @@ const selectedPreset = presetService.selectedPreset
 const presetLoading = presetService.loading
 const newPresetId = ref('')
 
-const isUniformLogo = computed(() => selectedTemplate.value === 'uniformlogo')
+// Collection presets (v1.9.161) are drawn the same way as poster presets.
+const isUniformLogo = computed(() => selectedTemplate.value === 'uniformlogo' || selectedTemplate.value === 'collection')
 
 // Accordion section open/close state
 const sectionOpen = ref({
@@ -1468,6 +1577,13 @@ const toggleLabel = (label: string) => {
 
 const doPreview = async () => {
   if (overlayOnly.value) return doOverlayOnlyPreview()
+  if (mediuxFirst.value && !mxOwn.value) {
+    // Same title and mode: the MediUX poster doesn't change with the editor's settings.
+    if (mxInfo.value?.status === 'mediux' && lastPreviewKey.value === props.movie.key && render.lastPreview.value) { previewDirty.value = false; return }
+    const st = mxInfo.value && mxInfo.value.status !== 'mediux' ? mxInfo.value.status : await doMediuxFirstPreview()
+    if (st === 'mediux' || st === 'stale') return
+    // No ranked creator has it (or MediUX can't be read): the editor's own render below.
+  }
   if (!bgUrl.value) return
   // Capture the target item's identity and this request's sequence number before
   // it goes out. If the user switches to a different movie/collection, or fires
@@ -1489,7 +1605,9 @@ const doPreview = async () => {
 const doSave = async () => {
   if (isApiMode.value || !bgUrl.value) return
   const res = await render.save(props.movie, bgUrl.value, logoUrl.value, optionsPayload.value, selectedTemplate.value, selectedPreset.value)
-  if (res && typeof res.saved_path === 'string') {
+  if (!res) {
+    notifyError(render.error.value || 'Save failed')
+  } else if (typeof res.saved_path === 'string') {
     success(`Saved to ${res.saved_path}`)
   } else {
     success('Saved to disk')
@@ -1508,9 +1626,21 @@ const logoSending = ref(false)
 // server-side render for Plex, the client preview for everyone else) --
 // unifying that into one shared render is real, separate work, not done
 // here; each target already sends the same bytes it always has.
+// Why the last poster send to a server failed, so a multi-server send can
+// say which server refused it and why.
+const sendFailReasons: Record<string, string> = {}
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const d = (await res.json())?.detail
+    if (typeof d === 'string' && d) return d
+  } catch { /* not JSON */ }
+  return `error ${res.status}`
+}
+
 async function sendPosterToServer(serverId: string, ratingKey: string): Promise<boolean> {
+  delete sendFailReasons[serverId]
   if (serverId === 'plex-1') {
-    if (!bgUrl.value) return false
+    if (!bgUrl.value) { sendFailReasons[serverId] = 'no background to render'; return false }
     try {
       // library_id is only known for the item's OWN home Plex row -- for any
       // other linked server's Plex entry (a case that can't actually occur
@@ -1524,13 +1654,16 @@ async function sendPosterToServer(serverId: string, ratingKey: string): Promise<
         server_id: 'plex-1',
         library_id: ratingKey === props.movie.key ? props.movie.library_id : undefined,
       }
-      await render.send(targetMovie, bgUrl.value, logoUrl.value, optionsPayload.value, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, null, false)
-      return true
-    } catch {
+      // render.send() returns null (it doesn't throw) when the upload fails.
+      const r = await render.send(targetMovie, bgUrl.value, logoUrl.value, optionsPayload.value, Array.from(selectedLabels.value), selectedTemplate.value, selectedPreset.value, false, null, false)
+      if (!r) sendFailReasons[serverId] = (render.error.value || 'failed').replace(/^Send failed: /, '')
+      return !!r
+    } catch (e) {
+      sendFailReasons[serverId] = e instanceof Error ? e.message : 'failed'
       return false
     }
   }
-  if (!lastPreview.value) return false
+  if (!lastPreview.value) { sendFailReasons[serverId] = 'no rendered poster'; return false }
   try {
     const isTvShow = props.movie.mediaType === 'tv-show'
     const res = await fetch(`${apiBase}/api/media-server/send-poster`, {
@@ -1548,8 +1681,10 @@ async function sendPosterToServer(serverId: string, ratingKey: string): Promise<
         },
       })
     })
+    if (!res.ok) sendFailReasons[serverId] = await errorDetail(res)
     return res.ok
   } catch {
+    sendFailReasons[serverId] = "couldn't reach Simposter"
     return false
   }
 }
@@ -1657,8 +1792,13 @@ const doSend = async () => {
   try {
     const results = await Promise.all(targets.map(t => sendPosterToServer(t.server_id, t.rating_key)))
     const okCount = results.filter(Boolean).length
-    if (okCount === 0) throw new Error(targets.length > 1 ? 'Failed to send poster to any server' : 'Failed to send poster')
-    success(okCount === targets.length ? 'Successfully sent poster!' : `Sent to ${okCount}/${targets.length} server(s)`)
+    // Name each server that refused the poster, and why.
+    const refused = targets.filter((_, i) => !results[i])
+      .map(t => `${serverTypeLabel(t.server_id)}: ${sendFailReasons[t.server_id] || 'failed'}`).join('; ')
+    if (okCount === 0) throw new Error(targets.length > 1 ? `Not sent to any server (${refused})` : `Failed to send poster: ${refused.replace(/^[^:]+: /, '')}`)
+    if (okCount === targets.length) success('Successfully sent poster!')
+    else notifyError(`Sent to ${okCount} of ${targets.length} servers. Not sent to ${refused}`)
+    followRefresh.value += 1
     let logoResults: boolean[] = targets.map(() => false)
     if (sendLogo.value && logoUrl.value) {
       logoResults = await Promise.all(targets.map(t => sendLogoToServer(t.server_id, t.rating_key)))
@@ -1724,7 +1864,11 @@ const loadOverlayConfigs = async () => {
     const res = await fetch(`${apiBase}/api/overlay-configs`)
     if (res.ok) {
       const data = await res.json()
-      overlayConfigs.value = (data.configs || []).map((c: any) => ({ id: c.id, name: c.name }))
+      // v1.9.128: title card overlays aren't for posters (one already picked stays listed).
+      const picked = new Set<string>([...(options.value.overlayConfigIds || []), ...((options.value as any).overlayConfigIdsBelow || [])])
+      overlayConfigs.value = (data.configs || [])
+        .filter((c: any) => (c.shape !== 'card' && c.shape !== 'thumb') || picked.has(c.id))
+        .map((c: any) => ({ id: c.id, name: c.name }))
     }
   } catch (e) {
     console.warn('Failed to load overlay configs:', e)
@@ -1994,7 +2138,17 @@ watch(
               Preset
               <select v-model="selectedPreset">
                 <option v-if="presetLoading">Loading…</option>
-                <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                <template v-if="props.movie.mediaType === 'collection'">
+                  <optgroup v-if="collectionPresetList.length" label="Collection presets">
+                    <option v-for="p in collectionPresetList" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                  </optgroup>
+                  <optgroup label="Poster presets">
+                    <option v-for="p in posterPresetListForCollection" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                  </optgroup>
+                </template>
+                <template v-else>
+                  <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+                </template>
               </select>
             </label>
             <button class="reload-preset-btn" @click="reloadPreset" title="Reload preset values">
@@ -2114,7 +2268,7 @@ watch(
           <div class="asset-actions">
             <button v-if="filteredPosters.length" type="button" class="view-all-btn" @click="showImagePicker = true">View all {{ candidateKind === 'backdrops' ? 'backdrops' : 'posters' }} ({{ filteredPosters.length }})</button>
             <button type="button" class="view-all-btn" :disabled="posterUploading" title="Upload a local file or enter a URL. You can also drop an image on the thumbnails." @click="showPosterUploadModal = true">
-              {{ posterUploading ? 'Uploading…' : (uploadedPosterUrl ? '📤 Replace upload' : '📤 Upload') }}
+              {{ posterUploading ? 'Uploading…' : (uploadedPosterUrl ? 'Replace upload' : 'Upload') }}
             </button>
           </div>
           <ImagePickerModal
@@ -2327,7 +2481,7 @@ watch(
             </div>
             <div class="asset-actions">
               <button type="button" class="view-all-btn" :disabled="logoUploading" title="Upload a local file or enter a URL. You can also drop an image on the logos." @click="showLogoUploadModal = true">
-                {{ logoUploading ? 'Uploading…' : (uploadedLogoUrl ? '📤 Replace upload' : '📤 Upload') }}
+                {{ logoUploading ? 'Uploading…' : (uploadedLogoUrl ? 'Replace upload' : 'Upload') }}
               </button>
             </div>
           </template>
@@ -2547,7 +2701,7 @@ watch(
               <input v-model="options.borderColor" type="color" />
             </div>
           </EditorCard>
-          <EditorCard v-if="overlayConfigs.length > 0" title="Overlays" :default-open="true" :summary="options.overlayConfigIds.length ? `${options.overlayConfigIds.length} on` : 'None'">
+          <EditorCard v-if="overlayConfigs.length > 0 && props.movie.mediaType !== 'collection'" title="Overlays" :default-open="true" :summary="options.overlayConfigIds.length ? `${options.overlayConfigIds.length} on` : 'None'">
             <div v-if="overlayConfigs.length > 0" class="slider">
                             <div class="overlay-config-checkboxes">
                 <div v-for="cfg in orderedOverlayConfigs" :key="cfg.id" class="overlay-config-item">
@@ -2620,6 +2774,8 @@ watch(
           </div>
           <img v-if="existingPoster" :key="posterRefreshKey" :src="existingPoster" alt="Existing poster" class="existing-img" />
           <div v-else class="empty-preview">No poster</div>
+          <MediuxFollowLine :movie="props.movie" :picked="pickedMediuxPoster" :refresh="followRefresh"
+            @imported="refreshCurrentPoster(); fetchExistingLogo(true)" />
 
           <div class="preview-label" style="margin-top: 14px;">
             {{ currentLogoLabel }}
@@ -2642,7 +2798,7 @@ watch(
         <div class="preview-main">
           <div class="preview-header-row">
             <div class="preview-label">
-              Preview<span v-if="overlayOnly" class="status-badge" title="Overlay only: the preset's overlays on the server's current poster"> Overlay only</span>
+              Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this title"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
               <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
@@ -2658,18 +2814,17 @@ watch(
                 <svg v-if="logoSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
               </button>
-              <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave">💾 <span class="btn-label">Save to Disk</span></button>
-              <button :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
+              <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
+              <button v-if="props.movie.mediaType !== 'collection'" type="button" class="btn-save btn-inline" title="Queue this item to retry automatically with a preset of your choice once a textless poster is available" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
+              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this title's MediUX posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</span>
+              </button>
+              <button v-else :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
                 <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <span v-else>📺</span>
+                <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
               </button>
-              <div v-if="props.movie.mediaType !== 'collection'" class="more-menu" @click.stop>
-                <button type="button" class="btn-inline btn-more" title="More actions" @click="moreMenuOpen = !moreMenuOpen">⋯</button>
-                <div v-if="moreMenuOpen" class="more-dropdown">
-                  <button type="button" title="Queue this item to retry automatically with a template/preset of your choice once a textless poster is available" @click="moreMenuOpen = false; showRetryQueueModal = true">⏳ Add to Retry Queue</button>
-                </div>
-              </div>
             </div>
           </div>
           <SendToServerModal
@@ -2678,6 +2833,9 @@ watch(
             @close="showSendModal = false"
             @send="onSendModalConfirm"
           />
+          <MediuxFirstBanner v-if="mediuxFirst" :info="mxInfo" :own="mxOwn" :busy="mxBusy" :with-overlays="posterMode === 'mediux_overlay'"
+            :editor-preset="selectedPreset ? { template_id: selectedTemplate, preset_id: selectedPreset } : null" :choosing="mxChoosing" :applying="mxApplying"
+            @use-overlays="mxUseEditorOverlays" @apply="mxApply" @own="mxUseOwn" />
           <div v-if="overlayOnly && lastPreview && (overlayOnlyHasOverlays || overlayOnlyOverlaidBase)" class="overlay-only-banner" :class="{ warn: overlayOnlyOverlaidBase }">
             <span v-if="overlayOnlyOverlaidBase">
               The poster on this server already has Simposter's overlays and there's no clean copy to draw on, so they show twice here.
@@ -2688,7 +2846,7 @@ watch(
               {{ removingOverlays ? 'Removing…' : 'Remove overlays' }}
             </button>
           </div>
-          <div class="preview-container">
+          <div class="preview-container" :class="{ 'has-image': !!lastPreview }">
             <img v-if="lastPreview" ref="previewImgRef" :src="lastPreview" alt="Preview" class="preview-img" />
             <div v-else-if="selectedPoster && !overlayOnly" class="placeholder-state">
               <img :src="mediuxDisplayUrl(selectedPoster)" alt="Selected poster" class="placeholder-img" referrerpolicy="no-referrer" />
@@ -2717,7 +2875,7 @@ watch(
 
 
             <PreviewOverlay
-              v-if="lastPreview && !overlayOnly"
+              v-if="lastPreview && !overlayOnly && !mxShowing"
               v-model:show-boxes="showBoundingBox"
               :img="previewImgRef"
               :can-show-boxes="isUniformLogo"
@@ -2770,7 +2928,7 @@ watch(
 }
 
 .controls-sidebar {
-  background: rgba(17, 20, 30, 0.95);
+  background: var(--surface);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -2783,18 +2941,16 @@ watch(
 }
 
 .kicker {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  font-size: var(--fs-caption);
   color: var(--muted);
   margin-bottom: 4px;
 }
 
 .pane-header h2 {
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: 0.2px;
-  color: #eef2ff;
+  color: var(--text-primary);
 }
 
 .pane-header h2 span {
@@ -2813,12 +2969,12 @@ watch(
 }
 
 .section-title {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #e0e9ff;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 .divider {
@@ -2832,9 +2988,9 @@ watch(
   flex-direction: column;
   gap: 6px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .field-label select,
@@ -2844,9 +3000,9 @@ watch(
   padding: 8px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
-  font-size: 13px;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
 }
 
 .field-label input[type='color'] {
@@ -2867,8 +3023,8 @@ watch(
   padding: 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
 }
 .save-preset-btn.wide {
   width: 120px;
@@ -2884,18 +3040,18 @@ watch(
   gap: 6px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(120deg, #3dd6b7, #5b8dee);
+  background: var(--accent);
   color: #fff;
   font-weight: 600;
   padding: 10px 14px;
-  box-shadow: 0 6px 18px rgba(61, 214, 183, 0.18);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 18%, transparent);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .save-preset-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(61, 214, 183, 0.24);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .save-preset-btn:disabled {
@@ -2916,22 +3072,22 @@ watch(
   justify-content: center;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .reload-preset-btn:hover {
-  background: rgba(61, 214, 183, 0.1);
-  border-color: rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   color: var(--accent);
 }
 
 .label-title {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
-  color: #dce6ff;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
@@ -2949,13 +3105,13 @@ watch(
   overflow: hidden;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
-  background: rgba(255, 255, 255, 0.02);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
   position: relative;
 }
 
 .thumb:hover {
-  border-color: rgba(61, 214, 183, 0.3);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .thumb.active {
@@ -2985,11 +3141,11 @@ watch(
   padding: 2px 5px;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(4px);
-  color: #3dd6b7;
+  color: var(--accent);
   font-size: 9px;
   font-weight: 600;
   border-radius: 4px;
-  border: 1px solid rgba(61, 214, 183, 0.3);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   letter-spacing: 0.3px;
 }
 
@@ -2998,13 +3154,11 @@ watch(
   top: 4px;
   left: 4px;
   padding: 2px 6px;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
   color: #fff;
   font-size: 9px;
   font-weight: 600;
   border-radius: 4px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
 }
 
 .poster-thumb {
@@ -3025,21 +3179,21 @@ watch(
 
 .view-all-btn {
   margin: 6px 0 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 12%, transparent));
   background: transparent;
-  color: var(--accent, #3dd6b7);
+  color: var(--accent, var(--accent));
   cursor: pointer;
 }
 
 .view-all-btn:hover {
-  background: rgba(61, 214, 183, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .bg-adjust-note {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--muted, #8a93a6);
   margin: 2px 0 8px;
   display: flex;
@@ -3048,10 +3202,10 @@ watch(
 }
 
 .bg-adjust-reset {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid var(--border, rgba(255,255,255,0.12));
+  border: 1px solid var(--border, color-mix(in srgb, var(--text-primary) 12%, transparent));
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -3067,7 +3221,7 @@ watch(
   margin: 0;
 }
 .thumb-strip.drag-over {
-  outline: 1.5px dashed rgba(61, 214, 183, 0.7);
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -3081,7 +3235,7 @@ watch(
   border: 1px solid rgba(255, 100, 100, 0.5);
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   line-height: 1;
   cursor: pointer;
 }
@@ -3090,7 +3244,7 @@ watch(
 }
 .src-count {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
 }
 
 /* Compact sliders: label, bar and number on one line */
@@ -3103,7 +3257,7 @@ watch(
 }
 .slider:has(> .slider-row) > label {
   margin-bottom: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   line-height: 1.25;
 }
 .slider:has(> .slider-row) > .slider-row {
@@ -3145,10 +3299,10 @@ watch(
   border: 2px solid var(--border);
   border-radius: 8px;
   padding: 6px;
-  background: rgba(255, 255, 255, 0.02);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .no-logo-btn svg {
@@ -3156,18 +3310,18 @@ watch(
 }
 
 .no-logo-btn span {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
 }
 
 .no-logo-btn:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .no-logo-btn.active {
   border-color: var(--accent);
-  background: rgba(61, 214, 183, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .inline-controls {
@@ -3180,21 +3334,21 @@ watch(
   display: flex;
   gap: 6px;
   align-items: center;
-  font-size: 12px;
-  color: #dce6ff;
+  font-size: var(--fs-meta);
+  color: var(--text-primary);
 }
 .inline-field select {
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
 }
 .inline-field.checkbox {
   gap: 4px;
 }
 .inline-field.checkbox input[type='checkbox'] {
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .slider {
@@ -3202,9 +3356,9 @@ watch(
 }
 
 .slider label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
-  color: #c4cceb;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   display: block;
 }
@@ -3225,9 +3379,9 @@ watch(
   padding: 6px;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
-  font-size: 12px;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -3237,21 +3391,21 @@ watch(
   padding: 8px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
-  font-size: 13px;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
 }
 
 .uniform-section {
-  background: rgba(61, 214, 183, 0.05);
-  border: 1px solid rgba(61, 214, 183, 0.2);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: 10px;
   padding: 12px;
   margin-bottom: 14px;
 }
 
 .uniform-title {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--accent);
   margin-bottom: 12px;
@@ -3265,7 +3419,7 @@ watch(
 .align-btn {
   flex: 1;
   padding: 5px 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -3285,8 +3439,8 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: #dce6ff;
+  font-size: var(--fs-small);
+  color: var(--text-primary);
   cursor: pointer;
 }
 
@@ -3301,8 +3455,8 @@ watch(
 }
 
 .field-hint {
-  font-size: 11px;
-  color: rgba(61, 214, 183, 0.7);
+  font-size: var(--fs-caption);
+  color: color-mix(in srgb, var(--accent) 70%, transparent);
   font-style: italic;
   line-height: 1.4;
 }
@@ -3320,13 +3474,13 @@ watch(
   padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
-  font-size: 12px;
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 
 .muted-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -3341,8 +3495,8 @@ watch(
   width: 100%;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   padding: 10px;
 }
 
@@ -3358,37 +3512,37 @@ watch(
   padding: 10px;
   border-radius: 8px;
   border: none;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-primary {
-  background: linear-gradient(120deg, #3dd6b7, #5b8dee);
+  background: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(61, 214, 183, 0.3);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 6px 16px rgba(61, 214, 183, 0.4);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent);
   transform: translateY(-1px);
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
   border: 1px solid var(--border);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 15%, transparent);
 }
 
 /* Override to ensure .btn-plex color wins when combined with btn-secondary */
 .btn-secondary.btn-plex {
-  background: linear-gradient(120deg, #ff8a65, #ff7043);
+  background: #ff8a65;
   color: #fff;
   border: none;
   box-shadow: 0 6px 18px rgba(255, 112, 67, 0.12);
@@ -3426,7 +3580,7 @@ watch(
 .btn-inline {
   padding: 8px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -3436,15 +3590,15 @@ watch(
 }
 
 .btn-send-logo {
-  background: rgba(61, 214, 183, 0.12);
-  color: #3dd6b7;
-  border: 1px solid rgba(61, 214, 183, 0.3);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-send-logo:hover:not(:disabled) {
-  background: rgba(61, 214, 183, 0.22);
-  border-color: rgba(61, 214, 183, 0.55);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 .btn-send-logo:disabled {
   opacity: 0.4;
@@ -3465,7 +3619,7 @@ watch(
 
 /* Ensure btn-save is visible if any local rules apply */
 .btn-save {
-  background: linear-gradient(120deg, #7a6bff, #9b8bff);
+  background: #7a6bff;
   color: #fff;
   border: none;
   box-shadow: 0 6px 18px rgba(122, 107, 255, 0.12);
@@ -3481,7 +3635,7 @@ button:disabled {
 }
 
 .error-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #ff6b6b;
 }
 
@@ -3492,7 +3646,7 @@ button:disabled {
    shown) gets its top clipped with no way to scroll up to it, since the
    browser computes the scrollable range around the centered position. */
 .preview-pane {
-  background: rgba(10, 12, 18, 0.6);
+  background: var(--surface-strong);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -3523,29 +3677,29 @@ button:disabled {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .server-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 .server-toggle-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
-  color: #a8b3cf;
+  color: var(--text-secondary);
   min-width: 60px;
 }
 
 .existing-logo-area {
   width: 160px;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 6px;
   padding: 8px;
   display: flex;
@@ -3563,12 +3717,12 @@ button:disabled {
 }
 
 .empty-preview.small {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 8px;
 }
 
 .preview-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   margin-bottom: 8px;
   display: flex;
@@ -3586,26 +3740,26 @@ button:disabled {
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .refresh-btn:hover {
-  color: #3dd6b7;
-  background: rgba(61, 214, 183, 0.1);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .status-badge {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   padding: 3px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   color: var(--muted);
   font-weight: 500;
 }
 
 .status-badge.success {
-  background: rgba(61, 214, 183, 0.15);
-  color: #3dd6b7;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
 }
 
 .status-badge.stale {
@@ -3618,27 +3772,27 @@ button:disabled {
   margin: 0 auto 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   cursor: pointer;
 }
 
 .current-collapse:hover,
 .current-expand:hover {
-  color: #eef2ff;
-  border-color: rgba(61, 214, 183, 0.35);
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .current-expand {
   writing-mode: vertical-rl;
   padding: 10px 4px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -3648,14 +3802,14 @@ button:disabled {
 }
 
 .btn-more {
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
   font-weight: 700;
 }
 
 .btn-more:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
 }
 
 .more-dropdown {
@@ -3666,7 +3820,7 @@ button:disabled {
   padding: 4px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: #141824;
+  background: var(--surface);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   z-index: 30;
 }
@@ -3678,14 +3832,14 @@ button:disabled {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #dce6ff;
-  font-size: 12px;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
   text-align: left;
   cursor: pointer;
 }
 
 .more-dropdown button:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
 
 .existing-img {
@@ -3705,9 +3859,16 @@ button:disabled {
   align-items: center;
   justify-content: center;
   min-height: 500px;
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--surface-strong);
   border-radius: 12px;
   border: 1px solid var(--border);
+}
+
+/* With a rendered poster on screen the panel's own background and border
+   showed as a thin frame around it; the poster's shadow is frame enough. */
+.preview-container.has-image {
+  background: transparent;
+  border-color: transparent;
 }
 
 .preview-img {
@@ -3739,7 +3900,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .placeholder-overlay svg {
@@ -3747,7 +3908,7 @@ button:disabled {
 }
 
 .placeholder-overlay p {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 500;
 }
 
@@ -3777,10 +3938,10 @@ button:disabled {
   margin-bottom: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1.4;
 }
 .overlay-only-banner.warn {
@@ -3792,16 +3953,16 @@ button:disabled {
 .banner-btn {
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 20%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   color: inherit;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   white-space: nowrap;
 }
 .banner-btn:disabled { opacity: 0.6; cursor: default; }
 .empty-preview p {
-  font-size: 14px;
+  font-size: var(--fs-body);
   max-width: 420px;
   text-align: center;
   line-height: 1.5;
@@ -3826,15 +3987,15 @@ button:disabled {
 }
 
 .loading-overlay p {
-  font-size: 16px;
+  font-size: var(--fs-lead);
   font-weight: 500;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .spinner {
   width: 48px;
   height: 48px;
-  border: 4px solid rgba(255, 255, 255, 0.1);
+  border: 4px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-top-color: #4a9eff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -3850,7 +4011,7 @@ button:disabled {
   margin: 8px 0 14px;
   padding: 10px 12px;
   border-left: 2px solid rgba(0, 220, 255, 0.6);
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   border-radius: 6px;
 }
 
@@ -3870,15 +4031,13 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
 .pinned-labels-count {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -3891,8 +4050,8 @@ button:disabled {
 }
 
 .chip.checked {
-  border-color: rgba(61, 214, 183, 0.5);
-  background: rgba(61, 214, 183, 0.1);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 /* Pinned preset bar + tabs */
@@ -3913,7 +4072,7 @@ button:disabled {
   gap: 4px;
   margin: 8px -18px 0;
   padding: 8px 18px;
-  background: rgba(17, 20, 30, 0.98);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
@@ -3923,22 +4082,22 @@ button:disabled {
   border: 1px solid transparent;
   border-radius: 8px;
   background: none;
-  color: #a8b8e0;
-  font-size: 12px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .editor-tab:hover {
-  color: #eef2ff;
-  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 
 .editor-tab.active {
   color: var(--accent);
-  background: rgba(61, 214, 183, 0.1);
-  border-color: rgba(61, 214, 183, 0.35);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .editor-tab-dot {
@@ -3972,11 +4131,9 @@ button:disabled {
   padding: 13px 0;
   background: none;
   border: none;
-  color: #a8b8e0;
-  font-size: 10px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
   font-weight: 700;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
   cursor: pointer;
   text-align: left;
   transition: color 0.15s;
@@ -4010,7 +4167,7 @@ button:disabled {
   z-index: 3;
   margin: 12px -18px 0;
   padding: 12px 18px 16px;
-  background: rgba(17, 20, 30, 0.98);
+  background: var(--surface);
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -4018,15 +4175,13 @@ button:disabled {
 }
 
 .sub-section-title {
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
   margin-bottom: 10px;
   margin-top: 14px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
 
 /* Mobile responsive styles */
@@ -4038,7 +4193,7 @@ button:disabled {
   .btn-inline {
     min-width: 80px;
     padding: 7px 10px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 
@@ -4109,11 +4264,11 @@ button:disabled {
   }
 
   .pane-header h2 {
-    font-size: 16px;
+    font-size: var(--fs-lead);
   }
 
   .section-title {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -4127,11 +4282,11 @@ button:disabled {
   }
 
   .kicker {
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .pane-header h2 {
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 
   .controls-scroll {
@@ -4143,14 +4298,14 @@ button:disabled {
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 10px;
   }
 
   .field-label select,
   .field-label input {
     padding: 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .divider {
@@ -4185,16 +4340,16 @@ button:disabled {
   }
 
   .inline-field {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .inline-field select {
     padding: 4px 6px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .slider label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .slider-row {
@@ -4204,7 +4359,7 @@ button:disabled {
 
   .slider-num {
     padding: 4px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .uniform-section {
@@ -4212,7 +4367,7 @@ button:disabled {
   }
 
   .uniform-title {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 10px;
   }
 
@@ -4222,12 +4377,12 @@ button:disabled {
 
   .chip {
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .btn-primary {
     padding: 8px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .preset-row {
@@ -4248,7 +4403,7 @@ button:disabled {
 
   .new-preset-input {
     padding: 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .preview-pane {
@@ -4267,7 +4422,7 @@ button:disabled {
   }
 
   .preview-label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .preview-actions {
@@ -4277,7 +4432,7 @@ button:disabled {
 
   .btn-inline {
     padding: 8px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     border-radius: 8px;
   }
 
@@ -4299,11 +4454,11 @@ button:disabled {
   }
 
   .empty-preview p {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .loading-overlay p {
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
 
   .spinner {
@@ -4318,10 +4473,10 @@ button:disabled {
   align-items: center;
   margin-left: 6px;
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   color: var(--text-secondary, #aab);
   cursor: pointer;
 }
@@ -4343,7 +4498,7 @@ button:disabled {
     min-height: 0;
     overflow: visible;
     padding: 8px 10px 10px;
-    background: #0c0e16;
+    background: var(--surface-strong);
     border-bottom: 1px solid var(--border);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   }
@@ -4388,7 +4543,7 @@ button:disabled {
     min-width: 0;
     max-width: none;
     padding: 7px 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4447,8 +4602,70 @@ button:disabled {
   height: 18px;
   margin-right: 4px;
   border-radius: 999px;
-  font-size: 11px;
-  background: rgba(61, 214, 183, 0.15);
-  color: var(--accent, #3dd6b7);
+  font-size: var(--fs-caption);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent, var(--accent));
 }
+
+/* Action buttons (v1.9.08 polish): one vocabulary across every editor.
+   Primary = the action that finishes the job (send, preview),
+   filled with the theme accent. Everything else is a quiet outline. No
+   coloured glows, no lift on hover. Same block in EditorPane,
+   TvShowEditorPane and KometaCreatorPane. */
+.btn-plex,
+.btn-secondary.btn-plex,
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+.btn-save,
+.btn-send-logo,
+.btn-secondary,
+.btn-more,
+.save-preset-btn,
+.reload-preset-btn {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn-plex:hover:not(:disabled),
+.btn-secondary.btn-plex:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  box-shadow: none;
+  transform: none;
+}
+.btn-save:hover:not(:disabled),
+.btn-send-logo:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-more:hover:not(:disabled),
+.save-preset-btn:hover:not(:disabled),
+.reload-preset-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 30%, transparent);
+  color: var(--text-primary);
+  transform: none;
+}
+.btn-inline { border-radius: 8px; min-height: 34px; }
+.save-preset-btn, .reload-preset-btn { border-radius: 8px; }
+.btn-label { font-weight: inherit; }
+.btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .section-title { color: var(--text-primary); }
+:root[data-theme='light'] .type-badge { color: var(--text-primary); }
+:root[data-theme='light'] .uniform-title { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error-text { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .status-badge.stale { color: color-mix(in srgb, #ffb84d 55%, black); }
+:root[data-theme='light'] .overlay-only-banner.warn { color: var(--text-primary); }
+:root[data-theme='light'] .pinned-labels-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .acc-header:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .acc-header:hover .acc-chevron { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

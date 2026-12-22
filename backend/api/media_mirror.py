@@ -564,7 +564,15 @@ def _run_mirror(server_id: str, library_id: str, media_type: str, force: bool = 
                 "unmapped": coll_unmapped, "failed": coll_failed,
                 "unmappedSample": coll_unmapped_titles[:25],
             }
-        db.set_library_group_mirror_config(server_id, library_id, media_type, mirror)
+        # Write only the run results onto the config as it is now: a long run
+        # must not put back the settings it started with if the user changed
+        # them (schedule, members, collections) while it was running.
+        _fresh_group = get_library_group_for(server_id, library_id, media_type) or {}
+        _fresh = dict(_fresh_group.get("mirror") or mirror)
+        for _k in ("lastRunAt", "lastRunStats", "lastRunCollectionStats"):
+            if _k in mirror:
+                _fresh[_k] = mirror[_k]
+        db.set_library_group_mirror_config(server_id, library_id, media_type, _fresh)
 
         # The run summary (incl. the unmapped count) goes out as a notification
         # at the end of this function -- see _notify_mirror_run() (Quirk #151).

@@ -88,16 +88,14 @@ const emit = defineEmits<{
 }
 
 .label {
-  text-transform: uppercase;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
-  letter-spacing: 1px;
   margin: 0;
 }
 
 .modal h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   color: #eef2ff;
 }
 
@@ -140,14 +138,14 @@ const emit = defineEmits<{
 
 .choice-item .name {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
 
 .choice-item .desc {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -156,7 +154,7 @@ const emit = defineEmits<{
   border: none;
   background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   padding: 6px 10px;
 }
@@ -164,4 +162,12 @@ const emit = defineEmits<{
 .cancel:hover {
   color: #eef2ff;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal { background: var(--surface-soft); }
+:root[data-theme='light'] .modal h3 { color: var(--text-primary); }
+:root[data-theme='light'] .choice-item .name { color: var(--text-primary); }
+:root[data-theme='light'] .cancel:hover { color: var(--text-primary); }
 </style>

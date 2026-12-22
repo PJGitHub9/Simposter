@@ -201,33 +201,54 @@ class PlexClient(MediaServerClient):
             except Exception as e:
                 logger.debug("[PLEX_CLIENT:%s] direct download failed for %s/%s: %s", self.server_id, item_id, image_type.value, e)
 
-        # Fall back to hunting the metadata Image[] array for clearLogo (and as a
-        # second chance for the others) -- same convention make_art_cache() uses.
-        plex_type = {ImageType.LOGO: "clearLogo", ImageType.BACKDROP: "art", ImageType.SQUARE_ART: "backgroundSquare"}.get(image_type)
-        if not plex_type:
-            return None
         try:
-            json_headers = {**plex_headers(), "Accept": "application/json"}
-            r = plex_session.get(f"{settings.PLEX_URL}/library/metadata/{item_id}", headers=json_headers, timeout=8)
-            if r.status_code != 200:
-                return None
-            data = r.json()
-            images = data.get("MediaContainer", {}).get("Image", [])
-            if not images:
-                for m in data.get("MediaContainer", {}).get("Metadata", []):
-                    images = m.get("Image", [])
-                    if images:
-                        break
-            asset_url = next((img.get("url") for img in images if img.get("type") == plex_type), None)
-            if not asset_url:
-                return None
-            if asset_url.startswith("/"):
-                asset_url = f"{settings.PLEX_URL}{asset_url}"
-            asset_r = plex_session.get(asset_url, headers=plex_headers(), timeout=10)
-            return asset_r.content if asset_r.status_code == 200 else None
+            return self._image_from_list(item_id, image_type)
         except Exception as e:
             logger.debug("[PLEX_CLIENT:%s] Image[] fallback download failed for %s/%s: %s", self.server_id, item_id, image_type.value, e)
             return None
+
+    def _image_from_list(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        """The image named in the metadata Image[] array: the only place for
+        clearLogo, a second chance for the others (same convention as
+        make_art_cache()). None when it isn't there; raises when it couldn't be read."""
+        plex_type = {ImageType.LOGO: "clearLogo", ImageType.BACKDROP: "art", ImageType.SQUARE_ART: "backgroundSquare"}.get(image_type)
+        if not plex_type:
+            return None
+        json_headers = {**plex_headers(), "Accept": "application/json"}
+        r = plex_session.get(f"{settings.PLEX_URL}/library/metadata/{item_id}", headers=json_headers, timeout=8)
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise RuntimeError(f"Plex answered {r.status_code}")
+        data = r.json()
+        images = data.get("MediaContainer", {}).get("Image", [])
+        if not images:
+            for m in data.get("MediaContainer", {}).get("Metadata", []):
+                images = m.get("Image", [])
+                if images:
+                    break
+        asset_url = next((img.get("url") for img in images if img.get("type") == plex_type), None)
+        if not asset_url:
+            return None
+        if asset_url.startswith("/"):
+            asset_url = f"{settings.PLEX_URL}{asset_url}"
+        asset_r = plex_session.get(asset_url, headers=plex_headers(), timeout=10)
+        if asset_r.status_code == 404:
+            return None
+        if asset_r.status_code != 200:
+            raise RuntimeError(f"Plex answered {asset_r.status_code}")
+        return asset_r.content or None
+
+    def read_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        direct_endpoint = _DIRECT_DOWNLOAD_ENDPOINT.get(image_type)
+        if direct_endpoint:
+            r = plex_session.get(f"{settings.PLEX_URL}/library/metadata/{item_id}/{direct_endpoint}",
+                                 headers=plex_headers(), timeout=10)
+            if r.status_code == 200 and r.content:
+                return r.content
+            if r.status_code not in (200, 404):
+                raise RuntimeError(f"Plex answered {r.status_code}")
+        return self._image_from_list(item_id, image_type)
 
     def remove_label(self, item_id: str, label: str, content_type: Optional[str] = None) -> bool:
         # plex_remove_label() is fire-and-forget internally (logs, doesn't return
@@ -287,6 +308,26 @@ class PlexClient(MediaServerClient):
 
     def get_folder_name(self, item_id: str, is_tv: bool = False) -> Optional[str]:
         return get_media_folder_name(item_id, is_tv)
+
+    def list_episodes(self, series_item_id: str) -> List[dict]:
+        """Every episode of a show: [{key, season, episode, title, stamp,
+        season_key}] (v1.9.24, title cards). One /allLeaves request; an
+        episode's thumb is its title card. Raises on a failed request."""
+        r = plex_session.get(f"{settings.PLEX_URL}/library/metadata/{series_item_id}/allLeaves",
+                             headers={**plex_headers(), "Accept": "application/json"}, timeout=20)
+        r.raise_for_status()
+        out = []
+        for m in (r.json().get("MediaContainer") or {}).get("Metadata") or []:
+            try:
+                # thumb is /library/metadata/<id>/thumb/<timestamp>: the
+                # timestamp moves when the image changes (the change stamp).
+                out.append({"key": str(m["ratingKey"]), "season": int(m.get("parentIndex")),
+                            "episode": int(m.get("index")), "title": m.get("title") or "",
+                            "stamp": m.get("thumb") or None,
+                            "season_key": str(m["parentRatingKey"]) if m.get("parentRatingKey") else None})
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
 
     def find_season_by_index(self, series_item_id: str, season_index: int) -> Optional[str]:
         # Mirrors the exact /children XML-parsing pattern already established

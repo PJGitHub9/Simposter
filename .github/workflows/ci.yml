@@ -27,10 +27,28 @@ jobs:
           cache: "pip"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Import check
         run: python -c "import backend.main"
+
+      - name: Version agreement
+        run: python scripts/check_version.py
+
+      - name: Tests
+        env:
+          SIMPOSTER_DIR: ${{ github.workspace }}
+        run: |
+          failed=0
+          for t in tests/test_*.py; do
+            echo "::group::$t"
+            if ! python "$t"; then
+              echo "::error::$t failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $failed
 
   frontend:
     runs-on: ubuntu-latest
@@ -52,7 +70,8 @@ jobs:
         run: npm ci
 
       - name: Type-check
-        run: npx vue-tsc --noEmit
+        # tsconfig.json has "files": [] and project references, so --noEmit checks nothing; --build follows the references.
+        run: npx vue-tsc --build --force
 
       - name: Build
         run: npx vite build

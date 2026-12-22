@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref } from 'vue'
 import { usePresetService } from '../../services/presets'
 import type { PresetOptions } from '../../services/types'
@@ -25,13 +26,13 @@ load()
 
 <template>
   <div class="panel glass">
-    <div class="panel__title">Presets & Templates</div>
+    <div class="panel__title">Template & preset</div>
     <div v-if="error" class="callout error">{{ error }}</div>
     <div v-else>
       <label class="field">
         <span>Template</span>
         <select v-model="selectedTemplate">
-          <option v-for="tpl in templates" :key="tpl" :value="tpl">{{ tpl }}</option>
+          <option v-for="tpl in templates" :key="tpl" :value="tpl">{{ templateLabel(tpl) }}</option>
         </select>
       </label>
       <label class="field">
@@ -70,8 +71,8 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
 }
 
 .actions {
@@ -83,8 +84,8 @@ button {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #dce6ff;
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
 }
 

@@ -19,6 +19,7 @@ const props = defineProps<{
   discordNotifyWebhook: boolean
   discordNotifyAutoGenerate: boolean
   discordNotifyMediaMirror: boolean
+  discordNotifyMediuxFollow: boolean
   discordNotifyAppUpdates: boolean
   discordNotifyOverlayRefresh: boolean
   appriseEnabled: boolean
@@ -29,6 +30,7 @@ const props = defineProps<{
   appriseNotifyWebhook: boolean
   appriseNotifyAutoGenerate: boolean
   appriseNotifyMediaMirror: boolean
+  appriseNotifyMediuxFollow: boolean
   appriseNotifyAppUpdates: boolean
   appriseNotifyOverlayRefresh: boolean
   libraries: LibraryMapping[]
@@ -47,6 +49,7 @@ const emit = defineEmits<{
   'update:discordNotifyWebhook': [value: boolean]
   'update:discordNotifyAutoGenerate': [value: boolean]
   'update:discordNotifyMediaMirror': [value: boolean]
+  'update:discordNotifyMediuxFollow': [value: boolean]
   'update:discordNotifyAppUpdates': [value: boolean]
   'update:discordNotifyOverlayRefresh': [value: boolean]
   'update:appriseEnabled': [value: boolean]
@@ -57,6 +60,7 @@ const emit = defineEmits<{
   'update:appriseNotifyWebhook': [value: boolean]
   'update:appriseNotifyAutoGenerate': [value: boolean]
   'update:appriseNotifyMediaMirror': [value: boolean]
+  'update:appriseNotifyMediuxFollow': [value: boolean]
   'update:appriseNotifyAppUpdates': [value: boolean]
   'update:appriseNotifyOverlayRefresh': [value: boolean]
   'save': []
@@ -103,6 +107,11 @@ const localDiscordNotifyMediaMirror = computed({
   set: (val) => emit('update:discordNotifyMediaMirror', val)
 })
 
+const localDiscordNotifyMediuxFollow = computed({
+  get: () => props.discordNotifyMediuxFollow,
+  set: (val) => emit('update:discordNotifyMediuxFollow', val)
+})
+
 const localDiscordNotifyOverlayRefresh = computed({
   get: () => props.discordNotifyOverlayRefresh,
   set: (val) => emit('update:discordNotifyOverlayRefresh', val)
@@ -140,6 +149,11 @@ const localAppriseNotifyAutoGenerate = computed({
 const localAppriseNotifyMediaMirror = computed({
   get: () => props.appriseNotifyMediaMirror,
   set: (val) => emit('update:appriseNotifyMediaMirror', val)
+})
+
+const localAppriseNotifyMediuxFollow = computed({
+  get: () => props.appriseNotifyMediuxFollow,
+  set: (val) => emit('update:appriseNotifyMediuxFollow', val)
 })
 
 const localAppriseNotifyOverlayRefresh = computed({
@@ -317,18 +331,12 @@ const testWebhook = async () => {
 
     <!-- Discord Webhook -->
     <div :class="['section', { 'section-unsaved': changed?.discord }]">
-      <h3>Discord Webhook</h3>
-      <p class="section-description">
-        Receive notifications in Discord when posters are generated.
-      </p>
+      <h3>Discord</h3>
 
       <label class="checkbox-option enable-checkbox">
         <input type="checkbox" v-model="localDiscordEnabled" />
         <div class="checkbox-content">
-          <span class="checkbox-label-text">Enable Discord notifications</span>
-          <span class="checkbox-description">
-            Send poster generation notifications to a Discord channel
-          </span>
+          <span class="checkbox-label-text">Send notifications to a Discord channel</span>
         </div>
       </label>
 
@@ -354,7 +362,7 @@ const testWebhook = async () => {
             {{ testResult }}
           </span>
           <span class="help-text">
-            Create a webhook in Discord: Server Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook
+            In Discord: Server Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook.
           </span>
         </label>
 
@@ -368,7 +376,7 @@ const testWebhook = async () => {
               <button type="button" class="link-btn" @click="deselectAllLibraries">Deselect All</button>
             </div>
           </div>
-          <span class="help-text">Choose which library groups send Discord notifications (each covers its Plex, Jellyfin and Emby libraries). None picked = all.</span>
+          <span class="help-text">None ticked: all.</span>
 
           <div v-if="allLibraries.length > 0" class="libraries-grid">
             <label
@@ -392,7 +400,7 @@ const testWebhook = async () => {
         <!-- Notification Types -->
         <div class="subsection">
           <span class="label-text">Notification types</span>
-          <span class="help-text">Choose which events should send Discord notifications</span>
+          
 
           <div class="notification-types">
             <label class="type-checkbox">
@@ -436,6 +444,14 @@ const testWebhook = async () => {
             </label>
 
             <label class="type-checkbox">
+              <input type="checkbox" v-model="localDiscordNotifyMediuxFollow" />
+              <div class="type-content">
+                <span class="type-label">MediUX following</span>
+                <span class="type-description">When followed MediUX sets get the creator's new art, and what MediUX (auto pick) titles got (from MediUX or your preset)</span>
+              </div>
+            </label>
+
+            <label class="type-checkbox">
               <input type="checkbox" v-model="localDiscordNotifyOverlayRefresh" />
               <div class="type-content">
                 <span class="type-label">Overlay Refresh</span>
@@ -458,18 +474,12 @@ const testWebhook = async () => {
     <!-- Apprise -->
     <div :class="['section', { 'section-unsaved': changed?.apprise }]">
       <h3>Apprise</h3>
-      <p class="section-description">
-        Send notifications to 70+ services (Slack, Telegram, Pushover, Gotify, ntfy, email, and more)
-        via <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">Apprise</a> URL schemes.
-      </p>
+      <p class="section-description">70+ services (Slack, Telegram, Pushover, Gotify, ntfy, email…) through <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">Apprise</a> URLs.</p>
 
       <label class="checkbox-option enable-checkbox">
         <input type="checkbox" v-model="localAppriseEnabled" />
         <div class="checkbox-content">
-          <span class="checkbox-label-text">Enable Apprise notifications</span>
-          <span class="checkbox-description">
-            Send poster generation notifications to any Apprise-supported service
-          </span>
+          <span class="checkbox-label-text">Send notifications through Apprise</span>
         </div>
       </label>
 
@@ -535,7 +545,7 @@ const testWebhook = async () => {
               <button type="button" class="link-btn" @click="deselectAllAppriseLibraries">Deselect All</button>
             </div>
           </div>
-          <span class="help-text">Choose which library groups send Apprise notifications (each covers its Plex, Jellyfin and Emby libraries). None picked = all.</span>
+          <span class="help-text">None ticked: all.</span>
 
           <div v-if="allLibraries.length > 0" class="libraries-grid">
             <label
@@ -559,7 +569,7 @@ const testWebhook = async () => {
         <!-- Notification types -->
         <div class="subsection">
           <span class="label-text">Notification types</span>
-          <span class="help-text">Choose which events should send Apprise notifications</span>
+          
 
           <div class="notification-types">
             <label class="type-checkbox">
@@ -603,6 +613,14 @@ const testWebhook = async () => {
             </label>
 
             <label class="type-checkbox">
+              <input type="checkbox" v-model="localAppriseNotifyMediuxFollow" />
+              <div class="type-content">
+                <span class="type-label">MediUX following</span>
+                <span class="type-description">When followed MediUX sets get the creator's new art, and what MediUX (auto pick) titles got (from MediUX or your preset)</span>
+              </div>
+            </label>
+
+            <label class="type-checkbox">
               <input type="checkbox" v-model="localAppriseNotifyOverlayRefresh" />
               <div class="type-content">
                 <span class="type-label">Overlay Refresh</span>
@@ -622,7 +640,7 @@ const testWebhook = async () => {
       </div>
     </div>
 
-    <div class="section">
+    <div class="actions">
       <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
         {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
       </button>
@@ -640,14 +658,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -661,7 +679,7 @@ h3 {
 .section-description {
   margin: -8px 0 16px 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 label {
@@ -674,11 +692,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -693,7 +711,7 @@ label {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 20px;
 }
 
@@ -719,11 +737,11 @@ label {
 .checkbox-label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .checkbox-description {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -744,7 +762,7 @@ input[type="password"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="text"]:focus,
@@ -773,7 +791,7 @@ input[type="password"]:focus {
 }
 
 .test-result {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 6px 12px;
   border-radius: 6px;
   font-weight: 500;
@@ -814,7 +832,7 @@ input[type="password"]:focus {
   background: none;
   border: none;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
   padding: 0;
 }
@@ -825,7 +843,7 @@ input[type="password"]:focus {
 
 .separator {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .libraries-grid {
@@ -845,7 +863,7 @@ input[type="password"]:focus {
   border: 1px solid rgba(88, 101, 242, 0.2);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 0;
 }
 
@@ -865,14 +883,14 @@ input[type="password"]:focus {
 }
 
 .library-checkbox span {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
 }
 
 .no-libraries {
   color: var(--text-muted);
   font-style: italic;
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 12px 0 0 0;
 }
 
@@ -893,7 +911,7 @@ input[type="password"]:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin-bottom: 0;
 }
 
@@ -924,11 +942,11 @@ input[type="password"]:focus {
 .type-label {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .type-description {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
 }
 
@@ -938,9 +956,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -983,8 +1001,8 @@ button:disabled {
 .url-row input {
   flex: 1;
   max-width: none;
-  font-family: monospace;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
 }
 
 .remove-btn {
@@ -992,7 +1010,7 @@ button:disabled {
   background: rgba(255, 71, 87, 0.1);
   border-color: rgba(255, 71, 87, 0.3);
   color: #ff4757;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1004,7 +1022,7 @@ button:disabled {
 .no-urls {
   color: var(--text-muted);
   font-style: italic;
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 8px 0;
 }
 
@@ -1029,8 +1047,8 @@ code {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 1px 5px;
-  font-size: 11px;
-  font-family: monospace;
+  font-size: var(--fs-caption);
+  font-family: var(--font-mono);
 }
 
 /* Yellow highlight for a section with unsaved changes (flags from SettingsView.vue). */
@@ -1038,4 +1056,13 @@ code {
   background: rgba(255, 200, 0, 0.08);
   border-color: rgba(255, 200, 0, 0.4);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .test-result.success { color: var(--text-secondary); }
+:root[data-theme='light'] .test-result.error { color: color-mix(in srgb, #ff4757 55%, black); }
+:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .remove-btn { color: color-mix(in srgb, #ff4757 55%, black); }
+:root[data-theme='light'] a { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

@@ -97,12 +97,13 @@ interface SavePreset {
 // directly in the library folder (Flat) or inside a per-title subfolder (Asset
 // folders, Kometa's own on-disk convention). "Flat" here is Simposter's own take,
 // not a Kometa convention — Kometa itself has no flat-file layout for season posters.
+const LEGACY_DEFAULT_MOVIE = '/config/output/{library}/{title}.jpg'
 const PRESETS: SavePreset[] = [
   {
     key: 'default',
     label: 'Default',
     description: 'One file per item in each library folder.',
-    movie: '/config/output/{library}/{title}.jpg',
+    movie: '/config/output/{library}/{title} ({year}).jpg',
     tv: '/config/output/{library}/{title} ({year}).jpg',
   },
   {
@@ -127,7 +128,10 @@ const PRESETS: SavePreset[] = [
 const customUnlocked = ref(false)
 
 const activePresetKey = computed(() => {
-  const match = PRESETS.find(p => p.movie === localMovieSaveLocation.value && p.tv === localTvShowSaveLocation.value)
+  // Default used to save movies as {title}.jpg, so two movies with the
+  // same title overwrote each other. That older path still counts as Default.
+  const movie = localMovieSaveLocation.value === LEGACY_DEFAULT_MOVIE ? PRESETS[0]!.movie : localMovieSaveLocation.value
+  const match = PRESETS.find(p => p.movie === movie && p.tv === localTvShowSaveLocation.value)
   return match ? match.key : 'custom'
 })
 
@@ -288,9 +292,9 @@ function insertVar(key: FieldKey, token: string) {
 
     <!-- Image Quality -->
     <div class="section" :class="{ 'unsaved-changes': imageQualityChanged }">
-      <h3>Image Quality</h3>
+      <h3>Image quality</h3>
       <p class="section-description">
-        Applies to the Preview and Save to Disk. Sending to a media server always uses the best quality that fits.
+        For Preview and Save to Disk. Sends always use the best quality that fits.
         <span
           class="info-dot"
           title="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality."
@@ -403,7 +407,7 @@ function insertVar(key: FieldKey, token: string) {
           <span>Also save a copy when sending to a media server</span>
         </label>
         <span class="help-text checkbox-help">
-          Writes the sent poster here too, so tools like Kometa can use it. Off: sent posters stay in Simposter's own cache (still resendable).
+          For tools like Kometa. Off: sent posters stay in Simposter's cache (still resendable).
         </span>
 
         <label class="checkbox-label">
@@ -434,14 +438,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -460,7 +464,7 @@ h3 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 20px;
   line-height: 1.5;
 }
@@ -476,11 +480,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -489,8 +493,8 @@ label {
   background: rgba(255, 255, 255, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
   color: var(--accent);
 }
 
@@ -526,11 +530,11 @@ select {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 input[type="text"] {
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 select {
@@ -587,9 +591,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -652,8 +656,8 @@ button:disabled {
 
 .layout-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
 }
 
 .layout-card {
@@ -683,11 +687,11 @@ button:disabled {
 
 .layout-title {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-body);
 }
 
 .layout-desc {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
 }
 
@@ -706,13 +710,13 @@ button:disabled {
 }
 
 .example-kind {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
 }
 
 .example-line code {
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
   color: var(--accent);
   word-break: break-all;
 }
@@ -722,7 +726,8 @@ button:disabled {
 }
 
 .structure-field {
-  margin-top: 16px;
+  margin-top: 12px;
+  max-width: 360px;
 }
 
 .custom-fields {
@@ -748,8 +753,8 @@ button:disabled {
 
 .var-chip {
   padding: 3px 8px;
-  font-size: 12px;
-  font-family: 'Courier New', monospace;
+  font-size: var(--fs-meta);
+  font-family: var(--font-mono);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -774,4 +779,12 @@ button:disabled {
   background: rgba(255, 200, 0, 0.08);
   border-color: rgba(255, 200, 0, 0.4);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .help-text code { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .info-dot { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .example-line code { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .var-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

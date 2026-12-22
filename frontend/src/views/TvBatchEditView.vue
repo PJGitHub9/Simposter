@@ -1,17 +1,35 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { loadBackdropPresets } from '@/services/thumbPresets'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
-import { compareTitles } from '@/services/sortTitle'
+import { useBatchThumbPreview } from '@/composables/useBatchThumbPreview'
 import { useNotification } from '@/composables/useNotification'
 import { useTvShows } from '../composables/useTvShows'
 import { useSettingsStore } from '@/stores/settings'
+import { useLibrarySessionCache } from '@/composables/useLibrarySessionCache'
+import { useBatchList, type Template, type Preset, type PosterStatus, type PosterStatusEntry } from '@/composables/useBatchList'
+import MediuxBatchApply from '../components/batch/MediuxBatchApply.vue'
+import TitleCardBatch from '../components/batch/TitleCardBatch.vue'
 import BatchRunSummary from '@/components/batch/BatchRunSummary.vue'
+import BatchActionBar from '@/components/batch/BatchActionBar.vue'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
 import PosterModeMenu from '@/components/PosterModeMenu.vue'
 import { MODE_FILTER_OPTIONS, groupIdFor, type PosterMode } from '@/services/posterModes'
 import { posterThumbUrl } from '@/services/posterThumb'
 import { labelsToRemoveFor } from '@/services/labelsToRemove'
+
+// Batch Edit does one of three things: render posters with a preset, import
+// MediUX sets (v1.9.20: its own mode, not a link under the Process button),
+// or do title cards (pr-116 edits: TV only).
+const BATCH_MODE_KEY = 'simposter.batchMode'
+type BatchMode = 'create' | 'mediux' | 'cards'
+const savedMode = localStorage.getItem(BATCH_MODE_KEY)
+const batchMode = ref<BatchMode>(savedMode === 'mediux' || savedMode === 'cards' ? savedMode : 'create')
+function setBatchMode(m: BatchMode) {
+  batchMode.value = m
+  try { localStorage.setItem(BATCH_MODE_KEY, m) } catch { /* private mode */ }
+}
 
 
 type TvShow = {
@@ -24,6 +42,7 @@ type TvShow = {
   tvdb_id?: number | string | null
   poster_mode?: string | null
   poster_mode_reason?: string | null
+  poster_following?: { creator: string; overlays: boolean } | null
   seasons?: Season[]
 }
 
@@ -34,27 +53,6 @@ type Season = {
   poster?: string | null
 }
 
-type Template = {
-  id: string
-  name: string
-}
-
-type Preset = {
-  id: string
-  name: string
-  template_id: string
-}
-
-type PosterStatusEntry = {
-  template_id?: string | null
-  preset_id?: string | null
-  created_at?: string | null
-}
-
-type PosterStatus = {
-  sent: PosterStatusEntry | null
-  saved: PosterStatusEntry | null
-}
 
 const { success, error: showError } = useNotification()
 const { tvShows: tvShowsCache, tvShowsLoaded: tvShowsLoadedFlag } = useTvShows()
@@ -96,46 +94,13 @@ const currentLibrary = computed(() => (route.query.library as string) || '')
 const currentServer = computed(() => (route.query.server as string) || '')
 
 // Label cache (library-specific)
-const getLabelsCacheKey = () => {
-  return `simposter-labels-cache-${currentLibrary.value || 'default'}`
-}
-const labelCache = ref<Record<string, string[]>>({})
+const {
+  cache: labelCache,
+  load: loadLabelCache,
+  save: saveLabelCache,
+} = useLibrarySessionCache<string[]>('simposter-labels-cache', currentLibrary, tvShows)
 const labelInFlight = new Set<string>()
 const allAvailableLabels = ref<string[]>([]) // All labels available in current library
-
-const loadLabelCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  try {
-    const raw = sessionStorage.getItem(getLabelsCacheKey())
-    if (raw) {
-      const cachedLabels = JSON.parse(raw)
-      // Only load labels for movies that are actually in the current library
-      const currentMovieKeys = new Set(tvShows.value.map(m => m.key))
-      const filteredLabels: Record<string, string[]> = {}
-      
-      Object.entries(cachedLabels).forEach(([movieKey, labels]) => {
-        if (currentMovieKeys.has(movieKey)) {
-          filteredLabels[movieKey] = labels as string[]
-        }
-      })
-      
-      labelCache.value = filteredLabels
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
-const saveLabelCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  // Only save if we have a valid library ID
-  if (!currentLibrary.value) return
-  try {
-    sessionStorage.setItem(getLabelsCacheKey(), JSON.stringify(labelCache.value))
-  } catch {
-    /* ignore */
-  }
-}
 
 // Reload label cache when library changes
 watch(currentLibrary, async (newLib, oldLib) => {
@@ -183,6 +148,14 @@ const selectedPreset = ref('')
 const sendToPlex = ref(true)
 const saveLocally = ref(false)
 const sendLogos = ref(false)
+// v1.9.71: also send a backdrop / Thumb Art for each title (backend/batch_art.py).
+const sendBackdrops = ref(false)
+const sendThumbArt = ref(false)
+const thumbPresetId = ref('')  // v1.9.77: '' = the poster preset fitted to 16:9
+// v1.9.161: a backdrop preset the backdrop is drawn through; '' = as it is.
+const backdropPresetId = ref('')
+const backdropPresetList = ref<{ id: string; name?: string }[]>([])
+loadBackdropPresets().then(list => { backdropPresetList.value = list })
 // Multi-server send targets (Quirk #95's follow-up, Batch Edit punch-list item 1) --
 // covers both series and season posters (Quirk #100 added real season-level
 // Jellyfin/Emby resolution; sync_render_to_linked_servers() resolves each
@@ -199,7 +172,10 @@ const selectedModeItems = computed(() => {
   return tvShows.value.filter(m => keys.has(m.key))
 })
 const selectedOverlayOnlyCount = computed(() => selectedModeItems.value.filter(m => m.poster_mode === 'overlay_only').length)
-const selectedLeaveAloneCount = computed(() => selectedModeItems.value.filter(m => m.poster_mode === 'leave_alone').length)
+const selectedLeaveAloneCount = computed(() => selectedModeItems.value.filter(m => ['leave_alone', 'mediux', 'mediux_overlay'].includes(m.poster_mode || '')).length)
+// Of those, the titles that follow a MediUX set (pr-116 edits): they read as
+// following the set, not as Keep server poster.
+const selectedFollowingCount = computed(() => selectedModeItems.value.filter(m => !!m.poster_following && ['leave_alone', 'overlay_only'].includes(m.poster_mode || '')).length)
 async function onModeChanged(_mode: PosterMode | null, updated: number) {
   if (updated > 0) await fetchMovies(true)
 }
@@ -266,217 +242,34 @@ const syncLabelsFromSettings = () => {
 const apiBase = getApiBase()
 
 // Poster cache - library-specific
-const getPosterCacheKey = () => {
-  return `simposter-poster-cache-${currentLibrary.value || 'default'}`
-}
-const posterCache = ref<Record<string, string | null>>({})
+const {
+  cache: posterCache,
+  load: loadPosterCache,
+  save: savePosterCache,
+} = useLibrarySessionCache<string | null>('simposter-poster-cache', currentLibrary, tvShows)
 const posterInFlight = new Set<string>()
 
-const loadPosterCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  try {
-    const raw = sessionStorage.getItem(getPosterCacheKey())
-    if (raw) {
-      const cachedPosters = JSON.parse(raw)
-      // Only load posters for movies that are actually in the current library
-      const currentMovieKeys = new Set(tvShows.value.map(m => m.key))
-      const filteredPosters: Record<string, string | null> = {}
-      
-      Object.entries(cachedPosters).forEach(([movieKey, posterUrl]) => {
-        if (currentMovieKeys.has(movieKey)) {
-          filteredPosters[movieKey] = posterUrl as string | null
-        }
-      })
-      
-      posterCache.value = filteredPosters
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
-const savePosterCache = () => {
-  if (typeof sessionStorage === 'undefined') return
-  // Only save if we have a valid library ID
-  if (!currentLibrary.value) return
-  try {
-    sessionStorage.setItem(getPosterCacheKey(), JSON.stringify(posterCache.value))
-  } catch {
-    /* ignore */
-  }
-}
-
-// Get all unique labels from cache
-const allLabels = computed(() => {
-  // Prefer all available labels from library if we have them
-  if (allAvailableLabels.value.length > 0) {
-    return allAvailableLabels.value
-  }
-  // Fallback to labels from loaded shows
-  const labels = new Set<string>()
-  Object.values(labelCache.value).forEach(movieLabels => {
-    movieLabels.forEach(label => labels.add(label))
-  })
-  return Array.from(labels).sort()
+// Filtering, sorting, paging and the status column text: composables/useBatchList.ts
+const {
+  allLabels,
+  filteredMovies,
+  totalPages,
+  limitedMovies,
+  nextPage,
+  prevPage,
+  progressPercent,
+  moviesWithPosters,
+  filteredPresets,
+  getTemplatePresetText,
+  getSentText,
+  getSavedText,
+  getSentTooltip,
+  getSavedTooltip,
+} = useBatchList({
+  items: tvShows, selected: selectedShows, currentIndex, searchQuery, filterMode, filterLabel, sentFilter, savedFilter,
+  sortBy, sortOrder, posterLimit, currentPage, labelCache, allAvailableLabels, posterCache, posterStatus,
+  presets, selectedTemplate,
 })
-
-const filteredMovies = computed(() => {
-  const query = searchQuery.value.toLowerCase().trim()
-  let result = tvShows.value
-
-  // Filter by search term
-  if (query) {
-    result = result.filter(
-      m => m.title.toLowerCase().includes(query) || (m.year && m.year.toString().includes(query))
-    )
-  }
-
-  // Filter by poster mode
-  if (filterMode.value) {
-    result = result.filter(m => (m.poster_mode || 'full') === filterMode.value)
-  }
-
-  // Filter by label
-  if (filterLabel.value) {
-    result = result.filter(m => {
-      const labels = labelCache.value[m.key] || []
-      return labels.includes(filterLabel.value)
-    })
-  }
-
-  // Filter by sent status
-  if (sentFilter.value !== 'all') {
-    result = result.filter(m => {
-      const hasSent = !!posterStatus.value[m.key]?.sent
-      return sentFilter.value === 'sent' ? hasSent : !hasSent
-    })
-  }
-
-  // Filter by saved status
-  if (savedFilter.value !== 'all') {
-    result = result.filter(m => {
-      const hasSaved = !!posterStatus.value[m.key]?.saved
-      return savedFilter.value === 'saved' ? hasSaved : !hasSaved
-    })
-  }
-
-  return result
-})
-
-const sortedMovies = computed(() => {
-  const list = [...filteredMovies.value]
-  const multiplier = sortOrder.value === 'asc' ? 1 : -1
-
-  if (sortBy.value === 'title') {
-    list.sort((a, b) => multiplier * compareTitles(a.title, b.title))
-  } else if (sortBy.value === 'year') {
-    list.sort((a, b) => multiplier * ((Number(a.year) || 0) - (Number(b.year) || 0)))
-  } else if (sortBy.value === 'addedAt') {
-    list.sort((a, b) => multiplier * ((a.addedAt || 0) - (b.addedAt || 0)))
-  }
-
-  return list
-})
-
-const totalPages = computed(() => {
-  return Math.ceil(sortedMovies.value.length / posterLimit.value)
-})
-
-const limitedMovies = computed(() => {
-  const start = (currentPage.value - 1) * posterLimit.value
-  const end = start + posterLimit.value
-  return sortedMovies.value.slice(start, end)
-})
-
-const nextPage = () => {
-  if (currentPage.value < totalPages.value) {
-    currentPage.value++
-  }
-}
-
-const prevPage = () => {
-  if (currentPage.value > 1) {
-    currentPage.value--
-  }
-}
-
-const progressPercent = computed(() => {
-  if (selectedShows.value.size === 0) return 0
-  return (currentIndex.value / selectedShows.value.size) * 100
-})
-
-// Computed property to merge cached posters with movie data
-const moviesWithPosters = computed(() => {
-  return limitedMovies.value.map(m => ({
-    ...m,
-    poster: posterCache.value[m.key] ?? m.poster ?? null
-  }))
-})
-
-// Filter presets by selected template
-const filteredPresets = computed(() => {
-  if (!selectedTemplate.value) return presets.value
-  return presets.value.filter(p => p.template_id === selectedTemplate.value)
-})
-
-const presetNameMap = computed(() => {
-  const map: Record<string, string> = {}
-  presets.value.forEach(p => {
-    map[p.id] = p.name || p.id
-  })
-  return map
-})
-
-const getPresetName = (id?: string | null) => {
-  if (!id) return '—'
-  return presetNameMap.value[id] || id
-}
-
-const formatDate = (value?: string | null) => {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-const getTemplatePresetText = (movieKey: string) => {
-  const status = posterStatus.value[movieKey]
-  const source = status?.sent || status?.saved
-  return getPresetName(source?.preset_id)
-}
-
-const getSentText = (movieKey: string) => {
-  const sent = posterStatus.value[movieKey]?.sent
-  return formatDate(sent?.created_at)
-}
-
-const getSavedText = (movieKey: string) => {
-  const saved = posterStatus.value[movieKey]?.saved
-  return formatDate(saved?.created_at)
-}
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit'
-  })
-}
-
-const getSentTooltip = (movieKey: string) => {
-  const sent = posterStatus.value[movieKey]?.sent
-  return sent?.created_at ? `Sent on ${formatDateTime(sent.created_at)}` : 'Not sent'
-}
-
-const getSavedTooltip = (movieKey: string) => {
-  const saved = posterStatus.value[movieKey]?.saved
-  return saved?.created_at ? `Saved on ${formatDateTime(saved.created_at)}` : 'Not saved'
-}
 
 const fetchMovies = async (forceRefresh = false) => {
   loading.value = true
@@ -677,7 +470,7 @@ const loadTemplatesAndPresets = async () => {
       console.error('Failed to load templates:', templatesRes.status)
       // Fallback to uniformlogo template if API fails
       templates.value = [
-        { id: 'uniformlogo', name: 'Uniform Logo' }
+        { id: 'uniformlogo', name: 'Poster' }
       ]
     }
 
@@ -710,7 +503,7 @@ const loadTemplatesAndPresets = async () => {
     console.error('Error loading templates/presets:', err)
     // Fallback to uniformlogo template
     templates.value = [
-      { id: 'uniformlogo', name: 'Uniform Logo' }
+      { id: 'uniformlogo', name: 'Poster' }
     ]
     selectedTemplate.value = 'uniformlogo'
   }
@@ -723,6 +516,21 @@ const toggleMovie = (key: string) => {
     selectedShows.value.add(key)
   }
 }
+
+// v1.9.110: the bottom bar's "Change settings" scrolls back to the top panel.
+const controlsPanelRef = ref<HTMLElement | null>(null)
+const scrollToControls = () => controlsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+// v1.9.131: Import from MediUX runs from the bar at the bottom.
+const mediuxRef = ref<InstanceType<typeof MediuxBatchApply> | null>(null)
+const barProcessing = computed(() => batchMode.value === 'mediux' ? !!mediuxRef.value?.running : processing.value)
+const barProgress = computed(() => batchMode.value === 'mediux'
+  ? (mediuxRef.value?.nowLine || `Importing ${mediuxRef.value?.done ?? 0} of ${mediuxRef.value?.total ?? 0}…`)
+  : `Processing ${currentIndex.value} / ${selectedShows.value.size}…`)
+function onBarProcess() {
+  if (batchMode.value === 'mediux') mediuxRef.value?.run()
+  else processBatch()
+}
+const barPresetName = computed(() => filteredPresets.value.find((p: { id: string; name?: string }) => p.id === selectedPreset.value)?.name || '')
 
 const selectAll = () => {
   const merged = new Set(selectedShows.value)
@@ -744,12 +552,12 @@ const toggleLabelToRemove = (label: string) => {
 
 const processBatch = async () => {
   if (selectedShows.value.size === 0 || !selectedTemplate.value) {
-    showError('Please select movies and a template')
+    showError('Please select shows and a preset')
     return
   }
 
   if (!sendToPlex.value && !saveLocally.value && selectedTargets.value.size === 0) {
-    showError('Please select at least one action (Send to Plex, save locally, or a linked server)')
+    showError('Choose a server or Save to disk.')
     return
   }
 
@@ -792,6 +600,10 @@ const processBatch = async () => {
       targets: Array.from(selectedTargets.value),
       source_server_id: currentServer.value || undefined,
       include_leave_alone: includeLeaveAlone.value,
+      send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
+      send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
+      thumb_preset_id: thumbPresetId.value || null,
+      backdrop_preset_id: (sendBackdrops.value && backdropPresetId.value) || null,
       include_series: includeSeries.value,
       include_seasons: includeSeasons.value,
       // Include fallback settings so batch endpoint can handle template fallbacks
@@ -873,6 +685,45 @@ const currentPreviewMovie = computed(() => {
   if (selectedShowsList.value.length === 0) return null
   return selectedShowsList.value[previewIndex.value] || selectedShowsList.value[0]
 })
+
+// Title cards mode (v1.9.136): the preview shows the show's first episode card
+// made with the picked title card preset, overlays included, not the poster.
+const cardChoice = ref<{ action: 'design'; presetId: string }>({ action: 'design', presetId: '' })
+const cardPreview = ref<{ image: string | null; label: string; error: string; loading: boolean }>({ image: null, label: '', error: '', loading: false })
+const cardPreviewCache = new Map<string, { image: string | null; label: string; error: string }>()
+let cardPreviewSeq = 0
+async function loadCardPreview() {
+  const show = currentPreviewMovie.value
+  const { action, presetId } = cardChoice.value
+  if (batchMode.value !== 'cards' || action !== 'design' || !show || !presetId) return
+  const seq = ++cardPreviewSeq
+  if (!show.tmdb_id) {
+    cardPreview.value = { image: null, label: '', error: 'This show has no TMDb id, so it gets no title cards.', loading: false }
+    return
+  }
+  const key = `${currentLibrary.value}|${show.key}|${presetId}`
+  const hit = cardPreviewCache.get(key)
+  if (hit) { cardPreview.value = { ...hit, loading: false }; return }
+  cardPreview.value = { image: null, label: '', error: '', loading: true }
+  try {
+    const res = await fetch(`${apiBase}/api/title-cards/batch-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: currentServer.value || 'plex-1', library_id: currentLibrary.value,
+        tmdb_id: Number(show.tmdb_id), tvdb_id: show.tvdb_id ? Number(show.tvdb_id) : null, preset_id: presetId }),
+    })
+    const d = await res.json().catch(() => ({}))
+    if (seq !== cardPreviewSeq) return
+    const out = res.ok && d.image_base64
+      ? { image: `data:image/jpeg;base64,${d.image_base64}`, label: String(d.label || ''), error: '' }
+      : { image: null, label: '', error: String(d.error || (typeof d.detail === 'string' ? d.detail : '') || 'The preview failed.') }
+    if (out.image) cardPreviewCache.set(key, out)
+    cardPreview.value = { ...out, loading: false }
+  } catch (e) {
+    if (seq === cardPreviewSeq) cardPreview.value = { image: null, label: '', error: `The preview failed: ${(e as Error).message}`, loading: false }
+  }
+}
+watch([batchMode, cardChoice, () => currentPreviewMovie.value?.key, currentLibrary], loadCardPreview)
 
 const nextPreview = () => {
   if (previewIndex.value < selectedShowsList.value.length - 1) {
@@ -1037,6 +888,20 @@ watch(includeSeries, async () => {
 
 // Preview rendering
 const previewImage = ref<string | null>(null)
+// Thumb art preview under the poster while "Send thumb art" is ticked (v1.9.76)
+const thumbPreview = useBatchThumbPreview({
+  apiBase,
+  enabled: computed(() => sendThumbArt.value && selectedTargets.value.size > 0),
+  ratingKey: computed(() => currentPreviewMovie.value?.key),
+  templateId: selectedTemplate,
+  presetId: selectedPreset,
+  thumbPresetId,
+  isTv: true,
+})
+const thumbPreviewImage = thumbPreview.image
+const thumbPreviewLoading = thumbPreview.loading
+const thumbPreviewError = thumbPreview.error
+const thumbPresetList = thumbPreview.thumbPresets
 const previewLoading = ref(false)
 const previewCache = ref<Record<string, string>>({})
 let preloadTimeout: ReturnType<typeof setTimeout> | null = null
@@ -1080,8 +945,10 @@ const preloadShowPreview = async (show: any) => {
     return
   }
 
-  // Get poster_filter from preset if available
-  let posterFilter = 'all'
+  // Get poster_filter from preset if available. With no preset, prefer a
+  // textless poster: the template draws its logo, so a poster with its title
+  // printed on it (or the show's current poster) would show two.
+  let posterFilter = selectedPreset.value ? 'all' : 'textless'
   if (selectedPreset.value && selectedTemplate.value) {
     const templateData = presetsDataFull.value[selectedTemplate.value]
     if (templateData && templateData.presets) {
@@ -1147,6 +1014,19 @@ const preloadShowPreview = async (show: any) => {
     // preload failure is non-critical
   }
 }
+
+// v1.9.151: watchers ask through this, so a burst of changes (template, preset
+// reset, preset load, show, season) sends one preview, not one each; a request
+// the browser cancels still renders on the server.
+let previewDebounceTimer: ReturnType<typeof setTimeout> | null = null
+const debouncedFetchPreview = () => {
+  if (previewDebounceTimer) clearTimeout(previewDebounceTimer)
+  previewDebounceTimer = setTimeout(() => {
+    previewDebounceTimer = null
+    fetchPreview()
+  }, 300)
+}
+onUnmounted(() => { if (previewDebounceTimer) clearTimeout(previewDebounceTimer) })
 
 const fetchPreview = async (isPreload = false) => {
   // If this is a manual fetch (not preload), cancel any scheduled preload
@@ -1237,7 +1117,7 @@ const fetchPreview = async (isPreload = false) => {
     }
 
     // Check if we should use poster selection based on preset's poster_filter
-    let posterFilter = 'all'
+    let posterFilter = selectedPreset.value ? 'all' : 'textless'  // see the series preview above
     let seriesPosterFilter = 'all'
     let fallbackPosterAction: string | undefined
     let fallbackPosterTemplate: string | undefined
@@ -1416,7 +1296,7 @@ watch(totalPages, () => {
 watch(selectedTemplate, (newTemplate) => {
   selectedPreset.value = ''
   previewCache.value = {}
-  fetchPreview()
+  debouncedFetchPreview()
 
   // Schedule a preload if we have a movie selected and now have a template
   if (newTemplate && currentPreviewMovie.value) {
@@ -1427,7 +1307,7 @@ watch(selectedTemplate, (newTemplate) => {
 // Update preview when preset or selected movie changes
 watch(selectedPreset, () => {
   previewCache.value = {}
-  fetchPreview()
+  debouncedFetchPreview()
 
   // Schedule a preload for the new preset/template combination
   if (selectedPreset.value && currentPreviewMovie.value) {
@@ -1439,7 +1319,7 @@ watch(currentPreviewMovie, () => {
   // When seasons are enabled, the currentSeason watch will handle preview fetching
   // When seasons are disabled, we need to fetch the show-level preview
   if (!includeSeasons.value) {
-    fetchPreview()
+    debouncedFetchPreview()
   }
   // If includeSeasons is true, the watch(currentSeason) will trigger when seasons load
 })
@@ -1451,7 +1331,7 @@ watch(currentSeason, (newSeason, oldSeason) => {
   // Fetch preview when we have a valid season (not null)
   // This handles both initial load and navigation between seasons
   if (newSeason && includeSeasons.value) {
-    fetchPreview()
+    debouncedFetchPreview()
   }
 })
 
@@ -1480,8 +1360,10 @@ onMounted(async () => {
     await libraryGroupPref.load(currentLibrary.value)
     applySendDefaultsFromPreference()
 
-    // Then fetch fresh data
-    await fetchMovies()
+    // Then fetch fresh data. Always this library's own list (v1.9.103): the
+    // shared cache may hold another page's list (another library, or several
+    // merged), which showed other libraries' titles here.
+    await fetchMovies(true)
 
     // Try to load labels from backend cache first (much faster for bulk)
     await fetchLabelsFromCache()
@@ -1506,110 +1388,129 @@ onMounted(async () => {
 <template>
   <div class="batch-edit-view">
     <!-- Top Controls -->
-    <div class="controls-panel">
-      <h2>&#x270F;&#xFE0F; TV Show Batch Edit</h2>
-
-      <!-- Template & Preset Selection -->
-      <div class="selection-row template-row">
-        <div class="form-group">
-          <label>Preset</label>
-          <select v-model="selectedPreset" class="form-control">
-            <option value="">Select a preset...</option>
-            <option
-              v-for="preset in filteredPresets"
-              :key="preset.id"
-              :value="preset.id"
-            >
-              {{ preset.name }}
-            </option>
-          </select>
-        </div>
+    <div ref="controlsPanelRef" class="controls-panel">
+      <h2 class="page-title">Batch Edit</h2>
+      <div class="batch-mode" role="tablist" aria-label="What to do">
+        <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
+          Create posters
+          <small>Make them with a preset</small>
+        </button>
+        <button type="button" role="tab" :aria-selected="batchMode === 'mediux'" :class="{ on: batchMode === 'mediux' }" @click="setBatchMode('mediux')">
+          Import from MediUX
+          <small>Send creators' sets and follow them</small>
+        </button>
+        <button type="button" role="tab" :aria-selected="batchMode === 'cards'" :class="{ on: batchMode === 'cards' }" @click="setBatchMode('cards')">
+          Title cards
+          <small>Make them with a preset or check overlays</small>
+        </button>
       </div>
 
-      <!-- Actions -->
-      <div class="actions-row">
-        <!-- "Send to:" -- Plex and any linked Jellyfin/Emby server render as peer
-             checkboxes in one row, covering both series and season posters (see
-             the note next to selectedTargets' declaration). See
-             BatchEditView.vue's identical block for the full design note. -->
-        <div class="send-targets-group">
-          <span class="targets-label">Send to:</span>
-          <label class="checkbox-label">
+      <template v-if="batchMode === 'create'">
+      <div class="bt">
+      <p class="bt-note">Makes posters with a preset for the selected shows and sends them to your servers.</p>
+
+      <fieldset class="bt-group" :disabled="processing">
+        <legend>Preset</legend>
+        <select aria-label="Preset" v-model="selectedPreset" class="bt-select">
+          <option value="">Select a preset...</option>
+          <option v-for="preset in filteredPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
+        </select>
+      </fieldset>
+
+      <fieldset class="bt-group" :disabled="processing">
+        <legend>Send to</legend>
+        <!-- Plex and any linked Jellyfin/Emby server are peer checkboxes; non-Plex
+             options show once this library is linked via a Library Group (Quirk #62/#64). -->
+        <div class="bt-row">
+          <label class="bt-check">
             <input type="checkbox" v-model="sendToPlex" />
             Plex
           </label>
-          <label
-            v-for="opt in otherServerOptions"
-            :key="opt.id"
-            class="checkbox-label"
-          >
-            <input
-              type="checkbox"
-              :checked="selectedTargets.has(opt.id)"
-              @change="toggleTarget(opt.id)"
-            />
+          <label v-for="opt in otherServerOptions" :key="opt.id" class="bt-check">
+            <input type="checkbox" :checked="selectedTargets.has(opt.id)" @change="toggleTarget(opt.id)" />
             {{ opt.label }}
           </label>
-        </div>
-
-        <div class="checkboxes">
-          <label class="checkbox-label" :class="{ 'disabled-label': !hasAnySendTarget }">
-            <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
-            Send logos
-          </label>
-          <label class="checkbox-label">
+          <label class="bt-check">
             <input type="checkbox" v-model="saveLocally" />
-            Save locally
+            Save to disk
           </label>
-          <label class="checkbox-label">
+        </div>
+      </fieldset>
+
+      <fieldset class="bt-group" :disabled="processing">
+        <legend>What to make</legend>
+        <div class="bt-row">
+          <label class="bt-check">
             <input type="checkbox" v-model="includeSeries" />
-            Include Series Poster
+            Show poster
           </label>
-          <label class="checkbox-label">
+          <label class="bt-check">
             <input type="checkbox" v-model="includeSeasons" />
-            Include Seasons
+            Season posters
+          </label>
+          <label class="bt-check" :class="{ 'bt-off': !hasAnySendTarget }">
+            <input type="checkbox" v-model="sendLogos" :disabled="!hasAnySendTarget" />
+            Logos
+          </label>
+          <label class="bt-check" :class="{ 'bt-off': !hasAnySendTarget }"
+            title="The first textless backdrop from your image sources, as it is or through a backdrop preset, sent to the same servers">
+            <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
+            Backdrops
+          </label>
+          <label class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
+            title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
+            <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
+            Thumb art
           </label>
         </div>
+        <select v-if="sendBackdrops && hasAnySendTarget && backdropPresetList.length" v-model="backdropPresetId" class="bt-select"
+          aria-label="Backdrop preset" title="Which look the backdrops use">
+          <option value="">Backdrop: TMDb, as it is</option>
+          <option v-for="p in backdropPresetList" :key="p.id" :value="p.id">Backdrop: {{ p.name || p.id }}</option>
+        </select>
+        <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
+          aria-label="Thumb art preset" title="Which look the thumb art uses">
+          <option value="">Thumb art: this poster preset, fitted to 16:9</option>
+          <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
+        </select>
+        <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to. Thumb art is for Jellyfin and Emby.</p>
+      </fieldset>
 
-        <!-- Label Removal Selector -->
-        <div v-if="sendToPlex && allLabels.length > 0" class="label-selector">
-          <label class="label-selector-title">Select labels to remove:</label>
-          <div class="label-options">
-            <label
-              v-for="label in allLabels"
-              :key="label"
-              class="checkbox-label small"
-            >
-              <input
-                type="checkbox"
-                :checked="labelsToRemove.has(label)"
-                @change="toggleLabelToRemove(label)"
-              />
-              {{ label }}
-            </label>
-          </div>
-        </div>
-
-        <div v-if="selectedLeaveAloneCount > 0" class="checkboxes">
-          <label class="checkbox-label">
-            <input type="checkbox" v-model="includeLeaveAlone" />
-            Include Leave alone titles
+      <fieldset v-if="sendToPlex && allLabels.length > 0" class="bt-group" :disabled="processing">
+        <legend>Plex labels to remove</legend>
+        <div class="bt-row">
+          <label v-for="label in allLabels" :key="label" class="bt-check">
+            <input type="checkbox" :checked="labelsToRemove.has(label)" @change="toggleLabelToRemove(label)" />
+            {{ label }}
           </label>
         </div>
-        <p v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="mode-note">
-          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Overlay only (overlays are added to the clean copy, no new poster is made). </template>
-          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Leave alone ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+      </fieldset>
+
+      <fieldset v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="bt-group" :disabled="processing">
+        <legend>Titles with another poster plan</legend>
+        <label v-if="selectedLeaveAloneCount > 0" class="bt-check">
+          <input type="checkbox" v-model="includeLeaveAlone" />
+          Include titles kept as the server's poster or from MediUX
+        </label>
+        <p class="bt-sub">
+          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
+          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+          <template v-if="selectedFollowingCount > 0">{{ selectedFollowingCount }} selected title{{ selectedFollowingCount === 1 ? ' follows' : 's follow' }} a MediUX set for the poster (counted above by the plan the set gave {{ selectedFollowingCount === 1 ? 'it' : 'them' }}).</template>
         </p>
+      </fieldset>
 
-        <button
-          class="btn-process"
-          @click="processBatch"
-          :disabled="selectedShows.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing"
-        >
-          <span v-if="!processing">Process {{ selectedShows.size }} TV Shows</span>
-          <span v-else>Processing {{ currentIndex }} / {{ selectedShows.size }}...</span>
-        </button>
+      <button
+        class="btn-plex bt-run"
+        @click="processBatch"
+        :disabled="selectedShows.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing"
+      >
+        <span v-if="!processing">Make posters for {{ selectedShows.size }} show{{ selectedShows.size === 1 ? '' : 's' }}</span>
+        <span v-else>Processing {{ currentIndex }} / {{ selectedShows.size }}...</span>
+      </button>
       </div>
+      </template>
+      <TitleCardBatch v-else-if="batchMode === 'cards'" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" @mediux="setBatchMode('mediux')" @choice="cardChoice = $event" />
+      <MediuxBatchApply v-else ref="mediuxRef" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="tv" />
 
       <!-- Progress Bar -->
       <div v-if="processing" class="progress-bar">
@@ -1649,21 +1550,21 @@ onMounted(async () => {
               <option value="addedAt-asc">Date Added (Oldest First)</option>
             </select>
           </div>
-          <select v-model="filterLabel" class="filter-select">
+          <select aria-label="Label" v-model="filterLabel" class="filter-select">
             <option value="">All Labels</option>
             <option v-for="label in allLabels" :key="label" :value="label">
               {{ label }}
             </option>
           </select>
-          <select v-model="filterMode" class="filter-select" title="Poster mode">
+          <select aria-label="Poster plan" v-model="filterMode" class="filter-select" title="Poster plan">
             <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
-          <select v-model="sentFilter" class="filter-select">
+          <select aria-label="Sent state" v-model="sentFilter" class="filter-select">
             <option value="all">All Sent States</option>
             <option value="sent">Sent</option>
             <option value="unsent">Not Sent</option>
           </select>
-          <select v-model="savedFilter" class="filter-select">
+          <select aria-label="Save state" v-model="savedFilter" class="filter-select">
             <option value="all">All Save States</option>
             <option value="saved">Saved</option>
             <option value="unsaved">Not Saved</option>
@@ -1684,10 +1585,10 @@ onMounted(async () => {
             </select>
           </div>
         </div>
-        <input
+        <input aria-label="Filter shows"
           v-model="searchQuery"
           type="text"
-          placeholder="Filter movies..."
+          placeholder="Filter shows..."
           class="filter-input"
         />
       </div>
@@ -1716,7 +1617,7 @@ onMounted(async () => {
     <div class="content-area">
       <!-- Movie Grid Container -->
       <div class="grid-container">
-        <div v-if="loading" class="loading">Loading movies...</div>
+        <div v-if="loading" class="loading">Loading shows...</div>
         <div v-else-if="error" class="error">{{ error }}</div>
         <div v-else class="movie-grid">
           <div
@@ -1791,6 +1692,20 @@ onMounted(async () => {
           <p class="preview-year">{{ currentPreviewMovie.year }}</p>
         </div>
 
+        <!-- Title cards mode (v1.9.136): the first episode's card, not the poster -->
+        <template v-if="batchMode === 'cards'">
+          <template v-if="cardChoice.action === 'design'">
+            <div class="preview-thumb tc-preview">
+              <div v-if="cardPreview.loading" class="preview-loading">Rendering...</div>
+              <img v-else-if="cardPreview.image" :src="cardPreview.image" :alt="`${currentPreviewMovie.title} title card`" />
+              <div v-else-if="!cardChoice.presetId" class="preview-loading tc-msg">Pick a title card preset to preview</div>
+              <div v-else-if="cardPreview.error" class="preview-loading tc-msg">{{ cardPreview.error }}</div>
+            </div>
+            <p v-if="cardPreview.label && !cardPreview.loading" class="preview-thumb-label tc-label">{{ cardPreview.label }}, as it would be made. Every episode gets its own still and values.</p>
+          </template>
+        </template>
+
+        <template v-else>
         <!-- Preview Poster -->
         <div class="preview-poster">
           <div v-if="previewLoading" class="preview-loading">Rendering...</div>
@@ -1801,6 +1716,16 @@ onMounted(async () => {
           />
           <div v-else-if="!selectedTemplate" class="preview-loading">Select a template to preview</div>
           <div v-else class="preview-loading">Waiting for preview...</div>
+        </div>
+
+        <!-- Thumb art preview (Send thumb art ticked) -->
+        <div v-if="sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
+          <p class="preview-thumb-label">Thumb art</p>
+          <div class="preview-thumb">
+            <div v-if="thumbPreviewLoading" class="preview-loading">Rendering...</div>
+            <img v-else-if="thumbPreviewImage" :src="thumbPreviewImage" :alt="`${currentPreviewMovie.title} thumb art`" />
+            <div v-else-if="thumbPreviewError" class="preview-loading">{{ thumbPreviewError }}</div>
+          </div>
         </div>
 
         <!-- Season Navigation - Below Poster -->
@@ -1827,8 +1752,9 @@ onMounted(async () => {
         <!-- Hints -->
         <div v-if="!selectedTemplate || !selectedPreset" class="preview-hints">
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
-          <p v-else-if="!selectedPreset" class="preview-hint">Preset optional - preview will use template defaults</p>
+          <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the poster defaults and a textless poster where there is one</p>
         </div>
+        </template>
 
         <!-- Show Navigation -->
         <div v-if="selectedShowsList.length > 1" class="preview-nav-section">
@@ -1868,6 +1794,25 @@ onMounted(async () => {
         </div>
       </div>
     </div>
+    <BatchActionBar
+      :count="selectedShows.size"
+      :total="moviesWithPosters.length"
+      noun="TV shows"
+      :mode="batchMode"
+      :preset-name="barPresetName"
+      :can-process="!(selectedShows.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing)"
+      :processing="barProcessing"
+      :progress="barProgress"
+      :import-summary="mediuxRef?.shortLine"
+      :can-import="!!mediuxRef?.canRun"
+      :has-results="!!mediuxRef?.hasResults"
+      @process="onBarProcess"
+      @guide="mediuxRef?.openGuide()"
+      @select-all="selectAll"
+      @clear="deselectAll"
+      @settings="scrollToControls"
+    />
+
   </div>
 
 </template>
@@ -1887,6 +1832,16 @@ onMounted(async () => {
 }
 
 /* Batch Results Panel */
+.batch-mode { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 18px; max-width: 900px; }
+.batch-mode button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px;
+  border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-primary);
+  font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.batch-mode button small { font-weight: 400; font-size: var(--fs-small); color: var(--text-secondary); }
+.batch-mode button:hover { border-color: var(--text-secondary); }
+.batch-mode button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+@media (max-width: 720px) { .batch-mode { grid-template-columns: 1fr; } }
 .controls-panel h2 {
   margin: 0 0 1rem 0;
   color: var(--text-primary, #fff);
@@ -1897,32 +1852,6 @@ onMounted(async () => {
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
   margin-bottom: 1rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.form-group label {
-  color: var(--text-primary, #fff);
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  font-size: 0.9rem;
-}
-
-.form-control {
-  padding: 0.75rem;
-  background: var(--input-bg, #242933);
-  color: var(--text-primary, #fff);
-  border: 1px solid var(--border, #2a2f3e);
-  border-radius: 4px;
-  font-size: 1rem;
-}
-
-.form-control:focus {
-  outline: none;
-  border-color: var(--accent, #3dd6b7);
 }
 
 .actions-row {
@@ -1937,7 +1866,7 @@ onMounted(async () => {
 
 .mode-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
@@ -1945,57 +1874,6 @@ onMounted(async () => {
   display: flex;
   gap: 1.5rem;
   align-items: center;
-}
-
-.checkbox-label.disabled-label {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-primary, #fff);
-  cursor: pointer;
-  font-size: 0.95rem;
-}
-
-.checkbox-label.sub-option {
-  margin-left: 1rem;
-  color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
-}
-
-.checkbox-label input[type='checkbox'] {
-  cursor: pointer;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent, #3dd6b7);
-}
-
-.btn-process {
-  padding: 0.75rem 2rem;
-  background: var(--accent, #3dd6b7);
-  color: #000;
-  border: none;
-  border-radius: 4px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-
-.btn-process:hover:not(:disabled) {
-  background: #2bc4a3;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(61, 214, 183, 0.3);
-}
-
-.btn-process:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .progress-bar {
@@ -2045,9 +1923,9 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-small:hover {
@@ -2070,7 +1948,7 @@ onMounted(async () => {
 
 .sort-control label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2083,7 +1961,7 @@ onMounted(async () => {
 
 .server-view-control label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2112,7 +1990,7 @@ onMounted(async () => {
 .selection-summary h3 {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
 }
 
 .selection-actions {
@@ -2124,14 +2002,14 @@ onMounted(async () => {
 
 .limit-control label {
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
 }
 
 .limit-notice {
   color: var(--accent, #3dd6b7);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   margin-left: 0.5rem;
 }
@@ -2142,7 +2020,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   min-width: 150px;
 }
 
@@ -2157,7 +2035,7 @@ onMounted(async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   min-width: 260px;
   flex: 1;
 }
@@ -2172,7 +2050,7 @@ onMounted(async () => {
   padding: 2rem;
   text-align: center;
   color: var(--text-secondary, #aaa);
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
 }
 
 .error {
@@ -2214,10 +2092,10 @@ onMounted(async () => {
   color: #000;
   border: none;
   border-radius: 6px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   min-width: 100px;
 }
 
@@ -2235,7 +2113,7 @@ onMounted(async () => {
 
 .page-info {
   color: var(--text-primary, #fff);
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   min-width: 120px;
   text-align: center;
@@ -2254,7 +2132,7 @@ onMounted(async () => {
 .preview-sidebar h3 {
   margin: 0 0 1rem 0;
   color: var(--text-primary, #fff);
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
 }
 
 /* Preview header with title and year */
@@ -2269,7 +2147,7 @@ onMounted(async () => {
 .preview-title {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   font-weight: 600;
   flex: 1;
 }
@@ -2277,8 +2155,41 @@ onMounted(async () => {
 .preview-year {
   margin: 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   white-space: nowrap;
+}
+
+.preview-thumb-block {
+  margin-top: 0.75rem;
+}
+
+.preview-thumb-label {
+  margin: 0 0 0.35rem;
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--text-secondary, #9aa4b2);
+}
+
+.preview-thumb {
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: var(--surface-alt, #242933);
+  border-radius: 6px;
+  position: relative;
+}
+
+.tc-msg {
+  width: 85%;
+  text-align: center;
+}
+
+.tc-label {
+  margin-top: 0.4rem;
+}
+
+.preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .preview-poster {
@@ -2301,7 +2212,7 @@ onMounted(async () => {
   left: 50%;
   transform: translate(-50%, -50%);
   color: var(--text-secondary, #aaa);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 /* Season navigation inline below poster */
@@ -2318,10 +2229,10 @@ onMounted(async () => {
   background: transparent;
   border: none;
   color: var(--accent, #3dd6b7);
-  font-size: 1.5rem;
+  font-size: var(--fs-page);
   cursor: pointer;
   padding: 0.25rem 0.5rem;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   line-height: 1;
 }
 
@@ -2338,7 +2249,7 @@ onMounted(async () => {
 
 .season-label {
   color: var(--text-primary, #fff);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   text-align: center;
   min-width: 120px;
@@ -2352,7 +2263,7 @@ onMounted(async () => {
 .preview-hint {
   margin: 0.5rem 0 0 0;
   color: var(--accent, #3dd6b7);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-style: italic;
 }
 
@@ -2363,7 +2274,7 @@ onMounted(async () => {
   background: var(--surface, #1a1f2e);
   border: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .movie-card:hover {
@@ -2373,7 +2284,6 @@ onMounted(async () => {
 
 .movie-card.selected {
   border-color: var(--accent, #3dd6b7);
-  box-shadow: 0 0 20px rgba(61, 214, 183, 0.3);
 }
 
 .checkbox-overlay {
@@ -2409,7 +2319,7 @@ onMounted(async () => {
 .title {
   margin: 0 0 0.25rem 0;
   color: var(--text-primary, #fff);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2419,13 +2329,13 @@ onMounted(async () => {
 .year {
   margin: 0;
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 
 .meta {
   margin: 0;
   color: var(--text-secondary, #999);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   line-height: 1.3;
 }
 
@@ -2442,7 +2352,7 @@ onMounted(async () => {
   gap: 6px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #dce6ff;
   background: rgba(255, 255, 255, 0.06);
@@ -2517,25 +2427,14 @@ onMounted(async () => {
 .targets-label {
   color: var(--text-primary, #fff);
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .label-selector-title {
   color: var(--text-primary, #fff);
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   margin: 0;
-}
-
-.label-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.checkbox-label.small {
-  font-size: 0.85rem;
-  color: var(--text-secondary, #ccc);
 }
 
 /* Preview navigation section wrapper */
@@ -2563,10 +2462,10 @@ onMounted(async () => {
   color: var(--accent, #3dd6b7);
   border: 1px solid rgba(61, 214, 183, 0.3);
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .nav-btn:hover:not(:disabled) {
@@ -2583,7 +2482,7 @@ onMounted(async () => {
 
 .nav-counter {
   color: var(--text-primary, #fff);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   min-width: 80px;
   text-align: center;
@@ -2599,7 +2498,7 @@ onMounted(async () => {
 .preview-list h4 {
   margin: 0 0 0.75rem 0;
   color: var(--text-primary, #fff);
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -2639,9 +2538,9 @@ onMounted(async () => {
   border-radius: 4px;
   cursor: pointer;
   text-align: left;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   color: var(--text-secondary, #aaa);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 
 .movie-list-item:hover {
@@ -2665,7 +2564,7 @@ onMounted(async () => {
   height: 24px;
   background: var(--surface-alt, #242933);
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -2729,11 +2628,6 @@ onMounted(async () => {
     width: 100%;
   }
 
-  .btn-process {
-    width: 100%;
-    padding: 0.8rem 1rem;
-  }
-
   .movie-controls {
     padding: 0.75rem;
     margin-bottom: 1rem;
@@ -2759,7 +2653,7 @@ onMounted(async () => {
     width: 100%;
     min-width: auto;
     padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
   }
 
   .filter-input {
@@ -2768,7 +2662,7 @@ onMounted(async () => {
   }
 
   .selection-summary h3 {
-    font-size: 0.9rem;
+    font-size: var(--fs-body);
   }
 
   .selection-actions {
@@ -2777,7 +2671,7 @@ onMounted(async () => {
 
   .btn-small {
     padding: 0.4rem 0.8rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
   }
 
   .movie-grid {
@@ -2790,15 +2684,15 @@ onMounted(async () => {
   }
 
   .title {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .year {
-    font-size: 0.75rem;
+    font-size: var(--fs-meta);
   }
 
   .pill {
-    font-size: 0.7rem;
+    font-size: var(--fs-caption);
     padding: 2px 6px;
   }
 
@@ -2809,12 +2703,12 @@ onMounted(async () => {
 
   .page-btn {
     padding: 0.5rem 0.8rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
     min-width: 80px;
   }
 
   .page-info {
-    font-size: 0.85rem;
+    font-size: var(--fs-body);
     min-width: 100px;
   }
 
@@ -2834,22 +2728,8 @@ onMounted(async () => {
   }
 
   .controls-panel h2 {
-    font-size: 1.2rem;
+    font-size: var(--fs-heading);
     margin-bottom: 0.75rem;
-  }
-
-  .form-group label {
-    font-size: 0.8rem;
-    margin-bottom: 0.25rem;
-  }
-
-  .form-control {
-    padding: 0.6rem;
-    font-size: 0.9rem;
-  }
-
-  .checkbox-label {
-    font-size: 0.85rem;
   }
 
   .movie-controls {
@@ -2867,7 +2747,7 @@ onMounted(async () => {
 
   .limit-control label,
   .sort-control label {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .filter-select {
@@ -2909,11 +2789,11 @@ onMounted(async () => {
   }
 
   .title {
-    font-size: 0.75rem;
+    font-size: var(--fs-meta);
   }
 
   .year {
-    font-size: 0.7rem;
+    font-size: var(--fs-caption);
   }
 
   .status-row {
@@ -2922,7 +2802,7 @@ onMounted(async () => {
   }
 
   .pill {
-    font-size: 0.65rem;
+    font-size: var(--fs-caption);
     padding: 2px 4px;
   }
 
@@ -2932,7 +2812,7 @@ onMounted(async () => {
   }
 
   .preview-sidebar h3 {
-    font-size: 1rem;
+    font-size: var(--fs-lead);
     margin-bottom: 0.5rem;
   }
 
@@ -2942,11 +2822,11 @@ onMounted(async () => {
 
   .nav-btn {
     padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .nav-counter {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
   }
 
   .season-nav-inline {
@@ -2955,7 +2835,7 @@ onMounted(async () => {
   }
 
   .season-label {
-    font-size: 0.8rem;
+    font-size: var(--fs-small);
     min-width: 100px;
   }
 
@@ -2976,7 +2856,7 @@ onMounted(async () => {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--text-primary, #eef);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
   }
@@ -2984,7 +2864,7 @@ onMounted(async () => {
   .mobile-filters-summary {
     flex: 1;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     font-weight: 400;
     color: var(--text-secondary, #9aa);
   }
@@ -2993,4 +2873,40 @@ onMounted(async () => {
     display: none;
   }
 }
+
+/* v1.9.110: compact top. Search first, filters on one row, a normal-width preset box. */
+@media (min-width: 769px) {
+  .filter-row { align-items: center; justify-content: flex-start; }
+  .filter-row > .filter-input { order: -1; flex: 1 1 220px; min-width: 200px; padding: 0.5rem 0.8rem; }
+  .filter-groups { gap: 0.5rem; }
+  .limit-control > label, .sort-control > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+}
+
+@media (max-width: 1200px) {
+  .batch-edit-view:has(.batch-bar) { padding-bottom: 90px; }
+  .batch-edit-view:has(.batch-bar) .preview-sidebar { bottom: 76px; max-height: calc(50vh - 76px); }
+}
+@media (max-width: 600px) {
+  .batch-edit-view:has(.batch-bar) { padding-bottom: 130px; }
+  .batch-edit-view:has(.batch-bar) .preview-sidebar { bottom: 112px; max-height: calc(50vh - 112px); }
+}
 </style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .limit-notice { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .season-arrow-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .season-arrow-btn:hover:not(:disabled) { color: color-mix(in srgb, #2bc4a3 55%, black); }
+:root[data-theme='light'] .preview-hint { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pill { color: var(--text-primary); }
+:root[data-theme='light'] .pill-template { color: var(--text-secondary); }
+:root[data-theme='light'] .pill-sent { color: var(--text-primary); }
+:root[data-theme='light'] .pill-unsent { color: var(--text-primary); }
+:root[data-theme='light'] .pill-saved { color: color-mix(in srgb, #ffe28a 55%, black); }
+:root[data-theme='light'] .pill-unsaved { color: var(--text-primary); }
+:root[data-theme='light'] .nav-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .movie-list-item.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+</style>
+

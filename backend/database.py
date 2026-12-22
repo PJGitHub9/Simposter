@@ -867,6 +867,10 @@ def init_database():
             # See the matching movie_cache 'server_id' migration comment (CLAUDE.md Quirk #57).
             cursor.execute("ALTER TABLE poster_history ADD COLUMN server_id TEXT NOT NULL DEFAULT 'plex-1'")
             logger.info("[DB] Added 'server_id' column to poster_history table")
+        if "detail" not in history_cols:
+            # v1.9.64: a line of detail, e.g. "10 title cards from tallinex".
+            cursor.execute("ALTER TABLE poster_history ADD COLUMN detail TEXT")
+            logger.info("[DB] Added 'detail' column to poster_history table")
 
         # Migration: Consolidate 'default' and 'universal' templates into 'uniformlogo'
         # Convert logo_scale/logo_offset to bounding box zones
@@ -1055,6 +1059,11 @@ def init_database():
         if "notes" not in overlay_cols:
             cursor.execute("ALTER TABLE overlay_configs ADD COLUMN notes TEXT")
             logger.info("[DB] Added 'notes' column to overlay_configs table")
+        # v1.9.128: what the overlay is made for ("card": a 16:9 title card; NULL: a poster).
+        # Only the editor's preview shape; rendering doesn't read it.
+        if "shape" not in overlay_cols:
+            cursor.execute("ALTER TABLE overlay_configs ADD COLUMN shape TEXT")
+            logger.info("[DB] Added 'shape' column to overlay_configs table")
 
         # Live Kometa files: overlay YAMLs on disk that are re-imported when they change.
         cursor.execute("""
@@ -1155,6 +1164,13 @@ def init_database():
         # runs a restart cut short into 'interrupted'.
         from . import batch_runs as _batch_runs
         _batch_runs.init_table(cursor)
+
+        # MediUX following (backend/mediux_follow.py, Simposter v2). Rows are
+        # group-wide, so purge_server_cache() leaves them alone.
+        from . import mediux_follow as _mediux_follow
+        _mediux_follow.init_table(cursor)
+        from . import mediux_boxset as _mediux_boxset
+        _mediux_boxset.init_table(cursor)
 
         # Tracks the last time each TMDb ID was confirmed present in the Plex library,
         # independent of Plex's own rating_key (which changes on a Radarr/Sonarr re-grab
@@ -1412,6 +1428,17 @@ def init_database():
         for _col in ("lost_mode", "lost_reason", "lost_at", "tag_mode", "tag_reason"):
             if _col not in _pm_cols:
                 cursor.execute(f"ALTER TABLE poster_modes ADD COLUMN {_col} TEXT")
+        # v1.9.121: every rule a title matches, so their pieces stack (poster_mode.py).
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS poster_rule_hits (
+                group_id TEXT NOT NULL,
+                media_type TEXT NOT NULL,
+                id_type TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                hits TEXT NOT NULL,
+                PRIMARY KEY (group_id, media_type, id_type, item_id)
+            )
+        """)
         # Radarr/Sonarr tags (backend/arr_client.py), read for poster mode rules.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS arr_tags (
@@ -1513,6 +1540,40 @@ def init_database():
                                   ("maintainerr_sync", "last_attempt_at", "REAL")):
             if _col not in [r[1] for r in cursor.execute(f"PRAGMA table_info({_tbl})").fetchall()]:
                 cursor.execute(f"ALTER TABLE {_tbl} ADD COLUMN {_col} {_type}")
+
+        # Seerr snapshot (backend/seerr_data.py): one row per request, replaced
+        # as a whole on every successful sync.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS seerr_requests (
+                media_type TEXT NOT NULL,
+                tmdb_id INTEGER,
+                tvdb_id INTEGER,
+                requested_by TEXT NOT NULL,
+                requested_at TEXT,
+                request_status INTEGER,
+                is_4k INTEGER,
+                media_status INTEGER,
+                approved_by TEXT,
+                avatar TEXT,
+                seasons TEXT,
+                season_status TEXT
+            )
+        """)
+        # v1.9.115: requested seasons ("1,2,3") and each season's Seerr status ({"1": 5}).
+        _srr_cols = {r[1] for r in cursor.execute("PRAGMA table_info(seerr_requests)").fetchall()}
+        for _col in ("seasons", "season_status"):
+            if _col not in _srr_cols:
+                cursor.execute(f"ALTER TABLE seerr_requests ADD COLUMN {_col} TEXT")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tmdb ON seerr_requests(tmdb_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tvdb ON seerr_requests(tvdb_id)")
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS seerr_sync (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                fetched_at REAL,
+                last_error TEXT,
+                last_attempt_at REAL
+            )
+        """)
 
         # Sign-in tokens for list sources (WeTrakr, SIMKL). Kept out of the
         # settings table, which every Settings save rebuilds from the page's
@@ -1928,6 +1989,8 @@ _STRING_ONLY_SETTINGS_KEYS = {
     "floppy.token",
     "maintainerr.url",
     "maintainerr.apiKey",
+    "seerr.url",
+    "seerr.apiKey",
     "mediux.apiKey",
     "automation.webhookSecret",
     "posterApi.key",
@@ -1992,6 +2055,24 @@ def get_ui_settings() -> Optional[Dict[str, Any]]:
     return result
 
 
+# Settings written on their own with set_setting()/set_db_version() and not
+# part of the UISettings model, so the full-settings save below must not erase
+# them: the app version (upgrade backups), and the template fallback options
+# (Templates page: fallback filters, logo mode, language and logo source),
+# and the log settings (Settings > Logs saves them on their own).
+_KEPT_SETTINGS_PREFIXES = ("app.", "fallback.", "pref.", "logs.")
+
+
+def _flat_setting_keys(settings_data: Dict[str, Any]) -> List[str]:
+    out: List[str] = []
+    for key, value in settings_data.items():
+        if isinstance(value, dict):
+            out += [f"{key}.{sub}" for sub in value]
+        else:
+            out.append(key)
+    return out
+
+
 def save_ui_settings(settings_data: Dict[str, Any]) -> None:
     """
     Save UI settings from the legacy JSON structure.
@@ -2000,8 +2081,17 @@ def save_ui_settings(settings_data: Dict[str, Any]) -> None:
     with get_db() as conn:
         cursor = conn.cursor()
 
-        # Clear existing settings
-        cursor.execute("DELETE FROM settings")
+        # Clear existing settings, except the ones the settings form never
+        # carries (see _KEPT_SETTINGS_PREFIXES); without this, every Settings
+        # save erased the template fallback options and the stored app version.
+        cursor.execute("DELETE FROM settings WHERE " +
+                       " AND ".join(["key NOT LIKE ?"] * len(_KEPT_SETTINGS_PREFIXES)),
+                       [p + "%" for p in _KEPT_SETTINGS_PREFIXES])
+        # A kept key the payload carries too (a raw get_ui_settings() round
+        # trip) is written again below from the payload.
+        for key in set(_flat_setting_keys(settings_data)):
+            if key.startswith(_KEPT_SETTINGS_PREFIXES):
+                cursor.execute("DELETE FROM settings WHERE key = ?", (key,))
 
         # Flatten and save
         for key, value in settings_data.items():
@@ -2267,8 +2357,23 @@ def get_preset(template_id: str, preset_id: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, Any], season_options: Optional[Dict[str, Any]] = None) -> None:
-    """Save or update a preset.
+def get_preset_template_for_id(preset_id: str) -> Optional[str]:
+    """The template that owns a preset id, or None. Preset ids are the table's
+    primary key, so one id can belong to only one template."""
+    with get_db() as conn:
+        row = conn.execute("SELECT template_id FROM presets WHERE id = ?", (preset_id,)).fetchone()
+    return row[0] if row else None
+
+
+def get_all_preset_ids() -> set:
+    """Every preset id in use, across all templates."""
+    with get_db() as conn:
+        return {r[0] for r in conn.execute("SELECT id FROM presets").fetchall()}
+
+
+def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, Any], season_options: Optional[Dict[str, Any]] = None) -> bool:
+    """Save or update a preset. Returns False, and changes nothing, when the id
+    already belongs to a preset of another template.
 
     When season_options is None (not explicitly provided), the existing
     season_options_json is preserved so that saving a series preset from the
@@ -2290,6 +2395,7 @@ def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, 
                     options_json = excluded.options_json,
                     season_options_json = excluded.season_options_json,
                     updated_at = CURRENT_TIMESTAMP
+                WHERE presets.template_id = excluded.template_id
             """, (preset_id, template_id, name, options_json, season_json))
         else:
             # season_options not provided — preserve whatever is already stored.
@@ -2300,9 +2406,16 @@ def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, 
                     name = excluded.name,
                     options_json = excluded.options_json,
                     updated_at = CURRENT_TIMESTAMP
+                WHERE presets.template_id = excluded.template_id
             """, (preset_id, template_id, name, options_json))
+        saved = cursor.rowcount > 0
 
+    if not saved:
+        logger.warning(f"[DB] Did not save preset {preset_id} for template {template_id}: "
+                       f"that id belongs to a preset of another template")
+        return False
     logger.debug(f"[DB] Saved preset {preset_id} for template {template_id}")
+    return True
 
 
 def delete_preset(template_id: str, preset_id: str) -> bool:
@@ -2400,7 +2513,7 @@ def get_all_overlay_configs() -> List[Dict[str, Any]]:
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT id, name, elements_json, streaming_region, conditions_json, notes, created_at, updated_at
+            SELECT id, name, elements_json, streaming_region, conditions_json, notes, shape, created_at, updated_at
             FROM overlay_configs
             ORDER BY created_at DESC
         """)
@@ -2414,6 +2527,7 @@ def get_all_overlay_configs() -> List[Dict[str, Any]]:
             "streaming_region": row["streaming_region"] or "US",
             "conditions": _overlay_conditions(row["conditions_json"]),
             "notes": row["notes"] or "",
+            "shape": overlay_shape(row["shape"]),
             "created_at": row["created_at"],
             "updated_at": row["updated_at"]
         }
@@ -2426,7 +2540,7 @@ def get_overlay_config(config_id: str) -> Optional[Dict[str, Any]]:
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT id, name, elements_json, streaming_region, conditions_json, notes, created_at, updated_at
+            SELECT id, name, elements_json, streaming_region, conditions_json, notes, shape, created_at, updated_at
             FROM overlay_configs
             WHERE id = ?
         """, (config_id,))
@@ -2440,32 +2554,43 @@ def get_overlay_config(config_id: str) -> Optional[Dict[str, Any]]:
             "streaming_region": row["streaming_region"] or "US",
             "conditions": _overlay_conditions(row["conditions_json"]),
             "notes": row["notes"] or "",
+            "shape": overlay_shape(row["shape"]),
             "created_at": row["created_at"],
             "updated_at": row["updated_at"]
         }
     return None
 
 
+def overlay_shape(value: Any) -> str:
+    """An overlay's shape: "card" (made for a 16:9 title card), "thumb" (made
+    for 16:9 thumb art, v1.9.136) or "poster"."""
+    return value if value in ("card", "thumb") else "poster"
+
+
 def save_overlay_config(config_id: str, name: str, elements: List[Dict[str, Any]], streaming_region: str = "US",
-                        conditions: Optional[List[Dict[str, Any]]] = None, notes: Optional[str] = None) -> None:
-    """Save or update an overlay configuration. conditions=None / notes=None keep
-    the stored whole-overlay conditions / notes (callers that don't know about
-    them, e.g. a Kometa re-import or a live file sync)."""
+                        conditions: Optional[List[Dict[str, Any]]] = None, notes: Optional[str] = None,
+                        shape: Optional[str] = None) -> None:
+    """Save or update an overlay configuration. conditions=None / notes=None /
+    shape=None keep the stored whole-overlay conditions / notes / shape (callers
+    that don't know about them, e.g. a Kometa re-import or a live file sync)."""
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO overlay_configs (id, name, elements_json, streaming_region, conditions_json, notes, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            INSERT INTO overlay_configs (id, name, elements_json, streaming_region, conditions_json, notes, shape,
+                                         created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 elements_json = excluded.elements_json,
                 streaming_region = excluded.streaming_region,
                 conditions_json = COALESCE(excluded.conditions_json, overlay_configs.conditions_json),
                 notes = COALESCE(excluded.notes, overlay_configs.notes),
+                shape = COALESCE(excluded.shape, overlay_configs.shape),
                 updated_at = CURRENT_TIMESTAMP
         """, (config_id, name, json.dumps(elements), streaming_region,
               None if conditions is None else json.dumps(conditions),
-              None if notes is None else str(notes)[:4000]))
+              None if notes is None else str(notes)[:4000],
+              None if shape is None else overlay_shape(shape)))
     logger.info(f"[DB] Saved overlay config {config_id} ({name})")
 
 
@@ -2647,7 +2772,7 @@ def _slugify(text: str) -> str:
     return re.sub(r'[^a-z0-9]+', '_', text.lower()).strip('_') or 'preset'
 
 
-def merge_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
+def merge_presets(preset_data: Dict[str, Dict[str, Any]], keep_existing: bool = False) -> None:
     """
     Merge imported presets with existing presets.
     Expected shape: { template_id: { presets: [ {name,options} OR {id,name,options} ] } }
@@ -2675,6 +2800,8 @@ def merge_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
                         pid = f"{base}_{suffix}"
                         suffix += 1
 
+                if keep_existing and cursor.execute("SELECT 1 FROM presets WHERE id = ?", (pid,)).fetchone():
+                    continue
                 options_json = json.dumps(options)
                 season_options_json = json.dumps(diff_season_options(options, preset.get("season_options") or {}))
                 cursor.execute("""
@@ -5187,8 +5314,12 @@ def record_poster_history(
     status: str = 'success',
     error_message: Optional[str] = None,
     server_id: str = 'plex-1',
+    piece: str = 'poster',
+    detail: Optional[str] = None,
 ) -> None:
-    """Record a poster-related action for tracking, including fallback information."""
+    """Record a poster-related action for tracking, including fallback information.
+    `piece` (poster, logo, backdrop, square_art, thumb) says what was sent, so
+    a manual send stops MediUX following only for that piece."""
     from .config import HISTORY_THUMBNAIL_DIR
     from PIL import Image
     from io import BytesIO
@@ -5241,8 +5372,8 @@ def record_poster_history(
             (rating_key, library_id, title, year, template_id, preset_id, action, save_path, source,
              poster_fallback_used, poster_fallback_template, poster_fallback_preset,
              logo_fallback_used, logo_fallback_template, logo_fallback_preset, thumbnail_path,
-             status, error_message, server_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+             status, error_message, server_id, detail, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """,
             (
                 rating_key,
@@ -5264,8 +5395,17 @@ def record_poster_history(
                 status,
                 error_message,
                 server_id,
+                detail,
             ),
         )
+
+    # A manual change stops MediUX following for that piece (backend/mediux_follow.py).
+    try:
+        from . import mediux_follow
+        mediux_follow.on_history(rating_key, server_id, action, source, piece,
+                                 title=title, library_id=library_id, status=status)
+    except Exception as e:
+        logger.debug(f"[HISTORY] MediUX follow check failed for {rating_key}: {e}")
 
 
 def get_poster_history(
@@ -5339,6 +5479,8 @@ def get_poster_history(
             "status": row["status"] if "status" in row_keys else "success",
             "error_message": row["error_message"] if "error_message" in row_keys else None,
             "server_id": row["server_id"] if "server_id" in row_keys else "plex-1",
+            # v1.9.66: written since v1.9.64 but never read back, so History said "sent".
+            "detail": row["detail"] if "detail" in row_keys else None,
             "created_at": row["created_at"],
         })
     return out
@@ -5819,28 +5961,33 @@ def purge_server_cache(server_id: str) -> Dict[str, Any]:
         counts["clean_base"] = overlay_only.remove_server_clean_bases(server_id)
     except Exception:
         pass
+    try:
+        from . import title_card_overlays
+        counts["title_card_overlays"] = title_card_overlays.remove_server(server_id)
+    except Exception:
+        pass
+    try:
+        from . import thumb_overlays
+        counts["thumb_overlays"] = thumb_overlays.remove_server(server_id)
+    except Exception:
+        pass
     return {"rating_keys": own_keys, "counts": counts}
 
 
 def get_pending_retry_items(max_attempts: int = 0) -> List[Dict[str, Any]]:
     """
-    Return all pending retry items, optionally filtered by max_attempts.
-    max_attempts=0 means unlimited.
+    Return all pending retry items. max_attempts is accepted for older callers
+    but no longer filters: the retry job removes rows at the cap itself, and a
+    row filtered out here was never seen by the job, so it sat in the queue
+    as pending forever.
     """
     with get_db() as conn:
         cursor = conn.cursor()
-        if max_attempts > 0:
-            cursor.execute("""
-                SELECT * FROM poster_retry_queue
-                WHERE status = 'pending' AND (retry_count < ? OR reason = ?)
-                ORDER BY last_attempted_at ASC
-            """, (max_attempts, RETRY_REASON_MEDIUX_CREATOR))
-        else:
-            cursor.execute("""
-                SELECT * FROM poster_retry_queue
-                WHERE status = 'pending'
-                ORDER BY last_attempted_at ASC
-            """)
+        cursor.execute("""
+            SELECT * FROM poster_retry_queue
+            WHERE status = 'pending'
+            ORDER BY last_attempted_at ASC
+        """)
         rows = cursor.fetchall()
     return [dict(row) for row in rows]
 

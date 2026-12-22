@@ -161,10 +161,15 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   window.addEventListener('pointermove', moveHandler)
   window.addEventListener('pointerup', stopDrag)
 }
+// The toolbar sits in the image's own top-right corner (the preview panel
+// no longer draws a frame around the image, so the panel's corner floated).
+const toolbarStyle = computed(() => rect.value.width
+  ? { top: `${rect.value.top + 8}px`, left: `${rect.value.left + rect.value.width - 8}px`, right: 'auto', transform: 'translateX(-100%)' }
+  : {})
 </script>
 
 <template>
-  <div class="overlay-toolbar">
+  <div class="overlay-toolbar" :style="toolbarStyle">
     <button
       v-if="canShowBoxes"
       type="button"
@@ -208,6 +213,8 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
 <style scoped>
 .overlay-toolbar {
   position: absolute;
+  white-space: nowrap;
+  width: max-content;
   top: 8px;
   right: 8px;
   display: flex;
@@ -221,7 +228,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(10, 12, 18, 0.75);
   color: #c9d1e0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -288,7 +295,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   top: -1px;
   left: -1px;
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: #0a0c12;
   background: rgba(255, 255, 0, 0.85);
@@ -314,4 +321,10 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
 .edit-box.text .edit-box-handle {
   background: rgba(0, 220, 255, 0.95);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .overlay-btn:hover { background: var(--surface-soft); }
+:root[data-theme='light'] .overlay-btn.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
 </style>

@@ -218,7 +218,7 @@ async function uploadImage() {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .back-btn:hover {
@@ -228,14 +228,14 @@ async function uploadImage() {
 
 .selector-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   font-weight: 600;
   color: #f5f7fa;
 }
 
 .selector-header .muted {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #8892b0;
 }
 
@@ -245,10 +245,10 @@ async function uploadImage() {
   border-radius: 8px;
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -270,7 +270,7 @@ async function uploadImage() {
   justify-content: center;
   min-height: 300px;
   color: #8892b0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   flex-direction: column;
   gap: 12px;
 }
@@ -282,7 +282,7 @@ async function uploadImage() {
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .retry-btn:hover {
@@ -305,7 +305,7 @@ async function uploadImage() {
   border: 2px solid var(--border);
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -316,7 +316,6 @@ async function uploadImage() {
 
 .image-card.selected {
   border-color: rgba(61, 214, 183, 0.8);
-  box-shadow: 0 0 12px rgba(61, 214, 183, 0.4);
 }
 
 .image-card img {
@@ -328,7 +327,7 @@ async function uploadImage() {
 .source-badge,
 .rating-badge {
   position: absolute;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: #fff;
   padding: 4px 6px;
@@ -347,4 +346,16 @@ async function uploadImage() {
   background: rgba(255, 215, 0, 0.8);
   color: #000;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .back-btn { color: var(--text-primary); }
+:root[data-theme='light'] .selector-header h3 { color: var(--text-primary); }
+:root[data-theme='light'] .selector-header .muted { color: var(--text-secondary); }
+:root[data-theme='light'] .upload-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .loading-state,
+:root[data-theme='light'] .empty-state,
+:root[data-theme='light'] .error-state { color: var(--text-secondary); }
+:root[data-theme='light'] .retry-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
 </style>

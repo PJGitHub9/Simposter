@@ -52,6 +52,17 @@ def rank_of(creator: Optional[str], rk: Optional[List[str]] = None) -> int:
     return rk.index(name) if name and name in rk else UNRANKED
 
 
+def creator_label(creator: Optional[str], rk: Optional[List[str]] = None) -> str:
+    """A creator's name for notifications with their place in the user's
+    ranking (Settings -> Sources): "Koltom (#3)". Just the name when the
+    creator isn't ranked; "" when there's no name."""
+    name = str(creator or "").strip()
+    if not name:
+        return ""
+    r = rank_of(name, rk)
+    return f"{name} (#{r + 1})" if r < UNRANKED else name
+
+
 def order_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> List[dict]:
     """Ranked creators' sets first, in rank order; Python's sort is stable, so the
     existing popularity/date order is kept inside each rank."""
@@ -60,6 +71,28 @@ def order_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> Li
     if not rk:
         return sets
     return sorted(sets, key=lambda s: rank_of(s.get("creator"), rk))
+
+
+def auto_pick_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> List[dict]:
+    """The sets MediUX (auto pick) may take pieces from: your ranked creators'
+    sets in rank order. With no creators ranked (v1.9.139), the title's most
+    popular set only, so a library set to MediUX still gets MediUX artwork
+    before you rank anyone."""
+    rk = ranking() if rk is None else rk
+    sets = list(sets or [])
+    if not rk:
+        return sets[:1]
+    return [s for s in order_sets(sets, rk) if rank_of(s.get("creator"), rk) < UNRANKED]
+
+
+def auto_pick_card_sets(sets: Optional[List[dict]], rk: Optional[List[str]] = None) -> List[dict]:
+    """Like auto_pick_sets, for title cards (v1.9.140): with no creators ranked,
+    the most popular set that has title cards (sets come most popular first)."""
+    rk = ranking() if rk is None else rk
+    if rk:
+        return auto_pick_sets(sets, rk)
+    with_cards = [s for s in (sets or []) if s.get("title_cards")]
+    return with_cards[:1]
 
 
 def ranked_entries(sets: Optional[List[dict]], key: str, details: dict,
