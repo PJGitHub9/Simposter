@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.169',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Title cards can have a second text box, with its own text, font, size, weight, color, case, letter spacing and position. Use it for the episode name big and the episode code small, or anything else. Turn it on in the title card designer under Text \u2192 Second text box; its box shows on the preview as Text 2. A style you leave empty follows the main text, and both share the shadow and outline. Existing title card presets look the same until you turn it on.",
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.168',
     date: '2026-12-22',
     sections: [

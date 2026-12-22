@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
-import { FIELD_GROUPS, changedFieldPayload, fieldsFor, fromDisplay, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
+import { FIELD_GROUPS, changedFieldPayload, fieldsFor, fromDisplay, isFieldVisible, prefillFor, toDisplay, type PresetField } from '@/services/presetFields'
 import { presetOverlayLists, type OverlayLists, type PresetOverlayLists } from '@/services/presetOverlayLists'
 import PresetOverlayList from './PresetOverlayList.vue'
 import { useSettingsStore } from '@/stores/settings'
@@ -78,8 +78,12 @@ function valueOf(f: PresetField): unknown {
 }
 
 function setValue(f: PresetField, v: unknown) {
-  if (view.value === 'season') seasonEdits.value = { ...seasonEdits.value, [f.key]: v }
-  else seriesValues.value = { ...seriesValues.value, [f.key]: v }
+  // Turning on a title card's second text box fills its empty fields (v1.9.169).
+  const shown: Record<string, unknown> = {}
+  for (const g of fields.value) shown[g.key] = valueOf(g)
+  const fill = prefillFor(f.key, v, shown)
+  if (view.value === 'season') seasonEdits.value = { ...seasonEdits.value, ...fill, [f.key]: v }
+  else seriesValues.value = { ...seriesValues.value, ...fill, [f.key]: v }
 }
 
 function differsFromSeries(f: PresetField): boolean {

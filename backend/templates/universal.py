@@ -1216,6 +1216,67 @@ def _render_text_overlay(
     return canvas
 
 
+# Second text box (v1.9.169): title cards can draw a second, separately styled
+# block of text (e.g. the episode name big and the episode code small). Its
+# settings are the text2_* options; a style value it doesn't set is taken from
+# the first box, and the box itself has its own defaults. Off unless
+# text2_enabled, so presets without it draw exactly as before.
+TEXT2_DEFAULTS: Dict[str, Any] = {
+    "custom_text": "{episode_code}",
+    "font_size": 48,
+    "box_max_w": 1500,
+    "box_max_h": 100,
+    "box_offset_x": 0.5,
+    "box_offset_y": 0.70,
+    "box_h_align": "center",
+    "box_v_align": "center",
+}
+# Style keys the second box can set; any it leaves unset follow the first box.
+TEXT2_STYLE_KEYS = (
+    "custom_text", "font_family", "font_size", "font_weight", "text_color",
+    "text_align", "text_transform", "letter_spacing", "line_height",
+)
+TEXT2_BOX_KEYS = ("max_w", "max_h", "offset_x", "offset_y", "h_align", "v_align")
+
+
+def second_text_options(options: Dict[str, Any] | None) -> Optional[Dict[str, Any]]:
+    """The options the second text box draws with, or None when it's off.
+
+    It needs the preset's custom text on too (it's part of the Text settings),
+    and shares the first box's shadow and outline."""
+    o = options or {}
+    if not o.get("text2_enabled") or not o.get("text_overlay_enabled"):
+        return None
+    out = dict(o)
+    for key in TEXT2_STYLE_KEYS:
+        val = o.get(f"text2_{key}")
+        if val is not None and val != "":
+            out[key] = val
+        elif key in TEXT2_DEFAULTS:
+            out[key] = TEXT2_DEFAULTS[key]
+    for name in TEXT2_BOX_KEYS:
+        val = o.get(f"text2_box_{name}")
+        out[f"text_box_{name}"] = val if val is not None and val != "" else TEXT2_DEFAULTS[f"box_{name}"]
+    out["text_bbox_enabled"] = True
+    # Small text (an episode code) can be smaller than the first box's floor.
+    out["text_bbox_min_font_size"] = min(int(o.get("text_bbox_min_font_size", 20)), 12)
+    if not str(out.get("custom_text") or "").strip():
+        return None
+    return out
+
+
+def render_custom_texts(canvas: Image.Image, options: Dict[str, Any]) -> Image.Image:
+    """The preset's custom text, then its second text box if that's on."""
+    if bool(options.get("text_overlay_enabled", False)):
+        custom_text = str(options.get("custom_text", ""))
+        if custom_text:
+            canvas = _render_text_overlay(canvas, custom_text, options)
+    second = second_text_options(options)
+    if second is not None:
+        canvas = _render_text_overlay(canvas, str(second["custom_text"]), second)
+    return canvas
+
+
 # ============================================================
 # Base poster (used by universal + uniformlogo)
 # ============================================================

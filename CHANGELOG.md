@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.169 (2026-12-22)
+
+### Added
+- **Second text box on title cards**: title card presets have optional `text2_*` settings (`text2_enabled`, `text2_custom_text`, `text2_font_family`, `text2_font_size`, `text2_font_weight`, `text2_text_color`, `text2_text_align`, `text2_text_transform`, `text2_letter_spacing`, `text2_line_height`, and the box `text2_box_max_w/max_h/offset_x/offset_y/h_align/v_align`), drawn after the main text with the same placeholders ({episode_title}, {episode_code}, {episode}, {season number}, {title}). A style left empty follows the main text; shadow and outline are shared. It needs the custom text on. `templates/universal.py` `second_text_options()` / `render_custom_texts()` draw it in both the full render (`uniformlogo.py`) and the overlay-cache fast path (`rendering.py`), so manual sends, Batch Edit, auto-sends, MediUX follow fallbacks and previews all get it. New title card presets carry the defaults with the box off; presets without `text2_enabled` draw pixel-identical to v1.9.168.
+- Title card designer and the preset form: a **Second text box** section under Text (turning it on fills its empty fields with the defaults), and the preview shows its box as **Text 2**, draggable and resizable like the others.
+- Tests: `tests/test_title_card_second_text.py`.
+
 ## v1.9.168 (2026-12-22)
 
 ### Changed

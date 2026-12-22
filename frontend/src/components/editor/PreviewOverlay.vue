@@ -20,12 +20,15 @@ const props = defineProps<{
   showBoxes: boolean
   logoBox: PreviewBox | null
   textBox: PreviewBox | null
+  /** A title card's second text box (v1.9.169), when it's on. */
+  textBox2?: PreviewBox | null
 }>()
 
 const emit = defineEmits<{
   'update:showBoxes': [value: boolean]
   'update:logoBox': [box: PreviewBox]
   'update:textBox': [box: PreviewBox]
+  'update:textBox2': [box: PreviewBox]
 }>()
 
 const GUIDES_KEY = 'simposter-editor-guides'
@@ -106,16 +109,18 @@ const boxStyle = (b: PreviewBox) => {
   }
 }
 
+type BoxKind = 'logo' | 'text' | 'text2'
 const boxes = computed(() => {
   if (!props.canShowBoxes || !props.showBoxes) return []
-  const list: { kind: 'logo' | 'text'; label: string; box: PreviewBox }[] = []
+  const list: { kind: BoxKind; label: string; box: PreviewBox }[] = []
   if (props.logoBox) list.push({ kind: 'logo', label: 'Logo', box: props.logoBox })
-  if (props.textBox) list.push({ kind: 'text', label: 'Text', box: props.textBox })
+  if (props.textBox) list.push({ kind: 'text', label: props.textBox2 ? 'Text 1' : 'Text', box: props.textBox })
+  if (props.textBox2) list.push({ kind: 'text2', label: 'Text 2', box: props.textBox2 })
   return list
 })
 
 // Dragging
-const dragging = ref<'logo' | 'text' | null>(null)
+const dragging = ref<BoxKind | null>(null)
 let moveHandler: ((e: PointerEvent) => void) | null = null
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
@@ -126,8 +131,8 @@ function stopDrag() {
   dragging.value = null
 }
 
-function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resize') {
-  const box = kind === 'logo' ? props.logoBox : props.textBox
+function startDrag(e: PointerEvent, kind: BoxKind, mode: 'move' | 'resize') {
+  const box = kind === 'logo' ? props.logoBox : kind === 'text2' ? props.textBox2 : props.textBox
   const r = { ...rect.value }
   if (!box || !r.width || !r.height) return
   e.preventDefault()
@@ -156,6 +161,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
             maxH: clamp(Math.round(start.maxH + (2 * dy) / scaleY), 50, 2800)
           }
     if (kind === 'logo') emit('update:logoBox', next)
+    else if (kind === 'text2') emit('update:textBox2', next)
     else emit('update:textBox', next)
   }
   window.addEventListener('pointermove', moveHandler)
@@ -285,6 +291,10 @@ const toolbarStyle = computed(() => rect.value.width
   border-color: rgba(0, 220, 255, 0.9);
 }
 
+.edit-box.text2 {
+  border-color: rgba(255, 110, 220, 0.9);
+}
+
 .edit-box.dragging,
 .edit-box:hover {
   background: rgba(255, 255, 255, 0.06);
@@ -306,6 +316,10 @@ const toolbarStyle = computed(() => rect.value.width
   background: rgba(0, 220, 255, 0.9);
 }
 
+.edit-box.text2 .edit-box-label {
+  background: rgba(255, 110, 220, 0.9);
+}
+
 .edit-box-handle {
   position: absolute;
   right: -6px;
@@ -320,6 +334,10 @@ const toolbarStyle = computed(() => rect.value.width
 
 .edit-box.text .edit-box-handle {
   background: rgba(0, 220, 255, 0.95);
+}
+
+.edit-box.text2 .edit-box-handle {
+  background: rgba(255, 110, 220, 0.95);
 }
 </style>
 

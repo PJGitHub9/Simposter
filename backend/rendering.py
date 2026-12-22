@@ -609,12 +609,10 @@ def render_with_overlay_cache(
                     return render_poster_image(template_id, poster_url, logo_url, render_options)
 
             # Text overlay
-            text_overlay_enabled = bool(render_options.get("text_overlay_enabled", False))
-            if text_overlay_enabled:
-                custom_text = str(render_options.get("custom_text", ""))
-                if custom_text:
-                    from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
-                    canvas = _render_text_overlay(canvas, custom_text, _scale_for_canvas(render_options))
+            # (and a title card's second text box, v1.9.169)
+            from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
+            from .templates.universal import render_custom_texts
+            canvas = render_custom_texts(canvas, _scale_for_canvas(render_options))
 
             # Border
             if render_options.get("border_enabled", False):

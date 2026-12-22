@@ -12,7 +12,7 @@ import { pickLogo } from '@/services/logoPick'
 import { useRenderService } from '@/services/render'
 import { useNotification } from '@/composables/useNotification'
 import { candidateThumb } from '@/services/mediuxImage'
-import { FIELD_GROUPS, changedFieldPayload, fieldsFor, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
+import { FIELD_GROUPS, changedFieldPayload, fieldsFor, isFieldVisible, prefillFor, toDisplay, type PresetField } from '@/services/presetFields'
 import type { MovieInput, PresetOptions } from '@/services/types'
 import PreviewOverlay, { type PreviewBox } from '@/components/editor/PreviewOverlay.vue'
 import PresetOverlayList from '@/components/presets/PresetOverlayList.vue'
@@ -165,7 +165,7 @@ const sections = computed(() => {
   }
   return out
 })
-const setValue = (f: PresetField, v: unknown) => { values.value = { ...values.value, [f.key]: v } }
+const setValue = (f: PresetField, v: unknown) => { values.value = { ...values.value, ...prefillFor(f.key, v, values.value), [f.key]: v } }
 // Sliders: percent fields show -100..100 unless the field says otherwise;
 // pixel fields fall back to a range wide enough for the 2000x1125 canvas.
 const sliderMin = (f: PresetField) => f.min ?? (f.type === 'percent' ? 0 : 0)
@@ -605,8 +605,20 @@ const textBox = computed<PreviewBox | null>(() => {
     offsetY: Math.round(pick('offset_y', 0.78) * 1000) / 10,
   }
 })
+// The second text box (v1.9.169, title cards): its own box, defaults as in
+// templates/universal.py TEXT2_DEFAULTS.
+const textBox2 = computed<PreviewBox | null>(() => {
+  const o = editedOptions.value
+  if (!isCard || !o.text_overlay_enabled || !o.text2_enabled) return null
+  return {
+    maxW: num('text2_box_max_w', 1500),
+    maxH: num('text2_box_max_h', 100),
+    offsetX: Math.round(num('text2_box_offset_x', 0.5) * 1000) / 10,
+    offsetY: Math.round(num('text2_box_offset_y', 0.7) * 1000) / 10,
+  }
+})
 // Percent fields are held as shown (0-100), so the box's percents go in as they are.
-function setBox(prefix: 'uniform_logo' | 'text_box', b: PreviewBox) {
+function setBox(prefix: 'uniform_logo' | 'text_box' | 'text2_box', b: PreviewBox) {
   values.value = {
     ...values.value,
     [`${prefix}_max_w`]: b.maxW,
@@ -653,8 +665,10 @@ defineExpose({ dirty })
               :can-show-boxes="true"
               :logo-box="logoBox"
               :text-box="textBox"
+              :text-box2="textBox2"
               @update:logo-box="(b: PreviewBox) => setBox('uniform_logo', b)"
               @update:text-box="(b: PreviewBox) => setBox('text_box', b)"
+              @update:text-box2="(b: PreviewBox) => setBox('text2_box', b)"
             />
             <div v-else class="tad-preview-empty">{{ imagesError || (imagesLoading ? 'Loading images…' : 'Pick a title to preview') }}</div>
             <div v-if="previewLoading" class="tad-spinner">Rendering…</div>
@@ -757,6 +771,7 @@ defineExpose({ dirty })
                 </span>
                 <template v-else-if="f.type === 'font'">
                   <select v-if="fonts.length" :value="values[f.key] ?? ''" @change="setValue(f, ($event.target as HTMLSelectElement).value)">
+                    <option v-if="f.key === 'text2_font_family'" value="">Same as main text</option>
                     <option v-if="values[f.key] && !fonts.includes(String(values[f.key]))" :value="values[f.key]">{{ values[f.key] }}</option>
                     <option v-for="name in fonts" :key="name" :value="name">{{ name }}</option>
                   </select>
@@ -780,7 +795,7 @@ defineExpose({ dirty })
                     @input="setValue(f, ($event.target as HTMLInputElement).value)"
                   />
                 </span>
-                <textarea v-else-if="f.key === 'custom_text'" rows="2" :value="String(values[f.key] ?? '')" @input="setValue(f, ($event.target as HTMLTextAreaElement).value)" />
+                <textarea v-else-if="f.key === 'custom_text' || f.key === 'text2_custom_text'" rows="2" :value="String(values[f.key] ?? '')" @input="setValue(f, ($event.target as HTMLTextAreaElement).value)" />
                 <input v-else type="text" :value="values[f.key]" @change="setValue(f, ($event.target as HTMLInputElement).value)" />
                 <span v-if="f.help" class="tad-help">{{ f.help }}</span>
               </label>

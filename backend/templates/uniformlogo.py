@@ -2,7 +2,7 @@
 
 from PIL import Image
 from ..config import settings, logger
-from .universal import build_base_poster, _hex_to_rgb, _solid_color_logo, _render_text_overlay
+from .universal import build_base_poster, _hex_to_rgb, _solid_color_logo, _render_text_overlay, render_custom_texts
 from .canvas import scale_options_for_canvas
 
 
@@ -126,11 +126,8 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
             canvas.paste(logo_res, (x, y), logo_res)
 
     # ------------- TEXT OVERLAY (outside logo check) -------------
-    text_overlay_enabled = bool(options.get("text_overlay_enabled", False))
-    if text_overlay_enabled:
-        custom_text = str(options.get("custom_text", ""))
-        if custom_text:
-            canvas = _render_text_overlay(canvas, custom_text, options)
+    # The custom text, and a title card's second text box when it's on (v1.9.169).
+    canvas = render_custom_texts(canvas, options)
 
     # Border?
     if options.get("border_enabled", False):

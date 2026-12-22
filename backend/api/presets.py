@@ -1241,6 +1241,17 @@ TITLECARD_DEFAULTS = {
     "shadow_color": "#000000",
     "shadow_opacity": 0.8,
     "stroke_enabled": False,
+    # Second text box (v1.9.169), off until turned on. Its style follows the
+    # first box unless set here.
+    "text2_enabled": False,
+    "text2_custom_text": "{episode_code}",
+    "text2_font_size": 48,
+    "text2_box_max_w": 1500,
+    "text2_box_max_h": 100,
+    "text2_box_offset_x": 0.5,
+    "text2_box_offset_y": 0.70,
+    "text2_box_h_align": "center",
+    "text2_box_v_align": "center",
 }
 
 
