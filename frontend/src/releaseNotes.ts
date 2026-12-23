@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.171',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Changed', items: ['The Simposter docs are now online at pjgithub9.github.io/Simposter, with search. No changes in the app itself.'] },
+    ],
+  },
+  {
     version: 'v1.9.170',
     date: '2026-12-23',
     sections: [

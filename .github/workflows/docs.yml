@@ -4,9 +4,9 @@ name: Docs
 # or a page missing from the nav fails here instead of on the live site. Separate
 # from CI and the Docker image: the app image never includes the docs.
 #
-# Publishing to GitHub Pages only runs on webui-overhaul-dev, and only once the
-# repository variable DOCS_PUBLISH is set to true (Settings -> Secrets and
-# variables -> Actions -> Variables) and Pages is set to deploy from GitHub Actions.
+# Publishing to GitHub Pages (https://pjgithub9.github.io/Simposter/) runs on pushes
+# to webui-overhaul-dev and on a manual run there. Pages deploys from GitHub Actions,
+# and the github-pages environment allows the webui-overhaul-dev branch.
 
 on:
   push:
@@ -36,7 +36,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/webui-overhaul-dev' && vars.DOCS_PUBLISH == 'true' }}
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/webui-overhaul-dev' }}
 
 jobs:
   build:

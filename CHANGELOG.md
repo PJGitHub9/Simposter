@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.171 (2026-12-23)
+
+### Changed
+- The docs site is live at https://pjgithub9.github.io/Simposter/. `.github/workflows/docs.yml` now publishes on every docs change pushed to `webui-overhaul-dev` (and on a manual run there) without the `DOCS_PUBLISH` repository variable from v1.9.170; Pages deploys from GitHub Actions and the `github-pages` environment allows that branch. Pull requests and other branches still only build the site.
+
 ## v1.9.170 (2026-12-23)
 
 ### Added
