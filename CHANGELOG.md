@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.173 (2026-12-23)
+
+### Changed
+- README is short: what Simposter is, a screenshot, a feature summary, a Docker Compose quick start and links to the docs site (https://pjgithub9.github.io/Simposter/). The long feature list, screenshot table and docs table are gone; their content is on the site. The "Why Simposter?" comparison, credits and license note moved to a new docs page, `docs/getting-started/why-simposter.md` (first in Getting started).
+
 ## v1.9.172 (2026-12-23)
 
 ### Changed

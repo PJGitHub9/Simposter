@@ -107,6 +107,7 @@ validation:
 nav:
   - Home: index.md
   - Getting started:
+      - Why Simposter?: getting-started/why-simposter.md
       - Install: getting-started/install.md
       - Setup wizard: getting-started/setup-wizard.md
       - Your first poster: getting-started/first-poster.md
