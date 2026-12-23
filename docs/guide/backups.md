@@ -29,6 +29,8 @@ The copy is called **Before Simposter** in **Backup / Restore**.
 
 **Full backups**, at the top of a library's **Tools → Backup / Restore** page, copy every library at once: posters, season posters, logos, backdrops, square art, thumb art and, with **Include title cards**, every episode's title card.
 
+![Backup / Restore](../images/backups.png)
+
 - **Back up everything now** makes a new copy. The wizard's **Before Simposter** is the first one.
 - Each copy is a dated folder under `config/backups/full-copies/` that later backups never change.
 - **Delete** removes a copy you no longer need (not while it's still being made).
@@ -38,6 +40,8 @@ The copy is called **Before Simposter** in **Backup / Restore**.
 1. Open a copy.
 2. Pick a **Library** and which kinds of art to **Restore** (Posters, Season posters, Logos, Backdrops, Square art, Thumb art, Title cards).
 3. Tick titles (or **Select shown**) and restore them, or use **Restore this library** or **Restore everything**.
+
+![A full backup opened for restore](../images/backups-restore.png)
 
 Each file goes back to the item it came from on the same server. A title the server re-added under a new id is found by title and year.
 

@@ -11,3 +11,5 @@ The application log, with filters for level and category. **Problems** at the to
 ## Help page
 
 **Help** at the bottom of the sidebar has quick tips for each way to set up posters, buttons to open the poster setup guide, the page tour and What's new again, a **Docs** button that opens this site, and links to report a bug or request a feature on GitHub (the bug form gets your version filled in).
+
+![Help page](../images/help.png)

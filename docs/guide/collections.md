@@ -10,8 +10,6 @@ Plex Collections don't have their own TMDb/TVDB entry — there's no built-in me
 
 Click a collection to pick its **Collection type**:
 
-![Choosing a collection type](../images/collection-chooser.png)
-
 - **Simposter**: the normal poster editor, with your poster presets.
 - **Kometa**: Kometa-style collection posters: a background color or texture, a centered logo and text, with your Collection (Kometa) presets.
 
@@ -24,8 +22,6 @@ The same manual editor used for movies/TV, with your poster presets, made collec
 ### Kometa collections
 
 A dedicated editor, with its own Collection (Kometa) presets, modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions — flat color or a live-referenced background texture, a 5-style gradient dropdown, centered logo (width-only resize, vertical-offset positioning — matching that script's own logo placement, not a bounding-box system), text, border. Credit to bullmoose00 for the original tool this editor's mechanics are built on. Pulls its background textures and a categorized logo library (aspect ratio, award, franchise, genre, streaming platform, studio, etc.) live from the [Kometa-Team/Defaults-Image-Creation](https://github.com/Kometa-Team/Defaults-Image-Creation) repo, so new textures/logos there show up automatically with no update needed on your end.
-
-![Kometa collection editor](../images/kometa-creator.png)
 
 ## What Simposter leaves alone
 

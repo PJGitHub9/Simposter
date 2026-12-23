@@ -18,6 +18,8 @@ Copies artwork from one server to the others in the group (for example Plex → 
 
 Applies posters you've picked elsewhere, from a Kometa-style file with `url_poster` links: a Kometa metadata file (titles keyed by TMDb id, shows by TVDB id) or TPDbCollectionMaker's output (titles, seasons and collections). Paste or load the file, press **Check** to see which titles were found in this library group, then **Import**. Choose what happens to each poster:
 
+![Poster Import](../images/poster-import.png)
+
 - **Render with a preset**: the poster becomes the background of a normal Simposter render (logo, text, effects, overlays).
 - **Overlays only**: the title is set to Server poster + overlays and the preset's overlays are drawn on the poster.
 - **Use as-is and leave alone**: the poster is uploaded unchanged and the title is set to Keep server poster.
@@ -31,3 +33,5 @@ Lists the posters Simposter has saved to disk. You can filter by library and fol
 ## Backup / Restore
 
 Copies the artwork on your servers to a folder so you can put it back later, one library at a time or every library at once. See [Backups and restore](backups.md).
+
+![Backup / Restore](../images/backups.png)

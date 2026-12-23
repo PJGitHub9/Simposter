@@ -6,7 +6,7 @@ Overlay rules and text can use ratings from your media server, TMDb or MDBList, 
 
 `audience_rating` and `critic_rating` (0–10) work without any extra service. Pick where they come from in **Settings → Sources → Audience rating comes from / Critic rating comes from**:
 
-![Settings → Sources](../images/settings-ratings.png)
+![Settings → Sources](../images/settings-sources.png)
 
 - **Your media server** (the default): the first enabled server in Settings → Media Servers, in the order they're listed, that has a rating for the item. With only Plex or only Jellyfin, that's simply your server. If no server has an audience rating for the item, TMDb's user score is used.
 - **Plex**: the audience and critic rating Plex shows for the item. Which site those come from (Rotten Tomatoes, IMDb, TMDb) is set per library in Plex (Edit library → Advanced → Ratings source). This is what Kometa's `audience_rating` uses.

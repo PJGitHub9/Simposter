@@ -68,6 +68,8 @@ The second box goes out everywhere the preset is used: cards made from a show, B
 
 Open the show's [title window](title-window.md). Its **Title cards** section shows one season at a time (pick it with the S1, S2 chips), with each episode's card on your servers now.
 
+![Title cards in the title window](../images/title-cards.png)
+
 Under the MediUX part of the section, **Or make your own with a title card preset** lists your title card presets. Pick one, then the current season or **All seasons**, and press **Make N title cards**.
 
 - Each episode gets its own card, drawn from its TMDb still (or the show's first textless backdrop when TMDb has no still) with the show's logo and the preset's text. It goes to every server that has the show.
@@ -89,6 +91,8 @@ You don't need to save the preset first, and the preset isn't changed unless you
 ## In Batch Edit
 
 In a TV library, **Batch Edit → Title cards** makes the selected shows' cards in one go with a title card preset, overlays included. **Leave cards that follow a MediUX set alone** (ticked by default) skips episodes whose card follows a creator's set. See [Batch Edit → Title cards](batch-edit.md) for the details.
+
+![Batch Edit for TV shows](../images/batch-edit-tv.png)
 
 ## MediUX title cards
 

@@ -12,8 +12,6 @@ Every poster Simposter made or sent, one row each: a small picture of the poster
 
 The **Retry Queue** tab lists titles waiting for better artwork, for example a textless poster or a logo that doesn't exist yet. They're tried again on a schedule and sent once the result matches your preset.
 
-![Retry Queue](../images/history-retry.png)
-
 When a poster is generated via batch, webhook, or auto-scan and the ideal template conditions aren't met (no clearlogo found, or no textless poster available), Simposter adds the item to a retry queue instead of leaving a compromise poster in place forever. A background job periodically re-attempts it and only re-sends to your servers once the ideal result is actually achieved — a retry that still doesn't meet spec updates the attempt count and leaves it queued, it never re-sends a worse result on top of nothing changing.
 
 - **Toggle** on/off in Settings → Automation

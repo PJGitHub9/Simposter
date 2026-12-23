@@ -19,11 +19,15 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 
 Theme, posters per page, timezone (for schedules and History times), hiding duplicate movies, default sort
 
+![Settings → General](../images/settings-general.png)
+
 Theme, posters per page, timezone, library display.
 
 ## Sources
 
 TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [OVERLAYS.md](../overlays/ratings-and-lists.md#ratings))
+
+![Settings → Sources](../images/settings-sources.png)
 
 TMDb/TVDB/Fanart.tv keys and the MediUX switch. **Use MediUX poster sets** adds MediUX as a source (no account or key needed); its place in the order is set in **Advanced → API Source Priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation). Under it, **Preferred MediUX creators** ranks up to 5 creators: their sets are tried first, and with *Retry until the preset can be met* (Automation) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days. **Switch followed sets to a higher-ranked creator** lets a followed set give way: when a creator higher in your list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead (up to 100 titles a night, oldest look first, all of them in the weekly full check) and sends a notification. Creators not in your list are never switched to, and a title following one switches as soon as one of your creators has a set. Pieces you stopped or changed by hand, and title cards you picked by hand, stay as they are; pieces the new set doesn't have stay on the old set, or get the show's Batch Edit **Fill with** choice, until the new creator adds them. Sets you import in a title's window stay unless **Sets I imported by hand too** is on (Simposter knows a set was imported by hand only from v1.9.128 on). MediUX first titles already pick by rank and are left to it. Then where audience/critic ratings come from; MDBList, WeTrakr, SIMKL, Floppy, Maintainerr and Seerr; and the **Poster API** switch.
 
@@ -37,7 +41,7 @@ Library groups: which libraries belong together, library default (poster plan, d
 
 Click **Edit** on a library group to see all its settings:
 
-![A library group opened with Edit](../images/settings-group-card.png)
+![A library group opened with Edit](../images/settings-library-edit.png)
 
 The Artwork section is explained in [Poster plans and automatic posters](../guide/poster-plans.md#get-posters-automatically-for-new-movies-and-episodes), and library groups in [Library groups](../servers/library-groups.md).
 
@@ -73,6 +77,8 @@ See [Webhooks](../automation/webhooks.md) and the [retry queue](../guide/history
 
 Concurrent renders (up to 10 — see the tip below), overlay cache, **UI animations**, API rate limits, cache management
 
+![Settings → Performance](../images/settings-performance.png)
+
 Concurrent renders, overlay cache, **UI animations** (off by default; pages slide in, posters fade in and lift when you point at them, windows grow into place, and things that change show it: a replaced poster glows, a new preview fades in, background jobs slide in and out of the activity tray; takes effect when you press Save and stays off when your computer is set to reduce motion), API rate limits
 
 > **Tip:** if batch renders feel slow, try raising **Concurrent Rendering** in Performance — it's not capped at a low number the way some tools are. Going from 2 to ~8-9 workers has been measured cutting total batch time by more than half on real libraries, at the cost of each individual item taking a bit longer (worth it for the total time saved). Overlay cache should also stay on; it's the single biggest speed lever for the poster template.
@@ -88,6 +94,8 @@ Discord and Apprise. Discord messages for one title show the poster large, the t
 ## Advanced
 
 API source priority order (used for every poster Simposter picks), **Settings backup** (export and restore), **Run setup wizard** and **Run the v2 tour**
+
+![Settings → Advanced](../images/settings-advanced.png)
 
 Run the setup wizard again, run the Simposter v2 tour again, API source order, database backup and restore
 

@@ -2,6 +2,8 @@
 
 Radarr and Sonarr tell Simposter the moment a movie or episode is imported, so posters arrive without a scan. This page covers connecting them; the webhooks themselves are in [Webhooks](webhooks.md).
 
+![Settings → Media Servers, with Radarr & Sonarr below the servers](../images/settings-media-servers.png)
+
 **Settings → Media Servers** also has a Radarr section and a Sonarr section. Add an instance with its address and API key (Radarr/Sonarr: Settings → General → API Key) and press Test Connection. You can add several, for example a separate 4K Radarr.
 
 Simposter uses them for three things:

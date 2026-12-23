@@ -38,6 +38,8 @@ Overlay Refresh keeps Server poster + overlays posters up to date from the clean
 
 A TV library can keep the title cards the media server already has (each episode's own image) and draw overlays on them, the way Maintainerr puts its leaving badge on episode images. It works like poster overlays: you make **title card overlays**, put them in a **title card preset**, and give shows that preset for their title cards, next to their poster preset.
 
+![Overlays → Title card overlays](../images/overlays-title-cards.png)
+
 1. In **📐 Overlays**, open **Title card overlays** and click **New title card overlay**. It previews at 16:9 (the 2000x1125 card).
 2. In **Presets**, open a title card preset (or make one) and add the overlays on its **Overlays** tab. Only title card overlays are offered there, and only poster overlays in poster presets. The top of the list is drawn on top.
 3. In **Settings → Libraries**, edit the TV group, and in **Artwork** set **Title cards** to **From: Keep the server's** and **Overlays** to that preset. Or give it to some shows only with a label or tag rule: **Title cards: Keep the server's, with overlays** and the preset.
@@ -63,6 +65,8 @@ Title cards Simposter designs with the preset get the same overlays. In the **ti
 ## Overlays on thumb art
 
 Thumb art (the 16:9 image Jellyfin and Emby show for a movie or show) can carry overlays too, made the same way:
+
+![Thumb art](../images/thumb-art.png)
 
 1. In **📐 Overlays**, open **Thumb art overlays** and click **New thumb art overlay**. It previews at 16:9 (2000x1125) on the backdrop of the title you pick.
 2. In **Presets**, open a thumb art preset (or make one) and add the overlays on its **Overlays** tab, or in the **thumb art designer** on the **Extras** tab. Only thumb art overlays are offered there. The top of the list is drawn on top.

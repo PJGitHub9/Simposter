@@ -2,6 +2,8 @@
 
 Clicking a movie or TV show opens a large window in two parts. On the left, **On your server** shows every piece of its artwork at its real shape: **Poster, Backdrop, Logo, Square art, Thumb art**. On the right are its **MediUX sets**.
 
+![The title window](../images/title-window.png)
+
 ## On your server
 
 Each piece shows what's on the server now and a tag:

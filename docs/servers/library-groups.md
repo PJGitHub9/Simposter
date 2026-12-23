@@ -12,7 +12,7 @@ Each group also holds its **artwork plan** (the **Artwork** section of its windo
 
 When the same title exists on more than one server in a group (matched by TMDb/TVDB ID), it shows as **one card** in Movies, TV Shows, Logos, Backdrops and Batch Edit. Small icons on the card show which servers have it.
 
-![A library group opened with Edit](../images/settings-group-card.png)
+![A library group opened with Edit](../images/settings-library-edit.png)
 
 - **Show posters from** (top of the grid): picks which server's poster is shown for those merged cards.
 - **Merge items** (in the group's window in Settings → Libraries): turn it off to show each server's copy as its own card. "Show posters from" then becomes a filter ("All", or one server).

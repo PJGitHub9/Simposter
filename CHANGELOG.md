@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.175 (2026-12-23)
+
+### Changed
+- Docs site screenshots retaken on v1.9.174 at 1920x1080 (Batch Edit at 2560x1440), from a real Plex + Jellyfin install with no keys, tokens, usernames or server addresses showing. The 30 old v1.8.85 screenshots are replaced or deleted (`history-retry.png`, `settings-group-card.png`, `kometa-creator.png`, `collection-chooser.png`; `settings-ratings.png` is now `settings-sources.png`, matching the tab). New shots on pages that had none: title window, title cards, backups, poster plans (a library's Edit window), MediUX boxsets, Radarr and Sonarr, overlays on title cards and thumb art, plus TV Shows grid, Help page, Poster Import, square art and the Settings General, Sources, Performance and Advanced tabs. The README screenshot is the new Movies grid.
+
 ## v1.9.174 (2026-12-23)
 
 ### Added

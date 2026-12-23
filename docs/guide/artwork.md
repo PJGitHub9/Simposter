@@ -13,6 +13,8 @@ Posters aren't the only artwork Simposter handles. The **Show** switch at the to
 | **Square Art** | Plex only | A 1:1 version of the poster, made with a poster preset and sent to Plex's square art slot. |
 | **Thumb Art** | Jellyfin, Emby (and Silo, see below) | The 16:9 "Thumb" image shown in thumbnail views, with the logo. The tab only appears for library groups with a Jellyfin or Emby library. |
 
+![Square art](../images/square-art.png)
+
 Silo shows its backdrop where a thumb is asked for: turn on **Send thumb art as the backdrop** for Silo in **Settings → Media Servers** to send thumb art there as Silo's backdrop. See [Silo](../servers/silo.md).
 
 ## Sending one

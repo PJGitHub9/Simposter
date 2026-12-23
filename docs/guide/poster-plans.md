@@ -11,6 +11,8 @@ Simposter can look after artwork on its own: new movies and episodes get a poste
 
 In **Settings → Libraries**, click **Edit** on a group. It opens in a window with its own **Save Changes** and a side menu with five sections: **Linked libraries**, **Artwork**, **Rules**, **Server changes** (what happens when art changes on the server, and Plex labels to remove) and **Scan and remove**.
 
+![A library's Edit window: linked libraries and artwork](../images/settings-library-edit.png)
+
 - A section you changed is marked **Not saved yet**, with a dot in the side menu, and the group's card says **Unsaved** until you save.
 - **Done**, Escape or a click outside asks whether to **Save changes**, **Keep editing** or **Discard changes** (back to how the group was saved).
 
