@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.174 (2026-12-23)
+
+### Added
+- `scripts/docs-screenshots/`: takes the docs site's screenshots from a demo install with no real data. `mock_servers.py` runs stand-in Plex (32400), Jellyfin (8096) and TMDb (8091) servers with 12 made-up movies, 4 made-up shows and a made-up collection whose art is drawn by Pillow (`demo_data.py`). `run_demo.py` starts the app on 127.0.0.1:8003 from an empty config with placeholder tokens and points its TMDb client at the stand-in (in that process only). `seed.py` finishes setup, scans, sends six posters, adds three starter overlays, makes title cards for one show and a full backup. `capture.py` takes 41 shots at 1440x900 with Playwright into `out/` (git-ignored). Not used by the app or its tests.
+
 ## v1.9.173 (2026-12-23)
 
 ### Changed
