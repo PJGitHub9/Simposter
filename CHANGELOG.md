@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.176 (2026-12-23)
+
+### Changed
+- Docs site: the last five pages without a screenshot have one, taken on v1.9.175 with no keys, tokens, usernames or server addresses showing: the v2 tour (Upgrading to v2), Silo in Settings → Media Servers (Silo), the Retry Queue tab (History), the Collection type chooser and the Kometa collection editor (Collections).
+
 ## v1.9.175 (2026-12-23)
 
 ### Changed

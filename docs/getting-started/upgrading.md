@@ -27,6 +27,8 @@ The version badge in the top bar shows a dot when a newer version of your branch
 
 An install set up before v2 skips the wizard and gets a short **Welcome to Simposter v2** tour once instead:
 
+![Welcome to Simposter v2](../images/v2-tour.png)
+
 1. **Starter presets**: add the new starter presets. Ones you already have are left alone.
 2. **Radarr and Sonarr**: connect or check them on the same step as the wizard. Tick the libraries each one serves, pick tags, and decide on **Add a webhook for each library** (it starts unticked when Radarr or Sonarr were already connected). See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library-v19140).
 3. **Artwork plans**: check each library's [artwork plan](../guide/poster-plans.md#get-posters-automatically-for-new-movies-and-episodes).

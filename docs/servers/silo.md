@@ -2,6 +2,8 @@
 
 [Silo](https://github.com/Silo-Server/silo-server) works like Jellyfin in Simposter: link its libraries into library groups, browse, edit, send, Batch Edit, webhooks, Media Mirror, Overlay Refresh and drift detection all apply. Simposter uses Silo's own API, not its Jellyfin-compatible one.
 
+![Settings → Media Servers with a Silo server](../images/silo.png)
+
 - **One poster per title.** Silo keeps a single entry per title, so a movie with a 1080p file in one Silo library and a 4K file in another is one title with one poster, backdrop and logo. Simposter shows it in both libraries (each with its own quality badges), but sending from either one changes Silo's poster for both. If the two library groups use different presets, the last send wins. Settings shows a note when Silo libraries are in more than one library group.
 - **One Silo server** can be added.
 - **API key.** Create it on an admin account, leave every permission unticked (in Silo that means full access) and don't tie it to a profile. A non-admin key, or one with permissions ticked, can't upload images; Test Connection says so.
