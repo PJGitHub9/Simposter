@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.172 (2026-12-23)
+
+### Changed
+- Help page: the **User guide** button is now **Docs** and opens the docs site (https://pjgithub9.github.io/Simposter/) instead of `docs/USER_GUIDE.md` on GitHub's main branch (`HelpView.vue` `docsUrl`). It was the app's only link to the docs. The Help page section of the docs mentions the button.
+
 ## v1.9.171 (2026-12-23)
 
 ### Changed

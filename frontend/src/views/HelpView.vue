@@ -27,7 +27,8 @@ function onPosterGuideClose(saved: boolean) {
 // Issue forms take field values from the URL (the field's id), so the version is filled in.
 const bugUrl = `${REPO}/issues/new?template=bug_report.yml&version=${encodeURIComponent(APP_VERSION)}`
 const featureUrl = `${REPO}/issues/new?template=feature_request.yml`
-const docsUrl = `${REPO}/blob/main/docs/USER_GUIDE.md`
+// The docs site (mkdocs.yml, published from webui-overhaul-dev by .github/workflows/docs.yml).
+const docsUrl = 'https://pjgithub9.github.io/Simposter/'
 
 const copied = ref(false)
 async function copyDetails() {
@@ -116,7 +117,7 @@ const MORE_TIPS: Tip[] = [
         <button v-if="hasServer && hasGroups" type="button" class="help-btn primary" @click="showPosterGuide = true">Poster setup guide</button>
         <button type="button" class="help-btn" @click="showQuickGuide = true">Tour of the pages</button>
         <button type="button" class="help-btn" @click="showChangelog = true">What's new</button>
-        <a class="help-btn" :href="docsUrl" target="_blank" rel="noopener">User guide</a>
+        <a class="help-btn" :href="docsUrl" target="_blank" rel="noopener">Docs</a>
       </div>
       <p v-if="!(hasServer && hasGroups)" class="help-note">The poster setup guide appears once a media server and a library are set up.</p>
     </section>
