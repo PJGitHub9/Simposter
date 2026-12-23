@@ -49,7 +49,7 @@ Collections route through the same manual-editor pipeline, just with a different
      - **Fallback IS active here** — if no logo, switches to the configured fallback preset (e.g. text-only)
      - Fetches Plex media metadata for overlay badges
      - Renders via `render_with_overlay_cache()` — reuses the pre-rendered matte/fade/vignette/grain layer for that template+preset when the overlay cache is enabled, which is what makes batch rendering 3-5x faster than the manual editor's per-item uncached render
-     - Saves to disk and/or uploads to Plex (see [WEBHOOKS.md](docs/WEBHOOKS.md) and [COLLECTIONS_AND_POSTERS.md](docs/COLLECTIONS_AND_POSTERS.md) for what "uploads" involves — connection-pooled, tiered PNG encode)
+     - Saves to disk and/or uploads to Plex (see [Webhooks](../automation/webhooks.md) and [Presets and templates](../guide/presets.md) for what "uploads" involves — connection-pooled, tiered PNG encode)
      - Records a history entry with `source='batch'`
    - Streams progress back to frontend as each item completes (polled via `/api/batch-progress`)
 
@@ -61,7 +61,7 @@ The key difference from manual: **fallback is intentional in batch** — you wan
 
 **A movie is imported by Radarr → Radarr fires a webhook.**
 
-1. Radarr/Sonarr POST to `/api/webhook/radarr/{template_id}/{preset_id}` or `/api/webhook/sonarr/{template_id}/{preset_id}`; Tautulli POSTs to `/api/webhook/tautulli?template_id=...&preset_id=...&event_types=...` (see [WEBHOOKS.md](docs/WEBHOOKS.md) for the full setup and payload shapes for all three)
+1. Radarr/Sonarr POST to `/api/webhook/radarr/{template_id}/{preset_id}` or `/api/webhook/sonarr/{template_id}/{preset_id}`; Tautulli POSTs to `/api/webhook/tautulli?template_id=...&preset_id=...&event_types=...` (see [Webhooks](../automation/webhooks.md) for the full setup and payload shapes for all three)
 
 2. **Backend** (`webhooks.py`):
    - Validates the shared webhook secret if one is configured
@@ -111,7 +111,7 @@ Library groups link the same library across servers. Every flow above works per 
 - **Scans/auto-generate**: Jellyfin/Emby scans also detect new items and auto-generate posters for them; titles that Plex also has are handled from the Plex side.
 - **Media Mirror**: copies artwork from a source server to the group's other servers, skipping images that haven't changed.
 
-See [docs/MEDIA_SERVERS.md](docs/MEDIA_SERVERS.md) for the user-facing guide.
+See [docs/MEDIA_SERVERS.md](../servers/index.md) for the user-facing guide.
 
 ---
 
@@ -122,13 +122,13 @@ Collections have no TMDb/TVDB entry of their own, so they skip the metadata-look
 - **Logo source**: TMDb has no artwork endpoint for collections at all. Fanart.tv does have franchise-wide logos, just filed under the TMDb collection ID inside its regular movie-artwork namespace — `get_logos_for_movie()` works unmodified when called with a collection ID.
 - **Template**: the **Kometa** template (`render_kometa()` in `backend/templates/kometa.py`) is a separate, smaller renderer from Uniform Logo — flat/gradient background, centered logo (width-only resize, vertical-offset-only positioning — no bounding-box concept), optional text/border. It shares only the generic low-level effect helpers (matte/fade/vignette/grain) with Uniform Logo, not its full option surface.
 
-See [COLLECTIONS_AND_POSTERS.md](docs/COLLECTIONS_AND_POSTERS.md) for the two creators (Simposter Creator vs. Kometa Creator) and how they differ from a UX standpoint.
+See [Collections](../guide/collections.md) for the two creators (Simposter Creator vs. Kometa Creator) and how they differ from a UX standpoint.
 
 ---
 
 ## How Overlays Get Applied
 
-Overlays are badges, images and text drawn into the poster (resolution, studio, streaming platform, ratings, imported Kometa overlays, ...). They apply to the Uniform Logo template only — Kometa/collection posters have no badge metadata to apply. The user guide is [docs/OVERLAYS.md](docs/OVERLAYS.md).
+Overlays are badges, images and text drawn into the poster (resolution, studio, streaming platform, ratings, imported Kometa overlays, ...). They apply to the Uniform Logo template only — Kometa/collection posters have no badge metadata to apply. The user guide is [docs/OVERLAYS.md](../overlays/index.md).
 
 ```
 Base poster render (matte + fade + vignette + logo)

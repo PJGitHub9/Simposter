@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.170 (2026-12-23)
+
+### Added
+- **Docs site**: the docs are a searchable MkDocs Material site (`mkdocs.yml`, theme in `docs/assets/extra.css`), set up for GitHub Pages at https://pjgithub9.github.io/Simposter/. The seven long guides are split into about 35 pages in `docs/getting-started/`, `docs/guide/`, `docs/overlays/`, `docs/servers/`, `docs/automation/`, `docs/reference/` and `docs/developers/`, with a home page and new pages for title cards (including the second text box), backups and restore, upgrading to v2 and troubleshooting. Settings is one section per tab. `ARCHITECTURE.md` and `WORKFLOW.md` moved to `docs/developers/`; the old `docs/*.md` guides are short notes pointing to the new pages (left out of the site). The changelog, CONTRIBUTING.md and SECURITY.md are included as they are. `use_directory_urls: false` keeps the raw `<img>` paths working on the site and on GitHub.
+- `.github/workflows/docs.yml` builds the site with `mkdocs build --strict` when docs change (any branch, separate from CI; the Docker image doesn't include the docs). Publishing to Pages runs only on `webui-overhaul-dev` once the repository variable `DOCS_PUBLISH` is `true` and Pages deploys from GitHub Actions. `docs/requirements.txt` pins mkdocs-material 9.8.3; CONTRIBUTING.md says how to preview it with `mkdocs serve`.
+- README's docs table points to the new pages.
+
 ## v1.9.169 (2026-12-22)
 
 ### Added

@@ -5,7 +5,7 @@ Thanks for considering a contribution! Simposter is a small, mostly solo-maintai
 ## Before you start
 
 - **Bug fixes / small changes** — feel free to open a PR directly.
-- **New features / larger changes** — please open an issue first (use the [Feature Request template](.github/ISSUE_TEMPLATE/feature_request.yml)) so we can talk through the approach before you put time into it.
+- **New features / larger changes** — please open an issue first (use the [Feature Request template](https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/.github/ISSUE_TEMPLATE/feature_request.yml)) so we can talk through the approach before you put time into it.
 
 ## Development setup
 
@@ -20,7 +20,7 @@ cd frontend && npm install && npm run dev
 
 Or `cd frontend && npm install && npm run dev:full` to run both concurrently in one terminal.
 
-See [Getting Started](docs/GETTING_STARTED.md#local-development-no-docker) for the full local dev setup, and [ARCHITECTURE.md](ARCHITECTURE.md) for how the backend, frontend, and rendering pipeline fit together.
+See [Install → Local development](https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/docs/getting-started/install.md#local-development-no-docker) for the full local dev setup, and [Architecture](https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/docs/developers/architecture.md) for how the backend, frontend, and rendering pipeline fit together.
 
 ## Before opening a PR
 
@@ -28,6 +28,17 @@ See [Getting Started](docs/GETTING_STARTED.md#local-development-no-docker) for t
 - **Build the frontend**: `cd frontend && npx vite build`
 - **Import-check the backend**: `python -c "import backend.main"`
 - **Actually test the feature** — preview, save, and (if relevant) send-to-Plex — not just that the code compiles or type-checks
+
+## Docs
+
+The docs site is built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) from the `docs/` folder and `mkdocs.yml`. To preview it while you write:
+
+```bash
+pip install -r docs/requirements.txt
+mkdocs serve
+```
+
+Then open `http://127.0.0.1:8000`. `mkdocs build --strict` fails on a broken link or a page missing from the nav, the same check the docs workflow runs. A new page goes in the `nav:` list in `mkdocs.yml`.
 
 ## Versioning a change
 

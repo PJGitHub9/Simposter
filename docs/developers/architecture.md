@@ -142,7 +142,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 - `/webhook/radarr/{template_id}/{preset_id}` — Radarr movie webhook (matches Plex by exact TMDb GUID)
 - `/webhook/sonarr/{template_id}/{preset_id}` — Sonarr TV webhook (matches by exact TVDb GUID; `include_seasons` query param)
 - `/webhook/tautulli` — Tautulli event handler (`added`/`updated`/`watched` events, fully custom JSON payload)
-- All three: shared webhook secret support, `?test=true` dry-run mode, ignore-label filtering — see [docs/WEBHOOKS.md](docs/WEBHOOKS.md) for setup and payload details
+- All three: shared webhook secret support, `?test=true` dry-run mode, ignore-label filtering — see [docs/WEBHOOKS.md](../automation/webhooks.md) for setup and payload details
 - Helpers live beside it: `webhook_helpers.py` (cooldowns, cache updates, labels, poster modes), `webhook_lookup.py` (finding the item on each server), `webhook_sync.py` (pending and cross-server poster sync); `webhooks.py` re-exports them
 
 #### `presets.py` / `template_manager.py`
@@ -377,7 +377,7 @@ SIMPOSTER_GITHUB_REPO=owner/repo # Repo the update check reads from
 
 ### Docker Deployment
 
-Images are published to `ghcr.io/pjgithub9/simposter` (branch-tagged, plus `latest` tracking `main`) by `.github/workflows/publish-ghcr.yml` on every push — pull one directly instead of building, or build from source with `docker compose up -d --build` / `build-docker.bat`/`.sh`. See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md#docker-compose-recommended) for both paths in full.
+Images are published to `ghcr.io/pjgithub9/simposter` (branch-tagged, plus `latest` tracking `main`) by `.github/workflows/publish-ghcr.yml` on every push — pull one directly instead of building, or build from source with `docker compose up -d --build` / `build-docker.bat`/`.sh`. See [Install](../getting-started/install.md#docker-compose-recommended) for both paths in full.
 
 ```yaml
 services:

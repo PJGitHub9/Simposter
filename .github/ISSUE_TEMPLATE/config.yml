@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
   - name: Documentation
     url: https://github.com/PJGitHub9/Simposter/blob/main/README.md
-    about: Check the README, ARCHITECTURE.md, and WORKFLOW.md first — many setup and "how does X work" questions are already answered there.
+    about: Check the README and the docs (docs/ folder) first — many setup and "how does X work" questions are already answered there.

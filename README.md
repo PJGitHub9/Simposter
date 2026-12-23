@@ -37,7 +37,7 @@ Full breakdown of all of this in the docs below.
 | ![Overlay editor](docs/images/overlay-editor.png) **Overlays**: badges, ratings and text with rules, previewed on your own titles | ![Batch Edit](docs/images/batch-edit.png) **Batch Edit**: one preset across a whole library, sent to every server |
 | ![Library groups](docs/images/settings-libraries.png) **Library groups**: Plex, Jellyfin, Emby and Silo libraries linked as one | ![Setup wizard](docs/images/wizard-look.png) **Setup wizard**: servers, libraries, keys and your default look in a few minutes |
 
-A full tour of every page is in the **[User Guide](docs/USER_GUIDE.md)**.
+A full tour of every page is in **[Using Simposter](docs/guide/interface.md)**.
 
 ---
 
@@ -49,30 +49,27 @@ cd Simposter
 docker compose up -d --build
 ```
 
-Open `http://localhost:8003` — a setup wizard walks you through your media servers, API keys and libraries from there ([step by step](docs/GETTING_STARTED.md#first-launch-setup-wizard)). No manual config file editing required.
+Open `http://localhost:8003` — a setup wizard walks you through your media servers, API keys and libraries from there ([step by step](docs/getting-started/setup-wizard.md)). No manual config file editing required.
 
 **Updating:** `git pull && docker compose up -d --build` — your data lives in the bind-mounted `./config` folder, untouched by rebuilds.
 
-Prefer not to build locally? Pre-built images are published to [ghcr.io/pjgithub9/simposter](https://github.com/PJGithub9/Simposter/pkgs/container/simposter) — see **[Getting Started](docs/GETTING_STARTED.md)** for the compose snippet. That doc also covers local dev (no Docker), alternative install methods, environment variables, the setup wizard step-by-step, and your first poster.
+Prefer not to build locally? Pre-built images are published to [ghcr.io/pjgithub9/simposter](https://github.com/PJGithub9/Simposter/pkgs/container/simposter) — see **[Install](docs/getting-started/install.md)** for the compose snippet, Unraid and local dev.
 
 ---
 
 ## Documentation
 
-| Doc | What's in it |
-|-----|--------------|
-| **[Getting Started](docs/GETTING_STARTED.md)** | Install (Docker/Unraid/local dev), the setup wizard step by step, your first poster, Settings reference, environment variables |
-| **[User Guide](docs/USER_GUIDE.md)** | A tour of every page with screenshots, plus how-to guides: first poster, whole-library batch, automatic posters, badges, keeping Plex and Jellyfin in sync |
-| **[Media Servers](docs/MEDIA_SERVERS.md)** | Plex, Jellyfin, Emby and Silo: connecting servers, library groups, merged browsing, multi-server sending, Media Mirror, collection matching, server maintenance |
-| **[Overlays](docs/OVERLAYS.md)** | Building overlays and their rules, text values, Kometa import, MDBList ratings and lists, Overlay Refresh, live Kometa files |
-| **[Collections & Poster Guide](docs/COLLECTIONS_AND_POSTERS.md)** | Templates/presets, logos, overlay badges, batch processing, the smart retry queue, and Collections (including why a Fanart.tv key matters) |
-| **[Poster API](docs/POSTER_API.md)** | Serving posters to other apps by TMDb id, the key, URL forms, responses, pinning, running without a media server |
-| **[Webhooks](docs/WEBHOOKS.md)** | Radarr, Sonarr, and Tautulli setup, payload examples, dry-run testing |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | Technical architecture, API routers, rendering pipeline (for contributors) |
-| **[WORKFLOW.md](WORKFLOW.md)** | How a poster request flows end-to-end for each trigger type |
+The full docs live in [`docs/`](docs/index.md) and are built into a searchable site with MkDocs Material.
+
+| Section | What's in it |
+|---------|--------------|
+| **[Getting started](docs/getting-started/install.md)** | [Install](docs/getting-started/install.md) (Docker, Unraid, local dev), the [setup wizard](docs/getting-started/setup-wizard.md) step by step, [your first poster](docs/getting-started/first-poster.md), [upgrading to v2](docs/getting-started/upgrading.md) |
+| **[Using Simposter](docs/guide/interface.md)** | Every page with screenshots: the [poster editor](docs/guide/poster-editor.md), [presets](docs/guide/presets.md), [Batch Edit](docs/guide/batch-edit.md), [title cards](docs/guide/title-cards.md), [collections](docs/guide/collections.md), [poster plans and automatic posters](docs/guide/poster-plans.md), [MediUX](docs/guide/mediux.md), [backups](docs/guide/backups.md) and more |
+| **[Overlays](docs/overlays/index.md)** | Building overlays and their rules, ratings and lists, Kometa import, overlays on title cards and thumb art, Overlay Refresh |
+| **[Servers and automation](docs/servers/index.md)** | Plex, Jellyfin, Emby and Silo, [library groups](docs/servers/library-groups.md), [Media Mirror](docs/servers/media-mirror.md), [Radarr and Sonarr](docs/automation/radarr-sonarr.md), [webhooks](docs/automation/webhooks.md), the [Poster API](docs/poster-api.md) |
+| **[Reference](docs/reference/settings.md)** | Every Settings tab, [environment variables](docs/reference/environment.md), [fonts](docs/reference/fonts.md), [files on disk](docs/reference/files.md), [troubleshooting](docs/reference/troubleshooting.md) |
+| **[Developers](docs/developers/architecture.md)** | [Architecture](docs/developers/architecture.md), [how a poster is made](docs/developers/workflow.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) |
 | **[CHANGELOG.md](CHANGELOG.md)** | Full version history |
-| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Dev setup, PR expectations, code conventions |
-| **[SECURITY.md](SECURITY.md)** | Security model and how to report a vulnerability |
 
 ---
 
