@@ -2618,6 +2618,7 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>mkdocs<span class="w"> </span>serve
 </code></pre></div>
 <p>Then open <code>http://127.0.0.1:8000</code>. <code>mkdocs build --strict</code> fails on a broken link or a page missing from the nav, the same check the docs workflow runs. A new page goes in the <code>nav:</code> list in <code>mkdocs.yml</code>.</p>
+<p>The live site has two versions with a picker at the top: docs pushed to <code>main</code> publish <strong>stable</strong> (the default) and docs pushed to <code>webui-overhaul-dev</code> publish <strong>dev</strong>. The docs workflow does this with <a href="https://github.com/jimporter/mike">mike</a> on the <code>gh-pages</code> branch, so don't edit that branch by hand.</p>
 <h2 id="versioning-a-change">Versioning a change<a class="headerlink" href="#versioning-a-change" title="Permanent link">&para;</a></h2>
 <p>If your change is user-facing (a fix or a feature — not a docs-only or pure-refactor change), bump the version alongside it:</p>
 <ol>
