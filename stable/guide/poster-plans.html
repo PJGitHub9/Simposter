@@ -1,0 +1,3276 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Preset-based poster generation for Plex, Jellyfin, Emby and Silo">
+      
+      
+      
+        <link rel="canonical" href="https://pjgithub9.github.io/Simposter/stable/guide/poster-plans.html">
+      
+      
+        <link rel="prev" href="collections.html">
+      
+      
+        <link rel="next" href="mediux.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/icon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Poster plans and automatic posters - Simposter Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#poster-plans-and-automatic-posters" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You're reading the docs for <strong>dev</strong> (webui-overhaul-dev), which can describe features that aren't in the latest image yet.
+  <a href="../.."><strong>Go to the stable docs.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="Simposter Docs" class="md-header__button md-logo" aria-label="Simposter Docs" data-md-component="logo">
+      
+  <img src="../assets/icon.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Simposter Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Poster plans and automatic posters
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/PJGitHub9/Simposter" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PJGitHub9/Simposter
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting-started/why-simposter.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="interface.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Using Simposter
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../overlays/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Overlays
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../how-it-works/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  How it works
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../servers/index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Servers and automation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/settings.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../developers/architecture.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Developers
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="Simposter Docs" class="md-nav__button md-logo" aria-label="Simposter Docs" data-md-component="logo">
+      
+  <img src="../assets/icon.png" alt="logo">
+
+    </a>
+    Simposter Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PJGitHub9/Simposter" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PJGitHub9/Simposter
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/why-simposter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why Simposter?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/setup-wizard.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup wizard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/first-poster.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first poster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/upgrading.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading to v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Simposter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using Simposter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="interface.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="title-window.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The title window
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="poster-editor.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="presets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Presets and templates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="batch-edit.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Batch Edit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="title-cards.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="artwork.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logos, backdrops and thumb art
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="collections.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster plans and automatic posters
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="poster-plans.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster plans and automatic posters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#get-posters-automatically-for-new-movies-and-episodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Get posters automatically for new movies and episodes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Get posters automatically for new movies and episodes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-set-the-librarys-artwork-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Set the library's artwork plan
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Set the library&#39;s artwork plan">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-boxes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The boxes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-it-before-you-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check it before you save
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-connect-radarr-and-sonarr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Connect Radarr and Sonarr
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-what-each-title-gets-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What each title gets, and when
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#poster-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Poster plans
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Poster plans">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-several-rules-match-a-title" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When several rules match a title
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-poster-plan-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The poster plan card
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#library-default-and-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Library default and examples
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#poster-setup-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Poster setup guide
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#let-another-app-own-the-poster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Let another app own the poster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Let another app own the poster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tags-in-radarr-and-sonarr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tags in Radarr and Sonarr
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="mediux.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MediUX
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="backups.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backups and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="history.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History, retry queue and changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="logs-and-help.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logs and help
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../overlays/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overlays
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Overlays
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building overlays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/ratings-and-lists.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/kometa.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kometa overlays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/other-artwork.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overlays on other artwork
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/refresh.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overlay Refresh
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../how-it-works/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How it works
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/triggers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Triggers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/poster-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The poster plan gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/simposter-design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Making a Simposter design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/mediux.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MediUX paths
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/retries-and-upgrades.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retries, upgrades and changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/skipped.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What's never touched
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../servers/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servers and automation
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Servers and automation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers/library-groups.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers/silo.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Silo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../servers/media-mirror.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Media Mirror
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../automation/radarr-sonarr.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radarr and Sonarr
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../automation/webhooks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../poster-api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/environment.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/fonts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fonts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/files.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and folders
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/changelog.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developers/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developers/workflow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How a poster is made
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developers/contributing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developers/security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#get-posters-automatically-for-new-movies-and-episodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Get posters automatically for new movies and episodes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Get posters automatically for new movies and episodes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-set-the-librarys-artwork-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Set the library's artwork plan
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Set the library&#39;s artwork plan">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-boxes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The boxes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-it-before-you-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check it before you save
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-connect-radarr-and-sonarr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Connect Radarr and Sonarr
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-what-each-title-gets-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What each title gets, and when
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#poster-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Poster plans
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Poster plans">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-several-rules-match-a-title" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When several rules match a title
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-poster-plan-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The poster plan card
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#library-default-and-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Library default and examples
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#poster-setup-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Poster setup guide
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#let-another-app-own-the-poster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Let another app own the poster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Let another app own the poster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tags-in-radarr-and-sonarr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tags in Radarr and Sonarr
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/PJGitHub9/Simposter/edit/webui-overhaul-dev/docs/guide/poster-plans.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="poster-plans-and-automatic-posters">Poster plans and automatic posters<a class="headerlink" href="#poster-plans-and-automatic-posters" title="Permanent link">&para;</a></h1>
+<p>Simposter can look after artwork on its own: new movies and episodes get a poster (and a backdrop, thumb art and title cards if you like) the moment Radarr or Sonarr imports them, and each title follows a <strong>poster plan</strong> that says where its poster comes from. This page covers the library's <strong>artwork plan</strong>, poster plans and rules, and the poster setup guide.</p>
+<div class="admonition tip">
+<p class="admonition-title">Quickest start</p>
+<p>The <a href="../getting-started/setup-wizard.html">setup wizard</a> sets all of this up for you. To change it later without reading everything below, use <strong>Walk me through it</strong> in a library's Artwork section, or the <a href="#poster-setup-guide">poster setup guide</a>.</p>
+</div>
+<h2 id="get-posters-automatically-for-new-movies-and-episodes">Get posters automatically for new movies and episodes<a class="headerlink" href="#get-posters-automatically-for-new-movies-and-episodes" title="Permanent link">&para;</a></h2>
+<h3 id="1-set-the-librarys-artwork-plan">1. Set the library's artwork plan<a class="headerlink" href="#1-set-the-librarys-artwork-plan" title="Permanent link">&para;</a></h3>
+<p>In <strong>Settings → Libraries</strong>, click <strong>Edit</strong> on a group. It opens in a window with its own <strong>Save Changes</strong> and a side menu with five sections: <strong>Linked libraries</strong>, <strong>Artwork</strong>, <strong>Rules</strong>, <strong>Server changes</strong> (what happens when art changes on the server, and Plex labels to remove) and <strong>Scan and remove</strong>.</p>
+<p><img alt="A library's Edit window: linked libraries and artwork" src="../images/settings-library-edit.png" /></p>
+<ul>
+<li>A section you changed is marked <strong>Not saved yet</strong>, with a dot in the side menu, and the group's card says <strong>Unsaved</strong> until you save.</li>
+<li><strong>Done</strong>, Escape or a click outside asks whether to <strong>Save changes</strong>, <strong>Keep editing</strong> or <strong>Discard changes</strong> (back to how the group was saved).</li>
+</ul>
+<p>The <strong>Artwork</strong> section is the library's artwork plan: one box per piece (Poster, Backdrop, Thumb art, and Title cards for TV). Each box says where the piece comes from (<strong>From</strong>) and, for MediUX, what to send <strong>Until then</strong> (until a ranked creator has it). Point at a label for more detail.</p>
+<ul>
+<li><strong>Auto-send</strong> in a box's corner makes Simposter send that piece automatically when Radarr or Sonarr adds a new title (their webhook tells Simposter straight away). The Poster box's <strong>Auto-send</strong> is only for Simposter design posters: off, new titles keep the server's poster until you make one; MediUX and Keep the server's posters are handled automatically whatever it says.</li>
+<li><strong>Also check for new titles when a library scan runs</strong>, under the boxes, makes a library scan send the same artwork for new titles it finds, for a library Radarr or Sonarr doesn't manage or as a backup.</li>
+</ul>
+<p>Your existing settings are shown as a plan, and nothing changes until you edit it. Nothing is saved until <strong>Save Changes</strong>.</p>
+<h4 id="the-boxes">The boxes<a class="headerlink" href="#the-boxes" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Box</th>
+<th>Choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Poster</strong></td>
+<td>Simposter design with a preset; MediUX (your ranked creators) with overlays or none, and <strong>While no ranked creator has it</strong> (keep the server's poster, or make it with a preset); or keep the server's poster, with or without overlays. When the poster isn't Simposter design, a smaller <strong>Design preset</strong> box sets the preset for titles a rule or you set to Simposter design.</td>
+</tr>
+<tr>
+<td><strong>Season posters</strong> (TV)</td>
+<td><strong>Same as the poster</strong> (the default); <strong>Simposter design</strong> with a preset (its season settings; empty uses the design preset), even when the show poster is from MediUX or the server; or <strong>Keep the server's</strong>, so automatic sends never touch them (Batch Edit still sends them when you ask).</td>
+</tr>
+<tr>
+<td><strong>Backdrop</strong></td>
+<td>The first textless backdrop from TMDb; MediUX (your ranked creators), where the best-ranked creator's backdrop is sent and followed and swapped when a higher-ranked creator posts one, with <strong>While no ranked creator has one</strong> sending the TMDb backdrop or keeping the server's; or keep the server's.</td>
+</tr>
+<tr>
+<td><strong>Thumb art</strong></td>
+<td>Simposter design (a thumb art preset, or the poster preset fitted to 16:9) or keep the server's. Jellyfin and Emby only, since Silo has no thumb art.</td>
+</tr>
+<tr>
+<td><strong>Title cards</strong> (TV)</td>
+<td>Simposter design with a title card preset; keep the server's, with or without a title card preset's overlays (<strong>Overlays from</strong>); or MediUX (your ranked creators). See <a href="title-cards.html#title-cards-for-new-episodes">Title cards for new episodes</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Two more switches apply when a piece comes from MediUX:</p>
+<ul>
+<li><strong>Keep pieces from one creator when possible</strong> (when the poster, backdrop or title cards are MediUX): off, each piece comes from the best-ranked creator that has it, so a title can mix creators; on, the creator whose set has the most pieces for the title is used first and the rest are filled by rank.</li>
+<li><strong>Fill gaps in followed MediUX sets</strong> (TV): a new season or episode a followed set doesn't have yet gets the design preset's season poster and the title card preset's card until the creator adds theirs.</li>
+</ul>
+<p>MediUX title cards work with any poster choice: with MediUX posters they come from MediUX anyway; with a Simposter design poster, turn on <strong>Auto-send</strong> and new shows and episodes get them, checked daily for a better-ranked creator's card (shows with their own title card choice in a rule are left alone).</p>
+<h4 id="check-it-before-you-save">Check it before you save<a class="headerlink" href="#check-it-before-you-save" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong>Show the map</strong> (in the Artwork header) lists, for each rule and for every other title, what those titles end up with piece by piece once rules and the Library default are worked out; what a rule sets itself is tagged <strong>rule</strong>.</li>
+<li>
+<p><strong>Walk me through it</strong> (in the Artwork header) asks one question at a time, like the Poster setup guide:</p>
+<ol>
+<li>where posters come from, and what MediUX titles get until a creator has a poster;</li>
+<li>overlays and season posters;</li>
+<li>title cards, backdrop and thumb art;</li>
+<li>what happens when a new title is added, and filling followed sets.</li>
+</ol>
+<p>It explains how rules and a title's own plan win over the library, ends with what the library will do in plain sentences, and <strong>Use these choices</strong> fills in the Artwork boxes for you.</p>
+</li>
+</ul>
+<h3 id="2-connect-radarr-and-sonarr">2. Connect Radarr and Sonarr<a class="headerlink" href="#2-connect-radarr-and-sonarr" title="Permanent link">&para;</a></h3>
+<p>For posters the moment a file is imported, connect Radarr and Sonarr (more in <a href="../automation/webhooks.html">Webhooks</a>).</p>
+<ul>
+<li><strong>Add the webhook</strong>: the setup wizard can create it, or in <strong>Settings → Media Servers</strong> click <strong>Add webhook</strong> under the Radarr or Sonarr's <strong>Webhooks</strong> (<strong>Remove</strong> takes it off; only Simposter's webhooks are shown). You can also copy the URL from <strong>Settings → Automation → Make a webhook URL</strong>.</li>
+<li><strong>One webhook per library</strong> the Radarr or Sonarr serves. Each title gets its library's design preset.</li>
+<li><strong>Another preset for some titles</strong>: add a <strong>Simposter design</strong> rule with that preset for their Radarr/Sonarr tag or Plex label (in the group's <strong>Poster plan rules</strong>).</li>
+<li><strong>Older webhooks</strong> with a preset in the address keep working and keep drawing with that preset (a matching rule's preset still wins). When you add the per-library webhooks, Simposter offers to remove older ones (with a preset in the address, or the earlier one for every library) so a title isn't drawn twice.</li>
+<li><strong>Changing the webhook secret</strong>: saving offers to update these webhooks too.</li>
+</ul>
+<h3 id="3-what-each-title-gets-and-when">3. What each title gets, and when<a class="headerlink" href="#3-what-each-title-gets-and-when" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Each title gets its backdrop and thumb art <strong>once</strong>, so later webhooks for it (new episodes, plays) don't send them again.</li>
+<li>Titles set to <strong>Keep server poster</strong> get none of these.</li>
+<li>Turn <strong>Poster</strong> off to send only the other pieces and leave the poster as it comes.</li>
+</ul>
+<h2 id="poster-plans">Poster plans<a class="headerlink" href="#poster-plans" title="Permanent link">&para;</a></h2>
+<p>Every title has a <strong>poster plan</strong>: three choices that say what Simposter does with its poster.</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>What it sets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The editor's <strong>Poster plan</strong> card, under the current poster</td>
+<td>One title</td>
+</tr>
+<tr>
+<td>Batch Edit, <strong>Set poster plan...</strong></td>
+<td>The ticked titles</td>
+</tr>
+<tr>
+<td>A group's <strong>Edit</strong> in Settings → Libraries, <strong>Poster plan</strong> under <strong>Library default</strong></td>
+<td>The whole library</td>
+</tr>
+<tr>
+<td>The same window, <strong>Poster plan rules</strong></td>
+<td>Titles with a Plex label or a Radarr/Sonarr tag</td>
+</tr>
+</tbody>
+</table>
+<pre class="mermaid"><code>flowchart LR
+  H[Set by hand on the title] --&gt;|beats| R[Matching rules]
+  R --&gt;|beat| L[Library default]</code></pre>
+<h3 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Rule setting</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Simposter design</strong> with its own preset</td>
+<td>For example anime-style for titles tagged anime</td>
+</tr>
+<tr>
+<td><strong>MediUX</strong> with <strong>Until then</strong></td>
+<td>What its titles get while none of your ranked creators has the piece: the library's choice, keep the server's, the design preset, or make it with a preset</td>
+</tr>
+<tr>
+<td><strong>Other pieces</strong></td>
+<td>Season posters, backdrop, thumb art and title cards for those titles, each <strong>Same as library</strong> unless you change it (for example: titles tagged kids keep the server's poster but get Simposter design title cards). The rule's own poster plan can be <strong>Same as library</strong> too, so it sets only other pieces.</td>
+</tr>
+<tr>
+<td><strong>From MediUX</strong> (backdrop, thumb art, title cards)</td>
+<td>The piece comes from your ranked creators' sets, is followed, and is upgraded by the daily check, whatever the title's poster plan. While no ranked creator's set has it (or that episode's card), the title gets what the library would send. MediUX thumb art goes to Jellyfin and Emby only. Title cards From MediUX also pick their <strong>Overlays</strong>: the library's MediUX card overlays, none, or a title card preset's overlays.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition example">
+<p class="admonition-title">Examples</p>
+<ul>
+<li><strong>A mostly Simposter design TV library where shows tagged <code>mediux</code> follow MediUX</strong>: a Sonarr tag rule <code>mediux</code> set to <strong>MediUX (auto pick)</strong> with <strong>Until then: make it with</strong> your preset.</li>
+<li><strong>MediUX title cards only</strong>: a rule for the label <code>Aura-titlecard</code> with Title cards <strong>From MediUX</strong> gives those shows MediUX title cards while their posters stay as they are.</li>
+</ul>
+</div>
+<h3 id="when-several-rules-match-a-title">When several rules match a title<a class="headerlink" href="#when-several-rules-match-a-title" title="Permanent link">&para;</a></h3>
+<p>They stack piece by piece (poster, season posters, backdrop, thumb art, title cards). Each piece is decided only by the matching rules that set it; <strong>Same as library</strong> leaves it to the others.</p>
+<pre class="mermaid"><code>flowchart TD
+  P[One piece of one title] --&gt; Hn{Set by hand?}
+  Hn -- yes --&gt; H[Your choice wins]
+  Hn -- no --&gt; M{Matching rules that set this piece?}
+  M -- none --&gt; L[Library default]
+  M -- one --&gt; O[That rule]
+  M -- several, they differ --&gt; HO{Is one hands-off?&lt;br/&gt;Keep server poster, Keep the server's, Don't send}
+  HO -- yes --&gt; K[Hands-off wins]
+  HO -- no --&gt; T[Higher rule wins&lt;br/&gt;rule 1 is at the top]</code></pre>
+<p>So with Aura-style labels you can have one rule per piece Aura handles, and a show with two of the labels gets both.</p>
+<p><strong>Seeing it in the app:</strong></p>
+<ul>
+<li><strong>How rules work together</strong>: a list on the rules screen.</li>
+<li>A row of chips under each rule for the pieces it sets.</li>
+<li><strong>Try a title</strong>: tick the labels or tags a title has and see which rule decides each piece.</li>
+<li>In the title window, the <strong>Poster plan</strong> card lists each piece, what it gets and which rule (or the Library default, or a choice made by hand) decided it.</li>
+</ul>
+<h3 id="the-poster-plan-card">The poster plan card<a class="headerlink" href="#the-poster-plan-card" title="Permanent link">&para;</a></h3>
+<p><strong>Poster from</strong></p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Simposter design</strong> (default)</td>
+<td>Simposter makes it with one of your poster presets.</td>
+</tr>
+<tr>
+<td><strong>MediUX (auto pick)</strong></td>
+<td>From your best-ranked MediUX creator, else the library's design preset, and upgraded when a better creator posts it.</td>
+</tr>
+<tr>
+<td><strong>MediUX: (creator)'s set</strong></td>
+<td>Shown for a title whose set you imported and follow, with or without overlays as you imported it. Picking another source asks first, then stops following the set for the poster (the poster on your servers stays until the new plan sends one). If you stop following, the card shows <strong>Keep server poster</strong> (with overlays if you imported with them), so the imported poster stays.</td>
+</tr>
+<tr>
+<td><strong>Keep server poster</strong></td>
+<td>The poster on the server stays (another app's, or one you uploaded).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Overlays</strong>: draw a preset's overlays on that poster. A Simposter design draws the overlays saved in its own preset. For the other sources, <strong>Overlays from</strong> picks the preset: picking one draws its overlays on your servers now, and later redraws (and a followed set's updates) use it.</p>
+<p><strong>If it changes on the server</strong>: what happens when something else replaces the poster.</p>
+<ul>
+<li><strong>By default</strong> it follows the library: for a Simposter design, the library's <strong>If a poster changes on the server</strong> (Settings → Libraries, on each library), or the <strong>Changed outside Simposter</strong> setting in History when the library uses that (the default): list it, tell me, or put ours back. With <strong>Keep server poster + overlays</strong> the overlays are drawn on the new poster; otherwise nothing.</li>
+<li><strong>Each title can have its own choice</strong>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>When offered</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Library: ...</strong></td>
+<td>Always</td>
+<td>Follows the library's own choice</td>
+</tr>
+<tr>
+<td><strong>Default: ...</strong></td>
+<td>Always</td>
+<td>The Changed outside Simposter setting (or, for Server poster + overlays, redraws the overlays)</td>
+</tr>
+<tr>
+<td><strong>Put our poster back</strong></td>
+<td>Simposter design, or MediUX from your best creator</td>
+<td>Sends ours again; you're told when it happens</td>
+</tr>
+<tr>
+<td><strong>Draw the overlays again</strong></td>
+<td>The plan has overlays</td>
+<td>Redraws them on the new poster</td>
+</tr>
+<tr>
+<td><strong>Leave it</strong></td>
+<td>Always (the only choice for Keep server poster)</td>
+<td>Listed in History. <strong>Tell me when it happens</strong> under it adds a notification; it shows whenever the title ends up on Leave it, also through the library setting, and ticking it saves the choice for this title.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Paused</strong>: when you send a poster by hand to a MediUX title, or to a title following a MediUX set, that poster is kept and the card says <strong>Paused: you sent this by hand</strong>.</p>
+<ul>
+<li><strong>Resume plan</strong> goes back to the plan (MediUX sends its poster again; a followed set sends the set's poster and follows it again).</li>
+<li><strong>Keep mine</strong> (followed sets) keeps your poster and stops asking.</li>
+</ul>
+<h3 id="library-default-and-examples">Library default and examples<a class="headerlink" href="#library-default-and-examples" title="Permanent link">&para;</a></h3>
+<p><strong>Poster plan</strong> (library default) is Simposter design unless you pick another.</p>
+<ul>
+<li>A rule that matches a title wins over it, and a plan set by hand in the editor or Batch Edit wins over both.</li>
+<li>New titles get it as soon as they arrive.</li>
+<li>Saving it applies it to every title in the library: with MediUX, their posters are sent (as when you set MediUX on many titles by hand).</li>
+<li>Setting it back to Simposter design returns the titles to Simposter design without a "lost its rule" note.</li>
+</ul>
+<div class="admonition example">
+<p class="admonition-title">Shows always from MediUX</p>
+<p>Set the TV library's <strong>Poster plan</strong> (under <strong>Library default</strong>) to <strong>MediUX</strong>, its <strong>Design preset</strong> to simposter-main, and <strong>If no creator has it yet</strong> to make it with simposter-main.</p>
+<ul>
+<li>Each show gets your best-ranked creator's poster among the up to 5 you rank in Settings → Sources.</li>
+<li>A show none of them has gets simposter-main, replaced when one of them posts.</li>
+<li>A show from your #3 creator moves to #1 or #2 when they post it.</li>
+</ul>
+</div>
+<div class="admonition example">
+<p class="admonition-title">Movies from your design, with fallbacks</p>
+<p>Keep <strong>Every title</strong> on Simposter design, set simposter-main's <strong>If no poster</strong> and <strong>If no logo</strong> to another preset (for example stock-poster), turn on <strong>Retry until the preset can be met</strong> (Automation) and put MediUX first in API Source Priority.</p>
+<ul>
+<li>A movie with no textless poster or logo gets stock-poster on your best-ranked creator's MediUX poster.</li>
+<li>It moves to a better creator's poster when one posts, and to simposter-main when a textless poster and logo exist.</li>
+</ul>
+</div>
+<p><strong>What's happening now</strong>: when a fallback is in use the card says so, for example:</p>
+<ul>
+<li>"simposter-main can't be made yet (no poster the preset accepts), so its fallback was sent"</li>
+<li>"None of your ranked MediUX creators has this yet, so simposter-main was sent"</li>
+<li>"Using bob's poster (your #2 creator)"</li>
+</ul>
+<p>The Movies and TV Shows grids show a followed set's poster with the MediUX badge, and the <strong>Mode</strong> filter lists it under <strong>MediUX set you picked</strong>.</p>
+<details class="note">
+<summary>Older names</summary>
+<table>
+<thead>
+<tr>
+<th>Old</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full</td>
+<td><strong>Simposter design</strong></td>
+</tr>
+<tr>
+<td>Overlay only</td>
+<td><strong>Server poster + overlays</strong></td>
+</tr>
+<tr>
+<td>Leave alone</td>
+<td><strong>Keep server poster</strong></td>
+</tr>
+<tr>
+<td>MediUX first (later just MediUX)</td>
+<td><strong>MediUX (auto pick)</strong></td>
+</tr>
+<tr>
+<td>MediUX first with overlays</td>
+<td><strong>MediUX (auto pick) + overlays</strong></td>
+</tr>
+</tbody>
+</table>
+</details>
+<h2 id="poster-setup-guide">Poster setup guide<a class="headerlink" href="#poster-setup-guide" title="Permanent link">&para;</a></h2>
+<p>The quickest way to set up automatic posters. Open it any time from <strong>Settings → Libraries → Poster setup guide</strong> or the Help page. (The setup wizard covers the same choices, so it no longer opens by itself after setup.)</p>
+<p>For each library it asks:</p>
+<ol>
+<li>Should new titles get a poster automatically, and with which preset?</li>
+<li>Should Radarr/Sonarr tell Simposter the moment a title arrives (webhooks)?</li>
+<li>Do you want MediUX posters, and who are your top 5 creators?</li>
+<li>MediUX first or your design first?</li>
+<li>What to do when your preset can't be made yet (no textless poster or logo)?</li>
+<li>Do MediUX posters get overlays, and from which preset?</li>
+</ol>
+<p>It shows a summary before saving. Everything it sets can be changed later in the places above; titles with a plan set by hand, or matched by a label or tag rule, keep theirs.</p>
+<h2 id="let-another-app-own-the-poster">Let another app own the poster<a class="headerlink" href="#let-another-app-own-the-poster" title="Permanent link">&para;</a></h2>
+<p>If Aura or another tool picks your posters, set those titles' <strong>Poster from</strong> to <strong>Keep server poster</strong>:</p>
+<ul>
+<li><strong>Overlays on</strong>: Simposter just adds your overlays.</li>
+<li><strong>Overlays off</strong>: Simposter doesn't touch them.</li>
+</ul>
+<p>Set it per title in the editor or Batch Edit, or with rules on the library group (a Plex label or a Radarr/Sonarr tag). See <a href="../overlays/other-artwork.html#posters-from-another-app">Posters from another app</a>.</p>
+<h3 id="tags-in-radarr-and-sonarr">Tags in Radarr and Sonarr<a class="headerlink" href="#tags-in-radarr-and-sonarr" title="Permanent link">&para;</a></h3>
+<p>In Settings → Media Servers, tick <strong>Tag the titles Simposter manages</strong> on a Radarr or Sonarr. Simposter then adds its own tags to the titles of the library groups linked to it, so you can filter or exclude them in other tools.</p>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Tag</th>
+<th>Means Simposter...</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Radarr</td>
+<td><strong>simposter</strong></td>
+<td>manages the poster (a MediUX plan, a MediUX set you picked, or a Simposter design it has sent)</td>
+</tr>
+<tr>
+<td>Radarr</td>
+<td><strong>simposter-overlay</strong></td>
+<td>draws overlays on it</td>
+</tr>
+<tr>
+<td>Sonarr</td>
+<td><strong>simposter-series</strong></td>
+<td>manages the show poster</td>
+</tr>
+<tr>
+<td>Sonarr</td>
+<td><strong>simposter-season</strong></td>
+<td>manages a season poster</td>
+</tr>
+<tr>
+<td>Sonarr</td>
+<td><strong>simposter-titlecards</strong></td>
+<td>has title cards following a MediUX set</td>
+</tr>
+<tr>
+<td>Sonarr</td>
+<td><strong>simposter-overlays</strong></td>
+<td>draws overlays on the show or a season</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The tags are updated after each library scan and come off when Simposter stops managing that piece.</li>
+<li><strong>Sync tags now</strong> runs it straight away; <strong>Remove Simposter's tags</strong> takes them all off.</li>
+<li>Your other tags are never changed, and Simposter's tags aren't offered for poster plan rules.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="collections.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Collections">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Collections
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="mediux.html" class="md-footer__link md-footer__link--next" aria-label="Next: MediUX">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                MediUX
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      MIT License · Simposter is not affiliated with Plex, Jellyfin, Emby, Silo, MediUX or Kometa
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "navigation.indexes", "navigation.instant", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
