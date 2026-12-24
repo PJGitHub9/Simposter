@@ -1,0 +1,24 @@
+/* Simposter's own colours (the app's default Neon theme). */
+:root {
+  --md-primary-fg-color: #0f1117;
+  --md-primary-fg-color--light: #141824;
+  --md-primary-fg-color--dark: #0a0c12;
+  --md-accent-fg-color: #3dd6b7;
+}
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #12917a;
+}
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0f1117;
+  --md-default-bg-color--light: #141824;
+  --md-code-bg-color: #141824;
+  --md-footer-bg-color: #0a0c12;
+  --md-footer-bg-color--dark: #070910;
+  --md-typeset-a-color: #3dd6b7;
+}
+.md-header, .md-tabs { background-color: #0f1117; }
+.md-typeset img { border-radius: 8px; }
+.md-typeset .grid.cards > ul > li { border-radius: 10px; }
+.md-typeset .hero { margin: 0 0 1.5rem; }
+.md-typeset .hero img { box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); }
+.md-typeset table:not([class]) { font-size: 0.72rem; }
