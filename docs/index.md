@@ -70,6 +70,7 @@
 
 - **Using Simposter** is a tour of every page, in the order you'll likely meet them.
 - **Overlays** covers building badges, rules, ratings and lists, and keeping posters current.
+- **How it works** draws, as flowcharts, what Simposter does when a webhook, a scan, Batch Edit or a retry runs: poster plans, MediUX, fallbacks, the retry queue and upgrades.
 - **Servers and automation** covers connecting servers, Radarr, Sonarr, Tautulli webhooks and the Poster API.
 - **Reference** has every Settings tab, environment variables, fonts, files on disk, troubleshooting and the full changelog.
 

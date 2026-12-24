@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.180 (2026-12-24)
+
+### Added
+- Docs site: a **How it works** tab, drawn from the code as flowcharts and tables. Seven pages: an overview; **Triggers** (Radarr/Sonarr webhooks: events, ids, dry run, the 5-minute duplicate check, the wait-and-look-up, the group's other servers; library scans: setup not finished, first scan, recent webhook; Batch Edit; the editor); **The poster plan gate** (hand, rules, library default; what MediUX, a followed set or a boxset turn the plan into; other pieces); **Making a Simposter design** (which preset, Resend or render fresh, picking art and the poster/logo fallbacks, sending and afterwards); **MediUX paths** (auto pick, followed sets, boxsets); **Retries, upgrades and changes** (the retry queue job, upgraded files, posters changed on the server, Overlay Refresh); **What's never touched**. The home page lists it.
+
 ## v1.9.179 (2026-12-24)
 
 ### Added

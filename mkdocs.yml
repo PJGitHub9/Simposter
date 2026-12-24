@@ -134,6 +134,14 @@ nav:
       - Kometa overlays: overlays/kometa.md
       - Overlays on other artwork: overlays/other-artwork.md
       - Overlay Refresh: overlays/refresh.md
+  - How it works:
+      - how-it-works/index.md
+      - Triggers: how-it-works/triggers.md
+      - The poster plan gate: how-it-works/poster-plan.md
+      - Making a Simposter design: how-it-works/simposter-design.md
+      - MediUX paths: how-it-works/mediux.md
+      - Retries, upgrades and changes: how-it-works/retries-and-upgrades.md
+      - What's never touched: how-it-works/skipped.md
   - Servers and automation:
       - Media servers: servers/index.md
       - Library groups: servers/library-groups.md
