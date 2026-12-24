@@ -1,6 +1,9 @@
 from fastapi import APIRouter, HTTPException
 from io import BytesIO
+import json
+import threading
 import time
+from typing import Any, Dict, Optional
 import sqlite3
 
 from ..config import logger, load_presets, get_movie_tmdb_id
@@ -22,8 +25,88 @@ from ..middleware.validation import (
 
 router = APIRouter()
 
+
+def _media_server_poster_fallback(rating_key: str, is_tv: bool):
+    """Background for a title whose TMDb/TVDB poster couldn't be used (no TMDb
+    key, no match, a failed lookup): the poster it has now on its own media
+    server. A Plex item gets Plex's /thumb URL, as before. A Jellyfin/Emby item
+    goes through the poster cache, which fetches from the item's own server;
+    the returned /api/... path is read from that cache by the renderer
+    (rendering._read_own_cached_poster). The old fallback always built a Plex
+    URL, so on Jellyfin/Emby without a TMDb key every preview failed with
+    "Invalid background image". Returns None when there's no poster at all."""
+    from ..config import settings as config_settings
+    server_id = db.get_server_id_for_rating_key(rating_key)
+    if server_id == "plex-1" and config_settings.PLEX_URL:
+        plex_base = config_settings.PLEX_URL.rstrip('/')
+        url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
+        logger.info("[PREVIEW] Using Plex poster as fallback: %s", url.split('?')[0])
+        return url
+    try:
+        if is_tv:
+            from .tv_shows import fetch_and_cache_tv_poster as _fetch
+        else:
+            from .movies import fetch_and_cache_poster as _fetch
+        cached = _fetch(rating_key)
+    except Exception as e:
+        logger.warning("[PREVIEW] Couldn't get the media server's poster for %s: %s", rating_key, e)
+        return None
+    if not cached:
+        logger.warning("[PREVIEW] No poster on the media server for %s (server %s)", rating_key, server_id)
+        return None
+    logger.info("[PREVIEW] Using the media server's own poster as fallback (server %s, key %s)", server_id, rating_key)
+    return f"/api/{'tv-show' if is_tv else 'movie'}/{rating_key}/poster"
+
+from ..rendering import is_own_image_path
+
+
+# v1.9.151: Batch Edit sent the same preview five times in 1.5 s (template,
+# preset and movie changes each asked for one). A browser cancelling a request
+# doesn't stop the render, so all five ran side by side and the last one took
+# 30 s. A request identical to one still rendering now waits for that render
+# and gets the same answer.
+_inflight: Dict[str, "_Shared"] = {}
+_inflight_lock = threading.Lock()
+
+
+class _Shared:
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.result: Any = None
+        self.error: Optional[BaseException] = None
+
+
 @router.post("/preview")
 def api_preview(req: PreviewRequest):
+    try:
+        key = json.dumps(req.model_dump(), sort_keys=True, default=str)
+    except Exception:
+        return _render_preview(req)
+    with _inflight_lock:
+        shared = _inflight.get(key)
+        owner = shared is None
+        if owner:
+            shared = _inflight[key] = _Shared()
+    if not owner:
+        shared.done.wait(timeout=180)
+        if not shared.done.is_set():
+            return _render_preview(req)
+        if shared.error is not None:
+            raise shared.error
+        return shared.result
+    try:
+        shared.result = _render_preview(req)
+        return shared.result
+    except BaseException as e:
+        shared.error = e
+        raise
+    finally:
+        with _inflight_lock:
+            _inflight.pop(key, None)
+        shared.done.set()
+
+
+def _render_preview(req: PreviewRequest):
     # Input validation
     try:
         if req.template_id:
@@ -40,11 +123,13 @@ def api_preview(req: PreviewRequest):
             _path = _parsed.path  # path only, no query string
             is_internal_api = (
                 _path.startswith("/api/movie/") or
-                _path.startswith("/api/tv-show/")
+                _path.startswith("/api/tv-show/") or
+                is_own_image_path(req.background_url)
             )
             if not is_internal_api:
                 req.background_url = validate_url(req.background_url, allow_data_uri=True)
-        if req.logo_url:
+        # v1.9.135: the server's own logo (cached by Simposter) is read from disk.
+        if req.logo_url and not is_own_image_path(req.logo_url):
             req.logo_url = validate_url(req.logo_url, allow_data_uri=True)
         if req.options:
             req.options = validate_options(req.options)
@@ -96,7 +181,9 @@ def api_preview(req: PreviewRequest):
         for key, value in explicit_overrides.items():
             if value is not None and key not in render_options:
                 render_options[key] = value
-        poster_filter = "all"
+        # Without a preset, a filter sent in the options is used (Batch Edit's
+        # preview asks for textless then); a preset's filter replaces it below.
+        poster_filter = render_options.get("poster_filter") or "all"
         series_poster_filter = None  # the preset's own series filter (season previews use it to pick the MediUX set)
         logo_preference = render_options.get("logo_preference") or render_options.get("logo_mode") or "first"
         # Map logo_mode values (like "original") to valid pick_logo preferences (like "white")
@@ -119,7 +206,10 @@ def api_preview(req: PreviewRequest):
                     is_season = False
                     try:
                         st = (render_options.get("season_text") or "").strip()
-                        is_season = len(st) > 0
+                        # Thumb art and title cards are one 16:9 image per show or
+                        # episode: their season text is only a text variable, never a
+                        # reason to switch to the season options (v1.9.86).
+                        is_season = len(st) > 0 and template_id not in ("thumbart", "titlecard", "backdrop", "collection")
                     except (AttributeError, TypeError) as e:
                         logger.debug("Failed to parse season_text: %s", e)
                         is_season = False
@@ -428,8 +518,8 @@ def api_preview(req: PreviewRequest):
                     # Collections (the Kometa creator) have no TMDb id of their own,
                     # so that's expected there, not worth a warning on every preview.
                     (logger.debug if (template_id == "kometa" or getattr(req, "is_collection", False)) else logger.warning)(
-                        "[PREVIEW] Could not find TMDB ID for rating_key=%s%s, trying Plex poster", rating_key, _dt)
-                    # Fallback: Try Plex poster directly. Also treated as
+                        "[PREVIEW] Could not find TMDB ID for rating_key=%s%s, trying the media server's poster", rating_key, _dt)
+                    # Fallback: the media server's own poster. Also treated as
                     # "not yet resolved" when background_url is still the
                     # frontend's own internal marker URL (/api/movie/.../poster)
                     # -- a bare `not background_url` check never fires here for
@@ -439,28 +529,14 @@ def api_preview(req: PreviewRequest):
                     # source downstream (a confusing self-referential 404,
                     # not a real Plex/TMDb failure).
                     if not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url:
-                        try:
-                            from ..config import settings as config_settings
-                            plex_base = config_settings.PLEX_URL.rstrip('/')
-                            plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                            background_url = plex_poster_url
-                            logger.info("[PREVIEW] Using Plex poster as fallback for movie: %s", plex_poster_url.split('?')[0])
-                        except Exception as plex_err:
-                            logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                        background_url = _media_server_poster_fallback(rating_key, is_tv=False)
             except Exception as e:
                 logger.warning("[PREVIEW] TMDB lookup failed: %s", e)
-                # Fallback: try to fetch poster directly from Plex -- same
+                # Fallback: the media server's own poster -- same
                 # marker-URL-aware check as above, still requiring rating_key
                 # (matching the original condition's own requirement).
                 if rating_key and (not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url):
-                    try:
-                        from ..config import settings as config_settings
-                        plex_base = config_settings.PLEX_URL.rstrip('/')
-                        plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                        background_url = plex_poster_url
-                        logger.info("[PREVIEW] Using Plex poster as fallback after error: %s", plex_poster_url.split('?')[0])
-                    except Exception as plex_err:
-                        logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                    background_url = _media_server_poster_fallback(rating_key, is_tv=False)
 
         elif rating_key and is_tv_show:
             # Handle TV show logo and poster fetching (including seasons)
@@ -513,7 +589,7 @@ def api_preview(req: PreviewRequest):
 
                     # Only fetch posters if background_url is not already a direct image URL
                     # (Frontend may have already selected a specific poster via /select-poster endpoint)
-                    should_fetch_poster = not background_url or background_url.startswith(config_settings.PLEX_URL) or "/api/" in background_url
+                    should_fetch_poster = not background_url or (bool(config_settings.PLEX_URL) and background_url.startswith(config_settings.PLEX_URL)) or "/api/" in background_url
 
                     if should_fetch_poster:
                         # Fetch series or season posters based on season_index
@@ -664,31 +740,18 @@ def api_preview(req: PreviewRequest):
                         except Exception as tvdb_err:
                             logger.warning("[PREVIEW] TVDB lookup failed: %s", tvdb_err)
 
-                    # Fallback 2: Try Plex poster directly -- also treated as
+                    # Fallback 2: the media server's own poster -- also treated as
                     # "not yet resolved" when background_url is still the
                     # frontend's own internal marker URL, same reasoning as
                     # the movie branch above.
                     if not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url:
-                        try:
-                            plex_base = config_settings.PLEX_URL.rstrip('/')
-                            plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                            background_url = plex_poster_url
-                            logger.info("[PREVIEW] Using Plex poster as fallback: %s", plex_poster_url.split('?')[0])
-                        except Exception as plex_err:
-                            logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                        background_url = _media_server_poster_fallback(rating_key, is_tv=True)
             except Exception as e:
                 logger.warning("[PREVIEW] TV show lookup failed: %s", e)
-                # Fallback: try to fetch poster directly from Plex -- same
+                # Fallback: the media server's own poster -- same
                 # marker-URL-aware check as above.
                 if rating_key and (not background_url or "/api/movie/" in background_url or "/api/tv-show/" in background_url):
-                    try:
-                        from ..config import settings as config_settings
-                        plex_base = config_settings.PLEX_URL.rstrip('/')
-                        plex_poster_url = f"{plex_base}/library/metadata/{rating_key}/thumb?X-Plex-Token={config_settings.PLEX_TOKEN}"
-                        background_url = plex_poster_url
-                        logger.info("[PREVIEW] Using Plex poster as fallback after error: %s", plex_poster_url.split('?')[0])
-                    except Exception as plex_err:
-                        logger.warning("[PREVIEW] Failed to construct Plex poster URL: %s", plex_err)
+                    background_url = _media_server_poster_fallback(rating_key, is_tv=True)
 
         # Final check: if we still don't have a background_url, raise a clear error.
         # Exception: the "kometa" template has no photo background at all (collections
@@ -697,7 +760,7 @@ def api_preview(req: PreviewRequest):
         # is expected, not an error.
         if not background_url and template_id != "kometa":
             logger.error("[PREVIEW] No background URL available after all lookups (rating_key=%s%s, is_tv=%s)", rating_key, _dt, is_tv_show)
-            raise HTTPException(status_code=400, detail="Could not find a poster image. Check that the item has a valid TMDB/TVDB ID or Plex poster.")
+            raise HTTPException(status_code=400, detail="Could not find a poster image. Check that the item has a valid TMDB/TVDB ID or a poster on its media server.")
 
         # Inject real Plex media metadata (video_resolution, audio_codec, etc.)
         # for overlay badge rendering, plus tmdb_id/media_type for studio/
@@ -719,13 +782,52 @@ def api_preview(req: PreviewRequest):
             meta.setdefault("media_type", "tv" if (req.is_tv or is_tv_show) else "movie")
             render_options["metadata"] = meta
 
+        # A title card in the designer (pr-116 edits): its overlays are checked
+        # against the picked episode's values (its own Maintainerr collections,
+        # its season's data), as when the card is sent.
+        card_server = render_options.pop("card_server_id", None)
+        if template_id == "titlecard" and req.tmdb_id:
+            has_overlays = bool(render_options.get("overlay_config_ids"))
+            if not has_overlays and req.preset_id:
+                try:
+                    has_overlays = bool((db.get_preset("titlecard", req.preset_id) or {}).get("options", {})
+                                        .get("overlay_config_ids"))
+                except Exception:
+                    has_overlays = False
+            if has_overlays and render_options.get("season_number") not in (None, "") \
+                    and render_options.get("episode_number") not in (None, ""):
+                try:
+                    from .. import title_card_overlays as tco
+                    card_meta = tco.design_metadata(req.tmdb_id, int(render_options["season_number"]),
+                                                    int(render_options["episode_number"]), card_server)
+                    if card_meta:
+                        render_options["metadata"] = {**(render_options.get("metadata") or {}), **card_meta}
+                except Exception as e:
+                    logger.debug("[PREVIEW] Episode values for the title card overlays: %s", e)
+
+        # Thumb art (v1.9.136) draws only thumb art overlays: a thumb art preset
+        # saved from a poster preset can still list poster ones, never drawn on
+        # thumb art when it's sent.
+        if template_id in ("thumbart", "backdrop") and render_options.get("overlay_config_ids"):
+            from ..batch_art import thumb_shaped
+            keep = thumb_shaped([str(i) for i in render_options.get("overlay_config_ids") or [] if i])
+            render_options["overlay_config_ids"] = keep
+            render_options["overlay_config_ids_below"] = [i for i in render_options.get("overlay_config_ids_below") or []
+                                                          if i in keep]
+
         # Pass preset_id so the template renderer can look up linked overlay configs
         if req.preset_id:
             render_options["preset_id"] = req.preset_id
+        # v1.9.162: collection posters (and Simposter collection presets) never get overlays.
+        if getattr(req, "is_collection", False) or template_id == "collection":
+            from ..overlay_engine import without_overlays
+            render_options = without_overlays(render_options)
 
         logo_mode_val = render_options.get("logo_mode", "first")
         effective_logo_url = None if logo_mode_val == "none" else logo_url
 
+        # v1.9.152: the log line splits the time into choosing the art and drawing.
+        draw_start = time.perf_counter()
         # Use overlay cache only if we have a background_url (can't use cache when fetching from TMDb)
         if req.preset_id and background_url:
             img = render_with_overlay_cache(
@@ -744,14 +846,19 @@ def api_preview(req: PreviewRequest):
                 render_options,
             )
 
-        elapsed_ms = (time.perf_counter() - start_time) * 1000
+        now = time.perf_counter()
+        elapsed_ms = (now - start_time) * 1000
         logger.info(
-            "[PREVIEW] Render time %.1f ms template=%s preset=%s cache=%s",
+            "[PREVIEW] Render time %.1f ms (choosing art %.0f ms, drawing %.0f ms) template=%s preset=%s cache=%s",
             elapsed_ms,
+            (draw_start - start_time) * 1000,
+            (now - draw_start) * 1000,
             template_id,
             req.preset_id or "none",
             "on" if use_overlay_cache else "off",
         )
+    except HTTPException:
+        raise  # e.g. "Could not find a poster image" -- keep its own message
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid background image.")
     except Exception:

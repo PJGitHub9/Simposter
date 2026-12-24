@@ -1,0 +1,127 @@
+# Ratings and lists
+
+Overlay rules and text can use ratings from your media server, TMDb or MDBList, and membership of lists on MDBList, WeTrakr, SIMKL and Floppy, plus Maintainerr's leaving dates and Seerr requesters.
+
+## Ratings
+
+`audience_rating` and `critic_rating` (0–10) work without any extra service. Pick where they come from in **Settings → Sources → Audience rating comes from / Critic rating comes from**:
+
+![Settings → Sources](../images/settings-sources.png)
+
+- **Your media server** (the default): the first enabled server in Settings → Media Servers, in the order they're listed, that has a rating for the item. With only Plex or only Jellyfin, that's simply your server. If no server has an audience rating for the item, TMDb's user score is used.
+- **Plex**: the audience and critic rating Plex shows for the item. Which site those come from (Rotten Tomatoes, IMDb, TMDb) is set per library in Plex (Edit library → Advanced → Ratings source). This is what Kometa's `audience_rating` uses.
+- **Jellyfin / Emby**: the community rating (0–10) and critic rating (0–100, shown as 0–10).
+- **TMDb**: TMDb's user score (0–10), using the TMDb key you already have. Audience rating only; TMDb has no critic score.
+- **An MDBList source** (IMDb, Rotten Tomatoes, ...): needs an MDBList key (below). Without a key, the media server's rating is used instead, then TMDb.
+
+**No media server** ([Poster API](../poster-api.md) / server-less installs): the audience rating comes from TMDb, so rating overlays work with no extra key. A critic rating needs an MDBList source and key. Video, audio and edition badges need a media server (they come from the file details a library scan reads), so they never draw; studio and streaming badges come from TMDb and do.
+
+Media server ratings are read during library scans, so scan the library once after updating. A rating found on one server applies to the same movie or show on your other servers (matched by TMDb ID). The render log says where each rating came from ("Audience rating 8.6 (from Plex)").
+
+## MDBList ratings and lists
+
+[MDBList](https://mdblist.com) provides ratings from many sources and user-made lists. Add a free API key in **Settings → Sources → MDBList** (get one at mdblist.com/preferences, API section; the free tier has a daily request limit). Then:
+
+- **Audience rating comes from** / **Critic rating comes from**: besides Plex and Jellyfin/Emby ([Ratings](#ratings)), an MDBList source (IMDb, Rotten Tomatoes critics or audience, Trakt, Metacritic, Letterboxd, MyAnimeList, or the MDBList score). All are scaled to 0–10. (TMDb is its own source and doesn't need MDBList; `{mdb_tmdb_rating}` is still available as text.)
+
+Simposter only contacts MDBList when an overlay actually uses a rating or list, and remembers the results; how often they are fetched again is set in [Scheduler](refresh.md#scheduler). If MDBList is unreachable, the render still happens; layers that needed the missing value are left off.
+
+For a list rule, choose **On a list** and paste the list's URL (`https://mdblist.com/lists/user/list-name`).
+
+### Lists from WeTrakr, SIMKL and Floppy
+
+"On a list" also works with these services. Set them up in **Settings → Sources**:
+
+- **WeTrakr**: the **Client ID** of an app you create at wetrakr.com → Settings → API (not the client secret; the redirect URL isn't used). Public lists work with just the Client ID. To use your own private lists and your tracking lists (Watchlist, Watching, Watched, On hold, Dropped), click **Connect account**: Simposter shows a code to enter at wetrakr.com/activate.
+- **SIMKL**: a client ID from an app registered at simkl.com/settings/developer as **TV, devices & command line**, then **Connect account** (approve the code on simkl.com). Every SIMKL list needs the connection. Plan to Watch, Watching, Completed, On Hold and Dropped work on a free account; custom lists need SIMKL PRO or VIP.
+- **Floppy**: your server's address (e.g. `http://192.168.1.10:8000`) and an app token from Floppy's Settings → Integrations → App tokens, with the `lists:read` scope.
+
+In the rule, the dropdown lists your own lists from every connected service, grouped by service.
+
+- **Someone else's public list**: choose **Paste a list link…** and paste its link.
+- **Matching**: lists are matched by TMDb ID.
+- **Freshness**: re-fetched as often as [Scheduler](refresh.md#scheduler) says; until then the stored copy is used, so a render never waits on a list service.
+- **Service down**: layers that need its list stay off, and the overlay log says why.
+
+### Maintainerr leaving dates
+
+[Maintainerr](https://github.com/Maintainerr/Maintainerr) removes items after they've been in one of its collections for a set number of days. Simposter can show that date on the poster.
+
+1. Add Maintainerr's address (e.g. `http://192.168.1.10:6246`) in **Settings → Sources → Maintainerr** and click **Test**. It needs Maintainerr 3.20 or newer; the API key is optional, only for a proxy that asks for one.
+2. Turn off Maintainerr's own overlays for these items, or the two will keep replacing each other's posters.
+
+Text values (Insert value → Maintainerr):
+
+| Value | Example |
+|-------|---------|
+| `{leaving}` | `today`, `tomorrow`, a weekday within the next 6 days (`Wednesday`), else `Nov 12` |
+| `{leaving_date}` | `Nov 12` |
+| `{leaving_day}` | `Wednesday` |
+| `{leaving_days}` | `6` |
+
+Write the sentence yourself: `Leaving {leaving}`. Show when fields: **Removal date** (date rules), **Days until removal** (`is at most 7`, or `is set` = in any Maintainerr collection) and **Maintainerr collection** (its name).
+
+Example: a red box layer with "Show when: Days until removal is set", and a text layer `Leaving {leaving}`. Items not in a Maintainerr collection get neither.
+
+### Seerr requesters
+
+[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General → API Key**) in **Settings → Sources → Seerr** and click **Test**.
+
+Text values (Insert value → Seerr):
+
+| Value | Example |
+|-------|---------|
+| `{requested_by}` | `Mom`: the display name of whoever requested it first |
+| `{requested_by_all}` | `Mom, Aunt Mary`: everyone who requested it |
+| `{requested_date}` | `2026-11-02`: the date of the first request |
+| `{request_count}` | `2`: how many people requested it |
+| `{days_since_request}` | `3`: days since the first request |
+| `{approved_by}` | `Admin`: who approved the request (missing while it's pending) |
+| `{seerr_status}` | `Available`, `Partially available`, `Processing`, `Pending` or `Deleted` |
+| `{requested_seasons}` | `S1–S3, S5`: shows, every season anyone requested |
+| `{requested_season_count}` | `4`: how many seasons were requested |
+
+Show when fields (group Seerr):
+
+- **Requested by** matches anyone who requested the title, e.g. `Requested by is Mom` to give one person's requests their own colour.
+- **Number of requesters**, **Days since requested** (e.g. `is at most 7` for a "New request" badge) and **Approved by**.
+- **Seerr status**, e.g. `is Partially available` for a "Missing seasons" badge on shows.
+- **Requested in 4K** (yes / no).
+- **Number of requested seasons**, and **This season requested** (yes / no, season posters only).
+
+**Series or season poster**: the **Poster** field (group Item) is *Series poster*, *Season poster* or *Movie poster*. Add `Poster is Season poster` to a layer to keep it off the series poster, or `Poster is Series poster` for the other way round. (A preset can also give its season posters different overlays altogether.)
+
+On a **season poster**, the Seerr values use only the requests that asked for that season:
+
+| Value | On a season poster |
+|---|---|
+| `{requested_by}` | Whoever requested that season |
+| `{seerr_status}` | That season's own status (e.g. *Processing* while it downloads, even when the show is *Partially available*) |
+| `{requested_seasons}` | The whole show's requested seasons, on every poster |
+
+A season nobody requested has no Seerr values, so `Requested by` layers aren't drawn on it; use **This season requested is No** to mark those seasons.
+
+**Requester avatar**: show the requester's profile picture.
+
+- **Image layer**: set its **Source** to *Seerr: avatar of whoever requested it*.
+- **Next to text**: a Kometa-placed **Text** layer can put it beside the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`.
+- **Round** cuts it to a circle; at scale 1 it's 150 px square.
+- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar), and are kept for a week.
+- In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
+
+- Declined requests are ignored; pending, approved and available ones count.
+- Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season poster uses the requests for that season (see above).
+- Requests are fetched at most once an hour (Overlay Refresh fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an [Overlay Refresh](refresh.md).
+
+Example: a text layer `Requested by {requested_by}`. Titles nobody requested (added by hand) get no layer.
+
+**Which date is shown**
+
+- **Every active Maintainerr collection counts**, whatever its action, including ones that only unmonitor, change the quality profile or do nothing (a "do nothing" collection with no day count makes its items due today). To show only real removals, add a **Maintainerr collection** rule naming the collections that delete.
+- **In several collections**: the earliest date, as Maintainerr does.
+- **Plex and Jellyfin copies** of a title get the same date.
+- **Seasons**: a season in a season collection gets its own date; any other season gets its show's.
+- **Postponing** an item in Maintainerr moves its date, and the next refresh updates the poster.
+
+!!! tip "Refresh daily"
+    Because `{leaving}` changes from day to day, give the library group a daily [Overlay Refresh](refresh.md) (e.g. `5 0 * * *`); the page shows a hint when it doesn't run daily. Simposter fetches Maintainerr's collections at most once an hour while rendering, and always just before an Overlay Refresh run.

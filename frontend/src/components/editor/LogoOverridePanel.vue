@@ -43,7 +43,7 @@ label {
   flex-direction: column;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .inline {
@@ -56,7 +56,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  color: #e6edff;
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  color: var(--text-primary);
 }
 </style>

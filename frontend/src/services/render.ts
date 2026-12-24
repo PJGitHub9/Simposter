@@ -22,7 +22,14 @@ export function useRenderService() {
       })
       if (!res.ok) {
         const text = await res.text()
-        throw new Error(`API ${path} failed (${res.status}): ${text || res.statusText}`)
+        // FastAPI errors are {"detail": "..."}: show the sentence, not the JSON.
+        let detail = text
+        try {
+          const d = JSON.parse(text)?.detail
+          if (typeof d === 'string' && d) detail = d
+        } catch { /* not JSON: keep the text */ }
+        const what = path === 'preview' ? 'Preview' : path === 'save' ? 'Save' : path === 'plex/send' ? 'Send' : path
+        throw new Error(`${what} failed: ${detail || res.statusText || `error ${res.status}`}`)
       }
       return await res.json()
     } catch (e: unknown) {

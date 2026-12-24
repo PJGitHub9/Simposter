@@ -31,3 +31,10 @@ export const onboardingJustSaved = ref(0)
 export function notifyOnboardingSaved() {
   onboardingJustSaved.value++
 }
+
+// v1.9.99: Settings → Advanced's "Run the v2 tour" (V2TourModal, mounted in App.vue).
+export const v2TourLaunchRequested = ref(0)
+
+export function launchV2Tour() {
+  v2TourLaunchRequested.value++
+}

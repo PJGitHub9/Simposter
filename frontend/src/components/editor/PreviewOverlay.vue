@@ -20,12 +20,15 @@ const props = defineProps<{
   showBoxes: boolean
   logoBox: PreviewBox | null
   textBox: PreviewBox | null
+  /** A title card's second text box (v1.9.169), when it's on. */
+  textBox2?: PreviewBox | null
 }>()
 
 const emit = defineEmits<{
   'update:showBoxes': [value: boolean]
   'update:logoBox': [box: PreviewBox]
   'update:textBox': [box: PreviewBox]
+  'update:textBox2': [box: PreviewBox]
 }>()
 
 const GUIDES_KEY = 'simposter-editor-guides'
@@ -106,16 +109,18 @@ const boxStyle = (b: PreviewBox) => {
   }
 }
 
+type BoxKind = 'logo' | 'text' | 'text2'
 const boxes = computed(() => {
   if (!props.canShowBoxes || !props.showBoxes) return []
-  const list: { kind: 'logo' | 'text'; label: string; box: PreviewBox }[] = []
+  const list: { kind: BoxKind; label: string; box: PreviewBox }[] = []
   if (props.logoBox) list.push({ kind: 'logo', label: 'Logo', box: props.logoBox })
-  if (props.textBox) list.push({ kind: 'text', label: 'Text', box: props.textBox })
+  if (props.textBox) list.push({ kind: 'text', label: props.textBox2 ? 'Text 1' : 'Text', box: props.textBox })
+  if (props.textBox2) list.push({ kind: 'text2', label: 'Text 2', box: props.textBox2 })
   return list
 })
 
 // Dragging
-const dragging = ref<'logo' | 'text' | null>(null)
+const dragging = ref<BoxKind | null>(null)
 let moveHandler: ((e: PointerEvent) => void) | null = null
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
@@ -126,8 +131,8 @@ function stopDrag() {
   dragging.value = null
 }
 
-function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resize') {
-  const box = kind === 'logo' ? props.logoBox : props.textBox
+function startDrag(e: PointerEvent, kind: BoxKind, mode: 'move' | 'resize') {
+  const box = kind === 'logo' ? props.logoBox : kind === 'text2' ? props.textBox2 : props.textBox
   const r = { ...rect.value }
   if (!box || !r.width || !r.height) return
   e.preventDefault()
@@ -156,15 +161,21 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
             maxH: clamp(Math.round(start.maxH + (2 * dy) / scaleY), 50, 2800)
           }
     if (kind === 'logo') emit('update:logoBox', next)
+    else if (kind === 'text2') emit('update:textBox2', next)
     else emit('update:textBox', next)
   }
   window.addEventListener('pointermove', moveHandler)
   window.addEventListener('pointerup', stopDrag)
 }
+// The toolbar sits in the image's own top-right corner (the preview panel
+// no longer draws a frame around the image, so the panel's corner floated).
+const toolbarStyle = computed(() => rect.value.width
+  ? { top: `${rect.value.top + 8}px`, left: `${rect.value.left + rect.value.width - 8}px`, right: 'auto', transform: 'translateX(-100%)' }
+  : {})
 </script>
 
 <template>
-  <div class="overlay-toolbar">
+  <div class="overlay-toolbar" :style="toolbarStyle">
     <button
       v-if="canShowBoxes"
       type="button"
@@ -208,6 +219,8 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
 <style scoped>
 .overlay-toolbar {
   position: absolute;
+  white-space: nowrap;
+  width: max-content;
   top: 8px;
   right: 8px;
   display: flex;
@@ -221,7 +234,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(10, 12, 18, 0.75);
   color: #c9d1e0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -278,6 +291,10 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   border-color: rgba(0, 220, 255, 0.9);
 }
 
+.edit-box.text2 {
+  border-color: rgba(255, 110, 220, 0.9);
+}
+
 .edit-box.dragging,
 .edit-box:hover {
   background: rgba(255, 255, 255, 0.06);
@@ -288,7 +305,7 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
   top: -1px;
   left: -1px;
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   color: #0a0c12;
   background: rgba(255, 255, 0, 0.85);
@@ -297,6 +314,10 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
 
 .edit-box.text .edit-box-label {
   background: rgba(0, 220, 255, 0.9);
+}
+
+.edit-box.text2 .edit-box-label {
+  background: rgba(255, 110, 220, 0.9);
 }
 
 .edit-box-handle {
@@ -314,4 +335,14 @@ function startDrag(e: PointerEvent, kind: 'logo' | 'text', mode: 'move' | 'resiz
 .edit-box.text .edit-box-handle {
   background: rgba(0, 220, 255, 0.95);
 }
+
+.edit-box.text2 .edit-box-handle {
+  background: rgba(255, 110, 220, 0.95);
+}
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .overlay-btn:hover { background: var(--surface-soft); }
+:root[data-theme='light'] .overlay-btn.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
 </style>

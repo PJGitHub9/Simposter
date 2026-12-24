@@ -16,6 +16,7 @@ type Entry = {
   other_servers?: { server_id: string; rating_key: string }[] | null
   poster_mode?: string | null
   poster_mode_reason?: string | null
+  poster_following?: { creator: string; overlays: boolean } | null
   poster_mode_warning?: string | null
 }
 
@@ -91,6 +92,7 @@ const emit = defineEmits<{
         :otherServers="item.other_servers"
         :posterMode="item.poster_mode"
         :posterModeReason="item.poster_mode_reason"
+        :posterFollowing="item.poster_following"
         :posterModeWarning="item.poster_mode_warning"
         @select="emit('select', item)"
         @refresh="emit('refresh', item.key)"
@@ -117,13 +119,13 @@ const emit = defineEmits<{
 }
 
 .heading-row h2 {
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   letter-spacing: 0.3px;
 }
 
 .count {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--muted);
   font-weight: 500;
 }
@@ -141,11 +143,11 @@ const emit = defineEmits<{
   }
 
   .heading-row h2 {
-    font-size: 18px;
+    font-size: var(--fs-title);
   }
 
   .count {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .grid {
@@ -164,11 +166,11 @@ const emit = defineEmits<{
   }
 
   .heading-row h2 {
-    font-size: 16px;
+    font-size: var(--fs-lead);
   }
 
   .count {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .grid {
@@ -176,4 +178,9 @@ const emit = defineEmits<{
     gap: 8px;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .heading-row { color: var(--text-primary); }
 </style>

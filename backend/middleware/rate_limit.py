@@ -55,6 +55,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # Store request timestamps per client IP and endpoint
         # Format: {(client_ip, endpoint_pattern): deque([timestamp1, timestamp2, ...])}
         self.request_history: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
+        self._last_prune = time.time()
 
         # Endpoint-specific limits (requests per window)
         self.endpoint_limits = {
@@ -93,6 +94,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             "/api/movie": 2000,
             "/api/tv-show": 2000,
             "/api/mediux": 1500,
+            # MediUX following (title window tags, import, stop, check now).
+            "/api/mediux-follow": 300,
+            "/api/mediux-boxsets": 300,
             "/api/logo": 1500,
             # Poster Import page: the imported-poster grid loads one image per title.
             "/api/poster-import": 1500,
@@ -119,7 +123,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             "/api/templates": 50,
 
             # Webhook (external trigger)
-            "/api/webhook": 10,
+            # 60 (v1.9.142): one webhook per library means a list import sends
+            # several calls per title; the secret already guards this route.
+            "/api/webhook": 60,
 
             # Settings and metadata
             # Every page load reads settings; 30 was hit by a few refreshes or two
@@ -207,6 +213,16 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         return self.default_limit
 
+    def _prune_idle(self, now: float, keep=None) -> None:
+        """Forget clients that sent nothing in the last window, at most once a
+        window. Without this every address and path ever seen stayed in memory."""
+        if now - self._last_prune < self.window_seconds:
+            return
+        self._last_prune = now
+        cutoff = now - self.window_seconds
+        for k in [k for k, ts in self.request_history.items() if k != keep and (not ts or ts[-1] < cutoff)]:
+            self.request_history.pop(k, None)
+
     def _clean_old_requests(self, timestamps: Deque[float], current_time: float):
         """
         Remove timestamps outside the current window.
@@ -223,27 +239,31 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     def _get_client_ip(self, request: Request) -> str:
         """
-        Extract client IP from request, handling proxies.
-
-        Args:
-            request: FastAPI request
-
-        Returns:
-            Client IP address
+        The client to rate-limit. X-Forwarded-For / X-Real-IP are believed only
+        when the direct peer is a trusted proxy (Settings -> Performance ->
+        Trusted Proxies); anyone else could send "X-Forwarded-For: 127.0.0.1"
+        and be treated as trusted, skipping the limiter. Through a proxy chain
+        the client is the right-most address that isn't itself a trusted proxy
+        (the left-most entries are whatever the client chose to send).
         """
-        # Check X-Forwarded-For header (proxy/load balancer)
+        peer = request.client.host if request.client else "unknown"
+        if not self._is_trusted(peer):
+            return peer
+
         forwarded_for = request.headers.get("X-Forwarded-For")
         if forwarded_for:
-            # Take first IP in chain (original client)
-            return forwarded_for.split(",")[0].strip()
+            hops = [h.strip() for h in forwarded_for.split(",") if h.strip()]
+            for hop in reversed(hops):
+                if not self._is_trusted(hop):
+                    return hop
+            if hops:
+                return hops[0]
 
-        # Check X-Real-IP header
         real_ip = request.headers.get("X-Real-IP")
         if real_ip:
             return real_ip.strip()
 
-        # Fall back to direct connection IP
-        return request.client.host if request.client else "unknown"
+        return peer
 
     def _refresh_trusted_networks(self) -> None:
         """Re-parse the trusted-proxies setting at most once per TTL window.
@@ -323,6 +343,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # Clean old requests outside window
         current_time = time.time()
         self._clean_old_requests(timestamps, current_time)
+        self._prune_idle(current_time, keep=key)
 
         # Check if limit exceeded
         if len(timestamps) >= limit:

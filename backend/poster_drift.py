@@ -76,6 +76,32 @@ def get_action() -> str:
         return DEFAULT_ACTION
 
 
+def group_action(group: Optional[dict]) -> Optional[str]:
+    """A library group's own "If it changes on the server" (v1.9.83), or None."""
+    v = (group or {}).get("onServerChange")
+    return v if v in ACTIONS else None
+
+
+def action_for(server_id: Optional[str], rating_key: str, library_id: Optional[str] = None,
+               is_tv: Optional[bool] = None) -> str:
+    """What a change on the server does for this item: its library group's
+    setting, else the History setting (get_action()). Never raises."""
+    try:
+        from . import config
+        lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
+        if lib:
+            if is_tv is None:
+                from .poster_mode import infer_is_tv
+                is_tv = infer_is_tv(str(rating_key))
+            group = config.get_library_group_for(server_id or "plex-1", str(lib), "tv" if is_tv else "movie")
+            own = group_action(group)
+            if own:
+                return own
+    except Exception as e:
+        logger.debug("[DRIFT] Library action lookup failed for %s: %s", rating_key, e)
+    return get_action()
+
+
 def set_action(action: str) -> str:
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {', '.join(ACTIONS)}")
@@ -208,6 +234,23 @@ def sent_copy_path(server_id: str, rating_key: str, asset_type: str) -> Path:
     return _sent_dir() / f"{_safe(server_id)}__{_safe(rating_key)}.{asset_type}"
 
 
+def orphan_sent_copies() -> list:
+    """Kept sent copies whose item is in no cache table any more (it left the
+    library, or the server gave it a new id). For Settings -> Cleanup."""
+    known_safe = {_safe(k) for k in db.get_all_item_keys()}
+    orphans = []
+    try:
+        for f in _sent_dir().iterdir():
+            if not f.is_file() or f.name.endswith(".tmp"):
+                continue
+            parts = f.stem.split("__")
+            if len(parts) < 2 or parts[1] not in known_safe:
+                orphans.append(f)
+    except OSError:
+        pass
+    return orphans
+
+
 def remove_sent_copies(server_id: str) -> None:
     """Drop the kept logo/backdrop copies of a removed media server."""
     try:
@@ -238,7 +281,11 @@ def record_sent(server_id: Optional[str], rating_key: Optional[str], image: Any,
                 (server_id, str(rating_key), asset_type, fp),
             )
         if asset_type != "poster" and isinstance(image, (bytes, bytearray)):
-            sent_copy_path(server_id, str(rating_key), asset_type).write_bytes(bytes(image))
+            # Shrunk: it only has to go back onto the server, and full-size
+            # copies of every logo/backdrop added up to gigabytes.
+            from .cache_images import shrink_display
+            data, _ext = shrink_display(bytes(image), "sent_logo" if asset_type == "logo" else "sent_backdrop")
+            sent_copy_path(server_id, str(rating_key), asset_type).write_bytes(data)
     except Exception as e:
         logger.debug("[DRIFT] Couldn't store %s fingerprint for %s: %s", asset_type, rating_key, e)
 
@@ -298,7 +345,7 @@ def poster_mode_for(server_id: str, rating_key: str) -> Tuple[str, Optional[int]
 
 
 def check_after_download(server_id: Optional[str], rating_key: str, poster_path: Any,
-                         asset_type: str = "poster") -> Optional[Dict[str, Any]]:
+                         asset_type: str = "poster", is_collection: bool = False) -> Optional[Dict[str, Any]]:
     """Called by a scan right after it re-downloaded a poster/logo/backdrop
     whose version changed. Compares it with what Simposter last sent; marks
     and handles a drift. Returns the drift info, or None.
@@ -306,20 +353,40 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
     Poster modes (posters only): leave_alone is never compared (and an old
     mark is cleared); for overlay_only a difference is the other app's new
     poster, so the overlays go back on it (overlay_only.on_external_poster)
-    instead of the configured action -- no mark, list entry or notification."""
+    instead of the configured action -- no mark, list entry or notification.
+    The same applies to an overlay_only poster Simposter never sent (no
+    fingerprint): the other app's poster is assumed clean.
+
+    Collections (v1.9.155): collection posters are made by hand, so a change
+    is only ever reported (listed, and notified unless the action is "list");
+    nothing is sent back or redrawn, whatever the action says."""
     server_id = server_id or "plex-1"
     try:
         poster_mode, season_index = ("full", None)
-        if asset_type == "poster":
+        override, plan = (None, None)
+        collection = asset_type == "poster" and (is_collection or db.is_collection_key(str(rating_key)))
+        if asset_type == "poster" and not collection:
             poster_mode, season_index = poster_mode_for(server_id, rating_key)
+            # The title's own "If it changes on the server" (poster plans, v1.9.38) wins.
+            from . import poster_plan
+            override, plan = poster_plan.change_override(server_id, str(rating_key))
+            if override == "ignore":
+                _clear_mark(server_id, rating_key)
+                return None
+            if override == "redraw":
+                poster_mode = "overlay_only"
+            elif override:
+                poster_mode = "full"
             if poster_mode == "leave_alone":
                 _clear_mark(server_id, rating_key)
                 return None
-        action = get_action()
+        action = {"put_back": "resend", "notify": "notify", "list": "list"}.get(override or "", "") or action_for(server_id, str(rating_key))
         # Overlay-only titles are checked even with the drift action off: it's
         # how the other app's new poster gets its overlays back.
         if action == "off" and poster_mode != "overlay_only":
             return None
+        if collection and action == "resend":
+            action = "notify"  # alert only: a collection poster is never put back
         with db.get_db() as conn:
             cur = conn.cursor()
             cur.execute(
@@ -328,7 +395,20 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
                 (server_id, str(rating_key), asset_type),
             )
             row = cur.fetchone()
+        if not row and collection:
+            return None  # nothing of Simposter's to compare with
         if not row:
+            # Simposter never sent this poster. For an overlay-only title the
+            # new version is the other app's poster, assumed clean: apply the
+            # overlays to it (the upload then records a fingerprint).
+            # A History send without a fingerprint is Simposter's own poster
+            # from before fingerprints (pre-v1.8.11), possibly with overlays:
+            # not the other app's clean poster.
+            if poster_mode == "overlay_only" and not db.poster_already_sent(server_id, str(rating_key)):
+                from . import overlay_only
+                logger.info("[OVERLAY_ONLY] %s: new poster on %s and nothing sent before; applying overlays",
+                            _title(rating_key), server_id)
+                overlay_only.on_external_poster(server_id, str(rating_key), season_index)
             return None
         current = fingerprint(poster_path)
         if not current:
@@ -336,7 +416,7 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
         result = compare(row[0], current)
         if not result["drift"]:
             return None
-        if poster_mode == "overlay_only":
+        if poster_mode == "overlay_only" and not collection:
             from . import overlay_only
             _clear_mark(server_id, rating_key)
             overlay_only.on_external_poster(server_id, str(rating_key), season_index)
@@ -359,8 +439,12 @@ def check_after_download(server_id: Optional[str], rating_key: str, poster_path:
                 (result["score"], action, server_id, str(rating_key), asset_type),
             )
         info = {"server_id": server_id, "rating_key": str(rating_key), "asset_type": asset_type, "title": title, **result}
-        if action == "resend":
-            info["resent"] = resend(server_id, str(rating_key), asset_type)
+        if action == "resend" and not collection:
+            if override == "put_back" and plan:
+                from . import poster_plan
+                info["resent"] = poster_plan.put_back(server_id, str(rating_key), plan)
+            else:
+                info["resent"] = resend(server_id, str(rating_key), asset_type)
         if action in ("notify", "resend") and not already:
             with _pending_lock:
                 _pending.append(info)
@@ -375,6 +459,11 @@ def _title(rating_key: str) -> str:
         title, year = db.get_title_for_rating_key(str(rating_key))
         if title:
             return f"{title} ({year})" if year else str(title)
+        with db.get_db() as conn:
+            row = conn.execute("SELECT title FROM collection_cache WHERE rating_key = ? LIMIT 1",
+                               (str(rating_key),)).fetchone()
+        if row and row[0]:
+            return f"{row[0]} (collection)"
     except Exception:
         pass
     return f"item {rating_key}"
@@ -395,7 +484,43 @@ def resend(server_id: str, rating_key: str, asset_type: str = "poster") -> bool:
         logger.info("[DRIFT] Re-sent Simposter's poster for %s to %s", _title(rating_key), server_id)
         return True
     except Exception as e:
+        # v1.9.150: the resend cache keeps one render per title, under the key it
+        # was made for (usually the Plex one). A copy synced to Jellyfin/Emby/Silo
+        # has no cache under its own item id, so draw it again from what Overlay
+        # Refresh tracks for that copy.
+        if _rerender_and_send(server_id, rating_key):
+            return True
         logger.warning("[DRIFT] Couldn't re-send the poster for %s: %s", _title(rating_key), getattr(e, "detail", e))
+        return False
+
+
+def _rerender_and_send(server_id: str, rating_key: str) -> bool:
+    """Draw the poster tracked for this copy again and upload it. False when
+    nothing usable is tracked (the caller logs why)."""
+    try:
+        from .overlay_refresh import _fresh_options, is_clean_base
+        state = db.get_overlay_state(server_id, str(rating_key))
+        if not state or not state.get("template_id") or not state.get("background_url") or is_clean_base(state):
+            return False
+        if state.get("is_collection") or db.is_collection_key(str(rating_key)):
+            return False  # v1.9.155: collection posters are made by hand; never redrawn
+        from .rendering import render_poster_image
+        from .api.save import encode_poster_for_plex
+        from .media_server.base import ImageType
+        from .media_server.registry import get_client
+        client = get_client(server_id)
+        if client is None:
+            return False
+        opts = _fresh_options(state)
+        opts["metadata"] = dict(opts.get("metadata") or {}, media_server=server_id)
+        img = render_poster_image(state["template_id"], state["background_url"], state.get("logo_url"), opts)
+        data, content_type = encode_poster_for_plex(img, for_plex=server_id.startswith("plex"))
+        client.upload_image(rating_key, ImageType.POSTER, data, content_type)
+        logger.info("[DRIFT] Drew and re-sent Simposter's poster for %s to %s (no saved copy for this server)",
+                    _title(rating_key), server_id)
+        return True
+    except Exception as e:
+        logger.debug("[DRIFT] Couldn't draw the poster again for %s on %s: %s", rating_key, server_id, e)
         return False
 
 

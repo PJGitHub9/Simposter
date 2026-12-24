@@ -2,6 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
+import LoadingTiles from '../components/common/LoadingTiles.vue'
+import MoreMenu from '../components/common/MoreMenu.vue'
+import LibraryList from '../components/common/LibraryList.vue'
+import { listShowOptions } from '../components/common/libraryListTypes'
+import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useMovies } from '../composables/useMovies'
 import { useLibraryGroupPreference } from '../composables/useLibraryGroupPreference'
@@ -23,6 +28,7 @@ type Movie = {
   other_servers?: { server_id: string; rating_key: string }[] | null
   poster_mode?: string | null
   poster_mode_reason?: string | null
+  poster_following?: { creator: string; overlays: boolean } | null
   poster_mode_warning?: string | null
 }
 
@@ -304,6 +310,15 @@ const allLabels = computed(() => {
 const filterCached = ref(false)
 const filterMode = ref<string>('')
 
+// Posters (the grid) or List (pr-116 edits): one row per title with its poster
+// source, overlays, plan, follows and title cards. Kept for every library page.
+const VIEW_KEY = 'simposter-library-view'
+const viewMode = ref<'grid' | 'list'>((() => {
+  try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+})())
+watch(viewMode, (v) => { try { localStorage.setItem(VIEW_KEY, v) } catch { /* ignore */ } })
+const libraryList = ref<{ reload: () => Promise<void> } | null>(null)
+
 const filtered = computed(() => {
   const term = (props.search || '').trim().toLowerCase()
   let result = movies.value
@@ -349,6 +364,23 @@ const sorted = computed(() => {
 })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / pageSize.value)))
+
+// The List view gets every filtered title, with a poster thumbnail only where
+// one is already cached (it fetches none itself, so big libraries stay fast).
+// List view: one Filter menu holds the poster plans (filterMode, as in the
+// grid) and the list's own filters on what Simposter last sent (listShow).
+const LIST_SHOW = listShowOptions(false)
+const listShow = ref('')
+const listFilter = computed({
+  get: () => (listShow.value ? `list:${listShow.value}` : filterMode.value),
+  set: (v: string) => {
+    if (v.startsWith('list:')) { listShow.value = v.slice(5); filterMode.value = '' }
+    else { listShow.value = ''; filterMode.value = v }
+  },
+})
+watch(viewMode, (v) => { if (v === 'grid') listShow.value = '' })
+
+const listItems = computed(() => filtered.value.map((m) => ({ ...m, poster: posterCache.value[m.key] ?? m.poster ?? null })))
 
 const paged = computed(() => {
   const start = (page.value - 1) * pageSize.value
@@ -485,8 +517,17 @@ const fetchLabels = async (list: Movie[]) => {
   saveLabelCache()
 }
 
+// Clicking a movie opens its title window (Simposter v2): every piece of its
+// artwork, MediUX sets and following, and the editors. The ?edit= deep link
+// below still opens the poster editor directly.
+const windowMovie = ref<(Movie & Record<string, unknown>) | null>(null)
 const handleSelect = (movie: Movie) => {
-  emit('select', { ...movie, mediaType: 'movie' as const })
+  windowMovie.value = { ...movie, mediaType: 'movie' as const }
+}
+const onWindowChanged = () => {
+  const key = windowMovie.value?.key
+  if (key) handleRefreshPoster(String(key), true)
+  libraryList.value?.reload()
 }
 
 const nextPage = () => {
@@ -585,7 +626,7 @@ onMounted(async () => {
 
 <template>
   <div class="view">
-    <div class="toolbar glass">
+    <div class="toolbar">
       <button type="button" class="mobile-filters-toggle" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
         <span>Sort &amp; filter</span>
         <span class="mobile-filters-summary">{{ sortSummary }}</span>
@@ -593,7 +634,14 @@ onMounted(async () => {
       </button>
       <div class="controls" :class="{ 'mobile-open': mobileFiltersOpen }">
         <div class="control-group">
-          <label for="sort-select">Sort by:</label>
+          <label for="view-select">View</label>
+          <select id="view-select" v-model="viewMode" class="control-select">
+            <option value="grid">Posters</option>
+            <option value="list">List</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="sort-select">Sort</label>
           <select id="sort-select" v-model="sortBy" class="control-select">
             <option value="title">Title</option>
             <option value="year">Year</option>
@@ -601,22 +649,34 @@ onMounted(async () => {
           </select>
         </div>
         <div class="control-group">
-          <label for="sort-order">Order:</label>
+          <label for="sort-order">Order</label>
           <select id="sort-order" v-model="sortOrder" class="control-select">
             <option value="asc">{{ sortBy === 'title' ? 'A-Z' : 'Oldest First' }}</option>
             <option value="desc">{{ sortBy === 'title' ? 'Z-A' : 'Newest First' }}</option>
           </select>
         </div>
         <div v-if="currentGroupHasPlex" class="control-group">
-          <label for="label-select">Filter by Label:</label>
+          <label for="label-select">Label</label>
           <select id="label-select" v-model="filterLabel" class="control-select">
             <option value="">All Labels</option>
             <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
           </select>
         </div>
         <div class="control-group">
-          <label for="mode-select">Poster mode:</label>
-          <select id="mode-select" v-model="filterMode" class="control-select">
+          <label for="mode-select">{{ viewMode === 'list' ? 'Filter' : 'Mode' }}</label>
+          <select v-if="viewMode === 'list'" id="mode-select" v-model="listFilter" class="control-select">
+            <option value="">All titles</option>
+            <optgroup label="Poster plan">
+              <option v-for="opt in MODE_FILTER_OPTIONS.filter(o => o.value)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </optgroup>
+            <optgroup label="Poster on record">
+              <option v-for="opt in LIST_SHOW.filter(o => o.group === 'poster')" :key="opt.value" :value="`list:${opt.value}`">{{ opt.label }}</option>
+            </optgroup>
+            <optgroup v-if="LIST_SHOW.some(o => o.group === 'cards')" label="Title cards">
+              <option v-for="opt in LIST_SHOW.filter(o => o.group === 'cards')" :key="opt.value" :value="`list:${opt.value}`">{{ opt.label }}</option>
+            </optgroup>
+          </select>
+          <select v-else id="mode-select" v-model="filterMode" class="control-select">
             <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
         </div>
@@ -629,7 +689,7 @@ onMounted(async () => {
              on a merged item be changed right where you're looking at the
              posters, instead of buried in Settings (Quirk #85). -->
         <div v-if="libraryGroupPref.hasChoice.value" class="control-group">
-          <label for="prefer-server-select">Show posters from:</label>
+          <label for="prefer-server-select">Posters from</label>
           <select
             id="prefer-server-select"
             :value="libraryGroupPref.preferredServerId.value"
@@ -640,21 +700,30 @@ onMounted(async () => {
             <option v-for="opt in libraryGroupPref.options.value" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
           </select>
         </div>
-        <button @click="refreshData" class="refresh-btn" :disabled="loading">
-          {{ loading ? 'Refreshing...' : 'Refresh Cache' }}
-        </button>
-        <button @click="forcePosterRefresh" class="refresh-btn danger" :disabled="loading || forceRefreshingPosters">
-          {{ forceRefreshingPosters ? 'Forcing...' : 'Force Poster Refresh' }}
-        </button>
+        <MoreMenu class="toolbar-more">
+          <button type="button" class="more-item" :disabled="loading" @click="refreshData">
+            {{ loading ? 'Refreshing…' : 'Reload list' }}
+            <small>Clear this page's saved copy and load the list again</small>
+          </button>
+          <button type="button" class="more-item danger" :disabled="loading || forceRefreshingPosters" @click="forcePosterRefresh">
+            {{ forceRefreshingPosters ? 'Re-downloading…' : 'Re-download posters on this page' }}
+            <small>Fetch these poster images from the server again</small>
+          </button>
+        </MoreMenu>
       </div>
     </div>
     <div v-if="error" class="callout error">
       <p>{{ error }}</p>
       <button @click="() => fetchMovies()">Retry</button>
     </div>
-    <div v-else-if="loading" class="callout">Loading movies…</div>
-    <MovieGrid v-else heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
-    <div class="toolbar glass pagination">
+    <div v-else-if="loading">
+      <div class="callout">Loading movies…</div>
+      <LoadingTiles />
+    </div>
+    <MovieGrid v-else-if="viewMode === 'grid'" heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="false" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
+    <TitleWindow v-if="windowMovie" :movie="windowMovie" @close="windowMovie = null" @changed="onWindowChanged" />
+    <div v-if="viewMode === 'grid'" class="toolbar pagination">
       <div class="pager">
         <button @click="prevPage" :disabled="page === 1">Prev</button>
         <span>{{ page }} / {{ totalPages }}</span>
@@ -676,9 +745,14 @@ onMounted(async () => {
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
+
+.toolbar.pagination { border-bottom: 0; padding: 0; }
+.controls { width: 100%; }
+.toolbar-more { margin-left: auto; }
 
 .toolbar.pagination {
   justify-content: center;
@@ -698,9 +772,9 @@ onMounted(async () => {
 }
 
 .control-group label {
-  font-size: 13px;
-  color: #dce6ff;
-  font-weight: 500;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  font-weight: 400;
 }
 
 .control-select {
@@ -709,9 +783,9 @@ onMounted(async () => {
   padding: 7px 10px;
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .control-select:focus {
@@ -729,10 +803,10 @@ onMounted(async () => {
   padding: 7px 14px;
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin: 0;
 }
 
@@ -750,7 +824,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
@@ -785,7 +859,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dce6ff;
 }
 
@@ -849,30 +923,30 @@ button {
   }
 
   .control-group label {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .control-select {
     width: 100%;
     padding: 8px 10px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .refresh-btn {
     flex: 1;
     min-width: 100px;
     padding: 10px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .pager {
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .pager button {
     padding: 8px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 
@@ -900,7 +974,7 @@ button {
   }
 
   .control-group label {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     white-space: nowrap;
   }
 
@@ -930,7 +1004,7 @@ button {
 
   .callout {
     padding: 10px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -951,7 +1025,7 @@ button {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--text-primary, #eef);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
   }
@@ -959,7 +1033,7 @@ button {
   .mobile-filters-summary {
     flex: 1;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     font-weight: 400;
     color: var(--muted, #9aa);
     overflow: hidden;
@@ -990,7 +1064,19 @@ button {
   .controls.mobile-open .refresh-btn {
     width: auto;
     padding: 9px 6px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .control-select { color: var(--text-primary); }
+:root[data-theme='light'] .refresh-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .filter-check.active { color: var(--text-secondary); }
+:root[data-theme='light'] .refresh-btn.danger { color: var(--text-secondary); }
+:root[data-theme='light'] .pager { color: var(--text-primary); }
+:root[data-theme='light'] .pager button { color: var(--text-primary); }
+:root[data-theme='light'] .callout { color: var(--text-primary); }
+:root[data-theme='light'] button { color: var(--text-primary); }
 </style>

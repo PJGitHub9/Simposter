@@ -1,5 +1,18 @@
 <template>
-  <div class="group-card">
+  <!-- v1.9.108: Edit opens the group in a pop-out window instead of growing
+       the page; this placeholder keeps its place in the list meanwhile. -->
+  <div v-if="expanded" class="group-card group-card-placeholder">
+    <div class="group-heading-row">
+      <h4 class="group-heading">{{ group.name || 'New Group' }}</h4>
+      <span class="editing-chip">Editing</span>
+      <span v-if="anyDirty" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+      <button type="button" class="edit-toggle" @click="requestClose">Close</button>
+    </div>
+  </div>
+  <Teleport to="body" :disabled="!expanded">
+  <div :class="expanded ? 'lib-pop-overlay' : 'lib-pop-off'" @mousedown.self="requestClose">
+  <div ref="popRef" class="group-card" :class="{ 'lib-pop': expanded, 'group-card-unsaved': anyDirty }" @scroll.passive="onPopScroll" :role="expanded ? 'dialog' : undefined"
+       :aria-modal="expanded ? 'true' : undefined" :aria-label="expanded ? `Edit ${group.name || 'library group'}` : undefined">
     <!-- The group's own name -- a plain heading with a pencil button to edit it,
          not an always-editable textbox (matches this app's already-established
          group-heading pattern). Always lives on the LibraryGroup itself now,
@@ -25,7 +38,8 @@
           </svg>
         </button>
       </template>
-      <button type="button" class="edit-toggle" :aria-expanded="expanded" @click="expanded = !expanded">
+      <span v-if="anyDirty && !expanded" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+      <button type="button" class="edit-toggle" :aria-expanded="expanded" @click="expanded ? requestClose() : (expanded = true)">
         {{ expanded ? 'Done' : 'Edit' }}
       </button>
     </div>
@@ -51,163 +65,257 @@
     </div>
 
     <template v-if="expanded">
-
-    <!-- One row per server type (Plex, Jellyfin, Emby), all identical: a chip
-         per linked library ("Server name: Library") with an ✕ to unlink, or
-         "Not linked". One shared picker below adds a library from any server. -->
-    <div class="linked-card">
-      <div v-for="row in serverRows" :key="row.type" class="server-row">
-        <span class="server-type-badge" :class="row.type">{{ row.label }}</span>
-        <div class="server-row-body">
-          <div v-if="row.members.length" class="linked-member-list">
-            <span
-              v-for="m in row.members"
-              :key="`${m.serverId}:${m.libraryId}`"
-              class="linked-member-chip"
-              :class="{ 'chip-broken': !memberAvailable(m) }"
-              :title="!memberAvailable(m) ? `This server (${m.serverId}) isn't configured or is disabled -- unlink it, or re-enable the server in Media Servers.` : undefined"
-            >
-              {{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}
-              <span v-if="!memberAvailable(m)" class="chip-warning">⚠ not configured</span>
-              <button type="button" class="chip-remove" title="Unlink" @click="unlinkMember(m)">✕</button>
-            </span>
-          </div>
-          <span v-else class="server-row-empty">Not linked</span>
-        </div>
-      </div>
-
-      <div class="add-linked-row">
-        <select v-model="pickedKey" class="linked-add-select" @change="addPicked">
-          <option value="">+ Link a library...</option>
-          <optgroup v-for="srv in pickerGroups" :key="srv.serverId" :label="srv.label">
-            <option v-for="o in srv.options" :key="`${o.serverId}:${o.libraryId}`" :value="`${o.serverId}:${o.libraryId}`">
-              {{ o.libraryName }}
-            </option>
-          </optgroup>
-        </select>
-      </div>
-      <p class="link-hint">Picking a library adds it to this group. Click Save Changes to keep it.</p>
-      <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
-      <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
-        No media servers configured yet, or none reachable — add one in Settings → Media Servers.
-      </p>
-    </div>
-
-    <!-- Merge-items toggle -- only meaningful once this group actually links
-         more than one server, since with a single member there's nothing to
-         ever collapse. True (default) is the original, always-existing
-         behavior (_dedupe_by_tmdb_id() -- one card per matched tmdb_id,
-         governed by the preferred-server picker on the Movies/TV grid
-         toolbar itself, Quirk #85). False shows every linked server's own
-         copy of a title as its own separate card. -->
-    <div v-if="hasMultipleMembers" class="merge-toggle-section">
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="mergeEnabled" @change="onMergeToggle" />
-        <span>Merge items found on more than one linked server into a single poster</span>
-        <span v-if="mergeUnsaved" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
-      </label>
-      <span class="help-text">
-        On (default): the same movie/show on Plex and Jellyfin shows as one card, using whichever server the grid's "Show posters from" preference picks.
-        Off: each linked server's own copy shows as its own separate card.
-        Takes effect on the Movies/TV grid after you click Save Changes.
-      </span>
-    </div>
-
-    <!-- Auto-generate settings -- when a Plex member exists, this reads/writes
-         that Plex library's own mapping entry (still the source of truth
-         auto_generate.py/webhooks.py/scheduler.py actually consume); when
-         there's no Plex member, it reads/writes the LibraryGroup's own
-         fields directly (the only storage a Plex-less group has). -->
-    <div v-if="hasAnyMember" class="auto-gen-section">
-      <label class="checkbox-label">
-        <input type="checkbox" :checked="autoGenEnabled" @change="onAutoGenToggle" />
-        <span>Enable automatic poster generation for new content</span>
-      </label>
-
-      <div v-if="autoGenEnabled" class="preset-selection">
-        <label>
-          <span class="label-text">Template & Preset</span>
-          <select :value="presetValue" @change="onPresetChange(($event.target as HTMLSelectElement).value)">
-            <option value="">Select a preset...</option>
-            <option v-for="preset in allPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
-          </select>
-          <span class="help-text">Choose which template/preset to use for auto-generation</span>
-        </label>
-      </div>
-    </div>
-
-    <!-- The Radarr (movies) / Sonarr (TV) whose tags this group's rules can read. -->
-    <div v-if="hasAnyMember && (arrChoices.length || group.arrInstanceId)" class="arr-link">
-      <label>
-        <span class="label-text">{{ arrLabel }} for this group</span>
-        <select :value="group.arrInstanceId || ''" @change="onArrChange(($event.target as HTMLSelectElement).value)">
-          <option value="">None</option>
-          <option v-for="inst in arrChoices" :key="inst.id" :value="inst.id">{{ inst.name || inst.url }}{{ inst.enabled === false ? ' (disabled)' : '' }}</option>
-        </select>
-        <span class="help-text">Lets a poster mode rule use a {{ arrLabel }} tag (for example one Aura adds). Simposter only reads tags.</span>
-      </label>
-    </div>
-
-    <!-- Poster mode rules: a Plex label or a Radarr/Sonarr tag gives a title
-         Overlay only / Leave alone. Shown when the group has a source for one. -->
-    <PosterModeRules
-      v-if="plexMember || group.arrInstanceId || (group.posterModeRules || []).length"
-      :group-id="group.id"
-      :rules="group.posterModeRules || []"
-      :available-labels="availableLabels"
-      :has-plex="!!plexMember"
-      :arr-label="arrLabel"
-      :arr-instance-id="arrLinkedId"
-      @update:rules="onRulesChange"
-    />
-
-    <!-- Plex labels removed when a poster is sent to this group's Plex library
-         (moved here from the Libraries page). "Overlay" is always removed while
-         Kometa compatibility is on. -->
-    <div v-if="plexMember" class="labels-section">
-      <div class="labels-head">
-        <span class="label-text">Labels to remove when sending to Plex</span>
-        <button type="button" class="link-btn" :disabled="labelsLoading" @click="emit('refresh-labels')">
-          {{ labelsLoading ? 'Loading…' : 'Refresh labels' }}
+    <p class="lp-sub">
+      <span>{{ isTv ? 'TV library' : 'Movie library' }}</span>
+      <span v-for="m in summaryMembers" :key="`${m.serverId}:${m.libraryId}`">{{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}</span>
+      <span v-if="ruleCount" class="lp-sub-rules">{{ ruleCount }} rule{{ ruleCount === 1 ? '' : 's' }}</span>
+    </p>
+    <div class="lp-body">
+      <nav class="lp-nav" aria-label="Sections">
+        <button v-for="(s, i) in navSections" :key="s.id" type="button" class="lp-nav-item" :class="{ on: activeSec === s.id }" :aria-current="activeSec === s.id ? 'true' : undefined" @click="goSec(s.id)">
+          <span class="lp-nav-n">{{ i + 1 }}</span>{{ s.label }}<span v-if="s.id === 'lp-rules' && ruleCount" class="lp-nav-count">{{ ruleCount }}</span><span v-if="secDirty[s.id]" class="lp-nav-unsaved" title="Changed, not saved yet">●</span>
         </button>
-      </div>
-      <div v-if="labelChoices.length" class="labels-grid">
-        <label
-          v-for="label in labelChoices"
-          :key="label"
-          class="label-checkbox"
-          :class="{ locked: isKometaLocked(label) }"
-          :title="isKometaLocked(label) ? 'Always removed while Kometa compatibility is on (Settings → Libraries)' : undefined"
-        >
-          <input
-            type="checkbox"
-            :checked="isKometaLocked(label) || removeLabels.includes(label)"
-            :disabled="isKometaLocked(label)"
-            @change="emit('toggle-label', label)"
+        <p class="lp-nav-note">Everything here saves with Save Changes below.</p>
+      </nav>
+      <div class="lp-content">
+        <section id="lp-linked" :ref="el => setSec('lp-linked', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-linked'] }">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Linked libraries<span v-if="secDirty['lp-linked']" class="lp-sec-chip">Not saved yet</span></h3>
+              <p>The same library on each of your servers. Picking one adds it; Save Changes keeps it.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="linked-card">
+            <div v-for="row in serverRows" :key="row.type" class="server-row">
+              <span class="server-type-badge" :class="row.type">{{ row.label }}</span>
+              <div class="server-row-body">
+                <div v-if="row.members.length" class="linked-member-list">
+                  <span
+                    v-for="m in row.members"
+                    :key="`${m.serverId}:${m.libraryId}`"
+                    class="linked-member-chip"
+                    :class="{ 'chip-broken': !memberAvailable(m) }"
+                    :title="!memberAvailable(m) ? `This server (${m.serverId}) isn't configured or is disabled -- unlink it, or re-enable the server in Media Servers.` : undefined"
+                  >
+                    {{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}
+                    <span v-if="!memberAvailable(m)" class="chip-warning">⚠ not configured</span>
+                    <button type="button" class="chip-remove" title="Unlink" @click="unlinkMember(m)">✕</button>
+                  </span>
+                </div>
+                <span v-else class="server-row-empty">Not linked</span>
+              </div>
+            </div>
+
+            <div class="add-linked-row">
+              <select v-model="pickedKey" class="linked-add-select" @change="addPicked">
+                <option value="">+ Link a library...</option>
+                <optgroup v-for="srv in pickerGroups" :key="srv.serverId" :label="srv.label">
+                  <option v-for="o in srv.options" :key="`${o.serverId}:${o.libraryId}`" :value="`${o.serverId}:${o.libraryId}`">
+                    {{ o.libraryName }}
+                  </option>
+                </optgroup>
+              </select>
+            </div>
+            <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
+            <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
+              No media servers set up yet, or none reachable. Add one in Settings → Media Servers.
+            </p>
+          </div>
+          <div v-if="hasMultipleMembers" class="lp-divider"></div>
+          <div v-if="hasMultipleMembers" class="merge-toggle-section lp-merge">
+            <label class="checkbox-label">
+              <input type="checkbox" :checked="mergeEnabled" @change="onMergeToggle" />
+              <span>Show a title found on more than one server as one card</span>
+              <span v-if="mergeUnsaved" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+            </label>
+            <span class="help-text">On by default. Off shows each server's copy as its own card in the Movies and TV grids.</span>
+          </div>
+          </div>
+        </section>
+<template v-if="hasAnyMember">
+        <section id="lp-art" :ref="el => setSec('lp-art', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-art'] }">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Artwork<span v-if="secDirty['lp-art']" class="lp-sec-chip">Not saved yet</span></h3>
+              <p>What each title gets. Rules and choices made by hand win over this.</p>
+            </div>
+            <div class="lp-head-btns">
+              <button type="button" class="map-toggle" @click="showArtGuide = true">Walk me through it</button>
+              <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
+                {{ showMap ? 'Hide the map' : 'Show the map' }}
+              </button>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="auto-gen-section library-default">
+            <LibraryMap
+              v-if="showMap"
+              :group="group"
+              :plan="plan"
+              :rules="group.posterModeRules || []"
+              :is-tv="isTv"
+              :poster-presets="allPresets"
+              :thumb-presets="thumbPresets"
+              :card-presets="cardPresets"
+              :counts="ruleMatchCounts[group.id] || []"
+            />
+            <ArtPlanEditor
+              :model-value="plan"
+              :is-tv="isTv"
+              :poster-presets="allPresets"
+              :thumb-presets="thumbPresets"
+              :card-presets="cardPresets"
+              :backdrop-presets="backdropPresets"
+              @update:model-value="onArtPlan"
+            />
+            <LibraryArtGuide
+              v-if="showArtGuide"
+              :model-value="plan"
+              :is-tv="isTv"
+              :library-name="group.name"
+              :poster-presets="allPresets"
+              :thumb-presets="thumbPresets"
+              :card-presets="cardPresets"
+              :backdrop-presets="backdropPresets"
+              :rule-count="ruleCount"
+              @close="showArtGuide = false"
+              @apply="(p: ArtPlan) => { onArtPlan(p); showArtGuide = false }"
+            />
+          </div>
+          </div>
+        </section>
+        <section id="lp-rules" :ref="el => setSec('lp-rules', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-rules'] }">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Rules<span v-if="secDirty['lp-rules']" class="lp-sec-chip">Not saved yet</span></h3>
+              <p>A Plex label or a {{ arrLabel }} tag gives a title a different plan.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <!-- v1.9.156: shown here, changed on the Radarr/Sonarr card (Settings → Media Servers). -->
+          <div v-if="arrChoices.length" class="arr-link">
+            <span class="label-text">{{ arrLabel }}</span>
+            <div class="arr-link-line">
+              <span class="arr-link-name">{{ arrLinked ? arrDisplayName(arrLinked) : `None: ticked on no ${arrLabel}` }}</span>
+              <button type="button" class="link-btn" @click="editArr">{{ arrLinked ? 'Edit' : `Pick a ${arrLabel}` }}</button>
+            </div>
+            <span class="help-text">Each library uses one {{ arrLabel }}, ticked under Libraries on its card in Settings → Media Servers. It sends this library's webhook, and rules can use its tags. Simposter only reads tags.</span>
+          </div>
+          <PosterModeRules
+            :group-id="group.id"
+            :rules="group.posterModeRules || []"
+            :available-labels="availableLabels"
+            :has-plex="!!plexMember"
+            :arr-label="arrLabel"
+            :arr-instance-id="arrLinkedId"
+            :can-rule="!!(plexMember || arrLinkedId)"
+            :presets="allPresets"
+            :is-tv="isTv"
+            :thumb-presets="thumbPresets"
+            :card-presets="cardPresets"
+            :design-preset-name="designPresetName"
+            :library-defaults="libraryDefaults"
+            @update:rules="onRulesChange"
           />
-          <span>{{ label }}</span>
-        </label>
+          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or add a {{ arrLabel }} in Settings → Media Servers, to add rules.</p>
+          </div>
+        </section>
+        <section id="lp-server" :ref="el => setSec('lp-server', el)" class="lp-sec" :class="{ 'lp-sec-unsaved': secDirty['lp-server'] }">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Server changes<span v-if="secDirty['lp-server']" class="lp-sec-chip">Not saved yet</span></h3>
+              <p>What happens when a poster changes on the server, and labels removed on send.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="auto-send-section">
+            <label class="auto-send-thumb on-change-field">
+              <span class="label-text">If a poster changes on the server</span>
+              <select :value="group.onServerChange || ''" @change="setGroupField('onServerChange', ($event.target as HTMLSelectElement).value || null)">
+                <option value="">Use the History setting</option>
+                <option value="list">Leave it, list it in History</option>
+                <option value="notify">Leave it and tell me</option>
+                <option value="resend">Put Simposter's poster back</option>
+                <option value="off">Don't check</option>
+              </select>
+            </label>
+            <span class="help-text">When a scan finds art changed by someone else, like Kometa or a manual edit. A title's own Poster plan wins.</span>
+          </div>
+          <div v-if="plexMember" class="labels-section">
+            <div class="labels-head">
+              <span class="label-text">Labels to remove when sending to Plex</span>
+              <button type="button" class="link-btn" :disabled="labelsLoading" @click="emit('refresh-labels')">
+                {{ labelsLoading ? 'Loading…' : 'Refresh labels' }}
+              </button>
+            </div>
+            <div v-if="labelChoices.length" class="labels-grid">
+              <label
+                v-for="label in labelChoices"
+                :key="label"
+                class="label-checkbox"
+                :class="{ locked: isKometaLocked(label) }"
+                :title="isKometaLocked(label) ? 'Always removed while Kometa compatibility is on (Settings → Libraries)' : undefined"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isKometaLocked(label) || removeLabels.includes(label)"
+                  :disabled="isKometaLocked(label)"
+                  @change="emit('toggle-label', label)"
+                />
+                <span>{{ label }}</span>
+              </label>
+            </div>
+            <p v-else class="help-text">No labels found in this Plex library yet. Scan it, then click Refresh labels.</p>
+          </div>
+          <div v-if="status && hasAnyMember && groupSaved" class="group-status">
+            <div class="group-status-row">
+              <span class="group-status-name">Media Mirror</span>
+              <span class="group-status-text">{{ mirrorSummary }}</span>
+              <router-link :to="pageLink('media-mirror')" class="group-status-link">Open</router-link>
+            </div>
+            <div class="group-status-row">
+              <span class="group-status-name">Overlay Refresh</span>
+              <span class="group-status-text">{{ refreshSummary }}</span>
+              <router-link :to="pageLink('overlay-refresh')" class="group-status-link">Open</router-link>
+            </div>
+          </div>
+          </div>
+        </section>
+</template>
+        <section id="lp-manage" :ref="el => setSec('lp-manage', el)" class="lp-sec lp-danger">
+          <header class="lp-sec-head">
+            <div class="lp-sec-titles">
+              <h3>Scan and remove</h3>
+              <p>Scan this library now, or remove the group from Simposter.</p>
+            </div>
+          </header>
+          <div class="lp-panel">
+          <div class="library-actions">
+            <!-- One Scan button for every group, disabled while ANY scan is running
+                 (one scan at a time, server-wide). A group with a main-Plex library
+                 scans through the parent (Plex scan + its linked libraries); any
+                 other group scans each of its libraries directly. -->
+            <button
+              v-if="hasAnyMember"
+              @click="plexMember ? emit('scan-plex') : scanNonPlex()"
+              :disabled="scanCooldown || anyScanRunning"
+              class="scan-btn"
+              :title="anyScanRunning && !thisGroupScanning ? 'Another scan is running' : `Scan ${group.name || 'this group'}`"
+            >
+              {{ thisGroupScanning ? 'Scanning...' : 'Scan' }}
+            </button>
+            <button @click="removeGroup" class="remove-btn">Remove group</button>
+          </div>
+          <p v-if="scanError" class="scan-error">{{ scanError }}</p>
+          </div>
+        </section>
       </div>
-      <p v-else class="help-text">No labels found in this Plex library yet. Scan it, then click Refresh labels.</p>
     </div>
-
-    <!-- Settings for this group that live on its own pages (Media Mirror,
-         Overlay Refresh), shown here so they aren't missed. Read-only. -->
-    <div v-if="status && hasAnyMember && groupSaved" class="group-status">
-      <div class="group-status-row">
-        <span class="group-status-name">Media Mirror</span>
-        <span class="group-status-text">{{ mirrorSummary }}</span>
-        <router-link :to="pageLink('media-mirror')" class="group-status-link">Open</router-link>
-      </div>
-      <div class="group-status-row">
-        <span class="group-status-name">Overlay Refresh</span>
-        <span class="group-status-text">{{ refreshSummary }}</span>
-        <router-link :to="pageLink('overlay-refresh')" class="group-status-link">Open</router-link>
-      </div>
-    </div>
-
     </template>
 
+    <template v-else>
     <div class="library-actions">
       <!-- One Scan button for every group, disabled while ANY scan is running
            (one scan at a time, server-wide). A group with a main-Plex library
@@ -225,7 +333,29 @@
       <button v-if="expanded" @click="removeGroup" class="remove-btn">Remove Group</button>
     </div>
     <p v-if="scanError" class="scan-error">{{ scanError }}</p>
+    </template>
+    <div v-if="expanded" class="lib-pop-footer">
+      <span class="lib-pop-note" :class="{ 'lib-pop-note-warn': anyDirty || canSave }">{{ footerNote }}</span>
+      <button type="button" class="edit-toggle" @click="requestClose">Done</button>
+      <button type="button" class="primary lib-pop-save" :disabled="!(canSave || anyDirty)" @click="saveNow">
+        {{ canSave || anyDirty ? 'Save Changes' : 'No Changes' }}
+      </button>
+    </div>
   </div>
+  <!-- pr-116 edits: closing with changes not saved asks first. -->
+  <div v-if="expanded && askClose" class="lib-ask-overlay" @mousedown.self="askClose = false">
+    <div class="lib-ask" role="alertdialog" aria-modal="true" aria-labelledby="lib-ask-title">
+      <h3 id="lib-ask-title">Save your changes to {{ group.name || 'this library' }}?</h3>
+      <p>You changed {{ dirtyNames }}. They aren't saved yet.</p>
+      <div class="lib-ask-btns">
+        <button v-if="baselineGroup" type="button" class="btn-save" @click="discardAndClose">Discard changes</button>
+        <button type="button" class="btn-save" @click="askClose = false">Keep editing</button>
+        <button type="button" class="btn-plex" @click="saveNow(); closeNow()">Save changes</button>
+      </div>
+    </div>
+  </div>
+  </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -242,12 +372,20 @@
 // webhooks.py, scheduler.py) reads that array directly, not LibraryGroup
 // (CLAUDE.md's own documented, deliberate scope limit -- rewiring those
 // consumers to LibraryGroup directly is real, separate, larger work).
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
-import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule } from '@/stores/settings'
+import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { arrDisplayName, libraryArrId } from '@/services/arrWebhook'
 import PosterModeRules from './PosterModeRules.vue'
+import ArtPlanEditor from './ArtPlanEditor.vue'
+import LibraryArtGuide from './LibraryArtGuide.vue'
+import LibraryMap from './LibraryMap.vue'
+import { buildMap } from '@/services/libraryMap'
+import { loadThumbPresets, loadCardPresets, loadBackdropPresets } from '@/services/thumbPresets'
+import { MODE_LABELS, ruleMatchCounts } from '@/services/posterModes'
 
 interface GroupStatus {
   mirror: {
@@ -300,6 +438,8 @@ const props = defineProps<{
   plexLibraries: PlexLibraryOption[]
   usedPlexLibraryIds: Set<string>
   allPresets: Preset[]
+  // v1.9.108: the page has unsaved changes (the pop-out's Save button).
+  canSave?: boolean
   // The corresponding plex.libraryMappings[i]/tvShowLibraryMappings[i] entry
   // IF this group currently has a plex-1 member, else undefined.
   mapping?: LibraryMapping
@@ -317,6 +457,9 @@ const props = defineProps<{
   // Labels ticked for this group's Plex library, and the Kometa compatibility
   // setting (which always adds "Overlay").
   removeLabels?: string[]
+  // v1.9.161: the same library's labels as last saved, so ticking or unticking
+  // one marks the pop-out unsaved like any other field.
+  savedRemoveLabels?: string[]
   kometaCompatibility?: boolean
   labelsLoading?: boolean
 }>()
@@ -327,6 +470,110 @@ const groupSaved = computed(() => !!props.initialGroup)
 // Collapsed to a summary by default; a new group with nothing linked opens
 // straight away, since there's nothing to summarize yet.
 const expanded = ref(!props.group.members.length)
+// v1.9.108: the pop-out locks the page behind it and closes with Escape.
+function onPopKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || !expanded.value || (e.target as HTMLElement)?.closest?.('select')) return
+  if (askClose.value) { askClose.value = false; return }
+  requestClose()
+}
+
+// pr-116 edits: this group's own unsaved changes, section by section, so the
+// pop-out shows what changed (the page's yellow outline sits behind it) and
+// closing asks to save. Compared with the last saved copy of the group; a
+// group the page has no saved copy of yet is compared with how it looked
+// when the pop-out opened.
+const openedAs = ref<LibraryGroup | null>(null)
+watch(expanded, open => {
+  if (open) openedAs.value = JSON.parse(JSON.stringify(props.group))
+}, { immediate: true })
+const baselineGroup = computed<LibraryGroup | null>(() => (props.initialGroup as LibraryGroup | null) || openedAs.value)
+// Key order and null-vs-missing don't count as changes.
+function norm(v: unknown): string {
+  const walk = (x: any): any => {
+    if (Array.isArray(x)) return x.map(walk)
+    if (x && typeof x === 'object') {
+      const out: Record<string, any> = {}
+      for (const k of Object.keys(x).sort()) if (x[k] !== null && x[k] !== undefined) out[k] = walk(x[k])
+      return out
+    }
+    return x
+  }
+  return JSON.stringify(walk(v ?? null))
+}
+const SECTION_FIELDS: Record<string, (keyof LibraryGroup)[]> = {
+  'lp-linked': ['name', 'members', 'mergeItems'],
+  'lp-art': ['artPlan', 'posterModeDefault'],
+  'lp-rules': ['posterModeRules', 'arrInstanceId'],
+  'lp-server': ['onServerChange'],
+}
+// v1.9.161: Labels to remove live in the page's settings, not in the group, so
+// they're compared with the saved list on their own.
+const labelsDirty = computed(() => {
+  if (!plexMember.value || !props.savedRemoveLabels) return false
+  const a = [...new Set(props.removeLabels || [])].sort()
+  const b = [...new Set(props.savedRemoveLabels)].sort()
+  return JSON.stringify(a) !== JSON.stringify(b)
+})
+const groupSecDirty = computed<Record<string, boolean>>(() => {
+  const base = baselineGroup.value as any
+  const cur = props.group as any
+  const out: Record<string, boolean> = {}
+  if (!base) return out
+  for (const [sec, fields] of Object.entries(SECTION_FIELDS)) {
+    out[sec] = fields.some(f => {
+      // Merge items is on unless set off.
+      if (f === 'mergeItems') return (cur.mergeItems !== false) !== (base.mergeItems !== false)
+      // The plan a group with no plan shows is the default one.
+      if (f === 'artPlan') return norm(cur.artPlan || defaultArtPlan()) !== norm(base.artPlan || defaultArtPlan())
+      return norm(cur[f]) !== norm(base[f])
+    })
+  }
+  return out
+})
+const serverFieldsDirty = computed(() => !!groupSecDirty.value['lp-server'])
+const secDirty = computed<Record<string, boolean>>(() =>
+  labelsDirty.value ? { ...groupSecDirty.value, 'lp-server': true } : groupSecDirty.value)
+const SECTION_NAMES: Record<string, string> = {
+  'lp-linked': 'the linked libraries', 'lp-art': 'the artwork', 'lp-rules': 'the rules', 'lp-server': 'the server changes',
+}
+const anyDirty = computed(() => Object.values(secDirty.value).some(Boolean))
+const dirtyNames = computed(() => {
+  const names = Object.keys(SECTION_NAMES).filter(k => secDirty.value[k]).map(k =>
+    // v1.9.161: only the labels changed in this section.
+    k === 'lp-server' && labelsDirty.value && !serverFieldsDirty.value ? 'the labels to remove' : SECTION_NAMES[k])
+  if (names.length <= 1) return names[0] || 'this library'
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+})
+const footerNote = computed(() => anyDirty.value
+  ? `You changed ${dirtyNames.value}. Save Changes keeps it.`
+  : props.canSave ? 'Other settings on this page aren\'t saved yet.' : 'Everything is saved.')
+const askClose = ref(false)
+function closeNow() { askClose.value = false; expanded.value = false }
+function requestClose() {
+  if (anyDirty.value) { askClose.value = true; return }
+  closeNow()
+}
+function saveNow() { emit('save') }
+// Puts the group back as it was saved (or as it was when the pop-out opened).
+function discardAndClose() {
+  const base = baselineGroup.value
+  if (base) {
+    const copy = JSON.parse(JSON.stringify(base)) as LibraryGroup
+    groups.value = groups.value.map(g => g.id === props.group.id ? copy : g)
+    if (plexMember.value && (copy.name || '') !== (props.mapping?.displayName || '')) emit('update:mapping', { displayName: copy.name || '' })
+  }
+  if (labelsDirty.value) emit('reset-labels')
+  closeNow()
+}
+watch(expanded, open => {
+  document.body.style.overflow = open ? 'hidden' : ''
+  if (open) window.addEventListener('keydown', onPopKey)
+  else window.removeEventListener('keydown', onPopKey)
+}, { immediate: true })
+onBeforeUnmount(() => {
+  if (expanded.value) document.body.style.overflow = ''
+  window.removeEventListener('keydown', onPopKey)
+})
 
 // Label checklist: the library's own labels, plus "Overlay" (shown ticked and
 // locked) while Kometa compatibility is on, even if no item has it yet.
@@ -351,19 +598,29 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
   if (props.group.members.some(m => !memberAvailable(m))) {
     parts.push({ text: 'A linked server is missing or disabled', warn: true })
   }
+  const preset = props.allPresets.find(p => p.id === presetValue.value)
+  if (preset) parts.push({ text: `Design: ${preset.name}` })
   if (autoGenEnabled.value) {
-    const preset = props.allPresets.find(p => p.id === presetValue.value)
     parts.push(preset
-      ? { text: `Auto-generate: ${preset.name}` }
-      : { text: 'Auto-generate on, no preset picked', warn: true })
+      ? { text: 'New titles: on' }
+      : { text: 'New titles on, no design preset', warn: true })
   } else {
-    parts.push({ text: 'Auto-generate off' })
+    parts.push({ text: 'New titles: off' })
+    // v1.9.165: a webhook draws with the design preset too.
+    if (needsWebhookPreset.value) parts.push({ text: `No design preset for its ${arrLabel.value} webhook`, warn: true })
   }
+  const extras = [
+    props.group.autoSendBackdrop ? 'backdrop' : '',
+    props.group.autoSendThumbArt ? 'thumb art' : '',
+  ].filter(Boolean)
+  if (props.group.autoSendPoster === false) parts.push({ text: extras.length ? `Sends ${extras.join(' and ')}, no poster` : 'Sends no poster' })
+  else if (extras.length) parts.push({ text: `Also sends ${extras.join(' and ')}` })
   if (hasMultipleMembers.value && !mergeEnabled.value) parts.push({ text: 'Not merged' })
   if (plexMember.value) {
     const n = new Set([...(props.removeLabels || []), ...(props.kometaCompatibility ? [KOMETA_LABEL] : [])]).size
     if (n) parts.push({ text: `Removes ${n} Plex label${n === 1 ? '' : 's'}` })
   }
+  if (props.group.posterModeDefault) parts.push({ text: `Poster plan: ${MODE_LABELS[props.group.posterModeDefault]}` })
   const rules = (props.group.posterModeRules || []).length
   if (rules) parts.push({ text: `${rules} poster mode rule${rules === 1 ? '' : 's'}` })
   return parts
@@ -424,7 +681,11 @@ const emit = defineEmits<{
   // (no mapping-array entry to coordinate).
   'remove-group': []
   'toggle-label': [label: string]
+  // v1.9.161: Discard puts this library's labels back as saved.
+  'reset-labels': []
   'refresh-labels': []
+  // v1.9.108: the pop-out's Save button (the page-wide Save).
+  'save': []
 }>()
 
 const settingsStore = useSettingsStore()
@@ -604,24 +865,38 @@ function onMergeToggle(e: Event) {
 // Radarr for a movie group, Sonarr for a TV group.
 const arrType = computed(() => (props.group.mediaType === 'tv' ? 'sonarr' : 'radarr'))
 const arrLabel = computed(() => (arrType.value === 'sonarr' ? 'Sonarr' : 'Radarr'))
-const arrChoices = computed(() =>
-  // Enabled ones, plus the linked one even when it is disabled (so the select still shows it).
-  settingsStore.arrInstances.value.filter(
-    i => i.type === arrType.value && (i.enabled !== false || i.id === props.group.arrInstanceId),
-  ),
-)
-// The linked instance, only while it still exists in the list.
-const arrLinkedId = computed(() => {
-  const id = props.group.arrInstanceId
-  return id && settingsStore.arrInstances.value.some(i => i.id === id && i.type === arrType.value) ? id : null
-})
-function onArrChange(value: string) {
-  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, arrInstanceId: value || null } : g)
+// Every one of its kind (the line shows when there's any).
+const arrChoices = computed(() => settingsStore.arrInstances.value.filter(i => i.type === arrType.value))
+// The one Radarr/Sonarr this library uses (v1.9.145): its link while that one
+// exists, else the first enabled one, as its webhook does; none when unticked
+// on every card (v1.9.156).
+const arrLinkedId = computed(() => libraryArrId(props.group, settingsStore.arrInstances.value) || null)
+const arrLinked = computed(() => arrChoices.value.find(i => i.id === arrLinkedId.value) || null)
+// Simposter makes this library's posters, a Radarr/Sonarr sends its new
+// titles, and there's no design preset to draw them with (v1.9.165).
+const needsWebhookPreset = computed(() => !!arrLinked.value && !props.group.posterModeDefault
+  && props.group.autoSendPoster !== false && !presetValue.value)
+// v1.9.156: the link is changed on the Radarr/Sonarr card. Edit closes this
+// pop-out (its changes stay staged for Save) and opens that card.
+const router = useRouter()
+function editArr() {
+  const id = arrLinked.value?.id || arrChoices.value[0]?.id || ''
+  closeNow()
+  void router.push({ query: { ...router.currentRoute.value.query, tab: 'media-servers', arr: id } })
 }
 // Poster mode rules are staged like the other group fields; the page-wide Save sends them.
 function onRulesChange(rules: PosterModeRule[]) {
   groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, posterModeRules: rules } : g)
 }
+// Thumb art presets for the Automatic sends picker, fetched once per page load for every card.
+const thumbPresets = ref<{ id: string; name?: string }[]>([])
+loadThumbPresets().then(list => { thumbPresets.value = list })
+// v1.9.161: backdrop presets for the artwork plan's Backdrop row.
+const backdropPresets = ref<{ id: string; name?: string }[]>([])
+loadBackdropPresets().then(list => { backdropPresets.value = list })
+const cardPresets = ref<{ id: string; name?: string }[]>([])
+loadCardPresets().then(list => { cardPresets.value = list })
+
 const mergeUnsaved = computed(() => {
   if (!props.initialGroup) return false
   return mergeEnabled.value !== (props.initialGroup.mergeItems !== false)
@@ -629,14 +904,6 @@ const mergeUnsaved = computed(() => {
 const autoGenEnabled = computed(() =>
   plexMember.value ? !!props.mapping?.autoGenerateEnabled : !!props.group.autoGenerateEnabled
 )
-function onAutoGenToggle(e: Event) {
-  const checked = (e.target as HTMLInputElement).checked
-  if (plexMember.value) {
-    emit('update:mapping', { autoGenerateEnabled: checked })
-  } else {
-    groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, autoGenerateEnabled: checked } : g)
-  }
-}
 const presetValue = computed(() => {
   const tId = plexMember.value ? props.mapping?.autoGenerateTemplateId : props.group.autoGenerateTemplateId
   const pId = plexMember.value ? props.mapping?.autoGeneratePresetId : props.group.autoGeneratePresetId
@@ -648,21 +915,84 @@ const presetValue = computed(() => {
   if (tId && pId) return `${tId}:${pId}`
   return pId || ''
 })
-function onPresetChange(value: string) {
-  let templateId: string | null = null
-  let presetId: string | null = value || null
-  if (value.includes(':')) {
-    const [t, p] = value.split(':')
-    templateId = t ?? null
-    presetId = p ?? null
+// The plan's poster choice is also the library's poster plan, so Save
+// re-applies it to the titles when it changed (SettingsView's rule check).
+// v1.9.113: a group added in this session has no plan until the server sends
+// one back after Save, so the Artwork box was empty. Show the plan the server
+// gives a group with no settings (art_plan.from_legacy); editing it sets
+// artPlan, and leaving it alone saves exactly that.
+const defaultArtPlan = (): ArtPlan => ({
+  scan: false, fillFollowedGaps: false, oneCreator: false,
+  poster: { auto: true, source: 'design', templateId: null, presetId: null, overlays: false, waiting: 'server' },
+  season: { source: 'series', templateId: null, presetId: null, waiting: 'server', overlays: false },
+  thumb: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
+  backdrop: { auto: false, source: 'tmdb', waiting: 'tmdb', overlays: false },
+  titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
+})
+const plan = computed<ArtPlan>(() => props.group.artPlan || defaultArtPlan())
+// "Try a title": what each piece gets from the Library default (the library map's last row).
+const libraryDefaults = computed(() => {
+  const rows = buildMap(props.group, plan.value, [], isTv.value, props.allPresets, thumbPresets.value, cardPresets.value)
+  const lib = rows[rows.length - 1]
+  if (!lib) return {}
+  return { poster: lib.poster.text, season: lib.season.text, backdrop: lib.backdrop.text, thumb: lib.thumb.text, titlecard: lib.cards.text }
+})
+function onArtPlan(next: ArtPlan) {
+  const po = next.poster
+  const mode = po.source === 'mediux' ? (po.overlays ? 'mediux_overlay' : 'mediux')
+    : po.source === 'server' ? (po.overlays ? 'overlay_only' : 'leave_alone') : null
+  setGroup({ artPlan: next, posterModeDefault: mode as RulePosterMode | null })
+}
+const isTv = computed(() => props.group.mediaType === 'tv')
+const showMap = ref(false)  // v1.9.106: the library map
+const showArtGuide = ref(false)  // pr-116 edits: the Artwork walkthrough
+
+// v1.9.109: the pop-out is split into numbered sections with a side menu.
+const popRef = ref<HTMLElement | null>(null)
+const secEls: Record<string, HTMLElement> = {}
+function setSec(id: string, el: unknown) { if (el instanceof HTMLElement) secEls[id] = el; else delete secEls[id] }
+const ruleCount = computed(() => (props.group.posterModeRules || []).length)
+const navSections = computed(() => [
+  { id: 'lp-linked', label: 'Linked libraries' },
+  ...(hasAnyMember.value ? [
+    { id: 'lp-art', label: 'Artwork' },
+    { id: 'lp-rules', label: 'Rules' },
+    { id: 'lp-server', label: 'Server changes' },
+  ] : []),
+  { id: 'lp-manage', label: 'Scan and remove' },
+])
+const activeSec = ref('lp-linked')
+let navLockUntil = 0
+function goSec(id: string) {
+  activeSec.value = id
+  navLockUntil = Date.now() + 1000
+  secEls[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+function onPopScroll() {
+  const box = popRef.value
+  if (!box || !expanded.value || Date.now() < navLockUntil) return
+  const top = box.getBoundingClientRect().top + 120
+  let cur = navSections.value[0]?.id || 'lp-linked'
+  for (const s of navSections.value) {
+    const el = secEls[s.id]
+    if (el && el.getBoundingClientRect().top <= top) cur = s.id
   }
-  if (plexMember.value) {
-    emit('update:mapping', { autoGenerateTemplateId: templateId, autoGeneratePresetId: presetId })
-  } else {
-    groups.value = groups.value.map(g =>
-      g.id === props.group.id ? { ...g, autoGenerateTemplateId: templateId, autoGeneratePresetId: presetId } : g
-    )
-  }
+  if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) cur = navSections.value[navSections.value.length - 1]?.id || cur
+  activeSec.value = cur
+}
+watch(expanded, open => { if (open) activeSec.value = 'lp-linked' })
+// v1.9.107: the Library default's design preset (the Poster box's Preset), by name.
+const designPresetName = computed(() => {
+  const po = props.group.artPlan?.poster
+  if (!po?.presetId) return ''
+  const id = `${po.templateId || 'uniformlogo'}:${po.presetId}`
+  return props.allPresets.find(p => p.id === id)?.name || po.presetId
+})
+function setGroupField(key: 'onServerChange', value: string | null) {
+  setGroup({ [key]: value } as Partial<LibraryGroup>)
+}
+function setGroup(patch: Partial<LibraryGroup>) {
+  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, ...patch } : g)
 }
 
 // Plex-anchored groups delegate scanning to the parent (fires the existing
@@ -731,13 +1061,47 @@ function removeGroup() {
 </script>
 
 <style scoped>
+/* v1.9.108: the pop-out editor */
+.lib-pop-off { display: contents; }
+.lib-pop-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 3vh 16px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(2px); }
+.group-card.lib-pop { width: min(1100px, 100%); max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; margin: 0 auto; padding: 0 20px; background: var(--surface, #16181d); border-color: rgba(61, 214, 183, 0.3); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.group-card.lib-pop:hover { background: var(--surface, #16181d); }
+.lib-pop > .group-heading-row { position: sticky; top: 0; z-index: 2; margin: 0 -20px 14px; padding: 14px 20px; background: inherit; border-bottom: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px 8px 0 0; }
+.lib-pop-footer { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 14px -20px 0; padding: 12px 20px; background: inherit; border-top: 1px solid rgba(255, 255, 255, 0.06); border-radius: 0 0 8px 8px; }
+.lib-pop-note { margin-right: auto; font-size: var(--fs-caption); color: var(--text-muted); }
+.lib-pop-footer .edit-toggle { margin-left: 0; }
+/* pr-116 edits: this group's unsaved changes. */
+.group-card-unsaved:not(.lib-pop) { box-shadow: inset 3px 0 0 #fbbf24; }
+.lib-pop-note-warn { color: #fbbf24; font-weight: 600; }
+.lp-nav-unsaved { margin-left: auto; color: #fbbf24; font-size: 10px; line-height: 1; }
+.lp-nav-count + .lp-nav-unsaved { margin-left: 6px; }
+.lp-sec-unsaved > .lp-panel { box-shadow: inset 3px 0 0 #fbbf24; }
+.lp-sec-chip { display: inline-block; margin-left: 10px; padding: 1px 8px; border-radius: 10px; vertical-align: middle; background: color-mix(in srgb, #fbbf24 16%, transparent); color: #fbbf24; font-size: var(--fs-caption); font-weight: 600; }
+.lib-ask-overlay { position: fixed; inset: 0; z-index: 1250; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.5); }
+.lib-ask { width: min(440px, 100%); padding: 20px 22px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); color: var(--text-primary); }
+.lib-ask h3 { margin: 0 0 6px; font-size: var(--fs-lead); }
+.lib-ask p { margin: 0 0 16px; font-size: var(--fs-small); color: var(--text-secondary); }
+.lib-ask-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:root[data-theme='light'] .lib-pop-note-warn,
+:root[data-theme='light'] .lp-nav-unsaved,
+:root[data-theme='light'] .lp-sec-chip { color: color-mix(in srgb, #fbbf24 55%, black); }
+.lib-pop-save { padding: 6px 16px; }
+.group-card-placeholder { border-style: dashed; }
+.editing-chip { padding: 1px 8px; border-radius: 10px; background: rgba(61, 214, 183, 0.14); color: var(--accent); font-size: var(--fs-caption); }
+@media (max-width: 600px) {
+  .lib-pop-overlay { padding: 0; }
+  .group-card.lib-pop { height: 100%; max-height: 100%; border-radius: 0; padding: 0 12px; }
+  .lib-pop > .group-heading-row, .lib-pop-footer { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; border-radius: 0; }
+}
+:root[data-theme='light'] .group-card.lib-pop, :root[data-theme='light'] .group-card.lib-pop:hover { background: var(--surface, #fff); }
+
 .group-card {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .group-card:hover {
   background: rgba(255, 255, 255, 0.04);
@@ -752,11 +1116,11 @@ function removeGroup() {
   margin-bottom: 10px;
   min-height: 30px;
 }
-.group-heading { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.group-heading { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
 .group-heading-input {
   display: block;
   width: 100%;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-primary);
   padding: 6px 8px;
@@ -774,7 +1138,7 @@ function removeGroup() {
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .icon-btn:hover { color: var(--accent); background: rgba(255, 255, 255, 0.06); }
 .edit-toggle {
@@ -784,7 +1148,7 @@ function removeGroup() {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   cursor: pointer;
 }
 .edit-toggle:hover { border-color: var(--accent); color: var(--accent); }
@@ -807,30 +1171,28 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
 }
 .summary-chip.chip-broken { border-color: rgba(255, 107, 107, 0.5); }
 .summary-type {
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 0.68rem;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   background: rgba(255, 255, 255, 0.08);
 }
 .summary-type.plex { color: #e5a00d; background: rgba(229, 160, 13, 0.14); }
 .summary-type.jellyfin { color: #aa5cc3; background: rgba(170, 92, 195, 0.14); }
 .summary-type.emby { color: #52b54b; background: rgba(82, 181, 75, 0.14); }
 .summary-type.silo { color: #4f8fd6; background: rgba(79, 143, 214, 0.14); }
-.summary-muted { color: var(--text-secondary); font-size: 0.85rem; }
+.summary-muted { color: var(--text-secondary); font-size: var(--fs-body); }
 .summary-text {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
   color: var(--text-secondary);
-  font-size: 0.83rem;
+  font-size: var(--fs-small);
 }
 .summary-warn { color: #ffb86b; }
 .labels-section {
@@ -850,7 +1212,7 @@ function removeGroup() {
   border: none;
   padding: 0;
   color: var(--accent);
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   cursor: pointer;
 }
 .link-btn:disabled { opacity: 0.5; cursor: default; }
@@ -867,7 +1229,7 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   min-width: 0;
 }
@@ -894,13 +1256,13 @@ function removeGroup() {
   display: inline-block;
   padding: 6px 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-style: italic;
 }
 
 .repoint-hint {
   margin: 6px 0 0 0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   font-style: italic;
 }
@@ -914,7 +1276,7 @@ function removeGroup() {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .linked-member-chip.chip-broken {
   border-color: rgba(240, 93, 123, 0.5);
@@ -922,7 +1284,7 @@ function removeGroup() {
 }
 .chip-warning {
   color: #f05d7b;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -932,18 +1294,16 @@ function removeGroup() {
   color: var(--text-secondary);
   cursor: pointer;
   padding: 0 2px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 .chip-remove:hover { color: #f05d7b; }
 
 .server-type-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
@@ -973,7 +1333,7 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .merge-toggle-section {
@@ -989,22 +1349,38 @@ function removeGroup() {
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.arr-link label {
+.arr-link {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.arr-link select {
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: inherit;
-  font-size: 13px;
-  max-width: 360px;
+.arr-link-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
+.arr-link-name {
+  font-size: var(--fs-small);
+  color: var(--text-primary);
+}
+
+.auto-send-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 8px; }
+.auto-send-thumb { display: flex; flex-direction: column; gap: 4px; margin-left: 26px; max-width: 360px; }
+.auto-send-thumb.on-change-field { margin-left: 0; }
+
+.library-default { display: flex; flex-direction: column; gap: 8px; }
+.library-default .label-text { margin-bottom: 0; }
+.default-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.default-grid label { display: flex; flex-direction: column; gap: 2px; }
+.default-grid .help-text { margin-top: 0; }
+.default-grid select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-small); }
+.warn-text { color: #fbbf24; }
+.design-row { display: flex; flex-direction: column; gap: 2px; max-width: 360px; }
+.design-row .help-text { margin-top: 0; }
+.design-row select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); }
 .auto-gen-section {
   margin-top: 14px;
   padding-top: 14px;
@@ -1012,8 +1388,8 @@ function removeGroup() {
 }
 .checkbox-label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .checkbox-label input[type="checkbox"] { width: auto; cursor: pointer; }
-.checkbox-label span { font-weight: 500; color: var(--text-primary); font-size: 13px; }
-.unsaved-dot { font-weight: 600 !important; color: #f0c040 !important; font-size: 11px !important; white-space: nowrap; }
+.checkbox-label span { font-weight: 500; color: var(--text-primary); font-size: var(--fs-small); }
+.unsaved-dot { font-weight: 600 !important; color: #f0c040 !important; font-size: var(--fs-caption) !important; white-space: nowrap; }
 .preset-selection { margin-top: 10px; margin-left: 24px; }
 .preset-selection select {
   padding: 6px 8px;
@@ -1021,15 +1397,15 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   width: 100%;
 }
-.label-text { display: block; font-weight: 500; color: var(--text-primary); font-size: 13px; margin-bottom: 4px; }
-.help-text { display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px; line-height: 1.3; }
+.label-text { display: block; font-weight: 500; color: var(--text-primary); font-size: var(--fs-small); margin-bottom: 4px; }
+.help-text { display: block; font-size: var(--fs-caption); color: var(--text-muted); margin-top: 4px; line-height: 1.3; }
 
 .plex-only-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 5px;
@@ -1040,7 +1416,7 @@ function removeGroup() {
 }
 
 .no-labels-hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   font-style: italic;
   margin: 0;
@@ -1060,9 +1436,9 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(61, 214, 183, 0.1);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 .scan-btn:hover:not(:disabled) { background: rgba(61, 214, 183, 0.2); border-color: var(--accent); }
@@ -1073,20 +1449,20 @@ function removeGroup() {
   border-radius: 6px;
   background: rgba(255, 0, 0, 0.1);
   color: #ff6b6b;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .remove-btn:hover:not(:disabled) { background: rgba(255, 0, 0, 0.2); border-color: #ff6b6b; }
 
 .scan-error {
   margin: 8px 0 0 0;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: #f05d7b;
 }
 
 .link-hint {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   margin: 0;
   padding: 0 12px 10px;
@@ -1102,7 +1478,7 @@ function removeGroup() {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 .group-status-row {
   display: flex;
@@ -1126,4 +1502,72 @@ function removeGroup() {
   font-weight: 600;
 }
 .group-status-link:hover { text-decoration: underline; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .icon-btn:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .edit-toggle:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .summary-type.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .summary-type.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .summary-type.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .summary-type.silo { color: color-mix(in srgb, #4f8fd6 55%, black); }
+:root[data-theme='light'] .summary-warn { color: color-mix(in srgb, #ffb86b 55%, black); }
+:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .chip-warning { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .chip-remove:hover { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .server-type-badge.plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .server-type-badge.jellyfin { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.emby { color: var(--text-secondary); }
+:root[data-theme='light'] .server-type-badge.silo { color: color-mix(in srgb, #4f8fd6 55%, black); }
+:root[data-theme='light'] .unsaved-dot { color: color-mix(in srgb, #f0c040 55%, black) !important; }
+:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .scan-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .remove-btn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .scan-error { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .group-status-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+.ld-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lp-head-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.map-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
+.map-toggle:hover, .map-toggle.on { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
+
+/* v1.9.109: the pop-out's numbered sections (same pieces as the Settings pages). */
+.lp-sub { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -6px 0 14px; font-size: var(--fs-small); color: var(--text-secondary); }
+.lp-sub-rules { color: var(--accent); }
+.lp-body { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; align-items: start; }
+.lp-nav { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 2px; }
+.lp-nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.lp-nav-item:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.04); }
+.lp-nav-item.on { color: var(--text-primary); font-weight: 600; background: rgba(61, 214, 183, 0.12); box-shadow: inset 0 0 0 1px rgba(61, 214, 183, 0.35); }
+.lp-nav-n { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 6px; background: rgba(148, 163, 184, 0.15); font-size: var(--fs-caption); font-weight: 700; }
+.lp-nav-item.on .lp-nav-n { background: var(--accent); color: #0b0f17; }
+.lp-nav-count { margin-left: auto; padding: 0 7px; border-radius: 9px; background: rgba(61, 214, 183, 0.15); color: var(--accent); font-size: var(--fs-caption); }
+.lp-nav-note { margin: 12px 0 0; padding: 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); font-size: var(--fs-caption); line-height: 1.45; color: var(--text-muted); }
+.lp-content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.lp-sec { scroll-margin-top: 76px; display: flex; flex-direction: column; gap: 10px; }
+.lp-sec-head { display: flex; align-items: flex-end; gap: 12px; }
+.lp-sec-titles { flex: 1; min-width: 0; }
+.lp-sec-head h3 { margin: 0; font-size: var(--fs-lead); font-weight: 700; color: var(--text-primary); }
+.lp-sec-head p { margin: 2px 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.lp-panel { padding: 14px 16px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; background: rgba(255, 255, 255, 0.025); display: flex; flex-direction: column; gap: 14px; }
+.lp-panel > * { margin-top: 0 !important; }
+.lp-panel > .auto-send-section, .lp-panel > .arr-link, .lp-panel > .merge-toggle-section, .lp-panel > .auto-gen-section, .lp-panel > .library-actions, .lp-panel > .labels-section { padding-top: 0; border-top: 0; }
+.lp-panel > * + .labels-section, .lp-panel > * + .group-status { padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.lp-panel > .group-status { margin: 0; }
+.lp-panel > .linked-card { border: 0; background: none; }
+.lp-divider { height: 1px; background: rgba(255, 255, 255, 0.06); }
+.lp-panel :deep(.mode-rules) { margin-top: 0; padding-top: 0; border-top: 0; }
+.lp-panel :deep(.rules-title) { display: none; }
+.lp-danger .lp-panel { border-color: rgba(255, 107, 107, 0.3); background: rgba(255, 107, 107, 0.05); }
+.lp-danger .library-actions { flex-wrap: wrap; }
+.lp-danger .remove-btn { margin-left: auto; }
+@media (max-width: 800px) {
+  .lp-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lp-nav { position: static; flex-direction: row; overflow-x: auto; gap: 4px; }
+  .lp-nav-item { white-space: nowrap; }
+  .lp-nav-note { display: none; }
+}
+:root[data-theme='light'] .lp-panel { background: rgba(0, 0, 0, 0.02); border-color: rgba(0, 0, 0, 0.1); }
+:root[data-theme='light'] .lp-nav-item.on .lp-nav-n { color: #fff; }
 </style>

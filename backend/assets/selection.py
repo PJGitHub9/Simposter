@@ -3,6 +3,8 @@ from io import BytesIO
 from PIL import Image
 import numpy as np
 import colorsys
+import threading
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
@@ -47,16 +49,43 @@ def _tmdb_thumb(url: str) -> str:
         return url
 
 
+# v1.9.152: a logo's colour never changes, but every preview (and the thumb art
+# preview beside it, and each logo pick within one render) downloaded and
+# measured up to six logos again. Keep the answers for this run of Simposter.
+_LOGO_COLOR_CACHE: "OrderedDict[str, dict]" = OrderedDict()
+_LOGO_COLOR_CACHE_MAX = 4000
+_LOGO_COLOR_LOCK = threading.Lock()
+
+
 def analyze_logo_color(url: str) -> dict:
     """
     Fast logo color analysis using HSV color space on a thumbnail image.
     Returns dict with 'brightness' (0-255) and 'saturation' (0-1).
     """
+    with _LOGO_COLOR_LOCK:
+        hit = _LOGO_COLOR_CACHE.get(url)
+        if hit is not None:
+            _LOGO_COLOR_CACHE.move_to_end(url)
+            return dict(hit)
+    result = _analyze_logo_color(url)
+    if result.get("valid"):  # a failed download is tried again next time
+        with _LOGO_COLOR_LOCK:
+            _LOGO_COLOR_CACHE[url] = dict(result)
+            while len(_LOGO_COLOR_CACHE) > _LOGO_COLOR_CACHE_MAX:
+                _LOGO_COLOR_CACHE.popitem(last=False)
+    return result
+
+
+def _analyze_logo_color(url: str) -> dict:
     try:
         thumb = _tmdb_thumb(url)
         r = requests.get(thumb, timeout=8)
         r.raise_for_status()
-        img = Image.open(BytesIO(r.content)).convert("RGBA")
+        data = r.content
+        from .. import svg_render
+        if svg_render.looks_like_svg(data, thumb, r.headers.get("content-type", "")):
+            data = svg_render.svg_to_png(data, max_side=512) or b""
+        img = Image.open(BytesIO(data)).convert("RGBA")
         # Downscale further to cap work (keeps transparency)
         max_w = 256
         if img.width > max_w:
@@ -77,12 +106,16 @@ def analyze_logo_color(url: str) -> dict:
         if valid_pixels.shape[0] > 20000:
             valid_pixels = valid_pixels[:: int(valid_pixels.shape[0] / 20000) or 1]
 
-        valid_pixels_norm = valid_pixels / 255.0
-        hsv_values = [colorsys.rgb_to_hsv(p[0], p[1], p[2]) for p in valid_pixels_norm]
-        hsv_array = np.array(hsv_values)
+        # HSV saturation and value, as colorsys.rgb_to_hsv gives them, for all
+        # pixels at once (a Python loop over 20,000 pixels held the GIL for
+        # tenths of a second per logo, while other renders waited).
+        valid_pixels_norm = valid_pixels.astype(np.float64) / 255.0
+        maxc = valid_pixels_norm.max(axis=1)
+        minc = valid_pixels_norm.min(axis=1)
+        sat = np.where(maxc > 0, (maxc - minc) / np.where(maxc > 0, maxc, 1.0), 0.0)
 
-        avg_saturation = float(hsv_array[:, 1].mean())
-        avg_value = float(hsv_array[:, 2].mean())
+        avg_saturation = float(sat.mean())
+        avg_value = float(maxc.mean())
         avg_brightness = avg_value * 255
 
         return {"brightness": avg_brightness, "saturation": avg_saturation, "valid": True}
@@ -174,8 +207,11 @@ def pick_logo(logos: list, preference: str, white_fallback: str = "use_next", la
     if not logos:
         return None
 
-    # Filter out SVG logos since we don't have cairo/resvg dependencies
-    logos = [l for l in logos if not (l.get("url") or "").lower().endswith(".svg")]
+    # SVG logos are rendered with resvg-py (svg_render.py); only skip them if
+    # that isn't installed.
+    from .. import svg_render
+    if not svg_render.available():
+        logos = [l for l in logos if not (l.get("url") or "").lower().endswith(".svg")]
     if not logos:
         return None
 

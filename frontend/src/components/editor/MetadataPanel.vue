@@ -39,13 +39,13 @@
   justify-content: space-between;
   padding: 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   border: 1px solid var(--border);
 }
 
 .label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .value {
@@ -55,11 +55,11 @@
 .pill {
   padding: 6px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .success {
-  background: rgba(61, 214, 183, 0.15);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: #b4ffe5;
 }
 </style>

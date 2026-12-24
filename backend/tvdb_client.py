@@ -91,8 +91,8 @@ def _tvdb_get(path: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, A
         text = ""
         if hasattr(e, "response") and e.response is not None:
             text = str(e.response.text)[:500]
-        logger.warning("[TVDB] HTTP error url=%s status=%s body=%s", url, e.response.status_code if e.response else "unknown", text)
-        raise TVDBError(f"TVDB HTTP {e.response.status_code if e.response else 'error'}: {text}")
+        logger.warning("[TVDB] HTTP error url=%s status=%s body=%s", url, e.response.status_code if e.response is not None else "unknown", text)
+        raise TVDBError(f"TVDB HTTP {e.response.status_code if e.response is not None else 'error'}: {text}")
     except Exception as e:
         logger.warning("[TVDB] Request failed url=%s err=%s type=%s", url, e, type(e).__name__)
         raise TVDBError(f"TVDB request failed: {redact_secrets(e)}")

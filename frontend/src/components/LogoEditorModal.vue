@@ -98,10 +98,7 @@ async function fetchAvailableLogos() {
     const res = await fetch(endpoint)
     if (res.ok) {
       const data = await res.json()
-      availableLogos.value = (data.logos || []).filter((l: LogoSource) => {
-        const url = (l.url || '').toLowerCase()
-        return !url.endsWith('.svg') && !url.includes('.svg?')
-      })
+      availableLogos.value = (data.logos || [])
     }
   } catch {
     // silent
@@ -319,8 +316,8 @@ onMounted(fetchAvailableLogos)
 }
 
 .modal-panel {
-  background: #12151f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 14px;
   width: 100%;
   max-width: 680px;
@@ -336,21 +333,21 @@ onMounted(fetchAvailableLogos)
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
-  color: #eef2ff;
+  color: var(--text-primary);
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
 .modal-year {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #6b7a99;
   font-weight: 400;
 }
@@ -365,7 +362,7 @@ onMounted(fetchAvailableLogos)
   display: flex;
   transition: color 0.15s;
 }
-.btn-close:hover { color: #eef2ff; }
+.btn-close:hover { color: var(--text-primary); }
 
 .modal-body {
   padding: 18px 20px;
@@ -379,10 +376,8 @@ onMounted(fetchAvailableLogos)
 .section {}
 
 .section-label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: #6b7a99;
   margin-bottom: 10px;
   display: flex;
@@ -398,9 +393,9 @@ onMounted(fetchAvailableLogos)
 }
 
 .current-logo-area {
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   padding: 20px;
   display: flex;
   align-items: center;
@@ -419,13 +414,13 @@ onMounted(fetchAvailableLogos)
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: rgba(255, 255, 255, 0.25);
-  font-size: 12px;
+  color: color-mix(in srgb, var(--text-primary) 25%, transparent);
+  font-size: var(--fs-meta);
 }
 
 .logo-loading {
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 8px 0;
 }
 
@@ -437,8 +432,8 @@ onMounted(fetchAvailableLogos)
 
 .logo-thumb {
   position: relative;
-  background: #0a0b12;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-strong);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 8px;
   padding: 10px 14px;
   cursor: pointer;
@@ -450,13 +445,13 @@ onMounted(fetchAvailableLogos)
 }
 
 .logo-thumb:hover {
-  border-color: rgba(61, 214, 183, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   transform: translateY(-1px);
 }
 
 .logo-thumb.active {
-  border-color: var(--accent, #3dd6b7);
-  box-shadow: 0 0 0 1px var(--accent, #3dd6b7);
+  border-color: var(--accent, var(--accent));
+  box-shadow: 0 0 0 1px var(--accent, var(--accent));
 }
 
 .logo-thumb img {
@@ -478,12 +473,12 @@ onMounted(fetchAvailableLogos)
 
 .section-empty {
   color: #4a5568;
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 4px 0;
 }
 
 .upload-area {
-  border: 1.5px dashed rgba(255, 255, 255, 0.15);
+  border: 1.5px dashed color-mix(in srgb, var(--text-primary) 15%, transparent);
   border-radius: 10px;
   padding: 24px 20px;
   display: flex;
@@ -492,35 +487,35 @@ onMounted(fetchAvailableLogos)
   gap: 8px;
   cursor: pointer;
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   transition: border-color 0.15s, background 0.15s;
   text-align: center;
 }
 
 .upload-area:hover, .upload-area.drag-over {
-  border-color: rgba(61, 214, 183, 0.5);
-  background: rgba(61, 214, 183, 0.03);
-  color: #c9d1e0;
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+  color: var(--text-primary);
 }
 
 .upload-area.has-file {
   border-style: solid;
-  border-color: rgba(61, 214, 183, 0.3);
-  background: rgba(61, 214, 183, 0.04);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 
 .upload-preview {
   max-height: 70px;
   max-width: 100%;
   object-fit: contain;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 6px;
   padding: 6px 12px;
 }
 
 .upload-filename {
-  font-size: 11px;
-  color: #a8b3cf;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   word-break: break-all;
 }
 
@@ -530,9 +525,9 @@ onMounted(fetchAvailableLogos)
   color: rgba(255, 100, 100, 0.8);
   border-radius: 6px;
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-clear-upload:hover {
   background: rgba(255, 100, 100, 0.1);
@@ -540,7 +535,7 @@ onMounted(fetchAvailableLogos)
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
 }
@@ -550,9 +545,9 @@ onMounted(fetchAvailableLogos)
   color: #ff8080;
 }
 .feedback.success {
-  background: rgba(61, 214, 183, 0.1);
-  border: 1px solid rgba(61, 214, 183, 0.25);
-  color: #3dd6b7;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
 }
 
 .modal-footer {
@@ -561,34 +556,34 @@ onMounted(fetchAvailableLogos)
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .btn-cancel {
   background: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #a8b3cf;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.btn-cancel:hover:not(:disabled) { color: #eef2ff; border-color: rgba(255,255,255,0.2); }
+.btn-cancel:hover:not(:disabled) { color: var(--text-primary); border-color: color-mix(in srgb, var(--text-primary) 20%, transparent); }
 .btn-cancel:disabled { opacity: 0.5; cursor: default; }
 
 .btn-send {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--accent, #3dd6b7);
+  background: var(--accent, var(--accent));
   border: none;
   color: #0a0b12;
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -601,4 +596,16 @@ onMounted(fetchAvailableLogos)
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-year { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .section-label { color: var(--text-secondary); }
+:root[data-theme='light'] .logo-loading { color: var(--text-secondary); }
+:root[data-theme='light'] .upload-area { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-clear-upload { color: color-mix(in srgb, rgba(255, 100, 100, 0.8) 55%, black); }
+:root[data-theme='light'] .btn-clear-upload:hover { color: color-mix(in srgb, #ff6464 55%, black); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
 </style>

@@ -10,49 +10,2457 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: 'v1.8.107',
-    date: '2026-12-22',
+    version: 'v2.0.0',
+    date: '2026-12-24',
     sections: [
       {
         title: 'Changed',
         items: [
-          "Installs on the simposter-v2 image are now told to switch to webui-overhaul-dev, which has Simposter v2. No changes to how the app works.",
+          'Simposter v2 is now the stable release: the latest image moves from v1.8 to v2.0.0. Nothing changes for installs already on webui-overhaul-dev.',
+          'Coming from v1.8? The Upgrading page in the docs now says to make a Full backup first and how to go back to v1.8 (the v1.8-stable image) if you need to.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.180',
+    date: '2026-12-24',
+    sections: [
+      { title: 'Added', items: ['The docs website has a new How it works tab: flowcharts of what Simposter does when a webhook, a scan, Batch Edit or a retry runs, including poster plans, MediUX, fallbacks and upgrades. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.179',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A new starter title card preset, simposter-titlecardcoded: the simposter-titlecard look with the episode code (S01E05) under the episode name, using the second text box. Get it with Presets \u2192 Import \u2192 Import Simposter defaults.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.178',
+    date: '2026-12-24',
+    sections: [
+      { title: 'Fixed', items: ['A few lists on the docs website showed as numbered steps by mistake. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.177',
+    date: '2026-12-24',
+    sections: [
+      { title: 'Changed', items: ['The docs website is easier to scan: long paragraphs are now tables, lists and diagrams, and the comparison with Posterizarr is up to date. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.176',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Changed', items: ['The docs website has screenshots for the last few pages that had none: the v2 tour, Silo, the Retry Queue and collections. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.175',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Changed', items: ['The docs website has new screenshots of the current version, including pages that had none, like Backups and Title cards. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.174',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Added', items: ['A script that takes the docs website\'s screenshots from a demo setup with made-up titles. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.173',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Changed', items: ['The README on GitHub is now short and points to the docs website for everything else. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.172',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Changed', items: ['The Help page\'s Docs button (it was called User guide) opens the new docs website.'] },
+    ],
+  },
+  {
+    version: 'v1.9.171',
+    date: '2026-12-23',
+    sections: [
+      { title: 'Changed', items: ['The Simposter docs are now online at pjgithub9.github.io/Simposter, with search. No changes in the app itself.'] },
+    ],
+  },
+  {
+    version: 'v1.9.170',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'The docs are reorganized into short pages and set up as a searchable website: getting started, every page of the app, overlays, servers and automation, a settings reference and troubleshooting. New pages cover title cards, backups and upgrading to v2. No changes in the app itself.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.169',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Title cards can have a second text box, with its own text, font, size, weight, color, case, letter spacing and position. Use it for the episode name big and the episode code small, or anything else. Turn it on in the title card designer under Text \u2192 Second text box; its box shows on the preview as Text 2. A style you leave empty follows the main text, and both share the shadow and outline. Existing title card presets look the same until you turn it on.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.168',
+    date: '2026-12-22',
+    sections: [
+      { title: 'Changed', items: ['Simposter v2 is now on the webui-overhaul-dev branch. Coming from v1.8, your settings, presets and posters carry over, and a short tour shows what changed.'] },
+    ],
+  },
+  {
+    version: 'v1.9.167',
+    date: '2026-12-22',
+    sections: [
+      { title: 'Changed', items: ['The welcome tour, What\'s new and Settings now say "Simposter v2" instead of "Simposter 2".'] },
+    ],
+  },
+  {
+    version: 'v1.9.166',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "If Simposter restarts during the setup's artwork backup, a message now says your existing titles weren't done, and the unfinished copy shows as \"Stopped early\" in Backup & Restore, where you can delete it.",
+          "Settings \u2192 Media Servers: removing an older webhook before adding the new one no longer loses its preset. Libraries without a design preset take it over.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.165',
+    date: '2026-12-22',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Setup wizard: your existing posters are only replaced when the artwork backup really saved them. A title whose artwork couldn't be saved is left as it is, and if the backup doesn't start or finish, nothing is changed. A message says what was left alone.",
+          "Switching from an older webhook to one per library keeps the look: a library with no design preset now takes over the preset the older webhook used. Libraries that still have none are marked in the v2 tour and in Settings \u2192 Libraries.",
+          "Setup wizard: a change you make after going Back from a later step is now saved.",
+          "A new title whose poster comes from a boxset you follow also gets its library's backdrop and thumb art.",
+          "Settings \u2192 Libraries: Discard no longer leaves \"Unsaved Changes\" on when Labels to remove was empty.",
+          "Restoring title cards no longer writes \"duplicate column name\" errors to the log.",
+          "The v2 tour's last page reads as proper sentences.",
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          "The wizard's Radarr & Sonarr step says that something downloaded before you press Finish may already get a poster.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.164',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Updated libraries: FastAPI, Uvicorn, Apprise, pydantic-settings, PyYAML and Vue Router, plus build tools (the same updates as main v1.8.105 and v1.8.106). No changes to how the app works.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.163',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Library settings \u2192 Artwork \u2192 Backdrop now works like Thumb art: pick \"Simposter design\" under From, then the backdrop preset under Preset. \"TMDb (first textless)\" sends the backdrop as it is. With MediUX (auto pick), Until then can make the backdrop with one of your backdrop presets. Libraries set up with a backdrop preset in v1.9.161 show as Simposter design with that preset, and nothing about what they send changes.",
+          "Batch Edit: the backdrop choice next to Backdrops reads \"Backdrop: TMDb, as it is\" or the backdrop preset's name.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.162',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Collection posters never get overlays, whether you make them with a poster preset, a Collection (Simposter) preset or Kometa. The editor hides Overlays for collections, Collection (Simposter) presets have no Overlays tab, and a collection poster is drawn without overlays even if its preset has some.",
+          "Overlay Refresh no longer tracks or redraws collection posters. Collections it was tracking are dropped from it on its next run.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.161',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          "Presets → Backdrop: presets for a title's backdrop, the wide background every server shows (Plex, Jellyfin, Emby and Silo). A new one starts as the plain backdrop, and the backdrop designer adds a fade, vignette, grain, logo, text or thumb art overlays on the same 16:9 canvas as thumb art. Pick one under a library's Artwork (Backdrop, Design) for automatic sends, or next to Backdrops in Batch Edit. Without one, backdrops are sent as they are. MediUX backdrops always go as the creator made them.",
+          "Presets → Collection (Simposter): saved looks for collection posters you make in the poster editor, kept apart from your poster presets. Start one from a poster preset on the Presets page, or open a collection, choose Simposter and click Save As. The editor lists collection presets first for collections, and poster presets still work there. Collection posters are still only made by hand: no webhook or scan touches them.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          "Boxsets: with Follow boxset ticked, the button reads \"Apply and follow boxset\". How many titles it applies to is in its tooltip.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          "Settings → Libraries: ticking or unticking a Plex label under \"Labels to remove when sending to Plex\" now marks the library Unsaved like any other change (the section and side menu show it, closing asks to save), and Discard puts the labels back as saved.",
+          "The thumb art editor's preset list no longer offers title card presets as poster presets.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.160',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          "Setup wizard, Your existing titles: \"Back up the artwork your servers have now\" (ticked on a new install) saves every library's posters, season posters, logos, backdrops, square art and thumb art, and with \"Include episode title cards\" every episode's title card, before Simposter changes anything. The step shows a rough size and your free space. It runs in the background after Finish, and the existing-titles run of each library waits for its backup.",
+          "Backup / Restore, Full backups: every library's artwork in one copy that later backups never overwrite. The wizard's copy is called Before Simposter, and \"Back up everything now\" makes another. Restore the titles you tick, one library or everything, choosing which kinds of art; each file goes back to the item it came from.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.159',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Library scans make no automatic posters until the setup wizard is finished. Before, the wizard's own scan could start making posters while you were still on the later steps, before the TMDb key, presets and your choice for the titles already there were saved.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.158',
+    date: '2026-12-21',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Setup wizard → Performance: \"Send the saved copy (faster)\" is now the default for new installs. Existing installs keep the choice they have.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          "New titles only: a library's first Plex scan now only records the titles already there. Before, on a new install the first scan could count every title as new and make a poster for each one, even with New titles only picked. The same goes for a Plex library added later. Jellyfin, Emby and Silo scans already worked this way.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.157',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Setup wizard: when Radarr or Sonarr can't reach Simposter to add its webhooks, the Group settings step now says which and why, and the Finish page reminds you. Before, a short-lived message was easy to miss.",
+          "Welcome to Simposter 2 tour: the Radarr and Sonarr step is now the same as the wizard's. You can add both Radarr and Sonarr, tick the libraries each one serves, and add a webhook for each library.",
+          "Settings → Media Servers → Webhooks: the Simposter address starts as the one your existing webhooks use, not your browser's.",
+          "Clearer wording in a few Radarr/Sonarr webhook messages.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.156',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Settings → Media Servers: each Radarr and Sonarr card has a Libraries list. Tick the libraries it serves there. Each library uses one Radarr or Sonarr, so ticking one that's on another moves it, and unticking it leaves it with none.",
+          "The webhook dropdowns on the card are gone. Each ticked library gets its own webhook, drawn with its library's design preset: Add webhook adds the missing ones, and once a Radarr or Sonarr has webhooks, saving after a tick or untick moves or removes that library's webhook.",
+          "A library's page (Rules) shows its Radarr or Sonarr with its address and an Edit link to the card, instead of a dropdown. Its rules still use that one's tags.",
+          "Setup wizard: the Radarr & Sonarr step has the same Libraries checkboxes, and the Group settings step shows what you ticked.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.155',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Changed Outside Simposter now tells you when a collection poster is changed on your server. Collection posters are made by hand, so Simposter only lists it (and notifies you if you chose notify or put back) and never puts one back on its own.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Setup wizard: with "Add a webhook for each library" ticked and no Simposter address, Next now asks for the address instead of moving on and adding no webhooks.',
+          "Switching to one webhook per library: if one Radarr or Sonarr can't be reached, the others still switch over, and the message says which one failed. That one keeps its older webhooks.",
+          "Settings → Media Servers: says why Add webhook is greyed out when the Simposter address is missing.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.154',
+    date: '2026-12-20',
+    sections: [
+      {
+        title: 'Security',
+        items: [
+          "An image download now goes to the exact address Simposter's safety check approved. Before, a site could pass the check with a public address and then point the download at a device on your home network.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.153',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          "Image downloads look up the site's address once every two minutes instead of four times per image. On a network whose DNS sometimes stalls, each extra lookup could add 5 seconds to a preview.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.152',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          "Picking a white logo remembers each logo's colour, so previews and thumb art previews no longer download and check the same logos every time.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The preview log line now says how long choosing the art and drawing took, and a slow image download is logged with its size.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.151',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          "Previews no longer wait for MDBList lists that are due a refresh: the saved copy is used and the list is refreshed in the background, like the other list services. Overlay Refresh still gets the latest lists first.",
+          'Batch Edit sends one preview after you change the template, preset or title, instead of one per change.',
+          'If the same preview is asked for again while it is still being drawn, both get the one picture instead of drawing it twice.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.150',
+    date: '2026-12-19',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Changed Outside Simposter: putting back a poster on Jellyfin, Emby or Silo no longer fails with "No cached poster" when the poster was first made for Plex. Simposter draws it again instead.',
+          "Following a MediUX set: the log now says what each error was, not just how many.",
+        ],
+      },
+      {
+        title: 'Faster',
+        items: [
+          'Overlay Refresh draws a poster once for all your servers instead of once per server, so a big refresh (like a daily countdown overlay) takes about a third of the time.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.149',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlays: the Poster, Title card and Thumb art tabs are bigger and sit on their own row under Your overlays, styled like the Settings tabs.',
+          'Overlays: Scheduler and Advanced (live Kometa files) are open by default, as full sections like the others.',
+          'Live Kometa files: each file is a clearer card, with its buttons shown as buttons and a dot beside its status.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.148',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Radarr/Sonarr webhooks are never added next to an older webhook for every library, so a title is never sent twice. A note says how to switch that Radarr/Sonarr to one webhook per library.',
+          "Changing a library's Radarr/Sonarr in Settings only moves that library's webhook.",
+          'Setup wizard: a library moved to another Radarr/Sonarr takes its webhook with it, even with the webhook tick off.',
+          'Setup wizard: a changed Simposter address also updates your existing webhooks, and http:// is added if you leave it out.',
+          'Setup wizard: the address field no longer depends on which Radarr/Sonarr answered last, and says when they use different addresses.',
+          'The note after a webhook change says exactly what was added, moved or removed.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.147',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Presets: when you have no thumb art (or title card) overlays yet, a preset's Overlays tab says so and links straight to the right part of the Overlays page.",
+          'The Overlays tab on a preset shows how many overlays it carries.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.146',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "The wizard checks older webhooks again before removing them, so a library you moved never ends up without one",
+          'Unticking "Add a webhook for each library" now adds none',
+          'The wizard shows the address your webhooks already use, and uses yours if you change it',
+          'The "On Import is off" warning is back in the wizard',
+          "Changing a library's Radarr/Sonarr in Settings moves its webhook when you save",
+          "A library's webhook can only go in the Radarr/Sonarr it uses; addresses show their path too",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.145',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The wizard\'s Radarr/Sonarr step only connects them now, each shown with its address (host:port); one tick adds a webhook for each library after the next step',
+          'Each library uses exactly one Radarr or Sonarr: "Not linked" is gone, and a new library starts on the first enabled one',
+          'Radarr/Sonarr lists in the wizard and Settings show "Name (host:port)" so you can tell them apart',
+          'Older Simposter webhooks can be ticked for removal in the wizard; they go once the new per-library ones are in',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.144',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Older webhooks (no library in the address) search Plex first, then your Jellyfin/Emby libraries, so Jellyfin-only titles get their poster',
+          "A title found earlier no longer stops the older webhook on a later download when every library's webhook misses",
+          'A library webhook that arrives after the older one already ran for a title is skipped, so nothing is drawn twice',
+          'The setup wizard reads switched-off Radarr/Sonarr webhooks too, so unlinked libraries keep their webhook',
+          'Webhook docs and hints: "first enabled" Radarr/Sonarr, per-library test address, 401 for a wrong secret',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.143',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Re-running the setup wizard no longer leaves a library you moved to another Radarr or Sonarr without a webhook.",
+          "A kept older webhook no longer draws a title a second time when one library's webhook missed it.",
+          "Setting a library back to Not linked removes its webhook from the Radarr or Sonarr that no longer serves it.",
+          "A webhook for a library that's gone searches every library instead of blocking the title.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.142',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Re-running the setup wizard moves a library's webhook when you link the library to another Radarr or Sonarr.",
+          "A library that isn't linked gets its webhook from the first Radarr or Sonarr only, and the wizard says so.",
+          "Webhooks with a library id in their address are recognised, and a title still gets its poster when a kept older webhook was skipped.",
+          "The webhook URL maker in Settings, Automation now needs a library.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.141',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'An older Simposter webhook kept next to the per-library ones no longer draws a title twice.',
+          "Libraries not linked to a Radarr or Sonarr get a webhook from the first one, and the wizard moves webhooks to match the links you set.",
+          "With one Radarr for two libraries, the other library's webhook stops quietly instead of logging an error.",
+          "Settings, Automation's webhook address uses the library's id, and older addresses by name are recognised.",
+          'MediUX title cards with no creators ranked also work for shows whose poster is from MediUX.',
+          "Wizard re-runs keep each library's Radarr/Sonarr link; Set up webhooks no longer needs a default preset.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.140',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Radarr and Sonarr get a webhook for each library, named after it. There's no all-libraries webhook any more; older ones keep working and are offered for removal.",
+          "The wizard's last page lists the presets you really have and names your default poster preset.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          "The wizard's title card and thumb art ticks name the preset they use, and stay off without one. Silo shows the thumb art tick when it sends thumb art as the backdrop.",
+          'MediUX title cards with no creators ranked take the most popular set that has title cards.',
+          "What's new no longer pops up right after the v2 tour, and the tour's preset import keeps starter presets you edited.",
+          'Saving the scan schedule starts or stops it right away, and it keeps running after a restart.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.139',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "The setup wizard's look step can turn on title cards for new episodes, thumb art and backdrops.",
+          'The wizard can rank MediUX creators when a library uses MediUX, and has a Silo switch to send thumb art as the backdrop.',
+          'After adding one webhook for every library, Radarr/Sonarr setup offers to remove your older webhooks.',
+          "What's new remembers the last version you saw on the server, so it doesn't show again in another browser.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          "The wizard's group settings show one line per library, with Walk me through it and Edit.",
+          'TVDB is optional in the wizard. Skip setup still imports the starter presets.',
+          'MediUX (auto pick) with no creators ranked takes the most popular set.',
+          "A preset named in a webhook address now wins over the library's preset.",
+          'The v2 tour names the two scheduling changes and only ticks starter presets for Simposter-design libraries.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Re-running the wizard no longer overwrites starter presets you changed.',
+          'The poster setup guide no longer pops up right after the wizard.',
+          'Upgrading from v1 no longer changes where TV posters are saved.',
+          'Radarr and Sonarr webhooks for the same id no longer share a cooldown.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.138',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Import from MediUX can fill missing thumb art with a thumb art preset or the rule\'s or library\'s choice (Jellyfin and Emby).',
+          'A short note on thumb art versus backdrops where you pick them: the backdrop is the wide background on every server; thumb art is the wide tile Jellyfin and Emby show in rows, and Plex has none.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          '"What the import will do" is a few short lines now.',
+          'Movie libraries no longer mention title cards in Import from MediUX.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.137',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Overlays on the thumb art Jellyfin and Emby already have: in a library\'s Artwork box, set Thumb art to Keep the server\'s and pick Overlays from a thumb art preset, or do it per label or tag rule. Overlays are always drawn on a clean copy, and turning it off puts the server\'s image back. Thumb art Simposter made itself is left alone.',
+          'Overlay Refresh has a Thumb art part with its own buttons, and a scheduled refresh runs it after posters and title cards.',
+          'Saving a thumb art preset or overlay offers to refresh the titles that use it.',
+        ],
+      },
+      {
+        title: 'Removed',
+        items: ['Batch Edit > Title cards: Check overlays is gone. The library\'s Overlay Refresh does the same.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.136',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Thumb art overlays: make them in Overlays, under Thumb art overlays, with a 16:9 preview. Pick them for a thumb art preset on the Presets page or in the thumb art designer (Extras). They go on all thumb art made with the preset, with each title\'s own values.',
+          'With UI animations on, History rows slide in when the page opens.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['The UI animations setting is now in Settings > Performance.'],
+      },
+      {
+        title: 'Fixed',
+        items: ['Batch Edit > Title cards: the preview shows the show\'s first episode card made with the picked preset, instead of the poster.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.135',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Thumb art and title cards work without a TMDb API key: the designers, the Thumb art window and Batch Edit use the backdrop and logo your media server already has, and say so. This fixes "Couldn\'t load images (error 400)".',
+          'Title card episode images still need TMDb, so without a key title cards use the show\'s backdrop.',
+          'When neither TMDb nor your media server has a backdrop, the message now says that plainly.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.134',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'More animations, with Settings > Advanced > UI animations on: buttons give under a press, Batch Edit\'s mode cards lift, its bottom bar slides up and its count pops, and a light sweeps across a running import.',
+          'Batch results slide in as each title finishes, the closing line glows, and errors give a small shake.',
+          'Unsaved marks pop in and a changed library section\'s amber edge draws in; the Saved line in Settings rises in with a glow.',
+          'Settings sections fade in, the accent bar beside the open page grows in, list rows and title cards appear a few at a time, and success ticks draw themselves.',
+          'Batch Edit\'s Import button keeps its progress line to one line while it runs.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.133',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The MediUX import now shows which title it\'s on and what it\'s doing (finding a set, sending the poster, title cards and so on), and ends with what it did: how many got a set, were filled or skipped, and how many pieces were sent.',
+          'A library\'s walkthrough step "When should new shows get their artwork?" is now "What happens when a new show is added?", with plainer options. The poster switch only shows for Simposter design posters, since MediUX and server posters are always sent for new titles.',
+          'The same wording is used in a library\'s Artwork settings, the library map, Help and the docs.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.132',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Batch Edit\'s three tabs now look alike: the same tick boxes, help text, spacing, dropdowns and buttons, lined up the same way.',
+          'The TV page title is Batch Edit, as in the side menu, and some wording on the tabs is clearer.',
+          'Batch Edit\'s run summary uses the theme\'s text colours.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.131',
+    date: '2026-12-18',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A library\'s Walk me through it now opens in front of the library\'s window, and Escape closes only the walkthrough.',
+          'Changes in a library\'s window now show as unsaved: each changed section is marked Not saved yet, and Done, Escape or a click outside asks to save, keep editing or discard.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Batch Edit, Import from MediUX: pick the titles, check What the import will do, then press Import in the bar at the bottom. Every option is folded under All options, in the walkthrough\'s order.',
+          'The walkthrough waits until titles are picked, and is also in the bottom bar.',
+          'New starting choices: your creator order only, every piece, gaps and titles with no set filled with the rule\'s or library\'s choice, and Start over.',
+          'The walkthrough and form now warn that filling gaps can mix title cards from different creators and presets.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.130',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Every walkthrough now looks like the rest of Simposter: the Poster setup guide, a library\'s Artwork walkthrough and Batch Edit\'s Import from MediUX walkthrough share one frame with the app\'s buttons, a step count with a progress bar, and choices that light up in your theme colour when picked.',
+          'With UI animations on (Settings, Advanced), walkthroughs fade in, each step rises in and the progress bar slides along.',
+          'First-run setup, What\'s new in Simposter 2 and Tour of the pages now follow your theme instead of fixed dark colours.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.129',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Walk me through it for a library\'s Artwork (Settings, Libraries, Edit): one question at a time, from where posters come from to title cards, backdrops and rules, ending with what the library will do in plain words. It fills in the Artwork box; Save Changes keeps it.',
+          'Walk me through it in Batch Edit\'s Import from MediUX: whose sets, which pieces, what fills the gaps and what happens to titles that already have artwork, with a plain summary. It fills in the form; nothing is sent until you press Import.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.128',
+    date: '2026-12-17',
+    sections: [
+      { title: 'Added', items: ['Batch Edit, Import from MediUX: Fill gaps from your other creators first. With Your creator order, a piece the picked set lacks comes from the next ranked creator who has it, and only what none of them has gets the fill.', 'Batch Edit, Import from MediUX: Include titles on MediUX (auto pick). Off by default, so titles already on auto pick are left alone.', 'The Poster plan card says when a title follows a MediUX set for its season posters or other pieces while the show poster gets the plan.', 'Batch Edit, Import from MediUX: Replace pieces from creators not in your ranking. With Your creator order, a fill ticked and the most popular fallback off, a gap that follows a creator who isn\'t in your ranking (say what a most popular set pick left behind) gets the fill and then waits for your creators. Results list what was replaced.', 'Shows filled with Batch Edit\'s Import from MediUX keep their Fill with choice for posters and title cards. A new season or episode the set has nothing for gets the same fill right after Sonarr reports it or a library scan finds it. A show with no set yet is checked for one on MediUX at that moment too, not only once a day.', 'Followed MediUX sets can switch to a better creator: turn on Switch followed sets to a higher-ranked creator under Preferred MediUX creators (Settings, Sources). When a creator higher in your list posts a set for a title that follows someone else\'s, the nightly check imports it and follows it instead, and tells you. Pieces you changed by hand stay, and sets you import in a title\'s window stay unless you allow those too.', 'Batch Edit\'s Import from MediUX has Start over with these choices, under What Simposter sent before. With a fill ticked, every selected title gets its set and your Fill with choices as if nothing was sent before: pieces that follow another set, earlier fillers and title cards Simposter made are replaced, and the fillers wait for the creator. Use it to resend a new title card preset to many shows until MediUX has their cards. Title cards you picked by hand in a title\'s window are kept. Results list what was started over.', 'Title card overlays, first built by Xornop (pull 116). Thank you! Overlays on the server\'s own title cards. Overlays has two lists now, Poster overlays and Title card overlays. Put title card overlays in a title card preset (Presets, its Overlays tab), then pick that preset for a library (Settings, Libraries, Artwork, Title cards: Keep the server\'s, Overlays from) or in a label or tag rule (Title cards: Keep the server\'s, with overlays). Title cards Simposter designs with the preset get them too: add them on the title card designer\'s Extras tab, and its preview shows them on the episode you pick.', 'Overlay Refresh keeps them up to date, and new episodes get them shortly after Sonarr or Tautulli reports them. Saving a title card overlay or preset offers to refresh the shows that use it.', 'Maintainerr episode collections (like Episodes Leaving Plex) count now: an episode\'s title card is checked against its own collections first, then its season\'s and show\'s.', 'Text layers can use {episode_code}, {episode_title}, {episode} and {season_number}. A title card overlay previews on a TV show you pick, on the episode you pick, using that episode\'s own title card and its code and title.', 'For a frame or border over the whole title card, use a Full-card image layer. Picking a full-size image for an Image layer switches it to one, so it reaches every edge.', 'MediUX title cards can have Simposter overlays too, separate from the poster\'s. Pick a title card preset under Card overlays when you import a MediUX set, for a library (Artwork, Title cards: From MediUX, Overlays), or in a MediUX rule (Title card overlays). A MediUX + overlays rule can also pick its own poster overlay preset. The creator\'s cards stay followed, and Overlay Refresh keeps their overlays up to date.', 'A library\'s title cards can come From MediUX with any poster choice (Settings, Libraries, Artwork, Title cards), with optional overlays from a title card preset. With a Simposter design poster, turn on Auto-send: new shows and episodes get your ranked creators\' cards, checked daily for a better one.', 'Label and tag rules can take a title\'s backdrop, thumb art and title cards From MediUX too (the rule\'s Other pieces), whatever its poster. While none of your ranked creators has the piece, the title gets what the library would send. MediUX thumb art goes to Jellyfin and Emby only, and title cards From MediUX can have overlays from a title card preset.', 'Movies and TV Shows have a List view (View: List). Each title gets a row with a small poster, coloured chips for where its poster came from, its overlays, its poster plan and rules, the MediUX set it follows (whole set, posters only or title cards only, with the creator) and, for shows, its title cards and their overlays. Sort by any column. The Filter menu shows only, for example, a poster plan, MediUX + overlays or posters sent by hand. Click a row to open the title.', 'Each title card in a show\'s Title cards has a refresh button in its corner. A followed MediUX card checks MediUX and brings in the creator\'s newest card. A card made with a title card preset is made again with the episode\'s newest picture and name. The server\'s own card is read again from your server and its overlays checked; Simposter can\'t bring in a newer image for it.', 'Batch Edit has a Title cards tab for TV libraries. Pick shows, then make their title cards with a title card preset (its overlays included), or check the overlays on the server\'s own cards. Cards that follow a MediUX set are left alone unless you untick that. Import from MediUX can also pick Title card overlays for the creators\' cards.', 'Batch Edit\'s Import from MediUX can fill a set\'s gaps. When a set has no show poster, misses some seasons or episode cards, or has no backdrop, pick what those get now: keep the server\'s, the rule\'s or library\'s choice, or a preset (TMDb for the backdrop). The set stays followed, so when the creator adds the missing piece it replaces the filler. Each title\'s result now says what was filled, what is waiting for the creator and any error.', 'Import from MediUX can also fill titles that have no set yet. Two tick boxes say which titles get filled, and both can be on: gaps in a set that was found, and titles with no set. A title with no set gets your choice for every ticked piece, and Simposter looks for a set each day from the same source. The first set found replaces the fillers.'] },
+      { title: 'Changed', items: ['One name for MediUX\'s best-creator plan everywhere: MediUX (auto pick). The artwork plan and Batch Edit explain how it differs from following one creator\'s set.', 'Pieces you stopped or replaced by hand (a season poster you changed, a title card you made) are kept by Batch Edit and the gap fill, unless you start over.', 'Sets from Batch Edit\'s One creator count as picked by hand, so the higher-ranked creator switch leaves them unless Sets I picked myself too is on.', 'Clearer wording for Fill gaps in followed MediUX sets, the rule choices for backdrop, thumb art and title cards, and title cards made for episodes a followed set lacks.', 'Batch Edit is easier to follow. Import from MediUX reads top to bottom: Whose sets, Pieces, Gaps and titles with no set, What Simposter sent before, Overlays, then Import, with shorter help and options greyed or hidden when they don\'t apply. Create posters uses the same boxes: Preset, Send to, What to make, Plex labels to remove.', 'Overlay Refresh (each library\'s Tools) has separate Posters and Title cards parts for TV libraries that draw overlays on title cards, each with its own Check, Refresh and Re-send all.', 'The refresh offer after saving an overlay or preset says which shows use it and through which title card preset, and shows the library\'s name instead of an internal id.', 'The overlay editor\'s preview has an Enlarge button in its corner. It opens the preview as big as your window allows, and you can still drag layers there. Esc or a click outside closes it.'] },
+      { title: 'Fixed', items: ['Batch Edit, Import from MediUX: titles where a set was found now list what was filled or left as is.', 'Thumb art and title cards follow the preset\'s logo choice now, like posters (White logos picks a white logo, using your White logo fallback setting). Before, they always took the first logo from TMDb. The thumb art and title card editors start on that logo too.', 'On the Overlays page, an overlay\'s ⋯ menu no longer opens behind the next section.', 'The blur preview in the overlay editor blurs right to the edges, like the poster that gets sent.'] },
+    ],
+  },
+  {
+    version: 'v1.9.127',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Code housekeeping: the batch, webhook and movie scan code is split into smaller files, and the History and Batch Edit pages now share their logic. No change in behaviour.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.126',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Security',
+        items: [
+          'Vite updated to 8.3.7 to fix a dev server security flaw (GHSA-p4f5-76q4-ffq7). Only the frontend dev server was affected; the Docker image only uses Vite to build, so it was not.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.125',
+    date: '2026-12-17',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Docs: the guides now match the app, with poster plans and how rules stack, Collection type, Presets import and export, Follow again, the setup wizard\'s Your existing titles step, and new env vars (ALLOWED_ORIGINS, WEBHOOK_SECRET, MDBLIST_API_KEY).',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.124',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Presets: every template (poster, thumb art, title card and collection) has the same kind of card with a New preset button, and a bar at the top jumps to each one.',
+          'Presets: Import and Export sit at the top of the page, and Import opens in a window. Clicking Edit on a preset also shows it in the preview.',
+          'Presets: choose what to preview on (a random movie, show or season, or a movie you pick) and click Another for a different one. The preview updates straight away.',
+          'Presets: fallback tags say what happens in words, like "No logo: skip".',
+          'Overlays: Your overlays and Your images are full width. Each image shows which overlays use it, you can upload several at once or drag them onto the box, and deleting one in use tells you where it is used first.',
+          'Boxsets: the button says "and follow boxset" when Follow boxset is ticked.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'More effects with Settings → Advanced → UI animations on: menus grow from their button, opened presets and forms rise in, image tiles pop in and out, cards lift under the pointer and the Presets preview fades in. All of it stays off with the setting off and on computers set to reduce motion.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.123',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'One rule for two words: a template is a kind of image (poster, thumb art, title card or collection) and a preset is a look you save for one of them. Labels across Simposter now follow it.',
+          'Template Manager is now called Presets, and lists your presets grouped by template. Old links to it still work.',
+          'Collections have a type: Kometa (with its own presets, shown as "Collection (Kometa)", was "Collection art") or Simposter (uses your poster presets). The collection picker says "Collection type" with Simposter and Kometa.',
+          'History shows the fallback preset by name, not the template id (for example "Poster: stock-poster" instead of "uniformlogo/stock-poster").',
+          'The Poster API page calls its copyable links "URL formats" (was "URL templates"), and MediUX First messages say "made with your preset".',
+          'Nothing you saved changes: presets, settings, exports, webhook URLs and History keep working as before.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.122',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'More effects with Settings → Advanced → UI animations on, so you can see what changed: a poster that was just replaced glows on its card, the poster plan badge pops when it changes, a resend\'s tick draws itself, and a new editor preview fades in.',
+          'The activity tray slides jobs in and out, lights up a job when it finishes and pulses once (red if it failed). Messages slide away when they go and show a bar for how long they\'ll stay.',
+          'Movies and TV Shows show placeholder posters while the library loads, and the "Try a title" table lights up the rows your ticks changed.',
+          'All of it stays off with the setting off and on computers set to reduce motion.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The "Try a title" table says what the Library default gives a piece no rule sets, for example "Library default (Server\'s + overlays)".',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.121',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Label and tag rules now add up piece by piece. A title with several labels or tags gets each piece (poster, season posters, backdrop, thumb art, title cards) from the rules that set it. "Same as library" leaves a piece to other rules or the library. When two rules disagree, the hands-off choice wins ("Keep the server\'s" or "Don\'t send"), then the higher rule. Handy for Aura labels: one rule per piece Aura already made.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'A rule\'s poster plan can be "Poster: same as library", so the rule only changes its other pieces.',
+          'The rules screen shows how rules combine: numbered rules, a "How rules work together" list, lit and dimmed chips for what each rule sets, and a "Try a title" box that shows which rule decides each piece.',
+          'The title window\'s Poster plan card has a Plan list: each piece, what it gets and which rule or library default decided it.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.120',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A season poster you stopped following has a "Follow again" button in the title window. It sends that season\'s poster from the set again and follows it, without touching the other seasons. Other pieces you stopped following get a "Follow again" link under their tile.',
+          'Title cards in the title window show where they came from: a "Set followed" badge on cards that follow a MediUX set, and "Made in Simposter" or "Server\'s own" on the rest. A card you made reads "pending set upgrade" when the creator you follow will replace it once they add that episode\'s card.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.119',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Notifications list each item under its library, so you can tell Movies from TV Shows at a glance (MediUX First, MediUX Following, boxsets, Art Changed Outside Simposter and the Auto-Generate summary). Title card notifications name the library too.',
+          'MediUX creators show their place in your creator ranking, e.g. "from Koltom (#3)". Creators you haven\'t ranked show the name alone.',
+        ],
+      },
+      {
+        title: 'Security',
+        items: [
+          'Other websites can no longer make changes in Simposter or read its API. If you open Simposter through another address (a reverse proxy with its own domain), it still works; for a separate front end, add its address to the new ALLOWED_ORIGINS setting.',
+          'Backup and cleanup paths, server address checks, preset ids and Discord/Apprise URLs are locked down.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Failed sends and saves no longer show as successful, and a server that refuses a poster is named with its reason.',
+          'Schedules follow your Timezone setting, and weekly cron schedules run on the right day.',
+          'Scheduling the library scan no longer clears the cleanup schedule, and saving Settings keeps your log settings.',
+          'Adding the Radarr/Sonarr webhook explains why it failed, including when Radarr can\'t reach Simposter.',
+          'Settings → Sources has a MediUX "Check now" button, and MediUX switched off says so.',
+          'Many smaller fixes to backups, cleanup, batch Stop, the editors and error messages.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.118',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Added', items: ['Import Simposter defaults now includes thumb art and title card presets.'] },
+      { title: 'Changed', items: ['Exported thumb art, title card and collection art presets no longer include unused season settings.'] },
+    ],
+  },
+  {
+    version: 'v1.9.117',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Changed', items: ['Template Manager: Export presets lets you tick posters, collection art, thumb art and title cards and download them as one file. Copy compact is gone.'] },
+    ],
+  },
+  {
+    version: 'v1.9.116',
+    date: '2026-12-16',
+    sections: [
+      { title: 'Fixed', items: ['Preset previews work on Jellyfin and Emby without a TMDb key: they use the poster the title has on your server.'] },
+    ],
+  },
+  {
+    version: 'v1.9.115',
+    date: '2026-12-16',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Seerr: {requested_seasons} (e.g. \"S1–S3\") and Show when rules for the number of requested seasons and whether this season was requested.",
+          "Season posters now use that season's own Seerr requester and status.",
+          "A \"Poster\" Show when rule (series, season or movie poster), to keep a layer on the series poster or on season posters only.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.114',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "Seerr: show who requested a movie or show. Connect Seerr (or Overseerr/Jellyseerr) in Settings → Ratings & Lists, then use {requested_by} in a text layer or a \"Requested by\" Show when rule.",
+          "Also from Seerr: the requester's avatar as an image (or next to a text), how many people asked for it, days since the request, who approved it, Seerr's status (e.g. \"Partially available\") and whether it was requested in 4K.",
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.113',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['A newly added library group shows its Artwork settings straight away instead of an empty box.'] },
+    ],
+  },
+  {
+    version: 'v1.9.112',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['The UI animations setting now waits for Save, shows as changed, and applies in every browser.'] },
+    ],
+  },
+  {
+    version: 'v1.9.111',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['The sidebar lists every library\'s Batch Edit, Boxsets, Collections and Tools links again.'] },
+      { title: 'Added', items: ['UI animations: turn them on in Settings > Advanced. Pages slide in and posters lift when you point at them.'] },
+    ],
+  },
+  {
+    version: 'v1.9.110',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['History is no longer cut off in the sidebar, and History shows library names instead of IDs.', 'The History table and the Logs filters fit the page.'] },
+      { title: 'Changed', items: ['Batch Edit keeps a Process bar at the bottom once titles are ticked.', 'Template Manager has labelled Preview and Edit buttons, with the rest in a More menu.'] },
+    ],
+  },
+  {
+    version: 'v1.9.109',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['The library editor is split into numbered sections with a side menu.', 'Every Settings page has a short header with links to its sections.'] },
+    ],
+  },
+  {
+    version: 'v1.9.108',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['Editing a library in Settings, Libraries opens a pop-out window with its own Save button, instead of a long page.'] },
+    ],
+  },
+  {
+    version: 'v1.9.107',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['Options that use the library design preset now show its name.'] },
+    ],
+  },
+  {
+    version: 'v1.9.106',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Library map (Settings, Libraries, Show the map): what each rule\'s titles and every other title end up with, piece by piece.'] },
+    ],
+  },
+  {
+    version: 'v1.9.105',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['MediUX poster plan rules have "Until then": what those titles get while no ranked creator has the piece (keep the server\'s, or make it with a preset).'] },
+    ],
+  },
+  {
+    version: 'v1.9.104',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: [
+        'Season posters can come from somewhere else than the show poster: Simposter design with a preset, or keep the server\'s (Settings, Libraries, Library default).',
+        'Poster plan rules have "Other pieces": season posters, backdrop, thumb art and title cards for the titles they match.',
+      ] },
+    ],
+  },
+  {
+    version: 'v1.9.103',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['Batch Edit no longer shows titles from other libraries when opened straight from the sidebar.'] },
+    ],
+  },
+  {
+    version: 'v1.9.102',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Thumb art presets: choose a textless, with-text or any backdrop, with a fallback (use the first, skip, or another thumb art preset) like poster presets.'] },
+      { title: 'Fixed', items: ['Thumb art, title card and collection art presets no longer show a "Season config" tag.'] },
+    ],
+  },
+  {
+    version: 'v1.9.101',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Changed', items: ['Batch Edit progress now shows in the Activity tray at the bottom right, with a Stop button, instead of a box at the top.'] },
+    ],
+  },
+  {
+    version: 'v1.9.100',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Fixed', items: ['Posters you sent with Batch Edit were reported as "changed outside Simposter" when an overlay shows differently per server. Each server now remembers the poster it actually got. Dismiss the ones already listed, or send the batch again.'] },
+    ],
+  },
+  {
+    version: 'v1.9.99',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Welcome to Simposter 2: a short tour, once, for installs set up before v2. Add the new starter presets, set up Radarr and Sonarr webhooks and tags, and check each library\'s artwork plan. Open it again from Settings, Advanced.'] },
+      { title: 'Changed', items: ['Setup wizard: the Radarr and Sonarr step adds one webhook for every library and can tag the titles Simposter manages.'] },
+    ],
+  },
+  {
+    version: 'v1.9.98',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Silo: a new switch in Settings, Media Servers, "Send thumb art as the backdrop". Silo shows its backdrop as the thumb, so with it on, thumb art goes to Silo as the backdrop.'] },
+    ],
+  },
+  {
+    version: 'v1.9.97',
+    date: '2026-12-15',
+    sections: [
+      { title: 'Added', items: ['Thumb Art: a Missing filter (and Has thumb art), with a count of the titles that have none.'] },
+      { title: 'Fixed', items: ['Phones: the menu no longer shows only icons when the sidebar is collapsed on a computer.'] },
+    ],
+  },
+  {
+    version: 'v1.9.96',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Added',
+        items: ['Setup wizard: the Group settings step now sets each library\'s artwork plan (poster, backdrop, thumb art, title cards), the same as Settings, Libraries.'],
+      },
+      {
+        title: 'Fixed',
+        items: ['Phones: Settings, Libraries shows movie and TV libraries one above the other, and the artwork plan\'s choices are no longer cut off.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.95',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: the artwork plan is tidier. Each piece is one box with an Auto-send switch and short rows (From, Preset, Until then). Point at a label for more detail.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.94',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Backdrops from MediUX: in a library\'s artwork plan, pick MediUX for the backdrop. Your best-ranked creator\'s backdrop is sent and followed, and swapped when a higher-ranked creator posts one. Until then it sends the TMDb backdrop or keeps the server\'s, your choice.',
+          'Keep pieces from one creator when possible: an option for MediUX titles, so the poster, backdrop and title cards come from the same creator when their set has them.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.93',
+    date: '2026-12-15',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: the Library default is laid out piece by piece. Pick what is sent automatically (poster, thumb art, backdrop, title cards), then where each comes from: Simposter design with a preset, MediUX, or keep the server\'s. Your current settings carry over as they are.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.92',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Automatic sends can make title cards: a new show gets cards for every episode with your title card preset, and new episodes get one too.',
+          'MediUX libraries: If no creator has it yet sets what is made for posters and title cards none of your creators has, and can add a backdrop and thumb art.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.91',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'MediUX libraries can make the title cards no creator has with a title card preset (Settings, Libraries, Library default). A creator\'s card replaces it when one posts.',
+          'Fill gaps in followed sets: a new season or episode a followed set doesn\'t have yet gets your design preset poster or title card, until the creator adds theirs.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.90',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: the box next to the Poster plan now fits the plan. MediUX asks what to do when no creator has a poster yet (keep the server poster or make one with a preset). Plans with overlays ask which overlays. Keep server poster asks for nothing.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.89',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries: each library has a Library default with its Poster plan, Design preset and "Make posters for new titles a scan finds". Webhooks and scans draw with the design preset.',
+          'One webhook per Radarr or Sonarr is enough: each title uses its library\'s design preset. Add webhook in Settings, Media Servers makes one for every library. Older webhooks with a preset keep working.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'A poster plan rule can be "Simposter design" with its own preset, for titles with a tag or label (for example anime).',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.88',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Edit one title card by hand: click an episode\'s card in a show\'s Title cards section, change it in the designer, and Send it to that episode. No need to save a preset.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.87',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A boxset\'s own poster can now go to a collection (for example Wizarding World): it is listed first under Collection posters, with Link to pick the collection.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.86',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Title card presets: design an episode title card in Template Manager (the episode still, the show logo, and text such as the episode name and number).',
+          'Make a season of title cards with a preset from a show\'s Title cards section. They go to every server that has the show.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Thumb art and title card previews for shows used the show poster instead of the picked image when no Plex server was set up.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.85',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings → Media Servers is tidier: only the servers you use are shown, each on one line with Edit, and one Add a server row.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.84',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Changing the webhook secret now offers to update the Simposter webhooks already in Radarr and Sonarr, so they keep working.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.83',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Each library can choose what happens when a poster changes on the server (leave it, tell me, put ours back, or don\'t check) in Settings → Libraries. By default it follows the History setting.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.82',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Add or remove Radarr/Sonarr webhooks from Settings → Media Servers: pick the library and preset, then Add webhook. Only Simposter webhooks are shown or removed.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['The Radarr & Sonarr section in Settings → Media Servers is open by default.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.81',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Notifications say why: new episode, file upgraded, recently added, new in your library, and for MediUX Following what changed in the set (poster updated, season poster added...).',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.80',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Automatic sends per library (Settings, Libraries): choose whether webhooks and auto-generate send the poster, a backdrop and thumb art for new titles.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.79',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Thumb art designer: drag the logo and text boxes on the preview to move or resize them.',
+          'Thumb art designer: open a poster preset to start from it. Poster presets are never changed there; Save as new makes a thumb art preset.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.78',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Thumb art designer: edit a thumb art preset with a live 16:9 preview. Open it with Design in Template Manager or Open designer in the Thumb Art editor.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.77',
+    date: '2026-12-14',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Thumb art presets: design thumb art on the 16:9 shape in Template Manager, then use them in the Thumb Art editor and Batch Edit.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['No more "uniformlogo" and "kometa": presets are called Poster, Thumb art and Collection art.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.76',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'New',
+        items: ['Batch Edit shows a thumb art preview under the poster preview when Send thumb art is ticked.'],
+      },
+      {
+        title: 'Fixed',
+        items: ["Batch Edit's thumb art now fills in custom text such as {title}."],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.75',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ['Custom text on thumb art wraps inside the picture instead of running off the sides.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.74',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ['Thumb Art editor: Backdrop Position now moves the backdrop up and down.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.73',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ['Thumb Art and Square Art previews no longer draw tall logos too big. They now match what Batch Edit sends.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.72',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ["Batch Edit's thumb art now looks the same as the Thumb Art editor's (logo size and position)."],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.71',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Batch Edit can also send backdrops and thumb art (Jellyfin and Emby) for each title, with the Send backdrops and Send thumb art options.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['TV Batch Edit no longer says "movies" in a few places.'],
+      },
+    ],
+  },
+  {
+    version: 'v1.9.70',
+    date: '2026-12-13',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Optional tags in Radarr and Sonarr for the titles Simposter manages (simposter, simposter-overlay; simposter-series, -season, -titlecards, -overlays). Tick it on the instance in Settings, Media Servers.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.69',
+    date: '2026-12-12',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Title cards changed outside Simposter are now listed in History, Changed Outside Simposter, with Put back and Keep.',
+          'Clearer logs for Sonarr imports and title cards: which episodes, upgrades, and why a card did or didn\'t go out.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.68',
+    date: '2026-12-12',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Discord notifications show the poster as a small picture beside the text.',
+          'Title cards for new or replaced episodes get their own notification, like "Title card for Dig (2026) S01E09 sent", with a small card preview.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.67',
+    date: '2026-12-12',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Clearer names: MediUX (auto pick), MediUX (auto pick) + overlays, and MediUX set you picked (sets you chose yourself).',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.66',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'A replaced episode\'s title card goes out a couple of minutes after the Sonarr import, instead of waiting for an earlier 15-minute retry.',
+          'History title card lines say which episodes went and why, for example "S01E09 title card sent again (Sonarr replaced the file)".',
+          'History merges a send to servers that name the show differently (Dig (2026) and DIG) into one row.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.65',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'When Sonarr replaces an episode\'s file (an upgrade or a re-import), its title card is sent again, since the server drops it.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.64',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'History lists title card imports: how many, from which creator, and whether they were new, updated or replaced another creator\'s.',
+          'The title window says when MediUX first is still sending a title\'s artwork.',
+        ]
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'MediUX first stops sending when you pick a set by hand while it runs, instead of sending its posters and title cards too.',
+          'Radarr events with no movie id no longer show as a failing webhook.',
+          'A Sonarr webhook pasted with the Radarr address (or the reverse) is now pointed out in the log and in the poster setup guide.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.63',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Title card imports now queue: start another while one runs and it waits its turn instead of failing.',
+          'Title cards you import by hand are kept on MediUX first shows: a higher-ranked creator no longer replaces them.',
+        ]
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Title window: when MediUX doesn\'t answer, it now says so with a Try again button, instead of saying the title has no sets.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.62',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Title window: Import + follow now brings in the set\'s title cards too, so a whole set is one click. Untick Title cards next to the button to leave them out.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.61',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Title window: tick a piece the set doesn\'t have yet (for example title cards or a logo) and it says Follow when added. When the creator adds it to the set, Simposter sends it and follows it.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.60',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Title window: the set button now says Import + follow, and each ticked piece is labelled the same, so it\'s clear the pieces follow the set.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.59',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Boxsets: link a boxset\'s collection to any of your collections, so its poster goes there even when the names differ.',
+          'Plex scans no longer ask again for logos, backdrops and square art an item doesn\'t have, until the item changes.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.58',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Settings, Advanced: download or restore the full database, including the copies saved before each upgrade. Every restore saves the current database first, so you can undo it.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.57',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Settings no longer shows a second "Rescanning library" note at the top right; scan progress is in the Activity tray.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.56',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Library scans now show in the Activity tray at the bottom right, instead of a box at the top right.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.55',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Setup guides spot a Simposter webhook that is already in Radarr or Sonarr, and warn if its "On Import" is off.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.54',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'First library scans keep running on the server if you close the tab during setup.',
+          'Title window: the Square art header is no longer cut off on Jellyfin and Emby.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.53',
+    date: '2026-12-11',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Setup wizard: re-opening it and unticking a library no longer leaves a hidden library group with automatic posters on.',
+          'The first scan shows Jellyfin and Emby library names, and editor errors read as plain sentences.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.52',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'A new season of a show that follows a MediUX set gets the set\'s season poster as soon as it arrives, instead of at the weekly check.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.51',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'A Help page in the sidebar: quick tips for setting up posters, the guides again, and links to report a bug or request a feature on GitHub.',
+          'Help has three worked examples: MediUX first with your design as the fallback, your design first with MediUX artwork, and a TV library with MediUX sets only.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.47',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Poster setup guide: a few yes/no questions set up automatic posters, Radarr/Sonarr webhooks, MediUX creators, MediUX or your design first, fallbacks and MediUX overlays. It opens after first setup, and any time from Settings, Libraries.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.45',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          '"If it changes on the server" in the Poster plan card is down to three choices: put our poster back, draw the overlays again, or leave it (with a Tell me box).',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.44',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Pick the overlay preset right in the Poster plan card; the overlays are drawn again with it straight away.',
+          'Importing a MediUX set is one button, Use this set, with an Overlays box next to it.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.43',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Poster plan for every title in a library (Settings, Libraries, Edit): for example MediUX for all your shows, with the auto-generate preset when none of your ranked creators has one. Rules and plans set by hand still win.',
+          'The Poster plan card says when a fallback is in use and what it is waiting for: a textless poster, a logo, or a better-ranked MediUX creator.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.42',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          "A MediUX set you imported now shows as that set in the Poster plan card (it said Keep server poster), and picking another source there stops following it.",
+          'The Mode filter has a "MediUX set you follow" option, and those titles no longer show under Simposter design.',
+        ]
+      },
+      {
+        title: 'Changes',
+        items: [
+          'MediUX imports send to all your servers at the same time, so they finish sooner.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.41',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Follow boxset: titles of a boxset you applied that arrive in your library later get it too, with the same pieces and overlays, instead of a template poster.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.40',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Simposter asks MediUX for less: repeated requests reuse the answer, unchanged answers are almost free, and a request to slow down is waited out.',
+          'The nightly MediUX checks start at a random minute between 4:00 and 5:00 (Sundays 5:00 to 6:00), picked once per install, so not every Simposter asks at the same moment.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.39',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'The light theme is readable on every page: titles, headings, cards, badges and the Batch Edit bar no longer use dark-theme colours.',
+          'Small text is easier to read: faint grey labels have more contrast, and log badges are larger.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.38',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Each title can choose what happens if its poster changes on the server: put ours back, draw the overlays again, tell me, list it, or do nothing. Default keeps the Changed outside Simposter setting.',
+          'A poster you send by hand to a MediUX title or a followed set now shows Paused in the Poster plan card, with Resume plan to go back to the plan.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.37',
+    date: '2026-12-10',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'Poster modes are now poster plans: choose where the poster comes from (Simposter design, MediUX, or keep the server\'s poster), whether overlays go on it, and see what happens if it changes on the server. The editor has a Poster plan card.',
+          'New names: Full is Simposter design, Overlay only is Server poster + overlays, Leave alone is Keep server poster, MediUX first is MediUX.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.35',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Changes',
+        items: [
+          'MediUX first set from the editor no longer sends straight away: check the preview, then click Apply MediUX first now. Batch Edit and rules still start at once.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.34',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'MediUX first with overlays: overlays were missing when the library has no auto-generate preset. The editor now says whose overlays it draws, and Use (preset) overlays picks the editor\'s preset for the title.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.33',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'MediUX first: the editor preview now shows the poster MediUX first sends, from your highest-ranked creator, with a note saying who made it. Apply MediUX first now sends it straight away.',
+          'Fixed the editor layout squeezing the preview when a title is set to MediUX first.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.32',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Activity tray: a pill at the bottom right shows anything running in the background (MediUX imports, title cards, Kometa YML imports, Batch Edit, Poster Import, Overlay Refresh, Media Mirror) on every page. Click it for progress and results.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Discord notifications: the poster shown large, the title and year as the heading, where it was sent, and a colour for each source.',
+          'Discord summaries list titles one per line.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.31',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Discord and Apprise: MediUX first sends one summary of what each title got, from MediUX or from your template, under the MediUX following switch.',
+          'Discord and Apprise: new episodes getting their title cards from a followed set are now announced too.',
+          'The Changed outside Simposter notification covers title cards in its wording.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.30',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'MediUX first: a poster mode for titles you want from MediUX. Each poster, season poster and title card comes from the highest creator in your MediUX ranking that has it; anything none of them has is made with the library\'s auto-generate preset. When a higher-ranked creator posts a piece later, it replaces what was sent. Set it per title or with a library group rule. MediUX first with overlays adds your preset\'s overlays to the MediUX posters.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.29',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Batch Edit (TV): with Send logos on, the show\'s logo goes to the show only, not to each season.',
+        ]
+      },
+      {
+        title: 'New',
+        items: [
+          'Title cards on Silo: Silo versions with episode images take title cards like Plex, Jellyfin and Emby.',
+          'Title cards changed on a server are noticed after each TV scan. The Changed outside Simposter setting decides what happens: listed (the title window marks the episode Changed on the server), a notification, or the followed card put back.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'The title card check after a scan only runs when the scan included TV.',
+          'Tautulli: when the webhook\'s JSON has no grandparent_rating_key or grandparent_tvdb_id, the log says title cards can\'t be checked for the new episode.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.28',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'TV editor: clicking a season no longer re-renders it with the previous season\'s poster. A season you haven\'t picked a poster for gets the same one its Rendered Posters thumbnail shows, and the thumbnails, Save to Disk and the season you open all follow the same poster filter and source ticks.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'Editors: Add to Retry Queue is a button next to Save to Disk instead of hiding in the ... menu.',
+          'Editors: no frame around the rendered poster; the Boxes and Guides buttons sit on the poster\'s own corner.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.27',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Template Manager: Default Batch Settings is now Image and logo defaults, split into Every render (language, logo source, white logo fallback) and Starting values (poster filter, logo filter, logo selection, which only fill in new presets and the editor). Each setting says what it does.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.26',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Saving Settings, or turning the scheduled library scan on or off, no longer resets the template fallback options (fallback filters, logo mode, language and logo source) to their defaults.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.25',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Followed title cards reach new episodes sooner: when a library scan, a Sonarr import or a Tautulli "added" notification brings a new episode, its card from the followed set is sent right away instead of at the next nightly check.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.24',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Episode title cards from MediUX: the TV title window has a Title cards section with each season\'s episodes. Pick a set with title cards to preview them over what you have now, tick the episodes you want, and import. Imported cards follow the set and update when the creator changes them. Plex, Jellyfin and Emby.',
+          'Batch Edit (Import from MediUX) and the boxset window have a Title cards piece for TV libraries.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.23',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Batch Edit: a logo sent to Jellyfin, Emby or Silo now stops that title following a MediUX logo and counts for Changed Outside Simposter, the same as a logo sent to Plex.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.22',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Boxsets: the window lists the boxset\'s collection posters with the matching collection on your servers, and can send them (with an apply, or on their own).',
+          'Boxsets: applying again starts on the overlay preset you used last time.',
+          'Boxsets page: "Scan again every week" per library, off unless you switch it on.',
+          'Title window (TV): After import shows the set\'s season posters too.',
+          'Square art and thumb art start on the stock-poster preset.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.21',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Settings: changes made while the page was still checking the Plex connection (for example adding a preferred MediUX creator) now enable Save.',
+          'Batch Edit preview with no preset picked no longer shows two logos: it uses a textless poster where there is one.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.20',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Batch Edit has two modes at the top: Create posters and Import from MediUX. The MediUX mode can use your creator order from Settings → Sources (falling back to the most popular set, or skipping), one creator, or the most popular set, and skips titles that already follow a set.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.19',
+    date: '2026-12-09',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'Library names starting with a number now show in full in the sidebar ("4k movies" showed as "k movies").',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.18',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'MediUX imports and boxsets "with overlays" missed resolution badges such as 4K and "Extended Edition 4K" on titles not yet opened in the editor. Simposter now reads the full media info from Plex first.',
+          'After sending a poster from the editor, the "Following <creator>\'s set" line now goes away straight away.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.17',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Title window: clicking a MediUX set previews what it would import (poster, backdrop, logo, square art, thumb art) next to what you have now.',
+          'Boxset scans are much faster: several titles are checked at once, and a boxset that was found answers for its other titles.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.16',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The Boxsets page lists every boxset your movies or shows are in. Press Scan library once; each card shows how many of its titles you have, and opens the boxset to apply it.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.15',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The title window names the collection a movie belongs to, links it on MediUX and lists its boxsets with an Open boxset button. MediUX sets are now described as one creator\'s artwork for the title, and sets that belong to a boxset say so.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.14',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'MediUX imports "with overlays" let you pick the poster preset (simposter-main, stock-poster, ...). Kometa Creator presets like Plex-Requests are left out, and the choice is kept when the set updates.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.13',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Fixes',
+        items: [
+          'The poster editor is readable in the light theme, along with the logo, backdrop, square art and thumb art editors.',
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          'The boxset window is bigger, with its titles as a poster gallery you can filter, and Apply in a bar at the bottom.',
+          'Overlay only titles: the editor says which preset’s overlays Simposter draws when another app changes the poster, and why.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.12',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The movie and TV show window is bigger and split in two: your current artwork at its real shapes on the left, MediUX sets as a poster gallery on the right.',
+          'MediUX sets: followed sets and your preferred creators come first, and you can filter by name or by the pieces a set has. The import buttons stay at the bottom.',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.11',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'The list of settings pages stays pinned while you scroll (on phones, the tab bar at the top does).',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.10',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          'Settings pages are much shorter: help text is one line (hover for more), rarely used settings sit in folds that show their status, and Save stays at the bottom of the window.',
+          'Renamed: "Scan and re-download all art" (Libraries), "Run setup wizard" and "Backup" (Advanced), "When sending" (Automation).',
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.09',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "MediUX imports \"with overlays\" now name the overlays they add: your library's auto-generate preset (Settings → Libraries). With no preset set, the option is off and tells you where to pick one.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.08',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Fonts: buttons and fields now use the same font as everything else, and text sizes follow one consistent scale.",
+          "Editor buttons: Send is the one filled button; Save to Disk, Send Logo Only and the rest are plain outlines with drawn icons instead of emoji.",
+          "Title window: click any artwork to edit it (an Edit label sits on each one), with status shown next to each name. It follows your theme now.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.07',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Boxsets: each library has a Boxsets page. Paste a MediUX boxset or collection link, open a boxset, and apply it: every title of it in your library gets that creator's artwork and keeps it up to date.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.06',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Logos, backdrops, square art and thumb art are now a Show switch at the top of each library, next to Posters, instead of a separate Artwork menu entry.",
+          "Settings and Logs sit at the bottom of the sidebar, and the sidebar stays in view as you scroll.",
+          "Settings → Sources now has everything about where artwork and data come from: API keys, MediUX, ratings and lists, and the Poster API switch.",
+          "The library's Reload list and Re-download posters actions moved into a More menu.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.05',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "Settings sections are now a list on the left, grouped into Setup, Posters and System, so none are hidden off the edge.",
+          "The sidebar groups your libraries and the rest, and the tab rows on Artwork, Tools, History and Logs are now simple switches.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.04',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'Improvements',
+        items: [
+          "A quieter look: the app fills the window without floating panels, the sidebar has simple line icons, buttons are solid colours, and labels are no longer in spaced capitals. Your posters are rendered exactly as before.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.03',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Batch Edit can apply MediUX sets: select titles, open Apply MediUX sets instead, pick the pieces and a creator (or leave it empty for each title's most popular set), and they're sent and followed.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.02',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "TV shows open the same artwork window as movies. Importing a MediUX set's poster also brings its season posters, and you can see and stop following each season.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.01',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Clicking a movie now opens one window with all its artwork: poster, logo, backdrop, square art and thumb art, each with what's on your server now and whether it follows a MediUX set. Edit opens the usual editor for that piece.",
+          "Import a MediUX set from that window: tick the pieces you want, pick a creator's set, and import them as they are or with your overlays on the poster. They follow the set from then on.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.9.0',
+    date: '2026-12-08',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "Follow a MediUX set. In the movie editor, pick a MediUX poster and press \"Use this set and follow it\": the creator's poster, logo and backdrop go to every server the movie is on, and when the creator updates them, Simposter sends the new version for you (checked every night, and fully once a week).",
+          "If you change a followed poster, logo or backdrop yourself, only that piece stops following; the rest keep following. The editor shows \"Following <creator>'s set\" with a Stop button.",
+          "If the creator removes a piece, you keep the last one; nothing blank is ever sent. If MediUX is down, the check waits for the next night.",
+          "Settings → Notifications has a new \"MediUX following\" switch for Discord and Apprise: one message when followed art was updated.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.111',
+    date: '2026-12-07',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "SVG logos work now. TMDb and MediUX serve many logos as SVG files, which Simposter used to hide everywhere; they're now listed, picked automatically, drawn on posters and sent to your media servers (converted to PNG).",
+          "MediUX logos are now offered wherever logos are picked (editors, Logos page). Square Art and Thumb Art also list ready-made MediUX square art and thumbs, sent exactly as made.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "Opening a poster in the editor is faster: the artwork lists, labels, current poster and logo, and presets now load at the same time instead of one after another, and the TMDb, Fanart, TVDB and MediUX lookups run side by side (a movie's artwork list went from about 1.5 s to 0.4 s).",
+        ]
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          "Settings → Advanced: API Priority Order now shows the order you saved. It always showed the default after a reload, and saving any other setting put the default back.",
+          "When MediUX is having trouble, the poster list no longer waits on it (it could take over a minute to show any posters). Simposter skips MediUX for that title for a few minutes, or for everything if several titles fail in a row.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.110',
+    date: '2026-12-07',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          "MediUX works again. MediUX replaced its old API (every request was failing with HTTP 502), and Simposter now uses the new one. It needs no account or key: Settings → Ratings & Lists has a \"Use MediUX poster sets\" switch instead, already on if you had saved a key. Posters you picked from MediUX earlier keep working.",
+          "MediUX posters that only exist in a film's collection sets (e.g. a Lord of the Rings trilogy set) are now found too. The Two Towers went from no MediUX posters to 18.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "Template Manager's Fallback tab now spells out what the preset will do (e.g. \"No logo → switch to stock-poster\", and that the title stays in the retry queue), and warns about setups that can't work, like a fallback preset that was deleted or a Textless filter with MediUX first in your source order.",
+          "History → Retry Queue explains what each item is waiting for and shows when the next automatic check runs.",
+          "Jellyfin/Emby requests no longer ask for field names Jellyfin doesn't recognise (they're returned anyway), so a stricter future Jellyfin can't break scans.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.109',
+    date: '2026-12-07',
+    sections: [
+      {
+        title: 'Bug Fixes',
+        items: [
+          "TV shows now follow the preset's logo fallback. When a show or season wants a logo and none exists, Simposter switches to the fallback preset (or skips, or carries on) as set, the same as movies. Before, shows were always made with no logo. A season set to No Logo never triggers it.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "New \"How a poster and logo are picked\" section in the Collections & Poster guide, with a diagram of how presets, sources and fallbacks work together.",
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v1.8.108',
+    date: '2026-12-04',
+    sections: [
+      {
+        title: 'New Features',
+        items: [
+          "The setup wizard has a new last step: for each library group choose what happens to the titles already there (new titles only, make posters for everything, or draw only your overlays on the current posters). It runs in the background after Finish with the usual progress popup.",
+          "TV libraries now have a Collections tab, like movie libraries: Plex collections, Jellyfin/Emby collections and Silo collections for shows, merged across linked servers by name. Media Mirror can mirror them, and a TV collection's poster creators use the artwork of the shows in it.",
+        ]
+      },
+      {
+        title: 'Bug Fixes',
+        items: [
+          "History now labels scheduled Overlay Refresh runs as Scheduled (they showed as Manual).",
+          "The cache folder no longer creeps up unnoticed: Settings → Cleanup has new categories for orphaned resend copies, orphaned Put-back copies and orphaned History thumbnails, and trimming old History entries now takes their thumbnails with it.",
+        ]
+      },
+      {
+        title: 'Improvements',
+        items: [
+          "The logo/backdrop copies kept for Put back (Changed Outside Simposter) are now stored smaller (backdrops at most 1920 px wide). Existing ones are shrunk once at startup.",
         ]
       }
     ]
   },
   {
     version: 'v1.8.106',
-    date: '2026-12-21',
+    date: '2026-12-02',
     sections: [
       {
         title: 'Improvements',
         items: [
-          "Small follow-up library updates (FastAPI, Uvicorn, Vue Router and build tools). No changes to how the app works.",
+          "Batch Edit results are kept on the server: they're still there after a reload, on another device or after a restart, and a run still going shows up when it finishes. The last 10 runs per library can be picked.",
+          "Batch Results now say which servers didn't get a poster or logo and why (for example not linked to the library's group, or the upload failed), and list failing TV seasons under their show.",
+          "Only one batch runs at a time; starting a second one while the first is running is refused instead of mixing up the progress.",
         ]
       }
     ]
   },
   {
     version: 'v1.8.105',
-    date: '2026-12-21',
+    date: '2026-12-01',
     sections: [
       {
         title: 'Improvements',
         items: [
-          "Updated libraries: FastAPI, Uvicorn, Apprise, pydantic-settings, PyYAML and Vue Router, plus build tools. No changes to how the app works.",
+          "Overlay only titles now get their overlays the first time another app changes their poster, even if Simposter never sent them anything before. Season posters aren't checked yet.",
         ]
       }
     ]
   },
   {
     version: 'v1.8.104',
-    date: '2026-12-17',
+    date: '2026-12-01',
     sections: [
       {
-        title: 'Security',
+        title: 'Improvements',
         items: [
-          "Vite updated to 8.3.7 to fix a dev server security flaw (GHSA-p4f5-76q4-ffq7). Only the frontend dev server was affected; the Docker image only uses Vite to build, so it was not.",
+          "Setup wizard: the Silo form has a Profile PIN field (for when Silo's main profile has a PIN) and says which API key to create.",
         ]
       }
     ]

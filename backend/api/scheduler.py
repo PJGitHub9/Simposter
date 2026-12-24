@@ -49,7 +49,10 @@ def api_schedule_library_scan(req: ScheduleRequest):
         settings = _read_settings()
         settings_dict = settings.model_dump(exclude_none=False)
 
+        # Merge, don't replace: the same "scheduler" block also holds the cleanup
+        # schedule (cleanupEnabled, cleanupCronExpression, ...).
         settings_dict["scheduler"] = {
+            **(settings_dict.get("scheduler") or {}),
             "enabled": True,
             "cronExpression": req.cron_expression,
             "libraryId": library_ids[0] if library_ids else None,  # Legacy compatibility
@@ -67,7 +70,9 @@ def api_schedule_library_scan(req: ScheduleRequest):
         }
     except Exception as e:
         logger.error(f"[SCHEDULER API] Failed to schedule library scan: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to schedule library scan: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't schedule the library scan. The log has the details.")
 
 
 @router.delete("/scheduler/library-scan")
@@ -79,11 +84,13 @@ def api_cancel_library_scan():
         # Save to settings database
         settings = _read_settings()
         settings_dict = settings.model_dump(exclude_none=False)
+        current = settings_dict.get("scheduler") or {}
         settings_dict["scheduler"] = {
+            **current,
             "enabled": False,
-            "cronExpression": settings_dict.get("scheduler", {}).get("cronExpression", "0 1 * * *"),
-            "libraryId": settings_dict.get("scheduler", {}).get("libraryId", None),
-            "libraryIds": settings_dict.get("scheduler", {}).get("libraryIds", [])
+            "cronExpression": current.get("cronExpression", "0 1 * * *"),
+            "libraryId": current.get("libraryId", None),
+            "libraryIds": current.get("libraryIds", [])
         }
         db.save_ui_settings(settings_dict)
 
@@ -93,7 +100,9 @@ def api_cancel_library_scan():
             return {"status": "not_scheduled", "message": "No library scan was scheduled"}
     except Exception as e:
         logger.error(f"[SCHEDULER API] Failed to cancel library scan: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to cancel library scan: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't cancel the library scan. The log has the details.")
 
 
 @router.get("/scheduler/library-scan")
@@ -134,7 +143,9 @@ def api_get_library_scan_schedule():
         }
     except Exception as e:
         logger.error(f"[SCHEDULER API] Failed to get library scan schedule: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to get schedule: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't read the schedule. The log has the details.")
 
 
 # Integration polling endpoints removed (Radarr/Sonarr/Tautulli integrations deprecated)

@@ -102,10 +102,10 @@ const pickSeason = (label: string) => {
 .dri { display: flex; flex-direction: column; gap: 0.3rem; }
 .dri-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .dri-md { display: inline-flex; gap: 0.2rem; }
-.dri-and { font-size: 0.72rem; color: var(--text-secondary, #888); }
-.dri-check { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--text-secondary, #aaa); cursor: pointer; }
+.dri-and { font-size: var(--fs-caption); color: var(--text-secondary, #888); }
+.dri-check { display: inline-flex; align-items: center; gap: 0.3rem; font-size: var(--fs-caption); color: var(--text-secondary, #aaa); cursor: pointer; }
 .dri-check input { margin: 0; }
-.dri select, .dri input[type='date'] { padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: 0.78rem; color-scheme: dark; }
+.dri select, .dri input[type='date'] { padding: 0.32rem 0.4rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-primary, #fff); font-size: var(--fs-meta); color-scheme: dark; }
 :root[data-theme='light'] .dri select, :root[data-theme='light'] .dri input[type='date'] { color-scheme: light; }
 .dri select option { background: var(--surface, #1b1f2a); color: var(--text-primary, #fff); }
 .dri select:focus, .dri input:focus { outline: none; border-color: var(--accent, #3dd6b7); }

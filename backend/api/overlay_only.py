@@ -44,6 +44,26 @@ def _lists(req: OverlayOnlyRequest) -> Optional[dict]:
     return {"ids": req.overlay_config_ids, "below": req.overlay_config_ids_below}
 
 
+@router.get("/overlay-only/preset")
+def api_overlay_only_preset(server_id: str = "plex-1", rating_key: str = "", library_id: Optional[str] = None,
+                            media_type: str = "movie", tmdb_id: Optional[int] = None):
+    """Which preset's overlays an Overlay only title gets when Simposter draws them
+    on its own (overlay_only.resolve_preset, the lookup the redraw itself uses)."""
+    from .. import database as db
+    if media_type not in ("movie", "tv"):
+        raise HTTPException(400, "media_type must be movie or tv")
+    state = (db.get_overlay_state(server_id, rating_key, None) or {}) if rating_key else {}
+    found = overlay_only.resolve_preset(state, media_type, tmdb_id or state.get("tmdb_id"), server_id,
+                                        library_id or state.get("library_id"))
+    if not found:
+        return {"preset": None}
+    template_id = str(found.get("template_id") or "uniformlogo")
+    preset_id = str(found["preset_id"])
+    return {"preset": {"template_id": template_id, "preset_id": preset_id,
+                       "preset_name": overlay_only.preset_name(template_id, preset_id),
+                       "source": found["source"]}}
+
+
 @router.post("/overlay-only/preview")
 async def api_overlay_only_preview(req: OverlayOnlyRequest):
     """The overlays drawn on the item's current poster, as a JPEG. Nothing is sent."""

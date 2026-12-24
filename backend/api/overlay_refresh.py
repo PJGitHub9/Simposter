@@ -12,6 +12,13 @@ from .. import overlay_refresh as refresh
 router = APIRouter(prefix="/overlay-refresh", tags=["overlay-refresh"])
 
 
+def _group_name(group: dict) -> str:
+    """The name a library group is shown under (its name, else its first
+    library's name), never its internal id."""
+    from ..notify_lines import library_name
+    return library_name(str(group.get("id") or "")) or "Unnamed library group"
+
+
 def _require_group(group_id: str) -> dict:
     group = refresh.find_group(group_id)
     if not group:
@@ -26,10 +33,16 @@ def api_overlay_refresh_group(server_id: str = "plex-1", library_id: str = "", m
     group = get_library_group_for(server_id, library_id, media_type) if library_id else None
     if not group:
         return {"group": None}
-    from .. import scheduler as scheduler_module
+    from .. import scheduler as scheduler_module, title_card_overlays, thumb_overlays
     return {
         "group": group,
         "tracked": db.count_overlay_states(refresh.group_pairs(group)),
+        # v1.9.128: title cards with overlays, and whether the group draws them.
+        "trackedCards": title_card_overlays.count(group["id"]),
+        "cardOverlays": bool(title_card_overlays.group_setting(group)),
+        # v1.9.137: thumb art with overlays, and whether the group draws them.
+        "trackedThumbs": thumb_overlays.count(group["id"]),
+        "thumbOverlays": bool(thumb_overlays.group_setting(group)),
         "schedule": scheduler_module.get_overlay_refresh_schedule(group["id"]),
         "status": refresh.get_status(group["id"]),
         "maintainerrOverlays": refresh.maintainerr_overlays_in_use(),
@@ -74,12 +87,15 @@ class RefreshRunRequest(BaseModel):
     keys: Optional[List[str]] = None  # limit to these "server:rating_key:season" keys
     force: bool = False          # re-render even when nothing changed
     remove: bool = False         # re-send without overlays and stop tracking
+    scope: str = "all"           # v1.9.128: "all", "posters" or "cards" (title cards); v1.9.137 "thumbs"
 
 
 @router.post("/run")
 def api_overlay_refresh_run(req: RefreshRunRequest):
     _require_group(req.group_id)
-    if not refresh.start_run(req.group_id, req.apply, req.keys, req.force, remove=req.remove):
+    if req.scope not in ("all", "posters", "cards", "thumbs"):
+        raise HTTPException(400, "scope must be all, posters, cards or thumbs")
+    if not refresh.start_run(req.group_id, req.apply, req.keys, req.force, remove=req.remove, scope=req.scope):
         raise HTTPException(409, "A check or refresh is already running for this group")
     return {"status": "started"}
 
@@ -89,28 +105,70 @@ def api_overlay_refresh_by_overlay(config_id: str):
     """Tracked posters sent with this overlay, per library group. Used by the
     Overlay Manager to offer a refresh after the overlay is saved."""
     from ..media_server import get_server_label
+    from .. import title_card_overlays, thumb_overlays
     states = [s for s in db.get_all_overlay_states() if config_id in refresh.state_overlay_ids(s)]
+    # v1.9.128: title cards drawn with a title card preset that has this overlay.
+    cards = {c["group_id"]: c for c in title_card_overlays.by_overlay(config_id)}
+    # v1.9.137: the server's thumb art drawn with a thumb art preset that has it.
+    thumbs = {t["group_id"]: t for t in thumb_overlays.by_overlay(config_id)}
     groups = []
     for group in (db.get_ui_settings() or {}).get("libraryGroups") or []:
         pairs = set(refresh.group_pairs(group))
         mine = [s for s in states if (s["server_id"], str(s.get("library_id"))) in pairs]
-        if not mine:
+        card = cards.get(group.get("id")) or {}
+        thumb = thumbs.get(group.get("id")) or {}
+        if not mine and not card and not thumb:
             continue
-        titles: Dict[str, Dict[str, Any]] = {}
-        for s in mine:
-            name = refresh._display_title(s)
-            row = titles.setdefault(name, {"title": name, "servers": []})
-            label = get_server_label(s["server_id"])
-            if label not in row["servers"]:
-                row["servers"].append(label)
-        groups.append({
+        g = _with_thumbs(_with_cards({
             "group_id": group.get("id"),
-            "group_name": group.get("name") or group.get("id"),
+            "group_name": _group_name(group),
             "keys": [refresh.state_key(s) for s in mine],
-            "items": sorted(titles.values(), key=lambda r: str(r["title"]).lower()),
+            "items": _title_items(mine),
             "running": refresh.get_status(group.get("id")).get("state") == "running",
-        })
-    return {"groups": groups, "total": sum(len(g["items"]) for g in groups)}
+        }, card), thumb)
+        groups.append(g)
+    return {"groups": groups, "total": sum(len(g["items"]) for g in groups),
+            "total_cards": sum(g["card_shows"] for g in groups),
+            "total_thumbs": sum(g["thumb_titles"] for g in groups)}
+
+
+def _with_cards(g: Dict[str, Any], card: Dict[str, Any]) -> Dict[str, Any]:
+    """Add one group's title cards (title_card_overlays.by_overlay/by_preset)
+    to a refresh offer: their keys to "keys", one item per show (kind "card")."""
+    from ..media_server import get_server_label
+    g["keys"] = list(g["keys"]) + list(card.get("keys") or [])
+    shows: Dict[str, Dict[str, Any]] = {}
+    for it in card.get("items") or []:
+        name = str(it.get("title") or "Show")
+        row = shows.setdefault(name, {"title": name, "servers": [], "kind": "card"})
+        label = get_server_label(it.get("server_id"))
+        if label not in row["servers"]:
+            row["servers"].append(label)
+    g["items"] = sorted(list(g["items"]) + list(shows.values()),
+                        key=lambda r: (r.get("kind") == "card", str(r["title"]).lower()))
+    g["card_shows"] = len(shows)
+    g["card_presets"] = list(card.get("presets") or [])
+    return g
+
+
+def _with_thumbs(g: Dict[str, Any], thumb: Dict[str, Any]) -> Dict[str, Any]:
+    """v1.9.137: the same for one group's thumb art with overlays
+    (thumb_overlays.by_overlay/by_preset): one item per title (kind "thumb")."""
+    from ..media_server import get_server_label
+    g["keys"] = list(g["keys"]) + list(thumb.get("keys") or [])
+    titles: Dict[str, Dict[str, Any]] = {}
+    for it in thumb.get("items") or []:
+        name = str(it.get("title") or "Title")
+        row = titles.setdefault(name, {"title": name, "servers": [], "kind": "thumb"})
+        label = get_server_label(it.get("server_id"))
+        if label not in row["servers"]:
+            row["servers"].append(label)
+    order = {"poster": 0, "card": 1, "thumb": 2}
+    g["items"] = sorted(list(g["items"]) + list(titles.values()),
+                        key=lambda r: (order.get(r.get("kind") or "poster", 0), str(r["title"]).lower()))
+    g["thumb_titles"] = len(titles)
+    g["thumb_presets"] = list(thumb.get("presets") or [])
+    return g
 
 
 class OverlayRunRequest(BaseModel):
@@ -148,7 +206,7 @@ def _title_items(states: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     titles: Dict[str, Dict[str, Any]] = {}
     for s in states:
         name = refresh._display_title(s)
-        row = titles.setdefault(name, {"title": name, "servers": []})
+        row = titles.setdefault(name, {"title": name, "servers": [], "kind": "poster"})
         label = get_server_label(s["server_id"])
         if label not in row["servers"]:
             row["servers"].append(label)
@@ -156,6 +214,10 @@ def _title_items(states: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def _preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
+    if req.template_id == "titlecard":
+        return _card_preset_groups(req)
+    if req.template_id == "thumbart":
+        return _thumb_preset_groups(req)
     found = refresh.match_preset_states(req.template_id, req.preset_id, req.old)
     groups = []
     for group in (db.get_ui_settings() or {}).get("libraryGroups") or []:
@@ -167,7 +229,41 @@ def _preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
                           "items": _title_items(mine)}
         if not part["matching"]["states"] and not part["different"]["states"]:
             continue
-        groups.append({"group_id": group.get("id"), "group_name": group.get("name") or group.get("id"), **part})
+        groups.append({"group_id": group.get("id"), "group_name": _group_name(group), **part})
+    return groups
+
+
+def _card_preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
+    """v1.9.128: a title card preset's overlays changed. The title cards drawn
+    with it always follow its lists, so they are all "matching"."""
+    from .. import title_card_overlays
+    cards = {c["group_id"]: c for c in title_card_overlays.by_preset(req.preset_id)}
+    groups = []
+    for group in (db.get_ui_settings() or {}).get("libraryGroups") or []:
+        card = cards.get(group.get("id"))
+        if not card:
+            continue
+        g = _with_cards({"keys": [], "items": []}, card)
+        groups.append({"group_id": group.get("id"), "group_name": _group_name(group),
+                       "matching": {"states": [], "keys": g["keys"], "items": g["items"]},
+                       "different": {"states": [], "keys": [], "items": []}})
+    return groups
+
+
+def _thumb_preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
+    """v1.9.137: a thumb art preset's overlays changed. The server's thumb art
+    drawn with it always follows its list, so it is all "matching"."""
+    from .. import thumb_overlays
+    thumbs = {t["group_id"]: t for t in thumb_overlays.by_preset(req.preset_id)}
+    groups = []
+    for group in (db.get_ui_settings() or {}).get("libraryGroups") or []:
+        thumb = thumbs.get(group.get("id"))
+        if not thumb:
+            continue
+        g = _with_thumbs({"keys": [], "items": []}, thumb)
+        groups.append({"group_id": group.get("id"), "group_name": _group_name(group),
+                       "matching": {"states": [], "keys": g["keys"], "items": g["items"]},
+                       "different": {"states": [], "keys": [], "items": []}})
     return groups
 
 
@@ -202,7 +298,8 @@ def api_overlay_refresh_run_preset(req: PresetRefreshRequest):
         if req.group_ids is not None and g["group_id"] not in req.group_ids:
             continue
         states = g["matching"]["states"] + (g["different"]["states"] if req.include_different else [])
-        if not states:
+        card_keys = [k for k in g["matching"]["keys"] if str(k).startswith("card:")]
+        if not states and not card_keys:
             continue
         if refresh.get_status(g["group_id"]).get("state") == "running":
             busy.append(g["group_name"])
@@ -211,7 +308,7 @@ def api_overlay_refresh_run_preset(req: PresetRefreshRequest):
             kind = "series" if s.get("season_index") is None else "season"
             db.set_overlay_state_overlay_lists(s["server_id"], str(s["rating_key"]), s.get("season_index"),
                                                new[kind]["ids"], new[kind]["below"])
-        if refresh.start_run(g["group_id"], True, [refresh.state_key(s) for s in states]):
+        if refresh.start_run(g["group_id"], True, [refresh.state_key(s) for s in states] + card_keys):
             started.append(g["group_name"])
         else:
             busy.append(g["group_name"])

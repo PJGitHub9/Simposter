@@ -26,7 +26,7 @@ def _now() -> str:
 
 
 def is_network_path(path: str) -> bool:
-    """UNC/network paths (\\host\share, //host/share). Touching one makes
+    r"""UNC/network paths (\\host\share, //host/share). Touching one makes
     Windows connect to that host and send the account's credentials, so the
     live-file picker and validate_path() never open them."""
     p = (path or "").strip().replace("\\", "/")

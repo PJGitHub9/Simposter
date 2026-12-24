@@ -3,6 +3,7 @@ import { computed, ref, onMounted, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore, type LibraryGroup } from '@/stores/settings'
 import LibraryGroupCard from '@/components/settings/LibraryGroupCard.vue'
+import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 
 interface DiscoveredLibrary {
   serverId: string
@@ -86,6 +87,10 @@ const props = defineProps<{
   // the whole-section yellow border above, which a user can miss when
   // there are several groups and only one of them actually changed.
   initialLibraryGroups?: any[]
+  // v1.9.161: the labels to remove as last saved (each library's pop-out marks
+  // a change to them unsaved).
+  initialLabelsToRemove?: Record<string, string[]>
+  initialTvLabelsToRemove?: Record<string, string[]>
   kometaCompatibility: boolean
 }>()
 
@@ -304,6 +309,28 @@ const labelsForLibrary = (libraryId: string): string[] => {
   return [...new Set([...movie, ...tv])]
 }
 
+// The same, as last saved; undefined until the page has a saved copy.
+const savedLabelsForLibrary = (libraryId: string): string[] | undefined => {
+  if (!props.initialLabelsToRemove && !props.initialTvLabelsToRemove) return undefined
+  const movie = props.initialLabelsToRemove?.[libraryId] || []
+  const tv = props.initialTvLabelsToRemove?.[libraryId] || []
+  return [...new Set([...movie, ...tv])]
+}
+
+// Discard in a library's pop-out: its labels go back to the saved lists.
+const resetLibraryLabels = (libraryId: string) => {
+  const movie = { ...(localLabelsToRemove.value || {}) }
+  const tv = { ...(localTvLabelsToRemove.value || {}) }
+  for (const [map, saved] of [[movie, props.initialLabelsToRemove], [tv, props.initialTvLabelsToRemove]] as const) {
+    const list = saved?.[libraryId]
+    // An empty list that was saved goes back as one, or the page still shows unsaved changes (v1.9.165).
+    if (list) map[libraryId] = [...list]
+    else delete map[libraryId]
+  }
+  localLabelsToRemove.value = movie
+  localTvLabelsToRemove.value = tv
+}
+
 // Unticking removes the label from both lists; ticking adds it to the list for
 // the library's own type. New objects are emitted so the page sees the change.
 const toggleLibraryLabel = (libraryId: string, label: string, isTv: boolean) => {
@@ -311,10 +338,10 @@ const toggleLibraryLabel = (libraryId: string, label: string, isTv: boolean) => 
   const tv = { ...(localTvLabelsToRemove.value || {}) }
   if (labelsForLibrary(libraryId).includes(label)) {
     // An emptied list is dropped, so ticking then unticking leaves nothing changed.
-    for (const map of [movie, tv]) {
+    for (const [map, saved] of [[movie, props.initialLabelsToRemove], [tv, props.initialTvLabelsToRemove]] as const) {
       if (!map[libraryId]) continue
       const left = map[libraryId].filter(l => l !== label)
-      if (left.length) map[libraryId] = left
+      if (left.length || saved?.[libraryId]) map[libraryId] = left
       else delete map[libraryId]
     }
   } else if (isTv) {
@@ -589,13 +616,14 @@ const allPresets = computed(() => {
   const presets: Preset[] = []
   Object.entries(availablePresets.value).forEach(([templateId, templateData]) => {
     // Kometa is a collections-only template; auto-generate renders movie/TV posters.
-    if (templateId === 'kometa') return
+    // Thumb art and title card presets aren't posters (v1.9.89).
+    if (templateId === 'kometa' || templateId === 'thumbart' || templateId === 'titlecard') return
     const templatePresets = (templateData as any).presets
     if (Array.isArray(templatePresets)) {
       templatePresets.forEach(preset => {
         presets.push({
           id: `${templateId}:${preset.id}`,
-          name: `${templateId} - ${preset.name}`
+          name: templateId === 'uniformlogo' ? preset.name : `${templateId} - ${preset.name}`
         })
       })
     }
@@ -644,6 +672,15 @@ watch(
   { deep: true }
 )
 
+
+// Poster setup guide (v1.9.47). It saves the settings itself; reload so this
+// page's own copies of the library settings aren't stale (and can't overwrite it).
+const showPosterGuide = ref(false)
+const groupsWithMembers = computed(() => settingsStore.libraryGroups.value.some(g => (g.members || []).length > 0))
+function onPosterGuideClose(saved: boolean) {
+  showPosterGuide.value = false
+  if (saved) window.location.reload()
+}
 </script>
 
 <template>
@@ -654,15 +691,21 @@ watch(
       Manage your media servers in <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>.
     </p>
 
+    <div v-if="groupsWithMembers" class="guide-row">
+      <div>
+        <strong>Poster setup guide</strong>
+        <span>A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.</span>
+      </div>
+      <button type="button" class="guide-btn" @click="showPosterGuide = true">Open guide</button>
+    </div>
+    <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
+
     <div v-if="plexConfigured" :class="['kometa-row', { 'section-unsaved': changed?.labels }]">
       <label class="checkbox-label">
         <input type="checkbox" v-model="localKometaCompatibility" />
         <span>Kometa compatibility</span> <span class="plex-only-tag">Plex only</span>
       </label>
-      <p class="section-description">
-        Always removes the "Overlay" label (the one Kometa adds) when a poster is sent to Plex, for every library.
-        The other labels to remove are set per library group: click Edit on a group below.
-      </p>
+      <p class="section-description">Removes Kometa's "Overlay" label when a poster is sent to Plex. Other labels to remove: Edit on a group below.</p>
     </div>
 
     <div v-if="plexConfigured" class="scan-all-row">
@@ -677,12 +720,11 @@ watch(
         @click="emit('scan-library', undefined, true)"
         :disabled="scanCooldown"
         class="secondary-small"
-        title="A normal scan skips any item whose poster/logo/backdrop/square art is already cached, for speed. Use this instead after changing posters directly in Plex, to force everything to re-download."
+        title="Scans skip art that's already cached. Use this after changing posters directly in Plex, to download everything again."
       >
-        {{ scanCooldown ? 'Scanning...' : '🔄 Force Refresh All Art' }}
+        {{ scanCooldown ? 'Scanning...' : 'Scan and re-download all art' }}
       </button>
     </div>
-    <p v-if="plexConfigured" class="help-text">Scans now skip art that's already cached, for speed — "Force Refresh All Art" re-downloads everything from Plex, same as scans always used to.</p>
 
     <!-- Libraries Grid -- two main groups, Movies and TV Shows. Each one lists
          Library Groups: a group can contain any combination of Plex/Jellyfin/
@@ -716,6 +758,8 @@ watch(
           :kometa-compatibility="localKometaCompatibility"
           :labels-loading="labelsLoading"
           @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localLibraries[card.mappingIdx]!.id), label, false)"
+          :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localLibraries[card.mappingIdx]!.id)) : undefined"
+          @reset-labels="card.mappingIdx !== null && resetLibraryLabels(String(localLibraries[card.mappingIdx]!.id))"
           @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
@@ -724,6 +768,8 @@ watch(
           @unlink-plex="onUnlinkPlex('movie', card.group)"
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('movie', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('movie', card.mappingIdx)"
+          :can-save="unsavedChanges"
+          @save="emit('save')"
           @remove-group="onRemoveGroup('movie', card.group)"
         />
         <p v-if="!movieUnifiedCards.length" class="no-labels-hint">
@@ -757,6 +803,8 @@ watch(
           :kometa-compatibility="localKometaCompatibility"
           :labels-loading="labelsLoading"
           @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localTvShowLibraries[card.mappingIdx]!.id), label, true)"
+          :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localTvShowLibraries[card.mappingIdx]!.id)) : undefined"
+          @reset-labels="card.mappingIdx !== null && resetLibraryLabels(String(localTvShowLibraries[card.mappingIdx]!.id))"
           @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
@@ -765,6 +813,8 @@ watch(
           @unlink-plex="onUnlinkPlex('tv', card.group)"
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('tv', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('tv', card.mappingIdx)"
+          :can-save="unsavedChanges"
+          @save="emit('save')"
           @remove-group="onRemoveGroup('tv', card.group)"
         />
         <p v-if="!tvUnifiedCards.length" class="no-labels-hint">
@@ -789,12 +839,12 @@ watch(
       </p>
     </div>
     <div v-else :class="['section', { 'section-unsaved': schedulerChanged }]">
-      <h3>Scheduled Scans</h3>
+      <h3>Scheduled scans</h3>
 
       <div class="scheduler-header">
         <label class="checkbox-label">
           <input type="checkbox" v-model="localSchedulerEnabled" />
-          <span>Enable scheduled scanning</span>
+          <span>Scan on a schedule</span>
         </label>
 
         <div v-if="localSchedulerEnabled" class="cron-input-inline">
@@ -806,7 +856,7 @@ watch(
               placeholder="0 2 * * *"
             />
             <span class="help-text">
-              Example: "0 2 * * *" = Daily at 2 AM
+              "0 2 * * *" is daily at 2 AM.
             </span>
           </label>
         </div>
@@ -816,7 +866,7 @@ watch(
         <div class="library-selection">
           <span class="label-text">Libraries to Scan</span>
           <span class="help-text">
-            Leave all unchecked to scan every library on every server. Tick groups to scan only those — each group is scanned on every server it includes.
+            None ticked: every library. A group is scanned on every server in it.
           </span>
 
           <div class="library-checkboxes-horizontal">
@@ -850,6 +900,10 @@ watch(
 </template>
 
 <style scoped>
+.guide-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.guide-row div { display: flex; flex-direction: column; gap: 2px; }
+.guide-row span { font-size: var(--fs-caption); color: var(--text-secondary); }
+.guide-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
 .kometa-row {
   margin-bottom: 14px;
   padding: 12px 16px;
@@ -867,21 +921,21 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 h4 {
   margin-top: 0;
   margin-bottom: 12px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .section {
@@ -904,7 +958,7 @@ h4 {
    component boundary. Left as plain unstyled <p> text until now. */
 .section-description {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin-bottom: 20px;
   line-height: 1.5;
 }
@@ -919,7 +973,7 @@ h4 {
    badge component. */
 .plex-only-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 5px;
@@ -931,7 +985,7 @@ h4 {
 
 .plex-connection-hint {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: -8px 0 20px 0;
 }
 
@@ -976,6 +1030,11 @@ h4 {
   margin-bottom: 0;
 }
 
+/* Phones and narrow windows: Movie and TV libraries one above the other. */
+@media (max-width: 900px) {
+  .libraries-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
 .section-header-inline {
   display: flex;
   align-items: center;
@@ -997,11 +1056,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .help-text {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-muted);
   margin-top: -2px;
   line-height: 1.3;
@@ -1016,7 +1075,7 @@ select {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 input[type="text"]:disabled,
@@ -1044,7 +1103,7 @@ select:disabled {
 }
 
 .no-labels-hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   font-style: italic;
   margin: 0;
@@ -1052,13 +1111,13 @@ select:disabled {
 
 button.secondary-small {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button.secondary-small:hover:not(:disabled) {
@@ -1088,7 +1147,7 @@ button.secondary-small:disabled {
   background: rgba(61, 214, 183, 0.05);
   border: 1px solid rgba(61, 214, 183, 0.2);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-secondary);
 }
 
@@ -1132,7 +1191,7 @@ button.secondary-small:disabled {
 
 .lib-type {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .status-message {
@@ -1140,7 +1199,7 @@ button.secondary-small:disabled {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-secondary);
   margin-top: 12px;
 }
@@ -1158,9 +1217,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -1197,7 +1256,7 @@ button:disabled {
   border-radius: 10px;
   margin: 16px 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .labels-loading .spinner {
@@ -1218,7 +1277,7 @@ button:disabled {
 .no-labels p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .refresh-labels-btn {
@@ -1230,10 +1289,10 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   white-space: nowrap;
 }
 
@@ -1266,7 +1325,7 @@ button:disabled {
 
 .library-labels-title {
   margin: 0 0 12px 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
   display: flex;
@@ -1275,12 +1334,10 @@ button:disabled {
 }
 
 .library-type-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 2px 8px;
   border-radius: 6px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   margin-left: auto;
 }
 
@@ -1303,7 +1360,7 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-style: italic;
 }
 
@@ -1322,7 +1379,7 @@ button:disabled {
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.02);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .label-checkbox:hover {
@@ -1338,7 +1395,7 @@ button:disabled {
 }
 
 .label-checkbox span {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
   user-select: none;
 }
@@ -1349,4 +1406,16 @@ button:disabled {
   background: rgba(255, 200, 0, 0.08);
   border-color: rgba(255, 200, 0, 0.4);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .plex-connection-hint a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .next-run strong { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .labels-loading .spinner { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .refresh-labels-btn svg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .library-labels-title { color: var(--text-primary); }
+:root[data-theme='light'] .library-type-badge.movie { color: color-mix(in srgb, #7b9bff 55%, black); }
+:root[data-theme='light'] .library-type-badge.show { color: color-mix(in srgb, #ffb74d 55%, black); }
 </style>

@@ -237,6 +237,13 @@ def finalize_elements(
         if font:
             family = element.get("font_family") or ""
             found = find_font(font)
+            broken_font = False
+            if found and not _is_real_font(found[0], found[1]):
+                broken_font = True
+                entry["messages"].append(f"font {PurePosixPath(str(found[0])).name} isn't a font file Simposter can use; the default font is used")
+                if entry.get("status") == "ok":
+                    entry["status"] = "warning"
+                found = None
             if found:
                 fname = PurePosixPath(found[0]).name
                 if not dry_run and fname not in saved_font_names:
@@ -247,7 +254,8 @@ def finalize_elements(
                         fonts_saved += 1
                     saved_font_names[fname] = PurePosixPath(fname).stem
                 element["font_family"] = PurePosixPath(fname).stem
-            elif family.lower() not in available_fonts:
+            elif not broken_font and family.lower() not in available_fonts:
+                # A broken font already has its own message above.
                 entry["messages"].append(f"font {PurePosixPath(str(font)).name} not found; upload it or the default font is used")
                 if entry.get("status") == "ok":
                     entry["status"] = "warning"
@@ -261,8 +269,26 @@ def finalize_elements(
     return final_elements, fonts_saved
 
 
+_MAX_FONT_BYTES = 10 * 1024 * 1024
+
+
+def _is_real_font(name: str, content: bytes) -> bool:
+    """Only .ttf/.otf/.ttc files up to 10 MB that PIL can open go into the fonts folder."""
+    if PurePosixPath(str(name)).suffix.lower() not in (".ttf", ".otf", ".ttc"):
+        return False
+    if not content or len(content) > _MAX_FONT_BYTES:
+        return False
+    try:
+        import io
+        from PIL import ImageFont
+        ImageFont.truetype(io.BytesIO(content), 20)
+        return True
+    except Exception:
+        return False
+
+
 @router.post("/overlay-configs/kometa-import")
-async def api_kometa_import(
+def api_kometa_import(  # sync: it downloads images, so FastAPI runs it off the event loop
     files: List[UploadFile] = File(...),
     library_type: str = Form("movie"),
     dry_run: bool = Form(True),
@@ -280,7 +306,7 @@ async def api_kometa_import(
 
     uploads = []
     for f in files:
-        uploads.append((f.filename or "file", await f.read()))
+        uploads.append((f.filename or "file", f.file.read()))
     try:
         bundle = ki.collect_uploads(uploads)
     except ki.ImportError_ as e:

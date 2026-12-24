@@ -75,7 +75,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 
 .changelog-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: var(--accent);
 }
@@ -84,7 +84,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   background: none;
   border: none;
   color: #8892b0;
-  font-size: 22px;
+  font-size: var(--fs-heading);
   cursor: pointer;
   padding: 0 4px;
   line-height: 1;
@@ -121,9 +121,9 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 }
 
 .version-badge {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 6px;
@@ -131,7 +131,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 }
 
 .release-date {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #8892b0;
 }
 
@@ -145,11 +145,9 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 
 .release-section h3 {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--accent-2);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .release-section ul {
@@ -160,7 +158,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 
 .release-section li {
   margin-bottom: 5px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #c9d1e3;
   line-height: 1.5;
 }
@@ -183,9 +181,9 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   padding: 10px 28px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-close:hover {
@@ -222,7 +220,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   }
 
   .changelog-header h2 {
-    font-size: 18px;
+    font-size: var(--fs-title);
   }
 
   .changelog-body {
@@ -235,11 +233,11 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
   }
 
   .release-section h3 {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .release-section li {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .changelog-footer {
@@ -248,7 +246,7 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 
   .btn-close {
     padding: 8px 20px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -272,4 +270,10 @@ const displayedNotes = computed(() => releaseNotes.slice(0, 10))
 :root[data-theme='light'] .btn-close:hover {
   color: #1a202c;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .changelog-header h2 { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .close-btn { color: var(--text-secondary); }
 </style>

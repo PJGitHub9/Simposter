@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref, computed, watch, onMounted } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
@@ -113,24 +114,19 @@ onMounted(loadPresets)
 
       <div class="modal-body">
         <div class="section-note">
-          Once a poster without title text becomes available for <strong>{{ title }}</strong> on
-          TMDb/Fanart, Simposter will automatically render and send it using the template/preset
-          you pick below — it does <em>not</em> have to be what's currently selected in the editor.
-          Pick the template you actually want used once a textless poster shows up (e.g. a
-          textless-and-logo template), not necessarily a fallback template you're using right now
-          just to get something live.
+          When a poster without title text shows up for <strong>{{ title }}</strong>, Simposter makes and sends it with the template and preset below.
         </div>
 
         <div class="controls-row">
-          <div class="control">
+          <div v-if="templateKeys.length > 1" class="control">
             <label>Template</label>
-            <select v-model="selectedTemplate" :disabled="loadingPresets">
-              <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
+            <select aria-label="Template" v-model="selectedTemplate" :disabled="loadingPresets">
+              <option v-for="t in templateKeys" :key="t" :value="t">{{ templateLabel(t) }}</option>
             </select>
           </div>
           <div class="control">
             <label>Preset</label>
-            <select v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
+            <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
               <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </div>
@@ -188,7 +184,7 @@ onMounted(loadPresets)
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
@@ -215,7 +211,7 @@ onMounted(loadPresets)
 }
 
 .section-note {
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   line-height: 1.6;
   background: rgba(255, 255, 255, 0.03);
@@ -237,16 +233,14 @@ onMounted(loadPresets)
 }
 
 .control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
 }
 
 .control select {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -255,7 +249,7 @@ onMounted(loadPresets)
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
 }
@@ -281,9 +275,9 @@ onMounted(loadPresets)
   color: #a8b3cf;
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 .btn-cancel:hover:not(:disabled) { color: #eef2ff; border-color: rgba(255,255,255,0.2); }
 .btn-cancel:disabled { opacity: 0.5; cursor: default; }
@@ -298,7 +292,7 @@ onMounted(loadPresets)
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -311,4 +305,18 @@ onMounted(loadPresets)
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-panel { background: var(--surface-soft); }
+:root[data-theme='light'] .modal-title { color: var(--text-primary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close:hover { color: var(--text-primary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .control label { color: var(--text-secondary); }
+:root[data-theme='light'] .control select { color: var(--text-primary); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .btn-cancel { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-cancel:hover:not(:disabled) { color: var(--text-primary); }
 </style>

@@ -1,0 +1,164 @@
+site_name: Simposter Docs
+site_description: Preset-based poster generation for Plex, Jellyfin, Emby and Silo
+site_url: https://pjgithub9.github.io/Simposter/
+repo_url: https://github.com/PJGitHub9/Simposter
+repo_name: PJGitHub9/Simposter
+edit_uri: edit/webui-overhaul-dev/docs/
+copyright: MIT License · Simposter is not affiliated with Plex, Jellyfin, Emby, Silo, MediUX or Kometa
+
+# Pages are served as page.html (not page/), so raw <img src="../images/..."> tags in
+# the Markdown resolve the same way on the site as they do when GitHub renders docs/.
+use_directory_urls: false
+
+# The old single-file guides are kept as short "this page moved" notes for links from
+# outside; they aren't part of the site.
+exclude_docs: |
+  /GETTING_STARTED.md
+  /USER_GUIDE.md
+  /MEDIA_SERVERS.md
+  /OVERLAYS.md
+  /COLLECTIONS_AND_POSTERS.md
+  /POSTER_API.md
+  /WEBHOOKS.md
+  /README.md
+  requirements.txt
+
+theme:
+  name: material
+  logo: assets/icon.png
+  favicon: assets/icon.png
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+  icon:
+    repo: fontawesome/brands/github
+
+extra_css:
+  - assets/extra.css
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - def_list
+  - footnotes
+  - pymdownx.details
+  - pymdownx.keys
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Why Simposter?: getting-started/why-simposter.md
+      - Install: getting-started/install.md
+      - Setup wizard: getting-started/setup-wizard.md
+      - Your first poster: getting-started/first-poster.md
+      - Upgrading to v2: getting-started/upgrading.md
+  - Using Simposter:
+      - The interface: guide/interface.md
+      - The title window: guide/title-window.md
+      - Poster editor: guide/poster-editor.md
+      - Presets and templates: guide/presets.md
+      - Batch Edit: guide/batch-edit.md
+      - Title cards: guide/title-cards.md
+      - Logos, backdrops and thumb art: guide/artwork.md
+      - Collections: guide/collections.md
+      - Poster plans and automatic posters: guide/poster-plans.md
+      - MediUX: guide/mediux.md
+      - Backups and restore: guide/backups.md
+      - History, retry queue and changes: guide/history.md
+      - Library tools: guide/tools.md
+      - Logs and help: guide/logs-and-help.md
+  - Overlays:
+      - overlays/index.md
+      - Building overlays: overlays/building.md
+      - Ratings and lists: overlays/ratings-and-lists.md
+      - Kometa overlays: overlays/kometa.md
+      - Overlays on other artwork: overlays/other-artwork.md
+      - Overlay Refresh: overlays/refresh.md
+  - How it works:
+      - how-it-works/index.md
+      - Triggers: how-it-works/triggers.md
+      - The poster plan gate: how-it-works/poster-plan.md
+      - Making a Simposter design: how-it-works/simposter-design.md
+      - MediUX paths: how-it-works/mediux.md
+      - Retries, upgrades and changes: how-it-works/retries-and-upgrades.md
+      - What's never touched: how-it-works/skipped.md
+  - Servers and automation:
+      - Media servers: servers/index.md
+      - Library groups: servers/library-groups.md
+      - Silo: servers/silo.md
+      - Media Mirror: servers/media-mirror.md
+      - Radarr and Sonarr: automation/radarr-sonarr.md
+      - Webhooks: automation/webhooks.md
+      - Poster API: poster-api.md
+  - Reference:
+      - Settings: reference/settings.md
+      - Environment variables: reference/environment.md
+      - Fonts: reference/fonts.md
+      - Files and folders: reference/files.md
+      - Troubleshooting: reference/troubleshooting.md
+      - Changelog: reference/changelog.md
+  - Developers:
+      - Architecture: developers/architecture.md
+      - How a poster is made: developers/workflow.md
+      - Contributing: developers/contributing.md
+      - Security: developers/security.md

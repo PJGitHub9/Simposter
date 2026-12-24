@@ -262,7 +262,7 @@ function applyConfigFromGroup() {
   assetTypes.value = new Set(Array.isArray(mirror?.assetTypes) ? mirror.assetTypes : ['poster'])
   scheduleEnabled.value = !!mirror?.scheduleEnabled
   scheduleCron.value = mirror?.scheduleCron || '0 3 * * 0'
-  mirrorCollections.value = !isTV.value && !!mirror?.mirrorCollections
+  mirrorCollections.value = !!mirror?.mirrorCollections
   collectionAssetTypes.value = new Set(Array.isArray(mirror?.collectionAssetTypes) ? mirror.collectionAssetTypes : ['poster'])
 }
 
@@ -319,7 +319,7 @@ async function saveConfig() {
           assetTypes: Array.from(assetTypes.value),
           scheduleEnabled: scheduleEnabled.value,
           scheduleCron: scheduleCron.value || null,
-          mirrorCollections: !isTV.value && mirrorCollections.value,
+          mirrorCollections: mirrorCollections.value,
           collectionAssetTypes: Array.from(collectionAssetTypes.value),
         },
       }),
@@ -369,7 +369,7 @@ async function fetchMapping() {
 }
 
 async function fetchCollectionMapping() {
-  if (isTV.value || !mirrorCollections.value || !libraryId.value || !sourceServerId.value || targetServerIds.value.size === 0) {
+  if (!mirrorCollections.value || !libraryId.value || !sourceServerId.value || targetServerIds.value.size === 0) {
     collectionMapping.value = []
     return
   }
@@ -378,7 +378,7 @@ async function fetchCollectionMapping() {
     const params = new URLSearchParams({
       server_id: serverId.value,
       library_id: libraryId.value,
-      media_type: 'collection',
+      media_type: isTV.value ? 'tv_collection' : 'collection',
       source_server_id: sourceServerId.value,
       target_server_ids: Array.from(targetServerIds.value).join(','),
     })
@@ -414,7 +414,7 @@ const PAGE_SIZES = [25, 50, 100] as const
 const pageSize = ref<number>(50)
 const page = ref(1)
 
-const showCollectionsTab = computed(() => !isTV.value && mirrorCollections.value)
+const showCollectionsTab = computed(() => mirrorCollections.value)
 // Falls back to the main tab if Collections gets switched off while open.
 const currentTab = computed<MappingTab>(() =>
   activeTab.value === 'collections' && showCollectionsTab.value ? 'collections' : 'items'
@@ -589,16 +589,14 @@ onUnmounted(() => {
 <template>
   <div class="media-mirror-view">
     <div class="page-header">
-      <h2>🪞 Media Mirror</h2>
+      <h2 class="page-title">Media Mirror</h2>
       <div class="header-actions">
         <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
       </div>
     </div>
 
     <div class="section-note">
-      Designate one linked server's library as "the truth" and copy its posters/logos/backdrops/square art
-      to one or more other linked servers in this group. Run manually below, or on a schedule. Only art that changed
-      since the last run is copied again.
+      Copies posters, logos, backdrops and square art from one server's library to the others in this group. Only art that changed since the last run is copied.
     </div>
 
     <div v-if="loading" class="state-msg">Loading...</div>
@@ -625,7 +623,7 @@ onUnmounted(() => {
         <div class="config-grid">
           <div class="config-field">
             <label class="field-label">Source (the truth)</label>
-            <select v-model="sourceServerId" class="toolbar-select">
+            <select aria-label="Source server" v-model="sourceServerId" class="toolbar-select">
               <option v-for="opt in memberOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
             </select>
           </div>
@@ -668,7 +666,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div v-if="!isTV" class="config-field">
+          <div class="config-field">
             <label class="field-label checkbox-field-label">
               <input type="checkbox" v-model="mirrorCollections" @change="fetchCollectionMapping" />
               Also mirror Collections
@@ -788,8 +786,7 @@ onUnmounted(() => {
             "Marvel Cinematic Universe Collection" automatically.
           </template>
           <template v-else>
-            Which items on the source server were matched to an item on each target server (by TMDb ID). An item
-            with no match on a target is skipped during a run. Use Send on a row to copy just that one item now.
+            Which items on the source server have a match on each target (by TMDb ID). Items with no match are skipped. Send on a row copies just that one now.
           </template>
         </div>
 
@@ -812,12 +809,12 @@ onUnmounted(() => {
               class="search-input"
               :placeholder="isCollectionsTab ? 'Search collections...' : 'Search titles...'"
             />
-            <select v-model="mappingFilter" class="toolbar-select">
+            <select aria-label="Show" v-model="mappingFilter" class="toolbar-select">
               <option value="all">All</option>
               <option value="mapped">Mapped</option>
               <option value="unmapped">No match</option>
             </select>
-            <select v-model="mappingSort" class="toolbar-select">
+            <select aria-label="Sort" v-model="mappingSort" class="toolbar-select">
               <option value="title_asc">Title A–Z</option>
               <option value="title_desc">Title Z–A</option>
             </select>
@@ -847,7 +844,7 @@ onUnmounted(() => {
                       <button
                         class="secondary-small"
                         :disabled="!entry.source_rating_key || sendingKeys.has(entry.source_rating_key) || !rowHasAnyMatch(entry)"
-                        @click="sendItem(entry, isCollectionsTab ? 'collection' : undefined)"
+                        @click="sendItem(entry, isCollectionsTab ? (isTV ? 'tv_collection' : 'collection') : undefined)"
                       >
                         {{ entry.source_rating_key && sendingKeys.has(entry.source_rating_key) ? 'Sending...' : 'Send' }}
                       </button>
@@ -869,7 +866,7 @@ onUnmounted(() => {
               <span class="page-indicator">Page {{ Math.min(page, totalPages) }} of {{ totalPages }}</span>
               <button class="page-btn" :disabled="page >= totalPages" @click="page++">Next ›</button>
               <button class="page-btn" :disabled="page >= totalPages" @click="page = totalPages">»</button>
-              <select v-model.number="pageSize" class="toolbar-select page-size-select">
+              <select aria-label="Rows per page" v-model.number="pageSize" class="toolbar-select page-size-select">
                 <option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }} / page</option>
               </select>
             </div>
@@ -897,7 +894,7 @@ onUnmounted(() => {
 
 .page-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: #eef2ff;
 }
@@ -909,12 +906,12 @@ onUnmounted(() => {
 }
 
 .save-msg {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--accent, #3dd6b7);
 }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
@@ -927,7 +924,7 @@ onUnmounted(() => {
 
 .state-msg.small {
   padding: 16px 20px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .state-msg.error-msg {
@@ -954,13 +951,13 @@ onUnmounted(() => {
 
 .section h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #eef2ff;
 }
 
 .section-description {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
@@ -969,7 +966,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #c9d1e0;
   cursor: pointer;
 }
@@ -987,14 +984,14 @@ onUnmounted(() => {
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   font-weight: 600;
 }
 
 .toolbar-select {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -1025,7 +1022,7 @@ onUnmounted(() => {
   flex: 1 1 200px;
   min-width: 0;
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -1039,7 +1036,7 @@ onUnmounted(() => {
 }
 
 .mapping-count {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted, #8b93a7);
   white-space: nowrap;
 }
@@ -1054,7 +1051,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #c9d1e0;
   cursor: pointer;
 }
@@ -1069,7 +1066,7 @@ onUnmounted(() => {
 }
 
 .no-labels-hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   font-style: italic;
 }
@@ -1100,12 +1097,12 @@ onUnmounted(() => {
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
 }
 
 .next-run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent, #3dd6b7);
 }
 
@@ -1117,7 +1114,7 @@ onUnmounted(() => {
 
 button.primary {
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   border-radius: 7px;
   border: none;
@@ -1138,13 +1135,13 @@ button.primary:disabled {
 
 button.secondary {
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 button.secondary:hover:not(:disabled) {
@@ -1160,13 +1157,13 @@ button.secondary:disabled {
 
 button.secondary-small {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 button.secondary-small:hover:not(:disabled) {
@@ -1181,7 +1178,7 @@ button.secondary-small:disabled {
 }
 
 .last-run-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
 }
 
@@ -1206,13 +1203,13 @@ button.secondary-small:disabled {
 }
 
 .progress-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   white-space: nowrap;
 }
 
 .unmapped-warning {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: rgba(255, 180, 100, 0.9);
   background: rgba(255, 180, 100, 0.08);
   border: 1px solid rgba(255, 180, 100, 0.25);
@@ -1237,7 +1234,7 @@ button.secondary-small:disabled {
   border-bottom: 2px solid transparent;
   color: #a8b3cf;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   margin-bottom: -1px;
@@ -1255,7 +1252,7 @@ button.secondary-small:disabled {
 
 .tab-count {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   padding: 1px 7px;
   border-radius: 10px;
@@ -1274,7 +1271,7 @@ button.secondary-small:disabled {
 
 .page-btn {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -1292,7 +1289,7 @@ button.secondary-small:disabled {
 }
 
 .page-indicator {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   padding: 0 6px;
 }
@@ -1302,14 +1299,14 @@ button.secondary-small:disabled {
 }
 
 .force-toggle {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
 }
 
 .mapping-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .mapping-table th,
@@ -1324,12 +1321,12 @@ button.secondary-small:disabled {
 .mapping-table th {
   color: #a8b3cf;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .mapping-year {
   color: #6b7a99;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .mapped-ok {
@@ -1348,11 +1345,54 @@ button.secondary-small:disabled {
 }
 
 .send-result-inline {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
 }
 
 .send-result-ok {
   color: var(--accent, #3dd6b7);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .save-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .state-msg { color: var(--text-secondary); }
+:root[data-theme='light'] .state-msg.error-msg { color: color-mix(in srgb, #ff8a8a 55%, black); }
+:root[data-theme='light'] .section h3 { color: var(--text-primary); }
+:root[data-theme='light'] .section-description { color: var(--text-secondary); }
+:root[data-theme='light'] .enable-toggle { color: var(--text-primary); }
+:root[data-theme='light'] .field-label { color: var(--text-secondary); }
+:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .checkbox-item { color: var(--text-primary); }
+:root[data-theme='light'] .checkbox-item-disabled { color: var(--text-secondary); }
+:root[data-theme='light'] .no-labels-hint { color: var(--text-secondary); }
+:root[data-theme='light'] .help-text { color: var(--text-secondary); }
+:root[data-theme='light'] .next-run-note { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] button.secondary { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary-small { color: var(--text-primary); }
+:root[data-theme='light'] button.secondary-small:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] .last-run-note { color: var(--text-secondary); }
+:root[data-theme='light'] .progress-text { color: var(--text-secondary); }
+:root[data-theme='light'] .unmapped-warning { color: color-mix(in srgb, rgba(255, 180, 100, 0.9) 55%, black); }
+:root[data-theme='light'] .mapping-tab { color: var(--text-secondary); }
+:root[data-theme='light'] .mapping-tab:hover { color: var(--text-primary); }
+:root[data-theme='light'] .mapping-tab.active { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .tab-count { color: var(--text-secondary); }
+:root[data-theme='light'] .page-btn { color: var(--text-primary); }
+:root[data-theme='light'] .page-indicator { color: var(--text-secondary); }
+:root[data-theme='light'] .force-toggle { color: var(--text-secondary); }
+:root[data-theme='light'] .mapping-table th,
+:root[data-theme='light'] .mapping-table td { color: var(--text-primary); }
+:root[data-theme='light'] .mapping-table th { color: var(--text-secondary); }
+:root[data-theme='light'] .mapping-year { color: var(--text-secondary); }
+:root[data-theme='light'] .mapped-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .mapped-missing { color: var(--text-secondary); }
+:root[data-theme='light'] .send-result-inline { color: var(--text-secondary); }
+:root[data-theme='light'] .send-result-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

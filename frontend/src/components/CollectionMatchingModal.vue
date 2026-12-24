@@ -10,6 +10,7 @@ import { getApiBase } from '@/services/apiBase'
 const props = defineProps<{
   serverId: string
   libraryId: string
+  mediaType?: string
 }>()
 
 const emit = defineEmits<{
@@ -79,7 +80,7 @@ async function load() {
   error.value = ''
   try {
     const res = await fetch(
-      `${apiBase}/api/media-server/collection-matching?server_id=${encodeURIComponent(props.serverId)}&library_id=${encodeURIComponent(props.libraryId)}`
+      `${apiBase}/api/media-server/collection-matching?server_id=${encodeURIComponent(props.serverId)}&library_id=${encodeURIComponent(props.libraryId)}&media_type=${props.mediaType || 'movie'}`
     )
     if (!res.ok) throw new Error(`Failed to load (${res.status})`)
     state.value = await res.json()
@@ -154,7 +155,7 @@ onMounted(load)
         </div>
         <template v-else>
           <div class="toolbar">
-            <input v-model="search" class="search-input" type="text" placeholder="Search collections..." />
+            <input aria-label="Search collections" v-model="search" class="search-input" type="text" placeholder="Search collections..." />
             <label class="manual-toggle">
               <input type="checkbox" v-model="showManualOnly" /> Manual matches only
             </label>
@@ -247,9 +248,7 @@ onMounted(load)
 }
 .label {
   margin: 0;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: var(--fs-meta);
   color: var(--text-muted, #8b93a7);
 }
 h3 {
@@ -259,7 +258,7 @@ h3 {
   background: transparent;
   border: none;
   color: var(--text-muted, #8b93a7);
-  font-size: 16px;
+  font-size: var(--fs-lead);
   cursor: pointer;
   padding: 4px 8px;
 }
@@ -268,7 +267,7 @@ h3 {
 }
 .intro {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-muted, #8b93a7);
 }
 .toolbar {
@@ -289,11 +288,11 @@ h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   white-space: nowrap;
 }
 .hint {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted, #8b93a7);
 }
 .table-wrap {
@@ -305,7 +304,7 @@ h3 {
 .match-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .match-table th {
   position: sticky;
@@ -341,9 +340,7 @@ h3 {
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 6px;
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  font-size: var(--fs-caption);
   background: rgba(61, 214, 183, 0.15);
   color: var(--accent, #3dd6b7);
 }
@@ -353,7 +350,7 @@ h3 {
 }
 .reset-btn {
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   border-radius: 6px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   background: rgba(255, 255, 255, 0.05);
@@ -381,4 +378,10 @@ h3 {
 .error {
   color: #f05d7b;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .manual-badge { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #f05d7b 55%, black); }
 </style>

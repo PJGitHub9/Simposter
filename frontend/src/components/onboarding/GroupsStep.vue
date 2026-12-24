@@ -43,10 +43,8 @@ const rename = (g: LibraryGroup, name: string) => {
 <template>
   <div class="ob-form">
     <p class="ob-hint-text" style="margin-top: 0;">
-      A library group is one library as Simposter sees it, even when it's on more than one server
-      (for example Plex "Movies" and Jellyfin "Movies"). Settings like the default preset and
-      Radarr/Sonarr rules apply to the whole group. Libraries with the same name were put together;
-      move any that don't belong.
+      A group is one library across your servers, like Movies on Plex and Movies on Jellyfin.
+      Libraries with the same name are already grouped; move any that don't belong.
     </p>
 
     <div v-for="sec in sections" :key="sec.type" class="ob-lib-section">
@@ -91,5 +89,5 @@ const rename = (g: LibraryGroup, name: string) => {
 .grp-name-row { display: flex; align-items: center; gap: 8px; }
 .grp-name { flex: 1; font-weight: 600; }
 .grp-member { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
-.grp-move { width: auto; max-width: 180px; padding: 4px 8px; font-size: 12px; appearance: auto; }
+.grp-move { width: auto; max-width: 180px; padding: 4px 8px; font-size: var(--fs-meta); appearance: auto; }
 </style>

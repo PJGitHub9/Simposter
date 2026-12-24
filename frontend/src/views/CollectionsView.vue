@@ -23,7 +23,7 @@ type Collection = {
 type CreatorMode = 'simposter' | 'kometa'
 
 const emit = defineEmits<{
-  (e: 'select', collection: Collection & { mediaType?: 'movie' | 'tv-show' | 'collection'; creatorMode?: CreatorMode }): void
+  (e: 'select', collection: Collection & { mediaType?: 'movie' | 'tv-show' | 'collection'; creatorMode?: CreatorMode; collectionOf?: 'movie' | 'tv' }): void
 }>()
 
 const apiBase = getApiBase()
@@ -102,11 +102,17 @@ const displayCollections = computed(() => {
   return list
 })
 
+// The TV shows route shows a TV library's own collections (Plex, Jellyfin/Emby
+// BoxSets, Silo): same page, TV library list and TV library group.
+const isTV = computed(() => route.name === 'tv-collections')
+const mediaTypeParam = computed(() => (isTV.value ? 'tv' : 'movie'))
+const routeName = computed(() => (isTV.value ? 'tv-collections' : 'collections'))
+
 const movieLibraries = computed(() => {
-  const libs = settings.plex.value.libraryMappings
+  const libs = isTV.value ? settings.plex.value.tvShowLibraryMappings : settings.plex.value.libraryMappings
   return libs && libs.length
     ? libs
-    : [{ id: settings.plex.value.movieLibraryName || 'default', displayName: 'Movies', title: 'Movies' }]
+    : [{ id: (isTV.value ? '' : settings.plex.value.movieLibraryName) || 'default', displayName: isTV.value ? 'TV Shows' : 'Movies', title: isTV.value ? 'TV Shows' : 'Movies' }]
 })
 
 const defaultLibraryId = computed(() => movieLibraries.value[0]?.id || 'default')
@@ -175,7 +181,7 @@ const fetchGroup = async () => {
   if (!lib) return
   try {
     const res = await fetch(
-      `${apiBase}/api/media-server/library-group?server_id=${encodeURIComponent(currentServer.value)}&library_id=${encodeURIComponent(lib)}&media_type=movie`
+      `${apiBase}/api/media-server/library-group?server_id=${encodeURIComponent(currentServer.value)}&library_id=${encodeURIComponent(lib)}&media_type=${mediaTypeParam.value}`
     )
     if (res.ok) {
       const data = await res.json()
@@ -196,7 +202,7 @@ const onPreferredServerChange = async (serverId: string) => {
       body: JSON.stringify({
         server_id: currentServer.value,
         library_id: currentLibrary.value,
-        media_type: 'movie',
+        media_type: mediaTypeParam.value,
         preferred_server_id: serverId,
       }),
     })
@@ -224,6 +230,7 @@ const fetchCollections = async (forceRefresh = false) => {
     const url = new URL(`${apiBase}/api/collections`)
     if (lib) url.searchParams.set('library_id', lib)
     url.searchParams.set('server_id', currentServer.value)
+    url.searchParams.set('media_type', mediaTypeParam.value)
     if (forceRefresh) url.searchParams.set('force_refresh', 'true')
     const res = await fetch(url.toString())
     if (!res.ok) throw new Error(`Failed to load collections (${res.status})`)
@@ -267,7 +274,7 @@ const handleSelect = (collection: Collection) => {
 
 const chooseCreator = (mode: CreatorMode) => {
   if (!pendingCollection.value) return
-  emit('select', { ...pendingCollection.value, mediaType: 'collection', creatorMode: mode })
+  emit('select', { ...pendingCollection.value, mediaType: 'collection', creatorMode: mode, collectionOf: isTV.value ? 'tv' : 'movie' })
   pendingCollection.value = null
 }
 
@@ -276,15 +283,15 @@ const cancelCreatorChoice = () => {
 }
 
 onMounted(() => {
-  if (!route.query.library && route.name === 'collections' && defaultLibraryId.value) {
-    router.replace({ name: 'collections', query: { library: defaultLibraryId.value } })
+  if (!route.query.library && (route.name === 'collections' || route.name === 'tv-collections') && defaultLibraryId.value) {
+    router.replace({ name: routeName.value, query: { library: defaultLibraryId.value } })
   }
   fetchCollections()
   fetchGroup()
 })
 
 watch(
-  () => route.query.library,
+  () => [route.query.library, route.query.server, route.name],
   () => {
     fetchCollections()
     fetchGroup()
@@ -292,8 +299,8 @@ watch(
 )
 
 watch(defaultLibraryId, (val, oldVal) => {
-  if (!route.query.library && val && val !== oldVal && route.name === 'collections') {
-    router.replace({ name: 'collections', query: { library: val } })
+  if (!route.query.library && val && val !== oldVal && (route.name === 'collections' || route.name === 'tv-collections')) {
+    router.replace({ name: routeName.value, query: { library: val } })
   }
 })
 </script>
@@ -303,10 +310,10 @@ watch(defaultLibraryId, (val, oldVal) => {
     <div class="header">
       <div>
         <p class="label">&#x1F4DA; Collections</p>
-        <h2>{{ libraryLabel }}</h2>
+        <h2 class="page-title">{{ libraryLabel }}</h2>
       </div>
       <div class="header-actions">
-        <input
+        <input aria-label="Search"
           v-model="search"
           class="search-input"
           type="text"
@@ -320,7 +327,7 @@ watch(defaultLibraryId, (val, oldVal) => {
           <option value="">All Servers</option>
           <option v-for="opt in serverFilterOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
         </select>
-        <select v-model="sortBy" class="toolbar-select">
+        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
           <option value="title_asc">Title (A–Z)</option>
           <option value="title_desc">Title (Z–A)</option>
         </select>
@@ -369,6 +376,7 @@ watch(defaultLibraryId, (val, oldVal) => {
       v-if="showMatching && currentLibrary"
       :server-id="currentServer"
       :library-id="currentLibrary"
+      :media-type="mediaTypeParam"
       @close="showMatching = false"
       @changed="fetchCollections()"
     />
@@ -376,20 +384,20 @@ watch(defaultLibraryId, (val, oldVal) => {
     <Teleport to="body">
       <div v-if="pendingCollection" class="modal-backdrop" @click.self="cancelCreatorChoice">
         <div class="modal glass">
-          <p class="label">Choose your creator</p>
+          <p class="label">Collection type</p>
           <h3>{{ pendingCollection.title }}</h3>
           <div class="creator-list">
             <button class="creator-item" @click="chooseCreator('simposter')">
               <div>
-                <p class="name">Simposter Creator</p>
-                <p class="desc">The standard manual editor — upload your own poster and logo art.</p>
+                <p class="name">Simposter</p>
+                <p class="desc">The poster editor with your collection presets, or your poster presets. Upload your own poster and logo art.</p>
               </div>
               <span class="pill">Use</span>
             </button>
             <button class="creator-item" @click="chooseCreator('kometa')">
               <div>
-                <p class="name">Kometa Creator</p>
-                <p class="desc">Flat-color background, gradient fade, and a centered logo — Kometa-style collection posters.</p>
+                <p class="name">Kometa</p>
+                <p class="desc">Flat-color background, gradient fade, and a centered logo, with your collection (Kometa) presets.</p>
               </div>
               <span class="pill">Use</span>
             </button>
@@ -429,14 +437,14 @@ watch(defaultLibraryId, (val, oldVal) => {
 }
 
 .toolbar-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   white-space: nowrap;
 }
 
 .search-input {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -456,7 +464,7 @@ watch(defaultLibraryId, (val, oldVal) => {
 
 .toolbar-select {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -481,10 +489,10 @@ watch(defaultLibraryId, (val, oldVal) => {
   padding: 7px 14px;
   background: rgba(61, 214, 183, 0.15);
   color: #3dd6b7;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   margin: 0;
 }
 
@@ -499,10 +507,8 @@ watch(defaultLibraryId, (val, oldVal) => {
 }
 
 .label {
-  text-transform: uppercase;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
-  letter-spacing: 1px;
 }
 
 .state {
@@ -569,13 +575,13 @@ watch(defaultLibraryId, (val, oldVal) => {
 
 .creator-item .desc {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   margin-top: 2px;
 }
 
 .creator-item .pill {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 6px 10px;
   border-radius: 999px;
   background: rgba(61, 214, 183, 0.18);
@@ -588,7 +594,7 @@ watch(defaultLibraryId, (val, oldVal) => {
   border: none;
   color: var(--muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 4px 8px;
 }
 
@@ -602,4 +608,15 @@ watch(defaultLibraryId, (val, oldVal) => {
   .header { flex-direction: column; align-items: stretch; gap: 10px; }
   .header-actions .search-input { flex: 1 1 100%; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .search-input::placeholder { color: var(--text-tertiary); }
+:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .refresh-btn { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .error { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .creator-item .pill { color: var(--text-primary); }
 </style>

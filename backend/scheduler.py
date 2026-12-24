@@ -42,11 +42,7 @@ def init_scheduler(restore_from_settings: bool = True):
                        scheduler_settings.get("cronExpression", "not set"))
 
             if scheduler_settings.get("enabled", False):
-                # Support both legacy libraryId and new libraryIds
-                library_ids = scheduler_settings.get("libraryIds", [])
-                if not library_ids:
-                    library_id = scheduler_settings.get("libraryId")
-                    library_ids = [library_id] if library_id else []
+                library_ids = scan_library_ids(scheduler_settings)
 
                 cron_expr = scheduler_settings.get("cronExpression", "0 1 * * *")
                 success = schedule_library_scan(cron_expr, library_ids)
@@ -61,10 +57,8 @@ def init_scheduler(restore_from_settings: bool = True):
             # Restore scheduled cleanup job if enabled
             if scheduler_settings.get("cleanupEnabled", False):
                 cleanup_cron = scheduler_settings.get("cleanupCronExpression", "0 3 * * 0")
-                cleanup_categories = scheduler_settings.get("cleanupCategories") or [
-                    "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
-                    "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
-                ]
+                from .schemas import _DEFAULT_CLEANUP_CATEGORIES
+                cleanup_categories = scheduler_settings.get("cleanupCategories") or list(_DEFAULT_CLEANUP_CATEGORIES)
                 cleanup_history_days = int(scheduler_settings.get("cleanupHistoryDays", 180))
                 if schedule_cleanup(cleanup_cron, cleanup_categories, cleanup_history_days):
                     logger.info("[SCHEDULER] Restored cleanup schedule: cron=%s, categories=%s", cleanup_cron, cleanup_categories)
@@ -137,9 +131,16 @@ def init_scheduler(restore_from_settings: bool = True):
         except Exception as e:
             logger.error("[SCHEDULER] Failed to restore schedule from settings: %s", e, exc_info=True)
 
+        # MediUX following: daily and weekly checks, only while something is followed.
+        # Outside the try above so an error restoring another job can't skip it
+        # (schedule_mediux_follow never raises).
+        if schedule_mediux_follow():
+            logger.info("[SCHEDULER] Restored the MediUX follow checks")
+
     # Update check: tell the user (Discord/Apprise) when a newer version is on
     # their branch. First check 5 minutes after start-up.
     schedule_update_check()
+    schedule_boxset_rescan()
 
     return _scheduler
 
@@ -166,6 +167,31 @@ def schedule_update_check() -> bool:
         return False
 
 
+def schedule_boxset_rescan() -> bool:
+    """Daily check for MediUX boxset scans that are due (backend/mediux_boxset.py).
+    Does nothing for libraries without the weekly rescan switched on."""
+    if _scheduler is None:
+        return False
+    try:
+        from datetime import datetime, timedelta
+        from apscheduler.triggers.interval import IntervalTrigger
+        from .mediux_boxset import run_due_scans
+        _scheduler.add_job(
+            run_due_scans,
+            trigger=IntervalTrigger(hours=24),
+            id="mediux_boxset_rescan",
+            name="Weekly MediUX boxset rescan",
+            replace_existing=True,
+            next_run_time=datetime.now() + timedelta(minutes=30),
+            max_instances=1,
+            coalesce=True,
+        )
+        return True
+    except Exception as e:
+        logger.debug("[SCHEDULER] Could not schedule the boxset rescan: %s", e)
+        return False
+
+
 def get_scheduler() -> Optional[BackgroundScheduler]:
     """Get the scheduler instance."""
     return _scheduler
@@ -173,7 +199,7 @@ def get_scheduler() -> Optional[BackgroundScheduler]:
 
 def _build_cron_trigger(cron_expression: str) -> Optional[CronTrigger]:
     """Parses and validates a 5-field cron expression, returning a CronTrigger
-    (local timezone) or None if invalid -- logs the specific problem itself, so
+    (in schedule_timezone()) or None if invalid -- logs the specific problem itself, so
     every caller can just check for None. Shared by schedule_library_scan() and
     schedule_cleanup() so the same validation rules apply to both schedulable
     jobs in this app rather than drifting between two copies.
@@ -256,18 +282,115 @@ def _build_cron_trigger(cron_expression: str) -> Optional[CronTrigger]:
         logger.error("[SCHEDULER] Invalid day_of_week value: %s (must be 0-6)", day_of_week)
         return None
 
-    # Create trigger using local timezone
-    import tzlocal
-    local_tz = tzlocal.get_localzone()
-
+    # Cron counts weekdays from Sunday (0), APScheduler from Monday (0), so
+    # "0 3 * * 0" ran on Mondays. Translate the field to day names.
     return CronTrigger(
         minute=minute,
         hour=hour,
         day=day,
         month=month,
-        day_of_week=day_of_week,
-        timezone=local_tz
+        day_of_week=_cron_weekdays(day_of_week),
+        timezone=schedule_timezone(),
     )
+
+
+_WEEKDAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]  # cron numbering
+_APS_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def _cron_weekdays(field: str) -> str:
+    """Turn a validated cron day_of_week field (0 = Sunday) into a list of day
+    names for APScheduler (whose 0 is Monday). Ranges and steps are expanded so
+    "0-6" or "*/2" keep the meaning they have in cron."""
+    if field == "*":
+        return "*"
+    days = set()
+    for part in field.split(","):
+        step = 1
+        if "/" in part:
+            part, step_text = part.split("/", 1)
+            step = int(step_text)
+            if part == "*":
+                start, end = 0, 6
+            else:
+                start, end = int(part), 6
+        elif "-" in part:
+            a, b = part.split("-", 1)
+            start, end = int(a), int(b)
+        else:
+            start = end = int(part)
+        days.update(range(start, end + 1, step))
+    if len(days) == 7:
+        return "*"
+    names = {_WEEKDAY_NAMES[d % 7] for d in days}
+    return ",".join(n for n in _APS_ORDER if n in names)
+
+
+_bad_timezone_logged: Optional[str] = None
+
+
+def schedule_timezone():
+    """The zone schedules run in: Settings > General > Timezone. "UTC" is also the
+    untouched default every install starts with, so with UTC (or nothing) saved
+    the container's own zone is used, and installs that set TZ on the container
+    but never picked a timezone keep the times they had."""
+    global _bad_timezone_logged
+    import tzlocal
+    name = None
+    try:
+        from . import database as db
+        data = db.get_ui_settings() or {}
+        value = data.get("timezone")
+        if isinstance(value, str) and value.strip() and value.strip() not in ("UTC", "Etc/UTC"):
+            name = value.strip()
+    except Exception as e:
+        logger.debug("[SCHEDULER] Couldn't read the Timezone setting: %s", e)
+    if name:
+        try:
+            from zoneinfo import ZoneInfo
+            return ZoneInfo(name)
+        except Exception:
+            if _bad_timezone_logged != name:
+                _bad_timezone_logged = name
+                logger.warning("[SCHEDULER] Timezone setting %r isn't a known zone; using the container's zone", name)
+    return tzlocal.get_localzone()
+
+
+def apply_schedule_timezone() -> int:
+    """Re-time every scheduled cron job after the Timezone setting changes.
+    Returns how many jobs moved."""
+    if _scheduler is None:
+        return 0
+    tz = schedule_timezone()
+    moved = 0
+    for job in _scheduler.get_jobs():
+        trig = job.trigger
+        if not isinstance(trig, CronTrigger) or str(trig.timezone) == str(tz):
+            continue
+        fields = {f.name: str(f) for f in trig.fields if not f.is_default}
+        try:
+            job.reschedule(trigger=CronTrigger(timezone=tz, end_date=trig.end_date,
+                                               jitter=trig.jitter, **fields))
+            moved += 1
+        except Exception as e:
+            logger.warning("[SCHEDULER] Couldn't move %s to %s: %s", job.id, tz, e)
+    if moved:
+        logger.info("[SCHEDULER] %d schedule(s) now follow the %s timezone", moved, tz)
+    return moved
+
+
+def scan_library_ids(scheduler_settings: Optional[dict]) -> List[str]:
+    """The libraries the scheduled scan covers (empty = all), from the saved
+    scheduler block: libraryIds, else the legacy libraryId. v1.9.140: a missing
+    library is saved as the text "None", which used to make the scan look for a
+    library called None instead of scanning them all."""
+    sch = scheduler_settings or {}
+    bad = ("", "none", "null")
+    ids = [str(x) for x in (sch.get("libraryIds") or []) if x is not None and str(x).strip().lower() not in bad]
+    if ids:
+        return ids
+    one = sch.get("libraryId")
+    return [str(one)] if one is not None and str(one).strip().lower() not in bad else []
 
 
 def schedule_library_scan(cron_expression: str, library_ids: Optional[List[str]] = None):
@@ -532,6 +655,7 @@ def _run_cleanup(categories: List[str], history_days: int = 180):
     try:
         from .api import cleanup as cleanup_api
 
+        history_days = max(1, int(history_days or 180))  # 0 would trash all history
         logger.info("[SCHEDULER] ========== SCHEDULED CLEANUP TRIGGERED ==========")
         scan = cleanup_api.api_cleanup_scan(history_days=history_days)
         logger.info("[SCHEDULER] Cleanup scan found %s across %d categories", scan.get("total_bytes_human"), len(scan.get("categories", [])))
@@ -1127,3 +1251,38 @@ def _run_scheduled_overlay_refresh(group_id: str):
         overlay_refresh.run_group(group_id, apply=True, scheduled=True)
     except Exception as e:
         logger.error("[SCHEDULER] Scheduled overlay refresh failed for %s: %s", group_id, e, exc_info=True)
+
+
+MEDIUX_FOLLOW_DAILY_JOB = "mediux_follow_daily"
+MEDIUX_FOLLOW_FULL_JOB = "mediux_follow_full"
+
+
+def schedule_mediux_follow() -> bool:
+    """Daily MediUX follow check at 04:MM and a full one on Sundays at 05:MM
+    (MM picked at random once per install, mediux_follow.schedule_minute),
+    while any piece is followed (backend/mediux_follow.py). Removes both jobs
+    when nothing is. True when the jobs are scheduled."""
+    if _scheduler is None:
+        return False
+    try:
+        from . import mediux_follow, mediux_first, mediux_boxset, mediux_noset
+        if (not mediux_follow.any_following() and not mediux_first.any_titles() and not mediux_noset.any_waiting()
+                and not mediux_boxset.any_followed() and not mediux_first.backdrop_titles()
+                and not mediux_first.card_titles() and not mediux_first.thumb_titles()):
+            for job_id in (MEDIUX_FOLLOW_DAILY_JOB, MEDIUX_FOLLOW_FULL_JOB):
+                if _scheduler.get_job(job_id):
+                    _scheduler.remove_job(job_id)
+            return False
+        minute = mediux_follow.schedule_minute()
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(hour=4, minute=minute, timezone=schedule_timezone()),
+                           kwargs={"full": False}, id=MEDIUX_FOLLOW_DAILY_JOB,
+                           name="MediUX follow check (daily)", replace_existing=True,
+                           max_instances=1, coalesce=True)
+        _scheduler.add_job(mediux_follow.run_check, trigger=CronTrigger(day_of_week="sun", hour=5, minute=minute, timezone=schedule_timezone()),
+                           kwargs={"full": True}, id=MEDIUX_FOLLOW_FULL_JOB,
+                           name="MediUX follow check (full, weekly)", replace_existing=True,
+                           max_instances=1, coalesce=True)
+        return True
+    except Exception as e:
+        logger.warning("[SCHEDULER] Could not schedule the MediUX follow checks: %s", e)
+        return False

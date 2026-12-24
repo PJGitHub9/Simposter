@@ -119,6 +119,13 @@ class MediaServerClient(ABC):
     def download_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
         """Fetch whatever's currently set on the server for this item/image type."""
 
+    def read_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
+        """download_image() for a backup (v1.9.165): None only when the server
+        has no such image; raises when it couldn't be read (no answer, a server
+        error), so a backup never takes a failed download for missing art.
+        This default can't tell the two apart; the clients override it."""
+        return self.download_image(item_id, image_type)
+
     @abstractmethod
     def remove_label(self, item_id: str, label: str, content_type: Optional[str] = None) -> bool: ...
 

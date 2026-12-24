@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { ref, onMounted, computed, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
-import { libraryInfo, libraryLabel } from '@/services/libraryLabel'
-import { buildDriftRows, runLimited, type DriftRow } from '@/services/driftRows'
+import { libraryInfo, libraryLabel, loadServerLibraryNames } from '@/services/libraryLabel'
+import { useHistoryDrift } from '@/composables/useHistoryDrift'
+import { useRetryQueue, type RetryQueueItem } from '@/composables/useRetryQueue'
 import DriftCopyCard from '@/components/history/DriftCopyCard.vue'
 
 interface HistoryRecord {
@@ -29,25 +31,8 @@ interface HistoryRecord {
   status: string | null
   error_message: string | null
   server_id: string | null
-}
-
-interface RetryQueueItem {
-  id: number
-  rating_key: string
-  media_type: string
-  library_id: string | null
-  template_id: string
-  preset_id: string
-  title: string | null
-  reason: string | null
-  first_queued_at: string
-  last_attempted_at: string | null
-  retry_count: number
-  status: string
-  // MediUX creator ranking (Quirk #250)
-  creator_wait?: number | null
-  sent_creator?: string | null
-  sent_source?: string | null
+  /** A line of detail, e.g. "10 title cards from tallinex" (v1.9.64). */
+  detail?: string | null
 }
 
 const apiBase = getApiBase()
@@ -96,211 +81,44 @@ const resolvePresetName = (templateId: string | null, presetId: string | null): 
 // Tab state
 const activeTab = ref<'history' | 'retry-queue' | 'drift'>('history')
 
-// Posters changed outside Simposter (backend/poster_drift.py)
-interface DriftItem {
-  server_id: string
-  rating_key: string
-  asset_type?: 'poster' | 'logo' | 'backdrop'
-  title: string
-  is_tv: boolean
-  sent_at: string
-  drift_detected_at: string
-  drift_score: number | null
-  drift_action: string | null
-  library_id?: string | null
-}
-const driftItems = ref<DriftItem[]>([])
-const driftAction = ref('list')
-const driftTracked = ref(0)
-const driftLoading = ref(false)
-const driftBusy = ref<string | null>(null)
-const driftMessage = ref('')
-const DRIFT_ACTIONS: Array<{ value: string; label: string; hint: string }> = [
-  { value: 'off', label: "Don't check", hint: 'Scans never compare posters, logos or backdrops.' },
-  { value: 'list', label: 'Only list them here', hint: 'Changed posters, logos and backdrops show up in this tab.' },
-  { value: 'notify', label: 'List and notify', hint: 'Also one Discord/Apprise message per scan that finds changes.' },
-  { value: 'resend', label: "Put Simposter's version back", hint: "Re-sends what Simposter last sent (and notifies). If another tool keeps changing it, they'll take turns." },
-]
-const driftHint = computed(() => DRIFT_ACTIONS.find(a => a.value === driftAction.value)?.hint || '')
-
-const fetchDrift = async () => {
-  driftLoading.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/poster-drift`)
-    if (!res.ok) throw new Error(`Failed to load: ${res.status}`)
-    const data = await res.json()
-    driftItems.value = data.items || []
-    driftAction.value = data.action || 'list'
-    driftTracked.value = data.tracked || 0
-    // Drop selections whose title is no longer listed.
-    const keys = new Set(allDriftRows.value.map(r => r.key))
-    driftSelected.value = new Set([...driftSelected.value].filter(k => keys.has(k)))
-  } catch (e: any) {
-    console.error('[DRIFT] Error:', e)
-  } finally {
-    driftLoading.value = false
-  }
-}
-
-const switchToDrift = () => {
-  activeTab.value = 'drift'
-  fetchDrift()
-}
-
-const setDriftAction = async (action: string) => {
-  const res = await fetch(`${apiBase}/api/poster-drift/config`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
-  })
-  if (res.ok) driftAction.value = action
-}
-
-const driftAsset = (item: DriftItem) => item.asset_type || 'poster'
-const driftKey = (item: DriftItem) => `${item.server_id}:${item.rating_key}:${driftAsset(item)}`
-
-/** One Put back / Keep request. Throws with the server's reason on failure. */
-const driftPost = async (item: DriftItem, what: 'resend' | 'dismiss') => {
-  const res = await fetch(
-    `${apiBase}/api/poster-drift/${encodeURIComponent(item.server_id)}/${encodeURIComponent(item.rating_key)}/${what}?asset=${driftAsset(item)}`,
-    { method: 'POST' },
-  )
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    throw new Error(data.detail || `Failed: ${res.status}`)
-  }
-}
-
-const driftDo = async (item: DriftItem, what: 'resend' | 'dismiss') => {
-  driftBusy.value = `${what}:${driftKey(item)}`
-  driftMessage.value = ''
-  try {
-    await driftPost(item, what)
-    if (what === 'resend') driftMessage.value = `Re-sent Simposter's ${driftAsset(item)} for ${item.title}.`
-    await fetchDrift()
-  } catch (e: any) {
-    driftMessage.value = e.message || String(e)
-  } finally {
-    driftBusy.value = null
-  }
-}
-
-const driftSentUrl = (item: DriftItem) => {
-  const v = encodeURIComponent(item.sent_at || '')
-  if (driftAsset(item) !== 'poster') {
-    return `${apiBase}/api/poster-drift/${encodeURIComponent(item.server_id)}/${encodeURIComponent(item.rating_key)}/sent?asset=${driftAsset(item)}&v=${v}`
-  }
-  return `${apiBase}/api/render-cache/${encodeURIComponent(item.rating_key)}/preview?v=${v}`
-}
-const driftCurrentUrl = (item: DriftItem) => {
-  const key = encodeURIComponent(item.rating_key)
-  const v = encodeURIComponent(item.drift_detected_at || '')
-  if (driftAsset(item) === 'logo') return `${apiBase}/api/logo/${key}?raw=1&v=${v}`
-  if (driftAsset(item) === 'backdrop') return `${apiBase}/api/backdrop/${key}?raw=1&v=${v}`
-  const kind = item.is_tv && item.server_id !== 'plex-1' ? 'tv-show' : 'movie'
-  return `${apiBase}/api/${kind}/${key}/poster?raw=1&v=${v}`
-}
-const DRIFT_ASSET_LABELS: Record<string, string> = { poster: 'Poster', logo: 'Logo', backdrop: 'Backdrop' }
-const DRIFT_ASSET_ORDER = ['poster', 'logo', 'backdrop'] as const
-const DRIFT_ASSET_PLURAL: Record<string, string> = { poster: 'Posters', logo: 'Logos', backdrop: 'Backdrops' }
-
-/** Changed items by library group (or library when it isn't in a group), then by type. */
-const driftGroups = computed(() => {
-  const groups = new Map<string, { key: string; name: string; count: number; types: Map<string, DriftItem[]> }>()
-  for (const item of driftItems.value) {
-    const lib = item.library_id ? String(item.library_id) : ''
-    const g = lib ? (settings.libraryGroups.value || []).find(gr => (gr.members || []).some(m => String(m.libraryId) === lib)) : undefined
-    const key = g ? `group:${g.id}` : (lib ? `lib:${lib}` : 'none')
-    const name = g ? (g.name || libraryLabel(lib)) : (lib ? libraryLabel(lib, 'Other') : 'Other')
-    if (!groups.has(key)) groups.set(key, { key, name, count: 0, types: new Map() })
-    const entry = groups.get(key)!
-    const type = driftAsset(item)
-    if (!entry.types.has(type)) entry.types.set(type, [])
-    entry.types.get(type)!.push(item)
-    entry.count += 1
-  }
-  return [...groups.values()]
-    .sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : a.name.localeCompare(b.name)))
-    .map(g => ({
-      ...g,
-      types: DRIFT_ASSET_ORDER.filter(t => g.types.has(t)).map(t => ({
-        type: t,
-        items: g.types.get(t)!,
-        rows: buildDriftRows(g.types.get(t)!, g.key),
-      })),
-    }))
-})
-
-// List view: one row per title, multi-select, bulk Put back / Keep.
-const DRIFT_VIEW_KEY = 'simposter-drift-view'
-const driftView = ref<'cards' | 'list'>((() => {
-  try { return localStorage.getItem(DRIFT_VIEW_KEY) === 'list' ? 'list' : 'cards' } catch { return 'cards' }
-})())
-const setDriftView = (v: 'cards' | 'list') => {
-  driftView.value = v
-  try { localStorage.setItem(DRIFT_VIEW_KEY, v) } catch { /* private window */ }
-}
-const driftSelected = ref<Set<string>>(new Set())
-const driftExpanded = ref<Set<string>>(new Set())
-const driftBulk = ref<{ what: 'resend' | 'dismiss'; done: number; total: number } | null>(null)
-const allDriftRows = computed(() => driftGroups.value.flatMap(g => g.types.flatMap(t => t.rows)))
-const selectedDriftRows = computed(() => allDriftRows.value.filter(r => driftSelected.value.has(r.key)))
-const selectedDriftCopies = computed(() => selectedDriftRows.value.reduce((n, r) => n + r.copies.length, 0))
-const driftLocked = computed(() => driftBusy.value !== null || driftBulk.value !== null)
-
-const toggleDriftKey = (which: 'selected' | 'expanded', key: string) => {
-  const set = which === 'selected' ? driftSelected : driftExpanded
-  const next = new Set(set.value)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  set.value = next
-}
-const allRowsSelected = (rows: DriftRow<DriftItem>[]) => rows.length > 0 && rows.every(r => driftSelected.value.has(r.key))
-const toggleDriftRows = (rows: DriftRow<DriftItem>[]) => {
-  const next = new Set(driftSelected.value)
-  if (allRowsSelected(rows)) rows.forEach(r => next.delete(r.key))
-  else rows.forEach(r => next.add(r.key))
-  driftSelected.value = next
-}
-const selectAllDrift = () => { driftSelected.value = new Set(allDriftRows.value.map(r => r.key)) }
-const clearDriftSelection = () => { driftSelected.value = new Set() }
-const driftServerName = (item: DriftItem) => mediaServerLabel(item.server_id, settings.mediaServers.value)
-const driftCopyBusy = (item: DriftItem) => {
-  const b = driftBusy.value
-  if (!b) return null
-  const [what, ...rest] = b.split(':')
-  return rest.join(':') === driftKey(item) ? what || null : null
-}
-
-const driftBulkRun = async (what: 'resend' | 'dismiss') => {
-  const rows = selectedDriftRows.value
-  const copies = rows.flatMap(r => r.copies)
-  if (!copies.length || driftLocked.value) return
-  const titles = `${rows.length} title${rows.length !== 1 ? 's' : ''}`
-  const servers = `${copies.length} server cop${copies.length !== 1 ? 'ies' : 'y'}`
-  if (what === 'resend' && !confirm(`Put Simposter's version back on ${servers} of ${titles}? This uploads to your servers.`)) return
-  driftMessage.value = ''
-  driftBulk.value = { what, done: 0, total: copies.length }
-  const results = await runLimited(copies, 3, item => driftPost(item, what), done => {
-    if (driftBulk.value) driftBulk.value.done = done
-  })
-  const failed = results.filter(r => r.error)
-  const ok = results.length - failed.length
-  let msg = `${ok} ${what === 'resend' ? 'put back' : 'kept'}`
-  if (failed.length) {
-    msg += `, ${failed.length} failed: ` + failed
-      .map(f => `${f.item.title} (${driftServerName(f.item)}): ${f.error}`)
-      .join('; ')
-  }
-  driftSelected.value = new Set()
-  await fetchDrift()
-  driftBulk.value = null
-  driftMessage.value = msg + '.'
-}
-
-// Retry queue state
-const retryItems = ref<RetryQueueItem[]>([])
-const retryLoading = ref(false)
-const retryCount = ref(0)
-const retryActionInProgress = ref<string | null>(null)
+// Posters changed outside Simposter (backend/poster_drift.py): composables/useHistoryDrift.ts
+const {
+  driftItems,
+  driftAction,
+  driftTracked,
+  driftLoading,
+  driftMessage,
+  DRIFT_ACTIONS,
+  driftHint,
+  fetchDrift,
+  switchToDrift,
+  setDriftAction,
+  driftAsset,
+  driftAssetWord,
+  driftKey,
+  driftDo,
+  driftSentUrl,
+  driftCurrentUrl,
+  DRIFT_ASSET_LABELS,
+  DRIFT_ASSET_PLURAL,
+  driftGroups,
+  driftView,
+  setDriftView,
+  driftSelected,
+  driftExpanded,
+  driftBulk,
+  selectedDriftRows,
+  selectedDriftCopies,
+  driftLocked,
+  toggleDriftKey,
+  allRowsSelected,
+  toggleDriftRows,
+  selectAllDrift,
+  clearDriftSelection,
+  driftServerName,
+  driftCopyBusy,
+  driftBulkRun,
+} = useHistoryDrift({ activeTab, apiBase, settings })
 
 // Preview popup state (shared between history and retry queue)
 const previewRecord = ref<HistoryRecord | null>(null)
@@ -414,7 +232,7 @@ const filteredRecords = computed(() => {
 
   if (selectedSource.value !== 'all') {
     filtered = filtered.filter(r => {
-      if (selectedSource.value === 'auto') return r.source === 'auto' || r.source === 'auto_generate'
+      if (selectedSource.value === 'auto') return r.source === 'auto' || r.source === 'auto_generate' || r.source === 'scheduled'
       return r.source === selectedSource.value
     })
   }
@@ -442,8 +260,15 @@ const actionKind = (action: string): string | null => {
   if (action === 'sent_to_plex' || action === 'sent_to_media_server') return 'sent'
   if (action === 'resent_to_plex' || action === 'resent_to_media_server') return 'resent'
   if (action === 'overlay_refresh' || action === 'overlay_removed' || action === 'overlay_only_sent') return action
+  if (action === 'title_cards_sent') return action
   return null
 }
+// "Plex + Silo: S01E09 title card sent again (Sonarr replaced the file)" (v1.9.66).
+const titleCardsLabel = (names: string, detail?: string | null) =>
+  detail ? `${names}: ${detail}` : `Title cards sent to ${names}`
+// The same show can have another name on another server ("Dig (2026)" on
+// Plex, "DIG" on Jellyfin): merge on the name without case or a year.
+const mergeTitle = (t?: string | null) => (t || '').toLowerCase().replace(/\s*\(\d{4}\)\s*/g, ' ').trim()
 const recordTime = (r: HistoryRecord) => {
   const t = Date.parse(r.created_at.includes('T') || r.created_at.includes('Z') ? r.created_at : r.created_at.replace(' ', 'T') + 'Z')
   return isNaN(t) ? 0 : t
@@ -458,7 +283,7 @@ const displayRows = computed<HistoryRow[]>(() => {
       rows.push({ ...r, servers: [server] })
       continue
     }
-    const key = [r.title, r.year, r.template_id, r.preset_id, r.source, kind].join('|')
+    const key = [mergeTitle(r.title), r.year, r.template_id, r.preset_id, r.source, kind, r.detail || ''].join('|')
     const time = recordTime(r)
     const hit = open.get(key)
     if (hit && !hit.row.servers.includes(server) && Math.abs(hit.time - time) <= MERGE_WINDOW_MS) {
@@ -488,6 +313,7 @@ const rowActionLabel = (row: HistoryRow) => {
     case 'overlay_refresh': return `Overlay refreshed on ${names}`
     case 'overlay_removed': return `Overlays removed on ${names}`
     case 'overlay_only_sent': return `Overlays applied on ${names}`
+    case 'title_cards_sent': return titleCardsLabel(names, row.detail)
     default: return getActionLabel(row)
   }
 }
@@ -525,75 +351,21 @@ const fetchHistory = async () => {
   }
 }
 
-const fetchRetryQueue = async () => {
-  retryLoading.value = true
-  try {
-    const res = await fetch(`${apiBase}/api/retry-queue`)
-    if (!res.ok) throw new Error(`Failed to fetch retry queue: ${res.status}`)
-    const data = await res.json()
-    retryItems.value = data.items || []
-    retryCount.value = data.pending_count || 0
-  } catch (e: any) {
-    console.error('[RETRY_QUEUE] Error:', e)
-  } finally {
-    retryLoading.value = false
-  }
-}
-
-const switchToRetry = () => {
-  activeTab.value = 'retry-queue'
-  fetchRetryQueue()
-}
-
-const retryNow = async (rating_key: string) => {
-  retryActionInProgress.value = rating_key
-  try {
-    const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}/retry-now`, { method: 'POST' })
-    if (!res.ok) throw new Error(`Retry failed: ${res.status}`)
-    await fetchRetryQueue()
-  } catch (e: any) {
-    console.error('[RETRY_QUEUE] Retry failed:', e)
-  } finally {
-    retryActionInProgress.value = null
-  }
-}
-
-const dismissItem = async (rating_key: string) => {
-  retryActionInProgress.value = `dismiss_${rating_key}`
-  try {
-    const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}`, { method: 'DELETE' })
-    if (!res.ok) throw new Error(`Dismiss failed: ${res.status}`)
-    await fetchRetryQueue()
-  } catch (e: any) {
-    console.error('[RETRY_QUEUE] Dismiss failed:', e)
-  } finally {
-    retryActionInProgress.value = null
-  }
-}
-
-const getRetryReasonLabel = (reason: string | null): string => {
-  switch (reason) {
-    case 'no_logo': return 'No logo found'
-    case 'logo_fallback': return 'Logo fallback used'
-    case 'poster_fallback': return 'No textless poster'
-    case 'no_logo_and_poster_fallback': return 'No logo + textless'
-    case 'manual_textless_pending': return 'Waiting for textless poster (manual)'
-    case 'mediux_creator': return 'Waiting for a better MediUX creator'
-    default: return reason || 'Unknown'
-  }
-}
-
-const getRetryReasonClass = (reason: string | null): string => {
-  switch (reason) {
-    case 'no_logo': return 'reason-logo'
-    case 'logo_fallback': return 'reason-logo'
-    case 'poster_fallback': return 'reason-poster'
-    case 'no_logo_and_poster_fallback': return 'reason-both'
-    case 'manual_textless_pending': return 'reason-poster'
-    case 'mediux_creator': return 'reason-poster'
-    default: return 'reason-unknown'
-  }
-}
+// Retry queue state and actions: composables/useRetryQueue.ts
+const {
+  retryItems,
+  retryLoading,
+  retryCount,
+  retryActionInProgress,
+  retryNextRun,
+  getRetryReasonHelp,
+  fetchRetryQueue,
+  switchToRetry,
+  retryNow,
+  dismissItem,
+  getRetryReasonLabel,
+  getRetryReasonClass,
+} = useRetryQueue({ activeTab, apiBase })
 
 const formatDate = computed(() => (timestamp: string) => {
   try {
@@ -646,6 +418,8 @@ const getActionLabel = (record: HistoryRecord) => {
       return `Overlays removed on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
     case 'overlay_only_sent':
       return `Overlays applied on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
+    case 'title_cards_sent':
+      return titleCardsLabel(mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value), record.detail)
     case 'saved_local':
       return 'Saved Locally'
     case 'failed':
@@ -666,6 +440,8 @@ const getActionClass = (action: string) => {
     case 'overlay_removed':
     case 'overlay_only_sent':
       return 'action-resent'
+    case 'title_cards_sent':
+      return 'action-plex'
     case 'saved_local':
       return 'action-local'
     case 'failed':
@@ -688,6 +464,14 @@ const getSourceLabel = (source: string | null) => {
       return 'Manual'
     case 'poster_import':
       return 'Import'
+    case 'scheduled':
+      return 'Scheduled'
+    case 'overlay_refresh':
+      return 'Refresh (manual)'
+    case 'mediux_first':
+      return 'MediUX (auto pick)'
+    case 'mediux_follow':
+      return 'MediUX follow'
     default:
       return 'Manual'
   }
@@ -697,6 +481,7 @@ const getSourceClass = (source: string | null) => {
   switch (source) {
     case 'auto':
     case 'auto_generate':
+    case 'scheduled':
       return 'source-auto'
     case 'batch':
       return 'source-batch'
@@ -706,6 +491,9 @@ const getSourceClass = (source: string | null) => {
       return 'source-manual'
     case 'poster_import':
       return 'source-batch'
+    case 'mediux_first':
+    case 'mediux_follow':
+      return 'source-auto'
     default:
       return 'source-manual'
   }
@@ -715,13 +503,19 @@ const getFallbackInfo = (record: HistoryRecord): string | null => {
   const parts: string[] = []
 
   if (record.poster_fallback_used && record.poster_fallback_template) {
-    const preset = record.poster_fallback_preset ? `/${record.poster_fallback_preset}` : ''
-    parts.push(`Poster: ${record.poster_fallback_template}${preset}`)
+    // Shown as the fallback preset's name; the template only when there's no preset.
+    const name = record.poster_fallback_preset
+      ? resolvePresetName(record.poster_fallback_template, record.poster_fallback_preset)
+      : templateLabel(record.poster_fallback_template)
+    parts.push(`Poster: ${name}`)
   }
 
   if (record.logo_fallback_used && record.logo_fallback_template) {
-    const preset = record.logo_fallback_preset ? `/${record.logo_fallback_preset}` : ''
-    parts.push(`Logo: ${record.logo_fallback_template}${preset}`)
+    // Shown as the fallback preset's name; the template only when there's no preset.
+    const name = record.logo_fallback_preset
+      ? resolvePresetName(record.logo_fallback_template, record.logo_fallback_preset)
+      : templateLabel(record.logo_fallback_template)
+    parts.push(`Logo: ${name}`)
   }
 
   return parts.length > 0 ? parts.join(', ') : null
@@ -751,6 +545,29 @@ const getPreviewUrl = (record: HistoryRecord): string | null => {
   // Always try the history preview endpoint first - it serves thumbnail or save_path
   // The backend saves thumbnails for sent_to_plex records now
   return `${apiBase}/api/poster-history/${record.id}/preview`
+}
+
+// v1.9.110: thumbnails whose file is gone fall back to an empty slot.
+const brokenThumbs = ref(new Set<number>())
+const markBrokenThumb = (id: number) => { const next = new Set(brokenThumbs.value); next.add(id); brokenThumbs.value = next }
+// "Today 4:09 PM", "Yesterday 4:09 PM", "Dec 13, 10:11 PM", "Dec 13, 2025"
+const shortDate = (timestamp: string): string => {
+  try {
+    const iso = !timestamp.includes('T') && !timestamp.endsWith('Z') ? timestamp.replace(' ', 'T') + 'Z' : timestamp
+    const d = new Date(iso)
+    const tz = settings.timezone.value || 'UTC'
+    const day = (x: Date) => x.toLocaleDateString('en-CA', { timeZone: tz })
+    const now = new Date()
+    const time = d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })
+    if (day(d) === day(now)) return `Today ${time}`
+    if (day(d) === day(new Date(now.getTime() - 86400000))) return `Yesterday ${time}`
+    const sameYear = d.toLocaleDateString('en-US', { timeZone: tz, year: 'numeric' }) === now.toLocaleDateString('en-US', { timeZone: tz, year: 'numeric' })
+    return sameYear
+      ? `${d.toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric' })}, ${time}`
+      : d.toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric', year: 'numeric' })
+  } catch {
+    return timestamp
+  }
 }
 
 // Detect mobile/touch device
@@ -879,6 +696,7 @@ onUnmounted(() => {
 })
 
 onMounted(async () => {
+  loadServerLibraryNames()
   // Check if mobile on mount
   checkMobile()
   window.addEventListener('resize', checkMobile)
@@ -901,8 +719,8 @@ onMounted(async () => {
 <template>
   <div class="history-view">
     <div class="header">
-      <h1>&#x1F4CB; Poster Generation History</h1>
-      <p class="subtitle">View all poster generations (manual and automatic)</p>
+      <h1 class="page-title">History</h1>
+      <p class="subtitle">Every poster Simposter made or sent, by hand or automatically.</p>
     </div>
 
     <!-- Tab bar -->
@@ -951,9 +769,9 @@ onMounted(async () => {
         <label>
           <span>Template</span>
           <select v-model="selectedTemplate" @change="fetchHistory">
-            <option value="all">All Templates</option>
+            <option value="all">All templates</option>
             <option v-for="tmpl in templates" :key="tmpl" :value="tmpl">
-              {{ tmpl }}
+              {{ templateLabel(tmpl) }}
             </option>
           </select>
         </label>
@@ -969,6 +787,7 @@ onMounted(async () => {
             <option value="overlay_refresh">Overlay Refreshed</option>
             <option value="overlay_removed">Overlays Removed</option>
             <option value="overlay_only_sent">Overlays Applied</option>
+            <option value="title_cards_sent">Title cards</option>
             <option value="saved_local">Saved Locally</option>
             <option value="failed">Failed</option>
           </select>
@@ -982,6 +801,8 @@ onMounted(async () => {
             <option value="batch">Batch</option>
             <option value="webhook">Webhook</option>
             <option value="auto">Auto</option>
+            <option value="mediux_first">MediUX (auto pick)</option>
+            <option value="mediux_follow">MediUX follow</option>
           </select>
         </label>
 
@@ -1021,38 +842,34 @@ onMounted(async () => {
         Showing {{ displayRows.length }} record{{ displayRows.length !== 1 ? 's' : '' }}
       </div>
 
+      <!-- v1.9.110: seven columns that fit the page; server, season, fallback
+           and file details sit under "What happened". -->
       <table class="history-table history-main-table">
         <thead>
           <tr>
-            <th class="preview-th">Preview</th>
-            <th>Date & Time</th>
+            <th class="preview-th"><span class="sr-only">Preview</span></th>
             <th>Title</th>
-            <th>Year</th>
+            <th>What happened</th>
             <th>Library</th>
-            <th>Template</th>
             <th>Preset</th>
             <th>Source</th>
-            <th>Action</th>
-            <th>Fallback</th>
-            <th>Path</th>
+            <th>When</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="record in displayRows" :key="record.id" :class="{ 'row-failed': record.action === 'failed' }">
+          <tr v-for="(record, i) in displayRows" :key="record.id" :class="{ 'row-failed': record.action === 'failed' }" :style="{ '--row-i': Math.min(i, 14) }">
             <td class="preview-cell">
               <button
-                v-if="canPreview(record)"
-                class="btn-preview"
+                v-if="canPreview(record) && !brokenThumbs.has(record.id)"
+                class="thumb-btn"
+                :aria-label="`Preview ${record.title || 'poster'}`"
                 @click="togglePreview(record, $event)"
                 @mouseenter="!isMobile && showPreview(record, $event)"
                 @mouseleave="!isMobile && hidePreview()"
               >
-                View
+                <img :src="getPreviewUrl(record) || ''" alt="" loading="lazy" decoding="async" @error="markBrokenThumb(record.id)" />
               </button>
-              <span v-else class="no-preview">—</span>
-            </td>
-            <td class="date-cell">
-              {{ formatDate(record.created_at) }}
+              <span v-else class="no-thumb" aria-hidden="true"></span>
             </td>
             <td class="title-cell">
               <button
@@ -1062,43 +879,30 @@ onMounted(async () => {
                 @click="openItem(record.rating_key, record.library_id)"
               >{{ record.title || 'Unknown' }}</button>
               <span v-else>{{ record.title || 'Unknown' }}</span>
+              <span v-if="record.year" class="cell-sub">{{ record.year }}</span>
             </td>
-            <td class="year-cell">
-              {{ record.year || '—' }}
+            <td class="action-cell">
+              <span :class="['action-badge', getActionClass(record.action)]">
+                {{ rowActionLabel(record) }}
+              </span>
+              <span v-if="record.error_message" class="cell-sub error-message-text" :title="record.error_message">{{ record.error_message }}</span>
+              <span v-else-if="hasFallback(record)" class="cell-sub fallback-text" :title="getFallbackInfo(record) || ''">Fallback: {{ getFallbackInfo(record) }}</span>
+              <span v-else-if="record.save_path" class="cell-sub path-text" :title="record.save_path">{{ record.save_path }}</span>
             </td>
             <td class="library-cell">
               {{ getLibraryName(record.library_id) }}
             </td>
-            <td class="template-cell">
-              {{ record.template_id || '—' }}
-            </td>
             <td class="preset-cell">
               {{ resolvePresetName(record.template_id, record.preset_id) }}
+              <span v-if="templateLabel(record.template_id)" class="cell-sub">{{ templateLabel(record.template_id) }}</span>
             </td>
             <td class="source-cell">
               <span :class="['source-badge', getSourceClass(record.source)]">
                 {{ getSourceLabel(record.source) }}
               </span>
             </td>
-            <td class="action-cell">
-              <span :class="['action-badge', getActionClass(record.action)]">
-                {{ rowActionLabel(record) }}
-              </span>
-            </td>
-            <td class="fallback-cell">
-              <span v-if="hasFallback(record)" class="fallback-badge" :title="getFallbackInfo(record) || ''">
-                {{ getFallbackInfo(record) }}
-              </span>
-              <span v-else class="no-fallback">—</span>
-            </td>
-            <td class="path-cell">
-              <span v-if="record.error_message" class="error-message-text" :title="record.error_message">
-                {{ record.error_message }}
-              </span>
-              <span v-else-if="record.save_path" :title="record.save_path" class="path-text">
-                {{ record.save_path }}
-              </span>
-              <span v-else>—</span>
+            <td class="date-cell" :title="formatDate(record.created_at)">
+              {{ shortDate(record.created_at) }}
             </td>
           </tr>
         </tbody>
@@ -1115,7 +919,10 @@ onMounted(async () => {
             {{ retryCount }} item{{ retryCount !== 1 ? 's' : '' }} pending retry
           </span>
           <span v-else class="retry-pending-count retry-none">No items pending retry</span>
-          <span class="retry-info-hint">Items are retried automatically on your configured interval.</span>
+          <span class="retry-info-hint">
+            <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. Each item is redone with its own preset when the missing artwork appears.</template>
+            <template v-else>Automatic retrying is off (Settings → Automation). Use Retry Now to try an item.</template>
+          </span>
         </div>
         <button @click="fetchRetryQueue" class="btn-refresh" :disabled="retryLoading">
           {{ retryLoading ? 'Loading...' : 'Refresh' }}
@@ -1151,7 +958,7 @@ onMounted(async () => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in retryItems" :key="item.id">
+            <tr v-for="(item, i) in retryItems" :key="item.id" :style="{ '--row-i': Math.min(i, 14) }">
               <td class="preview-cell">
                 <button
                   class="btn-preview"
@@ -1173,6 +980,7 @@ onMounted(async () => {
                 <span :class="['reason-badge', getRetryReasonClass(item.reason)]">
                   {{ getRetryReasonLabel(item.reason) }}
                 </span>
+                <div v-if="getRetryReasonHelp(item.reason)" class="retry-reason-help">{{ getRetryReasonHelp(item.reason) }}</div>
                 <div v-if="item.creator_wait" class="creator-wait-note">
                   {{ item.reason === 'mediux_creator' ? 'Now' : 'Also waiting for a better MediUX creator; now' }}:
                   {{ item.sent_creator || item.sent_source || 'none' }}
@@ -1182,7 +990,7 @@ onMounted(async () => {
               <td class="date-cell">
                 {{ item.last_attempted_at ? formatDate(item.last_attempted_at) : 'Not yet' }}
               </td>
-              <td class="year-cell">{{ item.template_id }} / {{ resolvePresetName(item.template_id, item.preset_id) }}</td>
+              <td class="year-cell">{{ templateLabel(item.template_id) }} / {{ resolvePresetName(item.template_id, item.preset_id) }}</td>
               <td>
                 <span :class="['action-badge', item.status === 'pending' ? 'action-plex' : 'action-local']">
                   {{ item.status }}
@@ -1218,8 +1026,7 @@ onMounted(async () => {
             {{ driftItems.length ? `${driftItems.length} item${driftItems.length !== 1 ? 's' : ''} changed outside Simposter` : 'Nothing changed outside Simposter' }}
           </span>
           <span class="retry-info-hint">
-            After Simposter sends a poster, logo or backdrop it remembers what it looked like. When a library scan sees the
-            server's copy changed (Kometa overlays, a manual edit, another tool), it compares the two. {{ driftTracked }} tracked.
+            Simposter notices when art it sent was changed on the server since, for example by Kometa or by hand. {{ driftTracked }} tracked.
           </span>
         </div>
         <button @click="fetchDrift" class="btn-refresh" :disabled="driftLoading">
@@ -1234,7 +1041,7 @@ onMounted(async () => {
             <option v-for="a in DRIFT_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option>
           </select>
         </label>
-        <small>{{ driftHint }} Saved right away.</small>
+        <small>{{ driftHint }} Saved right away. A library can have its own choice in Settings → Libraries.</small>
       </div>
 
       <div v-if="driftItems.length > 0" class="drift-toolbar">
@@ -1285,7 +1092,7 @@ onMounted(async () => {
               :meta="`${driftServerName(item)} · noticed ${formatDate(item.drift_detected_at)}${item.drift_action === 'resend' ? ' · re-send was tried' : ''}`"
               :sent-url="driftSentUrl(item)" :current-url="driftCurrentUrl(item)" :wide="driftAsset(item) !== 'poster'"
               :busy="driftCopyBusy(item)" :disabled="driftLocked"
-              :keep-title="`Keep the server's ${driftAsset(item)} and stop reporting this change`"
+              :keep-title="`Keep the server's ${driftAssetWord(item)} and stop reporting this change`"
               @resend="driftDo(item, 'resend')" @dismiss="driftDo(item, 'dismiss')" />
           </div>
           <div v-else class="drift-list">
@@ -1314,7 +1121,7 @@ onMounted(async () => {
                   :meta="`${driftServerName(item)} · noticed ${formatDate(item.drift_detected_at)}${item.drift_action === 'resend' ? ' · re-send was tried' : ''}`"
                   :sent-url="driftSentUrl(item)" :current-url="driftCurrentUrl(item)" :wide="driftAsset(item) !== 'poster'"
                   :busy="driftCopyBusy(item)" :disabled="driftLocked"
-                  :keep-title="`Keep the server's ${driftAsset(item)} and stop reporting this change`"
+                  :keep-title="`Keep the server's ${driftAssetWord(item)} and stop reporting this change`"
                   @resend="driftDo(item, 'resend')" @dismiss="driftDo(item, 'dismiss')" />
               </div>
             </div>
@@ -1380,7 +1187,7 @@ onMounted(async () => {
 .subtitle {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .filters {
@@ -1415,7 +1222,7 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .search-input:focus {
@@ -1425,7 +1232,7 @@ onMounted(async () => {
 }
 
 .filter-group label span {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -1436,7 +1243,7 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
@@ -1451,9 +1258,9 @@ onMounted(async () => {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   height: 36px;
   margin-top: auto;
 }
@@ -1481,7 +1288,7 @@ onMounted(async () => {
   text-align: center;
   padding: 48px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .empty-state {
@@ -1492,17 +1299,17 @@ onMounted(async () => {
 
 .empty-state p {
   margin: 0 0 8px 0;
-  font-size: 16px;
+  font-size: var(--fs-lead);
 }
 
 .empty-state .hint {
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-tertiary);
 }
 
 .results-count {
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1525,17 +1332,15 @@ onMounted(async () => {
 .history-table th {
   text-align: left;
   padding: 12px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   border-bottom: 1px solid var(--border);
 }
 
 .history-table td {
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text-primary);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
@@ -1550,7 +1355,7 @@ onMounted(async () => {
 
 .date-cell {
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1589,7 +1394,7 @@ onMounted(async () => {
 .library-cell,
 .template-cell,
 .preset-cell {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1603,10 +1408,8 @@ onMounted(async () => {
   display: inline-block;
   padding: 4px 12px;
   border-radius: 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .source-auto {
@@ -1655,7 +1458,7 @@ onMounted(async () => {
 
 .error-message-text {
   color: #ef4444;
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   max-width: 260px;
   display: block;
   overflow: hidden;
@@ -1666,7 +1469,7 @@ onMounted(async () => {
 
 .fallback-cell {
   max-width: 200px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .fallback-badge {
@@ -1675,7 +1478,7 @@ onMounted(async () => {
   background: rgba(251, 146, 60, 0.15);
   color: #fb923c;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1696,9 +1499,9 @@ onMounted(async () => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-tertiary);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 /* Preview button and popup styles */
@@ -1718,12 +1521,10 @@ onMounted(async () => {
   border-radius: 4px;
   background: rgba(61, 214, 183, 0.1);
   color: #3dd6b7;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-preview:hover {
@@ -1733,7 +1534,7 @@ onMounted(async () => {
 
 .no-preview {
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .preview-popup {
@@ -1780,7 +1581,7 @@ onMounted(async () => {
 .preview-loading,
 .preview-error {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   text-align: center;
   padding: 12px;
 }
@@ -1791,7 +1592,7 @@ onMounted(async () => {
 
 .preview-title {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-secondary);
   text-align: center;
   white-space: nowrap;
@@ -1821,7 +1622,7 @@ onMounted(async () => {
   background: var(--bg-secondary, #1a1a2e);
   border: 1px solid var(--border, #333);
   color: var(--text-primary, #fff);
-  font-size: 14px;
+  font-size: var(--fs-body);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1837,37 +1638,41 @@ onMounted(async () => {
 
 /* Tab bar */
 .tab-bar {
-  display: flex;
-  gap: 4px;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--border);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .tab-btn {
-  padding: 10px 20px;
-  border: none;
-  border-bottom: 2px solid transparent;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: var(--muted);
-  font-size: 14px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
   font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: -1px;
+  transition: background-color 0.12s, color 0.12s;
 }
 
 .tab-btn:hover {
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
 }
 
 .tab-btn.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  background: rgba(61, 214, 183, 0.05);
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .retry-count-badge {
@@ -1880,7 +1685,7 @@ onMounted(async () => {
   border-radius: 10px;
   background: rgba(239, 68, 68, 0.8);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 
@@ -1891,7 +1696,7 @@ onMounted(async () => {
   gap: 4px;
   margin: 0 0 14px;
 }
-.drift-setting label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
+.drift-setting label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-body); }
 .drift-setting select {
   padding: 6px 10px;
   border-radius: 8px;
@@ -1899,22 +1704,22 @@ onMounted(async () => {
   border: 1px solid var(--border);
   color: var(--text-primary);
 }
-.drift-setting small, .drift-meta { color: var(--text-secondary, #9aa4b2); font-size: 0.8rem; }
-.drift-message { margin: 0 0 12px; font-size: 0.85rem; }
+.drift-setting small, .drift-meta { color: var(--text-secondary, #9aa4b2); font-size: var(--fs-small); }
+.drift-message { margin: 0 0 12px; font-size: var(--fs-body); }
 .drift-group { margin-bottom: 14px; border: 1px solid var(--border, #2a2f3e); border-radius: 10px; padding: 10px 14px; background: rgba(255, 255, 255, 0.015); }
 .drift-group-head { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-primary, #fff); }
 .drift-group-head::-webkit-details-marker { display: none; }
 .drift-group-head::before { content: '\25B8'; color: var(--text-secondary, #8b95a7); transition: transform 0.15s; }
 .drift-group[open] > .drift-group-head::before { transform: rotate(90deg); }
-.drift-group-count, .drift-type-head span { font-size: 0.72rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
+.drift-group-count, .drift-type-head span { font-size: var(--fs-caption); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
 .drift-type { margin-top: 12px; }
-.drift-type-head { margin: 0 0 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary, #9aa4b2); display: flex; align-items: center; gap: 6px; }
+.drift-type-head { margin: 0 0 8px; font-size: var(--fs-small); font-weight: 600; color: var(--text-secondary, #9aa4b2); display: flex; align-items: center; gap: 6px; }
 .drift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .drift-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
 .drift-view-toggle { display: inline-flex; border: 1px solid var(--border, #2a2f3e); border-radius: 8px; overflow: hidden; }
-.drift-view-toggle button { padding: 5px 14px; background: transparent; border: none; color: var(--text-secondary, #9aa4b2); font-size: 0.82rem; cursor: pointer; }
+.drift-view-toggle button { padding: 5px 14px; background: transparent; border: none; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-small); cursor: pointer; }
 .drift-view-toggle button.active { background: rgba(61, 214, 183, 0.15); color: var(--accent, #3dd6b7); font-weight: 600; }
-.drift-link-btn { background: none; border: none; color: var(--accent, #3dd6b7); font-size: 0.82rem; cursor: pointer; padding: 4px 2px; }
+.drift-link-btn { background: none; border: none; color: var(--accent, #3dd6b7); font-size: var(--fs-small); cursor: pointer; padding: 4px 2px; }
 .drift-link-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .drift-bulk-bar {
   position: sticky; top: 0; z-index: 5;
@@ -1923,7 +1728,7 @@ onMounted(async () => {
   border: 1px solid rgba(61, 214, 183, 0.35); border-radius: 10px;
   background: var(--surface, #151a26);
 }
-.drift-bulk-count { font-size: 0.85rem; font-weight: 600; margin-right: auto; }
+.drift-bulk-count { font-size: var(--fs-body); font-weight: 600; margin-right: auto; }
 .drift-check { width: 16px; height: 16px; accent-color: var(--accent, #3dd6b7); cursor: pointer; flex-shrink: 0; }
 .drift-list { display: flex; flex-direction: column; gap: 6px; }
 .drift-row-wrap { border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.02); }
@@ -1934,9 +1739,9 @@ onMounted(async () => {
 .drift-row-thumbs.wide img { width: 64px; height: 36px; object-fit: contain; }
 .drift-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; background: none; border: none; padding: 0; color: inherit; text-align: left; cursor: pointer; }
 .drift-row-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.drift-row-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; color: var(--text-secondary, #9aa4b2); }
-.drift-server-tag { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--text-primary, #e5e7eb); font-size: 0.72rem; }
-.drift-expand { background: none; border: none; color: var(--text-secondary, #9aa4b2); font-size: 1rem; cursor: pointer; padding: 4px 8px; }
+.drift-row-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-meta); color: var(--text-secondary, #9aa4b2); }
+.drift-server-tag { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--text-primary, #e5e7eb); font-size: var(--fs-caption); }
+.drift-expand { background: none; border: none; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-lead); cursor: pointer; padding: 4px 8px; }
 .drift-row-copies { padding: 0 10px 10px; }
 
 .retry-queue-header {
@@ -1954,7 +1759,7 @@ onMounted(async () => {
 }
 
 .retry-pending-count {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -1964,7 +1769,7 @@ onMounted(async () => {
 }
 
 .retry-info-hint {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -1980,10 +1785,10 @@ onMounted(async () => {
   border-radius: 4px;
   background: rgba(61, 214, 183, 0.1);
   color: #3dd6b7;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-retry-now:hover:not(:disabled) {
@@ -2002,10 +1807,10 @@ onMounted(async () => {
   border-radius: 4px;
   background: rgba(148, 163, 184, 0.08);
   color: #94a3b8;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-dismiss:hover:not(:disabled) {
@@ -2019,11 +1824,18 @@ onMounted(async () => {
   cursor: not-allowed;
 }
 
+.retry-reason-help {
+  margin-top: 4px;
+  font-size: var(--fs-meta);
+  color: var(--text-secondary, #9aa);
+  max-width: 280px;
+}
+
 .reason-badge {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2055,7 +1867,7 @@ onMounted(async () => {
   }
 
   .header h1 {
-    font-size: 22px;
+    font-size: var(--fs-heading);
   }
 
   .filter-group {
@@ -2092,11 +1904,11 @@ onMounted(async () => {
   }
 
   .header h1 {
-    font-size: 20px;
+    font-size: var(--fs-heading);
   }
 
   .subtitle {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .filters {
@@ -2135,7 +1947,7 @@ onMounted(async () => {
   .history-table th,
   .history-table td {
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .title-cell {
@@ -2151,7 +1963,7 @@ onMounted(async () => {
   }
 
   .results-count {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 8px;
   }
 }
@@ -2162,7 +1974,7 @@ onMounted(async () => {
   }
 
   .header h1 {
-    font-size: 18px;
+    font-size: var(--fs-title);
   }
 
   .filters {
@@ -2176,17 +1988,17 @@ onMounted(async () => {
   .history-table th,
   .history-table td {
     padding: 6px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .source-badge,
   .action-badge {
     padding: 3px 8px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .fallback-badge {
-    font-size: 10px;
+    font-size: var(--fs-caption);
     padding: 3px 6px;
   }
 
@@ -2194,7 +2006,7 @@ onMounted(async () => {
   .btn-retry-now,
   .btn-dismiss {
     padding: 3px 8px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .tab-bar {
@@ -2239,7 +2051,7 @@ onMounted(async () => {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.04);
     color: var(--text-primary);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
   }
@@ -2247,7 +2059,7 @@ onMounted(async () => {
   .mobile-filters-summary {
     flex: 1;
     text-align: right;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     font-weight: 400;
     color: var(--text-secondary);
   }
@@ -2282,14 +2094,14 @@ onMounted(async () => {
     display: block;
     padding: 0;
     border: none;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 
   .history-main-table .title-cell {
     order: 1;
     flex: 1 1 0;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
 
@@ -2331,7 +2143,73 @@ onMounted(async () => {
 
 .creator-wait-note {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted, #888);
 }
+
+/* v1.9.110: the History table fits the page. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.history-main-table td { vertical-align: middle; }
+.history-main-table .preview-cell { width: 44px; padding-right: 4px; }
+.thumb-btn { display: block; width: 32px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.04); cursor: zoom-in; }
+.thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-btn:hover { border-color: var(--accent); }
+.no-thumb { display: block; width: 32px; height: 48px; border: 1px dashed var(--border); border-radius: 4px; }
+.cell-sub { display: block; margin-top: 3px; font-size: var(--fs-meta); color: var(--text-secondary); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-main-table .action-cell .cell-sub.error-message-text { color: #f87171; }
+.history-main-table .fallback-text { color: #fbbf24; }
+.history-main-table .date-cell { white-space: nowrap; }
+.history-main-table .action-badge { white-space: normal; display: inline-block; max-width: 300px; line-height: 1.35; }
+.history-main-table .library-cell, .history-main-table .source-cell { white-space: nowrap; }
+.history-main-table .preset-cell { white-space: nowrap; }
+.history-table-container { overflow-x: auto; }
+/* Filters: one row, labels kept for screen readers. */
+@media (min-width: 769px) {
+  .filters { padding: 10px 12px; margin-bottom: 14px; }
+  .filter-group { gap: 8px; align-items: center; }
+  .filter-group label { min-width: 0; }
+  .filter-group label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .filter-group .search-label { flex: 1 1 220px; min-width: 180px !important; }
+  .filter-group select, .search-input { padding: 7px 10px; font-size: var(--fs-small); }
+  .btn-clear, .btn-refresh { padding: 7px 12px; font-size: var(--fs-small); }
+}
+@media (max-width: 600px) {
+  .history-main-table .preview-cell { order: 2; width: auto; padding: 0; }
+  .history-main-table .title-cell .cell-sub { display: inline; margin-left: 6px; }
+  .history-main-table .action-cell { flex-basis: 100%; }
+  .history-main-table .action-cell .cell-sub { max-width: 100%; }
+  .history-main-table .preset-cell .cell-sub { display: none; }
+  .tab-bar { overflow-x: auto; flex-wrap: nowrap; }
+  .tab-bar > * { flex: none; }
+}
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .error-message { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .btn-open-item { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .source-auto { color: color-mix(in srgb, #22c55e 55%, black); }
+:root[data-theme='light'] .source-batch { color: color-mix(in srgb, #a855f7 55%, black); }
+:root[data-theme='light'] .source-webhook { color: color-mix(in srgb, #0ea5e9 55%, black); }
+:root[data-theme='light'] .source-manual { color: var(--text-secondary); }
+:root[data-theme='light'] .action-plex { color: color-mix(in srgb, #e5a00d 55%, black); }
+:root[data-theme='light'] .action-resent { color: var(--text-secondary); }
+:root[data-theme='light'] .action-local { color: color-mix(in srgb, #3b82f6 55%, black); }
+:root[data-theme='light'] .action-failed { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .error-message-text { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .fallback-badge { color: color-mix(in srgb, #fb923c 55%, black); }
+:root[data-theme='light'] .btn-preview { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .preview-error { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .preview-close:hover { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .drift-group-count,
+:root[data-theme='light'] .drift-type-head span { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .drift-view-toggle button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .drift-link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .btn-retry-now { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .btn-dismiss { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-dismiss:hover:not(:disabled) { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .reason-logo { color: color-mix(in srgb, #fb923c 55%, black); }
+:root[data-theme='light'] .reason-poster { color: color-mix(in srgb, #a855f7 55%, black); }
+:root[data-theme='light'] .reason-both { color: color-mix(in srgb, #ef4444 55%, black); }
+:root[data-theme='light'] .reason-unknown { color: var(--text-secondary); }
 </style>

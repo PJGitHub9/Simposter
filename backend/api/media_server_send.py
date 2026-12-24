@@ -42,6 +42,11 @@ from ..config import logger
 from ..media_server import get_client, get_server_label, ImageType
 from ..save_paths import save_or_cache_render
 
+def _mx_url(url):
+    from .. import mediux_client
+    return mediux_client.translate_legacy(url)
+
+
 def _mx_headers(url):
     from .. import mediux_client
     return mediux_client.auth_headers_for(url)
@@ -96,7 +101,7 @@ def _resolve_image_bytes(req: MediaServerSendRequest) -> tuple:
         try:
             from ..config import EXTERNAL_IMAGE_FETCH_HEADERS
             from ..middleware.validation import safe_get
-            r = safe_get(url, timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
+            r = safe_get(_mx_url(url), timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
             r.raise_for_status()
             content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
             return r.content, content_type
@@ -193,7 +198,7 @@ def api_notify_send_summary(req: SendSummaryNotifyRequest):
             try:
                 from ..config import EXTERNAL_IMAGE_FETCH_HEADERS
                 from ..middleware.validation import validate_url, safe_get
-                r = safe_get(validate_url(req.image_url), timeout=10, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
+                r = safe_get(_mx_url(validate_url(req.image_url)), timeout=10, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
                 if r.ok and len(r.content) <= 8_000_000:
                     poster_data = r.content
             except Exception as e:
@@ -254,6 +259,14 @@ def _resolve_non_plex_client(rating_key: str, server_id_hint: Optional[str] = No
     if not client:
         raise HTTPException(404, f"No configured/enabled media server for rating_key={rating_key} (server_id={server_id})")
     return server_id, client
+
+
+def _server_type_of(server_id: str) -> str:
+    try:
+        from .. import mediux_follow as mf
+        return mf._server_type(server_id)
+    except Exception:
+        return ""
 
 
 _STALE_ID_MESSAGE = ("This title isn't on the server under the id Simposter has, and it couldn't be found "
@@ -535,6 +548,9 @@ def _editor_render_for_server(req: "MediaServerSendRequest", server_id: str):
         from .. import database as db
         from ..overlay_engine import overlay_elements_for_options, media_server_outcome
         opts = dict(r.get("options") or {})
+        meta_key0 = str(r.get("meta_rating_key") or req.rating_key)
+        if r.get("media_type") == "collection" or db.is_collection_key(meta_key0):
+            return None  # v1.9.162: collection posters have no overlays, so the preview is it
         elements = overlay_elements_for_options(opts, template_id)
         if not any(str(c.get("field") or "").lower() == "media_server"
                    for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):
@@ -678,6 +694,11 @@ def api_send_logo(req: MediaServerSendRequest):
                 f" (season {req.season_index} of series {current_key})" if req.season_index is not None else "")
     if req.notify:
         _notify_manual_send(current_key, server_id, "logo")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(current_key, server_id, "logo", season_index=req.season_index)
+    except Exception:
+        pass
     return {"status": "ok", "logo_url": new_logo_url, "item_id": item_id, "rating_key": current_key}
 
 
@@ -696,6 +717,7 @@ def sync_render_to_linked_servers(
     source_server_id: str = "plex-1",
     known_item_ids: Optional[Dict[str, str]] = None,
     poster_for_server=None,
+    report: Optional[List[Dict]] = None,
 ) -> List[Dict[str, str]]:
     """Sends already-rendered poster/logo bytes (whichever are given -- both
     are optional and independent) to whichever of `target_ids` are BOTH
@@ -767,9 +789,24 @@ def sync_render_to_linked_servers(
     batch item's own rating_key on its own server. Used as-is instead of a
     TMDb/TVDB lookup, and that server is always allowed (it's where the item
     came from). Without this, an item browsed under its Jellyfin copy only
-    reached Jellyfin if the TMDb lookup there succeeded."""
+    reached Jellyfin if the TMDb lookup there succeeded.
+
+    `report`: when given, gets one entry per requested server with the poster
+    (and logo) outcome -- sent / not_sent / not_on_server / failed and why
+    (batch_runs.add_report()), for the Batch Edit run summary (Quirk #253).
+    The return value is unchanged."""
+    from ..batch_runs import add_report as _add_report
+
+    def _note(sid, outcome, reason=None):
+        _add_report(report, sid,
+                    (outcome, reason) if poster_bytes else None,
+                    (outcome, reason) if logo_bytes else None)
+
     known_item_ids = {k: str(v) for k, v in (known_item_ids or {}).items() if k and v}
     if not target_ids or (not tmdb_id and not known_item_ids):
+        for t in target_ids or []:
+            if t:
+                _note(t, "not_sent", "no TMDb id for this title")
         return []
     from ..config import get_library_group_members
     linked = get_library_group_members(source_server_id, str(library_id or ""), media_type) if library_id else None
@@ -799,12 +836,16 @@ def sync_render_to_linked_servers(
                 "[MEDIA_SERVER_SEND] Nothing sent for [%s]: requested %s, but only %s are linked to library %s",
                 title_hint, sorted(requested), sorted(allowed.keys()), library_id,
             )
+        for t in requested:
+            _note(t, "not_sent", "not linked to this library's group")
         return []
 
     skipped = sorted(requested - to_sync)
     if skipped:
         logger.info("[MEDIA_SERVER_SEND] Not sending [%s] to %s: not linked to library %s",
                     title_hint, ", ".join(get_server_label(s) for s in skipped), library_id)
+        for t in skipped:
+            _note(t, "not_sent", "not linked to this library's group")
 
     synced: List[Dict[str, str]] = []
     for server_id in to_sync:
@@ -812,6 +853,7 @@ def sync_render_to_linked_servers(
         if not client:
             logger.info("[MEDIA_SERVER_SEND] Not sending [%s] to %s: that server isn't configured or is disabled",
                         title_hint, server_id)
+            _note(server_id, "not_sent", "server isn't configured or is disabled")
             continue
         try:
             if server_id in known_item_ids:
@@ -823,6 +865,8 @@ def sync_render_to_linked_servers(
                 if not series_item_id:
                     logger.info("[MEDIA_SERVER_SEND:%s] Not sending [%s]: no item with TMDb %s%s in its linked library",
                                 server_id, title_hint, tmdb_id, f" / TVDB {tvdb_id}" if tvdb_id else "")
+                    _note(server_id, "not_on_server",
+                          f"no item with {'TVDB ' + str(tvdb_id) if media_type == 'tv' and tvdb_id else 'TMDb ' + str(tmdb_id)} in its linked library")
                     continue
                 item_id = _resolve_season_item_id(client, series_item_id, season_index, title_hint)
             if not item_id:
@@ -830,8 +874,16 @@ def sync_render_to_linked_servers(
                 # skip this server for this sync rather than falling back to
                 # the series item (which would silently overwrite the show's
                 # own poster with a season's).
+                _note(server_id, "not_sent", f"season {season_index} not found on this server")
                 continue
-            did_something = False
+        except Exception as e:
+            logger.warning("[MEDIA_SERVER_SEND:%s] Sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            _note(server_id, "failed", str(e))
+            continue
+        did_something = False
+        poster_res = logo_res = None
+        sent_poster = None  # the poster this server actually got (its own render, maybe)
+        try:
             if poster_bytes:
                 # A poster whose overlays use the "Media server" rule may need
                 # its own render for this server (poster_for_server returns it).
@@ -843,15 +895,27 @@ def sync_render_to_linked_servers(
                 _upload_poster_and_verify(client, server_id, item_id, p_bytes, p_ct)
                 _cache_poster_after_upload(item_id, p_bytes, p_ct, is_tv=(media_type == "tv"))
                 did_something = True
+                poster_res = ("sent", None)
+                sent_poster = p_bytes
+        except Exception as e:
+            logger.warning("[MEDIA_SERVER_SEND:%s] Poster sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            poster_res = ("failed", str(e))
+        try:
             if logo_bytes:
                 client.upload_image(item_id, ImageType.LOGO, logo_bytes, logo_content_type or "image/png")
                 _cache_logo_after_upload(item_id, logo_bytes, logo_content_type or "image/png", is_tv=(media_type == "tv"))
                 did_something = True
-            if did_something:
-                synced.append({"server_id": server_id, "item_id": item_id})
-                logger.info("[MEDIA_SERVER_SEND:%s] Synced poster/logo for tmdb_id=%s [%s] -> item_id=%s", server_id, tmdb_id, title_hint, item_id)
+                logo_res = ("sent", None)
         except Exception as e:
-            logger.warning("[MEDIA_SERVER_SEND:%s] Sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            logger.warning("[MEDIA_SERVER_SEND:%s] Logo sync failed for tmdb_id=%s [%s]: %s", server_id, tmdb_id, title_hint, e)
+            logo_res = ("failed", str(e))
+        _add_report(report, server_id, poster_res, logo_res)
+        if did_something:
+            # poster_bytes: what this server got, for its History row and drift
+            # fingerprint (v1.9.100: a per-server render was fingerprinted as
+            # the shared one, so the next scan reported it changed outside Simposter).
+            synced.append({"server_id": server_id, "item_id": item_id, "poster_bytes": sent_poster})
+            logger.info("[MEDIA_SERVER_SEND:%s] Synced poster/logo for tmdb_id=%s [%s] -> item_id=%s", server_id, tmdb_id, title_hint, item_id)
     return synced
 
 
@@ -861,6 +925,13 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     Plex has no such slot, and _resolve_non_plex_client() already rejects a Plex
     item. Same shape as api_send_backdrop()."""
     server_id, client = _resolve_non_plex_client(req.rating_key, req.server_id)
+    from ..media_server.silo_client import thumb_as_backdrop
+    if thumb_as_backdrop(server_id):
+        # Silo: thumb art goes to the backdrop (Silo shows it as the thumb).
+        return api_send_backdrop(req)
+    if _server_type_of(server_id) == "silo":
+        raise HTTPException(400, "Silo has no thumb art. To send it as Silo's backdrop, turn on "
+                                 "\"Send thumb art as the backdrop\" for Silo in Settings, Media Servers.")
     image_bytes, content_type = _resolve_image_bytes(req)
 
     from .save import normalize_backdrop_for_plex
@@ -892,6 +963,11 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     logger.info("[MEDIA_SERVER_SEND:%s] Thumb art sent for rating_key=%s", server_id, rating_key)
     if req.notify:
         _notify_manual_send(rating_key, server_id, "thumb_art")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(rating_key, server_id, "thumb", season_index=None)
+    except Exception:
+        pass
     return {"status": "ok", "thumb_art_url": new_url, "rating_key": rating_key}
 
 
@@ -937,4 +1013,9 @@ def api_send_backdrop(req: MediaServerSendRequest):
     # excludes square_art for a real reason -- Jellyfin has no equivalent).
     if req.notify:
         _notify_manual_send(rating_key, server_id, "backdrop")
+    try:
+        from .. import mediux_follow
+        mediux_follow.on_manual_send(rating_key, server_id, "backdrop", season_index=None)
+    except Exception:
+        pass
     return {"status": "ok", "art_url": new_art_url, "rating_key": rating_key}

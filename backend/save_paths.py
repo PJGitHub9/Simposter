@@ -22,7 +22,7 @@ from typing import Optional
 
 from .config import settings
 
-DEFAULT_MOVIE_SAVE_LOCATION = "/config/output/{library}/{title}.jpg"
+DEFAULT_MOVIE_SAVE_LOCATION = "/config/output/{library}/{title} ({year}).jpg"
 DEFAULT_TV_SAVE_LOCATION = "/config/output/{library}/{title} ({year}).jpg"
 DEFAULT_COLLECTION_SAVE_LOCATION = "/config/output/{library}/Collections/{title}.jpg"
 
@@ -51,8 +51,39 @@ class SaveContext:
         return self.media_type == "tv-show"
 
 
-def resolve_library_label(library_id: Optional[str]) -> str:
-    """Return a human-friendly library label (display name/title) given an id."""
+_server_library_names: dict = {}  # {"at": time, "names": {library_id: name}}
+
+
+def _server_library_name(lib_id: str) -> Optional[str]:
+    """A library's own name on its media server, for a library Simposter has
+    no mapping or group for. Asked once per 10 minutes, never raises."""
+    import time
+    from . import database as db
+    if time.time() - _server_library_names.get("at", 0) > 600:
+        names: dict = {}
+        try:
+            from .media_server import get_client
+            ui = db.get_ui_settings() or {}
+            ids = [str(s.get("id")) for s in (ui.get("mediaServers") or []) if s.get("id")] or ["plex-1"]
+            for sid in ids:
+                client = get_client(sid)
+                if not client:
+                    continue
+                for lib in client.list_libraries() or []:
+                    if lib.id and lib.name:
+                        names.setdefault(str(lib.id), lib.name)
+        except Exception:
+            pass
+        _server_library_names.update(at=time.time(), names=names)
+    return (_server_library_names.get("names") or {}).get(str(lib_id))
+
+
+def resolve_library_label(library_id: Optional[str], keep_raw_id: bool = False) -> str:
+    """Return a human-friendly library label (display name/title) given an id.
+    A library Simposter isn't set up for gets its name on the media server,
+    else "Unknown library" (a bare id such as "1" made a folder named "1").
+    keep_raw_id keeps the old raw-id fallback (backup folders already on disk
+    are named that way)."""
     from . import database as db
 
     label: Optional[str] = None
@@ -103,6 +134,8 @@ def resolve_library_label(library_id: Optional[str]) -> str:
             except Exception:
                 pass
 
+    if not label and lib_id and not keep_raw_id:
+        label = _server_library_name(str(lib_id)) or "Unknown library"
     label = label or str(lib_id or "default")
 
     # If the label looks like a path (e.g., "config/output/Movies"), use only the trailing segment
@@ -164,6 +197,17 @@ def _resolve_filename_token(ctx: SaveContext) -> str:
     return "poster"
 
 
+def _one_segment(value: Optional[str]) -> Optional[str]:
+    """A title or label as one path segment: slashes become "-", and a value
+    that is only dots ("..") can't climb out of its folder."""
+    if value is None:
+        return None
+    out = str(value).replace("/", "-").replace("\\", "-")
+    if out.strip(" .") == "":
+        out = out.replace(".", "_")
+    return out
+
+
 def apply_save_location_variables(template: str, ctx: SaveContext) -> str:
     """
     Substitute {library}/{title}/{folder}/{year}/{key}/{season}/{filename} in a
@@ -189,6 +233,12 @@ def apply_save_location_variables(template: str, ctx: SaveContext) -> str:
       module existed has no {filename} token, so upgrading changes nothing for
       existing users unless they opt into a new preset.
     """
+    # A "/" or "\\" inside a title ("Face/Off", "AC/DC") would otherwise become a
+    # folder. Values are made safe here; the template's own slashes stay.
+    ctx = SaveContext(**{**ctx.__dict__,
+                         "title": _one_segment(ctx.title),
+                         "library_label": _one_segment(ctx.library_label),
+                         "folder_name": _one_segment(ctx.folder_name)})
     result = template.replace("{library}", ctx.library_label or "")
     result = result.replace("{year}", str(ctx.year) if ctx.year else "")
     result = result.replace("{key}", ctx.rating_key or "")
@@ -212,6 +262,12 @@ def apply_save_location_variables(template: str, ctx: SaveContext) -> str:
     else:
         result = result.replace("{title}", ctx.title)
         result = result.replace("{season}", f"s{ctx.season:02d}" if ctx.season else "")
+
+    # A title that already ends in its year ("Dig (2026)") with "{title} ({year})"
+    # would name the file "Dig (2026) (2026)": keep one.
+    if ctx.year and str(ctx.year).isdigit():
+        y = re.escape(str(ctx.year))
+        result = re.sub(r"\(%s\)\s*\(%s\)" % (y, y), "(%s)" % ctx.year, result)
 
     # Clean up double slashes / whitespace / empty-variable punctuation artifacts
     result = result.replace("//", "/")

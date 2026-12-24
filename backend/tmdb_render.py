@@ -455,11 +455,57 @@ def select_tv_series_assets(
     if not poster:
         raise NoPosterAvailableError("No poster found for series")
 
-    logo = None if str(ctx.logo_mode).lower() == "none" else pick_logo(logos, ctx.logo_preference, ctx.white_logo_fallback, ctx.language_pref)
-
+    logo_mode = ctx.logo_mode
+    logo = None if str(logo_mode).lower() == "none" else pick_logo(logos, ctx.logo_preference, ctx.white_logo_fallback, ctx.language_pref)
     poster_url = poster.get("url")
-    logo_url = logo.get("url") if logo else None
-    return _choice(poster, poster_url, logo_url)
+    logo_url = None
+
+    # Logo fallback (series only), same rule as movies: only when the poster step
+    # didn't already switch presets.
+    logo_fallback_used = False
+    logo_fallback_template_used = None
+    logo_fallback_preset_used = None
+    if poster_fallback_action_used in (None, "continue") and not logo and str(logo_mode).lower() != "none":
+        fb_action = render_options.get("fallbackLogoAction") or "continue"
+        fb_template = render_options.get("fallbackLogoTemplate")
+        fb_preset = render_options.get("fallbackLogoPreset")
+        logger.info("%s No logo found for series — fallback action: %s", log_label, fb_action)
+        if fb_action == "skip":
+            return _choice(None, None, None, skip_status="skipped_no_logo")
+        if fb_action == "template" and fb_template:
+            tpl_presets = load_presets().get(fb_template, {}).get("presets", [])
+            fpreset = next((p for p in tpl_presets if p.get("id") == fb_preset), None) if fb_preset else None
+            if fb_preset and not fpreset:
+                logger.warning("%s Fallback logo preset '%s' not found for template '%s'", log_label, fb_preset, fb_template)
+            else:
+                logo_fallback_used = True
+                logo_fallback_template_used = fb_template
+                logo_fallback_preset_used = fb_preset
+                template_id = fb_template
+                if fpreset:
+                    render_options = merge_fallback_options(render_options, fpreset.get("options", {}))
+                    preset_id = fb_preset
+                logger.info("%s Applied fallback logo template '%s' preset '%s' for series", log_label, fb_template, fb_preset)
+                new_filter = render_options.get("poster_filter") or ctx.poster_filter
+                repicked = custom or pick_poster(posters, new_filter)
+                if repicked:
+                    poster = repicked
+                    poster_url = poster.get("url")
+                logo_mode = render_options.get("logo_mode", logo_mode)
+                logo_url = render_options.get("logo_url") or render_options.get("logoUrl")
+                if not logo_url and str(logo_mode).lower() != "none":
+                    pref = map_logo_mode_to_preference(
+                        render_options.get("logo_preference") or render_options.get("logo_mode") or ctx.logo_preference)
+                    logo = pick_logo(logos, pref, ctx.white_logo_fallback, ctx.language_pref)
+
+    if logo_url is None:
+        logo_url = logo.get("url") if logo else None
+    choice = _choice(poster, poster_url, logo_url)
+    choice.logo_mode = logo_mode
+    choice.logo_fallback_used = logo_fallback_used
+    choice.logo_fallback_template = logo_fallback_template_used
+    choice.logo_fallback_preset = logo_fallback_preset_used
+    return choice
 
 
 def select_tv_season_assets(
@@ -595,10 +641,55 @@ def select_tv_season_assets(
 
     # Select logo using season-specific logo mode
     logo = None if str(season_logo_mode).lower() == "none" else pick_logo(series_logos, season_logo_preference, ctx.white_logo_fallback, ctx.language_pref)
-
     poster_url = poster.get("url")
-    logo_url = logo.get("url") if logo else None
-    return _choice(poster, poster_url, logo_url)
+    logo_url = None
+
+    # Logo fallback, same rule as the series and movies: the season wants a logo,
+    # none exists, and the poster step didn't already switch presets. The fallback
+    # preset's own season options are used (resolved against its base).
+    logo_fallback_used = False
+    logo_fallback_template_used = None
+    logo_fallback_preset_used = None
+    if poster_fallback_action_used in (None, "continue") and not logo and str(season_logo_mode).lower() != "none":
+        fb_action = season_render_options.get("fallbackLogoAction") or "continue"
+        fb_template = season_render_options.get("fallbackLogoTemplate")
+        fb_preset = season_render_options.get("fallbackLogoPreset")
+        logger.info("%s No logo found for %s — fallback action: %s", log_label, season_title, fb_action)
+        if fb_action == "skip":
+            return _choice(None, None, None, skip_status="skipped_no_logo")
+        if fb_action == "template" and fb_template:
+            tpl_presets = load_presets().get(fb_template, {}).get("presets", [])
+            fpreset = next((p for p in tpl_presets if p.get("id") == fb_preset), None) if fb_preset else None
+            if fb_preset and not fpreset:
+                logger.warning("%s Fallback logo preset '%s' not found for template '%s'", log_label, fb_preset, fb_template)
+            else:
+                logo_fallback_used = True
+                logo_fallback_template_used = fb_template
+                logo_fallback_preset_used = fb_preset
+                season_template_id = fb_template
+                if fpreset:
+                    fp_opts = db.resolve_season_options(fpreset.get("options", {}), fpreset.get("season_options", {}))
+                    season_render_options = merge_fallback_options(season_render_options, fp_opts)
+                    season_preset_id = fb_preset
+                logger.info("%s Applied fallback logo template '%s' preset '%s' for %s", log_label, fb_template, fb_preset, season_title)
+                repicked = custom or pick_poster(all_posters, season_render_options.get("poster_filter") or season_poster_filter)
+                if repicked:
+                    poster = repicked
+                    poster_url = poster.get("url")
+                season_logo_mode = season_render_options.get("logo_mode", season_logo_mode)
+                logo_url = season_render_options.get("logo_url") or season_render_options.get("logoUrl")
+                if not logo_url and str(season_logo_mode).lower() != "none":
+                    pref = map_logo_mode_to_preference(
+                        season_render_options.get("logo_preference") or season_logo_mode or ctx.logo_preference)
+                    logo = pick_logo(series_logos, pref, ctx.white_logo_fallback, ctx.language_pref)
+
+    if logo_url is None:
+        logo_url = logo.get("url") if logo else None
+    choice = _choice(poster, poster_url, logo_url)
+    choice.logo_fallback_used = logo_fallback_used
+    choice.logo_fallback_template = logo_fallback_template_used
+    choice.logo_fallback_preset = logo_fallback_preset_used
+    return choice
 
 
 # --------------------------------------------------------------------------

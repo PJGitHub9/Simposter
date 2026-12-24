@@ -20,13 +20,13 @@
 
             <!-- Filter and Sort -->
             <div class="filter-bar">
-              <input
+              <input aria-label="Filter movies"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Filter movies..."
                 class="filter-input"
               />
-              <select v-model="sortBy" class="sort-select">
+              <select aria-label="Sort" v-model="sortBy" class="sort-select">
                 <option value="title-asc">Title (A-Z)</option>
                 <option value="title-desc">Title (Z-A)</option>
                 <option value="year-asc">Year (Oldest)</option>
@@ -97,7 +97,7 @@
         <!-- Template Selection -->
         <div class="section">
           <label>Template</label>
-          <select v-model="selectedTemplate" class="form-control">
+          <select aria-label="Template" v-model="selectedTemplate" class="form-control">
             <option value="">Select a template...</option>
             <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">
               {{ tpl.name }}
@@ -108,7 +108,7 @@
         <!-- Preset Selection -->
         <div class="section">
           <label>Preset (Optional)</label>
-          <select v-model="selectedPreset" class="form-control">
+          <select aria-label="Preset" v-model="selectedPreset" class="form-control">
             <option value="">No preset</option>
             <option v-for="pre in presets" :key="pre.id" :value="pre.id">
               {{ pre.name }}
@@ -125,7 +125,7 @@
           </label>
           <label class="checkbox-label">
             <input type="checkbox" v-model="saveLocally" />
-            Save locally
+            Save to disk
           </label>
           <label v-if="sendToPlex" class="checkbox-label sub-option">
             <input type="checkbox" v-model="autoRemoveLabels" />
@@ -422,13 +422,13 @@ const processBatch = async () => {
 .modal-header h2 {
   margin: 0;
   color: var(--text-primary, #fff);
-  font-size: 1.5rem;
+  font-size: var(--fs-page);
 }
 
 .close-btn {
   background: none;
   border: none;
-  font-size: 1.5rem;
+  font-size: var(--fs-page);
   color: var(--text-secondary, #aaa);
   cursor: pointer;
   padding: 0;
@@ -495,9 +495,9 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-small:hover {
@@ -519,7 +519,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .filter-input:focus {
@@ -533,7 +533,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   min-width: 150px;
 }
@@ -604,7 +604,7 @@ const processBatch = async () => {
 
 .movie-title {
   color: var(--text-primary, #fff);
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   margin: 0;
   line-height: 1.2;
   overflow: hidden;
@@ -615,7 +615,7 @@ const processBatch = async () => {
 
 .movie-year {
   color: var(--text-secondary, #aaa);
-  font-size: 0.75rem;
+  font-size: var(--fs-meta);
   margin: 0.15rem 0 0 0;
 }
 
@@ -640,7 +640,7 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
 }
 
 .form-control:focus {
@@ -659,7 +659,7 @@ const processBatch = async () => {
   padding: 0.75rem;
   background: rgba(255, 107, 107, 0.1);
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .modal-footer {
@@ -678,9 +678,9 @@ const processBatch = async () => {
   color: var(--text-primary, #fff);
   border: 1px solid var(--border, #2a2f3e);
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-cancel:hover {
@@ -694,10 +694,10 @@ const processBatch = async () => {
   color: #000;
   border: none;
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .btn-send:hover:not(:disabled) {
@@ -735,7 +735,7 @@ const processBatch = async () => {
 .progress-text {
   color: var(--text-secondary, #aaa);
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 
 .selected-preview {
@@ -779,11 +779,11 @@ const processBatch = async () => {
   background: none;
   border: none;
   color: var(--text-secondary, #aaa);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   cursor: pointer;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .remove-btn:hover {
@@ -797,4 +797,10 @@ const processBatch = async () => {
   padding: 2rem;
   margin: 0;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .warning { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .remove-btn:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

@@ -47,7 +47,9 @@ def api_purge_media_server_cache(server_id: str):
         result = db.purge_server_cache(server_id)
     except Exception as e:
         logger.error("[MEDIA_SERVER] Failed to purge DB cache for %s: %s", server_id, e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to purge cache: {e}")
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail="Couldn't clear the server's cache. The log has the details.")
 
     cache_dirs = [Path(d) for d in (POSTER_CACHE_DIR, LOGO_CACHE_DIR, ART_CACHE_DIR, SQUARE_ART_CACHE_DIR, THUMB_ART_CACHE_DIR)]
     render_dir = Path(settings.CONFIG_DIR) / "cache" / "poster_renders"
@@ -324,6 +326,13 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
     # existing content, not new arrivals, and treating it as "new" would try
     # to re-render every poster in a freshly linked library at once.
     new_items = [r for r in rows if r["rating_key"] not in pre_scan_keys] if pre_scan_keys else []
+    # v1.9.159: and none while a new install's setup wizard is still open.
+    from ..first_run import setup_finished
+    if new_items and not setup_finished():
+        from ..config import logger as _log
+        _log.info("[MEDIA_SERVER_SCAN] Setup isn't finished yet, so no posters are made for the %d new title(s) in %s library %s",
+                  len(new_items), server_id, library_id)
+        new_items = []
     # A "new" item whose TMDb/TVDB id belonged to an item that just left this
     # library is the same title re-imported under a new id (e.g. after an
     # upgrade): say so, rather than it looking like a second, unrelated send.
@@ -704,7 +713,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
         # movie library, its collections; sized from the last scan, then corrected.
         item_label = f"Scanning {server_label}: {display_name} ({'TV shows' if media_type == 'tv' else 'movies'})"
         est_items = db.count_cached_items(server_id, library_id, media_type, include_collections=False)
-        est_colls = db.count_cached_items(server_id, library_id, "movie") - est_items if media_type == "movie" else 0
+        est_colls = db.count_cached_items(server_id, library_id, media_type) - est_items
         scan_progress.start(est_items + est_colls, item_label)
         try:
             result = _scan_one_library(client, server_id, library_id, media_type, display_name,
@@ -716,12 +725,20 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             # missing entirely here too, the same "on-demand endpoint built,
             # scan path never wired up" gap -- user-reported directly for a
             # Plex-less (standalone) movie group specifically.
-            if media_type == "movie":
+            if True:  # TV libraries have collections too
                 coll_label = f"Scanning {server_label}: {display_name} (collections)"
                 results.append(_scan_one_collection_library(client, server_id, library_id, display_name,
                                                             progress=scan_progress.phase(est_colls, coll_label)))
-            from .. import poster_drift
+            from .. import poster_drift, title_cards
             poster_drift.flush_notifications()
+            if media_type == "tv":
+                title_cards.after_scan()
+            from .. import mediux_first
+            mediux_first.after_scan()
+            from .. import mediux_boxset
+            mediux_boxset.queue_apply_new()
+            from .. import arr_tags
+            arr_tags.sync_after_scan(media_type)  # Simposter's tags in Radarr/Sonarr (v1.9.70)
             scan_progress.finish_scan("done")
         except Exception as e:
             scan_progress.finish_scan("error", str(e))
@@ -746,6 +763,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             library_results.append(_scan_one_collection_library(client, server_id, lib.id, lib.name))
         else:
             total_shows += result["item_count"]
+            library_results.append(_scan_one_collection_library(client, server_id, lib.id, lib.name))
 
     return {
         "server_id": server_id,
@@ -772,6 +790,9 @@ def api_media_server_status():
     # e.g. two Jellyfin instances) -- fetched once, not per-client.
     settings_row = db.get_ui_settings() or {}
     names = {s.get("id"): s.get("name") for s in (settings_row.get("mediaServers") or [])}
+    # Emby servers run on the Jellyfin client class, so the class name can't
+    # tell them apart; the saved server type can.
+    types = {s.get("id"): s.get("type") for s in (settings_row.get("mediaServers") or [])}
 
     results = []
     for client in get_enabled_clients():
@@ -783,11 +804,84 @@ def api_media_server_status():
             up = False
         results.append({
             "server_id": client.server_id,
-            "type": type(client).__name__.replace("Client", "").lower(),
+            "type": (types.get(client.server_id)
+                     or type(client).__name__.replace("Client", "")).lower(),
             "name": names.get(client.server_id),
             "status": "up" if up else "down",
         })
     return {"servers": results}
+
+
+# --- First-run scans (v1.9.54) -------------------------------------------------
+# The setup wizard used to start each picked library's scan from the browser,
+# one after another (each waits out a running scan with 409s), so closing the
+# tab during the first scan left the rest unscanned until the scheduled scan.
+# The queue now runs here, in one background thread, whatever the browser does.
+
+class InitialScanLibrary(BaseModel):
+    server_id: str
+    library_id: str
+    media_type: str
+    library_name: Optional[str] = None
+
+
+class InitialScansRequest(BaseModel):
+    plex: bool = False
+    libraries: list[InitialScanLibrary] = []
+
+
+_initial_scans_running = False
+_INITIAL_SCAN_WAIT_SECONDS = 5
+_INITIAL_SCAN_MAX_WAITS = 720  # an hour of waiting for one running scan
+
+
+def _run_initial_scans(req: InitialScansRequest) -> None:
+    global _initial_scans_running
+    import time
+    import logging
+    log = logging.getLogger("simposter")
+    jobs = []
+    if req.plex:
+        def plex_scan():
+            from .movies import api_scan_library
+            api_scan_library(library_id=None, force_poster_refresh=False)
+        jobs.append(("Plex libraries", plex_scan))
+    for lib in req.libraries:
+        def one(lib=lib):
+            api_scan_media_server(lib.server_id, library_id=lib.library_id, media_type=lib.media_type,
+                                  library_name=lib.library_name or lib.library_id)
+        jobs.append((lib.library_name or lib.library_id, one))
+    try:
+        for name, job in jobs:
+            for _ in range(_INITIAL_SCAN_MAX_WAITS):
+                try:
+                    job()
+                    break
+                except HTTPException as e:
+                    if e.status_code != 409:
+                        log.warning("[SCAN] First-run scan of %s failed: %s", name, e.detail)
+                        break
+                    time.sleep(_INITIAL_SCAN_WAIT_SECONDS)
+                except Exception as e:
+                    log.warning("[SCAN] First-run scan of %s failed: %s", name, e)
+                    break
+    finally:
+        _initial_scans_running = False
+
+
+@router.post("/initial-scans")
+def api_initial_scans(req: InitialScansRequest):
+    """Scan the libraries picked in the setup wizard, one after another, in
+    the background. A second call while a queue is running is ignored."""
+    global _initial_scans_running
+    import threading
+    if _initial_scans_running:
+        return {"status": "already_running"}
+    if not req.plex and not req.libraries:
+        return {"status": "nothing_to_scan"}
+    _initial_scans_running = True
+    threading.Thread(target=_run_initial_scans, args=(req,), daemon=True, name="initial-scans").start()
+    return {"status": "queued", "count": len(req.libraries) + (1 if req.plex else 0)}
 
 
 @router.post("/scan-linked")
@@ -842,8 +936,7 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
             # added to the total up front by linked_scan_budget().
             est_items = db.count_cached_items(member_server_id, member_library_id, media_type, include_collections=False)
             # Sized before scanning, the same way linked_scan_budget() sized them.
-            est_colls = (db.count_cached_items(member_server_id, member_library_id, "movie") - est_items
-                         if media_type == "movie" else 0)
+            est_colls = db.count_cached_items(member_server_id, member_library_id, media_type) - est_items
             item_label = f"Scanning {server_label}: {member_library_name} ({'TV shows' if media_type == 'tv' else 'movies'})"
             item_phase = scan_progress.phase(est_items, item_label)
             try:
@@ -858,7 +951,7 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
             # alongside a linked member's movie library, not as a separate
             # loop iteration. See _scan_one_collection_library()'s own
             # docstring for why this was missing entirely until now.
-            if media_type == "movie":
+            if True:  # TV libraries have collections too
                 coll_phase = scan_progress.phase(est_colls, f"Scanning {server_label}: {member_library_name} (collections)")
                 try:
                     coll_result = _scan_one_collection_library(client, member_server_id, member_library_id,
@@ -872,6 +965,14 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
         # match is found, the other media_type has nothing left to check.
         break
 
+    if any(e.get("media_type") == "tv" for e in scanned):
+        from .. import title_cards
+        title_cards.after_scan()
+    if scanned:
+        from .. import mediux_first
+        mediux_first.after_scan()
+        from .. import mediux_boxset
+        mediux_boxset.queue_apply_new()
     return {"scanned": scanned, "errors": errors}
 
 
@@ -1007,11 +1108,11 @@ def _collection_matching_state(group: dict) -> dict:
 
 
 @router.get("/collection-matching")
-def api_get_collection_matching(server_id: str, library_id: str):
-    """Collection matching for the movie Library Group that (server_id,
+def api_get_collection_matching(server_id: str, library_id: str, media_type: str = "movie"):
+    """Collection matching for the Library Group (movie or TV) that (server_id,
     library_id) belongs to. Returns {"group": None} when it's in no group."""
     from ..config import get_library_group_for
-    group = get_library_group_for(server_id, library_id, "movie")
+    group = get_library_group_for(server_id, library_id, "tv" if media_type == "tv" else "movie")
     if not group:
         return {"group": None}
     return _collection_matching_state(group)

@@ -194,8 +194,116 @@ export const KOMETA_FIELDS: PresetField[] = [
   ...BORDER,
 ]
 
+// Thumb art presets (v1.9.77): the poster fields on the 16:9 canvas. The poster
+// filter and fallbacks are replaced by the backdrop's own (below).
+const THUMB_BASE: PresetField[] = UNIFORMLOGO_FIELDS
+  .filter(f => f.group !== 'fallback' && f.key !== 'poster_filter')
+  .map(f => f.key === 'poster_shift_y' ? { ...f, label: 'Backdrop position %', section: 'Backdrop' } : f)
+
+// v1.9.102: which backdrop a thumb art preset is drawn on, and what to do when
+// there's none of that kind (backend/batch_art.py pick_thumb_backdrop). Unset is
+// textless first, as every thumb art was before.
+const THUMB_FIELDS: PresetField[] = [
+  {
+    key: 'backdrop_filter', label: 'Backdrop', group: 'image', section: 'Backdrop', type: 'select', default: 'textless', options: [
+      { value: 'textless', label: 'Textless' },
+      { value: 'text', label: 'With text' },
+      { value: 'all', label: 'Any (first in your source order)' },
+    ],
+  },
+  ...THUMB_BASE,
+  {
+    key: 'fallbackBackdropAction', label: 'If the preferred backdrop isn’t found', group: 'fallback', section: 'Backdrop', type: 'select', seriesOnly: true, default: 'continue',
+    options: [
+      { value: 'continue', label: 'Use the first available backdrop' },
+      { value: 'skip', label: 'Skip (no thumb art is made)' },
+      { value: 'template', label: 'Use a different thumb art preset' },
+    ],
+  },
+  { key: 'fallbackBackdropPreset', label: 'Fallback preset', group: 'fallback', section: 'Backdrop', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackBackdropAction') },
+]
+
+// Second text box (v1.9.169, title cards only): its own text and look, e.g. the
+// episode name big in the main text and the episode code small here. A style
+// left empty follows the main text (backend/templates/universal.py
+// second_text_options); shadow and outline are shared with the main text.
+const SAME = { value: '', label: 'Same as main text' }
+const text2On = (v: ValueOf) => textOn(v) && !!v('text2_enabled')
+const TEXT2_SECTION = 'Second text box'
+export const TEXT2_FIELDS: PresetField[] = [
+  { key: 'text2_enabled', label: 'Second text box on', group: 'text', section: TEXT2_SECTION, type: 'bool', showIf: textOn, help: 'A second block of text with its own look and place, like the episode code under a big episode name. Shadow and outline are shared with the main text.' },
+  { key: 'text2_custom_text', label: 'Text', group: 'text', section: TEXT2_SECTION, type: 'text', showIf: text2On, help: 'The same values as the main text, like {episode_code} or {episode_title}. Tip: set the main text to {episode_title} and this one to {episode_code}.' },
+  { key: 'text2_font_family', label: 'Font', group: 'text', section: TEXT2_SECTION, type: 'font', showIf: text2On, help: 'Empty: the main text’s font' },
+  { key: 'text2_font_size', label: 'Font size', group: 'text', section: TEXT2_SECTION, type: 'number', min: 12, max: 400, showIf: text2On },
+  { key: 'text2_font_weight', label: 'Font weight', group: 'text', section: TEXT2_SECTION, type: 'select', default: '', options: [SAME, ...FONT_WEIGHTS], showIf: text2On },
+  { key: 'text2_text_color', label: 'Text color', group: 'text', section: TEXT2_SECTION, type: 'color', showIf: text2On, help: 'Empty: the main text’s color' },
+  { key: 'text2_text_align', label: 'Text align', group: 'text', section: TEXT2_SECTION, type: 'select', default: '', options: [SAME, ...H_ALIGN], showIf: text2On },
+  { key: 'text2_text_transform', label: 'Text case', group: 'text', section: TEXT2_SECTION, type: 'select', default: '', options: [SAME, ...TEXT_TRANSFORMS], showIf: text2On },
+  { key: 'text2_letter_spacing', label: 'Letter spacing', group: 'text', section: TEXT2_SECTION, type: 'number', min: -5, max: 20, showIf: text2On, help: 'Empty: the main text’s spacing' },
+  { key: 'text2_box_max_w', label: 'Box width (px)', group: 'text', section: TEXT2_SECTION, type: 'number', min: 50, max: 1800, showIf: text2On },
+  { key: 'text2_box_max_h', label: 'Box height (px)', group: 'text', section: TEXT2_SECTION, type: 'number', min: 30, max: 1125, showIf: text2On },
+  { key: 'text2_box_offset_x', label: 'Box X %', group: 'text', section: TEXT2_SECTION, type: 'percent', min: 0, max: 100, showIf: text2On },
+  { key: 'text2_box_offset_y', label: 'Box Y %', group: 'text', section: TEXT2_SECTION, type: 'percent', min: 0, max: 100, showIf: text2On },
+  { key: 'text2_box_h_align', label: 'Box horizontal align', group: 'text', section: TEXT2_SECTION, type: 'select', options: H_ALIGN, showIf: text2On },
+  { key: 'text2_box_v_align', label: 'Box vertical align', group: 'text', section: TEXT2_SECTION, type: 'select', options: V_ALIGN, showIf: text2On },
+]
+
+// What a preset made before v1.9.169 shows when its second box is turned on:
+// the renderer's own defaults, as the form shows them (percents as 0-100).
+const TEXT2_START: Record<string, unknown> = {
+  text2_custom_text: '{episode_code}',
+  text2_font_size: 48,
+  text2_box_max_w: 1500,
+  text2_box_max_h: 100,
+  text2_box_offset_x: 50,
+  text2_box_offset_y: 70,
+  text2_box_h_align: 'center',
+  text2_box_v_align: 'center',
+}
+
+/** Values to fill in when `key` is set to `value`: turning the second text box
+ * on fills its empty box and text fields with the renderer's defaults, so the
+ * sliders start where the box is drawn. Fields that have a value keep it. */
+export function prefillFor(key: string, value: unknown, shown: Record<string, unknown>): Record<string, unknown> {
+  if (key !== 'text2_enabled' || !value) return {}
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(TEXT2_START)) {
+    if (shown[k] == null || shown[k] === '') out[k] = v
+  }
+  return out
+}
+
+// Title card presets (v1.9.86): the same fields, over the episode's still, and
+// the second text box (v1.9.169) after the main text's own settings.
+const TITLECARD_FIELDS: PresetField[] = THUMB_BASE.flatMap(f => {
+  if (f.key === 'poster_shift_y') return [{ ...f, label: 'Still position %', section: 'Episode still' }]
+  if (f.key === 'custom_text') return [{ ...f, help: 'Values like {episode_title}, {episode_code} (S01E05), {episode}, {season number}, {title}. A new line starts a second line.' }]
+  if (f.key === 'text_box_v_align') return [f, ...TEXT2_FIELDS]
+  return [f]
+})
+
+// Backdrop presets (v1.9.161): the thumb art fields, for the title's backdrop.
+const BACKDROP_FIELDS: PresetField[] = THUMB_FIELDS.map(f => {
+  if (f.key === 'fallbackBackdropAction') {
+    return {
+      ...f, options: (f.options || []).map(o => o.value === 'skip' ? { ...o, label: 'Skip (no backdrop is sent)' }
+        : o.value === 'template' ? { ...o, label: 'Use a different backdrop preset' } : o),
+    }
+  }
+  return f
+})
+
+// Collection presets (v1.9.161): the poster fields, without fallbacks (collection
+// posters are only made by hand, so nothing falls back).
+const COLLECTION_FIELDS: PresetField[] = UNIFORMLOGO_FIELDS.filter(f => f.group !== 'fallback')
+
 export function fieldsFor(templateId: string): PresetField[] {
-  return templateId === 'kometa' ? KOMETA_FIELDS : UNIFORMLOGO_FIELDS
+  if (templateId === 'kometa') return KOMETA_FIELDS
+  if (templateId === 'thumbart') return THUMB_FIELDS
+  if (templateId === 'backdrop') return BACKDROP_FIELDS
+  if (templateId === 'collection') return COLLECTION_FIELDS
+  if (templateId === 'titlecard') return TITLECARD_FIELDS
+  return UNIFORMLOGO_FIELDS
 }
 
 /** Whether a field is shown, given the values the form currently shows. */

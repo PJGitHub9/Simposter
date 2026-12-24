@@ -8,9 +8,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
-import { FIELD_GROUPS, changedFieldPayload, fieldsFor, fromDisplay, isFieldVisible, toDisplay, type PresetField } from '@/services/presetFields'
+import { FIELD_GROUPS, changedFieldPayload, fieldsFor, fromDisplay, isFieldVisible, prefillFor, toDisplay, type PresetField } from '@/services/presetFields'
 import { presetOverlayLists, type OverlayLists, type PresetOverlayLists } from '@/services/presetOverlayLists'
 import PresetOverlayList from './PresetOverlayList.vue'
+import { useSettingsStore } from '@/stores/settings'
 
 type PresetLike = { id: string; name?: string; options: Record<string, any>; season_options?: Record<string, any> | null }
 
@@ -27,8 +28,16 @@ const apiBase = getApiBase()
 const { success, error: notifyError } = useNotification()
 
 const fields = computed(() => fieldsFor(props.templateId))
-const hasSeason = computed(() => props.templateId !== 'kometa')
-const hasOverlays = computed(() => props.templateId !== 'kometa')
+const hasSeason = computed(() => !['kometa', 'thumbart', 'titlecard', 'backdrop', 'collection'].includes(props.templateId))
+// v1.9.162: collection posters (Kometa or Simposter) get no overlays.
+const hasOverlays = computed(() => props.templateId !== 'kometa' && props.templateId !== 'collection')
+// v1.9.128: a title card preset's overlays are drawn on the server's own title
+// cards, so it offers the Title card overlays; every other preset the poster ones.
+const isCard = computed(() => props.templateId === 'titlecard')
+// v1.9.136: a thumb art preset carries Thumb art overlays.
+// v1.9.161: backdrop presets are drawn on the same 16:9 canvas and take the same overlays.
+const isThumb = computed(() => props.templateId === 'thumbart' || props.templateId === 'backdrop')
+const overlayShape = computed(() => (isCard.value ? 'card' : isThumb.value ? 'thumb' : 'poster'))
 const view = ref<'series' | 'season'>('series')
 const group = ref<(typeof FIELD_GROUPS)[number]['id'] | 'overlays'>('image')
 const saving = ref(false)
@@ -69,8 +78,12 @@ function valueOf(f: PresetField): unknown {
 }
 
 function setValue(f: PresetField, v: unknown) {
-  if (view.value === 'season') seasonEdits.value = { ...seasonEdits.value, [f.key]: v }
-  else seriesValues.value = { ...seriesValues.value, [f.key]: v }
+  // Turning on a title card's second text box fills its empty fields (v1.9.169).
+  const shown: Record<string, unknown> = {}
+  for (const g of fields.value) shown[g.key] = valueOf(g)
+  const fill = prefillFor(f.key, v, shown)
+  if (view.value === 'season') seasonEdits.value = { ...seasonEdits.value, ...fill, [f.key]: v }
+  else seriesValues.value = { ...seriesValues.value, ...fill, [f.key]: v }
 }
 
 function differsFromSeries(f: PresetField): boolean {
@@ -116,8 +129,74 @@ const sections = computed(() => {
 const fallbackPresetChoices = computed(() =>
   (props.allPresets?.[props.templateId]?.presets || []).filter(p => p.id !== props.preset.id))
 
+// Plain-English summary of the fallback rules (Fallback tab), plus warnings
+// for setups that can't work. Mirrors backend/tmdb_render.py's selection order.
+const settingsStore = useSettingsStore()
+const fallbackSummary = computed(() => {
+  const val = (k: string) => String(seriesValues.value[k] ?? '')
+  const name = (id: string) => {
+    const p = (props.allPresets?.[props.templateId]?.presets || []).find(x => x.id === id)
+    return p ? `"${p.name || p.id}"` : null
+  }
+  const self = `"${props.preset.name || props.preset.id}"`
+  const action = (act: string, presetId: string, cont: string) =>
+    act === 'skip' ? 'skip the title (nothing is sent)'
+      : act === 'template' ? `switch to ${presetId ? (name(presetId) ?? `"${presetId}"`) : 'the first preset'}`
+      : cont
+  const lines: string[] = []
+  const warnings: string[] = []
+  if (props.templateId === 'thumbart' || props.templateId === 'backdrop') {
+    // Thumb art (v1.9.102): the backdrop's choice and fallback, backend/batch_art.py.
+    const bf = val('backdrop_filter') || 'textless'
+    const bAct = val('fallbackBackdropAction') || 'continue'
+    if (bf === 'all') lines.push('Backdrop: the first backdrop in your source order is used, so the fallback never applies.')
+    else {
+      const how = bAct === 'skip' ? (props.templateId === 'backdrop' ? 'no backdrop is sent for that title' : 'no thumb art is made for that title')
+        : bAct === 'template' ? `switch to ${val('fallbackBackdropPreset') ? (name(val('fallbackBackdropPreset')) ?? `"${val('fallbackBackdropPreset')}"`) : 'another preset (pick one)'}, which picks its own kind of backdrop`
+        : 'use the first available backdrop'
+      lines.push(`No ${bf === 'textless' ? 'textless' : 'with-text'} backdrop → ${how}.`)
+    }
+    const id = val('fallbackBackdropPreset')
+    if (bAct === 'template' && id && !name(id)) warnings.push(`The fallback preset "${id}" no longer exists, so the first available backdrop is used.`)
+    return { lines, warnings }
+  }
+  const filter = val('poster_filter') || 'all'
+  const pAct = val('fallbackPosterAction') || 'continue'
+  const lAct = val('fallbackLogoAction') || 'continue'
+  const wantsLogo = (val('logo_mode') || 'original') !== 'none'
+  if (filter === 'all') {
+    lines.push('Poster: the first poster in your source order is used, so the poster fallback never applies.')
+  } else {
+    const kind = filter === 'textless' ? 'textless' : 'with-text'
+    lines.push(`No ${kind} poster → ${action(pAct, val('fallbackPosterPreset'), 'use the first available poster')}.`)
+  }
+  if (!wantsLogo) {
+    lines.push('Logo: this preset uses no logo, so the logo fallback never applies.')
+  } else {
+    lines.push(`No logo → ${action(lAct, val('fallbackLogoPreset'), 'make the poster without a logo')}.`)
+    if (filter !== 'all' && pAct === 'template' && lAct !== 'continue')
+      lines.push('If the poster fallback already switched presets, a missing logo just renders without one.')
+  }
+  if ((filter !== 'all' && pAct !== 'skip') || (wantsLogo && lAct !== 'skip'))
+    lines.push(`Titles that used a fallback stay in the retry queue and are redone with ${self} once the missing artwork appears.`)
+  for (const [act, key, what] of [[pAct, 'fallbackPosterPreset', 'poster'], [lAct, 'fallbackLogoPreset', 'logo']] as const) {
+    const id = val(key)
+    if (act === 'template' && id && !name(id)) warnings.push(`The ${what} fallback preset "${id}" no longer exists, so that fallback does nothing.`)
+  }
+  const order = (settingsStore.apiOrder.value || []).map(String)
+  const mediuxOn = !!settingsStore.mediux.value?.enabled
+  if (filter === 'textless' && mediuxOn && order[0] === 'mediux')
+    warnings.push('MediUX is first in your source order, but MediUX posters always have text, so with "Textless only" they are never picked.')
+  return { lines, warnings }
+})
+
 // Overlay configs and fonts for the dropdowns (fetched once per page load).
 const overlayConfigs = ref<{ id: string; name: string }[]>([])
+const overlayConfigsLoaded = ref(false)
+// v1.9.147: with no overlays of this kind yet, the Overlays tab says so and
+// links to the right part of the Overlays page (it used to show only "No overlays").
+const overlayKindName = computed(() => (overlayShape.value === 'card' ? 'title card' : overlayShape.value === 'thumb' ? 'thumb art' : 'poster'))
+const overlayCount = computed(() => seriesLists.value.ids.length)
 const fonts = ref<string[]>([])
 onMounted(async () => {
   load()
@@ -126,7 +205,10 @@ onMounted(async () => {
       hasOverlays.value ? fetch(`${apiBase}/api/overlay-configs`).then(r => r.json()) : Promise.resolve({ configs: [] }),
       fetch(`${apiBase}/api/fonts`).then(r => r.json()),
     ])
-    overlayConfigs.value = (oc.configs || []).map((c: any) => ({ id: c.id, name: c.name }))
+    overlayConfigs.value = (oc.configs || [])
+      .filter((c: any) => ((c.shape === 'card' || c.shape === 'thumb') ? c.shape : 'poster') === overlayShape.value)
+      .map((c: any) => ({ id: c.id, name: c.name }))
+    overlayConfigsLoaded.value = true
     fonts.value = fo.fonts || []
   } catch {
     // dropdowns stay empty; typing still works
@@ -248,23 +330,40 @@ defineExpose({ dirty })
       </div>
       <div class="pef-groups" role="tablist">
         <button v-for="g in availableGroups" :key="g.id" type="button" :class="{ active: group === g.id }" @click="group = g.id">{{ g.label }}</button>
-        <button v-if="hasOverlays" type="button" :class="{ active: group === 'overlays' }" @click="group = 'overlays'">Overlays</button>
+        <button v-if="hasOverlays" type="button" :class="{ active: group === 'overlays' }" @click="group = 'overlays'">Overlays<span v-if="overlayCount" class="pef-count">{{ overlayCount }}</span></button>
       </div>
     </div>
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
+    <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
+    <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every {{ templateId === 'backdrop' ? 'backdrop' : 'thumb art' }} made with this preset, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
+    <p v-if="group === 'overlays' && overlayConfigsLoaded && !overlayConfigs.length" class="pef-empty-kind">
+      You have no {{ overlayKindName }} overlays yet, so there's nothing to add here.
+      <RouterLink :to="{ path: '/overlays', query: { kind: overlayShape } }">Make one in Overlays</RouterLink>, then come back and add it to this preset.
+    </p>
     <PresetOverlayList
       v-if="group === 'overlays'"
       :model-value="shownLists"
       :configs="overlayConfigs"
+      :no-below="isCard || isThumb"
       :inherited="view === 'season' && !seasonOverride"
       @update:model-value="setLists"
       @override="overrideSeason"
     />
 
-    <p v-else-if="group === 'fallback'" class="pef-note">
-      What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.
-    </p>
+    <template v-else-if="group === 'fallback'">
+      <p class="pef-note">
+        <template v-if="templateId === 'thumbart' || templateId === 'backdrop'">What Batch Edit and automatic sends do when this preset's preferred kind of backdrop can't be found.</template>
+        <template v-else>What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.</template>
+      </p>
+      <div class="pef-fallback-summary">
+        <strong>What happens with these settings</strong>
+        <ul>
+          <li v-for="(l, i) in fallbackSummary.lines" :key="i">{{ l }}</li>
+        </ul>
+        <p v-for="(w, i) in fallbackSummary.warnings" :key="'w' + i" class="pef-fallback-warn">⚠ {{ w }}</p>
+      </div>
+    </template>
     <div v-if="group !== 'overlays'" class="pef-sections">
       <section v-for="sec in sections" :key="sec.title" class="pef-section">
         <h5 v-if="sec.title" class="pef-section-title">{{ sec.title }}</h5>
@@ -283,7 +382,7 @@ defineExpose({ dirty })
               :value="valueOf(f)"
               @change="setValue(f, ($event.target as HTMLSelectElement).value)"
             >
-              <option value="">Use the first preset</option>
+              <option value="">{{ templateId === 'thumbart' || templateId === 'backdrop' ? 'Pick a preset' : 'Use the first preset' }}</option>
               <option v-for="p in fallbackPresetChoices" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
             <span v-else-if="f.type === 'color'" class="pef-color">
@@ -325,24 +424,39 @@ defineExpose({ dirty })
 .pef { display: flex; flex-direction: column; gap: 12px; }
 .pef-top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .pef-switch, .pef-groups { display: flex; flex-wrap: wrap; gap: 4px; }
-.pef-switch button, .pef-groups button { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa); cursor: pointer; }
+.pef-switch button, .pef-groups button { padding: 5px 10px; font-size: var(--fs-small); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.03); color: var(--text-secondary, #9aa); cursor: pointer; }
 .pef-switch button.active, .pef-groups button.active { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.08); }
-.pef-note { margin: 0; font-size: 0.78rem; color: var(--text-secondary, #9aa); }
+.pef-fallback-summary { padding: 10px 12px; border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 10px; background: rgba(61, 214, 183, 0.05); font-size: var(--fs-small); }
+.pef-fallback-summary ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.pef-fallback-warn { margin: 8px 0 0; color: #f0b429; }
+.pef-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-meta); background: rgba(61, 214, 183, 0.14); color: var(--accent, #3dd6b7); }
+.pef-empty-kind { margin: 0; padding: 10px 12px; border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 10px; background: rgba(61, 214, 183, 0.05); font-size: var(--fs-small); }
+.pef-empty-kind a { color: var(--accent, #3dd6b7); font-weight: 600; }
+.pef-note { margin: 0; font-size: var(--fs-meta); color: var(--text-secondary, #9aa); }
 .pef-sections { display: flex; flex-direction: column; gap: 14px; }
 .pef-section { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.015); }
-.pef-section-title { margin: 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary, #9aa); }
+.pef-section-title { margin: 0; font-size: var(--fs-caption); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary, #9aa); }
 .pef-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
 .pef-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pef-field.bool { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
-.pef-label { font-size: 0.78rem; color: var(--text-secondary, #9aa); display: flex; align-items: center; gap: 6px; }
-.pef-season-tag { padding: 0 6px; border-radius: 999px; font-size: 0.65rem; background: rgba(91, 141, 238, 0.18); color: #8fb0ff; }
-.pef-field input[type='text'], .pef-field input[type='number'], .pef-field select { width: 100%; min-width: 0; padding: 6px 8px; font-size: 0.85rem; border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: var(--input-bg, #1b2030); color: var(--text-primary, #fff); box-sizing: border-box; }
+.pef-label { font-size: var(--fs-meta); color: var(--text-secondary, #9aa); display: flex; align-items: center; gap: 6px; }
+.pef-season-tag { padding: 0 6px; border-radius: 999px; font-size: var(--fs-caption); background: rgba(91, 141, 238, 0.18); color: #8fb0ff; }
+.pef-field input[type='text'], .pef-field input[type='number'], .pef-field select { width: 100%; min-width: 0; padding: 6px 8px; font-size: var(--fs-body); border-radius: 6px; border: 1px solid var(--border, #2a2f3e); background: var(--input-bg, #1b2030); color: var(--text-primary, #fff); box-sizing: border-box; }
 .pef-color { display: flex; gap: 6px; align-items: center; }
 .pef-color input[type='color'] { width: 34px; height: 30px; padding: 0; border: none; background: none; flex: none; }
-.pef-help { font-size: 0.7rem; color: var(--text-secondary, #9aa); }
+.pef-help { font-size: var(--fs-caption); color: var(--text-secondary, #9aa); }
 .pef-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pef-dirty { margin-right: auto; font-size: 0.78rem; color: #ffa502; }
-.pef-btn { padding: 6px 14px; font-size: 0.82rem; border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
+.pef-dirty { margin-right: auto; font-size: var(--fs-meta); color: #ffa502; }
+.pef-btn { padding: 6px 14px; font-size: var(--fs-small); border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
 .pef-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .pef-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .pef-switch button.active,
+:root[data-theme='light'] .pef-groups button.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .pef-fallback-warn { color: color-mix(in srgb, #f0b429 55%, black); }
+:root[data-theme='light'] .pef-season-tag { color: var(--text-secondary); }
+:root[data-theme='light'] .pef-dirty { color: color-mix(in srgb, #ffa502 55%, black); }
 </style>

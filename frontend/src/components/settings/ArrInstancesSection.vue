@@ -1,18 +1,25 @@
 <script setup lang="ts">
-// Radarr or Sonarr connections (Settings → Media Servers). Simposter only
-// reads tags from them, for poster mode rules on a library group. Bound
+// Radarr or Sonarr connections (Settings → Media Servers). Simposter reads
+// tags from them, for poster mode rules on a library group, and (when ticked,
+// v1.9.70) adds its own tags to the titles it manages. Bound
 // straight to the settings store like the media server list; the page-wide
 // Save sends it.
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
+import ArrWebhooks from './ArrWebhooks.vue'
+import { arrLibraryRows, arrLinkAfterTick, libraryArrId } from '@/services/arrWebhook'
 
 const props = defineProps<{
   type: 'radarr' | 'sonarr'
   changed?: boolean
+  // v1.9.85: the page's add bar opens the add form; closing it tells the page.
+  adding?: boolean
 }>()
+const emit = defineEmits<{ 'add-closed': [] }>()
 
 const settings = useSettingsStore()
 const apiBase = getApiBase()
@@ -24,10 +31,53 @@ type TestResult = { ok: boolean; message: string }
 const testResults = reactive<Record<string, TestResult>>({})
 const testing = reactive<Record<string, boolean>>({})
 
-const addOpen = ref(false)
+const addOpen = ref(!!props.adding)
+watch(() => props.adding, v => { if (v) addOpen.value = true })
+
+// A saved connection starts folded to one line (v1.9.85); a new one starts open.
+const cardOpen = reactive<Record<string, boolean>>({})
+const isSaved = (id: string) => `arr:${id}` in settings.savedServerUrls.value
+const cardIsOpen = (id: string) => cardOpen[id] ?? !isSaved(id)
+const toggleCard = (id: string) => { cardOpen[id] = !cardIsOpen(id) }
+function hostOf(url: string | undefined): string {
+  try { return url ? new URL(url).host : '' } catch { return url || '' }
+}
 const draft = reactive({ name: '', url: '', apiKey: '' })
 const draftTesting = ref(false)
 const draftResult = ref<TestResult | null>(null)
+
+// Simposter's own tags (v1.9.70).
+const OUR_TAGS: Record<'radarr' | 'sonarr', string[]> = {
+  radarr: ['simposter', 'simposter-overlay'],
+  sonarr: ['simposter-series', 'simposter-season', 'simposter-titlecards', 'simposter-overlays'],
+}
+const tagBusy = reactive<Record<string, boolean>>({})
+const tagResults = reactive<Record<string, TestResult>>({})
+
+function tagSummary(res: { added?: Record<string, number>; removed?: Record<string, number>; titles?: number }): string {
+  const parts = [
+    ...Object.entries(res.added || {}).map(([t, n]) => `added ${t} to ${n}`),
+    ...Object.entries(res.removed || {}).map(([t, n]) => `took ${t} off ${n}`),
+  ]
+  return `${parts.length ? parts.join(', ') : 'Nothing to change'}. ${res.titles ?? 0} title${res.titles === 1 ? '' : 's'} carry Simposter's tags.`
+}
+
+async function syncTags(inst: ArrInstance, remove = false) {
+  if (remove && !confirm(`Take Simposter's tags (${OUR_TAGS[props.type].join(', ')}) off every title in ${inst.name || label.value}? Other tags stay.`)) return
+  tagBusy[inst.id] = true
+  delete tagResults[inst.id]
+  try {
+    const res = await fetch(`${apiBase}/api/arr/${encodeURIComponent(inst.id)}/tags/sync${remove ? '?remove=true' : ''}`, { method: 'POST' })
+    const data = await res.json().catch(() => ({}))
+    tagResults[inst.id] = res.ok
+      ? { ok: true, message: remove ? `Removed. ${tagSummary(data)}` : tagSummary(data) }
+      : { ok: false, message: data.detail || `Failed (${res.status})` }
+  } catch (e) {
+    tagResults[inst.id] = { ok: false, message: e instanceof Error ? e.message : 'Failed' }
+  } finally {
+    tagBusy[inst.id] = false
+  }
+}
 
 function patch(id: string, change: Partial<ArrInstance>) {
   settings.arrInstances.value = settings.arrInstances.value.map(i => (i.id === id ? { ...i, ...change } : i))
@@ -70,6 +120,7 @@ async function testDraft() {
 
 function cancelAdd() {
   addOpen.value = false
+  emit('add-closed')
   draft.name = ''
   draft.url = ''
   draft.apiKey = ''
@@ -88,7 +139,7 @@ function addInstance() {
 
 function removeInstance(id: string) {
   settings.arrInstances.value = settings.arrInstances.value.filter(i => i.id !== id)
-  // A library group linked to it loses the link.
+  // A library linked to it moves to the first enabled one left (saving writes it in, v1.9.145).
   if (settings.libraryGroups.value.some(g => g.arrInstanceId === id)) {
     settings.libraryGroups.value = settings.libraryGroups.value.map(g =>
       g.arrInstanceId === id ? { ...g, arrInstanceId: null } : g,
@@ -97,23 +148,54 @@ function removeInstance(id: string) {
   delete testResults[id]
 }
 
+// v1.9.156: a library's Radarr/Sonarr is ticked here, on the card, not picked
+// on the library. Ticking moves a library that's on another one (each library
+// uses one); unticking leaves it with none. Staged like the rest of the card:
+// Save sends it, and then its webhook follows (SettingsView).
+const libraryRows = (inst: ArrInstance) => arrLibraryRows(inst, settings.libraryGroups.value, settings.arrInstances.value)
+function setLibrary(inst: ArrInstance, groupId: string, ticked: boolean) {
+  const link = arrLinkAfterTick(inst.id, ticked)
+  settings.libraryGroups.value = settings.libraryGroups.value.map(g => (g.id === groupId ? { ...g, arrInstanceId: link } : g))
+}
+const mediaWord = computed(() => (props.type === 'radarr' ? 'movie' : 'TV'))
+
+// Edit on a library's Radarr/Sonarr line (Settings → Libraries) opens this tab
+// with ?arr=<id>: open that card and scroll to it (v1.9.156).
+const route = useRoute()
+const router = useRouter()
+async function openFromRoute() {
+  const id = String(route.query.arr || '')
+  if (!id || !instances.value.some(i => i.id === id)) return
+  cardOpen[id] = true
+  await nextTick()
+  document.getElementById(`arr-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const query = { ...route.query }
+  delete query.arr
+  void router.replace({ query })
+}
+onMounted(openFromRoute)
+watch(() => route.query.arr, openFromRoute)
+
 function linkedGroups(id: string): string {
-  return settings.libraryGroups.value.filter(g => g.arrInstanceId === id).map(g => g.name).join(', ')
+  return settings.libraryGroups.value.filter(g => g.members.length && libraryArrId(g, settings.arrInstances.value) === id).map(g => g.name).join(', ')
 }
 </script>
 
 <template>
   <div :class="['section', { 'section-unsaved': changed }]">
     <h3>{{ label }}</h3>
-    <p class="scan-hint section-hint">
-      Link an instance to a {{ type === 'radarr' ? 'movie' : 'TV show' }} library group in Settings → Libraries
-      (Edit on the group).
-    </p>
 
-    <div class="server-list">
-      <div v-for="inst in instances" :key="inst.id" class="server-card">
-        <div class="server-card-row">
+    <div v-if="instances.length" class="server-list">
+      <div v-for="inst in instances" :id="`arr-card-${inst.id}`" :key="inst.id" class="server-card">
+        <div class="server-card-summary">
           <span class="server-type-badge" :class="type">{{ label }}</span>
+          <span class="server-summary-name">{{ inst.name || label }}</span>
+          <span class="server-summary-host">{{ hostOf(inst.url) }}{{ linkedGroups(inst.id) ? ` · for ${linkedGroups(inst.id)}` : '' }}</span>
+          <span v-if="inst.enabled === false" class="server-off-chip">Off</span>
+          <button type="button" class="card-edit-toggle" @click="toggleCard(inst.id)">{{ cardIsOpen(inst.id) ? 'Done' : 'Edit' }}</button>
+        </div>
+        <template v-if="cardIsOpen(inst.id)">
+        <div class="server-card-row">
           <input
             :value="inst.name"
             :placeholder="`Name (e.g. ${label} 4K)`"
@@ -149,19 +231,42 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="testResults[inst.id]" class="test-result-inline" :class="{ ok: testResults[inst.id]?.ok }">{{ testResults[inst.id]?.message }}</span>
         </div>
-        <p v-if="linkedGroups(inst.id)" class="scan-hint">Linked to: {{ linkedGroups(inst.id) }}</p>
-        <p v-else class="scan-hint">Not linked to a library group yet.</p>
+        <div class="arr-libs">
+          <strong class="arr-libs-title">Libraries</strong>
+          <span class="scan-hint">Tick the {{ mediaWord }} libraries this {{ label }} serves. Each library uses one {{ label }}, so ticking one that's on another {{ label }} moves it here. Rules on a library can use its {{ label }}'s tags.</span>
+          <label v-for="row in libraryRows(inst)" :key="row.id" class="arr-lib">
+            <input type="checkbox" :checked="row.on" @change="setLibrary(inst, row.id, ($event.target as HTMLInputElement).checked)" />
+            <span class="arr-lib-name">{{ row.name }}</span>
+            <span v-if="row.other" class="arr-lib-where">on {{ row.other }}</span>
+            <span v-else-if="!row.on" class="arr-lib-where">no {{ label }}</span>
+          </label>
+          <p v-if="!libraryRows(inst).length" class="scan-hint">No {{ mediaWord }} library yet. Add one in Settings → Libraries.</p>
+        </div>
+        <label class="enabled-toggle tag-toggle">
+          <input type="checkbox" :checked="!!inst.tagTitles" @change="patch(inst.id, { tagTitles: ($event.target as HTMLInputElement).checked })" />
+          Tag the titles Simposter manages
+        </label>
+        <p class="scan-hint">
+          Tags titles in {{ inst.name || label }} with {{ OUR_TAGS[type].join(', ') }} when Simposter manages that piece, after each library scan. Your other tags stay as they are.
+        </p>
+        <div v-if="inst.tagTitles" class="server-card-row">
+          <button class="secondary" :disabled="tagBusy[inst.id] || changed" :title="changed ? 'Save Changes first' : ''" @click="syncTags(inst)">
+            {{ tagBusy[inst.id] ? 'Working…' : 'Sync tags now' }}
+          </button>
+          <button class="secondary" :disabled="tagBusy[inst.id] || changed" :title="changed ? 'Save Changes first' : ''" @click="syncTags(inst, true)">
+            Remove Simposter's tags
+          </button>
+          <span v-if="tagResults[inst.id]" class="test-result-inline" :class="{ ok: tagResults[inst.id]?.ok }">{{ tagResults[inst.id]?.message }}</span>
+        </div>
+        <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" />
         <div class="server-card-footer">
           <button class="remove-btn-text" @click="removeInstance(inst.id)">Remove {{ label }}</button>
         </div>
+        </template>
       </div>
-      <p v-if="!instances.length" class="empty-state">No {{ label }} connected yet.</p>
     </div>
 
-    <button v-if="!addOpen" type="button" class="secondary-small add-server-toggle" @click="addOpen = true">
-      + Add {{ label }}
-    </button>
-    <div v-else class="add-server-form">
+    <div v-if="addOpen" class="add-server-form">
       <div class="add-server-header">
         <strong class="add-server-title">Add {{ label }}</strong>
         <button type="button" class="icon-btn" title="Cancel" @click="cancelAdd">
@@ -187,6 +292,23 @@ function linkedGroups(id: string): string {
 </template>
 
 <style scoped>
+.tag-toggle {
+  margin-top: 8px;
+}
+/* v1.9.156: the libraries this one serves, ticked on the card */
+.arr-libs { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.arr-libs-title { font-size: var(--fs-small); color: var(--text-primary); }
+.arr-libs .scan-hint { margin: 0 0 4px; }
+.arr-lib { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; }
+.arr-lib-where { font-size: var(--fs-meta); color: var(--text-secondary); }
+/* v1.9.85: a server folds to one line */
+.server-card-summary { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.server-card-summary + * { margin-top: 12px; }
+.server-summary-name { font-weight: 600; font-size: var(--fs-small); color: var(--text-primary); white-space: nowrap; }
+.server-summary-host { flex: 1; min-width: 0; font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-off-chip { font-size: var(--fs-caption); font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+.card-edit-toggle { margin-left: auto; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); cursor: pointer; }
+.card-edit-toggle:hover { border-color: var(--accent); }
 .section {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border);
@@ -205,7 +327,7 @@ function linkedGroups(id: string): string {
   margin-top: 0;
   margin-bottom: 8px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section-hint {
@@ -218,13 +340,14 @@ function linkedGroups(id: string): string {
   gap: 12px;
   margin-bottom: 20px;
 }
+.server-list:last-child { margin-bottom: 0; }
 
 .server-card {
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;
   padding: 14px;
   background: rgba(255, 255, 255, 0.02);
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .server-card:hover {
@@ -241,12 +364,10 @@ function linkedGroups(id: string): string {
 }
 
 .server-type-badge {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .server-type-badge.radarr { background: rgba(255, 194, 48, 0.15); color: #ffc230; }
@@ -263,7 +384,7 @@ function linkedGroups(id: string): string {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .enabled-toggle {
@@ -271,12 +392,12 @@ function linkedGroups(id: string): string {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
 .test-result-inline {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -286,19 +407,19 @@ function linkedGroups(id: string): string {
 
 .reentry-hint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #f5a524;
 }
 
 .scan-hint {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   margin: 4px 0 0 0;
 }
 
 .empty-state {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: 0;
 }
 
@@ -314,7 +435,7 @@ function linkedGroups(id: string): string {
   background: none;
   border: none;
   padding: 2px 4px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #f05d7b;
   cursor: pointer;
@@ -344,7 +465,7 @@ function linkedGroups(id: string): string {
 
 .add-server-title {
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .icon-btn {
@@ -383,9 +504,9 @@ button.primary {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -411,13 +532,13 @@ button:disabled {
 
 button.secondary-small {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -425,4 +546,14 @@ button.secondary-small:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
   border-color: var(--accent);
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .server-type-badge.radarr { color: color-mix(in srgb, #ffc230 55%, black); }
+:root[data-theme='light'] .server-type-badge.sonarr { color: color-mix(in srgb, #35c5f4 55%, black); }
+:root[data-theme='light'] .test-result-inline.ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .reentry-hint { color: color-mix(in srgb, #f5a524 55%, black); }
+:root[data-theme='light'] .remove-btn-text { color: color-mix(in srgb, #f05d7b 55%, black); }
+:root[data-theme='light'] .icon-btn:hover { color: color-mix(in srgb, #f05d7b 55%, black); }
 </style>

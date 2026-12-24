@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { useSettingsStore, type Theme } from '../stores/settings'
+import { useSettingsStore, type Theme, DEFAULT_CLEANUP_CATEGORIES } from '../stores/settings'
 import { APP_VERSION } from '@/version'
 import { useMovies } from '../composables/useMovies'
 import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
 import { reevaluatePosterModes, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
+import { libraryArrId } from '@/services/arrWebhook'
+import { coveredText, syncLibraryWebhooks, syncNoPresetText, syncResultText } from '@/services/arrSync'
+import { presetsCopiedText } from '@/services/arrWebhook'
+import { groupsWithCopied, mappingsWithCopied, PRESETS_COPIED_EVENT, type CopiedPreset } from '@/services/libraryPresets'
+import { useNotification } from '@/composables/useNotification'
 import { useScanStore } from '@/stores/scan'
 import { useServerless } from '@/composables/useServerless'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -43,6 +48,7 @@ interface Movie {
   year?: number
 }
 
+const notify = useNotification()
 const settings = useSettingsStore()
 const { serverless } = useServerless()
 const saved = ref('')
@@ -68,10 +74,14 @@ const watchersEnabled = ref(false)
 // yellow border, which is easy to miss on a page with several groups. Kept
 // in sync with initialSettingsSnapshot inside captureSettingsSnapshot().
 const initialLibraryGroups = ref<any[]>([])
+// v1.9.161: the labels to remove as last saved, for each library's pop-out.
+const initialLabelsToRemove = ref<Record<string, string[]> | undefined>(undefined)
+const initialTvLabelsToRemove = ref<Record<string, string[]> | undefined>(undefined)
 
 // Track which sections have unsaved changes
 const sectionsWithChanges = ref({
   appearance: false,
+  animations: false,
   output: false,
   plexConnection: false,
   movieLibraries: false,
@@ -114,13 +124,14 @@ const isScanInProgress = computed(() => scan.running.value || scan.checking.valu
 
 // Local state that will only be applied when save is clicked
 const localTheme = ref<Theme>('neon')
+const localUiAnimations = ref(false)
 const localPosterDensity = ref(20)
 const localDeduplicateMovies = ref(false)
 const localDefaultSort = ref('added-desc')
 const localTimezone = ref('UTC')
 const localSaveLocation = ref('')  // Legacy, kept for backwards compatibility
-const localMovieSaveLocation = ref('/config/output/{library}/{title}.jpg')
-const localTvShowSaveLocation = ref('/config/output/{library}/{title}.jpg')
+const localMovieSaveLocation = ref('/config/output/{library}/{title} ({year}).jpg')
+const localTvShowSaveLocation = ref('/config/output/{library}/{title} ({year}).jpg')
 const localCollectionSaveLocation = ref('/config/output/{library}/Collections/{title}.jpg')
 const localTvShowSaveMode = ref('flat')
 const localSaveBatch = ref(false)
@@ -190,10 +201,7 @@ const localRetryUntilTemplateMet = ref(false)
 const localRetryIntervalHours = ref(24)
 const localCleanupScheduleEnabled = ref(false)
 const localCleanupScheduleCronExpression = ref('0 3 * * 0')
-const localCleanupScheduleCategories = ref<string[]>([
-  'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
-  'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
-])
+const localCleanupScheduleCategories = ref<string[]>([...DEFAULT_CLEANUP_CATEGORIES])
 const localCleanupScheduleHistoryDays = ref(180)
 const localRetryMaxAttempts = ref(0)
 const localReuseCachedPosterDays = ref(0)
@@ -207,6 +215,7 @@ const localDiscordNotifyManual = ref(true)
 const localDiscordNotifyWebhook = ref(true)
 const localDiscordNotifyAutoGenerate = ref(true)
 const localDiscordNotifyMediaMirror = ref(true)
+const localDiscordNotifyMediuxFollow = ref(true)
 const localDiscordNotifyAppUpdates = ref(true)
 const localDiscordNotifyOverlayRefresh = ref(true)
 const localAppriseEnabled = ref(false)
@@ -217,6 +226,7 @@ const localAppriseNotifyManual = ref(true)
 const localAppriseNotifyWebhook = ref(true)
 const localAppriseNotifyAutoGenerate = ref(true)
 const localAppriseNotifyMediaMirror = ref(true)
+const localAppriseNotifyMediuxFollow = ref(true)
 const localAppriseNotifyAppUpdates = ref(true)
 const localAppriseNotifyOverlayRefresh = ref(true)
 
@@ -264,6 +274,11 @@ const loadLocalSettings = async () => {
   watchersEnabled.value = false
 
   localTheme.value = settings.theme.value
+  localUiAnimations.value = settings.uiAnimations.value
+  // The saved source order (it was never loaded here, so the page always showed
+  // the default and the next save wrote the default back).
+  apiOrder.value = Array.isArray(settings.apiOrder.value) && settings.apiOrder.value.length
+    ? [...settings.apiOrder.value] : ['tmdb', 'tvdb', 'fanart', 'mediux']
   localPosterDensity.value = settings.posterDensity.value
   localDeduplicateMovies.value = settings.deduplicateMovies.value
   localDefaultSort.value = settings.defaultSort.value || 'added-desc'
@@ -355,10 +370,7 @@ const loadLocalSettings = async () => {
   localRetryIntervalHours.value = settings.automation?.value?.retryIntervalHours ?? 24
   localCleanupScheduleEnabled.value = settings.scheduler?.value?.cleanupEnabled ?? false
   localCleanupScheduleCronExpression.value = settings.scheduler?.value?.cleanupCronExpression ?? '0 3 * * 0'
-  localCleanupScheduleCategories.value = settings.scheduler?.value?.cleanupCategories ?? [
-    'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
-    'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
-  ]
+  localCleanupScheduleCategories.value = settings.scheduler?.value?.cleanupCategories ?? [...DEFAULT_CLEANUP_CATEGORIES]
   localCleanupScheduleHistoryDays.value = settings.scheduler?.value?.cleanupHistoryDays ?? 180
   localRetryMaxAttempts.value = settings.automation?.value?.retryMaxAttempts ?? 0
   localReuseCachedPosterDays.value = settings.automation?.value?.reuseCachedPosterDays ?? 0
@@ -372,6 +384,7 @@ const loadLocalSettings = async () => {
   localDiscordNotifyWebhook.value = settings.notifications?.value?.discordNotifyWebhook ?? true
   localDiscordNotifyAutoGenerate.value = settings.notifications?.value?.discordNotifyAutoGenerate ?? true
   localDiscordNotifyMediaMirror.value = settings.notifications?.value?.discordNotifyMediaMirror ?? true
+  localDiscordNotifyMediuxFollow.value = settings.notifications?.value?.discordNotifyMediuxFollow ?? true
   localDiscordNotifyAppUpdates.value = settings.notifications?.value?.discordNotifyAppUpdates ?? true
   localDiscordNotifyOverlayRefresh.value = settings.notifications?.value?.discordNotifyOverlayRefresh ?? true
   localAppriseEnabled.value = settings.notifications?.value?.appriseEnabled ?? false
@@ -382,6 +395,7 @@ const loadLocalSettings = async () => {
   localAppriseNotifyWebhook.value = settings.notifications?.value?.appriseNotifyWebhook ?? true
   localAppriseNotifyAutoGenerate.value = settings.notifications?.value?.appriseNotifyAutoGenerate ?? true
   localAppriseNotifyMediaMirror.value = settings.notifications?.value?.appriseNotifyMediaMirror ?? true
+  localAppriseNotifyMediuxFollow.value = settings.notifications?.value?.appriseNotifyMediuxFollow ?? true
   localAppriseNotifyAppUpdates.value = settings.notifications?.value?.appriseNotifyAppUpdates ?? true
   localAppriseNotifyOverlayRefresh.value = settings.notifications?.value?.appriseNotifyOverlayRefresh ?? true
 
@@ -391,6 +405,7 @@ const loadLocalSettings = async () => {
 const captureSettingsSnapshot = () => {
   initialSettingsSnapshot.value = JSON.stringify({
     theme: localTheme.value,
+    uiAnimations: localUiAnimations.value,
     posterDensity: localPosterDensity.value,
     deduplicateMovies: localDeduplicateMovies.value,
     defaultSort: localDefaultSort.value,
@@ -449,6 +464,7 @@ const captureSettingsSnapshot = () => {
     discordNotifyWebhook: localDiscordNotifyWebhook.value,
     discordNotifyAutoGenerate: localDiscordNotifyAutoGenerate.value,
     discordNotifyMediaMirror: localDiscordNotifyMediaMirror.value,
+    discordNotifyMediuxFollow: localDiscordNotifyMediuxFollow.value,
     discordNotifyAppUpdates: localDiscordNotifyAppUpdates.value,
     discordNotifyOverlayRefresh: localDiscordNotifyOverlayRefresh.value,
     appriseEnabled: localAppriseEnabled.value,
@@ -459,6 +475,7 @@ const captureSettingsSnapshot = () => {
     appriseNotifyWebhook: localAppriseNotifyWebhook.value,
     appriseNotifyAutoGenerate: localAppriseNotifyAutoGenerate.value,
     appriseNotifyMediaMirror: localAppriseNotifyMediaMirror.value,
+    appriseNotifyMediuxFollow: localAppriseNotifyMediuxFollow.value,
     appriseNotifyAppUpdates: localAppriseNotifyAppUpdates.value,
     appriseNotifyOverlayRefresh: localAppriseNotifyOverlayRefresh.value,
     // mediaServers/preferredPosterServer/libraryGroups are bound directly to
@@ -476,11 +493,17 @@ const captureSettingsSnapshot = () => {
     simkl: JSON.parse(JSON.stringify(settings.simkl.value)),
     floppy: JSON.parse(JSON.stringify(settings.floppy.value)),
     maintainerr: JSON.parse(JSON.stringify(settings.maintainerr.value)),
+    seerr: JSON.parse(JSON.stringify(settings.seerr.value)),
     mediux: JSON.parse(JSON.stringify(settings.mediux.value)),
     // Poster API on/off (MediaServersTab), bound to the store.
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
   hasUnsavedChanges.value = false
+  // Each library's pop-out compares against this (pr-116 edits). It was only
+  // filled on the first change, so a pop-out had no saved copy to compare with.
+  initialLibraryGroups.value = JSON.parse(JSON.stringify(settings.libraryGroups.value || []))
+  initialLabelsToRemove.value = JSON.parse(JSON.stringify(localDefaultLabelsToRemove.value || {}))
+  initialTvLabelsToRemove.value = JSON.parse(JSON.stringify(localDefaultTvLabelsToRemove.value || {}))
 
   sectionsWithChanges.value.appearance = false
   sectionsWithChanges.value.output = false
@@ -508,9 +531,30 @@ const captureSettingsSnapshot = () => {
   }, 100)
 }
 
+// v1.9.165: a webhook change copied an older webhook's preset to a library.
+// The store has it already; this page's own copies and its saved snapshot take
+// the same change, so it neither shows as unsaved nor gets undone by a save.
+const onPresetsCopied = (e: Event) => {
+  const list = ((e as CustomEvent).detail || []) as CopiedPreset[]
+  const groups = settings.libraryGroups.value
+  localLibraries.value = mappingsWithCopied(localLibraries.value, groups, list)
+  localTvShowLibraries.value = mappingsWithCopied(localTvShowLibraries.value, groups, list)
+  if (!initialSettingsSnapshot.value) return
+  const snap = JSON.parse(initialSettingsSnapshot.value)
+  snap.libraries = mappingsWithCopied(snap.libraries || [], groups, list)
+  snap.tvShowLibraries = mappingsWithCopied(snap.tvShowLibraries || [], groups, list)
+  snap.libraryGroups = groupsWithCopied(snap.libraryGroups || [], list)
+  initialSettingsSnapshot.value = JSON.stringify(snap)
+  initialLibraryGroups.value = snap.libraryGroups
+  checkForChanges()
+}
+onMounted(() => window.addEventListener(PRESETS_COPIED_EVENT, onPresetsCopied))
+onBeforeUnmount(() => window.removeEventListener(PRESETS_COPIED_EVENT, onPresetsCopied))
+
 const checkForChanges = () => {
   const currentSnapshot = JSON.stringify({
     theme: localTheme.value,
+    uiAnimations: localUiAnimations.value,
     posterDensity: localPosterDensity.value,
     deduplicateMovies: localDeduplicateMovies.value,
     defaultSort: localDefaultSort.value,
@@ -569,6 +613,7 @@ const checkForChanges = () => {
     discordNotifyWebhook: localDiscordNotifyWebhook.value,
     discordNotifyAutoGenerate: localDiscordNotifyAutoGenerate.value,
     discordNotifyMediaMirror: localDiscordNotifyMediaMirror.value,
+    discordNotifyMediuxFollow: localDiscordNotifyMediuxFollow.value,
     discordNotifyAppUpdates: localDiscordNotifyAppUpdates.value,
     discordNotifyOverlayRefresh: localDiscordNotifyOverlayRefresh.value,
     appriseEnabled: localAppriseEnabled.value,
@@ -579,6 +624,7 @@ const checkForChanges = () => {
     appriseNotifyWebhook: localAppriseNotifyWebhook.value,
     appriseNotifyAutoGenerate: localAppriseNotifyAutoGenerate.value,
     appriseNotifyMediaMirror: localAppriseNotifyMediaMirror.value,
+    appriseNotifyMediuxFollow: localAppriseNotifyMediuxFollow.value,
     appriseNotifyAppUpdates: localAppriseNotifyAppUpdates.value,
     appriseNotifyOverlayRefresh: localAppriseNotifyOverlayRefresh.value,
     mediaServers: settings.mediaServers.value,
@@ -590,6 +636,7 @@ const checkForChanges = () => {
     simkl: settings.simkl.value,
     floppy: settings.floppy.value,
     maintainerr: settings.maintainerr.value,
+    seerr: settings.seerr.value,
     mediux: settings.mediux.value,
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
@@ -623,6 +670,8 @@ const checkForChanges = () => {
   // alone would miss exactly the "add/remove groups" case the user reported.
   const initialGroups: any[] = initial.libraryGroups || []
   initialLibraryGroups.value = initialGroups
+  initialLabelsToRemove.value = initial.defaultLabelsToRemove || {}
+  initialTvLabelsToRemove.value = initial.defaultTvLabelsToRemove || {}
   const byMediaType = (list: any[], mediaType: string) => list.filter(g => g && g.mediaType === mediaType)
   sectionsWithChanges.value.movieLibraries =
     JSON.stringify(localLibraries.value) !== JSON.stringify(initial.libraries) ||
@@ -646,10 +695,16 @@ const checkForChanges = () => {
   sectionsWithChanges.value.mediaServersSilo =
     JSON.stringify(byType(settings.mediaServers.value, 'silo')) !== JSON.stringify(byType(initialMediaServers, 'silo'))
   const initialArr: any[] = initial.arrInstances || []
+  // v1.9.156: a library ticked or unticked on a Radarr/Sonarr card counts as a
+  // change to that card's section too.
+  const arrLinks = (list: any[], mediaType: string) =>
+    JSON.stringify(byMediaType(list, mediaType).map(g => [g.id, g.arrInstanceId || null]))
   sectionsWithChanges.value.arrRadarr =
-    JSON.stringify(byType(settings.arrInstances.value, 'radarr')) !== JSON.stringify(byType(initialArr, 'radarr'))
+    JSON.stringify(byType(settings.arrInstances.value, 'radarr')) !== JSON.stringify(byType(initialArr, 'radarr')) ||
+    arrLinks(settings.libraryGroups.value, 'movie') !== arrLinks(initialGroups, 'movie')
   sectionsWithChanges.value.arrSonarr =
-    JSON.stringify(byType(settings.arrInstances.value, 'sonarr')) !== JSON.stringify(byType(initialArr, 'sonarr'))
+    JSON.stringify(byType(settings.arrInstances.value, 'sonarr')) !== JSON.stringify(byType(initialArr, 'sonarr')) ||
+    arrLinks(settings.libraryGroups.value, 'tv') !== arrLinks(initialGroups, 'tv')
 
   sectionsWithChanges.value.performance =
     localConcurrentRenders.value !== initial.concurrentRenders ||
@@ -671,9 +726,10 @@ const checkForChanges = () => {
     return keys.some(k => JSON.stringify(now[k]) !== JSON.stringify(initial[k]))
   }
   sectionsWithChanges.value.appearance = differs(['theme', 'posterDensity', 'timezone'])
+  sectionsWithChanges.value.animations = differs(['uiAnimations'])
   sectionsWithChanges.value.libraryDisplay = differs(['deduplicateMovies', 'defaultSort'])
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
-  sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr'])
+  sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
   sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
@@ -686,12 +742,12 @@ const checkForChanges = () => {
   sectionsWithChanges.value.labels = differs(['defaultLabelsToRemove', 'defaultTvLabelsToRemove', 'kometaCompatibility'])
   sectionsWithChanges.value.discord = differs([
     'discordEnabled', 'discordWebhookUrl', 'discordNotifyLibraries', 'discordNotifyBatch', 'discordNotifyManual',
-    'discordNotifyWebhook', 'discordNotifyAutoGenerate', 'discordNotifyMediaMirror', 'discordNotifyAppUpdates',
+    'discordNotifyWebhook', 'discordNotifyAutoGenerate', 'discordNotifyMediaMirror', 'discordNotifyMediuxFollow', 'discordNotifyAppUpdates',
     'discordNotifyOverlayRefresh',
   ])
   sectionsWithChanges.value.apprise = differs([
     'appriseEnabled', 'appriseUrls', 'appriseNotifyLibraries', 'appriseNotifyBatch', 'appriseNotifyManual',
-    'appriseNotifyWebhook', 'appriseNotifyAutoGenerate', 'appriseNotifyMediaMirror', 'appriseNotifyAppUpdates',
+    'appriseNotifyWebhook', 'appriseNotifyAutoGenerate', 'appriseNotifyMediaMirror', 'appriseNotifyMediuxFollow', 'appriseNotifyAppUpdates',
     'appriseNotifyOverlayRefresh',
   ])
   sectionsWithChanges.value.cleanupSchedule = differs([
@@ -702,8 +758,40 @@ const checkForChanges = () => {
   sectionsWithChanges.value.scheduler = differs(['schedulerEnabled', 'schedulerCronExpression', 'schedulerLibraryIds'])
 }
 
+// After the webhook secret changes (v1.9.84): offer to put it into the Simposter
+// webhooks already in the saved Radarr/Sonarr, so they keep working.
+async function offerWebhookSecretUpdate(removed: boolean) {
+  const apiBase = getApiBase()
+  try {
+    const res = await fetch(`${apiBase}/api/arr-webhooks/secret-status`)
+    if (!res.ok) return
+    const data = await res.json()
+    if (!data.stale) return
+    const where = (data.instances || []).filter((i: any) => i.stale)
+      .map((i: any) => `${i.name}: ${i.stale}`).join(', ')
+    const n = data.stale
+    if (!window.confirm(`The webhook secret changed. ${n} Simposter webhook${n === 1 ? '' : 's'} in Radarr/Sonarr still use${n === 1 ? 's' : ''} the old one (${where})${removed ? '' : ' and will be refused until updated'}.\n\nUpdate ${n === 1 ? 'it' : 'them'} now?`)) return
+    const up = await fetch(`${apiBase}/api/arr-webhooks/update-secret`, { method: 'POST' })
+    const r = up.ok ? await up.json() : null
+    if (!r) window.alert('Updating the webhooks failed.')
+    else if (r.failed) window.alert(`Updated ${r.updated}, ${r.failed} failed: ${(r.instances || []).map((i: any) => i.error).filter(Boolean).join('; ')}`)
+    else window.alert(`Updated ${r.updated} webhook${r.updated === 1 ? '' : 's'} in Radarr/Sonarr.`)
+  } catch (e) {
+    console.error('[SETTINGS] Webhook secret update check failed', e)
+  }
+}
+
 const saveSettings = async () => {
+  // The number box's min only limits the arrows; a typed 0 or -5 still gets here.
+  const historyDays = Number(localCleanupScheduleHistoryDays.value)
+  if (!Number.isInteger(historyDays) || historyDays < 1) {
+    saved.value = 'Not saved: cleanup history must be at least 1 day.'
+    setTimeout(() => (saved.value = ''), 8000)
+    return
+  }
+  const webhookSecretChanged = localWebhookSecret.value !== (settings.automation.value?.webhookSecret ?? '')
   settings.theme.value = localTheme.value
+  settings.uiAnimations.value = localUiAnimations.value
   settings.posterDensity.value = localPosterDensity.value
   settings.deduplicateMovies.value = localDeduplicateMovies.value
   settings.defaultSort.value = localDefaultSort.value
@@ -793,6 +881,7 @@ const saveSettings = async () => {
     discordNotifyWebhook: localDiscordNotifyWebhook.value,
     discordNotifyAutoGenerate: localDiscordNotifyAutoGenerate.value,
     discordNotifyMediaMirror: localDiscordNotifyMediaMirror.value,
+    discordNotifyMediuxFollow: localDiscordNotifyMediuxFollow.value,
     discordNotifyAppUpdates: localDiscordNotifyAppUpdates.value,
     discordNotifyOverlayRefresh: localDiscordNotifyOverlayRefresh.value,
     appriseEnabled: localAppriseEnabled.value,
@@ -803,6 +892,7 @@ const saveSettings = async () => {
     appriseNotifyWebhook: localAppriseNotifyWebhook.value,
     appriseNotifyAutoGenerate: localAppriseNotifyAutoGenerate.value,
     appriseNotifyMediaMirror: localAppriseNotifyMediaMirror.value,
+    appriseNotifyMediuxFollow: localAppriseNotifyMediuxFollow.value,
     appriseNotifyAppUpdates: localAppriseNotifyAppUpdates.value,
     appriseNotifyOverlayRefresh: localAppriseNotifyOverlayRefresh.value
   }
@@ -819,13 +909,46 @@ const saveSettings = async () => {
 
   // Poster mode rules that changed since the last save (compared with the last-saved
   // groups); re-applied to the library cache right after the save succeeds.
-  const rulesOf = (g: any) => JSON.stringify([g?.posterModeRules || [], g?.arrInstanceId || null])
+  const rulesOf = (g: any) => JSON.stringify([g?.posterModeRules || [], g?.arrInstanceId || null, g?.posterModeDefault || null])
   const savedGroupById = new Map<string, any>((initialLibraryGroups.value || []).map((g: any) => [String(g.id), g]))
   const groupsWithChangedRules = settings.libraryGroups.value
     .filter(g => rulesOf(g) !== rulesOf(savedGroupById.get(String(g.id))))
     .map(g => String(g.id))
 
+  // Each library's one Radarr/Sonarr before this save (v1.9.146): when it
+  // changes, its webhook moves with it after the save.
+  const arrBefore = (() => {
+    let inst: any[] = []
+    try { inst = JSON.parse(initialSettingsSnapshot.value).arrInstances || [] } catch { /* none */ }
+    return new Map<string, string>((initialLibraryGroups.value || []).map((g: any) => [String(g.id), libraryArrId(g, inst)]))
+  })()
+
   await settings.save({ allowEmptyMediaServers: pendingServerCachePurge.value.size > 0 })
+  if (!settings.error.value) {
+    const moved = new Set<string>()
+    const changedIds: string[] = []
+    for (const g of settings.libraryGroups.value) {
+      if (g.members.length && libraryArrId(g, settings.arrInstances.value) !== (arrBefore.get(String(g.id)) || '')) {
+        moved.add(g.mediaType === 'tv' ? 'sonarr' : 'radarr')
+        changedIds.push(String(g.id))
+      }
+    }
+    // Only where Simposter webhooks are already in use, and only for the
+    // libraries that changed (v1.9.148); in the background.
+    if (moved.size) {
+      void syncLibraryWebhooks(settings.arrInstances.value, { types: [...moved], onlyWhereInUse: true, groupIds: changedIds }).then(r => {
+        for (const e of r.errors) notify.error(e, 12000)
+        const done = syncResultText(r)
+        if (done) notify.success(done)
+        const covered = coveredText(r)
+        if (covered) notify.info(covered, 12000)
+        const copied = presetsCopiedText(r.presets)
+        if (copied) notify.info(copied, 12000)
+        const none = syncNoPresetText(r)
+        if (none) notify.error(none, 15000)
+      })
+    }
+  }
   // The save drops a masked Plex token whose address changed; the field follows.
   if (!settings.error.value && localPlexToken.value !== settings.plex.value.token) {
     localPlexToken.value = settings.plex.value.token
@@ -833,6 +956,10 @@ const saveSettings = async () => {
 
   if (!settings.error.value) {
     await updateScheduler()
+  }
+
+  if (!settings.error.value && webhookSecretChanged && (settings.arrInstances.value || []).length) {
+    await offerWebhookSecretUpdate(!localWebhookSecret.value)
   }
 
   if (!settings.error.value && groupsWithChangedRules.length > 0) {
@@ -874,7 +1001,14 @@ const saveSettings = async () => {
     pendingServerCachePurge.value = new Set()
   }
 
-  saved.value = settings.error.value ? `Error: ${settings.error.value}` : 'Saved!'
+  if (settings.error.value) {
+    // Leave the page dirty (the leave guard stays on) and the message up long
+    // enough to read; the changes are not saved.
+    saved.value = `Not saved: ${settings.error.value}`
+    setTimeout(() => (saved.value = ''), 8000)
+    return
+  }
+  saved.value = 'Saved!'
   setTimeout(() => (saved.value = ''), 1500)
   savedLibraryIds.value = new Set(localLibraries.value.filter(l => l.id).map(l => String(l.id)))
   savedTvShowLibraryIds.value = new Set(localTvShowLibraries.value.filter(l => l.id).map(l => String(l.id)))
@@ -1085,8 +1219,7 @@ const scanLibrary = async (libraryId?: string, forceRefresh = false) => {
         setTimeout(checkScanStatus, 5000)
       }
     }, 10000)
-    const actionLabel = forceRefresh ? 'Force-refreshing all art for' : 'Rescanning'
-    saved.value = libraryId ? `${actionLabel} library ${libraryId}...` : `${actionLabel} all libraries...`
+    // Progress shows in the Activity tray (bottom right); this page only reports the result.
     scan.visible.value = true
     scan.log.value = ['Starting rescan...']
     scan.progress.value = { processed: 0, total: 0 }
@@ -1347,11 +1480,6 @@ onMounted(async () => {
 
   await loadLocalSettings()
   await fetchPresets()
-
-  if (settings.plex.value.url && settings.plex.value.token) {
-    await testPlexConnection()
-  }
-
   await fetchSchedulerStatus()
 
   await nextTick()
@@ -1359,6 +1487,15 @@ onMounted(async () => {
   setTimeout(() => {
     watchersEnabled.value = true
   }, 100)
+
+  // After the baseline, not before it: the Plex test only fills the
+  // connection message and plexLibraries (not in the snapshot), and with a
+  // real server it can take seconds. Awaiting it first meant an edit made
+  // meanwhile (adding a preferred MediUX creator, say) became part of the
+  // baseline, so Save stayed on "No Changes".
+  if (settings.plex.value.url && settings.plex.value.token) {
+    testPlexConnection()
+  }
 })
 
 watch(
@@ -1368,12 +1505,18 @@ watch(
       watchersEnabled.value = false
       await loadLocalSettings()
 
-      if (settings.plex.value.url && settings.plex.value.token) {
-        await testPlexConnection()
-      }
-
       await nextTick()
       captureSettingsSnapshot()
+      // Turn change tracking back on: if this ran after onMounted had already
+      // enabled it, it stayed off for good and Save never lit up.
+      setTimeout(() => {
+        watchersEnabled.value = true
+      }, 100)
+
+      // After the baseline (see onMounted).
+      if (settings.plex.value.url && settings.plex.value.token) {
+        testPlexConnection()
+      }
     }
   }
 )
@@ -1395,19 +1538,21 @@ watch(onboardingJustSaved, async (val, oldVal) => {
   await settings.load()
   await loadLocalSettings()
 
-  if (settings.plex.value.url && settings.plex.value.token) {
-    await testPlexConnection()
-  }
-
   await nextTick()
   captureSettingsSnapshot()
   setTimeout(() => {
     watchersEnabled.value = true
   }, 100)
+
+  // After the baseline (see onMounted).
+  if (settings.plex.value.url && settings.plex.value.token) {
+    testPlexConnection()
+  }
 })
 
 watch([
   localTheme,
+  localUiAnimations,
   localPosterDensity,
   localDeduplicateMovies,
   localDefaultSort,
@@ -1472,9 +1617,11 @@ watch([
   localDiscordNotifyWebhook,
   localDiscordNotifyAutoGenerate,
   localDiscordNotifyMediaMirror,
+  localDiscordNotifyMediuxFollow,
   localDiscordNotifyAppUpdates,
   localDiscordNotifyOverlayRefresh,
   localAppriseNotifyMediaMirror,
+  localAppriseNotifyMediuxFollow,
   localAppriseNotifyAppUpdates,
   localAppriseNotifyOverlayRefresh,
   localWebhookAlwaysRegenerateSeason,
@@ -1497,6 +1644,7 @@ watch([
   () => settings.simkl.value,
   () => settings.floppy.value,
   () => settings.maintainerr.value,
+  () => settings.seerr.value,
   () => settings.mediux.value,
   () => settings.posterApi.value.enabled
 ], () => {
@@ -1507,6 +1655,59 @@ watch([
   deep: true,
   flush: 'post'
 })
+
+// v1.9.109: the page header (title, one line, links to each section).
+const PAGE_INFO: Record<string, { title: string; what: string }> = {
+  general: { title: 'General', what: 'How Simposter looks, and the keys it uses for artwork and metadata.' },
+  ratings: { title: 'Sources', what: 'Where artwork, metadata, ratings and lists come from.' },
+  'media-servers': { title: 'Media Servers', what: 'Where Simposter reads libraries and sends posters. Any mix can be on at once.' },
+  libraries: { title: 'Libraries', what: 'Group your server libraries and choose how their artwork is made. Edit opens a library\'s settings.' },
+  output: { title: 'Output', what: 'Image quality, and how saved files are named.' },
+  automation: { title: 'Automation', what: 'What Simposter does on its own when Radarr, Sonarr or a scan finds a title.' },
+  notifications: { title: 'Notifications', what: 'Where Simposter tells you about its work.' },
+  performance: { title: 'Performance', what: 'Rendering speed, UI animations, rate limits and caches.' },
+  advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
+  cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
+}
+const pageInfo = computed(() => PAGE_INFO[activeTab.value] || { title: 'Settings', what: '' })
+const tabWrapRef = ref<HTMLElement | null>(null)
+const JUMP_SEL = '.section > h3, .section-header-inline > h3, .ms-block-title'
+const jumpLinks = ref<string[]>([])
+// Top-level section headings only (not a server's own box on Media Servers).
+function jumpEls(): HTMLElement[] {
+  const box = tabWrapRef.value
+  if (!box) return []
+  return [...box.querySelectorAll<HTMLElement>(JUMP_SEL)].filter(el => el.classList.contains('ms-block-title') || !el.closest('.ms-block'))
+}
+function headingText(el: Element): string {
+  const first = el.firstChild
+  return ((first && first.nodeType === Node.TEXT_NODE ? first.textContent : el.textContent) || '').trim()
+}
+function collectJumps() {
+  const box = tabWrapRef.value
+  if (!box) { jumpLinks.value = []; return }
+  const next = jumpEls().map(headingText).filter(Boolean)
+  if (next.join('\n') !== jumpLinks.value.join('\n')) jumpLinks.value = next
+}
+function jumpTo(i: number) {
+  const el = jumpEls()[i]
+  const target = (el?.closest('.section, .ms-block') as HTMLElement | null) || el
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+let jumpObserver: MutationObserver | null = null
+let jumpTimer: ReturnType<typeof setTimeout> | null = null
+onMounted(() => {
+  collectJumps()
+  if (tabWrapRef.value) {
+    jumpObserver = new MutationObserver(() => {
+      if (jumpTimer) clearTimeout(jumpTimer)
+      jumpTimer = setTimeout(collectJumps, 150)
+    })
+    jumpObserver.observe(tabWrapRef.value, { childList: true, subtree: true })
+  }
+})
+onBeforeUnmount(() => { jumpObserver?.disconnect(); if (jumpTimer) clearTimeout(jumpTimer) })
+watch(activeTab, () => nextTick(collectJumps))
 
 // Watch for tab changes and update URL
 watch(activeTab, (newTab) => {
@@ -1575,42 +1776,28 @@ onMounted(() => {
     <div class="settings-header">
       <div class="settings-title-row">
         <div>
-          <h2>&#x2699;&#xFE0F; Settings</h2>
-          <p class="header-subtitle">Customize your Simposter experience</p>
+          <h2 class="page-title">Settings</h2>
         </div>
         <div class="header-status">
           <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
-          <span class="version-chip">{{ APP_VERSION }}</span>
-          <span v-if="saved" :class="['save-status', saved.startsWith('Error') ? 'error' : 'success']">
+          <span v-if="saved" :class="['save-status', saved.startsWith('Error') || saved.startsWith('Not saved') ? 'error' : 'success']">
             {{ saved }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- Tab Navigation -->
-    <div class="tabs-container">
+    <!-- Section list (left on desktop, a scrolling row on phones) -->
+    <div class="settings-body">
+    <nav class="tabs-container" aria-label="Settings sections">
       <div class="tabs">
+        <span class="tab-group">Setup</span>
         <button
           :class="['tab', { active: activeTab === 'general' }]"
           @click="activeTab = 'general'"
         >
           General
         </button>
-        <button
-          :class="['tab', { active: activeTab === 'ratings' }]"
-          @click="activeTab = 'ratings'"
-        >
-          Ratings &amp; Lists
-        </button>
-        <button
-          v-if="!serverless"
-          :class="['tab', { active: activeTab === 'libraries' }]"
-          @click="activeTab = 'libraries'"
-        >
-          Libraries
-        </button>
-        <!-- Integrations tab removed -->
         <button
           :class="['tab', { active: activeTab === 'media-servers' }]"
           @click="activeTab = 'media-servers'"
@@ -1619,16 +1806,24 @@ onMounted(() => {
         </button>
         <button
           v-if="!serverless"
+          :class="['tab', { active: activeTab === 'libraries' }]"
+          @click="activeTab = 'libraries'"
+        >
+          Libraries
+        </button>
+        <button
+          :class="['tab', { active: activeTab === 'ratings' }]"
+          @click="activeTab = 'ratings'"
+        >
+          Sources
+        </button>
+        <span class="tab-group">Posters</span>
+        <button
+          v-if="!serverless"
           :class="['tab', { active: activeTab === 'output' }]"
           @click="activeTab = 'output'"
         >
           Output
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'performance' }]"
-          @click="activeTab = 'performance'"
-        >
-          Performance
         </button>
         <button
           v-if="!serverless"
@@ -1643,6 +1838,13 @@ onMounted(() => {
         >
           Notifications
         </button>
+        <span class="tab-group">System</span>
+        <button
+          :class="['tab', { active: activeTab === 'performance' }]"
+          @click="activeTab = 'performance'"
+        >
+          Performance
+        </button>
         <button
           :class="['tab', { active: activeTab === 'advanced' }]"
           @click="activeTab = 'advanced'"
@@ -1656,10 +1858,19 @@ onMounted(() => {
           Cleanup
         </button>
       </div>
-    </div>
+    </nav>
 
     <!-- Tab Content -->
-    <div class="tab-content-wrapper">
+    <div ref="tabWrapRef" class="tab-content-wrapper">
+      <!-- v1.9.109: one page header for every Settings page: its name, what it
+           is for, and links to its sections. -->
+      <header class="page-head">
+        <h2 class="page-head-title">{{ pageInfo.title }}</h2>
+        <p class="page-head-what">{{ pageInfo.what }}</p>
+        <nav v-if="jumpLinks.length > 1" class="page-jump" aria-label="On this page">
+          <button v-for="(l, i) in jumpLinks" :key="i" type="button" class="page-jump-link" @click="jumpTo(i)">{{ l }}</button>
+        </nav>
+      </header>
       <GeneralTab
         :changed="sectionsWithChanges"
         :apiOrder="apiOrder"
@@ -1738,6 +1949,8 @@ onMounted(() => {
         :movieLibrariesChanged="sectionsWithChanges.movieLibraries"
         :tvLibrariesChanged="sectionsWithChanges.tvLibraries"
         :initialLibraryGroups="initialLibraryGroups"
+        :initialLabelsToRemove="initialLabelsToRemove"
+        :initialTvLabelsToRemove="initialTvLabelsToRemove"
         :kometaCompatibility="localKometaCompatibility"
         @update:kometaCompatibility="localKometaCompatibility = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:libraries="localLibraries = $event; hasUnsavedChanges = true"
@@ -1816,6 +2029,8 @@ onMounted(() => {
         :memoryLimit="localMemoryLimit"
         :trustedProxies="localTrustedProxies"
         :performanceChanged="sectionsWithChanges.performance"
+        :uiAnimations="localUiAnimations"
+        @update:uiAnimations="localUiAnimations = $event"
         @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
         @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
@@ -1868,6 +2083,7 @@ onMounted(() => {
         :discordNotifyWebhook="localDiscordNotifyWebhook"
         :discordNotifyAutoGenerate="localDiscordNotifyAutoGenerate"
         :discordNotifyMediaMirror="localDiscordNotifyMediaMirror"
+        :discordNotifyMediuxFollow="localDiscordNotifyMediuxFollow"
         :discordNotifyAppUpdates="localDiscordNotifyAppUpdates"
         :discordNotifyOverlayRefresh="localDiscordNotifyOverlayRefresh"
         :appriseEnabled="localAppriseEnabled"
@@ -1878,6 +2094,7 @@ onMounted(() => {
         :appriseNotifyWebhook="localAppriseNotifyWebhook"
         :appriseNotifyAutoGenerate="localAppriseNotifyAutoGenerate"
         :appriseNotifyMediaMirror="localAppriseNotifyMediaMirror"
+        :appriseNotifyMediuxFollow="localAppriseNotifyMediuxFollow"
         :appriseNotifyAppUpdates="localAppriseNotifyAppUpdates"
         :appriseNotifyOverlayRefresh="localAppriseNotifyOverlayRefresh"
         :libraries="localLibraries"
@@ -1891,6 +2108,7 @@ onMounted(() => {
         @update:discordNotifyWebhook="localDiscordNotifyWebhook = $event; hasUnsavedChanges = true"
         @update:discordNotifyAutoGenerate="localDiscordNotifyAutoGenerate = $event; hasUnsavedChanges = true"
         @update:discordNotifyMediaMirror="localDiscordNotifyMediaMirror = $event; hasUnsavedChanges = true"
+        @update:discordNotifyMediuxFollow="localDiscordNotifyMediuxFollow = $event; hasUnsavedChanges = true"
         @update:discordNotifyAppUpdates="localDiscordNotifyAppUpdates = $event; hasUnsavedChanges = true"
         @update:discordNotifyOverlayRefresh="localDiscordNotifyOverlayRefresh = $event; hasUnsavedChanges = true"
         @update:appriseEnabled="localAppriseEnabled = $event; hasUnsavedChanges = true"
@@ -1901,6 +2119,7 @@ onMounted(() => {
         @update:appriseNotifyWebhook="localAppriseNotifyWebhook = $event; hasUnsavedChanges = true"
         @update:appriseNotifyAutoGenerate="localAppriseNotifyAutoGenerate = $event; hasUnsavedChanges = true"
         @update:appriseNotifyMediaMirror="localAppriseNotifyMediaMirror = $event; hasUnsavedChanges = true"
+        @update:appriseNotifyMediuxFollow="localAppriseNotifyMediuxFollow = $event; hasUnsavedChanges = true"
         @update:appriseNotifyAppUpdates="localAppriseNotifyAppUpdates = $event; hasUnsavedChanges = true"
         @update:appriseNotifyOverlayRefresh="localAppriseNotifyOverlayRefresh = $event; hasUnsavedChanges = true"
         @save="saveSettings"
@@ -1939,6 +2158,7 @@ onMounted(() => {
         @save="saveSettings"
       />
     </div>
+    </div>
   </div>
 </template>
 
@@ -1951,11 +2171,13 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
+  /* clip, not hidden: same clipping, but no scroll box, so the sticky Save
+     row sticks to the window (the page itself scrolls). */
+  overflow: clip;
 }
 
 .settings-header {
-  padding: 20px 24px;
+  padding: 10px 24px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-secondary);
 }
@@ -1976,7 +2198,7 @@ onMounted(() => {
 .header-subtitle {
   margin: 4px 0 0 0;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .header-status {
@@ -1991,7 +2213,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 193, 7, 0.3);
   border-radius: 6px;
   color: #ffb000;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
 }
 
@@ -2001,15 +2223,15 @@ onMounted(() => {
   border: 1px solid rgba(61, 214, 183, 0.3);
   border-radius: 6px;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .save-status {
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
 }
 
@@ -2025,45 +2247,88 @@ onMounted(() => {
   color: #ff6b6b;
 }
 
-.tabs-container {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 0 24px;
+.settings-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: start;
+  flex: 1;
 }
 
+.tabs-container {
+  padding: 16px 12px 16px 0;
+  border-right: 1px solid var(--border);
+  align-self: stretch;
+}
+
+/* The container stretches to the page height (for its border), so the list
+   inside it is what sticks while the settings scroll. */
 .tabs {
   display: flex;
-  gap: 4px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 1px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
+.tab-group {
+  font-size: var(--fs-meta);
+  color: var(--text-tertiary);
+  padding: 14px 12px 6px;
+}
+
+.tab-group:first-child { padding-top: 0; }
+
 .tab {
-  padding: 12px 20px;
+  position: relative;
+  padding: 7px 12px;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 500;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  text-align: left;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.12s, color 0.12s;
   white-space: nowrap;
 }
 
 .tab:hover {
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
 }
 
 .tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  background: rgba(61, 214, 183, 0.05);
+  color: var(--text-primary);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .settings-body { grid-template-columns: minmax(0, 1fr); }
+  .tabs-container { position: sticky; top: 0; z-index: 5; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--border); padding: 0 16px; }
+  .tabs { position: static; max-height: none; flex-direction: row; overflow-x: auto; gap: 4px; }
+  .tab-group { display: none; }
+  .tab { padding: 10px 12px; border-radius: 0; }
+  .tab.active { background: transparent; }
+  .tab.active::before { left: 12px; right: 12px; top: auto; bottom: 0; width: auto; height: 2px; }
 }
 
 .tab-content-wrapper {
   flex: 1;
-  overflow-y: auto;
+  overflow: clip;
   background: var(--bg-primary);
 }
 
@@ -2080,7 +2345,7 @@ onMounted(() => {
   }
 
   .settings-title-row h2 {
-    font-size: 24px;
+    font-size: var(--fs-page);
   }
 
   .header-status {
@@ -2099,7 +2364,7 @@ onMounted(() => {
 
   .tab {
     padding: 10px 14px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 }
 
@@ -2109,11 +2374,11 @@ onMounted(() => {
   }
 
   .settings-title-row h2 {
-    font-size: 20px;
+    font-size: var(--fs-heading);
   }
 
   .header-subtitle {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .header-status {
@@ -2124,7 +2389,7 @@ onMounted(() => {
   .version-chip,
   .save-status {
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 
   .tabs-container {
@@ -2137,7 +2402,7 @@ onMounted(() => {
 
   .tab {
     padding: 10px 12px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 
@@ -2152,4 +2417,125 @@ onMounted(() => {
     padding: 14px 12px;
   }
 }
+
+/* Settings density (v1.9.10): the same spacing, heading and hint styles on
+   every page, set once here. :deep() because each page has its own styles. */
+.tab-content-wrapper :deep(.section) {
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+}
+.tab-content-wrapper :deep(.section > h3),
+.tab-content-wrapper :deep(.section-header-inline h3),
+.tab-content-wrapper :deep(.section .section-head h3) {
+  margin: 0 0 4px;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.tab-content-wrapper :deep(.section-description) {
+  margin: 0 0 12px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  max-width: 80ch;
+}
+.tab-content-wrapper :deep(.help-text) {
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  max-width: 75ch;
+}
+/* Folded block: a row that opens to show its settings. The summary carries
+   the name, what it is for and its status, so nothing is hidden silently. */
+.tab-content-wrapper :deep(details.fold) {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.tab-content-wrapper :deep(details.fold > summary) {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+}
+.tab-content-wrapper :deep(details.fold > summary::-webkit-details-marker) { display: none; }
+.tab-content-wrapper :deep(details.fold > summary::before) {
+  content: '';
+  width: 7px; height: 7px; flex-shrink: 0;
+  border-right: 1.5px solid var(--text-secondary);
+  border-bottom: 1.5px solid var(--text-secondary);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.tab-content-wrapper :deep(details.fold[open] > summary::before) { transform: rotate(45deg); }
+.tab-content-wrapper :deep(.fold-name) { font-weight: 600; color: var(--text-primary); font-size: var(--fs-body); }
+.tab-content-wrapper :deep(.fold-what) { color: var(--text-secondary); font-size: var(--fs-small); flex: 1; min-width: 0; }
+.tab-content-wrapper :deep(.fold-status) { font-size: var(--fs-meta); color: var(--text-secondary); white-space: nowrap; }
+.tab-content-wrapper :deep(.fold-status.on) { color: var(--accent); }
+.tab-content-wrapper :deep(details.fold > .fold-body) { padding: 0 16px 14px 35px; }
+@media (max-width: 700px) {
+  .tab-content-wrapper :deep(.fold-what) { display: none; }
+}
+/* Page heading: the section list already says where you are, so keep it small. */
+.tab-content-wrapper :deep(.tab-content > h2),
+.tab-content-wrapper :deep(.media-servers-tab > h2) {
+  margin: 0 0 12px;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+}
+/* The page's Save row sticks to the bottom of the window, so it never needs
+   scrolling to and takes no box of its own. */
+.tab-content-wrapper :deep(.tab-content > .actions),
+.tab-content-wrapper :deep(.media-servers-tab > .save-row) {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 8px 0 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  justify-content: flex-start;
+}
+.tab-content-wrapper :deep(.tab-content),
+.tab-content-wrapper :deep(.media-servers-tab) { padding-top: 16px; }
+
+/* v1.9.109: the page header, and section cards with a clear head. */
+.page-head { padding: 20px 20px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.page-head-title { margin: 0; font-size: var(--fs-page, 24px); font-weight: 700; color: var(--text-primary); }
+.page-head-what { margin: 0; font-size: var(--fs-body); color: var(--text-secondary); max-width: 80ch; }
+.page-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.page-jump-link { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
+.page-jump-link:hover { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
+.tab-content-wrapper :deep(.tab-content > h2),
+.tab-content-wrapper :deep(.media-servers-tab > h2),
+.tab-content-wrapper :deep(.tab-content > h2 + .section-description),
+.tab-content-wrapper :deep(.media-servers-tab > h2 + .hint) { display: none; }
+.tab-content-wrapper :deep(.section) { margin-bottom: 20px; scroll-margin-top: 16px; }
+.tab-content-wrapper :deep(.ms-block) { scroll-margin-top: 16px; }
+.tab-content-wrapper :deep(.section > h3) { font-size: var(--fs-lead); font-weight: 700; }
+.tab-content-wrapper :deep(.section > h3 + .section-description),
+.tab-content-wrapper :deep(.section > h3:not(:has(+ .section-description))) {
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tab-content-wrapper :deep(.section > h3 + .section-description) { margin-top: 0; max-width: none; }
+.tab-content-wrapper :deep(.section > h3:not(:has(+ .section-description))) { margin-bottom: 14px; }
+@media (max-width: 600px) {
+  .page-head { padding: 14px 12px 12px; }
+}
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .unsaved-badge { color: color-mix(in srgb, #ffb000 55%, black); }
+:root[data-theme='light'] .version-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .save-status.success { color: color-mix(in srgb, #00ff00 55%, black); }
+:root[data-theme='light'] .save-status.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .tab-content-wrapper :deep(.fold-status.on) { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

@@ -10,14 +10,30 @@ from fastapi.responses import FileResponse
 from .api import router as api_router
 from .config import FRONTEND_DIR
 from .middleware.rate_limit import RateLimitMiddleware
+from .middleware.origin_guard import OriginGuardMiddleware, allowed_origins_from_env
 from .scheduler import init_scheduler, shutdown_scheduler
 
 
 app = FastAPI()
 
+
+@app.exception_handler(Exception)
+async def _unexpected_error(request: Request, exc: Exception):
+    """An unhandled error reached the page as a bare "Internal Server Error".
+    Log it with the path and answer with a plain sentence the page can show."""
+    from fastapi.responses import JSONResponse
+    from .config import logger, redact_secrets
+    logger.error("[API] %s %s failed: %s", request.method, request.url.path,
+                 redact_secrets(f"{type(exc).__name__}: {exc}"), exc_info=exc)
+    return JSONResponse(status_code=500, content={
+        "detail": "Something went wrong on the server. The log has the details."})
+
 # Initialize the background scheduler on startup
 @app.on_event("startup")
 async def startup_event():
+    # A setup backup or existing-titles run cut off by the restart (v1.9.166).
+    from .first_run import recover
+    recover()
     init_scheduler()
     # Pre-warm simposter asset cache so the first render doesn't block on a
     # synchronous GitHub HTTP fetch.
@@ -44,7 +60,7 @@ async def shutdown_event():
     shutdown_scheduler()
 
 # Rate limiting: per-IP, per-endpoint sliding window (see middleware/rate_limit.py for
-# the per-endpoint limits, e.g. batch render: 5/min, webhooks: 10/min). Sits in front of
+# the per-endpoint limits, e.g. batch render: 5/min, webhooks: 60/min). Sits in front of
 # CORS so it also throttles unauthenticated/cross-origin abuse.
 app.add_middleware(
     RateLimitMiddleware,
@@ -52,15 +68,21 @@ app.add_middleware(
     window_seconds=60
 )
 
+# Cross-site guard: refuses POST/PUT/PATCH/DELETE that a browser marks as coming from
+# another website (see middleware/origin_guard.py). Without it, any page the user opens
+# could send form/multipart/text-plain requests here with no CORS preflight.
+app.add_middleware(OriginGuardMiddleware)
+
 # allow_credentials=False: this API does not use cookies/session auth, so there is no
-# credential for a malicious origin to ride along with. Wildcard origins + credentials
-# is a dangerous combination (browsers would let any site make authenticated requests on
-# a user's behalf); disabling credentials here removes that risk even though wildcard
-# origins remain, which is required for the Vite dev server (different port) to reach
-# the API directly (see frontend/src/services/apiBase.ts).
+# credential for another origin to ride along with.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    # Only localhost (the Vite dev server calls http://localhost:8003 directly) and
+    # origins listed in ALLOWED_ORIGINS may read API responses from another origin.
+    # The built UI is served from the same origin and needs no CORS at all. A
+    # wildcard here let any website read /api/database/download.
+    allow_origins=sorted(allowed_origins_from_env()),
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

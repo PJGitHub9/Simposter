@@ -17,6 +17,8 @@ class PosterModeSetRequest(BaseModel):
     media_type: str = "movie"
     items: List[Dict[str, Any]] = Field(default_factory=list)  # [{tmdb_id?, tvdb_id?}]
     mode: Optional[str] = None  # None clears the manual mode
+    # The editor: a MediUX first title waits for "Apply MediUX first now" (v1.9.35).
+    wait_for_apply: bool = False
 
 
 class PosterModeReevaluateRequest(BaseModel):
@@ -53,7 +55,12 @@ def api_set_poster_modes(req: PosterModeSetRequest):
     if len(req.items) > MAX_SET_ITEMS:
         raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
     try:
-        updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
+        if req.wait_for_apply:
+            from .. import mediux_first
+            with mediux_first.deferring():
+                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
+        else:
+            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     logger.info("[MODE] %s: %d title(s) set to %s by hand", req.group_id, updated, req.mode or "rule/default")
@@ -81,3 +88,109 @@ def api_poster_mode_rule_counts(group_id: str):
     """How many titles each rule of the group matches now, from the cached library
     and the Radarr/Sonarr tags read last time. Changes no modes and contacts nothing."""
     return poster_mode.evaluate_group(group_id, tags_max_age=None, apply=False)
+
+
+# --- Poster plans (v1.9.36): the same settings, described as three choices ---------
+
+@router.get("/poster-plan")
+def api_poster_plan(server_id: str = "plex-1", rating_key: str = "", library_id: Optional[str] = None,
+                    media_type: str = "movie", tmdb_id: Optional[int] = None, tvdb_id: Optional[int] = None):
+    """Where a title's poster comes from, its overlays, and what a change on
+    the server does (backend/poster_plan.py). Read only."""
+    from .. import poster_plan
+    if not rating_key:
+        raise HTTPException(status_code=400, detail="rating_key is required")
+    plan = poster_plan.plan_for(server_id, rating_key, library_id, _media_type(media_type) == "tv",
+                                tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+    plan["summary"] = poster_plan.describe(plan)
+    return plan
+
+
+class PosterPlanApplyRequest(BaseModel):
+    server_id: str = "plex-1"
+    rating_key: str = Field(..., min_length=1)
+    library_id: Optional[str] = None
+    media_type: str = "movie"
+    tmdb_id: Optional[int] = None
+    tvdb_id: Optional[int] = None
+
+
+@router.post("/poster-plan/apply")
+def api_poster_plan_apply(req: PosterPlanApplyRequest):
+    """Carry out the title's plan now (poster_plan.reconcile)."""
+    from .. import poster_plan
+    return poster_plan.reconcile(req.server_id, req.rating_key, req.library_id,
+                                 _media_type(req.media_type) == "tv", req.tmdb_id, req.tvdb_id)
+
+
+class PosterPlanOnChangeRequest(BaseModel):
+    group_id: str
+    media_type: str = "movie"
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+    on_change: Optional[str] = None  # None: back to the default
+
+
+@router.post("/poster-plan/on-change")
+def api_poster_plan_on_change(req: PosterPlanOnChangeRequest):
+    """A title's own "If it changes on the server" (v1.9.38)."""
+    from .. import poster_plan
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    try:
+        n = poster_plan.set_on_change(req.group_id, _media_type(req.media_type), req.items, req.on_change)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"updated": n}
+
+
+@router.post("/poster-plan/resume")
+def api_poster_plan_resume(req: PosterPlanApplyRequest):
+    """Undo a pause from a hand send (v1.9.38): the plan takes the poster back."""
+    from .. import poster_plan
+    return poster_plan.resume(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
+                              req.tmdb_id, req.tvdb_id)
+
+
+class PosterPlanOverlaysRequest(PosterPlanApplyRequest):
+    template_id: str = "uniformlogo"
+    preset_id: str = Field(..., min_length=1)
+
+
+@router.post("/poster-plan/overlays")
+def api_poster_plan_overlays(req: PosterPlanOverlaysRequest):
+    """The card's overlay preset (v1.9.44): draw this preset's overlays on the
+    title's poster now, and keep using it for later redraws."""
+    from .. import poster_plan
+    res = poster_plan.choose_overlays(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
+                                      req.template_id, req.preset_id, req.tmdb_id, req.tvdb_id)
+    if res.get("status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("reason") or "Can't pick overlays for this plan")
+    return res
+
+
+@router.post("/poster-plan/keep-mine")
+def api_poster_plan_keep_mine(req: PosterPlanApplyRequest):
+    """Keep the poster sent by hand and stop following the set for good."""
+    from .. import poster_plan
+    return poster_plan.keep_mine(req.server_id, req.rating_key, req.library_id, _media_type(req.media_type) == "tv",
+                                 req.tmdb_id, req.tvdb_id)
+
+
+# --- Library list view (pr-116 edits) --------------------------------------------------
+
+class LibraryListRequest(BaseModel):
+    server_id: str = "plex-1"
+    library_id: Optional[str] = None
+    media_type: str = "movie"
+    items: List[Dict[str, Any]] = Field(default_factory=list)  # [{key, tmdb_id?, tvdb_id?}]
+
+
+@router.post("/library-list")
+def api_library_list(req: LibraryListRequest):
+    """The List view's rows: each title's poster source and overlays, plan and
+    rules, MediUX follows and (TV) title cards. Read only (backend/library_list.py)."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > library_list.MAX_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {library_list.MAX_ITEMS} titles per request")
+    return library_list.rows_for(req.server_id, req.library_id, media_type, req.items)

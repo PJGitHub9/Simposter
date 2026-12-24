@@ -24,6 +24,7 @@ export type MediaServerEntry = {
   token?: string   // Plex
   apiKey?: string  // Jellyfin/Emby/Silo
   pin?: string     // Silo: PIN of the main profile, if it has one
+  thumbArtAsBackdrop?: boolean  // Silo: send thumb art to its backdrop (v1.9.98)
   enabled: boolean
 }
 
@@ -67,12 +68,65 @@ export type ArrInstance = {
   url: string
   apiKey?: string
   enabled?: boolean
+  tagTitles?: boolean  // v1.9.70: add Simposter's tags to the titles it manages
 }
 
+export type RulePosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 export type PosterModeRule = {
   source: 'plex_label' | 'arr_tag'  // arr_tag: a tag in the group's linked Radarr/Sonarr
   value: string
-  mode: 'overlay_only' | 'leave_alone'
+  // v1.9.121: 'library' = "Same as library": the rule sets only its other pieces.
+  mode: RulePosterMode | 'library'
+  // v1.9.89: mode full ("Simposter design") draws with this preset instead of the library's.
+  templateId?: string | null
+  presetId?: string | null
+  // pr-116 edits: a MediUX + overlays rule's own poster overlay preset (null: the library's), and a
+  // MediUX rule's title card preset whose overlays go on its MediUX title cards (null: the library's).
+  overlayTemplateId?: string | null
+  overlayPresetId?: string | null
+  cardOverlayPresetId?: string | null
+  // v1.9.104: the rule's other pieces (backend/piece_plan.py); a piece left out is the same as the library.
+  pieces?: RulePieces | null
+}
+export type RulePieces = {
+  // v1.9.105: a MediUX rule's "Until then" (no ranked creator has it yet)
+  poster?: { waiting: 'server' | 'design'; templateId?: string | null; presetId?: string | null }
+  season?: { source: 'series' | 'design' | 'server'; templateId?: string | null; presetId?: string | null }
+  // v1.9.128: source 'mediux' with send true: From MediUX (the library's choice while no creator has it)
+  backdrop?: { send: boolean; source?: 'mediux' | null }
+  // v1.9.137: overlayPresetId with send false: keep the server's thumb art, with that thumb art preset's overlays.
+  thumb?: { send: boolean; presetId?: string | null; source?: 'mediux' | null; overlayPresetId?: string | null }
+  // v1.9.128: overlayPresetId with send false: keep the server's title cards, with that preset's overlays.
+  // mediuxOverlayPresetId with source 'mediux': overlays on the MediUX cards ('none'; unset = the library's)
+  titlecard?: { send: boolean; presetId?: string | null; overlayPresetId?: string | null; source?: 'mediux' | null;
+    mediuxOverlayPresetId?: string | null }
+}
+
+// v1.9.93: a library's artwork plan (backend/art_plan.py). A view of the
+// group's other fields: the server fills it in and writes an edited one back.
+export type ArtPiece = {
+  auto?: boolean
+  source: string
+  templateId?: string | null
+  presetId?: string | null
+  overlays?: boolean
+  overlayTemplateId?: string | null
+  overlayPresetId?: string | null
+  waiting?: 'design' | 'server' | 'tmdb'
+  waitingTemplateId?: string | null
+  waitingPresetId?: string | null
+  // pr-116 edits: title cards from MediUX, with this title card preset's overlays
+  mediuxOverlayPresetId?: string | null
+}
+export type ArtPlan = {
+  scan: boolean
+  fillFollowedGaps: boolean
+  oneCreator?: boolean  // v1.9.94: Keep pieces from one creator when possible
+  poster: ArtPiece
+  season: ArtPiece
+  thumb: ArtPiece
+  backdrop: ArtPiece
+  titlecard: ArtPiece
 }
 
 export type LibraryGroup = {
@@ -85,7 +139,40 @@ export type LibraryGroup = {
   autoGenerateTemplateId?: string | null
   labelsToRemove?: string[]
   posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles Overlay only / Leave alone
-  arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read
+  // v1.9.80: what webhooks and auto-generate send for a new title (backend/auto_extras.py)
+  autoSendPoster?: boolean  // default true
+  autoSendBackdrop?: boolean
+  autoSendThumbArt?: boolean
+  autoThumbPresetId?: string | null  // null: the poster preset fitted to 16:9
+  autoBackdropPresetId?: string | null  // v1.9.161: a backdrop preset; null: the backdrop as it is
+  onServerChange?: 'off' | 'list' | 'notify' | 'resend' | null  // null: the History setting
+  posterModeDefault?: RulePosterMode | null  // v1.9.43: the plan of every title no rule matches (null = Simposter design)
+  mediuxOverlayTemplateId?: string | null  // v1.9.47: preset whose overlays go on this library's MediUX posters
+  mediuxOverlayPresetId?: string | null
+  // v1.9.90: MediUX fallback. null: the design preset when auto-generate is on; 'none': keep the server poster.
+  mediuxFallbackTemplateId?: string | null
+  mediuxFallbackPresetId?: string | null
+  cardFallbackPresetId?: string | null  // v1.9.91: title card preset for missing cards (null: keep the server image)
+  followFallbacks?: boolean  // v1.9.91: followed sets get fallback season posters and title cards
+  autoSendTitleCards?: boolean  // v1.9.92: title cards for new Simposter design shows
+  // v1.9.128: the title card preset whose overlays go on the server's own title cards
+  titleCardOverlayPresetId?: string | null
+  thumbOverlayPresetId?: string | null  // v1.9.137: overlays on the server's own thumb art
+  // pr-116 edits: the title card preset whose overlays go on MediUX title cards (MediUX libraries)
+  mediuxCardOverlayPresetId?: string | null
+  // pr-116 edits: 'mediux' sends MediUX title cards with any poster choice
+  titleCardSource?: string | null
+  artPlan?: ArtPlan | null
+  mediuxSendBackdrop?: boolean  // v1.9.92: backdrop for MediUX titles (MediUX first sends none)
+  mediuxSendThumbArt?: boolean
+  backdropSource?: 'mediux' | 'server' | null  // v1.9.94: null = TMDb
+  backdropWaiting?: 'server' | null              // null = the TMDb backdrop while no ranked creator has one
+  mediuxOneCreator?: boolean
+  // v1.9.104: season posters (null = the same as the show poster)
+  seasonSource?: 'design' | 'server' | null
+  seasonTemplateId?: string | null
+  seasonPresetId?: string | null
+  arrInstanceId?: string | null       // The Radarr (movies) / Sonarr (TV) whose tags "arr_tag" rules read; 'none' = unticked on every card (v1.9.156)
   preferredServerId?: string | null  // Which member's row wins when this group's merged
                                       // grid finds the same title on more than one server
                                       // (backend's _dedupe_by_tmdb_id()) -- replaces the
@@ -150,12 +237,18 @@ export type WeTrakrSettings = { clientId: string }
 export type SimklSettings = { clientId: string }
 export type FloppySettings = { url: string; token: string }
 export type MaintainerrSettings = { url: string; apiKey: string }
+export type SeerrSettings = { url: string; apiKey: string }
 export type MediuxSettings = {
+  // MediUX's public API needs no key (v1.8.110); this switches the source on.
+  enabled: boolean
   apiKey: string
   // Creator ranking (Quirk #250): up to 5 usernames, best first.
   creatorRanking: string[]
   retryUnranked: boolean
   retryUnrankedDays: number
+  // pr-116 edits: followed sets switch to a higher-ranked creator's set.
+  switchToRanked?: boolean
+  switchHandPicked?: boolean
 }
 
 export type FanartSettings = {
@@ -213,6 +306,7 @@ export type NotificationSettings = {
   discordNotifyWebhook: boolean
   discordNotifyAutoGenerate: boolean
   discordNotifyMediaMirror?: boolean
+  discordNotifyMediuxFollow?: boolean
   discordNotifyAppUpdates?: boolean
   discordNotifyOverlayRefresh?: boolean
   appriseEnabled: boolean
@@ -223,12 +317,14 @@ export type NotificationSettings = {
   appriseNotifyWebhook: boolean
   appriseNotifyAutoGenerate: boolean
   appriseNotifyMediaMirror?: boolean
+  appriseNotifyMediuxFollow?: boolean
   appriseNotifyAppUpdates?: boolean
   appriseNotifyOverlayRefresh?: boolean
 }
 
 export type UISettings = {
   theme: Theme
+  uiAnimations?: boolean
   posterDensity: number
   deduplicateMovies?: boolean
   defaultSort?: string
@@ -252,6 +348,7 @@ export type UISettings = {
   simkl?: Partial<SimklSettings>
   floppy?: Partial<FloppySettings>
   maintainerr?: Partial<MaintainerrSettings>
+  seerr?: Partial<SeerrSettings>
   mediux?: Partial<MediuxSettings>
   imageQuality?: ImageQualitySettings
   performance?: PerformanceSettings
@@ -260,13 +357,19 @@ export type UISettings = {
   automation?: AutomationSettings
   notifications?: NotificationSettings
   onboarding_completed?: boolean
+  v2_tour_completed?: boolean
   mediaServers?: MediaServerEntry[]
   libraryGroups?: LibraryGroup[]
   arrInstances?: ArrInstance[]
 }
 
 const onboardingCompleted = ref(false)
+// v1.9.99: the v2 walkthrough for upgraded installs was finished or skipped.
+const v2TourCompleted = ref(false)
+// v1.9.139: newest version whose What's new was seen (server-side; set with markVersionSeen).
+const lastSeenVersion = ref<string | null>(null)
 const theme = ref<Theme>('neon')
+const uiAnimations = ref(false)
 const posterDensity = ref(20)
 const deduplicateMovies = ref(false)
 const defaultSort = ref('added-desc')
@@ -277,7 +380,7 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const loaded = ref(false)
 const saveLocation = ref<string>('/output')  // Legacy, kept for backwards compatibility
-const movieSaveLocation = ref<string>('/config/output/{library}/{title}.jpg')
+const movieSaveLocation = ref<string>('/config/output/{library}/{title} ({year}).jpg')
 const tvShowSaveLocation = ref<string>('/config/output/{library}/{title} ({year}).jpg')
 const collectionSaveLocation = ref<string>('/config/output/{library}/Collections/{title}.jpg')
 const tvShowSaveMode = ref<string>('flat')
@@ -344,16 +447,19 @@ const wetrakr = ref<WeTrakrSettings>({ clientId: '' })
 const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
-const mediux = ref<MediuxSettings>({ apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90 })
+const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
+const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
 // that one-time DB seed, this is only the in-memory value before settings.load() resolves.
 const performance = ref<PerformanceSettings>({ concurrentRenders: 2, tmdbRateLimit: 40, tvdbRateLimit: 20, memoryLimit: 2048, useOverlayCache: true, trustedProxies: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128' })
 const apiOrder = ref<string[]>(['tmdb', 'tvdb', 'fanart', 'mediux'])
+// Same list as the backend's _DEFAULT_CLEANUP_CATEGORIES (schemas.py).
 export const DEFAULT_CLEANUP_CATEGORIES = [
   'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
-  'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history',
+  'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history', 'poster_api_renders', 'clean_base',
+  'poster_renders', 'drift_sent', 'history_thumbnails',
 ]
 const scheduler = ref<SchedulerSettings>({
   enabled: false, cronExpression: '0 1 * * *', libraryId: null, libraryIds: [],
@@ -369,6 +475,7 @@ const notifications = ref<NotificationSettings>({
   discordNotifyWebhook: true,
   discordNotifyAutoGenerate: true,
   discordNotifyMediaMirror: true,
+  discordNotifyMediuxFollow: true,
   discordNotifyAppUpdates: true,
   discordNotifyOverlayRefresh: true,
   appriseEnabled: false,
@@ -379,6 +486,7 @@ const notifications = ref<NotificationSettings>({
   appriseNotifyWebhook: true,
   appriseNotifyAutoGenerate: true,
   appriseNotifyMediaMirror: true,
+  appriseNotifyMediuxFollow: true,
   appriseNotifyAppUpdates: true,
   appriseNotifyOverlayRefresh: true
 })
@@ -410,14 +518,25 @@ async function fetchSettingsWithRetry(): Promise<Response> {
   }
 }
 
+// The server's own sentence ({"detail": "..."}) when it gave one, so a refused
+// save says why (for example the ALLOWED_ORIGINS hint) instead of "API error 403".
+async function errorText(res: Response): Promise<string> {
+  try {
+    const d = (await res.json())?.detail
+    if (typeof d === 'string' && d) return d
+  } catch { /* not JSON */ }
+  return `Couldn't save (error ${res.status})`
+}
+
 async function doLoadSettings() {
   loading.value = true
   error.value = null
   try {
     const res = await fetchSettingsWithRetry()
-    if (!res.ok) throw new Error(`API error ${res.status}`)
+    if (!res.ok) throw new Error(await errorText(res))
     const data = (await res.json()) as UISettings
     theme.value = data.theme || 'neon'
+    uiAnimations.value = data.uiAnimations === true
     posterDensity.value = Number(data.posterDensity) || 20
     deduplicateMovies.value = data.deduplicateMovies ?? false
     defaultSort.value = data.defaultSort || 'added-desc'
@@ -437,9 +556,11 @@ async function doLoadSettings() {
     }
     loaded.value = true
     onboardingCompleted.value = data.onboarding_completed ?? false
+    v2TourCompleted.value = data.v2_tour_completed ?? false
+    lastSeenVersion.value = (data as any).last_seen_version || null
     saveLocation.value = data.saveLocation ?? "/output"
     // New separate save locations with backwards compatibility
-    movieSaveLocation.value = data.movieSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title}.jpg"
+    movieSaveLocation.value = data.movieSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title} ({year}).jpg"
     tvShowSaveLocation.value = data.tvShowSaveLocation ?? data.saveLocation ?? "/config/output/{library}/{title} ({year}).jpg"
     collectionSaveLocation.value = data.collectionSaveLocation ?? "/config/output/{library}/Collections/{title}.jpg"
     tvShowSaveMode.value = data.tvShowSaveMode ?? 'flat'
@@ -484,11 +605,15 @@ async function doLoadSettings() {
     simkl.value = { clientId: data.simkl?.clientId ?? '' }
     floppy.value = { url: data.floppy?.url ?? '', token: data.floppy?.token ?? '' }
     maintainerr.value = { url: data.maintainerr?.url ?? '', apiKey: data.maintainerr?.apiKey ?? '' }
+    seerr.value = { url: data.seerr?.url ?? '', apiKey: data.seerr?.apiKey ?? '' }
     mediux.value = {
+      enabled: !!data.mediux?.enabled,
       apiKey: data.mediux?.apiKey ?? '',
       creatorRanking: Array.isArray(data.mediux?.creatorRanking) ? data.mediux!.creatorRanking!.map(String) : [],
       retryUnranked: !!data.mediux?.retryUnranked,
       retryUnrankedDays: Number(data.mediux?.retryUnrankedDays ?? 90) || 90,
+      switchToRanked: !!data.mediux?.switchToRanked,
+      switchHandPicked: !!data.mediux?.switchHandPicked,
     }
     imageQuality.value = {
       outputFormat: data.imageQuality?.outputFormat ?? 'jpg',
@@ -538,6 +663,7 @@ async function doLoadSettings() {
       discordNotifyWebhook: data.notifications?.discordNotifyWebhook ?? true,
       discordNotifyAutoGenerate: data.notifications?.discordNotifyAutoGenerate ?? true,
       discordNotifyMediaMirror: data.notifications?.discordNotifyMediaMirror ?? true,
+      discordNotifyMediuxFollow: data.notifications?.discordNotifyMediuxFollow ?? true,
       discordNotifyAppUpdates: data.notifications?.discordNotifyAppUpdates ?? true,
       discordNotifyOverlayRefresh: data.notifications?.discordNotifyOverlayRefresh ?? true,
       appriseEnabled: data.notifications?.appriseEnabled ?? false,
@@ -548,6 +674,7 @@ async function doLoadSettings() {
       appriseNotifyWebhook: data.notifications?.appriseNotifyWebhook ?? true,
       appriseNotifyAutoGenerate: data.notifications?.appriseNotifyAutoGenerate ?? true,
       appriseNotifyMediaMirror: data.notifications?.appriseNotifyMediaMirror ?? true,
+      appriseNotifyMediuxFollow: data.notifications?.appriseNotifyMediuxFollow ?? true,
       appriseNotifyAppUpdates: data.notifications?.appriseNotifyAppUpdates ?? true,
       appriseNotifyOverlayRefresh: data.notifications?.appriseNotifyOverlayRefresh ?? true
     }
@@ -577,6 +704,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
   try {
     const payload: UISettings = {
       theme: theme.value,
+      uiAnimations: uiAnimations.value,
       posterDensity: posterDensity.value,
       deduplicateMovies: deduplicateMovies.value,
       defaultSort: defaultSort.value,
@@ -603,6 +731,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       simkl: { ...simkl.value },
       floppy: { ...floppy.value },
       maintainerr: { ...maintainerr.value },
+      seerr: { ...seerr.value },
       mediux: { ...mediux.value },
       imageQuality: { ...imageQuality.value },
       performance: { ...performance.value },
@@ -611,6 +740,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       automation: { ...automation.value },
       notifications: { ...notifications.value },
       onboarding_completed: onboardingCompleted.value,
+      v2_tour_completed: v2TourCompleted.value,
     }
     const query = opts.allowEmptyMediaServers ? '?allow_empty_media_servers=true' : ''
     const res = await fetch(`${apiBase}/api/ui-settings${query}`, {
@@ -618,7 +748,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
+    if (!res.ok) throw new Error(await errorText(res))
     posterApiEnabledSaved.value = !!payload.posterApi?.enabled
     clearKeysWithChangedAddress()
     recordSavedServerUrls()
@@ -637,6 +767,7 @@ export function useSettingsStore() {
 
   return {
     theme,
+    uiAnimations,
     posterDensity,
     deduplicateMovies,
     defaultSort,
@@ -661,6 +792,7 @@ export function useSettingsStore() {
     simkl,
     floppy,
     maintainerr,
+    seerr,
     mediux,
     imageQuality,
     performance,
@@ -669,6 +801,8 @@ export function useSettingsStore() {
     automation,
     notifications,
     onboardingCompleted,
+    v2TourCompleted,
+    lastSeenVersion,
     loading,
     error,
     loaded,

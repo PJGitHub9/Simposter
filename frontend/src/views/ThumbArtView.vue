@@ -16,6 +16,7 @@ import { getApiBase } from '@/services/apiBase'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { useSettingsStore } from '@/stores/settings'
 import { compareTitles } from '@/services/sortTitle'
+import { thumbSlot } from '@/services/thumbTargets'
 
 type LinkedServer = { server_id: string; rating_key: string }
 
@@ -38,6 +39,11 @@ const { items, loading, fetchItems } = useArtLibraryCache<ThumbArtItem>('thumb-a
 const search = ref('')
 const sortBy = ref<'title_asc' | 'title_desc' | 'year_desc' | 'year_asc' | 'added_desc' | 'added_asc'>('title_asc')
 const filterLabel = ref('')
+// All / has thumb art / missing (v1.9.97). Whether a title has one comes from
+// POST /api/thumb-art/status (one bulk request per server), and a tile whose
+// image fails to load counts as missing too.
+const filter = ref<'all' | 'has' | 'missing'>('all')
+const thumbStatus = ref<Record<string, boolean>>({})
 const failedImages = ref<Set<string>>(new Set())
 // Bumped after a send so the tile re-requests its image.
 const tileVersion = ref<Record<string, number>>({})
@@ -58,18 +64,17 @@ const headerServerTypes = computed(() => {
   for (const m of group?.members || []) {
     if (m.serverId === 'plex-1') continue
     const t = settings.mediaServers.value.find(s => s.id === m.serverId)?.type || m.serverId.split('-')[0]
-    if (t === 'jellyfin' || t === 'emby') types.add(t)
+    if (t && (t === 'jellyfin' || t === 'emby' || thumbSlot(m.serverId, settings.mediaServers.value))) types.add(t)
   }
   return Array.from(types)
 })
 
 // Every Jellyfin/Emby copy of an item: the item itself if it's a Jellyfin/Emby
 // row, plus any linked copies (other_servers) of a merged card.
-// (Silo has no thumb image, so a Silo copy doesn't count.)
+// A Silo copy counts when "Send thumb art as the backdrop" is on (v1.9.98);
+// Jellyfin/Emby copies come first, so the tile shows a real thumb when there is one.
 function hasThumbSlot(serverId: string): boolean {
-  if (serverId === 'plex-1') return false
-  const t = settings.mediaServers.value.find(s => s.id === serverId)?.type || serverId.split('-')[0]
-  return t === 'jellyfin' || t === 'emby'
+  return thumbSlot(serverId, settings.mediaServers.value) !== null
 }
 function nonPlexCopies(item: ThumbArtItem): LinkedServer[] {
   const list: LinkedServer[] = []
@@ -80,7 +85,8 @@ function nonPlexCopies(item: ThumbArtItem): LinkedServer[] {
       list.push({ server_id: o.server_id, rating_key: o.rating_key })
     }
   }
-  return list
+  const rank = (c: LinkedServer) => (thumbSlot(c.server_id, settings.mediaServers.value) === 'thumb' ? 0 : 1)
+  return list.sort((a, b) => rank(a) - rank(b))
 }
 
 // Only items that exist on a Jellyfin/Emby server can have Thumb Art.
@@ -92,8 +98,35 @@ const allLabels = computed(() => {
   return Array.from(labels).sort()
 })
 
+function firstCopyKey(item: ThumbArtItem): string | null {
+  return nonPlexCopies(item)[0]?.rating_key || null
+}
+// true / false, or undefined while it isn't known yet.
+function hasThumb(item: ThumbArtItem): boolean | undefined {
+  if (failedImages.value.has(item.key)) return false
+  const k = firstCopyKey(item)
+  return k ? thumbStatus.value[k] : undefined
+}
+const missingCount = computed(() => eligibleItems.value.filter(m => hasThumb(m) === false).length)
+const statusLoaded = ref(false)
+async function loadStatus() {
+  statusLoaded.value = false
+  const ids = eligibleItems.value.map(firstCopyKey).filter((k): k is string => !!k)
+  if (!ids.length) { statusLoaded.value = true; return }
+  try {
+    const res = await fetch(`${apiBase}/api/thumb-art/status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
+    })
+    if (res.ok) thumbStatus.value = { ...thumbStatus.value, ...((await res.json())?.has || {}) }
+  } catch { /* the filter falls back to tiles that failed to load */ }
+  statusLoaded.value = true
+}
+watch(eligibleItems, () => { void loadStatus() })
+
 const displayItems = computed(() => {
   let list = eligibleItems.value
+  if (filter.value === 'missing') list = list.filter(m => hasThumb(m) === false)
+  else if (filter.value === 'has') list = list.filter(m => hasThumb(m) === true)
   if (filterLabel.value) list = list.filter((m) => (m.labels || []).includes(filterLabel.value))
   const q = search.value.trim().toLowerCase()
   if (q) list = list.filter((m) => m.title.toLowerCase().includes(q))
@@ -109,13 +142,15 @@ const displayItems = computed(() => {
 })
 
 const { page, totalPages, pagedItems, nextPage, prevPage, resetPage } = usePagedItems(displayItems)
-watch([search, sortBy, filterLabel], resetPage)
+watch([search, sortBy, filterLabel, filter], resetPage)
 
 function tileSrc(item: ThumbArtItem): string | null {
   const copy = nonPlexCopies(item)[0]
   if (!copy) return null
   const bump = tileVersion.value[item.key]
-  return `${apiBase}/api/thumb-art/${encodeURIComponent(copy.rating_key)}?thumb=1${bump ? `&t=${bump}` : ''}`
+  // Silo (as backdrop): its backdrop is what it shows as the thumb.
+  const route = thumbSlot(copy.server_id, settings.mediaServers.value) === 'backdrop' ? 'backdrop' : 'thumb-art'
+  return `${apiBase}/api/${route}/${encodeURIComponent(copy.rating_key)}?thumb=1${bump ? `&t=${bump}` : ''}`
 }
 
 function tileServerLabel(item: ThumbArtItem): string {
@@ -124,6 +159,7 @@ function tileServerLabel(item: ThumbArtItem): string {
 
 function refresh() {
   failedImages.value = new Set()
+  thumbStatus.value = {}
   fetchItems(isTV.value, libraryId.value, (m: any) => ({
     key: m.key,
     title: m.title,
@@ -149,6 +185,8 @@ function onThumbArtUpdated() {
   if (!selectedItem.value) return
   const key = selectedItem.value.key
   failedImages.value = new Set([...failedImages.value].filter(k => k !== key))
+  const k = firstCopyKey(selectedItem.value)
+  if (k) thumbStatus.value = { ...thumbStatus.value, [k]: true }
   tileVersion.value = { ...tileVersion.value, [key]: Date.now() }
 }
 
@@ -159,17 +197,23 @@ onMounted(() => refresh())
 <template>
   <div class="square-art-view">
     <div class="page-header">
-      <h2>🌄 Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="`Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></h2>
+      <h2 class="page-title">Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="t === 'silo' ? 'Silo gets thumb art as its backdrop' : `Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></h2>
       <div class="header-actions">
         <div class="stats">
-          <span class="stat-total">{{ eligibleItems.length }} on Jellyfin/Emby</span>
+          <span class="stat-total">{{ eligibleItems.length }} on {{ headerServerTypes.includes('silo') ? 'Jellyfin/Emby/Silo' : 'Jellyfin/Emby' }}</span>
+          <span v-if="missingCount > 0" class="stat-missing">({{ missingCount }} missing)</span>
         </div>
-        <input v-model="search" class="search-input" type="text" placeholder="Search..." />
-        <select v-model="filterLabel" class="toolbar-select">
+        <input aria-label="Search" v-model="search" class="search-input" type="text" placeholder="Search..." />
+        <select aria-label="Show" v-model="filter" class="toolbar-select">
+          <option value="all">All</option>
+          <option value="has">Has thumb art</option>
+          <option value="missing">Missing</option>
+        </select>
+        <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
           <option value="">All Labels</option>
           <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
         </select>
-        <select v-model="sortBy" class="toolbar-select">
+        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
           <option value="title_asc">Title (A–Z)</option>
           <option value="title_desc">Title (Z–A)</option>
           <option value="year_desc">Year (Newest)</option>
@@ -186,15 +230,15 @@ onMounted(() => refresh())
     </div>
 
     <div class="section-note">
-      Thumb Art is the 16:9 landscape image Jellyfin and Emby use for thumbnail views. Plex has no
-      equivalent, so only titles on a Jellyfin or Emby server are listed. Click a title to make one
-      from a backdrop with your template/preset and send it, or save a copy to disk.
+      Thumb art is the 16:9 image Jellyfin and Emby show in thumbnail views (Plex has none). Click a title to make one, then send it or save it to disk.
     </div>
 
     <div v-if="loading" class="state-msg">Loading...</div>
 
     <div v-else-if="displayItems.length === 0" class="state-msg">
       <template v-if="search">No results for "{{ search }}".</template>
+      <template v-else-if="filter === 'missing'">{{ statusLoaded ? 'Every title here already has thumb art.' : 'Checking which titles have thumb art...' }}</template>
+      <template v-else-if="filter === 'has'">{{ statusLoaded ? 'No title here has thumb art yet.' : 'Checking which titles have thumb art...' }}</template>
       <template v-else>No titles from a Jellyfin or Emby server here yet. Run a library scan.</template>
     </div>
 
@@ -266,7 +310,7 @@ onMounted(() => refresh())
 
 .page-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: #eef2ff;
 }
@@ -282,7 +326,7 @@ onMounted(() => refresh())
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .stat-cached {
@@ -300,12 +344,12 @@ onMounted(() => refresh())
 
 .stat-missing {
   color: rgba(255, 180, 100, 0.7);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 
 .search-input {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -325,7 +369,7 @@ onMounted(() => refresh())
 
 .toolbar-select {
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
@@ -351,7 +395,7 @@ onMounted(() => refresh())
 }
 
 .toolbar-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #a8b3cf;
   white-space: nowrap;
 }
@@ -361,13 +405,13 @@ onMounted(() => refresh())
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .btn-refresh:hover:not(:disabled) {
@@ -390,7 +434,7 @@ onMounted(() => refresh())
 }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
@@ -399,12 +443,12 @@ onMounted(() => refresh())
   padding: 40px 20px;
   text-align: center;
   color: #a8b3cf;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .plex-only-note {
   padding: 60px 20px;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: #6b7a99;
 }
@@ -419,13 +463,13 @@ onMounted(() => refresh())
 
 .page-btn {
   padding: 5px 14px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   color: #c9d1e0;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .page-btn:hover:not(:disabled) {
@@ -440,7 +484,7 @@ onMounted(() => refresh())
 }
 
 .page-indicator {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #a8b3cf;
   min-width: 60px;
   text-align: center;
@@ -496,7 +540,7 @@ onMounted(() => refresh())
   align-items: center;
   gap: 6px;
   color: rgba(255, 255, 255, 0.3);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   text-align: center;
 }
 
@@ -510,7 +554,7 @@ onMounted(() => refresh())
 }
 
 .art-title {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #c9d1e0;
   white-space: nowrap;
@@ -521,7 +565,7 @@ onMounted(() => refresh())
 }
 
 .art-year {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: #6b7a99;
   flex-shrink: 0;
 }
@@ -540,4 +584,31 @@ onMounted(() => refresh())
     gap: 10px;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
+:root[data-theme='light'] .stat-cached { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .stat-sep { color: var(--text-tertiary); }
+:root[data-theme='light'] .stat-total { color: var(--text-secondary); }
+:root[data-theme='light'] .stat-missing { color: color-mix(in srgb, rgba(255, 180, 100, 0.7) 55%, black); }
+:root[data-theme='light'] .search-input { color: var(--text-primary); }
+:root[data-theme='light'] .search-input::placeholder { color: var(--text-tertiary); }
+:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .toolbar-label { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-refresh { color: var(--text-primary); }
+:root[data-theme='light'] .btn-refresh:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .state-msg { color: var(--text-secondary); }
+:root[data-theme='light'] .plex-only-note { color: var(--text-secondary); }
+:root[data-theme='light'] .page-btn { color: var(--text-primary); }
+:root[data-theme='light'] .page-btn:hover:not(:disabled) { color: var(--text-primary); }
+:root[data-theme='light'] .page-indicator { color: var(--text-secondary); }
+:root[data-theme='light'] .art-card { background: var(--surface); }
+:root[data-theme='light'] .art-area { background: var(--surface-soft); }
+:root[data-theme='light'] .no-art-placeholder { color: var(--text-tertiary); }
+:root[data-theme='light'] .art-title { color: var(--text-primary); }
+:root[data-theme='light'] .art-year { color: var(--text-secondary); }
 </style>

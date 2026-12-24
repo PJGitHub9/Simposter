@@ -118,6 +118,9 @@ class MediaServerEntry(BaseModel):
     token: Optional[str] = None    # Plex
     apiKey: Optional[str] = None   # Jellyfin/Emby
     pin: Optional[str] = None      # Silo: PIN of the main profile, if it has one
+    # Silo has no thumb image slot it lets apps set, and shows the backdrop as
+    # the thumb: send thumb art to Silo's backdrop instead (v1.9.98, opt-in).
+    thumbArtAsBackdrop: bool = False
     enabled: bool = True
 
 
@@ -186,13 +189,23 @@ class MaintainerrSettings(BaseModel):
     apiKey: str = ""  # optional; Maintainerr's API doesn't check it, a proxy might
 
 
+class SeerrSettings(BaseModel):
+    url: str = ""     # e.g. http://192.168.1.10:5055 (Seerr, Overseerr or Jellyseerr)
+    apiKey: str = ""  # Seerr: Settings -> General -> API Key
+
+
 class MediuxSettings(BaseModel):
-    apiKey: str = ""  # MediUX API key (Settings -> Ratings & Lists); only sent to images.mediux.io
+    # MediUX's public API needs no key (v1.8.110); enabled switches the source on.
+    enabled: bool = False
+    apiKey: str = ""  # no longer used; kept so older settings round-trip
     # Stage 2 (Quirk #250): up to 5 creator usernames, best first; titles retry until
     # they get the best-ranked creator available.
     creatorRanking: List[str] = Field(default_factory=list)
     retryUnranked: bool = False
     retryUnrankedDays: int = 90
+    # pr-116 edits (mediux_upgrade): followed sets switch to a higher-ranked creator's set.
+    switchToRanked: bool = False
+    switchHandPicked: bool = False
 
 
 class ImageQualitySettings(BaseModel):
@@ -226,9 +239,12 @@ class PerformanceSettings(BaseModel):
                                 # direct db.get_setting() read relies on.
 
 
+# The one default list of cleanup categories (scheduler.py, ui_settings.py and the
+# Settings page used to carry their own, different copies).
 _DEFAULT_CLEANUP_CATEGORIES = [
     "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
     "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
+    "poster_renders", "drift_sent", "history_thumbnails",
 ]
 
 
@@ -256,7 +272,7 @@ class AutomationSettings(BaseModel):
                            # (which strips a pre-existing label), see plex_add_label().
     webhookAlwaysRegenerateSeason: bool = False
     webhookSecret: str = ""
-    existingContentMode: str = "regenerate"  # "regenerate" or "resend"
+    existingContentMode: str = "resend"  # "regenerate" or "resend"; v1.9.158: new installs send the saved copy
     retryUntilTemplateMet: bool = False
     retryIntervalHours: int = 24
     retryMaxAttempts: int = 0
@@ -294,6 +310,7 @@ class NotificationSettings(BaseModel):
     discordNotifyWebhook: bool = True
     discordNotifyAutoGenerate: bool = True
     discordNotifyMediaMirror: bool = True
+    discordNotifyMediuxFollow: bool = True
     discordNotifyOverlayRefresh: bool = True
     discordNotifyAppUpdates: bool = True
     appriseEnabled: bool = False
@@ -304,6 +321,7 @@ class NotificationSettings(BaseModel):
     appriseNotifyWebhook: bool = True
     appriseNotifyAutoGenerate: bool = True
     appriseNotifyMediaMirror: bool = True
+    appriseNotifyMediuxFollow: bool = True
     appriseNotifyOverlayRefresh: bool = True
     appriseNotifyAppUpdates: bool = True
 
@@ -376,7 +394,23 @@ class PosterModeRule(BaseModel):
     (LibraryGroup.arrInstanceId). Both case-insensitive."""
     source: str = "plex_label"
     value: str
-    mode: str  # overlay_only | leave_alone
+    mode: str  # overlay_only | leave_alone | mediux | mediux_overlay | full
+    # pr-116 edits: a MediUX + overlays rule's own preset for the overlays on
+    # its MediUX posters (None = the library's), and a MediUX rule's title card
+    # preset whose overlays go on its MediUX title cards (None = the library's).
+    overlayTemplateId: Optional[str] = None
+    overlayPresetId: Optional[str] = None
+    cardOverlayPresetId: Optional[str] = None
+    # v1.9.89: mode "full" (Simposter design) with its own preset: titles with
+    # this label or tag are drawn with it instead of the library's design preset.
+    templateId: Optional[str] = None
+    presetId: Optional[str] = None
+    # v1.9.104: the rule's other pieces (backend/piece_plan.py). A piece left
+    # out is the same as the library. season: {source: series|design|server,
+    # templateId, presetId}; backdrop: {send: bool}; thumb / titlecard:
+    # {send: bool, presetId}; titlecard also overlayPresetId (v1.9.128: with
+    # send false, the server's own title cards get that preset's overlays).
+    pieces: Optional[Dict[str, Any]] = None
 
 
 class ArrInstance(BaseModel):
@@ -388,6 +422,9 @@ class ArrInstance(BaseModel):
     url: str = ""
     apiKey: str = ""
     enabled: bool = True
+    # v1.9.70: add Simposter's own tags (simposter, simposter-overlay, ...) to
+    # the titles it manages. Off unless ticked; the only write besides the webhook.
+    tagTitles: bool = False
 
 
 class LibraryGroup(BaseModel):
@@ -404,6 +441,17 @@ class LibraryGroup(BaseModel):
     autoGenerateEnabled: bool = False
     autoGeneratePresetId: Optional[str] = None
     autoGenerateTemplateId: Optional[str] = None
+    # What webhooks and auto-generate send for a new title in this group (v1.9.80,
+    # backend/auto_extras.py). Defaults are the behaviour before: the poster only.
+    autoSendPoster: bool = True
+    autoSendBackdrop: bool = False
+    autoSendThumbArt: bool = False
+    autoThumbPresetId: Optional[str] = None
+    # v1.9.161: a backdrop preset the TMDb backdrop is drawn through; None sends it as it is.
+    autoBackdropPresetId: Optional[str] = None
+    # If a poster, logo or backdrop changes on the server (v1.9.83): off, list,
+    # notify or resend, as poster_drift.ACTIONS. None: the History setting.
+    onServerChange: Optional[str] = None  # None: the poster preset fitted to 16:9
     labelsToRemove: List[str] = Field(default_factory=list)
     preferredServerId: Optional[str] = None  # Which member's row wins when this group's
                                               # merged grid finds the same tmdb_id on more
@@ -438,6 +486,61 @@ class LibraryGroup(BaseModel):
     # Poster mode rules (plex_label -> overlay_only/leave_alone). Applied after
     # every scan by poster_mode.evaluate_group(); manual modes win over them.
     posterModeRules: List[PosterModeRule] = Field(default_factory=list)
+    # v1.9.43: the poster plan of every title no rule matches (None = Simposter
+    # design): overlay_only | leave_alone | mediux | mediux_overlay.
+    posterModeDefault: Optional[str] = None
+    # v1.9.47: the preset whose overlays MediUX + overlays draws on this
+    # library's MediUX posters (before the auto-generate preset).
+    mediuxOverlayTemplateId: Optional[str] = None
+    mediuxOverlayPresetId: Optional[str] = None
+    # v1.9.90: what a MediUX title gets when no ranked creator has the piece.
+    # None: the design preset when auto-generate is on (the older behaviour);
+    # "none": keep the server's poster; else a preset id.
+    mediuxFallbackTemplateId: Optional[str] = None
+    mediuxFallbackPresetId: Optional[str] = None
+    # v1.9.91: the title card preset for episodes no ranked creator (MediUX
+    # first) or followed set has a card for; None: keep the server's image.
+    cardFallbackPresetId: Optional[str] = None
+    # v1.9.91: followed sets get fallback season posters (design preset) and
+    # title cards (cardFallbackPresetId) for new seasons and episodes.
+    followFallbacks: bool = False
+    # v1.9.92: Automatic sends. Title cards for a new Simposter design show
+    # (and new episodes of shows Simposter carded), with cardFallbackPresetId;
+    # backdrop / thumb art for MediUX titles (MediUX first sends neither).
+    autoSendTitleCards: bool = False
+    # v1.9.128: keep the episodes' own images (the server's title cards) and
+    # draw the overlays of this title card preset on them
+    # (backend/title_card_overlays.py; Overlay Refresh keeps them up to date).
+    titleCardOverlayPresetId: Optional[str] = None
+    # v1.9.137: keep the server's own thumb art and draw the overlays of this
+    # thumb art preset on it (backend/thumb_overlays.py; Jellyfin and Emby).
+    thumbOverlayPresetId: Optional[str] = None
+    # pr-116 edits: for a library whose titles get MediUX posters, the title
+    # card preset whose overlays go on their MediUX title cards.
+    mediuxCardOverlayPresetId: Optional[str] = None
+    # pr-116 edits: "mediux" = title cards from the ranked MediUX creators for
+    # shows whose posters are Simposter design (MediUX first shows get them
+    # anyway); None = what the other title card fields say.
+    titleCardSource: Optional[str] = None
+    # v1.9.93: the artwork plan (backend/art_plan.py), a view of the fields
+    # above: filled in when settings are read, written back into them when a
+    # changed plan is saved. Never stored itself.
+    artPlan: Optional[Dict[str, Any]] = None
+    mediuxSendBackdrop: bool = False
+    mediuxSendThumbArt: bool = False
+    # v1.9.94: the backdrop's source ("mediux" / "server"; None = TMDb), what goes
+    # out while no ranked creator has a MediUX backdrop ("server"; None = TMDb), and
+    # "Keep pieces from one creator when possible" for MediUX titles.
+    backdropSource: Optional[str] = None
+    backdropWaiting: Optional[str] = None
+    mediuxOneCreator: bool = False
+    # v1.9.104: season posters of a TV library (backend/piece_plan.py): None =
+    # the same as the show poster (as before), "design" = Simposter design with
+    # seasonPresetId (None = the library's design preset), "server" = keep the
+    # server's season posters.
+    seasonSource: Optional[str] = None
+    seasonTemplateId: Optional[str] = None
+    seasonPresetId: Optional[str] = None
     # The Radarr (movie group) or Sonarr (show group) whose tags "arr_tag"
     # rules read: an ArrInstance id from UISettings.arrInstances, or None.
     arrInstanceId: Optional[str] = None
@@ -487,12 +590,13 @@ class PosterApiPinRequest(BaseModel):
 
 class UISettings(BaseModel):
     theme: str = "neon"
+    uiAnimations: bool = False
     posterDensity: int = 20
     deduplicateMovies: bool = False
     defaultSort: str = "added-desc"
     timezone: str = "UTC"
-    saveLocation: str = "/config/output/{library}/{title}.jpg"  # Legacy field for backwards compatibility
-    movieSaveLocation: str = "/config/output/{library}/{title}.jpg"
+    saveLocation: str = "/config/output/{library}/{title} ({year}).jpg"  # Legacy field for backwards compatibility
+    movieSaveLocation: str = "/config/output/{library}/{title} ({year}).jpg"
     tvShowSaveLocation: str = "/config/output/{library}/{title} ({year}).jpg"
     collectionSaveLocation: str = "/config/output/{library}/Collections/{title}.jpg"
     saveBatchInSubfolder: bool = False
@@ -512,6 +616,7 @@ class UISettings(BaseModel):
     simkl: SimklSettings = Field(default_factory=SimklSettings)
     floppy: FloppySettings = Field(default_factory=FloppySettings)
     maintainerr: MaintainerrSettings = Field(default_factory=MaintainerrSettings)
+    seerr: SeerrSettings = Field(default_factory=SeerrSettings)
     mediux: MediuxSettings = Field(default_factory=MediuxSettings)
     imageQuality: ImageQualitySettings = Field(default_factory=ImageQualitySettings)
     performance: PerformanceSettings = Field(default_factory=PerformanceSettings)
@@ -520,6 +625,12 @@ class UISettings(BaseModel):
     notifications: NotificationSettings = Field(default_factory=NotificationSettings)
     apiOrder: List[str] = Field(default_factory=lambda: ["tmdb", "tvdb", "fanart", "mediux"])
     onboarding_completed: bool = False
+    # v1.9.99: the "What's new in v2" walkthrough was finished or skipped.
+    # Installs set up with the v2 wizard set it when the wizard ends.
+    v2_tour_completed: bool = False
+    # v1.9.139: the newest version whose What's new was seen, kept on the
+    # server so every browser agrees (set by POST /api/ui-settings/last-seen-version).
+    last_seen_version: Optional[str] = None
     mediaServers: List[MediaServerEntry] = Field(default_factory=list)
     libraryGroups: List[LibraryGroup] = Field(default_factory=list)
     arrInstances: List[ArrInstance] = Field(default_factory=list)
@@ -607,6 +718,10 @@ class MovieBatchRequest(BaseModel):
     # RETRY_REASON_MANUAL_TEXTLESS retry item (database.py), since the ordinary needs_retry check
     # doesn't catch a missing textless poster when fallbackPosterAction is "continue" (the default).
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    send_backdrops: bool = False  # v1.9.71: also send a backdrop (backend/batch_art.py)
+    send_thumb_art: bool = False  # v1.9.71: also send Thumb Art (Jellyfin/Emby)
+    thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
+    backdrop_preset_id: Optional[str] = None  # v1.9.161: a backdrop preset; None = the backdrop as it is
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # Non-Plex server_ids to ALSO sync the rendered poster/logo to, in
     # addition to whatever send_to_plex already does (or doesn't) -- purely additive, does not
@@ -652,6 +767,10 @@ class TVShowBatchRequest(BaseModel):
     mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    send_backdrops: bool = False  # v1.9.71: see MovieBatchRequest
+    send_thumb_art: bool = False
+    thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
+    backdrop_preset_id: Optional[str] = None  # v1.9.161: a backdrop preset; None = the backdrop as it is
     batch_subfolder: Optional[str] = None  # Server-computed once per batch run; any client value is overwritten
     targets: List[str] = []  # See MovieBatchRequest.targets -- covers both series- and season-level
     # posters/logos (JellyfinClient gained real season-level item resolution in Quirk #100; the
@@ -737,6 +856,10 @@ class OverlayElement(BaseModel):
     addon_offset: Optional[float] = None  # gap between text and image, Kometa px
     addon_align: Optional[str] = None  # start | center | end: cross-axis alignment, default center (Kometa)
     addon_scale: Optional[float] = None
+    # "seerr_avatar": the image (of an image layer, or next to a text layer) is
+    # the first Seerr requester's avatar instead of asset_id/url
+    image_source: Optional[str] = None
+    avatar_round: Optional[bool] = None  # Seerr avatar cut to a circle (default true)
     blur_amount: Optional[float] = None  # type "blur": Kometa blur(N), 1-100
     # Kometa queue: selected layers take these positions, highest weight first
     queue: Optional[str] = None
@@ -752,6 +875,9 @@ class OverlayConfigSaveRequest(BaseModel):
     conditions: Optional[List[Dict[str, Any]]] = None
     # Notes / credits shown with the overlay (None keeps the stored ones).
     notes: Optional[str] = None
+    # v1.9.128: "card" (made for a 16:9 title card) or "poster"; the editor opens
+    # it in that shape. None keeps the stored one.
+    shape: Optional[str] = None
 
 
 class OverlayConfigDeleteRequest(BaseModel):

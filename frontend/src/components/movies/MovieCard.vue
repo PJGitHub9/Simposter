@@ -31,12 +31,16 @@ const props = defineProps<{
   // Poster mode (backend/poster_mode.py); no icon for Full.
   posterMode?: string | null
   posterModeReason?: string | null
+  // The poster follows a MediUX set (v1.9.42): shown as MediUX, whatever the stored mode.
+  posterFollowing?: { creator: string; overlays: boolean } | null
   // Set when the title dropped to Full because its rule stopped matching.
   posterModeWarning?: string | null
 }>()
 
-const modeBadge = computed(() => modeIcon(props.posterMode))
-const modeBadgeTitle = computed(() => modeTooltip(props.posterMode, props.posterModeReason))
+const modeBadge = computed(() => (props.posterFollowing ? 'mediux' : modeIcon(props.posterMode)))
+const modeBadgeTitle = computed(() => (props.posterFollowing
+  ? `MediUX: following ${props.posterFollowing.creator || 'a creator'}'s set${props.posterFollowing.overlays ? ', with overlays' : ''}`
+  : modeTooltip(props.posterMode, props.posterModeReason)))
 
 // This card's own server plus every other linked server (Quirk #75's
 // {server_id, rating_key} pairs) -- what the resend picker offers, and what
@@ -139,7 +143,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 <template>
   <article class="card glass" @click="emit('select')">
-    <div class="thumb" :style="poster ? { backgroundImage: `url(${posterThumbUrl(poster)})` } : undefined">
+    <div v-flash="poster" class="thumb" :style="poster ? { backgroundImage: `url(${posterThumbUrl(poster)})` } : undefined">
       <button
         v-if="posterChanged"
         class="changed-badge"
@@ -153,10 +157,15 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
           <line x1="12" y1="17" x2="12" y2="17.5" />
         </svg>
       </span>
-      <span v-if="modeBadge" class="mode-badge" :class="'mode-' + modeBadge" :title="modeBadgeTitle">
+      <span v-if="modeBadge" v-flash:pop="modeBadge" class="mode-badge" :class="'mode-' + modeBadge" :title="modeBadgeTitle">
         <svg v-if="modeBadge === 'lock'" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <rect x="5" y="11" width="14" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+        <svg v-else-if="modeBadge === 'mediux'" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <line x1="6" y1="20" x2="6" y2="12" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="18" y1="20" x2="18" y2="8" />
         </svg>
         <svg v-else width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <polygon points="12 2 2 7 12 12 22 7 12 2" />
@@ -194,7 +203,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
       <!-- Done state -->
       <div v-if="resendState === 'done'" class="resend-feedback done" @click.stop>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="20 6 9 17 4 12" />
+          <polyline class="sp-check" points="20 6 9 17 4 12" />
         </svg>
       </div>
 
@@ -245,31 +254,28 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
+  gap: 8px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(61, 214, 183, 0.35);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transform: translateY(-1px);
 }
 
 .thumb {
   aspect-ratio: 2 / 3;
-  border-radius: 10px;
+  border-radius: 6px;
   background-size: cover;
   background-position: center;
-  background-image: linear-gradient(180deg, rgba(61, 214, 183, 0.15), rgba(91, 141, 238, 0.25)),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.4));
+  background-color: var(--surface-soft);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 /* --- server icons (below the poster, next to the year) -- deliberately NOT
@@ -307,12 +313,12 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
   color: #d7e6ff;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   border: 1px solid rgba(255, 255, 255, 0.12);
   opacity: 0;
   transform: translateY(-6px);
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   cursor: pointer;
 }
 
@@ -355,6 +361,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   background: rgba(60, 36, 0, 0.75);
 }
 
+.mode-badge.mode-mediux {
+  color: #a78bfa;
+  border-color: rgba(167, 139, 250, 0.55);
+}
+
 .mode-badge.mode-lock {
   color: #fbbf24;
   border-color: rgba(251, 191, 36, 0.55);
@@ -371,7 +382,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   border: 1px solid rgba(251, 191, 36, 0.6);
   background: rgba(30, 22, 6, 0.75);
   color: #fbbf24;
-  font-size: 0.68rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -392,7 +403,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   border: 1px solid rgba(255, 255, 255, 0.12);
   opacity: 0;
   transform: translateY(6px);
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -450,7 +461,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 .meta .title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: #eef2ff;
   line-height: 1.3;
   overflow: hidden;
@@ -467,7 +478,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 .edition {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 400;
   font-style: italic;
   overflow: hidden;
@@ -485,7 +496,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
 .muted {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
 }
 
@@ -520,11 +531,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   }
 
   .meta .title {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 
   .muted {
-    font-size: 11px;
+    font-size: var(--fs-caption);
   }
 }
 
@@ -569,12 +580,25 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   }
 
   .meta .title {
-    font-size: 11px;
+    font-size: var(--fs-caption);
     -webkit-line-clamp: 1;
   }
 
   .muted {
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .refresh-btn:hover { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .mode-badge.mode-overlay { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .mode-badge.mode-mediux { color: var(--text-secondary); }
+:root[data-theme='light'] .mode-badge.mode-lock { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .changed-badge:hover { background: var(--surface-soft); }
+:root[data-theme='light'] .resend-btn:hover { color: var(--text-secondary); }
+:root[data-theme='light'] .resend-feedback.done { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .resend-feedback.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .meta .title { color: var(--text-primary); }
 </style>

@@ -11,6 +11,7 @@ nothing is ever permanently deleted except via the explicit, separately-confirme
 "Empty Trash" action. See CLAUDE.md's Cleanup Tool quirk if this file is touched
 again.
 """
+import re
 import shutil
 import time
 import uuid
@@ -18,8 +19,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+import threading
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from .. import database as db
 from ..config import (
@@ -64,14 +67,39 @@ def _human_bytes(n: int) -> str:
 
 def _scan_dir_orphans(cache_dir: Path, known_keys: set) -> List[Path]:
     """Files directly inside `cache_dir` whose filename (minus extension) isn't
-    a rating_key Simposter currently has a movie_cache/tv_cache row for."""
+    a rating_key Simposter currently has a movie_cache/tv_cache row for. TV show
+    posters are cached as tv_<rating_key> (tv_shows._save_poster_cache), so that
+    prefix is stripped before the lookup."""
     orphans: List[Path] = []
     if not cache_dir.exists():
         return orphans
     for f in cache_dir.iterdir():
-        if f.is_file() and f.stem not in known_keys:
-            orphans.append(f)
+        if not f.is_file():
+            continue
+        stem = f.stem
+        if stem in known_keys or (stem.startswith("tv_") and stem[3:] in known_keys):
+            continue
+        orphans.append(f)
     return orphans
+
+
+def _history_thumbnail_orphans() -> List[Path]:
+    """History thumbnails no poster_history row points at. Files from the last
+    hour are skipped: the thumbnail is written just before its row."""
+    from ..config import HISTORY_THUMBNAIL_DIR
+    d = Path(HISTORY_THUMBNAIL_DIR)
+    if not d.is_dir():
+        return []
+    referenced = db.get_referenced_history_thumbnails()
+    cutoff = time.time() - 3600
+    out: List[Path] = []
+    for f in d.iterdir():
+        try:
+            if f.is_file() and f.name not in referenced and f.stat().st_mtime < cutoff:
+                out.append(f)
+        except OSError:
+            pass
+    return out
 
 
 def _poster_api_thumb(row_id) -> Path:
@@ -91,7 +119,12 @@ def _dir_size(paths: List[Path]) -> int:
 
 class CleanRequest(BaseModel):
     categories: List[str]
-    history_days: int = 180
+    # 0 would move every history entry to the trash; at least one day is kept.
+    history_days: int = Field(180, ge=1)
+
+
+# One clean at a time: the scheduled job and the Clean button share the last scan.
+_clean_lock = threading.Lock()
 
 
 class TrashActionRequest(BaseModel):
@@ -111,14 +144,16 @@ def api_cleanup_schedule_status():
 
 
 @router.get("/cleanup/scan")
-def api_cleanup_scan(history_days: int = 180):
+def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     """Dry-run report only -- never modifies or deletes anything. Computes every
     category's orphan candidates fresh and caches them (see _last_scan above) so
     the follow-up /cleanup/clean call acts on exactly what was shown, not a
     possibly-different recomputation."""
     global _last_scan, _last_scan_at, _last_scan_history_days
 
-    known_keys = db.get_all_known_rating_keys()
+    # Collections and seasons are cached in the same folders as movies and shows,
+    # so they count as known too (live collection posters were trashed as orphans).
+    known_keys = db.get_all_item_keys()
     preset_blob = db.get_all_preset_reference_blob()
     overlay_elements_blob = db.get_all_overlay_elements_blob()
     known_template_preset_pairs = db.get_all_preset_template_pairs()
@@ -143,7 +178,7 @@ def api_cleanup_scan(history_days: int = 180):
 
     add_file_category(
         "poster_cache", "Orphaned poster cache",
-        "Cached posters for items no longer in your library, as of the last scan.",
+        "Cached posters for movies, shows, seasons and collections no longer in your library, as of the last scan.",
         Path(POSTER_CACHE_DIR), include_thumbs=True,
     )
     add_file_category(
@@ -173,6 +208,41 @@ def api_cleanup_scan(history_days: int = 180):
         "kind": "files",
         "count": len(clean_orphans),
         "bytes": _dir_size(clean_orphans),
+    })
+
+    # --- Resend cache, kept sent copies, History thumbnails ------------------
+    all_item_keys = db.get_all_item_keys()
+    resend_orphans = _scan_dir_orphans(Path(settings.CONFIG_DIR) / "cache" / "poster_renders", all_item_keys)
+    scan["poster_renders"] = [str(p) for p in resend_orphans]
+    categories.append({
+        "id": "poster_renders",
+        "label": "Orphaned resend copies",
+        "description": "Saved posters for the resend arrow whose item is no longer in your library "
+                        "(for example a Jellyfin or Silo item that was re-imported under a new id).",
+        "kind": "files",
+        "count": len(resend_orphans),
+        "bytes": _dir_size(resend_orphans),
+    })
+    from .. import poster_drift
+    sent_orphans = poster_drift.orphan_sent_copies()
+    scan["drift_sent"] = [str(p) for p in sent_orphans]
+    categories.append({
+        "id": "drift_sent",
+        "label": "Orphaned sent logo/backdrop copies",
+        "description": "Copies kept for \"Put back\" (Changed Outside Simposter) whose item is no longer in your library.",
+        "kind": "files",
+        "count": len(sent_orphans),
+        "bytes": _dir_size(sent_orphans),
+    })
+    thumb_orphans = _history_thumbnail_orphans()
+    scan["history_thumbnails"] = [str(p) for p in thumb_orphans]
+    categories.append({
+        "id": "history_thumbnails",
+        "label": "Orphaned History thumbnails",
+        "description": "Thumbnails no History entry points to any more (left behind by trimmed or removed entries).",
+        "kind": "files",
+        "count": len(thumb_orphans),
+        "bytes": _dir_size(thumb_orphans),
     })
 
     # --- Overlay effect cache (config/overlays/{template_id}/{preset_id}--{sig}.png)
@@ -301,6 +371,15 @@ def api_cleanup_clean(req: CleanRequest):
     instead of deleting them outright -- see the module docstring. Requires a
     /cleanup/scan to have run recently (_SCAN_TTL_SECONDS) so this only ever acts
     on candidates the user actually saw in a report."""
+    if not _clean_lock.acquire(blocking=False):
+        raise HTTPException(409, "A cleanup is already running")
+    try:
+        return _clean_locked(req)
+    finally:
+        _clean_lock.release()
+
+
+def _clean_locked(req: CleanRequest):
     _require_fresh_scan()
 
     unknown = [c for c in req.categories if c not in _last_scan and c != "poster_history"]
@@ -323,6 +402,23 @@ def api_cleanup_clean(req: CleanRequest):
                 (batch_dir / "poster_history.json").write_text(json.dumps(rows, default=str))
                 manifest["categories"]["poster_history"] = {"kind": "rows", "count": len(rows)}
                 deleted_rows += len(rows)
+                # Their thumbnails go to the trash too (restored with the rows).
+                still_used = db.get_referenced_history_thumbnails()
+                thumb_dir = batch_dir / "history_thumbs"
+                moved_thumbs = []
+                for r in rows:
+                    tp = r.get("thumbnail_path")
+                    if not tp or Path(tp).name in still_used:
+                        continue
+                    src = Path(tp)
+                    if src.exists():
+                        thumb_dir.mkdir(exist_ok=True)
+                        dest = thumb_dir / src.name
+                        shutil.move(str(src), str(dest))
+                        moved_thumbs.append({"original_path": str(src), "trashed_path": str(dest)})
+                        moved_files += 1
+                if moved_thumbs:
+                    manifest["categories"]["poster_history_thumbnails"] = {"kind": "files", "files": moved_thumbs}
             continue
 
         if cid == "overlay_assets":
@@ -419,8 +515,17 @@ def api_cleanup_clean(req: CleanRequest):
     return {"batch_id": batch_id, "moved_files": moved_files, "deleted_rows": deleted_rows}
 
 
+def _batch_dir(batch_id: str) -> Path:
+    """Trash folder for one batch. Batch ids are made by this module
+    ("<unix time>-<8 hex>"); anything with a path separator or dots is refused
+    so a request can't point the restore or delete at another folder."""
+    if not isinstance(batch_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", batch_id):
+        raise HTTPException(400, "Invalid trash batch id")
+    return TRASH_DIR / batch_id
+
+
 def _read_manifest(batch_id: str) -> Dict:
-    manifest_path = TRASH_DIR / batch_id / "manifest.json"
+    manifest_path = _batch_dir(batch_id) / "manifest.json"
     if not manifest_path.exists():
         raise HTTPException(404, f"Trash batch {batch_id} not found")
     import json
@@ -455,7 +560,7 @@ def api_cleanup_list_trash():
 @router.post("/cleanup/trash/restore")
 def api_cleanup_restore(req: TrashActionRequest):
     manifest = _read_manifest(req.batch_id)
-    batch_dir = TRASH_DIR / req.batch_id
+    batch_dir = _batch_dir(req.batch_id)
 
     restored_files = 0
     restored_rows = 0
@@ -525,7 +630,7 @@ def api_cleanup_restore(req: TrashActionRequest):
 
 @router.post("/cleanup/trash/empty")
 def api_cleanup_empty_batch(req: TrashActionRequest):
-    batch_dir = TRASH_DIR / req.batch_id
+    batch_dir = _batch_dir(req.batch_id)
     if not batch_dir.exists():
         raise HTTPException(404, f"Trash batch {req.batch_id} not found")
     freed = sum(f.stat().st_size for f in batch_dir.rglob("*") if f.is_file())

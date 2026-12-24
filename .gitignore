@@ -51,3 +51,4 @@ test_webhooks.py
 CLAUDE.md
 # Local Unraid copies (databases, logs, personal Kometa files)
 unraid/
+site/

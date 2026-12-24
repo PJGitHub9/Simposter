@@ -65,7 +65,7 @@ def api_save_overlay_config(req: OverlayConfigSaveRequest):
     try:
         elements = [elem.model_dump() for elem in req.elements]
         db.save_overlay_config(req.id, req.name, elements, streaming_region=req.streaming_region,
-                               conditions=req.conditions, notes=req.notes)
+                               conditions=req.conditions, notes=req.notes, shape=req.shape)
         return {"status": "ok", "id": req.id}
     except Exception as e:
         logger.error(f"[OVERLAY] Error saving overlay config {req.id}: {e}")
@@ -134,6 +134,9 @@ def _sanitize_filename(name: str) -> str:
     return s or "asset"
 
 
+_MAX_ASSET_BYTES = 20 * 1024 * 1024
+
+
 @router.post("/overlay-assets/upload")
 async def api_upload_overlay_asset(
     name: str = Form(...),
@@ -156,15 +159,29 @@ async def api_upload_overlay_asset(
         safe_name = _sanitize_filename(name)
         filename = f"{safe_name}{file_ext}"
         file_path = assets_dir / filename
+        # Two names can make the same file name ("My Badge", "my-badge!"); the
+        # second upload used to overwrite the first asset's image.
+        if file_path.exists():
+            filename = f"{safe_name}-{asset_id[:8]}{file_ext}"
+            file_path = assets_dir / filename
 
-        content = await file.read()
+        content = await file.read(_MAX_ASSET_BYTES + 1)
+        if len(content) > _MAX_ASSET_BYTES:
+            raise HTTPException(413, "The image is larger than 20 MB")
+
+        # A real image, or nothing is written.
+        from PIL import Image
+        import io
+        try:
+            with Image.open(io.BytesIO(content)) as img:
+                img.verify()
+            with Image.open(io.BytesIO(content)) as img:
+                width, height = img.size
+        except Exception:
+            raise HTTPException(400, "File must be an image (PNG, JPG, WebP)")
+
         with open(file_path, "wb") as f:
             f.write(content)
-
-        # Get image dimensions
-        from PIL import Image
-        with Image.open(file_path) as img:
-            width, height = img.size
 
         # Save to database
         relative_path = f"assets/{filename}"
@@ -184,8 +201,8 @@ async def api_upload_overlay_asset(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[OVERLAY] Error uploading overlay asset: {e}")
-        raise HTTPException(500, f"Failed to upload overlay asset: {str(e)}")
+        logger.exception("[OVERLAY] Error uploading overlay asset")
+        raise HTTPException(500, "Couldn't upload the image. The log has the details.")
 
 
 @router.get("/overlay-assets/{asset_id}/file")
@@ -365,7 +382,10 @@ def api_font_file(name: str):
 # Item data the preview fills on request (overlay_engine.build_context derives them).
 _PREVIEW_ITEM_FIELDS = {"days_since_added", "added_date", "release_date", "days_since_release", "show_status",
                         "network", "removal_date", "days_until_removal", "maintainerr_collection",
-                        "leaving", "leaving_date", "leaving_day", "leaving_days"}
+                        "leaving", "leaving_date", "leaving_day", "leaving_days",
+                        "requested_by", "requested_by_all", "requested_date", "request_count",
+                        "days_since_request", "approved_by", "seerr_status", "requested_4k",
+                        "requested_seasons", "requested_season_count"}
 # Per-country fields, requested as "content_rating@GB" / "streaming@US".
 _PREVIEW_REGIONAL_FIELDS = {"content_rating", "streaming"}
 
@@ -378,6 +398,34 @@ def _preview_field_ok(name: str) -> bool:
     return base in _PREVIEW_REGIONAL_FIELDS and bool(_re.fullmatch(r"[A-Z]{2}", region))
 
 
+@router.get("/overlay-preview/episodes")
+def api_overlay_preview_episodes(server_id: str, rating_key: str):
+    """A show's episodes, for previewing a title card overlay on one of them."""
+    from .. import title_card_overlays as tco
+    try:
+        return {"episodes": tco.preview_episodes(server_id, rating_key)}
+    except Exception as e:
+        logger.debug("[OVERLAY_PREVIEW] Episodes of %s on %s: %s", rating_key, server_id, e)
+        raise HTTPException(502, "Couldn't list this show's episodes")
+
+
+@router.get("/overlay-preview/episode-image")
+def api_overlay_preview_episode_image(server_id: str, item_id: str):
+    """The episode's title card before any overlays, for the preview."""
+    from .. import title_card_overlays as tco
+    try:
+        data = tco.preview_image(server_id, item_id)
+    except Exception as e:
+        logger.debug("[OVERLAY_PREVIEW] Title card %s on %s: %s", item_id, server_id, e)
+        data = None
+    if not data:
+        raise HTTPException(404, "No title card")
+    head = bytes(data[:12])
+    media = ("image/png" if head.startswith(b"\x89PNG") else
+             "image/webp" if head[:4] == b"RIFF" and head[8:12] == b"WEBP" else "image/jpeg")
+    return Response(content=data, media_type=media, headers={"Cache-Control": "private, max-age=300"})
+
+
 @router.get("/overlay-preview-metadata")
 def api_overlay_preview_metadata(
     rating_key: str,
@@ -387,8 +435,12 @@ def api_overlay_preview_metadata(
     lists: Optional[str] = None,
     badge_types: Optional[str] = None,
     fields: Optional[str] = None,
+    episode_key: Optional[str] = None,
 ):
     """Return Plex media metadata for a given rating_key for use in the overlay config preview.
+
+    episode_key: a title card overlay's preview episode (rating_key is its
+    show), so the episode's own Maintainerr collections count.
 
     If config_id is provided, also resolves streaming_platform and studio via the same
     TMDb pre-pass that apply_overlay_config uses, so item-mode preview reflects real values.
@@ -505,10 +557,14 @@ def api_overlay_preview_metadata(
                     base, _, region = f.partition("@")
                     conds.append({"field": base, "op": "exists", **({"region": region} if region else {})})
                 stand_in = [{"type": "text_label", "conditions": conds}]
-                ctx = overlay_engine.build_context(
-                    {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type},
-                    elements=stand_in,
-                )
+                base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type}
+                if episode_key:
+                    base_meta["episode_rating_key"] = str(episode_key)
+                    try:  # its server's type, for its Maintainerr episode collections
+                        base_meta["media_server"] = db.get_server_id_for_rating_key(str(rating_key)) or "plex-1"
+                    except Exception:
+                        pass
+                ctx = overlay_engine.build_context(base_meta, elements=stand_in)
                 for f in wanted:
                     if ctx.get(f) not in (None, ""):
                         info[f] = ctx[f]

@@ -27,7 +27,7 @@ const sliders = [
 .panel__title {
   font-weight: 600;
   margin-bottom: 8px;
-  color: #dce6ff;
+  color: var(--text-primary);
 }
 
 .rows {
@@ -41,7 +41,7 @@ label {
   flex-direction: column;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 input[type='range'] {

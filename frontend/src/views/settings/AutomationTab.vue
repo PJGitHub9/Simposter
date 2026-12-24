@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { templateLabel } from '@/services/templateNames'
 import { computed, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { copyToClipboard } from '@/services/clipboard'
@@ -123,7 +124,8 @@ const webhookType = ref<'radarr' | 'sonarr' | 'tautulli'>('radarr')
 // only, per this app's own Testing Checklist precedent for the Retry Queue
 // picker) is excluded from webhookTemplates below rather than offered.
 const webhookTemplate = ref('uniformlogo')
-const webhookPreset = ref('default')
+// '' (v1.9.89): each library's design preset (Settings → Libraries) draws the poster.
+const webhookPreset = ref('')
 const webhookIncludeSeasons = ref(true)
 const webhookEventTypes = ref('added,watched')
 const copiedWebhook = ref(false)
@@ -161,7 +163,13 @@ const selectedWebhookGroup = computed(() =>
   webhookGroupOptions.value.find(o => o.id === webhookGroupId.value)
 )
 // A group picked for Radarr doesn't exist under Sonarr (and vice versa).
-watch(webhookType, () => { webhookGroupId.value = '' })
+// v1.9.140: a webhook is for one library, so the first library is picked
+// (no "All libraries" choice while there are libraries).
+watch([webhookType, webhookGroupOptions], () => {
+  if (!webhookGroupOptions.value.some(o => o.id === webhookGroupId.value)) {
+    webhookGroupId.value = webhookGroupOptions.value[0]?.id || ''
+  }
+}, { immediate: true })
 
 
 const webhookTemplates = computed(() => {
@@ -185,26 +193,24 @@ const webhookPresets = computed((): Preset[] => {
 
 const generatedWebhookUrl = computed(() => {
   const baseUrl = window.location.origin.replace(':5173', ':8003') // Replace frontend port with API port
-  // Readable ?group=<name> when the name is unique for this media type
-  // (the backend matches it case-insensitively); the long internal id only
-  // when two groups share a name. Note: renaming the group changes the URL.
+  // ?group_id=<id> (v1.9.141), the same address Settings -> Media Servers
+  // makes, so Simposter recognises it there and renaming the library keeps it.
   let extraSuffix = ''
   const g = selectedWebhookGroup.value
-  if (g) {
-    const sameName = webhookGroupOptions.value.filter(o => o.label.trim().toLowerCase() === g.label.trim().toLowerCase())
-    extraSuffix = sameName.length === 1
-      ? `group=${encodeURIComponent(g.label.trim())}`
-      : `group_id=${encodeURIComponent(g.id)}`
-  }
+  if (g) extraSuffix = `group_id=${encodeURIComponent(g.id)}`
+  // Radarr/Sonarr webhooks are per library only (v1.9.142): no library, no address.
+  if ((webhookType.value === 'radarr' || webhookType.value === 'sonarr') && !g) return ''
 
+  const path = webhookPreset.value ? `/${webhookTemplate.value}/${webhookPreset.value}` : ''
   if (webhookType.value === 'radarr') {
-    const base = `${baseUrl}/api/webhook/radarr/${webhookTemplate.value}/${webhookPreset.value}`
+    const base = `${baseUrl}/api/webhook/radarr${path}`
     return extraSuffix ? `${base}?${extraSuffix}` : base
   } else if (webhookType.value === 'sonarr') {
-    const base = `${baseUrl}/api/webhook/sonarr/${webhookTemplate.value}/${webhookPreset.value}?include_seasons=${webhookIncludeSeasons.value}`
+    const base = `${baseUrl}/api/webhook/sonarr${path}?include_seasons=${webhookIncludeSeasons.value}`
     return extraSuffix ? `${base}&${extraSuffix}` : base
   } else if (webhookType.value === 'tautulli') {
-    return `${baseUrl}/api/webhook/tautulli?template_id=${webhookTemplate.value}&preset_id=${webhookPreset.value}&event_types=${webhookEventTypes.value}`
+    const preset = webhookPreset.value ? `template_id=${webhookTemplate.value}&preset_id=${webhookPreset.value}&` : ''
+    return `${baseUrl}/api/webhook/tautulli?${preset}event_types=${webhookEventTypes.value}`
   }
   return ''
 })
@@ -249,52 +255,45 @@ const webhookInstructions = computed(() => {
     <!-- Webhooks -->
     <div class="section" :class="{ 'unsaved-changes': automationChanged }">
       <h3>Webhooks</h3>
-      <p class="section-description">
-        Radarr, Sonarr and Tautulli can tell Simposter when something is added, and Simposter makes a poster for it.
-        Create the URL to paste into them with the generator below.
-      </p>
+      <p class="section-description">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster. </p>
       <label class="checkbox-label">
         <input type="checkbox" v-model="localWebhookAutoSend" />
         <span>Send webhook posters to your media servers</span>
       </label>
-      <p class="help-text" style="margin: -8px 0 16px 0;">
-        When on, the poster is sent to the servers in the item's library group (Plex, Jellyfin, Emby) and replaces the current one.
-        When off, it's only made and saved.
-      </p>
+      <p class="help-text" style="margin: -8px 0 12px 0;">Off: the poster is only made and saved.</p>
       <label class="checkbox-label">
         <input type="checkbox" v-model="localWebhookAlwaysRegenerateSeason" />
         <span>Always regenerate season posters</span>
       </label>
-      <p class="help-text" style="margin: -8px 0 16px 0;">
-        When on, every new-episode webhook makes a new season poster. When off, seasons that already have a Simposter poster are skipped.
-      </p>
-      <label>
-        <span class="label-text">Webhook Secret (optional)</span>
-        <input
-          type="password"
-          v-model="localWebhookSecret"
-          placeholder="Leave blank to accept any request (default)"
-          autocomplete="new-password"
-        />
-        <span class="help-text">
-          When set, webhook requests must include this value or they're rejected. Without it, anyone who can
-          reach this server's webhook URLs can trigger poster generation. Radarr/Sonarr/Tautulli don't have a
-          custom-header field for webhooks, so add it directly to the webhook URL you already configured in
-          each app: append <code>?secret=your-secret</code>, or <code>&amp;secret=your-secret</code> if the URL
-          already has a <code>?</code> in it (e.g. Sonarr's <code>?include_seasons=true</code>).
-          A <code>X-Webhook-Secret</code> header also works if you're calling the webhook from something that
-          supports custom headers.
-        </span>
-      </label>
-    </div>
-
-    <!-- Webhook URL Generator -->
-    <div class="section">
-      <h3>Webhook URL Generator</h3>
-      <p class="section-description">
-        Generate webhook URLs for Radarr, Sonarr, and Tautulli integration
-      </p>
-
+      <p class="help-text" style="margin: -8px 0 12px 0;">Off: seasons that already have a Simposter poster are skipped.</p>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Webhook secret</span>
+          <span class="fold-what">Reject webhook calls that don't carry it</span>
+          <span :class="['fold-status', { on: !!localWebhookSecret }]">{{ localWebhookSecret ? 'Set' : 'Off' }}</span>
+        </summary>
+        <div class="fold-body">
+          <label>
+            <span class="label-text">Webhook Secret (optional)</span>
+            <input
+              type="password"
+              v-model="localWebhookSecret"
+              placeholder="Blank: accept any request"
+              autocomplete="new-password"
+            />
+            <span class="help-text">
+              Add it to each app's webhook URL: <code>?secret=your-secret</code>, or <code>&amp;secret=your-secret</code> if the URL
+              already has a <code>?</code>. An <code>X-Webhook-Secret</code> header also works.
+            </span>
+          </label>
+        </div>
+      </details>
+      <details class="fold">
+        <summary>
+          <span class="fold-name">Make a webhook URL</span>
+          <span class="fold-what">For Radarr, Sonarr or Tautulli, with where to paste it</span>
+        </summary>
+        <div class="fold-body">
       <div class="webhook-generator">
         <div class="webhook-config-grid">
           <label>
@@ -306,7 +305,7 @@ const webhookInstructions = computed(() => {
             </select>
           </label>
 
-          <label>
+          <label v-if="webhookPreset">
             <span class="label-text">Template</span>
             <!-- Only ever offered as a real choice once a 2nd non-Kometa
                  template exists -- today there's exactly one (uniformlogo),
@@ -314,34 +313,33 @@ const webhookInstructions = computed(() => {
                  to actually choose. -->
             <select v-if="webhookTemplates.length > 1" v-model="webhookTemplate">
               <option v-for="template in webhookTemplates" :key="template" :value="template">
-                {{ template }}
+                {{ templateLabel(template) }}
               </option>
             </select>
-            <div v-else class="webhook-static-field">{{ webhookTemplate }}</div>
+            <div v-else class="webhook-static-field">{{ templateLabel(webhookTemplate) }}</div>
           </label>
 
           <label>
             <span class="label-text">Preset</span>
             <select v-model="webhookPreset">
+              <option value="">Each library's design preset (recommended)</option>
               <option v-for="preset in webhookPresets" :key="preset.id" :value="preset.id">
-                {{ preset.name }}
+                {{ preset.name }} (only for libraries without one)
               </option>
             </select>
+            <span class="help-text">Each title is drawn with its library's design preset (Settings → Libraries), or a rule's preset for its label or tag. Make one webhook for each library.</span>
           </label>
 
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one
                webhook, so a single group picker doesn't map to it. -->
           <label v-if="webhookType === 'radarr' || webhookType === 'sonarr'">
-            <span class="label-text">Library group</span>
-            <select v-model="webhookGroupId">
-              <option value="">Any (search all libraries)</option>
+            <span class="label-text">Library</span>
+            <select v-model="webhookGroupId" :disabled="!webhookGroupOptions.length">
+              <option v-if="!webhookGroupOptions.length" value="">No {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library yet</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
-            <span class="help-text">
-              Posters from this webhook go to every library in the chosen group.
-              Manage groups in Settings &rarr; Libraries. Renaming a group changes
-              its webhook URL, so update it in Radarr/Sonarr afterwards.
-            </span>
+            <span v-if="webhookGroupOptions.length" class="help-text" title="Libraries are managed in Settings → Libraries.">Posters go to every server in this library.</span>
+            <span v-else class="help-text">Add a {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library in Settings → Libraries first. Each webhook is for one library.</span>
           </label>
 
           <div v-if="(webhookType === 'radarr' || webhookType === 'sonarr') && selectedWebhookGroup" class="webhook-cross-server-note">
@@ -375,14 +373,14 @@ const webhookInstructions = computed(() => {
                 readonly
                 class="webhook-url-input"
               />
-              <button @click="copyWebhookUrl" class="copy-btn" type="button">
+              <button @click="copyWebhookUrl" class="copy-btn" type="button" :disabled="!generatedWebhookUrl">
                 {{ copiedWebhook ? '✓ Copied!' : 'Copy' }}
               </button>
             </div>
           </label>
 
           <div class="webhook-instructions">
-            <strong>Setup Instructions:</strong>
+            <strong>Where to paste it:</strong>
             <p>{{ webhookInstructions }}</p>
           </div>
 
@@ -403,96 +401,74 @@ const webhookInstructions = computed(() => {
           </div>
         </div>
       </div>
+        </div>
+      </details>
     </div>
 
     <!-- Items that already have a poster -->
     <div class="section" :class="{ 'unsaved-changes': automationChanged }">
       <h3>Items that already have a poster</h3>
-      <p class="section-description">
-        What webhooks and library scans do when they find something Simposter has already made a poster for.
-      </p>
+
       <label>
         <span class="label-text">When an item already has a Simposter poster</span>
         <select v-model="localExistingContentMode">
           <option value="regenerate">Regenerate — always create a new poster</option>
           <option value="resend">Resend — reuse the last sent poster if available</option>
         </select>
-        <span class="help-text">
-          When a webhook or scheduled scan fires for a title that already has a Simposter-generated poster,
-          <strong>Resend</strong> sends the last poster Simposter made for it again, without regenerating.
-          Useful when you have manually tuned a poster and don't want it overwritten by future Radarr/Sonarr events.
-        </span>
+        <span class="help-text">For webhooks and scans. Resend keeps a poster you tuned by hand.</span>
       </label>
       <label>
-        <span class="label-text">Reuse Cached Poster For (days, 0 = disabled)</span>
+        <span class="label-text">Reuse a recent poster for (days, 0 = off)</span>
         <input type="number" v-model.number="localReuseCachedPosterDays" min="0" max="365" step="1" style="width:100px" />
-        <span class="help-text">
-          If a webhook or scheduled scan discovers what looks like a brand-new item, but a poster was already sent for the same TMDb title within this many days, Simposter resends that cached poster instead of generating a fresh one. Protects against a tool like Radarr/Sonarr (or something re-grabbing a trailer file) causing the media server to re-match an item under a new internal ID — which otherwise looks identical to a genuinely new library addition, and would silently overwrite a poster you already tuned. Only applies to webhook/auto-generate — manual batch, save, and send always render fresh.
-        </span>
+        <span class="help-text" title="Radarr/Sonarr re-grabbing a file can make the server re-add a title under a new id, which looks like a new item. Manual sends always render fresh.">A "new" title that got a poster this recently gets that poster again, not a fresh one.</span>
       </label>
     </div>
 
-    <!-- Logos (moved here from Settings -> Libraries) -->
-    <div class="section" :class="{ 'unsaved-changes': logoDefaultsChanged }">
-      <h3>Logos</h3>
+    <!-- Retry queue -->
+    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
+      <h3>Retry queue</h3>
+      <p class="section-description">Try again later when a poster couldn't follow its preset (say, no logo yet). Queued titles: History → Retry Queue.</p>
+      <label class="checkbox-label">
+        <input type="checkbox" v-model="localRetryUntilTemplateMet" />
+        <span>Retry until the preset can be met</span>
+      </label>
+      <p class="help-text" style="margin: -8px 0 12px 0;">A manual send stops retries for that title.</p>
+
+      <template v-if="localRetryUntilTemplateMet">
+        <label>
+          <span class="label-text">Retry Interval (hours)</span>
+          <input type="number" v-model.number="localRetryIntervalHours" min="1" max="720" step="1" style="width:100px" />
+          
+        </label>
+
+        <label>
+          <span class="label-text">Max Retry Attempts (0 = unlimited)</span>
+          <input type="number" v-model.number="localRetryMaxAttempts" min="0" max="9999" step="1" style="width:100px" />
+          
+        </label>
+      </template>
+    </div>
+
+    <!-- When sending: logos default + Plex label (two one-setting sections merged, v1.9.10) -->
+    <div class="section" :class="{ 'unsaved-changes': logoDefaultsChanged || automationChanged }">
+      <h3>When sending</h3>
       <label class="checkbox-label">
         <input
           type="checkbox"
           :checked="sendLogosToPlex"
           @change="emit('update:sendLogosToPlex', ($event.target as HTMLInputElement).checked)"
         />
-        <span>Send logos with posters by default</span>
+        <span>Send the logo with each poster</span>
       </label>
-      <p class="section-description">
-        When on, sending a poster also sends the logo, from the poster editor and from Batch Edit, to every server the poster goes to.
-        Batch Edit has its own "Send logos" checkbox that starts from this setting.
-      </p>
-    </div>
-
-    <!-- Retry queue -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Retry queue</h3>
-      <p class="section-description">
-        Try again later when a poster couldn't follow its preset, for example when the logo or textless poster it needs doesn't exist yet.
-        Queued items are listed under History &rarr; Retry Queue.
-      </p>
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localRetryUntilTemplateMet" />
-        <span>Retry Poster Generation Until Ideal Template Is Met</span>
-      </label>
-      <p class="help-text" style="margin: -8px 0 16px 0;">
-        When enabled, if a poster is generated but the ideal template conditions weren't met (e.g. a logo was required but none was available, or a textless poster was needed), Simposter will keep a retry queue and attempt to regenerate on the interval below. Once the ideal poster is created it stops retrying. A manual send always overrides and stops retries for that title.
-      </p>
-
-      <template v-if="localRetryUntilTemplateMet">
-        <label>
-          <span class="label-text">Retry Interval (hours)</span>
-          <input type="number" v-model.number="localRetryIntervalHours" min="1" max="720" step="1" style="width:100px" />
-          <span class="help-text">How often (in hours) to check the retry queue and attempt regeneration.</span>
-        </label>
-
-        <label>
-          <span class="label-text">Max Retry Attempts (0 = unlimited)</span>
-          <input type="number" v-model.number="localRetryMaxAttempts" min="0" max="9999" step="1" style="width:100px" />
-          <span class="help-text">Stop retrying after this many attempts. Set to 0 to retry indefinitely.</span>
-        </label>
-      </template>
-    </div>
-
-    <!-- Plex labels -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Plex labels <span class="plex-only-tag">Plex only</span></h3>
-      <p class="section-description">
-        Jellyfin and Emby don't use labels, so this only affects Plex. Labels to remove after sending are set per library in Settings &rarr; Libraries.
-      </p>
+      <p class="help-text" style="margin: -8px 0 12px 0;">From the editor and Batch Edit (which has its own box starting from this).</p>
       <label>
-        <span class="label-text">Label to add after sending</span>
+        <span class="label-text">Plex label to add <span class="plex-only-tag">Plex only</span></span>
         <input
           type="text"
           v-model="localLabelToAdd"
           placeholder="e.g. Simposter"
         />
-        <span class="help-text">Optional — tags an item with this label after Simposter successfully sends a poster to Plex, so you can see (or filter/smart-collection on) which items got a Simposter-generated poster. Leave blank to disable. Applies to every send path: manual, batch, webhook, auto-generate, and resend.</span>
+        <span class="help-text" title="Applies to every send: manual, batch, webhook, auto-generate and resend. Labels to remove are set per library in Settings → Libraries.">Tags each title Simposter sends a poster for. Blank: off.</span>
       </label>
     </div>
 
@@ -514,14 +490,14 @@ h2 {
   margin-top: 0;
   margin-bottom: 24px;
   color: var(--text-primary);
-  font-size: 24px;
+  font-size: var(--fs-page);
 }
 
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .section {
@@ -540,7 +516,7 @@ h3 {
 
 .section-description {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
   margin: -8px 0 16px 0;
   line-height: 1.5;
 }
@@ -555,11 +531,11 @@ label {
 .label-text {
   font-weight: 500;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   margin-top: -4px;
 }
@@ -568,8 +544,8 @@ label {
   background: rgba(255, 255, 255, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
   color: var(--accent);
 }
 
@@ -602,7 +578,7 @@ input[type="number"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .webhook-static-field {
@@ -613,7 +589,7 @@ input[type="number"] {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.02);
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   box-sizing: border-box;
 }
 
@@ -638,7 +614,7 @@ input:focus {
 
 .webhook-cross-server-note {
   grid-column: 1 / -1;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--text-muted);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border);
@@ -668,8 +644,8 @@ input:focus {
 .webhook-url-input {
   flex: 1;
   max-width: none;
-  font-family: 'Courier New', monospace;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
   background: rgba(255, 255, 255, 0.02);
   padding: 10px;
   border: 1px solid var(--border);
@@ -694,7 +670,7 @@ input:focus {
   background: rgba(255, 193, 7, 0.1);
   border: 1px solid rgba(255, 193, 7, 0.3);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
@@ -723,15 +699,13 @@ input:focus {
 }
 
 .config-label {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--accent-2);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 }
 
 .config-value {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--text-primary);
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.04);
@@ -745,8 +719,8 @@ input:focus {
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 12px;
-  font-family: monospace;
+  font-size: var(--fs-meta);
+  font-family: var(--font-mono);
   color: #c9d1e3;
   white-space: pre;
   overflow-x: auto;
@@ -766,9 +740,9 @@ button {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 button:hover:not(:disabled) {
@@ -795,12 +769,17 @@ button:disabled {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.7rem;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   vertical-align: middle;
   background: rgba(229, 160, 13, 0.15);
   color: #e5a00d;
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .help-text code { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .config-code { color: var(--text-primary); }
+:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
 </style>

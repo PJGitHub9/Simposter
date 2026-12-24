@@ -2,14 +2,18 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
+import { thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
 import KometaCreatorPane from './components/editor/KometaCreatorPane.vue'
+import ActivityTray from './components/layout/ActivityTray.vue'
 import NotificationContainer from './components/NotificationContainer.vue'
 import UpdateAnnouncementModal from './components/UpdateAnnouncementModal.vue'
+import { markVersionSeen } from '@/services/lastSeenVersion'
 import ChangelogModal from './components/ChangelogModal.vue'
 import OnboardingModal from './components/OnboardingModal.vue'
+import PosterSetupGuide from './components/settings/PosterSetupGuide.vue'
 import QuickStartGuide from './components/QuickStartGuide.vue'
 import SectionTabs, { type SectionTab } from './components/layout/SectionTabs.vue'
 import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
@@ -20,13 +24,15 @@ import { useUiStore, type TabKey } from './stores/ui'
 import { useMovies } from './composables/useMovies'
 import { useTvShows } from './composables/useTvShows'
 import { useSettingsStore } from './stores/settings'
+import { useNotification } from '@/composables/useNotification'
 import { useScanStore } from './stores/scan'
 import { useServerless } from './composables/useServerless'
 import { LIBRARY_ROUTE_NAMES } from './router'
 import { useOperationStatus } from './stores/operationStatus'
 import { getApiBase } from '@/services/apiBase'
 import { libraryInfo } from '@/services/libraryLabel'
-import { onboardingLaunchRequested, notifyOnboardingSaved } from '@/composables/useOnboardingLauncher'
+import { onboardingLaunchRequested, notifyOnboardingSaved, v2TourLaunchRequested } from '@/composables/useOnboardingLauncher'
+import V2TourModal from './components/V2TourModal.vue'
 import { apiEditorRequest } from '@/composables/useApiEditorLauncher'
 import { APP_VERSION } from '@/version'
 
@@ -52,13 +58,14 @@ const nonPlexGroupTabs = (mediaType: 'movie' | 'tv'): MenuItem[] => {
   // more servers).
   const movieItems: [string, string][] = [
     ['batch', '\u{270F}\uFE0F Batch Edit'],
+    ['boxsets', 'Boxsets'],
     ['collections', '\u{1F4DA} Collections'],
-    ['artwork', '\u{1F5BC}\uFE0F Artwork'],
     ['tools', '\u{1F9F0} Tools'],
   ]
   const tvItems: [string, string][] = [
     ['tv-batch', '\u{270F}\uFE0F Batch Edit'],
-    ['tv-artwork', '\u{1F5BC}\uFE0F Artwork'],
+    ['tv-boxsets', 'Boxsets'],
+    ['tv-collections', '\u{1F4DA} Collections'],
     ['tv-tools', '\u{1F9F0} Tools'],
   ]
   const items = mediaType === 'movie' ? movieItems : tvItems
@@ -97,10 +104,11 @@ const tabs = computed<MenuItem[]>(() => {
   if (serverless.value) {
     return [
       { key: 'poster-api', label: '\u{1F50C} Poster API' },
-      { key: 'template-manager', label: '\u{1F3A8} Template Manager' },
+      { key: 'template-manager', label: '\u{1F3A8} Presets' },
       { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
       { key: 'logs', label: '\u{1F4DD} Logs' },
-      { key: 'settings', label: '\u{2699}\uFE0F Settings' }
+      { key: 'settings', label: '\u{2699}\uFE0F Settings' },
+      { key: 'help', label: '\u{2753} Help' }
     ]
   }
 
@@ -134,8 +142,8 @@ const tabs = computed<MenuItem[]>(() => {
     label: `\u{1F3AC} ${lib.displayName || lib.title || `Library ${idx + 1}`}`,
     submenu: [
       { key: `batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
+      { key: `boxsets-${lib.id || idx}`, label: 'Boxsets' },
       { key: `collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
-      { key: `artwork-${lib.id || idx}`, label: '\u{1F5BC}\uFE0F Artwork' },
       { key: `tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
     ]
   }))
@@ -149,7 +157,8 @@ const tabs = computed<MenuItem[]>(() => {
     label: `\u{1F4FA} ${lib.displayName || lib.title || `TV Library ${idx + 1}`}`,
     submenu: [
       { key: `tv-batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
-      { key: `tv-artwork-${lib.id || idx}`, label: '\u{1F5BC}\uFE0F Artwork' },
+      { key: `tv-boxsets-${lib.id || idx}`, label: 'Boxsets' },
+      { key: `tv-collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
       { key: `tv-tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
     ]
   })) : []
@@ -159,13 +168,14 @@ const tabs = computed<MenuItem[]>(() => {
     ...nonPlexGroupTabs('movie'),
     ...tvShowTabs,
     ...nonPlexGroupTabs('tv'),
-    { key: 'template-manager', label: '\u{1F3A8} Template Manager' },
+    { key: 'template-manager', label: '\u{1F3A8} Presets' },
     { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
     // Only once enabled (Settings -> Media Servers -> Poster API).
     ...(settings.posterApiEnabledSaved.value ? [{ key: 'poster-api', label: '\u{1F50C} Poster API' }] : []),
     { key: 'history', label: '\u{1F4CB} History' },
     { key: 'settings', label: '\u{2699}\uFE0F Settings' },
-    { key: 'logs', label: '\u{1F4DD} Logs' }
+    { key: 'logs', label: '\u{1F4DD} Logs' },
+    { key: 'help', label: '\u{2753} Help' }
   ]
 })
 
@@ -182,14 +192,33 @@ const settingsLoadFailed = ref(false)
 // What's New only for installs that are set up; a brand-new install gets the
 // setup wizard instead (it used to open What's New behind the wizard).
 const showUpdateAnnouncement = computed(
-  () => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value
+  () => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value && !showV2Tour.value
+    && settings.v2TourCompleted.value
 )
 
+// v1.9.99: the "Welcome to Simposter v2" walkthrough, once, for installs set up
+// before v2 (the v2 setup wizard sets v2TourCompleted itself). It stands in for
+// What's New until it is done or skipped. "Not now" hides it for this tab session.
+const v2TourLater = (() => { try { return sessionStorage.getItem('simposter-v2-tour-later') === '1' } catch { return false } })()
+const v2TourHidden = ref(v2TourLater)
+const v2TourForced = ref(false)
+const showV2Tour = computed(() => settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value
+  && (v2TourForced.value || (!settings.v2TourCompleted.value && !v2TourHidden.value)))
+watch(v2TourLaunchRequested, (val) => { if (val > 0) v2TourForced.value = true })
+function onV2TourClose() {
+  v2TourForced.value = false
+  v2TourHidden.value = true
+}
+
+const POSTER_GUIDE_PENDING = 'simposter-poster-guide-pending'
 function onOnboardingDone() {
   // The wizard was the introduction; don't follow it with this version's notes.
-  try { localStorage.setItem('simposter-last-seen-version', APP_VERSION) } catch { /* ignore */ }
+  void markVersionSeen(APP_VERSION)
   showOnboarding.value = false
   showQuickGuide.value = true
+  // v1.9.139: the poster setup guide no longer follows the wizard (it covers the
+  // same ground); it stays in Settings → Libraries and Help.
+  try { localStorage.removeItem(POSTER_GUIDE_PENDING) } catch { /* ignore */ }
   notifyOnboardingSaved()
 }
 
@@ -238,6 +267,20 @@ watch(() => route.query.apiEdit, (apiEdit) => {
   if (apiEdit !== expected) ui.setSelectedMovie(null)
 })
 
+// After the first setup (v1.9.47): how each library gets its posters, once.
+const showPosterGuide = ref(false)
+const posterGuideReady = () =>
+  anyServerConfigured.value && settings.libraryGroups.value.some(g => (g.members || []).length > 0)
+const posterGuidePending = () => { try { return localStorage.getItem(POSTER_GUIDE_PENDING) === '1' } catch { return false } }
+const closePosterGuide = () => {
+  showPosterGuide.value = false
+  try { localStorage.removeItem(POSTER_GUIDE_PENDING) } catch { /* ignore */ }
+}
+// A reload after setup (quick guide closed by the reload, not "Let's go!"): show it now.
+const checkPendingPosterGuide = () => {
+  if (settings.loaded.value && settings.onboardingCompleted.value && !showOnboarding.value && !showQuickGuide.value
+      && !showPosterGuide.value && posterGuidePending() && posterGuideReady()) showPosterGuide.value = true
+}
 const handleQuickGuideDone = () => {
   showQuickGuide.value = false
   const firstLib = settings.plex.value.libraryMappings?.[0]
@@ -269,6 +312,10 @@ const closeSidebar = () => {
 const { movies, hydratePostersFromSession } = useMovies()
 const { tvShows } = useTvShows()
 const settings = useSettingsStore()
+const { error: notifyError } = useNotification()
+// The poster setup guide still pending after a reload (see checkPendingPosterGuide).
+watch([() => settings.loaded.value, () => settings.onboardingCompleted.value, showOnboarding, showQuickGuide], checkPendingPosterGuide)
+onMounted(checkPendingPosterGuide)
 const { anyServerConfigured, serverless } = useServerless()
 const scan = useScanStore()
 const operationStatus = useOperationStatus()
@@ -541,8 +588,8 @@ const resolveTabSuffix = (libQuery: string, serverQuery: string): string => {
 // /movies) used to load EVERY library of that type, unmerged, while the sidebar
 // highlighted the first tab. Fill in that first tab's library so the page matches
 // the sidebar and the library group's merge applies.
-const MOVIE_LIBRARY_ROUTES = new Set(['movies', 'batch-edit', 'collections', 'logos', 'backdrops', 'square-art', 'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import', 'local-assets'])
-const TV_LIBRARY_ROUTES = new Set(['tv-shows', 'tv-batch-edit', 'tv-logos', 'tv-backdrops', 'tv-square-art', 'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-local-assets'])
+const MOVIE_LIBRARY_ROUTES = new Set(['movies', 'batch-edit', 'boxsets', 'collections', 'logos', 'backdrops', 'square-art', 'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import', 'local-assets'])
+const TV_LIBRARY_ROUTES = new Set(['tv-shows', 'tv-batch-edit', 'tv-boxsets', 'tv-collections', 'tv-logos', 'tv-backdrops', 'tv-square-art', 'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-local-assets'])
 watch(
   [() => route.name, () => route.query.library, () => settings.loaded.value, tabs],
   () => {
@@ -577,7 +624,10 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
   const isBackup = name === 'backup'
   const isTv = isBackup ? route.query.type === 'tv-show' : name.startsWith('tv-')
   const kind = isTv ? 'tv' : 'movie'
-  const section = ARTWORK_ROUTES[kind].includes(name) ? 'artwork'
+  const gridRoute = isTv ? 'tv-shows' : 'movies'
+  // The library grid shares the artwork switch (Posters | Logos | ...), so the
+  // artwork pages are reached from the library itself, not a separate menu entry.
+  const section = (ARTWORK_ROUTES[kind].includes(name) || name === gridRoute) ? 'artwork'
     : (TOOLS_ROUTES[kind].includes(name) || isBackup) ? 'tools' : null
   if (!section) return null
   const library = String(route.query.library || '')
@@ -589,20 +639,17 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
   )
   const members = group?.members || [{ serverId: server, libraryId: library }]
   const hasPlex = members.some(m => m.serverId === 'plex-1')
-  // Thumb Art needs a Jellyfin/Emby member (Silo has no thumb image).
-  const hasNonPlex = members.some(m => {
-    if (m.serverId === 'plex-1') return false
-    const t = (settings.mediaServers.value || []).find(s => s.id === m.serverId)?.type || m.serverId.split('-')[0]
-    return t === 'jellyfin' || t === 'emby'
-  })
+  // Thumb Art needs a Jellyfin/Emby member, or a Silo sending it as the backdrop (v1.9.98).
+  const hasNonPlex = members.some(m => thumbSlot(m.serverId, settings.mediaServers.value) !== null)
   const p = isTv ? 'tv-' : ''
   const tab = (routeName: string, label: string): SectionTab => ({
     key: routeName, label, to: { name: routeName, query }, active: name === routeName,
   })
   if (section === 'artwork') {
     return {
-      title: 'Artwork',
+      title: 'Show',
       tabs: [
+        tab(gridRoute, 'Posters'),
         tab(`${p}logos`, 'Logos'),
         tab(`${p}backdrops`, 'Backdrops'),
         ...(hasPlex ? [tab(`${p}square-art`, 'Square Art')] : []),
@@ -615,7 +662,7 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
     tabs: [
       tab(`${p}overlay-refresh`, 'Overlay Refresh'),
       ...(members.length > 1 ? [tab(`${p}media-mirror`, 'Media Mirror')] : []),
-      tab(`${p}poster-import`, 'Poster Import'),
+      { ...tab(`${p}poster-import`, 'Poster Import'), groupStart: true },
       tab(`${p}local-assets`, 'Local Assets'),
       {
         key: 'backup', label: 'Backup / Restore',
@@ -634,13 +681,13 @@ const activeTab = computed<TabKey>(() => {
     const firstTvLib = settings.plex.value.tvShowLibraryMappings && settings.plex.value.tvShowLibraryMappings[0]
     return `tv-shows-${firstTvLib?.id || 'default'}`
   }
-  if (route.name === 'batch-edit' || route.name === 'local-assets' || route.name === 'movies' || route.name === 'collections' || route.name === 'backup' || route.name === 'logos' || route.name === 'backdrops' || route.name === 'square-art' || route.name === 'thumb-art' || route.name === 'media-mirror' || route.name === 'overlay-refresh' || route.name === 'poster-import') {
+  if (route.name === 'batch-edit' || route.name === 'boxsets' || route.name === 'local-assets' || route.name === 'movies' || route.name === 'collections' || route.name === 'backup' || route.name === 'logos' || route.name === 'backdrops' || route.name === 'square-art' || route.name === 'thumb-art' || route.name === 'media-mirror' || route.name === 'overlay-refresh' || route.name === 'poster-import') {
     if (libQuery) return `movies-${libQuery}`
     // fallback to first lib key
     const firstLib = settings.plex.value.libraryMappings && settings.plex.value.libraryMappings[0]
     return `movies-${firstLib?.id || 'default'}`
   }
-  if (route.name === 'tv-shows' || route.name === 'tv-batch-edit' || route.name === 'tv-local-assets' || route.name === 'tv-logos' || route.name === 'tv-backdrops' || route.name === 'tv-square-art' || route.name === 'tv-thumb-art' || route.name === 'tv-media-mirror' || route.name === 'tv-overlay-refresh' || route.name === 'tv-poster-import') {
+  if (route.name === 'tv-shows' || route.name === 'tv-batch-edit' || route.name === 'tv-boxsets' || route.name === 'tv-collections' || route.name === 'tv-local-assets' || route.name === 'tv-logos' || route.name === 'tv-backdrops' || route.name === 'tv-square-art' || route.name === 'tv-thumb-art' || route.name === 'tv-media-mirror' || route.name === 'tv-overlay-refresh' || route.name === 'tv-poster-import') {
     if (libQuery) return `tv-shows-${libQuery}`
     // fallback to first TV lib key
     const firstTvLib = settings.plex.value.tvShowLibraryMappings && settings.plex.value.tvShowLibraryMappings[0]
@@ -652,8 +699,11 @@ const activeTab = computed<TabKey>(() => {
 const activeSubmenu = computed<string>(() => {
   const libQuery = resolveTabSuffix((route.query.library as string) || '', (route.query.server as string) || '')
   if (route.name === 'batch-edit') return `batch-${libQuery || 'default'}`
+  if (route.name === 'boxsets') return `boxsets-${libQuery || 'default'}`
+  if (route.name === 'tv-boxsets') return `tv-boxsets-${libQuery || 'default'}`
   if (route.name === 'tv-batch-edit') return `tv-batch-${libQuery || 'default'}`
   if (route.name === 'collections') return `collections-${libQuery || 'default'}`
+  if (route.name === 'tv-collections') return `tv-collections-${libQuery || 'default'}`
   const lib = libQuery || 'default'
   const name = String(route.name || '')
   if (ARTWORK_ROUTES.movie.includes(name)) return `artwork-${lib}`
@@ -941,6 +991,60 @@ const stopBatchPolling = () => {
 // Export for use by BatchEditModal
 ;(window as any).startBatchPolling = startBatchPolling
 
+// The setup wizard's whole-library first run is several batches in a row. The batch
+// poller stops when one finishes, so re-attach it whenever the next group starts.
+let firstRunWatcher: number | null = null
+// v1.9.165: say which libraries the run left alone and why (a backup that
+// failed), instead of ending without a word. Stays until clicked.
+type FirstRunGroup = { name: string; state: string; error: string | null; not_backed_up?: number }
+const reportFirstRun = (data: { state: string; error?: string | null; groups?: FirstRunGroup[] }) => {
+  if (data.state === 'error' && data.error) notifyError(`Your existing titles weren't processed: ${data.error}`, 0)
+  for (const g of data.groups || []) {
+    if (g.error) notifyError(`${g.name || 'A library'}: ${g.error}`, 0)
+    else if (g.not_backed_up) {
+      const one = g.not_backed_up === 1
+      notifyError(`${g.name || 'A library'}: ${g.not_backed_up} ${one ? 'title was' : 'titles were'} left as ${one ? 'it is' : 'they are'}, because the backup couldn't save ${one ? 'its' : 'their'} artwork.`, 0)
+    }
+  }
+}
+// v1.9.166: a restart cut the setup's run off. Shown once, until clicked.
+const showFirstRunNotice = (data: { notice?: string }) => {
+  if (!data.notice) return
+  notifyError(data.notice, 0)
+  void fetch(`${getApiBase()}/api/first-run/notice-seen`, { method: 'POST' }).catch(() => {})
+}
+const watchFirstRun = () => {
+  if (firstRunWatcher !== null) return
+  const tick = async () => {
+    try {
+      const res = await fetch(`${getApiBase()}/api/first-run/status`)
+      if (!res.ok) return
+      const data = await res.json()
+      const running = (data.groups || []).some((g: { state: string }) => g.state === 'running')
+      if (running && batchPoller === null) startBatchPolling()
+      if (data.state !== 'waiting' && data.state !== 'running' && firstRunWatcher !== null) {
+        clearInterval(firstRunWatcher)
+        firstRunWatcher = null
+        reportFirstRun(data)
+        showFirstRunNotice(data)
+      }
+    } catch { /* keep trying */ }
+  }
+  firstRunWatcher = window.setInterval(tick, 2000)
+  void tick()
+}
+;(window as any).watchFirstRun = watchFirstRun
+// A first run still going after a page reload: pick the progress popup back up.
+onMounted(async () => {
+  try {
+    const res = await fetch(`${getApiBase()}/api/first-run/status`)
+    if (!res.ok) return
+    const data = await res.json()
+    if (data.state === 'waiting' || data.state === 'running') watchFirstRun()
+    else showFirstRunNotice(data)
+  } catch { /* nothing running */ }
+})
+
 const batchStopping = ref(false)
 const stopBatch = async () => {
   if (batchStopping.value) return
@@ -1084,6 +1188,8 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
       router.push({ name: 'logos', query: target })
     } else if (submenuKey.startsWith('tools-')) {
       router.push({ name: 'overlay-refresh', query: target })
+    } else if (submenuKey.startsWith('boxsets-')) {
+      router.push({ name: 'boxsets', query: target })
     } else if (submenuKey.startsWith('batch-')) {
       router.push({ name: 'batch-edit', query: target })
     } else if (submenuKey.startsWith('collections-')) {
@@ -1112,8 +1218,12 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
       router.push({ name: 'tv-logos', query: target })
     } else if (submenuKey.startsWith('tv-tools-')) {
       router.push({ name: 'tv-overlay-refresh', query: target })
+    } else if (submenuKey.startsWith('tv-boxsets-')) {
+      router.push({ name: 'tv-boxsets', query: target })
     } else if (submenuKey.startsWith('tv-batch-')) {
       router.push({ name: 'tv-batch-edit', query: target })
+    } else if (submenuKey.startsWith('tv-collections-')) {
+      router.push({ name: 'tv-collections', query: target })
     } else if (submenuKey.startsWith('tv-logos-')) {
       router.push({ name: 'tv-logos', query: target })
     } else if (submenuKey.startsWith('tv-backdrops-')) {
@@ -1138,12 +1248,15 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 <template>
   <div class="shell">
     <NotificationContainer />
+    <ActivityTray />
     <div v-if="settingsLoadFailed && !settings.loaded.value" class="settings-load-error" role="alert">
       Simposter couldn't load its settings (the server may be busy or restarting).
       <button type="button" @click="retrySettingsLoad">Try again</button>
     </div>
     <OnboardingModal v-if="showOnboarding" @done="onOnboardingDone" />
     <QuickStartGuide v-if="showQuickGuide" :serverless="!anyServerConfigured" @done="handleQuickGuideDone" />
+    <PosterSetupGuide v-if="showPosterGuide" @close="closePosterGuide" />
+    <V2TourModal v-if="showV2Tour" @close="onV2TourClose" />
     <UpdateAnnouncementModal v-if="showUpdateAnnouncement" @view-full-changelog="showChangelog = true" />
 
     <!-- Mobile sidebar overlay -->
@@ -1196,30 +1309,11 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
         </button>
       </template>
     </TopNav>
-    <!-- Legacy scan overlay (for backwards compatibility) -->
-    <div v-if="scan.visible.value" class="global-scan-overlay glass">
-      <div v-if="scan.running.value" class="spinner"></div>
-      <div v-else class="checkmark">✓</div>
-      <div class="scan-body">
-        <p class="title">{{ scan.running.value ? 'Rescanning library...' : 'Completed library scan!' }}</p>
-        <p v-if="scan.current.value" class="current">Now: {{ scan.current.value }}</p>
-        <div v-if="scan.progress.value.total" class="progress-row">
-          <div class="progress-bar">
-            <div
-              class="progress-fill"
-              :style="{ width: Math.min(100, Math.round((scan.progress.value.processed / scan.progress.value.total) * 100)) + '%' }"
-            ></div>
-          </div>
-          <span class="progress-text">{{ Math.min(100, Math.round((scan.progress.value.processed / scan.progress.value.total) * 100)) }}%</span>
-        </div>
-        <ul class="scan-list">
-          <li v-for="line in scan.log.value" :key="line">{{ line }}</li>
-        </ul>
-      </div>
-    </div>
-
+    <!-- Library scans show in the Activity tray (bottom right), from /api/activity. -->
     <!-- New unified operation status overlay -->
-    <div v-if="operationStatus.visible.value" class="global-operation-overlay glass">
+    <!-- Batch Edit and library scans show in the Activity tray (bottom right, with Stop
+         for a batch, v1.9.101); this box is left for backup / restore. -->
+    <div v-if="operationStatus.visible.value && operationStatus.type.value !== 'batch' && operationStatus.type.value !== 'scan'" class="global-operation-overlay glass">
       <div v-if="operationStatus.state.value === 'running'" class="spinner"></div>
       <div v-else-if="operationStatus.state.value === 'done'" class="checkmark">✓</div>
       <div v-else-if="operationStatus.state.value === 'error'" class="error-icon">✕</div>
@@ -1227,45 +1321,17 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
       <div class="operation-body">
         <p class="title">
-          <span v-if="operationStatus.type.value === 'scan'">
-            {{ operationStatus.state.value === 'running' ? 'Rescanning library...' : 'Completed library scan!' }}
-          </span>
-          <span v-else-if="operationStatus.type.value === 'batch'">
-            {{ operationStatus.state.value === 'running' ? 'Processing batch...' :
-               operationStatus.state.value === 'error' ? 'Batch failed!' :
-               operationStatus.state.value === 'cancelled' ? 'Batch stopped.' : 'Batch complete!' }}
-          </span>
-          <span v-else-if="operationStatus.type.value === 'backup'">
-            {{ operationStatus.state.value === 'running' ? 'Backup / Restore in progress...' :
-               operationStatus.state.value === 'error' ? 'Backup / Restore failed!' : 'Backup / Restore complete!' }}
-          </span>
+          {{ operationStatus.state.value === 'running' ? 'Backup / Restore in progress...' :
+             operationStatus.state.value === 'error' ? 'Backup / Restore failed!' : 'Backup / Restore complete!' }}
         </p>
 
-        <!-- Combined status line for batch/backup operations -->
-        <p v-if="(operationStatus.type.value === 'batch' || operationStatus.type.value === 'backup') && operationStatus.state.value === 'running'" class="batch-status">
+        <p v-if="operationStatus.state.value === 'running'" class="batch-status">
           <span class="batch-count">{{ operationStatus.progress.value.processed + 1 }}/{{ operationStatus.progress.value.total }}</span>
           <span v-if="operationStatus.currentStep.value" class="batch-step">{{ operationStatus.currentStep.value }}</span>
           <span v-if="operationStatus.currentMovie.value" class="batch-movie">{{ operationStatus.currentMovie.value }}</span>
         </p>
-
-        <button
-          v-if="operationStatus.type.value === 'batch' && operationStatus.state.value === 'running'"
-          class="stop-batch-btn"
-          :disabled="batchStopping"
-          @click="stopBatch"
-        >
-          {{ batchStopping ? 'Stopping...' : 'Stop' }}
-        </button>
-
-        <!-- For scan, show simpler format -->
-        <template v-else>
-          <p v-if="operationStatus.currentMovie.value" class="current">
-            {{ operationStatus.currentMovie.value }}
-          </p>
-          <p v-if="operationStatus.currentStep.value" class="step">
-            {{ operationStatus.currentStep.value }}
-          </p>
-        </template>
+        <p v-if="operationStatus.currentMovie.value" class="current">{{ operationStatus.currentMovie.value }}</p>
+        <p v-if="operationStatus.currentStep.value" class="step">{{ operationStatus.currentStep.value }}</p>
 
         <div v-if="operationStatus.progress.value.total" class="progress-row">
           <div class="progress-bar">
@@ -1331,7 +1397,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   border: 1px solid rgba(255, 107, 107, 0.5);
   background: #2a1416;
   color: #ffd6d6;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
 }
 .settings-load-error button {
   padding: 4px 10px;
@@ -1406,7 +1472,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1425,7 +1491,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-scan-overlay .current {
   margin: 0 0 6px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dbe4ff;
 }
 
@@ -1446,13 +1512,13 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-scan-overlay .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   border-radius: 4px;
   transition: width 0.2s ease;
 }
 
 .global-scan-overlay .progress-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #dbe4ff;
   min-width: 80px;
   text-align: right;
@@ -1463,7 +1529,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   padding-left: 18px;
   max-height: 140px;
   overflow-y: auto;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 /* New unified operation overlay styles */
@@ -1503,7 +1569,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1517,7 +1583,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   flex-shrink: 0;
 }
 
@@ -1528,28 +1594,28 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-operation-overlay .title {
   margin: 0 0 4px 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: #fff;
 }
 
 .global-operation-overlay .current {
   margin: 0 0 2px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #dbe4ff;
   font-weight: 500;
 }
 
 .global-operation-overlay .step {
   margin: 0 0 6px 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--accent, #3dd6b7);
   font-style: italic;
 }
 
 .global-operation-overlay .batch-status {
   margin: 0 0 6px 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1588,13 +1654,13 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-operation-overlay .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #3dd6b7, #5b8dee);
+  background: #3dd6b7;
   border-radius: 4px;
   transition: width 0.2s ease;
 }
 
 .global-operation-overlay .progress-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #dbe4ff;
   min-width: 80px;
   text-align: right;
@@ -1602,7 +1668,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 
 .global-operation-overlay .error-text {
   margin: 6px 0 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #ff6b6b;
   font-weight: 500;
 }
@@ -1610,7 +1676,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 .stop-batch-btn {
   margin-top: 4px;
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: #ff6b6b;
   background: rgba(255, 107, 107, 0.1);
@@ -1642,7 +1708,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   background: rgba(255, 255, 255, 0.04);
   color: #e6edff;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
   flex-shrink: 0;
 }
 
@@ -1721,7 +1787,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     left: 12px;
     right: 12px;
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     gap: 8px;
     border-radius: 8px;
   }
@@ -1733,19 +1799,19 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   .global-operation-overlay .error-icon {
     width: 16px;
     height: 16px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .global-scan-overlay .title,
   .global-operation-overlay .title {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     margin-bottom: 2px;
   }
 
   .global-scan-overlay .current,
   .global-operation-overlay .current,
   .global-operation-overlay .step {
-    font-size: 11px;
+    font-size: var(--fs-caption);
     margin-bottom: 4px;
   }
 
@@ -1762,11 +1828,11 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   .global-scan-overlay .progress-text,
   .global-operation-overlay .progress-text {
     min-width: 50px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .global-operation-overlay .batch-status {
-    font-size: 11px;
+    font-size: var(--fs-caption);
     gap: 4px;
   }
 
@@ -1774,4 +1840,21 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     display: none;
   }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .settings-load-error { background: var(--surface-soft); color: var(--text-primary); }
+:root[data-theme='light'] .global-scan-overlay .current { color: var(--text-primary); }
+:root[data-theme='light'] .global-scan-overlay .progress-text { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .title { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .current { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .step { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .global-operation-overlay .batch-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .global-operation-overlay .batch-step { color: var(--text-secondary); }
+:root[data-theme='light'] .global-operation-overlay .batch-movie { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .progress-text { color: var(--text-primary); }
+:root[data-theme='light'] .global-operation-overlay .error-text { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .stop-batch-btn { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .hamburger-btn { color: var(--text-primary); }
 </style>

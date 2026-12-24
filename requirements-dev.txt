@@ -1,0 +1,4 @@
+# Test-only dependencies. Install with: pip install -r requirements-dev.txt
+-r requirements.txt
+# Starlette 1.x TestClient imports httpx2 (tests/test_*.py that use fastapi.testclient)
+httpx2==2.18.1

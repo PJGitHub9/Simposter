@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { copyToClipboard } from '@/services/clipboard'
 import { getApiBase } from '@/services/apiBase'
-import { useSettingsStore, type MediaServerEntry, type LibraryGroup } from '@/stores/settings'
+import { useSettingsStore, type MediaServerEntry, type LibraryGroup, type ArrInstance } from '@/stores/settings'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry, sameOrigin } from '@/services/serverOrigin'
 import { useServerless } from '@/composables/useServerless'
@@ -13,7 +13,11 @@ import ArrStep from '@/components/onboarding/ArrStep.vue'
 import ExtrasStep from '@/components/onboarding/ExtrasStep.vue'
 import GroupsStep from '@/components/onboarding/GroupsStep.vue'
 import GroupRulesStep from '@/components/onboarding/GroupRulesStep.vue'
+import FirstRunStep, { type FirstRunMode } from '@/components/onboarding/FirstRunStep.vue'
 import { reevaluatePosterModes } from '@/services/posterModes'
+import { useNotification } from '@/composables/useNotification'
+import { arrLinksNow, coveredText, librarySyncOptions, syncLibraryWebhooks, syncNoPresetText, syncResultText, type ArrHooked } from '@/services/arrSync'
+import { presetsCopiedText } from '@/services/arrWebhook'
 import { proposeGroups, finalizeGroups, groupsChanged, memberKey, type LibCandidate } from '@/components/onboarding/groupProposals'
 
 const emit = defineEmits<{ (e: 'done'): void }>()
@@ -46,7 +50,7 @@ const isRerun = settings.onboardingCompleted.value
 // 'servers' picks any combination of Plex/Jellyfin/Emby; 'connect' then shows
 // one identical section per picked server (all three treated the same), and
 // 'libraries' lists every connected server's libraries together.
-const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'performance', 'notifications', 'finish'] as const
+const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'performance', 'notifications', 'firstrun', 'finish'] as const
 type Step = typeof STEPS[number]
 const step = ref<Step>('welcome')
 
@@ -75,7 +79,8 @@ const visibleSteps = computed<Step[]>(() =>
     ? NO_SERVER_STEPS
     : STEPS.filter(s => s !== 'posterapi'
       && (s !== 'groups' || groupDraft.value.length > 0)
-      && (s !== 'grouprules' || showGroupRules.value)))
+      && (s !== 'grouprules' || showGroupRules.value)
+      && (s !== 'firstrun' || settings.libraryGroups.value.some(g => g.members.length > 0))))
 const stepIndex = computed(() => visibleSteps.value.indexOf(step.value))
 
 // ── Plex step ──────────────────────────────────────────────────────────────
@@ -138,10 +143,13 @@ const addedEmbyServer = ref<MediaServerEntry | null>(null)
 
 const siloUrl = ref('')
 const siloApiKey = ref('')
+const siloPin = ref('')  // only when Silo's main profile has a PIN
 const testingSilo = ref(false)
 const siloError = ref('')
 const siloOk = ref(false)
 const addedSiloServer = ref<MediaServerEntry | null>(null)
+// v1.9.139: Silo shows the backdrop where others show thumb art; send thumb art there.
+const siloThumbAsBackdrop = ref(false)
 
 // On a re-run: the saved Jellyfin/Emby server. Its key comes back masked; a
 // test sends the server's id so Simposter uses the saved key, which only
@@ -159,6 +167,8 @@ const onServerUrlInput = (type: 'jellyfin' | 'emby' | 'silo') => {
       : [savedEmby.value, embyUrl.value, embyApiKey, embyOk]
   okRef.value = false
   if (saved && keyNeedsReentry(url, keyRef.value, saved.url)) keyRef.value = ''
+  // A saved PIN is masked too and is only kept for the saved address.
+  if (type === 'silo' && saved && keyNeedsReentry(url, siloPin.value, saved.url)) siloPin.value = ''
 }
 
 // Shared test logic for both forms above -- the two are otherwise fully
@@ -168,6 +178,7 @@ async function testMediaServerGeneric(
   type: 'jellyfin' | 'emby' | 'silo', url: string, apiKey: string,
   testingRef: typeof testingJellyfin, errorRef: typeof jellyfinError,
   okRef: typeof jellyfinOk, addedRef: typeof addedJellyfinServer, saved: SavedServer,
+  pin = '',
 ) {
   testingRef.value = true
   errorRef.value = ''
@@ -179,12 +190,13 @@ async function testMediaServerGeneric(
     const res = await fetch(`${apiBase}/api/media-server/test-connection`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, url: url.trim(), apiKey: apiKey.trim(), server_id: sameServer ? saved!.id : undefined }),
+      body: JSON.stringify({ type, url: url.trim(), apiKey: apiKey.trim(), pin: pin.trim() || undefined, server_id: sameServer ? saved!.id : undefined }),
     })
     const data = await res.json()
     if (data.connected) {
       okRef.value = true
       addedRef.value = { id: sameServer ? saved!.id : mediaServerId(type, url), type, url: url.trim(), apiKey: apiKey.trim(), enabled: true }
+      if (pin.trim()) addedRef.value.pin = pin.trim()
     } else {
       errorRef.value = data.error || 'Could not connect — check the URL and API key'
     }
@@ -196,7 +208,7 @@ async function testMediaServerGeneric(
 }
 const testJellyfin = () => testMediaServerGeneric('jellyfin', jellyfinUrl.value, jellyfinApiKey.value, testingJellyfin, jellyfinError, jellyfinOk, addedJellyfinServer, savedJellyfin.value)
 const testEmby = () => testMediaServerGeneric('emby', embyUrl.value, embyApiKey.value, testingEmby, embyError, embyOk, addedEmbyServer, savedEmby.value)
-const testSilo = () => testMediaServerGeneric('silo', siloUrl.value, siloApiKey.value, testingSilo, siloError, siloOk, addedSiloServer, savedSilo.value)
+const testSilo = () => testMediaServerGeneric('silo', siloUrl.value, siloApiKey.value, testingSilo, siloError, siloOk, addedSiloServer, savedSilo.value, siloPin.value)
 
 // ── Libraries step ─────────────────────────────────────────────────────────
 const movieLibSections = computed(() => plexSections.value.filter(s => s.type === 'movie'))
@@ -269,8 +281,8 @@ const tvdbApiKey = ref('')
 const fanartApiKey = ref('')
 
 const tmdbMissing = computed(() => step.value === 'apikeys' && !tmdbApiKey.value.trim())
-const tvdbMissing = computed(() => step.value === 'apikeys' && hasTvLibs.value && !tvdbApiKey.value.trim())
-const canAdvanceApiKeys = computed(() => !!tmdbApiKey.value.trim() && (!hasTvLibs.value || !!tvdbApiKey.value.trim()))
+// v1.9.139: the TVDb key is optional (TMDb covers shows without it).
+const canAdvanceApiKeys = computed(() => !!tmdbApiKey.value.trim())
 
 type KeyStatus = 'idle' | 'testing' | 'ok' | 'error'
 const tmdbStatus = ref<KeyStatus>('idle')
@@ -366,9 +378,12 @@ const orEnabled = ref(false)
 const orHour = ref(4)
 const orLabel = ref('Simposter-Overlay')
 let orInitial = ''
+let orWritten = ''  // what this wizard last wrote (v1.9.165)
 const orState = () => JSON.stringify([orEnabled.value, orHour.value, orLabel.value.trim()])
 const saveOverlayRefresh = async () => {
-  if (isRerun ? orState() === orInitial : !orEnabled.value) return
+  // Already written here (Back, then Next again): write a change, turning it off included.
+  if (orWritten ? orState() === orWritten : (isRerun ? orState() === orInitial : !orEnabled.value)) return
+  orWritten = orState()
   const config = { enabled: orEnabled.value, scheduleCron: `0 ${orHour.value} * * *`, plexLabel: orLabel.value.trim() }
   for (const g of settings.libraryGroups.value.filter(x => x.members.length > 0)) {
     try {
@@ -393,7 +408,8 @@ const scanCronExpression = computed(() => {
 })
 
 // ── Performance step ───────────────────────────────────────────────────────
-const existingContentMode = ref<'regenerate' | 'resend'>('regenerate')
+// v1.9.158: a new install sends the saved copy by default (a re-run keeps the saved choice).
+const existingContentMode = ref<'regenerate' | 'resend'>('resend')
 const concurrentRenders = ref(2)
 const outputFormat = ref<'jpg' | 'png' | 'webp'>('jpg')
 const jpgQuality = ref(95)
@@ -405,7 +421,17 @@ const appriseUrls = ref('')  // one URL per line
 
 // ── Save settings ──────────────────────────────────────────────────────────
 const saving = ref(false)
-const settingsSaved = ref(false)
+// Everything saveSettings() writes, as last saved. It used to save once per
+// wizard, so a change made after going Back from a later step was lost (v1.9.165).
+let savedState = ''
+const wizardState = () => JSON.stringify([
+  [...selectedMovieLibs.value], [...selectedTvLibs.value], wantsPlex.value, plexOk.value, plexUrl.value, plexToken.value,
+  usingKometa.value, sendLogosToPlex.value, tmdbApiKey.value, tvdbApiKey.value, fanartApiKey.value,
+  concurrentRenders.value, outputFormat.value, jpgQuality.value, webpQuality.value, timezone.value,
+  existingContentMode.value, sendLabel.value, labelName.value, scanFrequency.value, scanCronExpression.value,
+  defaultPresetId.value, lookPresetChanged.value, installedOverlayConfigIds.value, orState(),
+  [...plannedGroups.value], settings.libraryGroups.value.map(g => [g.id, g.members]),
+])
 
 // ── Look step (default preset + starter overlays) ──────────────────────────
 // The default preset is used for auto-generate on every library group (and the
@@ -415,11 +441,13 @@ const lookRef = ref<InstanceType<typeof LookStep> | null>(null)
 const defaultPresetId = ref('')
 const initialDefaultPresetId = ref('')
 const lookOverlayIds = ref<string[]>([])
+// v1.9.139: Look step ticks for new titles (all off to start).
+const lookExtras = ref({ titlecards: false, thumb: false, backdrop: false })
 const installedOverlayConfigIds = ref<string[]>([])
 const lookWarned = ref(false)
 const lookInstallFailed = ref(false)
 const lookPresetChanged = ref(false)
-let overlaysAdded = false
+let overlaysAdded = ''  // the preset and overlays already added
 
 // ── Radarr & Sonarr step ───────────────────────────────────────────────────
 // Connections save themselves when they test fine. The step is unmounted once
@@ -433,7 +461,26 @@ const groupDraft = ref<LibraryGroup[]>([])
 const groupExistingIds = ref<string[]>([])
 const groupLockedMembers = ref<string[]>([])
 // Groups saved by this wizard run: still editable after going Back to Libraries.
-let wizardGroupIds = new Set<string>()
+// Kept in the browser until setup is finished (v1.9.53), so a first run that
+// was closed half way and opened again still treats them as its own: a library
+// unticked this time leaves its group, instead of keeping a hidden group (with
+// auto-generate turned on) for a library the user didn't pick.
+const WIZARD_GROUPS_KEY = 'simposter-onboarding-groups'
+const loadWizardGroups = (): Set<string> => {
+  if (isRerun) return new Set()
+  try {
+    const ids = JSON.parse(localStorage.getItem(WIZARD_GROUPS_KEY) || '[]')
+    const known = new Set(settings.libraryGroups.value.map(g => g.id))
+    return new Set((Array.isArray(ids) ? ids : []).filter((id: unknown) => typeof id === 'string' && known.has(id)))
+  } catch { return new Set() }
+}
+const rememberWizardGroups = () => {
+  try {
+    if (isRerun || !wizardGroupIds.size) localStorage.removeItem(WIZARD_GROUPS_KEY)
+    else localStorage.setItem(WIZARD_GROUPS_KEY, JSON.stringify([...wizardGroupIds]))
+  } catch { /* private mode: only this visit's groups are tidied */ }
+}
+let wizardGroupIds = loadWizardGroups()
 
 const pickedCandidates = (): LibCandidate[] => {
   const out: LibCandidate[] = []
@@ -482,23 +529,94 @@ const saveGroups = async () => {
   const byId = new Map(final.map(g => [g.id, g]))
   settings.libraryGroups.value = [...saved.map(g => byId.get(g.id) || g), ...created]
   wizardGroupIds = new Set(created.map(g => g.id))
+  rememberWizardGroups()
   await settings.save()
 }
 const extrasRef = ref<InstanceType<typeof ExtrasStep> | null>(null)
-// The Radarr/Sonarr picked on the arr step: the starting choice per group on
-// the group rules step.
-const arrLinks = ref<{ radarr: string | null; sonarr: string | null }>({ radarr: null, sonarr: null })
+// Each library's Radarr/Sonarr as ticked on the arr step (v1.9.156), by
+// library id: shown and written on the group rules step.
+const arrLinks = ref<Record<string, string>>({})
+// v1.9.141: webhooks are set up on the Radarr/Sonarr step, but libraries are
+// linked to a Radarr/Sonarr on the group step after it. Once that's saved,
+// each Radarr/Sonarr gets the webhooks for the libraries now linked to it and
+// loses the ones for libraries another one serves. v1.9.142: also on a re-run
+// where the webhooks already existed. v1.9.143: a Radarr/Sonarr with no
+// webhook of its own uses the address typed here or another one's, and old
+// webhooks are only removed once every new one is in, so a library you move
+// never ends up with none. Runs in the background, with a note if one fails.
+// What the Radarr/Sonarr step asked for (v1.9.145/146): the kinds to add
+// webhooks for (none when its tick is off), the address and whether it was
+// edited, and the older webhooks ticked for removal. services/arrSync.ts does
+// the work, in the background, with a note when it's done or fails.
+const arrHooked = ref<ArrHooked>({ types: [], url: '' })
+const oldPresets = ref<Record<string, { templateId: string; presetId: string }>>({})
+const { success: notifySuccess, info: notifyInfo, error: notifyError } = useNotification()
+// v1.9.157: the webhooks are added while Next waits on the Group settings
+// step. One that fails (most often an address Radarr/Sonarr can't reach) is
+// shown on that step once, and on the Finish page, instead of a toast that
+// was gone while the next step was read.
+const arrSyncErrors = ref<string[]>([])
+const arrSyncWarned = ref(false)
+let arrSyncFailedKey = ''
+const syncArrWebhooks = async (before: Map<string, string>): Promise<boolean> => {
+  const opts = librarySyncOptions(arrHooked.value, settings.libraryGroups.value, settings.arrInstances.value, before)
+  if (!opts) return true
+  // Next pressed again on the same failing setup: go on without trying again.
+  const key = JSON.stringify([opts, [...arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)]])
+  if (arrSyncWarned.value && arrSyncErrors.value.length && key === arrSyncFailedKey) return true
+  const r = await syncLibraryWebhooks(settings.arrInstances.value, opts)
+  arrSyncErrors.value = r.errors
+  const text = syncResultText(r)
+  if (text) notifySuccess(text)
+  const covered = coveredText(r)
+  if (covered) notifyInfo(covered, 12000)
+  const copied = presetsCopiedText(r.presets)
+  if (copied) notifyInfo(copied, 12000)
+  // A new install's libraries get their preset when the wizard saves, later on.
+  const none = isRerun ? syncNoPresetText(r) : ''
+  if (none) notifyError(none, 15000)
+  if (!r.errors.length) { arrSyncWarned.value = false; return true }
+  arrSyncFailedKey = key
+  if (arrSyncWarned.value) return true
+  arrSyncWarned.value = true
+  return false
+}
 const groupRulesRef = ref<InstanceType<typeof GroupRulesStep> | null>(null)
+// First run: what to do with the titles already in each library group (started after Finish).
+const firstRunChoices = ref<Record<string, FirstRunMode>>({})
+
+// v1.9.160: back up every library's artwork on its server before Simposter
+// changes anything (backend/full_copy.py). Ticked on a new install; the
+// existing-titles run waits for each library's copy.
+const backupArtwork = ref(!isRerun)
+const backupTitleCards = ref(true)
+const backupEstimateMb = ref<number | null>(null)
+const backupFreeMb = ref<number | null>(null)
+const loadBackupEstimate = async () => {
+  try {
+    const res = await fetch(`${getApiBase()}/api/backup/full-copy/estimate?title_cards=${backupTitleCards.value}`)
+    if (!res.ok) return
+    const d = await res.json()
+    backupEstimateMb.value = d.scanned ? d.mb : null
+    backupFreeMb.value = d.free_mb ?? null
+  } catch { /* the estimate is only a hint */ }
+}
+watch(backupTitleCards, loadBackupEstimate)
+watch(step, s => { if (s === 'firstrun') void loadBackupEstimate() })
+const sizeMb = (mb: number) => mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`
 // Shown when there's a group and something to link or match on: a Radarr/
 // Sonarr instance, or a Plex library (label rules).
 const showGroupRules = computed(() => {
   const groups = settings.libraryGroups.value.filter(g => g.members.length > 0)
-  return groups.length > 0 && (
-    settings.arrInstances.value.length > 0 || groups.some(g => g.members.some(m => m.serverId === 'plex-1')))
+  return groups.length > 0  // the artwork plan is for every group (v1.9.96)
 })
+// Groups whose artwork plan was set on the group settings step: the wizard's
+// auto-generate default (applyAutoGenerate) leaves them as picked.
+const plannedGroups = ref<Set<string>>(new Set())
 const saveGroupRules = async () => {
   const r = groupRulesRef.value
   if (!r || !r.changed()) return
+  for (const id of r.planGroupIds()) plannedGroups.value.add(id)
   const ruleIds = r.apply()
   await settings.save()
   if (settings.error.value) return
@@ -524,20 +642,26 @@ const applyAutoGenerate = () => {
   // A re-run leaves auto-generate alone unless a different preset was picked.
   if (!preset || (isRerun && !lookPresetChanged.value)) return
   const on = (o: any) => ({ ...o, autoGenerateEnabled: true, autoGeneratePresetId: preset, autoGenerateTemplateId: 'uniformlogo' })
+  // A plex library whose group got its artwork plan on the group settings step keeps it.
+  const planned = new Set(settings.libraryGroups.value
+    .filter(g => plannedGroups.value.has(g.id))
+    .flatMap(g => (g.members || []).filter(m => m.serverId === 'plex-1').map(m => String(m.libraryId))))
+  const onMap = (m: any) => planned.has(String(m.id)) ? m : on(m)
   settings.plex.value = {
     ...settings.plex.value,
-    libraryMappings: (settings.plex.value.libraryMappings || []).map(on),
-    tvShowLibraryMappings: (settings.plex.value.tvShowLibraryMappings || []).map(on),
+    libraryMappings: (settings.plex.value.libraryMappings || []).map(onMap),
+    tvShowLibraryMappings: (settings.plex.value.tvShowLibraryMappings || []).map(onMap),
   }
   settings.libraryGroups.value = settings.libraryGroups.value.map(g =>
-    (g.members || []).some(m => m.serverId === 'plex-1') ? g : on(g))
+    (g.members || []).some(m => m.serverId === 'plex-1') || plannedGroups.value.has(g.id) ? g : on(g))
 }
 
 // Add the installed starter overlays to the default preset (movies and series
-// only; the backend gives seasons empty lists). Once per wizard run.
+// only; the backend gives seasons empty lists). Once per preset and overlay choice.
 const addOverlaysToDefaultPreset = async () => {
-  if (overlaysAdded || !defaultPresetId.value || !installedOverlayConfigIds.value.length) return
-  overlaysAdded = true
+  const key = JSON.stringify([defaultPresetId.value, installedOverlayConfigIds.value])
+  if (overlaysAdded === key || !defaultPresetId.value || !installedOverlayConfigIds.value.length) return
+  overlaysAdded = key
   try {
     await fetch(`${apiBase}/api/presets/add-overlays`, {
       method: 'POST',
@@ -548,7 +672,8 @@ const addOverlaysToDefaultPreset = async () => {
 }
 
 const saveSettings = async () => {
-  if (settingsSaved.value) return
+  const state = wizardState()
+  if (state === savedState) return
   saving.value = true
   try {
     const movieMappings = movieLibSections.value
@@ -650,7 +775,7 @@ const saveSettings = async () => {
 
     applyAutoGenerate()
     await settings.save()
-    settingsSaved.value = true
+    if (!settings.error.value) savedState = state
     await addOverlaysToDefaultPreset()
     await saveOverlayRefresh()
   } catch { /* still advance */ }
@@ -669,7 +794,8 @@ const importDefaultPreset = async () => {
     const res = await fetch(`${apiBase}/api/presets/default-template?refresh=true`)
     if (!res.ok) throw new Error('Failed to fetch default preset')
     const data = await res.json()
-    const importRes = await fetch(`${apiBase}/api/presets/import`, {
+    // keep_existing (v1.9.139): a re-run doesn't reset starter presets you edited.
+    const importRes = await fetch(`${apiBase}/api/presets/import?keep_existing=1`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -682,6 +808,34 @@ const importDefaultPreset = async () => {
     importingPreset.value = false
   }
 }
+
+// Finish page (v1.9.140): what's really in Presets now, by kind, instead of a fixed list.
+const TEMPLATE_KIND: Record<string, string> = {
+  uniformlogo: 'poster', titlecard: 'title card', thumbart: 'thumb art', kometa: 'collection',
+  backdrop: 'backdrop', collection: 'collection',
+}
+const KIND_ORDER = ['poster', 'title card', 'thumb art', 'backdrop', 'collection', 'other']
+const finishPresetGroups = ref<{ kind: string; names: string[] }[]>([])
+const defaultPresetName = ref('')
+const loadFinishPresets = async () => {
+  try {
+    const d = await (await fetch(`${apiBase}/api/presets?include_thumb=1`)).json()
+    const groups: Record<string, string[]> = {}
+    for (const [tid, t] of Object.entries<any>(d || {})) {
+      if (tid.startsWith('_') || !Array.isArray(t?.presets)) continue
+      const kind = TEMPLATE_KIND[tid] || 'other'
+      for (const p of t.presets) {
+        ;(groups[kind] ||= []).push(String(p?.name || p?.id || ''))
+        if (tid === 'uniformlogo' && String(p?.id) === defaultPresetId.value) defaultPresetName.value = String(p?.name || p?.id)
+      }
+    }
+    finishPresetGroups.value = Object.entries(groups)
+      .map(([kind, names]) => ({ kind, names: names.filter(Boolean) }))
+      .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+  } catch { finishPresetGroups.value = [] }
+}
+
+watch(() => step.value, (st) => { if (st === 'finish') void loadFinishPresets() })
 
 // ── Save Plex settings early (before full saveSettings) ───────────────────
 const savePlexEarly = async () => {
@@ -867,9 +1021,16 @@ const goNextInner = async () => {
     }
   }
   if (step.value === 'arr' && arrRef.value) {
-    arrLinks.value = arrRef.value.defaultLinks()
+    if (!arrRef.value.canContinue()) return  // webhook box ticked with no address (v1.9.155)
+    arrLinks.value = arrRef.value.links()
+    arrHooked.value = arrRef.value.hooked()
+    oldPresets.value = arrRef.value.oldPresets()
   }
-  if (step.value === 'grouprules') await saveGroupRules()
+  if (step.value === 'grouprules') {
+    const linksBefore = arrLinksNow(settings.libraryGroups.value, settings.arrInstances.value)
+    await saveGroupRules()
+    if (!(await syncArrWebhooks(linksBefore))) return
+  }
   if (step.value === 'extras' && extrasRef.value?.changed()) {
     extrasRef.value.apply()
     try { await settings.save() } catch { /* the save at Finish sends it too */ }
@@ -903,7 +1064,7 @@ const goNextInner = async () => {
     const toAdd = [
       jellyfinOk.value ? addedJellyfinServer.value : null,
       embyOk.value ? addedEmbyServer.value : null,
-      siloOk.value ? addedSiloServer.value : null,
+      siloOk.value && addedSiloServer.value ? { ...addedSiloServer.value, thumbArtAsBackdrop: siloThumbAsBackdrop.value } : null,
     ].filter((s): s is MediaServerEntry => !!s)
     if (toAdd.length) {
       const addIds = new Set(toAdd.map(s => s.id))
@@ -929,10 +1090,14 @@ const goNextInner = async () => {
     // Libraries save scans just what changed, Quirk #33).
     if (!isRerun && !initialScansStarted) {
       initialScansStarted = true
-      const nonPlexScans = nonPlexDiscovered.value
+      // Queued on the server (v1.9.54), so closing the tab doesn't stop the later scans.
+      const libraries = nonPlexDiscovered.value
         .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
-        .map(d => `${apiBase}/api/media-server/${d.serverId}/scan?${new URLSearchParams({ library_id: d.libraryId, media_type: d.mediaType }).toString()}`)
-      void runInitialScans(wantsPlex.value ? [`${apiBase}/api/scan-library`, ...nonPlexScans] : nonPlexScans)
+        .map(d => ({ server_id: d.serverId, library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }))
+      void fetch(`${apiBase}/api/media-server/initial-scans`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plex: wantsPlex.value, libraries }),
+      }).catch(() => { /* the scheduled scan picks them up */ })
     }
   }
   if (step.value === 'libraries') buildGroupDraft()
@@ -948,7 +1113,9 @@ const goNextInner = async () => {
         : [],
     }
     await settings.save()
-    importDefaultPreset()  // fire-and-forget; finish step shows progress passively
+    // v1.9.139: only if the API keys step's import failed. A second import
+    // overwrote the starter preset, wiping the overlays added on Performance.
+    if (!presetImported.value) void importDefaultPreset()
   }
   let nextIdx = STEPS.indexOf(step.value) + 1
   while (nextIdx < STEPS.length && !visibleSteps.value.includes(STEPS[nextIdx]!)) nextIdx++
@@ -960,19 +1127,6 @@ const goNextInner = async () => {
 // after another. Starting them all at once left every library but one
 // unscanned. A 409 (another scan is running) waits and tries again.
 let initialScansStarted = false  // once per wizard, even if the user steps back
-const runInitialScans = async (urls: string[]) => {
-  for (const url of urls) {
-    for (let attempt = 0; attempt < 60; attempt++) {
-      try {
-        const res = await fetch(url, { method: 'POST' })
-        if (res.status !== 409) break
-      } catch {
-        break
-      }
-      await new Promise(r => setTimeout(r, 5000))
-    }
-  }
-}
 
 const goBack = () => {
   let idx = STEPS.indexOf(step.value) - 1
@@ -994,7 +1148,7 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     // whatever the user actually configured (a real, reported case: the
     // "existing content mode" toggle showing its default in the DB despite
     // being set to "resend" in the wizard). Calling it again here is a safe
-    // no-op in the normal case (its own settingsSaved guard already fired),
+    // no-op in the normal case (nothing changed since it last saved),
     // and the real save in the bug case -- either way, this function is the
     // ONE path guaranteed to run on every close/skip.
     // Skip (saveWizardSettings=false) only marks setup as done: the wizard's
@@ -1002,8 +1156,57 @@ const markOnboardingDone = async (saveWizardSettings = true) => {
     // the real settings (timezone, performance, automation, scan schedule...).
     if (saveWizardSettings) await saveSettings()
     settings.onboardingCompleted.value = true
+    settings.v2TourCompleted.value = true  // the v2 wizard already covered it
     await settings.save()
+    try { localStorage.removeItem(WIZARD_GROUPS_KEY) } catch { /* ignore */ }
+    if (saveWizardSettings) {
+      await startFirstRun(await startArtworkBackup())
+    }
   } catch { /* non-fatal */ }
+}
+
+// Start the artwork backup before the existing-titles run, so that run sees
+// the libraries as waiting for their copy.
+// v1.9.165: a backup that didn't start is passed on too, so the run changes nothing.
+type SetupBackup = { copyId: string | null; error: string }
+const startArtworkBackup = async (): Promise<SetupBackup | null> => {
+  if (!backupArtwork.value) return null
+  let error = ''
+  try {
+    const res = await fetch(`${getApiBase()}/api/backup/full-copy/start`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title_cards: backupTitleCards.value, kind: isRerun ? 'manual' : 'setup' }),
+    })
+    const d = await res.json().catch(() => ({}))
+    if (res.ok && d.copy_id) {
+      ;(window as any).startBackupPolling?.()
+      return { copyId: String(d.copy_id), error: '' }
+    }
+    error = typeof d.detail === 'string' ? d.detail : `the server answered ${res.status}`
+  } catch { error = "Simposter didn't answer" }
+  notifyError(`The artwork backup didn't start: ${error.replace(/\.$/, '')}. Your existing titles weren't changed. Make the backup in Backup & Restore, then run Batch Edit.`, 0)
+  return { copyId: null, error }
+}
+
+// Start the chosen whole-library runs (one Batch Edit per group, in the
+// background). The backend waits for the library scan to finish first.
+const startFirstRun = async (backup: SetupBackup | null) => {
+  if (backup && !backup.copyId) return  // said above; nothing may change without its backup
+  const preset = defaultPresetId.value
+  const choices = Object.entries(firstRunChoices.value)
+    .filter(([id, mode]) => mode !== 'new_only' && settings.libraryGroups.value.some(g => g.id === id))
+    .map(([group_id, mode]) => ({ group_id, mode, preset_id: preset || null }))
+  // v1.9.139: each library's own preset is used; the Look preset only fills in.
+  if (!choices.length) return
+  try {
+    await fetch(`${getApiBase()}/api/first-run/start`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        choices,
+        ...(backup ? { backup_required: true, backup_copy_id: backup.copyId, backup_error: backup.error || null } : {}),
+      }),
+    })
+  } catch { /* the watcher says so once Simposter answers again (v1.9.166) */ }
+  ;(window as any).watchFirstRun?.()
 }
 
 const close = async () => {
@@ -1013,6 +1216,7 @@ const close = async () => {
     // install's settings on a re-run) and only mark onboarding complete.
     try {
       settings.onboardingCompleted.value = true
+      settings.v2TourCompleted.value = true  // the v2 wizard already covered it
       await settings.save()
     } catch { /* non-fatal */ }
     await addOverlaysToDefaultPreset()
@@ -1046,6 +1250,8 @@ const goToBatchEdit = async () => {
 }
 
 const skip = async () => {
+  // v1.9.139: Skip setup still gets the starter presets (kept if you edited them).
+  if (!presetImported.value && !importingPreset.value) await importDefaultPreset()
   await markOnboardingDone(false)
   await settings.load()
   emit('done')
@@ -1116,13 +1322,15 @@ onMounted(() => {
     siloUrl.value = existingSilo.url
     savedSilo.value = { id: existingSilo.id, url: existingSilo.url }
     if (existingSilo.apiKey) siloApiKey.value = existingSilo.apiKey  // masked
+    if (existingSilo.pin) siloPin.value = existingSilo.pin  // masked
+    siloThumbAsBackdrop.value = !!existingSilo.thumbArtAsBackdrop
   }
 })
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="ob-backdrop">
+    <div class="modal-overlay ob-backdrop">
       <div class="ob-modal">
         <!-- Progress dots -->
         <div class="ob-dots">
@@ -1258,8 +1466,18 @@ onMounted(() => {
             <input v-model="siloUrl" class="ob-input" type="url" placeholder="http://192.168.1.100:8090" @keyup.enter="testSilo" @input="onServerUrlInput('silo')" />
             <label class="ob-label">API Key</label>
             <input v-model="siloApiKey" class="ob-input" type="password" placeholder="Silo admin → API keys" @keyup.enter="testSilo" @input="siloOk = false" />
+            <p class="ob-hint-text">Create the key on an admin account and leave every permission unticked (a key with permissions ticked can't upload images). Don't tie it to a profile.</p>
+            <label class="ob-label">Profile PIN (optional)</label>
+            <input v-model="siloPin" class="ob-input" type="password" autocomplete="off" placeholder="Only if Silo's main profile has a PIN" @keyup.enter="testSilo" @input="siloOk = false" />
             <div v-if="siloError" class="ob-error">{{ siloError }}</div>
             <div v-if="siloOk" class="ob-success">Connected!</div>
+            <label class="ob-lib-row" :class="{ selected: siloThumbAsBackdrop }" style="margin-top: 8px;" @click.prevent="siloThumbAsBackdrop = !siloThumbAsBackdrop">
+              <span class="ob-checkbox" :class="{ checked: siloThumbAsBackdrop }"><svg v-if="siloThumbAsBackdrop" width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="ob-row-body">
+                <span class="ob-row-title">Send thumb art as the backdrop</span>
+                <span class="ob-row-desc" style="display: block;">Silo shows the backdrop where Jellyfin and Emby show thumb art, so thumb art goes there.</span>
+              </span>
+            </label>
             <div class="ob-actions ob-server-actions">
               <button class="ob-btn-secondary" :disabled="testingSilo || !siloUrl || !siloApiKey" @click="testSilo">
                 <span v-if="testingSilo" class="ob-spinner" />
@@ -1368,14 +1586,11 @@ onMounted(() => {
             </div>
             <div class="ob-key-row">
               <div class="ob-key-header">
-                <label class="ob-label">TVDb API key
-                  <span v-if="hasTvLibs" class="ob-required">required for TV</span>
-                  <span v-else class="ob-optional">optional</span>
-                </label>
+                <label class="ob-label">TVDb API key <span class="ob-optional">optional</span></label>
                 <a class="ob-key-link" href="https://thetvdb.com/api-information" target="_blank" rel="noopener">Get key →</a>
               </div>
               <div class="ob-key-input-row">
-                <input v-model="tvdbApiKey" class="ob-input" :class="{ 'ob-input-error': tvdbMissing }" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" @input="tvdbStatus = 'idle'" />
+                <input v-model="tvdbApiKey" class="ob-input" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" @input="tvdbStatus = 'idle'" />
                 <button class="ob-btn-test" :disabled="!tvdbApiKey.trim() || tvdbStatus === 'testing'" @click="testTvdb">
                   <span v-if="tvdbStatus === 'testing'" class="ob-spinner" />
                   <span v-else>Test</span>
@@ -1383,6 +1598,7 @@ onMounted(() => {
               </div>
               <div v-if="tvdbStatus === 'ok'" class="ob-key-status ok">✓ {{ tvdbStatusMsg }}</div>
               <div v-else-if="tvdbStatus === 'error'" class="ob-key-status error">✗ {{ tvdbStatusMsg }}</div>
+              <div v-else class="ob-hint-text" style="margin-top: 4px;">Adds TheTVDB's artwork as another source for shows. TMDb covers shows without it.</div>
             </div>
             <div class="ob-key-row">
               <div class="ob-key-header">
@@ -1420,6 +1636,9 @@ onMounted(() => {
             ref="lookRef"
             v-model:preset-id="defaultPresetId"
             v-model:overlay-ids="lookOverlayIds"
+            v-model:extras="lookExtras"
+            :has-tv="hasTvLibs"
+            :has-thumb-server="(wantsJellyfinServer && jellyfinOk) || (wantsEmbyServer && embyOk) || (wantsSiloServer && siloOk && siloThumbAsBackdrop)"
             :presets-ready="presetImported || !!presetError"
           />
           <div v-if="lookWarned && lookInstallFailed" class="ob-error">
@@ -1439,7 +1658,7 @@ onMounted(() => {
           <div class="ob-icon">📡</div>
           <h2 class="ob-title">Radarr &amp; Sonarr</h2>
           <p class="ob-sub">Optional. Connect them so new movies and episodes get their poster as soon as they're imported.</p>
-          <ArrStep ref="arrRef" :preset-id="defaultPresetId" />
+          <ArrStep ref="arrRef" :preset-id="defaultPresetId" :during-setup="!isRerun" />
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance" @click="goNext">Next</button>
@@ -1450,14 +1669,52 @@ onMounted(() => {
         <template v-else-if="step === 'grouprules'">
           <div class="ob-icon">🧩</div>
           <h2 class="ob-title">Group settings</h2>
-          <p class="ob-sub">Optional. Pick each group's Radarr or Sonarr, and set rules for posters another app manages.</p>
-          <GroupRulesStep ref="groupRulesRef" :defaults="arrLinks" />
+          <p class="ob-sub">What each library gets automatically, and where it comes from. The rest is optional.</p>
+          <GroupRulesStep ref="groupRulesRef" :links="arrLinks" :preset-id="defaultPresetId" :extras="lookExtras" :keep-links="isRerun" :old-presets="oldPresets" />
+          <div v-if="arrSyncWarned && arrSyncErrors.length" class="ob-error">
+            <strong>Some Radarr/Sonarr webhooks weren't added.</strong>
+            <div v-for="e in arrSyncErrors" :key="e">{{ e }}</div>
+            <div>Go Back to the Radarr &amp; Sonarr step to change the Simposter address, or press Next to carry on without them.</div>
+          </div>
           <div class="ob-actions">
             <button class="ob-btn-ghost" :disabled="advancing" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="!canAdvance || advancing" @click="goNext">
               <span v-if="advancing" class="ob-spinner" />
               {{ advancing ? 'Saving…' : 'Next' }}
             </button>
+          </div>
+        </template>
+
+        <!-- ── First run: what to do with the titles already in each group ── -->
+        <template v-else-if="step === 'firstrun'">
+          <div class="ob-icon">🚀</div>
+          <h2 class="ob-title">Your existing titles</h2>
+          <p class="ob-sub">Choose what Simposter does with what's already in each library.</p>
+          <FirstRunStep v-model:choices="firstRunChoices" :preset-id="defaultPresetId" />
+          <div class="ob-info-box ob-backup-box">
+            <label class="ob-backup-check">
+              <input type="checkbox" v-model="backupArtwork" @change="loadBackupEstimate" />
+              <strong>Back up the artwork your servers have now</strong>
+            </label>
+            <div class="ob-backup-text">
+              Saves every library's posters, season posters, logos, backdrops, square art and thumb art before
+              Simposter changes anything. It runs in the background after Finish, and the existing titles above
+              wait for it. A title whose artwork couldn't be saved is left as it is. You can put any of it back from Backup &amp; Restore: one title, one library or everything.
+            </div>
+            <label v-if="backupArtwork" class="ob-backup-check ob-backup-sub">
+              <input type="checkbox" v-model="backupTitleCards" />
+              Include episode title cards
+            </label>
+            <div v-if="backupArtwork" class="ob-backup-text">
+              <template v-if="backupEstimateMb !== null">
+                About {{ sizeMb(backupEstimateMb) }}<template v-if="backupFreeMb !== null">; {{ sizeMb(backupFreeMb) }} free where Simposter keeps its settings</template>.
+              </template>
+              <template v-else>The size shows here once the library scan has listed your titles.</template>
+            </div>
+          </div>
+          <div class="ob-actions">
+            <button class="ob-btn-ghost" @click="goBack">Back</button>
+            <button class="ob-btn-primary" :disabled="!canAdvance" @click="goNext">Next</button>
           </div>
         </template>
 
@@ -1513,7 +1770,7 @@ onMounted(() => {
               </select>
             </div>
             <div class="ob-key-row">
-              <label class="ob-label">URL templates</label>
+              <label class="ob-label">URL formats</label>
               <div v-for="t in paTemplates" :key="t.label" class="ob-hint-text">
                 {{ t.label }}: <code style="word-break: break-all;">{{ t.value }}</code>
                 <button class="ob-btn-test" style="margin-left: 6px;" @click="paCopy(t.value)">Copy</button>
@@ -1590,9 +1847,11 @@ onMounted(() => {
                 <select v-model.number="orHour" class="ob-input ob-select">
                   <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ String(h - 1).padStart(2, '0') }}:00</option>
                 </select>
-                <label class="ob-label">Plex label for posters with overlays</label>
-                <input v-model="orLabel" class="ob-input" type="text" placeholder="Simposter-Overlay" />
-                <div class="ob-hint-text">Plex only. Leave empty for no label. Separate from the label above, which goes on every poster Simposter sends.</div>
+                <template v-if="wantsPlex && plexOk">
+                  <label class="ob-label">Plex label for posters with overlays</label>
+                  <input v-model="orLabel" class="ob-input" type="text" placeholder="Simposter-Overlay" />
+                  <div class="ob-hint-text">Leave empty for no label. Separate from the label above, which goes on every poster Simposter sends.</div>
+                </template>
               </div>
             </template>
 
@@ -1636,16 +1895,16 @@ onMounted(() => {
           <p class="ob-sub">Set rendering defaults. These can be changed any time in Settings → Performance.</p>
           <div class="ob-form">
             <div class="ob-field-group">
-              <div class="ob-field-label">When a poster already exists</div>
-              <div class="ob-field-desc">What should Simposter do when an item already has a custom poster?</div>
+              <div class="ob-field-label">When Simposter already made this poster</div>
+              <div class="ob-field-desc">For automatic sends only.</div>
               <div class="ob-toggle-group">
                 <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'regenerate' }" @click="existingContentMode = 'regenerate'">
                   <span class="ob-toggle-icon">🔄</span>
-                  <div><div class="ob-toggle-name">Regenerate</div><div class="ob-toggle-desc">Always recreate from scratch</div></div>
+                  <div><div class="ob-toggle-name">Make it again</div></div>
                 </button>
                 <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'resend' }" @click="existingContentMode = 'resend'">
                   <span class="ob-toggle-icon">📤</span>
-                  <div><div class="ob-toggle-name">Resend</div><div class="ob-toggle-desc">Reuse the cached poster if one exists</div></div>
+                  <div><div class="ob-toggle-name">Send the saved copy (faster)</div></div>
                 </button>
               </div>
             </div>
@@ -1726,6 +1985,7 @@ onMounted(() => {
           <div class="ob-icon">🎉</div>
           <h2 class="ob-title">You're all set!</h2>
           <p v-if="noServer" class="ob-sub">The Poster API is configured. A set of starter presets is ready to go.</p>
+          <p v-else-if="isRerun" class="ob-sub">Your changes are saved.</p>
           <p v-else class="ob-sub">Simposter is configured and your library scan has started. A set of starter presets is ready to go.</p>
 
           <div class="ob-preset-card" :class="{ imported: presetImported }">
@@ -1734,9 +1994,12 @@ onMounted(() => {
               <div class="ob-preset-card-name">Starter presets</div>
               <div class="ob-preset-card-desc">
                 <span v-if="importingPreset">Importing...</span>
-                <span v-else-if="presetImported">Imported — simposter-main, budget-daps, textless-border, stock-poster (Uniform Logo) + Plex-Requests, LEAVING-SOON (Kometa)</span>
                 <span v-else-if="presetError" class="ob-preset-card-err">{{ presetError }}</span>
-                <span v-else>4 Uniform Logo looks + 2 Kometa collection presets</span>
+                <template v-else-if="finishPresetGroups.length">
+                  <span v-for="(g, i) in finishPresetGroups" :key="g.kind">{{ i ? ' · ' : (presetImported ? 'In Presets now: ' : '') }}{{ g.names.length }} {{ g.kind }} preset{{ g.names.length === 1 ? '' : 's' }} ({{ g.names.slice(0, 4).join(', ') }}{{ g.names.length > 4 ? ', …' : '' }})</span>
+                </template>
+                <span v-else-if="presetImported">Imported. You'll find them in Presets.</span>
+                <span v-else>Poster, title card, thumb art and collection presets you can start from.</span>
               </div>
             </div>
             <div class="ob-preset-card-action">
@@ -1746,16 +2009,37 @@ onMounted(() => {
           </div>
 
           <div v-if="defaultPresetId" class="ob-info-box">
-            <div>Default preset: <strong>{{ defaultPresetId }}</strong></div>
+            <div>Default poster preset: <strong>{{ defaultPresetName || defaultPresetId }}</strong></div>
             <div v-if="installedOverlayConfigIds.length">
               Overlays added to it: {{ installedOverlayConfigIds.length }} (movies and shows, not season posters)
             </div>
-            <div v-if="!noServer">New movies and shows get their poster automatically.</div>
+            <div v-if="!noServer">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
+          </div>
+
+          <div v-if="!noServer && arrSyncErrors.length" class="ob-error">
+            Some Radarr/Sonarr webhooks weren't added, so new downloads there won't get their artwork right away.
+            Settings → Media Servers → Webhooks can add them once Radarr/Sonarr can reach Simposter.
+          </div>
+
+          <div v-if="!noServer && backupArtwork" class="ob-info-box">
+            Your servers' current artwork is backed up in the background first. It's in Backup &amp; Restore once it's done.
+          </div>
+          <div v-if="!noServer && Object.values(firstRunChoices).some(m => m !== 'new_only')" class="ob-info-box">
+            <template v-if="isRerun">Your existing titles will be processed in the background. Progress shows in the corner; you can keep using Simposter.</template>
+            <template v-else>Your existing titles will be processed in the background once the library scan finishes. Progress shows in the corner; you can keep using Simposter.</template>
+          </div>
+          <div v-else-if="!noServer" class="ob-info-box">
+            For your existing posters to be made and managed by Simposter, run a Batch Edit.
+            <button class="ob-link-btn" @click="goToBatchEdit">Open Batch Edit →</button>
           </div>
 
           <div v-if="!noServer" class="ob-info-box">
-            For your existing posters to be made and managed by Simposter, run a Batch Edit.
-            <button class="ob-link-btn" @click="goToBatchEdit">Open Batch Edit →</button>
+            <div><strong>Also in Simposter v2</strong></div>
+            <ul class="ob-finish-list">
+              <li>Title cards for episodes: Batch Edit → Title cards, or a show's window.</li>
+              <li>Whole sets from MediUX creators: Batch Edit → Import from MediUX.</li>
+              <li>Thumb art and backdrops, and per-library rules by Plex label or Radarr/Sonarr tag: Settings → Libraries.</li>
+            </ul>
           </div>
 
           <div class="ob-actions">
@@ -1769,6 +2053,8 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ob-finish-list { margin: 6px 0 0; padding-left: 18px; }
+.ob-finish-list li { margin: 2px 0; }
 .ob-backdrop {
   position: fixed;
   inset: 0;
@@ -1782,8 +2068,8 @@ onMounted(() => {
 }
 
 .ob-modal {
-  background: #12141f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 16px;
   padding: 32px 28px 24px;
   width: 100%;
@@ -1800,110 +2086,109 @@ onMounted(() => {
 .ob-dots { display: flex; gap: 6px; justify-content: center; }
 .ob-dot {
   width: 8px; height: 8px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-  transition: all 0.2s;
+  background: color-mix(in srgb, var(--text-primary) 15%, transparent);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
-.ob-dot.active { background: var(--accent, #3dd6b7); width: 20px; border-radius: 4px; }
-.ob-dot.done { background: rgba(61, 214, 183, 0.4); }
+.ob-dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
+.ob-dot.done { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 .ob-icon { font-size: 34px; text-align: center; line-height: 1; }
-.ob-title { margin: 0; font-size: 21px; font-weight: 700; color: #eef2ff; text-align: center; }
-.ob-sub { margin: 0; font-size: 13px; color: #8892aa; text-align: center; line-height: 1.5; }
+.ob-title { margin: 0; font-size: var(--fs-heading); font-weight: 700; color: var(--text-primary); text-align: center; }
+.ob-sub { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); text-align: center; line-height: 1.5; }
 
 /* Form */
 .ob-form { display: flex; flex-direction: column; gap: 14px; }
 
 .ob-label {
-  font-size: 11px; font-weight: 600; color: #a8b3cf;
-  text-transform: uppercase; letter-spacing: 0.05em;
+  font-size: var(--fs-caption); font-weight: 600; color: var(--text-secondary);
   margin-bottom: 4px; display: block;
 }
 
 .ob-input {
   width: 100%; padding: 9px 11px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px; color: #eef2ff; font-size: 14px;
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  border-radius: 8px; color: var(--text-primary); font-size: var(--fs-body);
   box-sizing: border-box; transition: border-color 0.15s;
 }
-.ob-input:focus { outline: none; border-color: var(--accent, #3dd6b7); }
+.ob-input:focus { outline: none; border-color: var(--accent); }
 .ob-input-error { border-color: rgba(255, 100, 100, 0.5) !important; }
-.ob-input-mono { font-family: monospace; }
+.ob-input-mono { font-family: var(--font-mono); }
 
 /* API key rows */
 .ob-key-row { display: flex; flex-direction: column; gap: 5px; }
 .ob-key-header { display: flex; align-items: center; justify-content: space-between; }
 .ob-key-input-row { display: flex; gap: 6px; }
 .ob-key-input-row .ob-input { flex: 1; }
-.ob-key-link { font-size: 11px; color: var(--accent, #3dd6b7); text-decoration: none; }
+.ob-key-link { font-size: var(--fs-caption); color: var(--accent); text-decoration: none; }
 .ob-key-link:hover { text-decoration: underline; }
-.ob-key-status { font-size: 12px; padding: 3px 0; }
-.ob-key-status.ok { color: var(--accent, #3dd6b7); }
+.ob-key-status { font-size: var(--fs-meta); padding: 3px 0; }
+.ob-key-status.ok { color: var(--accent); }
 .ob-key-status.error { color: #ff8080; }
 .ob-btn-test {
-  padding: 0 14px; background: rgba(255, 255, 255, 0.07); color: #dbe4ff;
-  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; font-size: 13px;
+  padding: 0 14px; background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); border-radius: 8px; font-size: var(--fs-small);
   font-weight: 600; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px;
   transition: background 0.15s; flex-shrink: 0;
 }
 .ob-btn-test:disabled { opacity: 0.45; cursor: not-allowed; }
-.ob-btn-test:not(:disabled):hover { background: rgba(255, 255, 255, 0.11); }
-.ob-required { font-size: 10px; font-weight: 700; color: #ff8080; text-transform: uppercase; margin-left: 6px; }
-.ob-optional { font-size: 10px; color: #8892aa; text-transform: uppercase; margin-left: 6px; }
+.ob-btn-test:not(:disabled):hover { background: color-mix(in srgb, var(--text-primary) 11%, transparent); }
+.ob-required { font-size: var(--fs-caption); font-weight: 700; color: #ff8080; text-transform: uppercase; margin-left: 6px; }
+.ob-optional { font-size: var(--fs-caption); color: var(--text-secondary); text-transform: uppercase; margin-left: 6px; }
 
 /* Notifications */
 .ob-notif-urls { margin-top: 4px; }
-.ob-textarea { resize: vertical; min-height: 72px; font-family: monospace; font-size: 13px; line-height: 1.5; }
+.ob-textarea { resize: vertical; min-height: 72px; font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1.5; }
 
 /* Preset card error text */
 .ob-preset-card-err { color: #ff8080; }
 
 /* Status messages */
-.ob-error { padding: 10px 12px; background: rgba(255, 100, 100, 0.1); border: 1px solid rgba(255, 100, 100, 0.25); border-radius: 8px; color: #ff8080; font-size: 13px; }
-.ob-success { padding: 10px 12px; background: rgba(61, 214, 183, 0.1); border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 8px; color: #3dd6b7; font-size: 13px; }
-.ob-info-box { padding: 10px 12px; background: rgba(91, 141, 238, 0.1); border: 1px solid rgba(91, 141, 238, 0.25); border-radius: 8px; color: #a8c4f0; font-size: 13px; line-height: 1.5; }
+.ob-error { padding: 10px 12px; background: rgba(255, 100, 100, 0.1); border: 1px solid rgba(255, 100, 100, 0.25); border-radius: 8px; color: #ff8080; font-size: var(--fs-small); }
+.ob-success { padding: 10px 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: 8px; color: var(--accent); font-size: var(--fs-small); }
+.ob-info-box { padding: 10px 12px; background: color-mix(in srgb, var(--accent-2) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent-2) 25%, transparent); border-radius: 8px; color: color-mix(in srgb, var(--accent-2) 55%, var(--text-primary)); font-size: var(--fs-small); line-height: 1.5; }
 
 /* Library picker */
 .ob-lib-section { display: flex; flex-direction: column; gap: 6px; }
-.ob-server-form { margin-top: 16px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
-.ob-server-heading { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #eef2ff; margin-bottom: 4px; }
+.ob-server-form { margin-top: 16px; padding: 14px; border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 10px; }
+.ob-server-heading { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
 .ob-server-actions { justify-content: flex-start; margin-top: 8px; }
-.ob-lib-heading { font-size: 11px; font-weight: 600; color: #a8b3cf; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+.ob-lib-heading { font-size: var(--fs-caption); font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
 .ob-lib-row {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
-  cursor: pointer; font-size: 14px; color: #c8d0e0; transition: all 0.15s; user-select: none;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 8px;
+  cursor: pointer; font-size: var(--fs-body); color: var(--text-primary); transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; user-select: none;
 }
-.ob-lib-row:hover { background: rgba(255, 255, 255, 0.04); }
-.ob-lib-row.selected { border-color: rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.08); color: #eef2ff; }
+.ob-lib-row:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.ob-lib-row.selected { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text-primary); }
 .ob-checkbox {
-  width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, 0.2);
+  width: 18px; height: 18px; border: 2px solid color-mix(in srgb, var(--text-primary) 20%, transparent);
   border-radius: 4px; display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0; transition: all 0.15s;
+  flex-shrink: 0; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.ob-checkbox.checked { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #0b0d14; }
+.ob-checkbox.checked { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 .ob-server-icon { width: 18px; height: 18px; flex-shrink: 0; }
 
 /* Select */
 .ob-select { appearance: none; cursor: pointer; }
-.ob-quality-val { font-size: 11px; font-weight: 700; color: var(--accent, #3dd6b7); margin-left: 6px; }
+.ob-quality-val { font-size: var(--fs-caption); font-weight: 700; color: var(--accent); margin-left: 6px; }
 
 /* Toggle switch */
 .ob-switch-row {
   display: flex; align-items: flex-start; gap: 14px; padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 10px;
   cursor: pointer; transition: background 0.15s; user-select: none;
 }
-.ob-switch-row:hover { background: rgba(255, 255, 255, 0.03); }
+.ob-switch-row:hover { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
 .ob-switch-body { flex: 1; }
-.ob-switch-label { font-size: 14px; font-weight: 600; color: #dbe4ff; margin-bottom: 3px; }
-.ob-switch-desc { font-size: 12px; color: #8892aa; line-height: 1.4; }
+.ob-switch-label { font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); margin-bottom: 3px; }
+.ob-switch-desc { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.4; }
 .ob-switch {
   width: 38px; height: 22px; border-radius: 11px; flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.12); position: relative;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent); position: relative;
   transition: background 0.2s; margin-top: 2px;
 }
-.ob-switch.on { background: var(--accent, #3dd6b7); }
+.ob-switch.on { background: var(--accent); }
 .ob-switch-thumb {
   position: absolute; top: 3px; left: 3px;
   width: 16px; height: 16px; border-radius: 50%; background: #fff;
@@ -1917,107 +2202,153 @@ onMounted(() => {
 /* Segmented control */
 .ob-seg { display: flex; gap: 4px; margin-top: 4px; }
 .ob-seg-btn {
-  flex: 1; padding: 7px 4px; font-size: 13px; font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 7px;
-  background: rgba(255, 255, 255, 0.03); color: #8892aa;
-  cursor: pointer; transition: all 0.15s;
+  flex: 1; padding: 7px 4px; font-size: var(--fs-small); font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent); border-radius: 7px;
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent); color: var(--text-secondary);
+  cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.ob-seg-btn:hover { background: rgba(255, 255, 255, 0.06); color: #dbe4ff; }
-.ob-seg-btn.active { background: rgba(61, 214, 183, 0.12); border-color: rgba(61, 214, 183, 0.4); color: var(--accent, #3dd6b7); }
+.ob-seg-btn:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary); }
+.ob-seg-btn.active { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
 
-.ob-hint-text { font-size: 12px; color: #8892aa; margin-top: 4px; }
-.ob-hint-text code { font-family: monospace; background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 4px; }
+.ob-hint-text { font-size: var(--fs-meta); color: var(--text-secondary); margin-top: 4px; }
+.ob-hint-text code { font-family: var(--font-mono); background: color-mix(in srgb, var(--text-primary) 6%, transparent); padding: 1px 5px; border-radius: 4px; }
 
 /* Performance toggles */
 .ob-field-group { display: flex; flex-direction: column; gap: 6px; }
-.ob-field-label { font-size: 13px; font-weight: 600; color: #dbe4ff; }
-.ob-field-desc { font-size: 12px; color: #8892aa; line-height: 1.4; }
+.ob-field-label { font-size: var(--fs-small); font-weight: 600; color: var(--text-primary); }
+.ob-field-desc { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.4; }
 .ob-toggle-group { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .ob-toggle-btn {
   display: flex; align-items: center; gap: 12px; padding: 11px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03); color: #a8b3cf;
-  cursor: pointer; text-align: left; transition: all 0.15s; width: 100%;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 8px;
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent); color: var(--text-secondary);
+  cursor: pointer; text-align: left; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; width: 100%;
 }
-.ob-toggle-btn:hover { background: rgba(255, 255, 255, 0.06); }
-.ob-toggle-btn.active { border-color: rgba(61, 214, 183, 0.45); background: rgba(61, 214, 183, 0.1); color: #eef2ff; }
-.ob-toggle-icon { font-size: 20px; flex-shrink: 0; }
-.ob-toggle-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
-.ob-toggle-desc { font-size: 12px; opacity: 0.7; }
+.ob-toggle-btn:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.ob-toggle-btn.active { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text-primary); }
+.ob-toggle-icon { font-size: var(--fs-heading); flex-shrink: 0; }
+.ob-toggle-name { font-size: var(--fs-body); font-weight: 600; margin-bottom: 2px; }
+.ob-toggle-desc { font-size: var(--fs-meta); opacity: 0.7; }
 
 /* Slider */
 .ob-slider-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
-.ob-slider { flex: 1; accent-color: var(--accent, #3dd6b7); }
-.ob-slider-val { font-size: 15px; font-weight: 700; color: var(--accent, #3dd6b7); min-width: 20px; text-align: center; }
+.ob-slider { flex: 1; accent-color: var(--accent); }
+.ob-slider-val { font-size: var(--fs-body); font-weight: 700; color: var(--accent); min-width: 20px; text-align: center; }
 
 /* Preset card */
 .ob-preset-card {
   display: flex; align-items: center; gap: 14px; padding: 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03); transition: border-color 0.2s, background 0.2s;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent); transition: border-color 0.2s, background 0.2s;
 }
-.ob-preset-card.imported { border-color: rgba(61, 214, 183, 0.4); background: rgba(61, 214, 183, 0.07); }
+.ob-preset-card.imported { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .ob-preset-card-icon { font-size: 28px; flex-shrink: 0; }
 .ob-preset-card-body { flex: 1; min-width: 0; }
-.ob-preset-card-name { font-size: 15px; font-weight: 700; color: #eef2ff; margin-bottom: 3px; }
-.ob-preset-card-desc { font-size: 12px; color: #8892aa; line-height: 1.4; }
+.ob-preset-card-name { font-size: var(--fs-body); font-weight: 700; color: var(--text-primary); margin-bottom: 3px; }
+.ob-preset-card-desc { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.4; }
 .ob-preset-card-action { flex-shrink: 0; }
 .ob-btn-import {
-  padding: 8px 16px; background: var(--accent, #3dd6b7); color: #0b0d14;
-  border: none; border-radius: 7px; font-size: 13px; font-weight: 700;
+  padding: 8px 16px; background: var(--accent); color: var(--accent-contrast);
+  border: none; border-radius: 7px; font-size: var(--fs-small); font-weight: 700;
   cursor: pointer; display: flex; align-items: center; gap: 6px; transition: opacity 0.15s;
 }
 .ob-btn-import:disabled { opacity: 0.5; cursor: not-allowed; }
 .ob-btn-import:not(:disabled):hover { opacity: 0.85; }
-.ob-imported-badge { font-size: 13px; font-weight: 600; color: var(--accent, #3dd6b7); }
+.ob-imported-badge { font-size: var(--fs-small); font-weight: 600; color: var(--accent); }
 
 /* Actions */
 .ob-actions {
   display: flex; justify-content: flex-end; gap: 8px;
   margin-top: 4px; padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 .ob-btn-primary {
-  padding: 9px 22px; background: var(--accent, #3dd6b7); color: #0b0d14;
-  border: none; border-radius: 8px; font-size: 14px; font-weight: 700;
+  padding: 9px 22px; background: var(--accent); color: var(--accent-contrast);
+  border: none; border-radius: 8px; font-size: var(--fs-body); font-weight: 700;
   cursor: pointer; display: flex; align-items: center; gap: 8px; transition: opacity 0.15s;
 }
 .ob-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .ob-btn-primary:not(:disabled):hover { opacity: 0.88; }
 .ob-btn-secondary {
-  padding: 9px 18px; background: rgba(255, 255, 255, 0.07); color: #dbe4ff;
-  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; font-size: 14px;
+  padding: 9px 18px; background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); border-radius: 8px; font-size: var(--fs-body);
   font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.15s;
 }
 .ob-btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
-.ob-btn-secondary:not(:disabled):hover { background: rgba(255, 255, 255, 0.11); }
+.ob-btn-secondary:not(:disabled):hover { background: color-mix(in srgb, var(--text-primary) 11%, transparent); }
 .ob-btn-secondary.ob-btn-active {
-  background: var(--accent, #3dd6b7); color: #0b0d14; border-color: transparent;
+  background: var(--accent); color: var(--accent-contrast); border-color: transparent;
 }
 .ob-btn-ghost {
-  padding: 9px 14px; background: transparent; color: #8892aa;
-  border: none; border-radius: 8px; font-size: 14px; cursor: pointer; transition: color 0.15s;
+  padding: 9px 14px; background: transparent; color: var(--text-secondary);
+  border: none; border-radius: 8px; font-size: var(--fs-body); cursor: pointer; transition: color 0.15s;
 }
-.ob-btn-ghost:hover { color: #dbe4ff; }
+.ob-btn-ghost:hover { color: var(--text-primary); }
 
 /* Spinner */
 .ob-link-btn {
   background: none; border: none; padding: 0; margin-left: 4px;
-  color: var(--accent, #3dd6b7); font-size: 13px; font-weight: 600; cursor: pointer;
+  color: var(--accent); font-size: var(--fs-small); font-weight: 600; cursor: pointer;
 }
 .ob-link-btn:hover { text-decoration: underline; }
 .ob-spinner {
   display: inline-block; width: 14px; height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: currentColor;
+  border: 2px solid color-mix(in srgb, var(--text-primary) 25%, transparent); border-top-color: currentColor;
   border-radius: 50%; animation: ob-spin 0.8s linear infinite;
 }
 @keyframes ob-spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 520px) {
   .ob-modal { padding: 22px 16px 18px; }
-  .ob-title { font-size: 19px; }
+  .ob-title { font-size: var(--fs-title); }
   .ob-seg { flex-wrap: wrap; }
   .ob-seg-btn { flex: none; width: calc(50% - 2px); }
   .ob-preset-card { flex-wrap: wrap; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .ob-modal { background: var(--surface-soft); }
+:root[data-theme='light'] .ob-title { color: var(--text-primary); }
+:root[data-theme='light'] .ob-sub { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-label { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-input { color: var(--text-primary); }
+:root[data-theme='light'] .ob-key-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-key-status.ok { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-key-status.error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-btn-test { color: var(--text-primary); }
+:root[data-theme='light'] .ob-required { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-optional { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-preset-card-err { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-error { color: color-mix(in srgb, #ff8080 55%, black); }
+:root[data-theme='light'] .ob-success { color: color-mix(in srgb, var(--accent) 55%, black); }
+:root[data-theme='light'] .ob-info-box { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-server-heading { color: var(--text-primary); }
+:root[data-theme='light'] .ob-lib-heading { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-lib-row { color: var(--text-primary); }
+:root[data-theme='light'] .ob-lib-row.selected { color: var(--text-primary); }
+:root[data-theme='light'] .ob-quality-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-switch-label { color: var(--text-primary); }
+:root[data-theme='light'] .ob-switch-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-seg-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-seg-btn:hover { color: var(--text-primary); }
+:root[data-theme='light'] .ob-seg-btn.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-hint-text { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-field-label { color: var(--text-primary); }
+:root[data-theme='light'] .ob-field-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-toggle-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-toggle-btn.active { color: var(--text-primary); }
+:root[data-theme='light'] .ob-slider-val { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-preset-card-name { color: var(--text-primary); }
+:root[data-theme='light'] .ob-preset-card-desc { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-imported-badge { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .ob-btn-secondary { color: var(--text-primary); }
+:root[data-theme='light'] .ob-btn-ghost { color: var(--text-secondary); }
+:root[data-theme='light'] .ob-btn-ghost:hover { color: var(--text-primary); }
+:root[data-theme='light'] .ob-link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+.ob-backup-box { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; text-align: left; }
+.ob-backup-check { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.ob-backup-sub { margin-left: 1.6rem; font-size: 0.9em; }
+.ob-backup-text { margin-left: 1.6rem; font-size: 0.85em; opacity: 0.85; }
 </style>

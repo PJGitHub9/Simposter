@@ -8,11 +8,14 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { candidateThumb } from '@/services/mediuxImage'
 import { getApiBase } from '@/services/apiBase'
+import { pickLogo } from '@/services/logoPick'
 import { useRenderService } from '@/services/render'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { thumbSlot } from '@/services/thumbTargets'
 import { notifySendSummary } from '@/services/sendNotify'
 import { useSettingsStore } from '@/stores/settings'
 import SendToServerModal from '@/components/editor/SendToServerModal.vue'
+import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import type { MovieInput, PresetOptions } from '@/services/types'
 
 type LinkedServer = { server_id: string; rating_key: string }
@@ -29,7 +32,7 @@ type ThumbArtItem = {
 }
 
 type PresetRecord = { id: string; name?: string; options?: PresetOptions }
-type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean }
+type ImageSource = { url: string; thumb?: string; source?: string; has_text?: boolean; mediux_creator?: string }
 
 const props = defineProps<{ item: ThumbArtItem }>()
 const emit = defineEmits<{ close: []; updated: [] }>()
@@ -41,19 +44,22 @@ const { loading: previewLoading, error: previewError, lastPreview } = render
 
 const isTv = computed(() => props.item.mediaType === 'tv-show')
 
-// The item's Jellyfin/Emby copies -- the only places Thumb Art can go.
+// The item's Jellyfin/Emby copies, and a Silo copy when Silo takes thumb art
+// as its backdrop (v1.9.98) -- the only places Thumb Art can go.
+const slotOf = (serverId: string) => thumbSlot(serverId, settings.mediaServers.value)
 const targets = computed<LinkedServer[]>(() => {
   const list: LinkedServer[] = []
   const own = props.item.server_id || 'plex-1'
-  if (own !== 'plex-1') list.push({ server_id: own, rating_key: props.item.key })
+  if (slotOf(own)) list.push({ server_id: own, rating_key: props.item.key })
   for (const o of props.item.other_servers || []) {
-    if (o?.server_id && o.server_id !== 'plex-1' && o.rating_key && !list.some(l => l.server_id === o.server_id)) {
+    if (o?.server_id && slotOf(o.server_id) && o.rating_key && !list.some(l => l.server_id === o.server_id)) {
       list.push({ server_id: o.server_id, rating_key: o.rating_key })
     }
   }
-  return list
+  return list.sort((a, b) => (slotOf(a.server_id) === 'thumb' ? 0 : 1) - (slotOf(b.server_id) === 'thumb' ? 0 : 1))
 })
 const labelFor = (serverId: string) => mediaServerLabel(serverId, settings.mediaServers.value)
+  + (slotOf(serverId) === 'backdrop' ? ' (as backdrop)' : '')
 const serverOptions = computed(() => targets.value.map(t => ({ server_id: t.server_id, label: labelFor(t.server_id) })))
 
 // "Current Thumb Art" -- what the first Jellyfin/Emby copy has right now, with a
@@ -73,7 +79,8 @@ const currentSrc = computed(() => {
   if (!viewing.value) return ''
   const params = new URLSearchParams({ t: String(currentRefreshToken.value) })
   if (currentForceRefresh.value) params.set('force_refresh', '1')
-  return `${apiBase}/api/thumb-art/${encodeURIComponent(viewing.value.rating_key)}?${params.toString()}`
+  const route = slotOf(viewing.value.server_id) === 'backdrop' ? 'backdrop' : 'thumb-art'
+  return `${apiBase}/api/${route}/${encodeURIComponent(viewing.value.rating_key)}?${params.toString()}`
 })
 function refreshCurrent() {
   currentFailed.value = false
@@ -82,31 +89,58 @@ function refreshCurrent() {
 }
 
 // Same template/preset loading as Square Art. Kometa is collections-only.
-const EXCLUDED_TEMPLATES = new Set(['kometa'])
+// Only thumb art and poster presets fit thumb art (v1.9.161: title card, backdrop and
+// collection presets are left out too).
+const EXCLUDED_TEMPLATES = new Set(['kometa', 'titlecard', 'backdrop', 'collection'])
 const templatesData = ref<Record<string, { presets: PresetRecord[] }>>({})
 const selectedTemplate = ref('uniformlogo')
 const selectedPreset = ref('')
 const availablePresets = computed(() => templatesData.value[selectedTemplate.value]?.presets || [])
 const templateKeys = computed(() => Object.keys(templatesData.value).filter((t) => !EXCLUDED_TEMPLATES.has(t)))
+// One Preset list (v1.9.77): thumb art presets first, then poster presets fitted to 16:9.
+const thumbPresets = computed(() => templatesData.value.thumbart?.presets || [])
+const posterTemplateKeys = computed(() => templateKeys.value.filter((t) => t !== 'thumbart'))
+const presetChoice = computed({
+  get: () => (selectedPreset.value ? `${selectedTemplate.value}::${selectedPreset.value}` : ''),
+  set: (v: string) => {
+    const i = v.indexOf('::')
+    if (i < 0) return
+    selectedTemplate.value = v.slice(0, i)
+    selectedPreset.value = v.slice(i + 2)
+  },
+})
+const isThumbPreset = computed(() => selectedTemplate.value === 'thumbart')
 
 const loadingPresets = ref(false)
 const saving = ref(false)
 const saveMessage = ref<string | null>(null)
 const saveError = ref<string | null>(null)
 
+// Square and thumb art start on the stock poster preset (the plain poster with
+// its logo), which suits most titles; the first preset otherwise.
+const DEFAULT_PRESET = 'stock-poster'
+function defaultPresetId(presets: PresetRecord[]): string {
+  return (presets.find((p) => p.id === DEFAULT_PRESET) || presets[0])?.id || ''
+}
+
 async function loadPresets() {
   loadingPresets.value = true
   try {
-    const res = await fetch(`${apiBase}/api/presets`)
+    const res = await fetch(`${apiBase}/api/presets?include_thumb=1`)
     if (res.ok) {
       templatesData.value = await res.json()
+      // Start on a thumb art preset when there is one, else the poster presets as before.
+      if (!selectedPreset.value && thumbPresets.value.length) {
+        selectedTemplate.value = 'thumbart'
+        selectedPreset.value = thumbPresets.value[0]!.id
+      }
       const tplKeys = templateKeys.value
       if (tplKeys.length && !tplKeys.includes(selectedTemplate.value)) {
         selectedTemplate.value = tplKeys[0] ?? selectedTemplate.value
       }
       const presets = templatesData.value[selectedTemplate.value]?.presets || []
       if (!presets.find((p) => p.id === selectedPreset.value)) {
-        selectedPreset.value = presets[0]?.id || ''
+        selectedPreset.value = defaultPresetId(presets)
       }
     }
   } catch {
@@ -119,7 +153,7 @@ async function loadPresets() {
 watch(selectedTemplate, () => {
   const presets = availablePresets.value
   if (!presets.find((p) => p.id === selectedPreset.value)) {
-    selectedPreset.value = presets[0]?.id || ''
+    selectedPreset.value = defaultPresetId(presets)
   }
 })
 
@@ -127,16 +161,62 @@ watch(selectedTemplate, () => {
 // preset's logo box is tuned for a tall poster; on the short landscape canvas its
 // height-limited logo comes out small, so the size can be raised here.
 const posterShiftY = ref(0)
-const logoScale = ref(150)
-watch(selectedPreset, () => {
+// A poster preset starts at 150% (its logo box is tuned for a tall poster); a thumb
+// art preset is already made for 16:9, so it starts at 100%.
+const logoScale = ref(150)  // backend/batch_art.py THUMB_LOGO_SCALE uses the same default
+watch([selectedTemplate, selectedPreset], () => {
   const preset = availablePresets.value.find((p) => p.id === selectedPreset.value)
   posterShiftY.value = Math.round((Number(preset?.options?.poster_shift_y) || 0) * 100)
+  logoScale.value = isThumbPreset.value ? 100 : 150
 })
+
+// Thumb art designer (v1.9.78): full editor for the chosen thumb art preset.
+const designerOpen = ref(false)
+async function onDesignerSaved(id: string) {
+  await loadPresets()
+  presetChoice.value = `thumbart::${id}`
+  doPreview()
+}
+
+// Save the current look as a thumb art preset (v1.9.77).
+const savingPreset = ref(false)
+const presetMessage = ref<string | null>(null)
+async function saveAsThumbPreset() {
+  const name = window.prompt('Name for the new thumb art preset', '')?.trim()
+  if (!name) return
+  savingPreset.value = true
+  presetMessage.value = null
+  try {
+    const res = await fetch(`${apiBase}/api/presets/thumb-from-poster`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        from_template_id: selectedTemplate.value,
+        from_preset_id: selectedPreset.value,
+        logo_scale: logoScale.value / 100,
+        poster_shift_y: posterShiftY.value / 100,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.detail || `HTTP ${res.status}`)
+    await loadPresets()
+    presetChoice.value = `thumbart::${data.preset_id}`
+    presetMessage.value = `Saved as "${name}". Edit it in Presets, under Thumb art.`
+  } catch (e) {
+    presetMessage.value = e instanceof Error ? e.message : 'Could not save the preset'
+  } finally {
+    savingPreset.value = false
+  }
+}
 
 // Backdrop/logo candidates from TMDb/Fanart -- never the item's current server
 // art, which for a managed library is already a composited render (Quirk #43).
 const resolvedTmdbId = ref<number | null>(props.item.tmdb_id ?? null)
 const availableBackdrops = ref<ImageSource[]>([])
+// Finished thumbs from MediUX, sent as-is (they already carry their own logo/title).
+const readyMade = ref<ImageSource[]>([])
+const readyUrl = ref<string | null>(null)
 const availableLogos = ref<ImageSource[]>([])
 const selectedBackdropUrl = ref<string | null>(null)
 const selectedLogoUrl = ref<string | null>(null)
@@ -158,9 +238,32 @@ const onThumbError = (i: ImageSource) => {
   }
 }
 
+const candidatesNote = ref<string | null>(null)
+
+// The title's own backdrop and logo from its media server (Plex, Jellyfin,
+// Emby), used when TMDb gives no backdrop: no TMDb API key, no match, or none.
+async function serverImages(): Promise<{ backdrop: string | null; logo: string | null }> {
+  const tv = isTv.value ? 1 : 0
+  const one = async (kind: 'backdrop' | 'logo') => {
+    for (const extra of ['', '&force_refresh=1']) {
+      try {
+        const r = await fetch(`${apiBase}/api/${kind}/${encodeURIComponent(props.item.key)}?meta=1&is_tv=${tv}${extra}`)
+        if (r.ok) {
+          const d = await r.json()
+          if (d?.url) return String(d.url)
+        }
+      } catch { /* try the next way */ }
+    }
+    return null
+  }
+  const [backdrop, logo] = await Promise.all([one('backdrop'), one('logo')])
+  return { backdrop, logo }
+}
+
 async function loadCandidates() {
   loadingCandidates.value = true
   candidatesError.value = null
+  candidatesNote.value = null
   try {
     let tmdbId = resolvedTmdbId.value
     if (!tmdbId) {
@@ -174,28 +277,43 @@ async function loadCandidates() {
         resolvedTmdbId.value = tmdbId
       }
     }
+    let problem = ''
+    let data: { backdrops?: ImageSource[]; logos?: ImageSource[]; mediux_thumbs?: ImageSource[] } = {}
     if (!tmdbId) {
-      candidatesError.value = 'No TMDb match found for this title — cannot fetch backdrop/logo candidates.'
-      return
+      problem = 'no TMDb match'
+    } else {
+      const endpoint = isTv.value
+        ? `${apiBase}/api/tmdb/tv/${tmdbId}/images`
+        : `${apiBase}/api/tmdb/${tmdbId}/images`
+      const res = await fetch(endpoint)
+      if (res.ok) {
+        data = await res.json()
+      } else {
+        let detail = ''
+        try { detail = String((await res.json())?.detail || '') } catch { /* no body */ }
+        problem = /API_KEY not set/i.test(detail) ? 'no TMDb API key' : `TMDb error ${res.status}`
+      }
     }
-
-    const endpoint = isTv.value
-      ? `${apiBase}/api/tmdb/tv/${tmdbId}/images`
-      : `${apiBase}/api/tmdb/${tmdbId}/images`
-    const res = await fetch(endpoint)
-    if (!res.ok) {
-      candidatesError.value = `Failed to fetch TMDb images (HTTP ${res.status}).`
-      return
-    }
-    const data = await res.json()
     availableBackdrops.value = data.backdrops || []
-    availableLogos.value = (data.logos || []).filter((l: ImageSource) => {
-      const url = (l.url || '').toLowerCase()
-      return !url.endsWith('.svg') && !url.includes('.svg?')
-    })
+    readyMade.value = data.mediux_thumbs || []
+    availableLogos.value = (data.logos || [])
 
     if (!availableBackdrops.value.length) {
-      candidatesError.value = 'No backdrops found on TMDb/Fanart for this title.'
+      // Fall back to the backdrop and logo the media server already has.
+      const own = await serverImages()
+      if (!own.backdrop) {
+        candidatesError.value = problem === 'no TMDb API key'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Add a TMDb key in Settings → General, or pick another title.'
+          : problem
+            ? `Couldn't load images (${problem}), and your media server has no backdrop for this title.`
+            : 'No backdrops on TMDb/Fanart or your media server for this title.'
+        return
+      }
+      availableBackdrops.value = [{ url: own.backdrop, source: 'server', has_text: false }]
+      if (own.logo) availableLogos.value = [{ url: own.logo, source: 'server' }, ...availableLogos.value]
+      selectedBackdropUrl.value = own.backdrop
+      selectedLogoUrl.value = availableLogos.value[0]?.url || null
+      candidatesNote.value = `Using your media server's backdrop${own.logo ? ' and logo' : ''}${problem ? ` (${problem})` : ' (TMDb has none for this title)'}.`
       return
     }
 
@@ -204,12 +322,25 @@ async function loadCandidates() {
     const defaultBackdrop = textless || availableBackdrops.value[0]
     if (defaultBackdrop) selectedBackdropUrl.value = defaultBackdrop.url
     selectedLogoUrl.value = availableLogos.value[0]?.url || null
+    void repickLogo()
   } catch (e: unknown) {
     candidatesError.value = e instanceof Error ? e.message : 'Failed to load backdrop/logo candidates.'
   } finally {
     loadingCandidates.value = false
   }
 }
+
+// pr-116 edits: start on the logo the preset's logo choice picks (White logo
+// and so on), the same one Send thumb art and title cards use.
+async function repickLogo() {
+  const id = resolvedTmdbId.value
+  if (!id || !availableLogos.value.length) return
+  const url = await pickLogo(id, isTv.value, presetOptions.value as Record<string, unknown>)
+  if (url === undefined) return
+  if (url === null) selectedLogoUrl.value = null
+  else if (availableLogos.value.some(l => l.url === url)) selectedLogoUrl.value = url
+}
+watch(() => [selectedTemplate.value, selectedPreset.value], () => { void repickLogo() })
 
 const bgUrl = computed(() => selectedBackdropUrl.value || '')
 const logoUrl = computed(() => selectedLogoUrl.value)
@@ -293,7 +424,7 @@ function onSendModalConfirm(serverIds: string[]) {
 }
 
 async function doSend(serverIds: string[]) {
-  if (!lastPreview.value) {
+  if (!lastPreview.value && !readyUrl.value) {
     saveError.value = 'Render a preview first.'
     return
   }
@@ -303,6 +434,7 @@ async function doSend(serverIds: string[]) {
   saveMessage.value = null
   saveError.value = null
   const image = lastPreview.value
+  const ready = readyUrl.value
   const results = await Promise.all(chosen.map(async (t) => {
     try {
       const res = await fetch(`${apiBase}/api/media-server/send-thumb-art`, {
@@ -311,7 +443,7 @@ async function doSend(serverIds: string[]) {
         body: JSON.stringify({
           rating_key: t.rating_key,
           server_id: t.server_id,
-          image_data: image,
+          ...(ready ? { image_url: ready } : { image_data: image }),
           is_tv: isTv.value,
           notify: false,
         }),
@@ -337,7 +469,7 @@ async function doSend(serverIds: string[]) {
       libraryId: props.item.library_id,
       title: props.item.title,
       year: props.item.year,
-      imageData: image,
+      ...(ready ? { imageUrl: ready } : { imageData: image }),
     })
     saveMessage.value = `Sent Thumb Art to ${sent.map(labelFor).join(', ')}.`
     currentFailed.value = false
@@ -424,25 +556,37 @@ onMounted(async () => {
         <div v-else-if="candidatesError" class="feedback error">{{ candidatesError }}</div>
 
         <template v-else>
+          <div v-if="candidatesNote" class="feedback">{{ candidatesNote }}</div>
           <div class="controls-row">
             <div class="control">
-              <label>Template</label>
-              <select v-model="selectedTemplate" :disabled="loadingPresets">
-                <option v-for="t in templateKeys" :key="t" :value="t">{{ t }}</option>
+              <label>Preset</label>
+              <select aria-label="Preset" v-model="presetChoice" :disabled="loadingPresets">
+                <optgroup v-if="thumbPresets.length" label="Thumb art presets">
+                  <option v-for="p in thumbPresets" :key="`t-${p.id}`" :value="`thumbart::${p.id}`">{{ p.name || p.id }}</option>
+                </optgroup>
+                <optgroup v-for="t in posterTemplateKeys" :key="t" :label="thumbPresets.length ? 'Poster presets, fitted to 16:9' : 'Poster presets'">
+                  <option v-for="p in (templatesData[t]?.presets || [])" :key="`${t}-${p.id}`" :value="`${t}::${p.id}`">{{ p.name || p.id }}</option>
+                </optgroup>
               </select>
             </div>
-            <div class="control">
-              <label>Preset</label>
-              <select v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
-                <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-              </select>
+            <div class="control control-save">
+              <button class="secondary" :disabled="savingPreset || !selectedPreset" @click="saveAsThumbPreset"
+                title="Save this look (preset, logo size and backdrop position) as a thumb art preset">
+                {{ savingPreset ? 'Saving…' : 'Save as thumb art preset' }}
+              </button>
+              <button class="secondary" :disabled="!selectedPreset" @click="designerOpen = true"
+                :title="isThumbPreset ? 'Edit this thumb art preset with a live preview' : 'Open this poster preset, fitted to 16:9, in the designer. Keep changes with Save as new.'">
+                Open designer
+              </button>
             </div>
           </div>
+          <div v-if="presetMessage" class="feedback">{{ presetMessage }}</div>
 
           <div class="main-row">
             <div class="preview-column">
               <div class="preview-area">
-                <img v-if="lastPreview" :src="lastPreview" alt="Thumb Art preview" class="preview-img" />
+                <img v-if="readyUrl" :src="readyUrl" alt="MediUX thumb" class="preview-img" />
+                <img v-else-if="lastPreview" :src="lastPreview" alt="Thumb Art preview" class="preview-img" />
                 <div v-else-if="previewLoading" class="preview-loading">Rendering…</div>
                 <div v-else class="preview-empty">Pick a backdrop to preview</div>
                 <div v-if="previewLoading && lastPreview" class="preview-loading-overlay">Rendering…</div>
@@ -466,6 +610,24 @@ onMounted(async () => {
             </div>
 
             <div class="picker-column">
+              <div v-if="readyMade.length" class="section">
+                <div class="section-label">
+                  <span>Ready-made from MediUX ({{ readyMade.length }})</span>
+                </div>
+                <div class="poster-grid">
+                  <div
+                    v-for="r in readyMade"
+                    :key="r.url"
+                    class="poster-thumb"
+                    :class="{ active: readyUrl === r.url }"
+                    :title="r.mediux_creator ? `By ${r.mediux_creator} on MediUX` : 'MediUX'"
+                    @click="readyUrl = readyUrl === r.url ? null : r.url"
+                  >
+                    <img :src="thumbSrc(r)" alt="MediUX thumb" @error="onThumbError(r)" />
+                  </div>
+                </div>
+                <div class="section-note">Sent exactly as made. Pick a backdrop below to make your own instead.</div>
+              </div>
               <div class="section">
                 <div class="section-label">
                   <span>Backdrop ({{ filteredBackdrops.length }})</span>
@@ -481,7 +643,7 @@ onMounted(async () => {
                     :key="p.url"
                     class="poster-thumb"
                     :class="{ active: selectedBackdropUrl === p.url }"
-                    @click="selectedBackdropUrl = p.url"
+                    @click="selectedBackdropUrl = p.url; readyUrl = null"
                   >
                     <img :src="thumbSrc(p)" :alt="p.source" @error="onThumbError(p)" />
                     <div v-if="p.has_text === false" class="textless-badge">Textless</div>
@@ -511,9 +673,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Renders this title's template/preset on a 16:9 canvas with the backdrop and logo you
-            pick, then sends it to Jellyfin/Emby's Thumb image (separate from the poster and
-            backdrop, so neither is overwritten). Plex has no Thumb slot.
+            Makes a 16:9 image from the backdrop and logo you pick and sends it to Jellyfin or Emby's Thumb slot. The poster and backdrop stay as they are.
           </div>
         </template>
 
@@ -524,13 +684,13 @@ onMounted(async () => {
 
       <div class="modal-footer">
         <button class="btn-cancel" @click="emit('close')" :disabled="saving || sending">Close</button>
-        <button class="btn-cancel" :disabled="!canRender || saving" @click="doSaveToDisk">
+        <button class="btn-cancel" :disabled="!canRender || saving || !!readyUrl" @click="doSaveToDisk">
           <svg v-if="saving" class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M21 12a9 9 0 11-6.219-8.56"/>
           </svg>
           {{ saving ? 'Saving…' : '💾 Save to Disk' }}
         </button>
-        <button class="btn-send" :disabled="!lastPreview || sending || !targets.length" @click="onSendClick">
+        <button class="btn-send" :disabled="(!lastPreview && !readyUrl) || sending || !targets.length" @click="onSendClick">
           <svg v-if="sending" class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M21 12a9 9 0 11-6.219-8.56"/>
           </svg>
@@ -546,6 +706,14 @@ onMounted(async () => {
     hint="Choose which server(s) to send this Thumb Art to."
     @close="showSendModal = false"
     @send="onSendModalConfirm"
+  />
+  <ThumbArtDesigner
+    v-if="designerOpen"
+    :preset-id="isThumbPreset ? selectedPreset : `poster::${selectedPreset}`"
+    :logo-scale="logoScale / 100"
+    :item="{ key: item.key, title: item.title, year: item.year, mediaType: item.mediaType, tmdb_id: resolvedTmdbId }"
+    @close="designerOpen = false"
+    @saved="onDesignerSaved"
   />
   </Teleport>
 </template>
@@ -563,8 +731,8 @@ onMounted(async () => {
 }
 
 .modal-panel {
-  background: #12151f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
   border-radius: 14px;
   width: 100%;
   max-width: 760px;
@@ -580,21 +748,21 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .modal-title {
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 600;
-  color: #eef2ff;
+  color: var(--text-primary);
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
 .modal-year {
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #6b7a99;
   font-weight: 400;
 }
@@ -609,7 +777,7 @@ onMounted(async () => {
   display: flex;
   transition: color 0.15s;
 }
-.btn-close:hover { color: #eef2ff; }
+.btn-close:hover { color: var(--text-primary); }
 
 .modal-body {
   padding: 18px 20px;
@@ -632,21 +800,27 @@ onMounted(async () => {
   gap: 4px;
 }
 
+.control.control-save {
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
 .control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
 }
 
 .control select {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   outline: none;
 }
 
@@ -666,9 +840,9 @@ onMounted(async () => {
 
 .preview-area {
   position: relative;
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   aspect-ratio: 1 / 1;
   width: 100%;
   display: flex;
@@ -684,10 +858,8 @@ onMounted(async () => {
 }
 
 .poster-shift-control label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
 }
 
@@ -700,17 +872,17 @@ onMounted(async () => {
 
 .poster-shift-control input[type='range'] {
   width: 100%;
-  accent-color: var(--accent, #3dd6b7);
+  accent-color: var(--accent, var(--accent));
 }
 
 .poster-shift-control .slider-num {
   width: 100%;
   padding: 5px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
   text-align: center;
 }
 
@@ -722,7 +894,7 @@ onMounted(async () => {
 
 .preview-loading, .preview-empty {
   color: #6b7a99;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: center;
   padding: 0 16px;
 }
@@ -734,8 +906,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #eef2ff;
-  font-size: 13px;
+  color: var(--text-primary);
+  font-size: var(--fs-small);
 }
 
 .picker-column {
@@ -747,10 +919,8 @@ onMounted(async () => {
 }
 
 .section-label {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: #6b7a99;
   margin-bottom: 8px;
   display: flex;
@@ -769,18 +939,18 @@ onMounted(async () => {
   display: flex;
   transition: color 0.15s;
 }
-.refresh-btn:hover { color: #eef2ff; }
+.refresh-btn:hover { color: var(--text-primary); }
 
 .mini-select {
   padding: 2px 6px;
-  font-size: 10px;
+  font-size: var(--fs-caption);
   text-transform: none;
   letter-spacing: normal;
   font-weight: 500;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   outline: none;
 }
@@ -788,14 +958,14 @@ onMounted(async () => {
 .section-empty {
   grid-column: 1 / -1;
   color: #4a5568;
-  font-size: 12px;
+  font-size: var(--fs-meta);
   padding: 4px 0;
 }
 
 .current-square-art-area {
-  background: #0a0b12;
+  background: var(--surface-strong);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   aspect-ratio: 1 / 1;
   width: 140px;
   display: flex;
@@ -815,8 +985,8 @@ onMounted(async () => {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  color: rgba(255, 255, 255, 0.25);
-  font-size: 11px;
+  color: color-mix(in srgb, var(--text-primary) 25%, transparent);
+  font-size: var(--fs-caption);
   text-align: center;
   padding: 0 8px;
 }
@@ -832,15 +1002,15 @@ onMounted(async () => {
 .poster-thumb {
   position: relative;
   aspect-ratio: 2 / 3;
-  background: #0a0b12;
-  border: 2px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-strong);
+  border: 2px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
   transition: border-color 0.15s, transform 0.1s;
 }
-.poster-thumb:hover { border-color: rgba(61, 214, 183, 0.35); }
-.poster-thumb.active { border-color: var(--accent, #3dd6b7); }
+.poster-thumb:hover { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.poster-thumb.active { border-color: var(--accent, var(--accent)); }
 .poster-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .textless-badge {
@@ -852,7 +1022,7 @@ onMounted(async () => {
   font-weight: 700;
   text-align: center;
   color: #0a0b12;
-  background: var(--accent, #3dd6b7);
+  background: var(--accent, var(--accent));
   border-radius: 3px;
   padding: 1px 2px;
 }
@@ -867,8 +1037,8 @@ onMounted(async () => {
 
 .logo-thumb {
   position: relative;
-  background: #0a0b12;
-  border: 2px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-strong);
+  border: 2px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   border-radius: 6px;
   padding: 6px 10px;
   cursor: pointer;
@@ -879,22 +1049,22 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
 }
-.logo-thumb:hover { border-color: rgba(61, 214, 183, 0.35); }
-.logo-thumb.active { border-color: var(--accent, #3dd6b7); }
+.logo-thumb:hover { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.logo-thumb.active { border-color: var(--accent, var(--accent)); }
 .logo-thumb img { max-height: 28px; max-width: 100px; object-fit: contain; display: block; }
-.logo-thumb.no-logo { font-size: 11px; color: #6b7a99; }
+.logo-thumb.no-logo { font-size: var(--fs-caption); color: #6b7a99; }
 
 .section-note {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: #6b7a99;
   line-height: 1.5;
 }
 
 .feedback {
-  font-size: 13px;
+  font-size: var(--fs-small);
   padding: 10px 14px;
   border-radius: 8px;
-  color: #a8b3cf;
+  color: var(--text-secondary);
 }
 .feedback.error {
   background: rgba(255, 80, 80, 0.1);
@@ -902,9 +1072,9 @@ onMounted(async () => {
   color: #ff8080;
 }
 .feedback.success {
-  background: rgba(61, 214, 183, 0.1);
-  border: 1px solid rgba(61, 214, 183, 0.25);
-  color: #3dd6b7;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
 }
 
 .modal-footer {
@@ -913,34 +1083,34 @@ onMounted(async () => {
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
   flex-shrink: 0;
 }
 
 .btn-cancel {
   background: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #a8b3cf;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-secondary);
   border-radius: 8px;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-.btn-cancel:hover:not(:disabled) { color: #eef2ff; border-color: rgba(255,255,255,0.2); }
+.btn-cancel:hover:not(:disabled) { color: var(--text-primary); border-color: color-mix(in srgb, var(--text-primary) 20%, transparent); }
 .btn-cancel:disabled { opacity: 0.5; cursor: default; }
 
 .btn-send {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--accent, #3dd6b7);
+  background: var(--accent, var(--accent));
   border: none;
   color: #0a0b12;
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -976,4 +1146,19 @@ onMounted(async () => {
 @media (max-width: 640px) {
   .slider-pair { grid-template-columns: 1fr; }
 }
+</style>
+
+<style scoped>
+/* light theme: generated overrides (simposter-v2 UI polish) */
+:root[data-theme='light'] .modal-year { color: var(--text-secondary); }
+:root[data-theme='light'] .btn-close { color: var(--text-secondary); }
+:root[data-theme='light'] .control label { color: var(--text-secondary); }
+:root[data-theme='light'] .poster-shift-control label { color: var(--text-secondary); }
+:root[data-theme='light'] .preview-loading,
+:root[data-theme='light'] .preview-empty { color: var(--text-secondary); }
+:root[data-theme='light'] .section-label { color: var(--text-secondary); }
+:root[data-theme='light'] .refresh-btn { color: var(--text-secondary); }
+:root[data-theme='light'] .logo-thumb.no-logo { color: var(--text-secondary); }
+:root[data-theme='light'] .section-note { color: var(--text-secondary); }
+:root[data-theme='light'] .feedback.error { color: color-mix(in srgb, #ff8080 55%, black); }
 </style>
