@@ -37,6 +37,8 @@ In each library group's **Rules** (Settings → Libraries → **Edit**), add **p
 2. Tick the library under **Libraries** on its Radarr or Sonarr card there (the library's page shows which one it uses).
 3. Add a rule with the source set to Radarr tag or Sonarr tag. The plan applies to every server in the group.
 
+Good to know:
+
 - For rules, Simposter only reads tags (it writes to Radarr or Sonarr only when you use **Add webhook** or **Tag the titles Simposter manages**).
 - Tags are read after each library scan, when you save a group's rules, and when a webhook or a newly scanned title needs its plan (at most once a minute there).
 - Movies are matched by TMDb id, shows by TVDB id (or TMDb id).

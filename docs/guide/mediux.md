@@ -111,6 +111,8 @@ A **boxset** is one creator's artwork for a whole series of titles (for example 
 2. In the bar at the bottom, pick the pieces.
 3. Press **Apply** (it reads **Apply to N movies and follow boxset**, or shows, while **Follow boxset** is ticked). Each title in your library gets its artwork from the boxset and follows it.
 
+After applying:
+
 - **Stop following** keeps the art but stops the updates.
 - A title that follows a boxset's set shows "Part of boxset ..." in its window.
 - Applying again starts on the overlay preset you used last time.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.178 (2026-12-24)
+
+### Fixed
+- Docs site: three bullet lists that followed a numbered list (MediUX → Applying a boxset, Overlays on other artwork → Rules, Title cards → Edit one title card by hand) were drawn as extra numbered steps. They now have a lead-in line and show as bullets.
+
 ## v1.9.177 (2026-12-24)
 
 ### Changed
