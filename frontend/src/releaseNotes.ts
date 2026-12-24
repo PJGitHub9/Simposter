@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.2',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Poster looks: a new Look card on the Image tab turns the background into a duotone, a halftone dot print or a faded retro film still. The logo, text and overlays stay clean, and the look is saved in the preset.',
+          'A 3D logo on the Logo tab, next to the drop shadow: the logo gets a solid side, in a darker shade of the logo or a colour you pick, with a light edge on the front.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.1',
     date: '2026-12-24',
     sections: [

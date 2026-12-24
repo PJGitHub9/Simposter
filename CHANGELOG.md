@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.1.0-beta.2 (2026-12-24)
+
+Second test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: poster looks and the 3D logo.
+
+### Added
+- **Poster looks** (`backend/poster_looks.py`): a Look card on the Image tab of both editors (movies and TV), saved in the preset. It changes only the background, right after it's placed on the canvas and before mattes, fades, vignette, grain, logo, text and overlays, in both render paths (`build_base_poster` and the overlay-cache path in `rendering.py`).
+  - **Duotone**: greyscale with a gentle S-curve, mapped to a shadows and a highlights colour, or both taken from the poster (`look_from_poster`).
+  - **Halftone**: a dot grid with every other row offset, drawn at 2x and scaled down; ink dots on paper (`mono`, two colours) or dots in the poster's own colours (`color`); dot size scales with the canvas.
+  - **Retro film**: lifted blacks, softer whites, warm highlights and cool shadows, less saturation, a warm light leak from one edge, dust and scratches. Seeded from the poster, so it's repeatable and posters don't all match.
+  - `look_strength` mixes the look with the original. No new packages (Pillow and numpy only).
+- **3D logo**: a 3D logo card next to Drop shadow on the Logo tab (`uniform_logo_extrude_*`). Stacked copies of the logo's shape, shaded darker towards the back, in a darker shade of the logo or a picked colour, plus an optional light edge on the face. The light angle works like the drop shadow's, and the drop shadow is cast by the logo and its side together (`logo_with_effects`). Uniform logo templates (posters, thumb art, title cards, backdrops, collections).
+- Template Manager's type-in form has the new Look and 3D logo fields; compact preset exports leave their defaults out.
+- Docs: new page Using Simposter → Poster looks and 3D logo; Poster editor links to it.
+
 ## v2.1.0-beta.1 (2026-12-24)
 
 First test build of the v2.1.0 feature set (overlay pack, poster looks, spoiler blur, subject cut-out), on `webui-overhaul-dev` only. This one adds the overlay pack.

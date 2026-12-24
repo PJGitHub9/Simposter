@@ -1344,7 +1344,8 @@ def build_base_poster(
         # canvas), and no black-border look is wanted here (Quirk #43/#44).
         poster, paste_y = place_on_short_canvas(background, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
                                                 shift_x=poster_shift_x, thumb=options.get("canvas_mode") == "thumb")
-        base.paste(poster, (0, paste_y))
+        from ..poster_looks import apply_look
+        base.paste(apply_look(poster, options), (0, paste_y))
     else:
         # Default 2:3 canvas: shift is a raw pixel paste-offset onto the black
         # base canvas, not a crop-window move -- at larger values this can move
@@ -1352,7 +1353,8 @@ def build_base_poster(
         # border, which is the intended, user-relied-on look here (Quirk #53).
         poster = _resize_cover(background, canvas_w, canvas_h, zoom=poster_zoom, shift_x=poster_shift_x)
         shift_px = int(poster_shift_y * canvas_h)
-        base.paste(poster, (0, shift_px))
+        from ..poster_looks import apply_look
+        base.paste(apply_look(poster, options), (0, shift_px))
 
     # ------------- MATTE + FADE (bottom + top) -------------
     matte_h = int(canvas_h * matte_height_ratio)
