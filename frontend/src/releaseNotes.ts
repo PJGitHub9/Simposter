@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.3',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Spoiler blur for title cards: two new starter overlays blur the card and hide the episode name until the episode is watched. One follows a person you pick (Plex, Jellyfin, Emby and Silo); the other follows a show label (Plex).',
+          'A new rule field, Watched by, for your own title card overlays. A Tautulli Watched webhook from the person you picked turns their cards sharp within seconds; anyone else watching changes nothing.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.2',
     date: '2026-12-24',
     sections: [

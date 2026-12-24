@@ -181,7 +181,9 @@ Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segm
 |----------------|-----------------|------------|
 | `library.new` / `created` | `added` | New media added |
 | `library.update` | `updated` | Metadata updated |
-| `playback.stop` | `watched` | Playback finished |
+| `playback.stop` / `watched` | `watched` | Playback finished / Tautulli's Watched trigger |
+
+**Spoiler blur:** a watched episode by the person a "Watched by" rule names redraws that show's title cards, whatever `event_types` says. Add `"username": "{username}"` and `"grandparent_rating_key": "{grandparent_rating_key}"` to the JSON (see [Spoiler blur](../overlays/spoiler-blur.md#when-the-card-turns-sharp)).
 
 **Test/dry-run:** append `&test=true` — logs the event without generating a poster.
 

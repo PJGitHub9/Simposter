@@ -262,6 +262,8 @@ const previewItemFilePaths = ref<string[]>([])
 const previewItemLists = ref<string[]>([])
 const previewCriticRating = ref('7.5')
 const previewRtCritic = ref('92')
+// Spoiler blur test: has the person a "Watched by" rule names watched the episode?
+const previewWatched = ref<'yes' | 'no'>('no')
 const previewRtAudience = ref('85')
 const previewDaysAdded = ref('3')
 const previewShowStatus = ref('continuing')
@@ -1615,8 +1617,20 @@ const previewServerValues = (): string[] => {
   return [id, type]
 }
 
+/** The names "Watched by" rules use, for the Watched test value. */
+const watchedRuleNames = (): string[] => {
+  const out: string[] = []
+  for (const c of [...(selectedConfig.value?.elements || []).flatMap(el => el.conditions || []), ...(selectedConfig.value?.conditions || [])]) {
+    if (String(c.field || '').toLowerCase() !== 'watched_by') continue
+    for (const v of Array.isArray(c.value) ? c.value : [c.value]) if (v && !out.includes(String(v))) out.push(String(v))
+  }
+  return out
+}
+const watchedValue = () => (previewWatched.value === 'yes' ? watchedRuleNames() : [])
+
 const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
+  watched_by: watchedValue(),
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
   ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
@@ -1675,6 +1689,7 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   else if (previewPosterLevel.value === 'season') meta.season_number = EXAMPLE_EPISODE.season_number
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
+  meta.watched_by = watchedValue()
   // Rotten Tomatoes test scores (fresh/rotten and upright/spilled follow them).
   if (String(previewRtCritic.value).trim() !== '') meta.rt_critic = Number(previewRtCritic.value)
   if (String(previewRtAudience.value).trim() !== '') meta.rt_audience = Number(previewRtAudience.value)
@@ -2622,7 +2637,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewWatched, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 watch([previewCard, previewThumb, selectedMovie], async () => {
@@ -2677,6 +2692,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   requested_seasons: 'requested_seasons', requested_season_count: 'requested_seasons',
   season_requested: 'poster_level', poster_level: 'poster_level',
   rt_critic: 'rt_critic', rt_critic_state: 'rt_critic', rt_audience: 'rt_audience', rt_audience_state: 'rt_audience',
+  watched_by: 'watched_by',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -4230,6 +4246,10 @@ onMounted(() => {
                     <label v-if="showTest('critic_rating')" class="preview-value-field">
                       <span>Critic rating</span>
                       <input type="number" step="0.1" v-model.lazy="previewCriticRating" />
+                    </label>
+                    <label v-if="showTest('watched_by')" class="preview-value-field" title="The person a Watched by rule names. On a real title card this comes from your server.">
+                      <span>Watched the episode</span>
+                      <select v-model="previewWatched"><option value="no">Not yet</option><option value="yes">Yes</option></select>
                     </label>
                     <label v-if="showTest('rt_critic')" class="preview-value-field">
                       <span>Rotten Tomatoes critics %</span>

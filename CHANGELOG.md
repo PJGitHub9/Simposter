@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.1.0-beta.3 (2026-12-24)
+
+Third test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: spoiler blur for title cards.
+
+### Added
+- **Watched by** rule field (`watched_by`, `backend/watched_state.py`): which of the people a rule names have watched a title card's episode. A card is one image for everyone, so it follows one named person; names match without case across a library's servers.
+  - Plex: the server's accounts (`/accounts`); the owner by Plex's watched mark (`viewCount` in `/allLeaves`), anyone else by their play history (`/status/sessions/history/all?accountID=`, read once per person and kept 10 minutes).
+  - Jellyfin/Emby: `/Users`, then `/Users/{id}/Items?ParentId=<show>&IsPlayed=true`.
+  - Silo: profiles of the key's account by the season's episode list read as that profile (`user_data.played`; a PIN profile only when it's the primary one with its PIN saved), other accounts' profiles by each episode's detail (`/admin/users/{id}/profiles/{pid}/catalog/items/{id}`).
+  - Unknown (not a title card, no such person, server unreachable) never passes, so a lookup failure can't blur every card; the render log says why. Results are kept 10 minutes per show and person.
+  - Title card values now carry the show's key and labels (`show_rating_key`, `labels` from the scan), so a label rule works on title cards too.
+- **Spoiler blur starter overlays** (`backend/starter_overlays/spoiler_blur.json`, title card shape): **one person** (whole-overlay rule "Watched by is not <person>", nothing blurred until a real person is picked) and **show label** (label `spoiler`, Plex). Both draw a blur of 60 over the card and the episode code sharp on top. Starter overlays can now set `shape`.
+- **Tautulli**: a `watched` action (Tautulli's Watched trigger) or `playback.stop` for an episode from the person a Watched by rule names redraws that show's title cards about 20 seconds later (`watched_state.on_watched`), whatever `event_types` says; anyone else watching is ignored. Scheduled Overlay Refresh runs check watched state for every server, which covers Jellyfin, Emby and Silo.
+- Overlay editor: the Watched by field with a list of the people on your servers (`GET /api/watched-users`), and a **Watched the episode** test value in the preview.
+- Docs: new page Overlays → Spoiler blur; Tautulli JSON fields in Webhooks.
+
 ## v2.1.0-beta.2 (2026-12-24)
 
 Second test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: poster looks and the 3D logo.

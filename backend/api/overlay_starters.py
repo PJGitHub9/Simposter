@@ -257,6 +257,7 @@ def api_install_starter(starter_id: str, replace: bool = False):
         starter_id, starter.get("name") or starter_id, elements, starter.get("streaming_region") or "US",
         conditions=starter.get("conditions") or [],
         notes=starter.get("notes") or "",
+        shape=starter.get("shape") or None,
     )
     logger.info("[STARTERS] Added '%s': %d image(s) downloaded, %d reused, %d missing, fonts %s",
                 starter.get("name"), saver.saved, saver.reused, len(missing), fonts or "none")

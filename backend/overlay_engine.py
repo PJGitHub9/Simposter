@@ -228,7 +228,7 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "seerr": False, "media_server": False, "facts": []}
+             "maintainerr": False, "seerr": False, "media_server": False, "facts": [], "watched_by": []}
     from .item_facts import ALL_KEYS as _FACT_KEYS
     for element in elements:
         for cond in element.get("conditions") or []:
@@ -251,6 +251,10 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["release"] = True
             elif field == "show_status":
                 needs["status"] = True
+            elif field == "watched_by":
+                for value in (cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]):
+                    if value and str(value) not in needs["watched_by"]:
+                        needs["watched_by"].append(str(value))
             elif field in _FACT_KEYS:
                 if field not in needs["facts"]:
                     needs["facts"].append(field)
@@ -515,6 +519,7 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("seerr", False)
     needs.setdefault("media_server", False)
     needs.setdefault("facts", [])
+    needs.setdefault("watched_by", [])
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
     # Why data a rule needs is missing (shown in the render log by data_summary()).
@@ -715,6 +720,12 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             from .config import logger
             logger.debug("[OVERLAY] MDBList lookup failed: %s", e)
             notes.setdefault("ratings", f"MDBList lookup failed: {e}")
+    if needs["watched_by"]:
+        try:
+            from . import watched_state
+            watched_state.fill(ctx, list(needs["watched_by"]), notes)
+        except Exception as e:  # never fail a render over watched state
+            notes.setdefault("watched_by", f"lookup failed: {e}")
     if needs["facts"]:
         tmdb_id, _tvdb, media_type = _item_ids(ctx)
         try:
@@ -928,6 +939,10 @@ def check_condition(cond: Dict[str, Any], ctx: Dict[str, Any]) -> bool:
     target = cond.get("value")
     field = str(cond.get("field") or "").strip().lower()
     values = _condition_values(cond, ctx)
+    if field == "watched_by" and ctx.get("watched_by") is None:
+        # Unknown (not a title card, or the server couldn't say): never drawn,
+        # so a lookup failure can't blur every card (v2.1.0 spoiler blur).
+        return False
     if field == "resolution":
         target = normalize_resolution(target) if not isinstance(target, list) else [normalize_resolution(t) for t in target]
     if field in _LIST_FIELDS:
@@ -1451,7 +1466,7 @@ FIELD_LABELS = {
     "subtitle_language": "Subtitle language", "subtitle_count": "Number of subtitle languages",
     "post_credits": "Post-credits scene", "oscar_wins": "Oscar wins", "oscar_nominations": "Oscar nominations",
     "emmy_wins": "Emmy wins", "emmy_nominations": "Emmy nominations", "golden_globe_wins": "Golden Globe wins",
-    "award_wins": "Award wins", "award_nominations": "Award nominations",
+    "award_wins": "Award wins", "award_nominations": "Award nominations", "watched_by": "Watched by",
 }
 _OP_WORDS = {
     "eq": "is", "is": "is", "ne": "is not", "not": "is not", "in": "is one of", "not_in": "is none of",
@@ -1730,6 +1745,12 @@ def data_summary(ctx: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
         parts.append(f"streaming ({region}): " + (_short(names, 3) if names else notes.get(key) or "none"))
     if needs["paths"] and notes.get("filepath"):
         parts.append("file: " + notes["filepath"])
+    if needs.get("watched_by"):
+        if ctx.get("watched_by") is not None:
+            seen = ctx.get("watched_by") or []
+            parts.append("watched by " + (_short(seen, 4) if seen else "none of " + _short(needs["watched_by"], 4)))
+        else:
+            parts.append("watched: " + (notes.get("watched_by") or "unknown"))
     if needs.get("facts"):
         shown, keys = [], []
         base_of = {"runtime_text": "runtime", "aspect_ratio_text": "aspect_ratio", "subtitles": "subtitle_language",

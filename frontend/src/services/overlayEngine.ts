@@ -368,6 +368,8 @@ export const checkCondition = (cond: OverlayCondition, ctx: OverlayContext): boo
   } else {
     values = fieldValues(field, ctx)
   }
+  // Unknown watched state never draws (backend check_condition, spoiler blur).
+  if (field === 'watched_by' && (ctx.watched_by === undefined || ctx.watched_by === null)) return false
   if (field === 'resolution') {
     target = Array.isArray(target) ? target.map(normalizeResolution) : normalizeResolution(target)
   }

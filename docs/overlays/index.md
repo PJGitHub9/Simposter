@@ -68,6 +68,7 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 - **MediaInfo - jmxd**: resolution, HDR/Dolby Vision, audio codec and edition badges (needs TRaSH-style file names).
 - **Audience Rating - jmxd**: a green/yellow/red audience score badge, using your media server's audience rating (or MDBList, see [Ratings](ratings-and-lists.md#ratings)).
 - **Ratings & info pills**: IMDb, TMDb and Rotten Tomatoes pills, plus awards, runtime, aspect ratio, subtitles and post-credits pills. Works on Plex, Jellyfin, Emby and Silo; see [Ratings & info pills](info-pills.md) for where each value comes from. Its icons ship with Simposter.
+- **Spoiler blur - one person** and **Spoiler blur - show label**: title cards stay blurred, with the episode name hidden, until the episode is watched or the label is removed. See [Spoiler blur](spoiler-blur.md).
 - **Maintainerr - Leaving Soon**: a red border and "Leaving &lt;day&gt;" text on titles a Maintainerr collection will remove (needs [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)).
 
 ![Starter overlays](../images/starter-overlays.png)

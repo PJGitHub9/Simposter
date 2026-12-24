@@ -1,0 +1,110 @@
+{
+ "version": 1,
+ "overlays": [
+  {
+   "id": "starter-spoiler-blur-user",
+   "name": "Spoiler blur - one person",
+   "shape": "card",
+   "description": "Title cards: blurs the still and hides the episode name until the person you pick has watched the episode. The card shows the episode code instead.",
+   "notes": "After adding it, open its rules (whole-overlay rules at the top) and pick the person in \"Watched by is not\". Until then nothing is blurred. A title card is one image for everyone, so it follows one person. Works on Plex, Jellyfin, Emby and Silo; see the docs page Spoiler blur. Tick it in a title card preset, or in the library's title card overlays.",
+   "credit": {
+    "author": "Simposter",
+    "url": "https://pjgithub9.github.io/Simposter/"
+   },
+   "min_version": "v2.1.0-beta.3",
+   "streaming_region": "US",
+   "fonts": [],
+   "conditions": [
+    {
+     "field": "watched_by",
+     "op": "ne",
+     "value": "Pick a person"
+    }
+   ],
+   "elements": [
+    {
+     "type": "blur",
+     "name": "Spoiler blur",
+     "blur_amount": 60
+    },
+    {
+     "type": "text_label",
+     "placement": "kometa",
+     "name": "Episode code",
+     "text": "{episode_code}",
+     "horizontal_align": "center",
+     "vertical_align": "center",
+     "horizontal_offset": 0,
+     "vertical_offset": -40,
+     "font_family": "Arial",
+     "font_weight": "700",
+     "font_size": 150,
+     "font_color": "#FFFFFF",
+     "stroke_width": 4,
+     "stroke_color": "#00000099"
+    },
+    {
+     "type": "text_label",
+     "placement": "kometa",
+     "name": "Not watched yet",
+     "text": "Not watched yet",
+     "horizontal_align": "center",
+     "vertical_align": "center",
+     "horizontal_offset": 0,
+     "vertical_offset": 110,
+     "font_family": "Arial",
+     "font_weight": "700",
+     "font_size": 60,
+     "font_color": "#FFFFFFCC",
+     "back_color": "#00000080",
+     "back_radius": 24,
+     "back_padding": 14
+    }
+   ]
+  },
+  {
+   "id": "starter-spoiler-blur-label",
+   "name": "Spoiler blur - show label",
+   "shape": "card",
+   "description": "Title cards on Plex: blurs every episode's still and hides its name while the show has the label spoiler. Remove the label to bring the cards back.",
+   "notes": "Add the label spoiler to a show in Plex (labels are Plex only; on Jellyfin, Emby and Silo use Spoiler blur - one person). Change the label in the whole-overlay rule if you like. Tick it in a title card preset, or in the library's title card overlays.",
+   "credit": {
+    "author": "Simposter",
+    "url": "https://pjgithub9.github.io/Simposter/"
+   },
+   "min_version": "v2.1.0-beta.3",
+   "streaming_region": "US",
+   "fonts": [],
+   "conditions": [
+    {
+     "field": "label",
+     "op": "eq",
+     "value": "spoiler"
+    }
+   ],
+   "elements": [
+    {
+     "type": "blur",
+     "name": "Spoiler blur",
+     "blur_amount": 60
+    },
+    {
+     "type": "text_label",
+     "placement": "kometa",
+     "name": "Episode code",
+     "text": "{episode_code}",
+     "horizontal_align": "center",
+     "vertical_align": "center",
+     "horizontal_offset": 0,
+     "vertical_offset": 0,
+     "font_family": "Arial",
+     "font_weight": "700",
+     "font_size": 150,
+     "font_color": "#FFFFFF",
+     "stroke_width": 4,
+     "stroke_color": "#00000099"
+    }
+   ]
+  }
+ ]
+}

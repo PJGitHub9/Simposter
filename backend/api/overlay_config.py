@@ -401,6 +401,28 @@ def _preview_field_ok(name: str) -> bool:
     return base in _PREVIEW_REGIONAL_FIELDS and bool(_re.fullmatch(r"[A-Z]{2}", region))
 
 
+@router.get("/watched-users")
+def api_watched_users(refresh: bool = False):
+    """The people on each media server, for the "Watched by" rule (spoiler
+    blur on title cards, v2.1.0): {"servers": [{id, label, users: [names]}],
+    "errors": {server id: reason}}."""
+    from .. import watched_state
+    from ..media_server import registry
+    out, errors = [], {}
+    servers = [e for e in (db.get_ui_settings() or {}).get("mediaServers") or [] if isinstance(e, dict) and e.get("id")]
+    ids = [str(e["id"]) for e in servers if e.get("enabled", True) is not False]
+    from ..config import settings as _settings
+    if "plex-1" not in ids and _settings.PLEX_URL and _settings.PLEX_TOKEN:
+        ids.insert(0, "plex-1")
+    for sid in ids:
+        try:
+            users = watched_state.list_users(sid, refresh=refresh)
+            out.append({"id": sid, "label": registry.get_server_label(sid), "users": [u["name"] for u in users]})
+        except Exception as e:
+            errors[sid] = str(e)[:200]
+    return {"servers": out, "errors": errors}
+
+
 @router.get("/overlay-preview/episodes")
 def api_overlay_preview_episodes(server_id: str, rating_key: str):
     """A show's episodes, for previewing a title card overlay on one of them."""

@@ -137,6 +137,11 @@ export const FIELDS: FieldDef[] = [
     note: 'Lists from MDBList, WeTrakr, SIMKL or Floppy (set them up in Settings → Sources).',
   },
   {
+    value: 'watched_by', label: 'Watched by', group: 'Item', kind: 'text', placeholder: 'a person on your server',
+    hint: 'Title cards only. "Watched by is not Sam" draws the layer until Sam has watched the episode (the spoiler blur). Pick a name from the list.',
+    note: 'Plex, Jellyfin, Emby and Silo. A card is one image for everyone, so it follows one person.',
+  },
+  {
     value: 'label', label: 'Label', group: 'Item', kind: 'text', placeholder: '4K',
     note: 'Plex only; Jellyfin/Emby items have no labels.',
   },
