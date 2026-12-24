@@ -29,7 +29,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 |---|---|
 | **Artwork and metadata** | TMDb, TVDB and Fanart.tv keys; the MediUX switch and creator ranking (below) |
 | **Overlay ratings** | Where audience and critic ratings come from: your media server, TMDb or MDBList; the MDBList key (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
-| **OMDb** | Free key for the Awards pill and award rules (see [Ratings & info pills](../overlays/info-pills.md#keys)) |
+| **OMDb** | Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see [Ratings & info pills](../overlays/info-pills.md#keys)) |
 | **Lists and other services** | WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr |
 | **Poster API** | The on/off switch (see [Poster API](../poster-api.md)) |
 

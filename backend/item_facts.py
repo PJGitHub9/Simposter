@@ -20,7 +20,7 @@ Where each value comes from (first that has it):
                                                 or Width/Height          .aspect_ratio
   subtitle_language  subtitle streams           Subtitle MediaStreams   subtitles[].language    -
   post_credits       -                          -                       -                       TMDb keywords (movies)
-  awards             -                          -                       -                       OMDb (free key)
+  awards             -                          -                       -                       MDBList, then OMDb (free key)
 
 Values from the media server are read live from the item (one request), then
 kept in the item_facts table for a week, so a render normally asks nothing.
@@ -443,14 +443,47 @@ def omdb_key() -> str:
     return str(getattr(settings, "OMDB_API_KEY", "") or "")
 
 
+_BODIES = (("oscar", r"oscars?|academy awards?"), ("emmy", r"(?:primetime )?emmys?(?: awards?)?"),
+           ("golden_globe", r"golden globes?(?: awards?)?"))
+
+
+def _parse_mdblist_awards(low: str) -> Optional[Dict[str, Any]]:
+    """MDBList's line (IMDb's summary): "Won: Best Picture (Oscars, 2020). Plus 11
+    more wins & 18 nominations." or "Nominated: Best Actor (Oscars, 2020). Plus 3
+    wins & 9 nominations." Only the headline award is named, so a count of Oscars
+    beyond the first isn't in it. None when the text isn't in this shape."""
+    m = re.match(r"\s*(won|nominated)\s*:\s*[^(]*\(([^,)]+)", low)
+    if not m:
+        return None
+    won, body = m.group(1) == "won", m.group(2).strip()
+    out: Dict[str, Any] = {"oscar_wins": 0, "oscar_nominations": 0, "emmy_wins": 0, "emmy_nominations": 0,
+                           "golden_globe_wins": 0}
+    for name, pattern in _BODIES:
+        if re.fullmatch(pattern, body):
+            if won:
+                out[f"{name}_wins"] = 1
+            elif f"{name}_nominations" in out:
+                out[f"{name}_nominations"] = 1
+            break
+    more_wins = re.search(r"(\d+) more wins?", low) or re.search(r"(\d+) wins?", low)
+    noms = re.search(r"(\d+) (?:more )?nominations?", low)
+    out["award_wins"] = (int(more_wins.group(1)) if more_wins else 0) + (1 if won else 0)
+    out["award_nominations"] = (int(noms.group(1)) if noms else 0) + (0 if won else 1)
+    return out
+
+
 def parse_awards(text: Any) -> Dict[str, Any]:
-    """OMDb's Awards line, e.g. "Won 3 Oscars. 160 wins & 335 nominations total"
-    or "Nominated for 2 Primetime Emmys. 10 wins & 20 nominations total"."""
+    """An awards line from OMDb ("Won 3 Oscars. 160 wins & 335 nominations total",
+    "Nominated for 2 Primetime Emmys. 10 wins & 20 nominations total") or from
+    MDBList ("Won: Best Picture (Oscars, 2020). Plus 11 more wins & 18 nominations.")."""
     s = str(text or "").strip()
     if not s or s.upper() == "N/A":
         return {}
-    out: Dict[str, Any] = {}
     low = s.lower()
+    mdb = _parse_mdblist_awards(low)
+    if mdb is not None:
+        return _awards_text(mdb)
+    out: Dict[str, Any] = {}
 
     def grab(pattern: str) -> Optional[int]:
         m = re.search(pattern, low)
@@ -465,6 +498,11 @@ def parse_awards(text: Any) -> Dict[str, Any]:
     noms = grab(r"(\d+) nominations?")
     out["award_wins"] = wins if wins is not None else (out["oscar_wins"] + out["emmy_wins"] + out["golden_globe_wins"])
     out["award_nominations"] = noms if noms is not None else (out["oscar_nominations"] + out["emmy_nominations"])
+    return _awards_text(out)
+
+
+def _awards_text(out: Dict[str, Any]) -> Dict[str, Any]:
+    """Add the short awards_text ("3 Oscars", "Emmy nominee") to parsed awards."""
     if out["oscar_wins"]:
         out["awards_text"] = "Oscar winner" if out["oscar_wins"] == 1 else f"{out['oscar_wins']} Oscars"
     elif out["emmy_wins"]:
@@ -571,6 +609,34 @@ def _item_server(ctx: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def awards_for(media_type: str, tmdb_id: Any, imdb_id: Any) -> Tuple[Dict[str, Any], str]:
+    """v2.1.0-beta.5: awards from MDBList when its key is set, else (or when
+    MDBList has none) from OMDb. ({}, why) when neither has them."""
+    whys = []
+    try:
+        from . import mdblist_client as mdb
+        if mdb.has_key() and (tmdb_id or imdb_id):
+            kind = "show" if media_type in ("show", "tv") else "movie"
+            text, why = mdb.get_awards(kind, tmdb_id=tmdb_id, imdb_id=imdb_id)
+            data = parse_awards(text) if text else {}
+            if data:
+                return data, ""
+            whys.append(why or "MDBList's awards line couldn't be read")
+    except Exception as e:  # noqa: BLE001
+        whys.append(f"MDBList lookup failed: {e}")
+    if omdb_key() or not whys:
+        if not imdb_id:
+            whys.append("no IMDb ID for this item" if tmdb_id else "this item has no TMDb ID")
+        else:
+            data, why = awards(imdb_id)
+            if data:
+                return data, ""
+            whys.append(why or "OMDb has no awards for this title")
+    if not whys or whys == ["no OMDb API key in Settings > Sources"]:
+        return {}, "no MDBList or OMDb API key in Settings > Sources"
+    return {}, "; ".join(whys)
+
+
 def fill(ctx: Dict[str, Any], wanted: set, notes: Dict[str, str], media_type: str, tmdb_id: Any) -> None:
     """Fill the wanted keys that ctx doesn't have yet. Values already in ctx
     (the preview's example values) win. Never raises."""
@@ -656,7 +722,7 @@ def fill(ctx: Dict[str, Any], wanted: set, notes: Dict[str, str], media_type: st
                 ctx["post_credits_text"] = text
     if wanted & set(AWARD_KEYS):
         imdb_id = ctx.get("imdb_id") or extra.get("imdb_id")
-        data, why = awards(imdb_id) if imdb_id else ({}, "no IMDb ID for this item" if tmdb_id else "this item has no TMDb ID")
+        data, why = awards_for(media_type, tmdb_id, imdb_id)
         for k, v in data.items():
             if ctx.get(k) in (None, ""):
                 ctx[k] = v

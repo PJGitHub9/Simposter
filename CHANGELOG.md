@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.0-beta.5 (2026-12-24)
+
+Fifth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): awards from MDBList.
+
+### Changed
+- **The Awards pill and award rules use MDBList first.** With an MDBList key, awards come from the `awards` line of MDBList's single-title lookup (IMDb's summary, e.g. "Won: Best Picture (Oscars, 2020). Plus 11 more wins & 18 nominations."); OMDb is asked only when there's no MDBList key or MDBList has nothing for the title. `item_facts.awards_for()`, `mdblist_client.get_awards()`.
+  - `mdblist_client.normalize()` keeps `awards` from single-title calls (None when absent); a title cached from a batch call is looked up once on its own, which also refreshes its ratings.
+  - `parse_awards()` reads both wordings. MDBList names only the top award, so Oscar and Emmy counts are 1 (or 0) there, and "Oscar winner" stands in for "3 Oscars"; totals of wins and nominations come through from both.
+- Field notes, the OMDb help text in Settings → Sources, the starter's notes and the docs (**Ratings & info pills → Awards: MDBList or OMDb**) say so.
+
 ## v2.1.0-beta.4 (2026-12-24)
 
 Fourth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): title behind the subject. The betas moved here from `webui-overhaul-dev`, which is back on v2.0.3.

@@ -257,8 +257,8 @@ def overlay():
                         "info pills (awards, runtime, aspect ratio, subtitles, post-credits scene) in the bottom-left. "
                         "A pill only shows when its value is known."),
         "notes": ("Simposter's own icons. Where each value comes from (Plex, Jellyfin, Emby, Silo, MDBList, TMDb, "
-                  "OMDb) is in the docs: Overlays > Ratings & info pills. Awards need a free OMDb key "
-                  "(Settings > Sources). Delete the layers you don't want; the others move up to fill the gap."),
+                  "OMDb) is in the docs: Overlays > Ratings & info pills. Awards come from MDBList, or "
+                  "a free OMDb key (Settings > Sources). Delete the layers you don't want; the others move up to fill the gap."),
         "credit": {"author": "Simposter", "url": "https://pjgithub9.github.io/Simposter/"},
         "min_version": "v2.1.0-beta.1",
         "streaming_region": "US",

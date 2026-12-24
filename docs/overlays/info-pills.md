@@ -33,7 +33,7 @@ Simposter uses the first source that has the value. Media server values are read
 | Aspect ratio | ✓ | ✓ | ✓ | ✗ |
 | Subtitles | ✓ | ✓ | ✓ | ✗ |
 | Post-credits | ✗ | ✗ | ✗ | TMDb keywords (movies) |
-| Awards | ✗ | ✗ | ✗ | OMDb (key) |
+| Awards | ✗ | ✗ | ✗ | MDBList (key), else OMDb (key) |
 
 - **Plex's ratings source** is set per library in Plex: Edit library → Advanced → Ratings source. Rotten Tomatoes gives critics and audience; IMDb gives IMDb.
 - **Jellyfin and Emby** have no IMDb or RT audience score of their own (their community rating has no fixed source), so those pills need the MDBList key.
@@ -46,10 +46,24 @@ Simposter uses the first source that has the value. Media server values are read
 | Key | Needed for | Where |
 | --- | --- | --- |
 | None | Runtime, aspect ratio, subtitles, post-credits, TMDb, and any rating your server has | |
-| MDBList (free) | IMDb on Jellyfin/Emby, RT on servers without it | Settings → Sources → MDBList |
-| OMDb (free) | Awards | Settings → Sources → OMDb |
+| MDBList (free) | IMDb on Jellyfin/Emby, RT on servers without it, awards | Settings → Sources → MDBList |
+| OMDb (free) | Awards, if you don't use MDBList | Settings → Sources → OMDb |
 
-Without a key the pill just stays off, and the render log says why ("no OMDb API key in Settings > Sources").
+Without a key the pill just stays off, and the render log says why ("no MDBList or OMDb API key in Settings > Sources").
+
+## Awards: MDBList or OMDb
+
+With both keys set, MDBList is asked first and OMDb only when MDBList has nothing for the title. Both pass on IMDb's awards summary, worded differently, so the counts differ a little:
+
+| | MDBList | OMDb |
+| --- | --- | --- |
+| What it says | The top award by name, plus a total: "Won: Best Picture (Oscars, 2020). Plus 11 more wins & 18 nominations." | Counts: "Won 3 Oscars. 160 wins & 335 nominations total." |
+| Pill text | "Oscar winner", "Emmy nominee", "Golden Globe winner", or "12 award wins" | "3 Oscars", "Emmy winner", "Oscar nominee"... |
+| Oscar and Emmy counts in rules | 1 when the top award is one, otherwise 0 | The real count |
+| Total wins and nominations | ✓ | ✓ |
+| Requests | None extra for a title MDBList already looked up alone; one for a title it only had from a batch lookup | One per title, kept like ratings |
+
+So a rule such as **Oscar wins ≥ 2** only works with OMDb. "Won an Oscar" (Oscar wins ≥ 1) works with both when the Oscar is the top award.
 
 ## Using the values in your own overlays
 

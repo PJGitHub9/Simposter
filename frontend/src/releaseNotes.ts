@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.5',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Awards on overlays now come from MDBList when you have an MDBList key, so you don\'t need an OMDb key too. OMDb still works on its own, and is used when MDBList has nothing for a title. MDBList names only the top award, so it shows "Oscar winner" where OMDb shows "3 Oscars".',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.4',
     date: '2026-12-24',
     sections: [

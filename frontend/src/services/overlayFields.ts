@@ -127,10 +127,10 @@ export const FIELDS: FieldDef[] = [
     options: opts([['during', 'During the credits'], ['after', 'After the credits'], ['both', 'Both'], ['none', 'None']]),
     note: 'Movies only; from TMDb keywords.',
   },
-  { value: 'oscar_wins', label: 'Oscar wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb API key.' },
-  { value: 'oscar_nominations', label: 'Oscar nominations', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb API key.' },
-  { value: 'emmy_wins', label: 'Emmy wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb API key.' },
-  { value: 'award_wins', label: 'Award wins (all)', group: 'Info', kind: 'number', placeholder: '5', note: 'Needs an OMDb API key.' },
+  { value: 'oscar_wins', label: 'Oscar wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
+  { value: 'oscar_nominations', label: 'Oscar nominations', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
+  { value: 'emmy_wins', label: 'Emmy wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
+  { value: 'award_wins', label: 'Award wins (all)', group: 'Info', kind: 'number', placeholder: '5', note: 'Needs an OMDb or MDBList API key.' },
   {
     value: 'list', label: 'On a list', group: 'Lists', kind: 'list',
     placeholder: 'Paste a MDBList, WeTrakr, SIMKL or Floppy list link',
@@ -434,8 +434,8 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'aspect_ratio_text', label: 'Aspect ratio (2.39:1)', group: 'Info', example: '2.39:1', note: 'Movies and title cards' },
   { key: 'subtitles', label: 'Subtitle languages (EN · ES · FR)', group: 'Info', example: 'EN · ES · FR', note: 'Movies and title cards' },
   { key: 'post_credits_text', label: 'Post-credits scene (After credits)', group: 'Info', example: 'After credits', note: 'Movies only' },
-  { key: 'awards_text', label: 'Awards (3 Oscars, Emmy nominee)', group: 'Info', example: '3 Oscars', note: 'Needs an OMDb API key' },
-  { key: 'oscar_wins', label: 'Oscar wins', group: 'Info', example: '3', note: 'Needs an OMDb API key' },
+  { key: 'awards_text', label: 'Awards (3 Oscars, Emmy nominee)', group: 'Info', example: '3 Oscars', note: 'Needs an OMDb or MDBList API key' },
+  { key: 'oscar_wins', label: 'Oscar wins', group: 'Info', example: '3', note: 'Needs an OMDb or MDBList API key' },
   { key: 'episode_code', label: 'Episode code', group: 'Episode', example: 'S01E05', note: 'Title cards only' },
   { key: 'episode_title', label: 'Episode title', group: 'Episode', example: 'Pilot', note: 'Title cards only' },
   { key: 'episode', label: 'Episode number', group: 'Episode', example: '5', note: 'Title cards only' },
@@ -471,7 +471,7 @@ export const ITEM_FACT_EXAMPLES: Record<string, unknown> = {
   award_wins: 160, award_nominations: 335, awards_text: '3 Oscars',
 }
 
-/** Fields and {text} values that only have data with an OMDb API key. */
+/** Fields and {text} values that only have data with an OMDb or MDBList API key (awards). */
 export const needsOmdb = (item: { note?: string }): boolean => /OMDb/.test(item.note || '')
 
 /** Fields and {text} values that only have data with an MDBList API key. */

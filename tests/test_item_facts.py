@@ -104,6 +104,50 @@ def test_awards_need_an_omdb_key():
     assert "awards_text" not in ctx and "OMDb API key" in notes["awards"], notes
 
 
+def test_mdblist_awards_lines():
+    a = item_facts.parse_awards("Won: Best Picture (Oscars, 2020). Plus 11 more wins & 18 nominations.")
+    assert a["oscar_wins"] == 1 and a["award_wins"] == 12 and a["award_nominations"] == 18 and a["awards_text"] == "Oscar winner", a
+    b = item_facts.parse_awards("Won: Best Television Series, Drama (Golden Globes, 2024). Plus 11 more wins & 18 nominations.")
+    assert b["golden_globe_wins"] == 1 and b["oscar_wins"] == 0 and b["awards_text"] == "Golden Globe winner", b
+    c = item_facts.parse_awards("Nominated: Best Actor (Primetime Emmys, 2019). Plus 3 wins & 9 nominations.")
+    assert c["emmy_nominations"] == 1 and c["award_wins"] == 3 and c["award_nominations"] == 10 and c["awards_text"] == "Emmy nominee", c
+    d = item_facts.parse_awards("Won: Best Film (BAFTA Awards, 2021). Plus 1 more win & 4 nominations.")
+    assert d["award_wins"] == 2 and d["awards_text"] == "2 award wins", d
+
+
+def test_awards_mdblist_first_then_omdb():
+    import backend.mdblist_client as mdb
+    saved = (mdb.has_key, mdb.get_awards, item_facts.omdb_key, item_facts.awards)
+    omdb_calls = []
+    item_facts.awards = lambda imdb: omdb_calls.append(imdb) or (item_facts.parse_awards("Won 3 Oscars. 9 wins"), "")
+    item_facts.omdb_key = lambda: "k"
+    mdb.has_key = lambda: True
+    try:
+        mdb.get_awards = lambda kind, tmdb_id=None, imdb_id=None: ("Won: Best Picture (Oscars, 2020). Plus 1 more win.", "")
+        data, why = item_facts.awards_for("movie", 1, "tt1")
+        assert data["awards_text"] == "Oscar winner" and not omdb_calls and not why          # MDBList first
+        mdb.get_awards = lambda kind, tmdb_id=None, imdb_id=None: (None, "MDBList has no awards for this title")
+        data, why = item_facts.awards_for("movie", 1, "tt1")
+        assert data["awards_text"] == "3 Oscars" and omdb_calls == ["tt1"]                   # then OMDb
+        item_facts.omdb_key = lambda: ""
+        data, why = item_facts.awards_for("movie", 1, "tt1")
+        assert data == {} and "MDBList has no awards" in why                                 # MDBList only
+        mdb.has_key = lambda: False
+        item_facts.omdb_key = lambda: "k"
+        data, why = item_facts.awards_for("movie", 1, "tt1")
+        assert data["awards_text"] == "3 Oscars"                                             # OMDb only
+    finally:
+        mdb.has_key, mdb.get_awards, item_facts.omdb_key, item_facts.awards = saved
+
+
+def test_mdblist_normalize_keeps_awards_from_single_calls_only():
+    import backend.mdblist_client as mdb
+    one = mdb.normalize({"ratings": [], "awards": "Won: Best Picture (Oscars, 2020)."})
+    assert one["awards"].startswith("Won:")
+    assert mdb.normalize({"ratings": []})["awards"] is None
+    assert "awards" not in mdb.normalize({"ratings": [], "awards": "x"}, batch=True)
+
+
 def test_post_credits_from_tmdb_keywords():
     import backend.tmdb_client as tc
     real = tc._cached_tmdb_get
@@ -163,6 +207,7 @@ def test_pills_render_and_queue_without_gaps():
 
 if __name__ == "__main__":
     _harness.run([test_plex_ratings_follow_their_image, test_jellyfin_and_silo, test_texts,
-                  test_fill_uses_the_server_then_falls_back, test_awards_need_an_omdb_key,
+                  test_fill_uses_the_server_then_falls_back, test_awards_need_an_omdb_key, test_mdblist_awards_lines, test_awards_mdblist_first_then_omdb,
+                  test_mdblist_normalize_keeps_awards_from_single_calls_only,
                   test_post_credits_from_tmdb_keywords, test_starter_overlay_installs_with_its_own_icons,
                   test_pills_render_and_queue_without_gaps])

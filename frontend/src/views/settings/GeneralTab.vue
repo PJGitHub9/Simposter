@@ -771,7 +771,7 @@ const timezones = computed(() => {
               </button>
             </div>
             <span v-if="omdbResult" :class="['api-test-result', omdbResult.ok ? 'success' : 'error']">{{ omdbResult.message }}</span>
-            <span class="help-text">Only the Awards pill and award rules need it. Free key at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> (1,000 lookups a day; results are stored).</span>
+            <span class="help-text">For the Awards pill and award rules when you don't use MDBList (MDBList is used first when both keys are set). Free key at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> (1,000 lookups a day; results are stored).</span>
           </label>
         </div>
       </details>
