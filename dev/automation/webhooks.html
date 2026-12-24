@@ -733,8 +733,6 @@
       
         
       
-        
-      
     
     
     
@@ -851,34 +849,6 @@
     
   
     Poster editor
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../guide/poster-looks.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Poster looks and 3D logo
   
 
     
@@ -1230,10 +1200,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -1331,62 +1297,6 @@
     
   
     Ratings and lists
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../overlays/info-pills.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Ratings & info pills
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Spoiler blur
   
 
     
@@ -2986,13 +2896,12 @@ Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segm
 <td>Metadata updated</td>
 </tr>
 <tr>
-<td><code>playback.stop</code> / <code>watched</code></td>
+<td><code>playback.stop</code></td>
 <td><code>watched</code></td>
-<td>Playback finished / Tautulli's Watched trigger</td>
+<td>Playback finished</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Spoiler blur:</strong> a watched episode by the person a "Watched by" rule names redraws that show's title cards, whatever <code>event_types</code> says. Add <code>"username": "{username}"</code> and <code>"grandparent_rating_key": "{grandparent_rating_key}"</code> to the JSON (see <a href="../overlays/spoiler-blur.html#when-the-card-turns-sharp">Spoiler blur</a>).</p>
 <p><strong>Test/dry-run:</strong> append <code>&amp;test=true</code> — logs the event without generating a poster.</p>
 <h2 id="debugging-a-webhook-that-isnt-firing">Debugging a webhook that isn't firing<a class="headerlink" href="#debugging-a-webhook-that-isnt-firing" title="Permanent link">&para;</a></h2>
 <p>This is a general troubleshooting checklist — two of the steps below use test tools that are easy to confuse with each other, so read #2 and #5 carefully: they're different things.</p>
