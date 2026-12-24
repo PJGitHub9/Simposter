@@ -22,9 +22,12 @@ exclude_docs: |
   /WEBHOOKS.md
   /README.md
   requirements.txt
+  /overrides/
 
 theme:
   name: material
+  # Adds the "you're reading the dev docs" banner (docs/overrides/main.html).
+  custom_dir: docs/overrides
   logo: assets/icon.png
   favicon: assets/icon.png
   palette:
@@ -60,6 +63,15 @@ theme:
 
 extra_css:
   - assets/extra.css
+
+# Versioned docs: mike publishes each branch into its own folder on the gh-pages
+# branch (main as "stable", also called "latest", and webui-overhaul-dev as "dev"),
+# and Material shows a version picker next to the site name. See docs.yml.
+extra:
+  version:
+    provider: mike
+    default: stable
+    alias: true
 
 plugins:
   - search

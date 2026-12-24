@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.0.1 (2026-12-24)
+
+Docs and maintenance only. No changes in the app itself.
+
+### Added
+- **Docs version picker.** The docs site gets Material's version selector next to the site name, with two versions built by [mike](https://github.com/jimporter/mike) on the `gh-pages` branch: **stable** (from `main`, also called `latest`, and the one the site opens on) and **dev** (from `webui-overhaul-dev`). The dev docs show a banner saying they can describe features that aren't in the latest image yet, with a link to the stable docs (`docs/overrides/main.html`). `mike==2.2.0` is in `docs/requirements.txt`; `mkdocs.yml` has `extra.version` and `theme.custom_dir`.
+- `.github/workflows/docs.yml` has a new `versions` job: pushes to `main` publish `stable` (alias `latest`, set as default), pushes to `webui-overhaul-dev` publish `dev`, one at a time. It also puts `.github/docs-404.html` at the root of `gh-pages` as `404.html`, so old links without a version (such as `/Simposter/getting-started/install.html` in the README) open the same page in the stable docs.
+- The old GitHub Actions Pages deploy from `webui-overhaul-dev` stays until the repository's Pages source is switched to **Deploy from a branch**, `gh-pages`, `/ (root)`; the versioned site goes live then, and the old deploy job will be removed.
+
+### Notes
+- **Dependabot alert (Pillow, GHSA-rr9w-vmjp-9cg9, moderate)**: ImageMath integer divide or modulo can crash on a crafted 32-bit TIFF. It covers every Pillow release up to 13.0.0, and there is no fixed release yet, so nothing to update to. Simposter never uses ImageMath, so it isn't affected. Dependabot's weekly pip check will open an update once Pillow publishes a fix.
+
 ## v2.0.0 (2026-12-24)
 
 Simposter v2 is now the stable release: `main` and the `latest` image move from v1.8.107 to v2.0.0. Same code as v1.9.180 on `webui-overhaul-dev`, plus the docs changes below.
