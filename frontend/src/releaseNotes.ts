@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.179',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A new starter title card preset, simposter-titlecardcoded: the simposter-titlecard look with the episode code (S01E05) under the episode name, using the second text box. Get it with Presets \u2192 Import \u2192 Import Simposter defaults.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.178',
     date: '2026-12-24',
     sections: [

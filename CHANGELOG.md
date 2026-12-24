@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.179 (2026-12-24)
+
+### Added
+- **Simposter defaults** (simposter-assets `presets/defaults.json`, no app code change): a fourth starter title card preset, **simposter-titlecardcoded**. It's simposter-titlecard with the episode code (`{episode_code}`, 48 px, box 1500×100 at y 88%) in the second text box, and the main text box 152 px high instead of 302 so the episode name sits above it. It has no overlays. `min_version` v1.9.169, so older installs skip it. Imported with Presets → Import → **Import Simposter defaults**.
+- Docs, Presets: the starter presets box says they include thumb art and title card presets.
+
 ## v1.9.178 (2026-12-24)
 
 ### Fixed

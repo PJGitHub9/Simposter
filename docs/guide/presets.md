@@ -21,7 +21,7 @@ Backdrops are sent as they are (from TMDb, MediUX or the server), so they have n
 Presets can be exported and imported as JSON, and shared between installs.
 
 !!! info "Starter presets"
-    A small set ships with Simposter (a few poster presets plus Kometa collection presets).
+    A small set ships with Simposter: a few poster presets, thumb art and title card presets (one with the episode code under the episode name), and Kometa collection presets.
 
     - **Imported** automatically at the end of the setup wizard, or any time with **Import** → **Import Simposter defaults** at the top of the Presets page.
     - **Kept current**: they're read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update. Importing again updates the defaults; presets with other names aren't touched.
