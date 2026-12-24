@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v1.9.177',
+    date: '2026-12-24',
+    sections: [
+      { title: 'Changed', items: ['The docs website is easier to scan: long paragraphs are now tables, lists and diagrams, and the comparison with Posterizarr is up to date. No changes in the app itself.'] },
+    ],
+  },
+  {
     version: 'v1.9.176',
     date: '2026-12-23',
     sections: [

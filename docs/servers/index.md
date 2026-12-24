@@ -30,7 +30,7 @@ Jellyfin and Emby have no equivalent for these:
 
 - **Square art**: it's a Plex artwork type.
 - **Labels**: the labels to remove when sending (each library group's Edit view), "Plex label to add" (Settings → Automation), Kometa compatibility, poster plan label rules, the Overlay Refresh label and the **Label** overlay rule only apply to Plex items.
-- **Edition**: the edition overlay badge and rule read Plex's edition field. On Jellyfin/Emby, match the edition tag in the file name instead (see [OVERLAYS.md](../overlays/building.md#show-when-rules)).
+- **Edition**: the edition overlay badge and rule read Plex's edition field. On Jellyfin/Emby, match the edition tag in the file name instead (see [Building overlays](../overlays/building.md#show-when-rules)).
 
 ## Server maintenance
 

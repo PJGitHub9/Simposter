@@ -23,7 +23,15 @@ The same manual editor used for movies/TV, with your poster presets, made collec
 
 ### Kometa collections
 
-A dedicated editor, with its own Collection (Kometa) presets, modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions — flat color or a live-referenced background texture, a 5-style gradient dropdown, centered logo (width-only resize, vertical-offset positioning — matching that script's own logo placement, not a bounding-box system), text, border. Credit to bullmoose00 for the original tool this editor's mechanics are built on. Pulls its background textures and a categorized logo library (aspect ratio, award, franchise, genre, streaming platform, studio, etc.) live from the [Kometa-Team/Defaults-Image-Creation](https://github.com/Kometa-Team/Defaults-Image-Creation) repo, so new textures/logos there show up automatically with no update needed on your end.
+A dedicated editor, with its own Collection (Kometa) presets, modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions. Credit to bullmoose00 for the original tool this editor's mechanics are built on.
+
+| Part | What you get |
+|---|---|
+| **Background** | Flat colour or a live-referenced background texture |
+| **Gradient** | A 5-style gradient dropdown |
+| **Logo** | Centred, with width-only resize and vertical-offset positioning (matching that script's own logo placement, not a bounding-box system) |
+| **Text and border** | As in Kometa's posters |
+| **Textures and logo library** | Pulled live from the [Kometa-Team/Defaults-Image-Creation](https://github.com/Kometa-Team/Defaults-Image-Creation) repo, with logos by category (aspect ratio, award, franchise, genre, streaming platform, studio, etc.), so new textures and logos there show up with no update needed on your end |
 
 ![Kometa collection editor](../images/kometa-collection.png)
 
@@ -35,7 +43,12 @@ A dedicated editor, with its own Collection (Kometa) presets, modeled directly o
 
 ## Fanart.tv and collections
 
-This is the one non-obvious part: TMDb has **no artwork endpoint for Collections at all** — but Fanart.tv's contributor community tags franchise-wide logos under the TMDb collection's own ID (inside its regular movie-artwork namespace). Both collection types fetch this automatically. **Without a Fanart.tv API key, Collection posters have no automatic logo source** — you'd be uploading every collection logo by hand. Set one in Settings → Sources or during the setup wizard; it's free at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/).
+!!! warning "Get a free Fanart.tv key for collection logos"
+    **Without a Fanart.tv API key, collection posters have no automatic logo source**, and you'd be uploading every collection logo by hand. Set one in Settings → Sources or during the setup wizard; it's free at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/).
+
+- TMDb has **no artwork endpoint for collections at all**.
+- Fanart.tv's contributor community tags franchise-wide logos under the TMDb collection's own ID (inside its regular movie-artwork namespace).
+- Both collection types fetch this automatically.
 
 For collections Fanart has no art for (studio/curated/genre collections with no single representative franchise, e.g. "Christmas Movies"), the Simposter collection editor's Logo section has an **"Import Logo From Movie"** picker — pulls in a member movie's own logo instead.
 

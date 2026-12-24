@@ -28,7 +28,7 @@ When an item exists on several servers, sending opens a picker where you choose 
 - If an item exists on both Plex and Jellyfin, it's generated once (from the Plex side) and then sent to the other servers. If Jellyfin hadn't imported the file yet when the poster was made, Jellyfin's next scan sends it the same poster.
 - A normal scan only re-downloads a poster that changed on the server since the last scan (for example after Kometa or someone else replaced it). **Scan and re-download all art** re-downloads everything.
 
-Webhooks (Radarr/Sonarr) can target a whole library group. See [WEBHOOKS.md](../automation/webhooks.md#library-groups).
+Webhooks (Radarr/Sonarr) can target a whole library group. See [Webhooks](../automation/webhooks.md#library-groups).
 
 ## Keep Plex and Jellyfin the same
 

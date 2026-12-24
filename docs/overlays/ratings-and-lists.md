@@ -36,11 +36,19 @@ For a list rule, choose **On a list** and paste the list's URL (`https://mdblist
 - **SIMKL**: a client ID from an app registered at simkl.com/settings/developer as **TV, devices & command line**, then **Connect account** (approve the code on simkl.com). Every SIMKL list needs the connection. Plan to Watch, Watching, Completed, On Hold and Dropped work on a free account; custom lists need SIMKL PRO or VIP.
 - **Floppy**: your server's address (e.g. `http://192.168.1.10:8000`) and an app token from Floppy's Settings → Integrations → App tokens, with the `lists:read` scope.
 
-In the rule, the dropdown lists your own lists from every connected service, grouped by service. To use someone else's public list, choose **Paste a list link…** and paste its link. Lists are matched by TMDb ID and re-fetched as often as [Scheduler](refresh.md#scheduler) says; until then the stored copy is used, so a render never waits on a list service. If a service can't be reached, layers that need its list stay off and the overlay log says why.
+In the rule, the dropdown lists your own lists from every connected service, grouped by service.
+
+- **Someone else's public list**: choose **Paste a list link…** and paste its link.
+- **Matching**: lists are matched by TMDb ID.
+- **Freshness**: re-fetched as often as [Scheduler](refresh.md#scheduler) says; until then the stored copy is used, so a render never waits on a list service.
+- **Service down**: layers that need its list stay off, and the overlay log says why.
 
 ### Maintainerr leaving dates
 
-[Maintainerr](https://github.com/Maintainerr/Maintainerr) removes items after they've been in one of its collections for a set number of days. Simposter can show that date on the poster. Add Maintainerr's address (e.g. `http://192.168.1.10:6246`) in **Settings → Sources → Maintainerr** and click **Test** (needs Maintainerr 3.20 or newer; the API key is optional, only for a proxy that asks for one). Turn off Maintainerr's own overlays for these items, or the two will keep replacing each other's posters.
+[Maintainerr](https://github.com/Maintainerr/Maintainerr) removes items after they've been in one of its collections for a set number of days. Simposter can show that date on the poster.
+
+1. Add Maintainerr's address (e.g. `http://192.168.1.10:6246`) in **Settings → Sources → Maintainerr** and click **Test**. It needs Maintainerr 3.20 or newer; the API key is optional, only for a proxy that asks for one.
+2. Turn off Maintainerr's own overlays for these items, or the two will keep replacing each other's posters.
 
 Text values (Insert value → Maintainerr):
 
@@ -83,9 +91,23 @@ Show when fields (group Seerr):
 
 **Series or season poster**: the **Poster** field (group Item) is *Series poster*, *Season poster* or *Movie poster*. Add `Poster is Season poster` to a layer to keep it off the series poster, or `Poster is Series poster` for the other way round. (A preset can also give its season posters different overlays altogether.)
 
-On a **season poster**, the Seerr values use only the requests that asked for that season: `{requested_by}` is whoever requested that season, and `{seerr_status}` is that season's own status (e.g. *Processing* while it downloads, even when the show is *Partially available*). A season nobody requested has no Seerr values, so `Requested by` layers aren't drawn on it; use **This season requested is No** to mark those seasons. `{requested_seasons}` lists the whole show's requested seasons on every poster.
+On a **season poster**, the Seerr values use only the requests that asked for that season:
 
-**Requester avatar**: an **Image** layer can show the requester's profile picture: set its **Source** to *Seerr: avatar of whoever requested it*. A Kometa-placed **Text** layer can put it next to the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`. **Round** cuts it to a circle; at scale 1 it's 150 px square. Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar) and are kept for a week. In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
+| Value | On a season poster |
+|---|---|
+| `{requested_by}` | Whoever requested that season |
+| `{seerr_status}` | That season's own status (e.g. *Processing* while it downloads, even when the show is *Partially available*) |
+| `{requested_seasons}` | The whole show's requested seasons, on every poster |
+
+A season nobody requested has no Seerr values, so `Requested by` layers aren't drawn on it; use **This season requested is No** to mark those seasons.
+
+**Requester avatar**: show the requester's profile picture.
+
+- **Image layer**: set its **Source** to *Seerr: avatar of whoever requested it*.
+- **Next to text**: a Kometa-placed **Text** layer can put it beside the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`.
+- **Round** cuts it to a circle; at scale 1 it's 150 px square.
+- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar), and are kept for a week.
+- In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
 
 - Declined requests are ignored; pending, approved and available ones count.
 - Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season poster uses the requests for that season (see above).
@@ -93,4 +115,13 @@ On a **season poster**, the Seerr values use only the requests that asked for th
 
 Example: a text layer `Requested by {requested_by}`. Titles nobody requested (added by hand) get no layer.
 
-Every active Maintainerr collection counts, whatever its action, including ones that only unmonitor, change the quality profile or do nothing (a "do nothing" collection with no day count makes its items due today). To show only real removals, add a **Maintainerr collection** rule naming the collections that delete. An item in several collections uses the earliest date, as Maintainerr does. The Plex and Jellyfin copies of a title get the same date. A season in a season collection gets its own date; any other season gets its show's. Simposter fetches Maintainerr's collections at most once an hour while rendering, and always just before an Overlay Refresh run. Because `{leaving}` changes from day to day, give the library group a daily [Overlay Refresh](refresh.md) (e.g. `5 0 * * *`); the page shows a hint when it doesn't run daily. Postponing an item in Maintainerr moves its date, and the next refresh updates the poster.
+**Which date is shown**
+
+- **Every active Maintainerr collection counts**, whatever its action, including ones that only unmonitor, change the quality profile or do nothing (a "do nothing" collection with no day count makes its items due today). To show only real removals, add a **Maintainerr collection** rule naming the collections that delete.
+- **In several collections**: the earliest date, as Maintainerr does.
+- **Plex and Jellyfin copies** of a title get the same date.
+- **Seasons**: a season in a season collection gets its own date; any other season gets its show's.
+- **Postponing** an item in Maintainerr moves its date, and the next refresh updates the poster.
+
+!!! tip "Refresh daily"
+    Because `{leaving}` changes from day to day, give the library group a daily [Overlay Refresh](refresh.md) (e.g. `5 0 * * *`); the page shows a hint when it doesn't run daily. Simposter fetches Maintainerr's collections at most once an hour while rendering, and always just before an Overlay Refresh run.

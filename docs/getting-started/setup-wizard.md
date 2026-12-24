@@ -1,7 +1,5 @@
 # Setup wizard
 
-![Your poster look](../images/wizard-look.png)
-
 The first time you open Simposter, a setup wizard walks you through everything. It takes about five minutes. Have these ready:
 
 - your media server's address and credentials: a **Plex token** (or use **Sign in with Plex** in the wizard; [how to find a token by hand](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)) and/or a **Jellyfin/Emby API key** (Dashboard → API Keys)
@@ -9,6 +7,24 @@ The first time you open Simposter, a setup wizard walks you through everything. 
 - optionally, your Radarr/Sonarr address and API key
 
 Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter presets and closes it without changing anything else.
+
+??? abstract "The 14 steps at a glance"
+    | # | Step | You decide |
+    |---|---|---|
+    | 1 | [Welcome and servers](#1-welcome-and-servers) | Which servers, or none (Poster API only) |
+    | 2 | [Connect](#2-connect) | Each server's address and token |
+    | 3 | [Libraries](#3-libraries) | Which libraries Simposter manages |
+    | 4 | [Library groups](#4-library-groups) | Which libraries are the same library on different servers |
+    | 5 | [API keys](#5-api-keys) | TMDb (required), TVDB and Fanart.tv |
+    | 6 | [Your poster look](#6-your-poster-look) | Default preset, starter overlays, other artwork for new titles |
+    | 7 | [Radarr & Sonarr](#7-radarr--sonarr-optional) | Which Radarr/Sonarr serves each library, webhooks, tags |
+    | 8 | [Group settings](#8-group-settings) | Each library's artwork plan, MediUX creators, rules |
+    | 9 | [Extras](#9-extras-optional) | Maintainerr, MDBList and list services |
+    | 10 | [Automation](#10-automation) | Kometa label, Plex label, logos, Overlay Refresh, scans |
+    | 11 | [Performance](#11-performance) | Existing posters, render count, file format |
+    | 12 | [Notifications](#12-notifications) | Apprise URLs |
+    | 13 | [Your existing titles](#13-your-existing-titles) | What happens to titles already there, and a backup first |
+    | 14 | [Finish](#14-finish) | A summary |
 
 ## 1. Welcome and servers
 
@@ -52,13 +68,31 @@ Pick the **default preset** new posters use (each is shown on a sample poster), 
 
 <img src="../images/wizard-arr.png" alt="Radarr and Sonarr" width="420">
 
-Add Radarr and/or Sonarr; each shows its address (host and port) so you can tell them apart. Under each one, tick the libraries it serves (movie libraries on a Radarr, TV libraries on a Sonarr). Each library uses one, so ticking a library that's on another one moves it, and a new library starts on the first one. Leave **Add a webhook for each library** ticked and Simposter creates its webhooks in Radarr/Sonarr when you press Next on the next step: one webhook per library (named after it, on import and upgrade), each drawing titles with its library's design preset. If an older Simposter webhook is already there, tick **Remove its older Simposter webhook** and it's removed once the new ones are in; a library with no design preset takes over the preset in that older webhook. The webhooks work as soon as they're added, so a movie or episode Radarr or Sonarr downloads before you press **Finish** may already get a poster. Tick **Tag the titles Simposter manages** to have Simposter add its own tags (like `simposter`) to the titles it manages; your other tags are never changed. Enter Simposter's address *as Radarr sees it*: in Docker that's usually the container name, e.g. `http://simposter:8003`. If Radarr/Sonarr can't reach that address, the Group settings step says so and which ones failed: go Back to fix the address, or press Next to carry on and add them later in Settings → Media Servers (the Finish page reminds you). Simposter also reads their tags for poster plan rules. More in [Webhooks](../automation/webhooks.md).
+Add Radarr and/or Sonarr; each shows its address (host and port) so you can tell them apart.
+
+| Setting | What it does |
+|---|---|
+| **Libraries** under each one | Tick the libraries it serves (movie libraries on a Radarr, TV libraries on a Sonarr). Each library uses one, so ticking a library that's on another one moves it, and a new library starts on the first one. |
+| **Add a webhook for each library** (leave ticked) | Simposter creates its webhooks in Radarr/Sonarr when you press Next on the next step: one per library (named after it, on import and upgrade), each drawing titles with its library's design preset. |
+| **Remove its older Simposter webhook** | Shown if an older Simposter webhook is already there; it's removed once the new ones are in. A library with no design preset takes over the preset in that older webhook. |
+| **Tag the titles Simposter manages** | Simposter adds its own tags (like `simposter`) to the titles it manages; your other tags are never changed. |
+| **Simposter's address** | As Radarr sees it: in Docker that's usually the container name, e.g. `http://simposter:8003`. |
+
+- The webhooks work as soon as they're added, so a movie or episode Radarr or Sonarr downloads before you press **Finish** may already get a poster.
+- **If Radarr/Sonarr can't reach that address**, the Group settings step says so and which ones failed. Go Back to fix the address, or press Next to carry on and add them later in Settings → Media Servers (the Finish page reminds you).
+- Simposter also reads their tags for poster plan rules. More in [Webhooks](../automation/webhooks.md).
 
 ## 8. Group settings
 
 <img src="../images/wizard-group-rules.png" alt="Group settings" width="420">
 
-Each library group is one line that sums up its plan. **Walk me through it** opens a short guide for that library, and **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, plus whatever you ticked under Also for new titles. If any group uses MediUX, a **MediUX creators** box lets you rank up to 5 creators; with none ranked, each title gets its most popular MediUX set. Each library uses one Radarr or Sonarr, ticked on the Radarr & Sonarr step before this one (the first one unless you tick another) and shown here with its address; it sends that library's webhook. Then, optionally, add **poster plan rules**: titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server poster + overlays** (keep another app's poster, add your overlays) or **Keep server poster**. Skip this if no other app manages your posters; the rules are explained in [Poster plans](../guide/poster-plans.md#poster-plans). See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
+Each library group is one line that sums up its plan.
+
+- **Walk me through it** opens a short guide for that library.
+- **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, plus whatever you ticked under Also for new titles.
+- **MediUX creators** (shown if any group uses MediUX) ranks up to 5 creators. With none ranked, each title gets its most popular MediUX set.
+- **Radarr or Sonarr**: each library uses the one ticked on the step before (the first one unless you tick another), shown here with its address; it sends that library's webhook.
+- **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server poster + overlays** (keep another app's poster, add your overlays) or **Keep server poster**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#poster-plans); see also [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
 
 ## 9. Extras (optional)
 
@@ -88,9 +122,40 @@ Optionally turn on notifications to be told when posters are made. The wizard us
 
 ## 13. Your existing titles
 
-Shown when you have library groups. Each group uses its own preset from the group settings step, so no default preset is needed here. For each group, choose what happens to the titles already there: **New titles only** (nothing already there is touched), **Make posters for everything** (a Batch Edit with your preset on every title, sent to every server in the group) or **Overlays on the current posters** (keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays). It runs in the background after setup, once the library scan has finished. Scans make no posters while the wizard is open. With **New titles only**, the first scan of a library only records what is already there; posters are made for titles that arrive after it (from a later scan or a Radarr/Sonarr webhook).
+Shown when you have library groups. Each group uses its own preset from the group settings step, so no default preset is needed here.
 
-Below the groups, **Back up the artwork your servers have now** (ticked on a new install) saves every library's posters, season posters, logos, backdrops, square art (Plex) and thumb art (Jellyfin, Emby) as they are on the server, before Simposter changes anything. **Include episode title cards** adds every episode's title card. The step shows a rough size (about 2 MB per movie or show, 0.6 MB per season poster and 0.3 MB per title card) and the free space where Simposter keeps its settings. The backup runs in the background after **Finish**, four titles at a time, and a group's existing-titles run waits until its libraries are backed up; nothing is changed without a copy. If the backup stops early or doesn't start, that run is skipped, and a title whose artwork couldn't be saved (the server didn't answer, for example) is left as it is. If Simposter restarts before it's done, the rest isn't picked up again: a message says so and the copy shows as **Stopped early**. A message says which libraries or how many titles that was; make a new backup in **Backup / Restore**, then use Batch Edit for them. The copy is called **Before Simposter** in **Backup / Restore**, where you can put back one title, one library or everything. More in [Backups and restore](../guide/backups.md).
+For each group, choose what happens to the titles already there:
+
+| Choice | What happens |
+|---|---|
+| **New titles only** | Nothing already there is touched. The first scan of a library only records what is already there; posters are made for titles that arrive after it (from a later scan or a Radarr/Sonarr webhook). |
+| **Make posters for everything** | A Batch Edit with your preset on every title, sent to every server in the group |
+| **Overlays on the current posters** | Keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays |
+
+It runs in the background after setup, once the library scan has finished. Scans make no posters while the wizard is open.
+
+### Back up first
+
+**Back up the artwork your servers have now**, below the groups, is ticked on a new install. It saves every library's artwork as it is on the server, before Simposter changes anything.
+
+| What's saved | Rough size |
+|---|---|
+| Posters, logos, backdrops, square art (Plex), thumb art (Jellyfin, Emby) | about 2 MB per movie or show |
+| Season posters | about 0.6 MB each |
+| Every episode's title card, with **Include episode title cards** | about 0.3 MB each |
+
+The step also shows the free space where Simposter keeps its settings.
+
+```mermaid
+flowchart LR
+  F[Finish] --> B[Backup runs<br/>4 titles at a time]
+  B -->|library backed up| E[That group's<br/>existing-titles run]
+  B -->|stopped early or didn't start| S[That run is skipped]
+```
+
+- **Nothing is changed without a copy**: a group's existing-titles run waits until its libraries are backed up. A title whose artwork couldn't be saved (the server didn't answer, for example) is left as it is.
+- **If Simposter restarts** before the backup is done, the rest isn't picked up again. A message says so, and which libraries or how many titles that was, and the copy shows as **Stopped early**. Make a new backup in **Backup / Restore**, then use Batch Edit for them.
+- The copy is called **Before Simposter** in **Backup / Restore**, where you can put back one title, one library or everything. More in [Backups and restore](../guide/backups.md).
 
 ## 14. Finish
 

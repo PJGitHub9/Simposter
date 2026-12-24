@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.177 (2026-12-24)
+
+### Changed
+- Docs site, "How it compares" (Why Simposter?): now a table, and the Posterizarr row is corrected. It said Posterizarr was automation-only with no manual per-item customization; it now describes Posterizarr's web UI for single titles (Manual mode with search, upload or URL and a logo browser, the Asset Replacer, Dynamic Overlays with Kometa-style YAML and a live preview studio) and its servers and triggers, from Posterizarr's own docs and release notes.
+- Docs site made easier to scan: long paragraphs turned into tables, step lists, short bullet lists, "at a glance" boxes and Mermaid diagrams, with no facts dropped. Reshaped most: MediUX, the title window, poster plans, Settings, the setup wizard (a 14-step summary; the duplicate picture at the top is gone), webhooks, Batch Edit, presets, overlays on other artwork, Kometa overlays, ratings and lists, collections, History, library tools, environment variables, Silo, backups and the interface page (a List view table). Old link labels such as "OVERLAYS.md" now name their pages.
+
 ## v1.9.176 (2026-12-23)
 
 ### Changed

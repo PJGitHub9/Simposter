@@ -65,7 +65,10 @@ A poster Simposter designed is drawn again from its source art without overlays.
 
 **Settings → Advanced** has two ways to back up Simposter itself:
 
-- **Settings backup**: **Export backup** saves your settings, presets and overlays (with their badge images) in one JSON file. Tick **Include API keys and tokens** to put them in the file too; they're saved in plain text, so keep the file safe. Without them, restoring on the same install keeps your current keys, and a new install needs them entered again. **Restore backup** replaces your current settings, presets and overlays with a backup. Caches, History and the retry queue aren't included: scan your libraries after restoring to rebuild the caches.
+- **Settings backup**:
+    - **Export backup** saves your settings, presets and overlays (with their badge images) in one JSON file.
+    - **Include API keys and tokens** puts them in the file too. They're saved in plain text, so keep the file safe. Without them, restoring on the same install keeps your current keys, and a new install needs them entered again.
+    - **Restore backup** replaces your current settings, presets and overlays with a backup. Caches, History and the retry queue aren't included: scan your libraries after restoring to rebuild the caches.
 - **Full database**: **Download database** gives you a copy of the whole database as it is now (it includes your API keys). You can restore a `.db` or `.db.bak` file you downloaded earlier. **Saved copies** lists the copies Simposter makes by itself before each upgrade and before each restore, each with a **Download** link.
 
 The copies made before an upgrade are also on disk in `config/settings/` as `simposter_<old version>.db.bak`.

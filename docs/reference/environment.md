@@ -19,4 +19,15 @@
 | `DISABLE_UPDATE_CHECK` | Set to `1` to stop Simposter checking GitHub for a newer version of your branch | `1` |
 | `CONFIG_DIR` | Config directory path (Docker default: `/config`) | `/config` |
 
-For Docker, set these under `environment:` in `docker-compose.yml`. For local dev, put them in a `.env` file at the repo root (see [`.env.example`](https://github.com/PJGitHub9/Simposter/blob/main/.env.example)). Env vars only seed a **fresh, unconfigured** database on first startup — once you've set something through the wizard or Settings, that saved value takes priority from then on, so changing/removing an env var later won't silently override what you've already configured in the UI. If you remove Plex in Settings → Media Servers, `PLEX_URL`/`PLEX_TOKEN` are ignored from then on, so Plex doesn't come back on the next restart. `JELLYFIN_URL`/`JELLYFIN_API_KEY` add the server once; after that it's managed in Settings → Media Servers (a server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server). Emby servers are set up in the UI only. `TVDB_API_KEY`/`FANART_API_KEY` are used until a key is saved in Settings → Sources.
+- **Docker**: set these under `environment:` in `docker-compose.yml`.
+- **Local dev**: put them in a `.env` file at the repo root (see [`.env.example`](https://github.com/PJGitHub9/Simposter/blob/main/.env.example)).
+
+!!! info "Env vars only seed a fresh database"
+    They're read on first startup of a **fresh, unconfigured** database. Once you've set something through the wizard or Settings, that saved value takes priority, so changing or removing an env var later won't override what you've configured in the UI.
+
+| Variable | After first start |
+|---|---|
+| `PLEX_URL` / `PLEX_TOKEN` | Ignored once you remove Plex in Settings → Media Servers, so Plex doesn't come back on the next restart |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | Add the server once; after that it's managed in Settings → Media Servers. A server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server. |
+| `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Sources |
+| Emby | Set up in the UI only |

@@ -17,7 +17,14 @@ The editor has three columns.
 
 At the bottom: **Labels to remove on send** (Plex only, e.g. Kometa's "Overlay" label) and **Preview**. The preview also updates by itself a moment after you change something.
 
-**Middle: what's on the server now.** The current poster and logo, with ‹ › to switch between servers when the title is on more than one. The **Poster plan** card sets what Simposter does with this title's poster: Simposter design (the default), MediUX, Server poster + overlays (keep another app's poster and only add overlays; the card names the preset it draws them with) or Keep server poster. See [Poster plans](poster-plans.md#poster-plans) and [Posters from another app](../overlays/other-artwork.md#posters-from-another-app). The column can be hidden with **‹ Hide**.
+**Middle: what's on the server now.** The current poster and logo, with ‹ › to switch between servers when the title is on more than one. The column can be hidden with **‹ Hide**.
+
+The **Poster plan** card sets what Simposter does with this title's poster (see [Poster plans](poster-plans.md#poster-plans) and [Posters from another app](../overlays/other-artwork.md#posters-from-another-app)):
+
+- **Simposter design** (the default)
+- **MediUX**
+- **Server poster + overlays**: keep another app's poster and only add overlays; the card names the preset it draws them with
+- **Keep server poster**
 
 **Right: the preview.** The status shows *Rendering...*, *Not up to date* or *Up to date*. **Boxes** draws the logo box (yellow) and text box (blue) on the preview; drag a box to move it or its corner to resize it. **Guides** shows centre lines and a safe area.
 

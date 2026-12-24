@@ -4,7 +4,15 @@ The **Tools** page of each library group (in the sidebar, under the library) has
 
 ## Overlay Refresh
 
-Re-renders posters whose overlay would now look different, for example when a rating changed, a movie was upgraded to 4K or a title joined a list. **Check for changes** lists them without sending anything; **Refresh changed posters** sends them. Libraries that draw overlays on title cards or on the server's own thumb art get a **Title cards** or **Thumb art** part next to Posters, each with its own buttons. Turn on **Refresh on a schedule** to do it automatically. See [Overlay Refresh](../overlays/refresh.md) and [Overlays on the server's own thumb art](../overlays/other-artwork.md#overlays-on-the-servers-own-thumb-art).
+Re-renders posters whose overlay would now look different, for example when a rating changed, a movie was upgraded to 4K or a title joined a list.
+
+| Button | What it does |
+|---|---|
+| **Check for changes** | Lists them without sending anything |
+| **Refresh changed posters** | Sends them |
+| **Refresh on a schedule** | Does it automatically |
+
+Libraries that draw overlays on title cards or on the server's own thumb art get a **Title cards** or **Thumb art** part next to Posters, each with its own buttons. See [Overlay Refresh](../overlays/refresh.md) and [Overlays on the server's own thumb art](../overlays/other-artwork.md#overlays-on-the-servers-own-thumb-art).
 
 ![Overlay Refresh](../images/overlay-refresh.png)
 
@@ -24,7 +32,10 @@ Applies posters you've picked elsewhere, from a Kometa-style file with `url_post
 - **Overlays only**: the title is set to Server poster + overlays and the preset's overlays are drawn on the poster.
 - **Use as-is and leave alone**: the poster is uploaded unchanged and the title is set to Keep server poster.
 
-Collections are always uploaded as-is. Each linked image is downloaded once and kept, and stays that title's poster: later renders and Overlay Refresh keep using it (the **Imported posters** tab lists them and can remove one). Under **Live files** you can point at a file on the Simposter server, such as one of your Kometa metadata files, or at a link to a file someone shares (a GitHub file or Kometa's `git:` shorthand). It's read again on a schedule and titles that are new or whose link changed are imported. Tick **Ask before applying** to see the new or changed titles first and import them with **Apply**; that's recommended for a file someone else edits.
+- **Collections** are always uploaded as-is.
+- **Each linked image** is downloaded once and kept, and stays that title's poster: later renders and Overlay Refresh keep using it. The **Imported posters** tab lists them and can remove one.
+- **Live files**: point at a file on the Simposter server, such as one of your Kometa metadata files, or at a link to a file someone shares (a GitHub file or Kometa's `git:` shorthand). It's read again on a schedule, and titles that are new or whose link changed are imported.
+- **Ask before applying** shows the new or changed titles first, to import with **Apply**. Recommended for a file someone else edits.
 
 ## Local Assets
 

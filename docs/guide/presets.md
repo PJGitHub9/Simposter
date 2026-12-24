@@ -11,13 +11,29 @@ A **template** is a kind of image Simposter draws. A **preset** is a look you sa
 
 Backdrops are sent as they are (from TMDb, MediUX or the server), so they have no template or presets.
 
-**Presets** store a named snapshot of a template's settings — logo zone, effect intensities, text overlays (with `{title}`/`{year}`/`{season}` variables), linked overlay badge configuration, and fallback rules (switch to another preset when a logo or textless poster is missing). Presets can be exported and imported as JSON, and shared between installs. A small set of starter presets ships with Simposter (a few poster presets plus Kometa collection presets) — imported automatically at the end of the setup wizard, or pull them in any time via **Import** → **Import Simposter defaults** at the top of the Presets page. The starter presets are read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update; importing again updates the defaults (presets with other names aren't touched).
+**Presets** store a named snapshot of a template's settings:
+
+- logo zone and effect intensities,
+- text overlays (with `{title}`/`{year}`/`{season}` variables),
+- linked overlay badge configuration,
+- fallback rules (switch to another preset when a logo or textless poster is missing).
+
+Presets can be exported and imported as JSON, and shared between installs.
+
+!!! info "Starter presets"
+    A small set ships with Simposter (a few poster presets plus Kometa collection presets).
+
+    - **Imported** automatically at the end of the setup wizard, or any time with **Import** → **Import Simposter defaults** at the top of the Presets page.
+    - **Kept current**: they're read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update. Importing again updates the defaults; presets with other names aren't touched.
 
 ## The Presets page
 
 ![Presets](../images/templates-edit.png)
 
-This page lists your presets grouped by template: every template has a card with its preset count, a line on what that image is and a **New preset** button, and the bar at the top jumps to each one. Collections come in two types: **Kometa** collections have their own presets (the **Collection (Kometa)** group), and **Simposter** collections use your poster presets. Backdrops are sent as they are, so they have no presets. (This page was called Template Manager before v1.9.123; old links to it still work.)
+This page lists your presets grouped by template. Every template has a card with its preset count, a line on what that image is and a **New preset** button; the bar at the top jumps to each one. (This page was called Template Manager before v1.9.123; old links to it still work.)
+
+- **Collections** come in two types: **Kometa** collections have their own presets (the **Collection (Kometa)** group), and **Simposter** collections use your poster presets.
+- **Backdrops** are sent as they are, so they have no presets.
 
 - **Preview** shows a preset on the right. **Preview on** picks what it's shown on (a random movie, show or season, or a movie you pick) and **Another** picks a different one; the preview updates straight away. The first poster preset is shown when the page opens, and the one in the preview is tagged **In preview**.
 - **New preset** on a Poster or Collection (Kometa) card makes a copy of one of your presets to change here. To design one from scratch, use **Save As** in the poster editor or the Kometa collection editor.
@@ -31,9 +47,26 @@ When you change which overlays a preset uses, Simposter offers to refresh the po
 
 ## Thumb art presets
 
-**Thumb art presets** are designed on the 16:9 thumb shape Jellyfin and Emby show, so the logo, text and fades are placed for that shape instead of a poster squeezed into it. Create one with **New preset** on that card: give it a name and pick a poster preset to start from (it begins looking the way that poster preset looks as thumb art today), then open it to change its values and press **Preview** to see it on a title's backdrop. Use them in the Thumb Art editor and in Batch Edit (the list next to **Send thumb art**). Each one picks its backdrop: **Backdrop** in its Image tab is **Textless** (the default), **With text** or **Any**, and its **Fallback** tab says what to do when a title has none of that kind: use the first available backdrop, skip the title, or use a different thumb art preset (for example a textless design for titles with no text backdrop). With **With text**, set the logo to None so the title isn't drawn twice.
+**Thumb art presets** are designed on the 16:9 thumb shape Jellyfin and Emby show, so the logo, text and fades are placed for that shape instead of a poster squeezed into it.
 
-**Thumb art designer.** Press **Design** on a thumb art preset (it also opens when you create one) to edit it with a big live preview. Pick a title to preview on (search, or **Random**; movies or shows), and the backdrop and logo under the preview. The tabs on the right (**Backdrop**, **Logo**, **Text**, **Extras**) hold the preset's settings, and the preview follows each change. **Save** updates the preset, **Save as new** keeps the original and makes a copy with your changes, and **Undo changes** goes back to what's saved. The title, backdrop and logo you pick are only for the preview: Batch Edit and the Thumb Art editor pick them per title. The preview shows the logo box and the text box (turn them off with **Boxes**): drag a box to move it, or drag its corner to resize it, and the sliders follow. The preset list also has your poster presets, shown fitted to 16:9. A poster preset can't be changed from the designer: **Save** is off, and **Save as new** keeps your changes as a new thumb art preset. The Thumb Art editor also has **Open designer**, for a thumb art preset or a poster preset.
+1. **Create** one with **New preset** on that card: give it a name and pick a poster preset to start from (it begins looking the way that poster preset looks as thumb art today).
+2. **Open** it to change its values, and press **Preview** to see it on a title's backdrop.
+3. **Use** it in the Thumb Art editor and in Batch Edit (the list next to **Send thumb art**).
+
+| Setting | Choices |
+|---|---|
+| **Backdrop** (Image tab) | **Textless** (the default), **With text** or **Any**. With **With text**, set the logo to None so the title isn't drawn twice. |
+| **Fallback** tab | When a title has no backdrop of that kind: use the first available backdrop, skip the title, or use a different thumb art preset (for example a textless design for titles with no text backdrop) |
+
+**Thumb art designer.** Press **Design** on a thumb art preset (it also opens when you create one) to edit it with a big live preview. The Thumb Art editor also has **Open designer**, for a thumb art preset or a poster preset.
+
+| Part | What it does |
+|---|---|
+| **Preview title** | Search, or **Random** (movies or shows); pick the backdrop and logo under the preview. These are only for the preview: Batch Edit and the Thumb Art editor pick them per title. |
+| **Tabs** (**Backdrop**, **Logo**, **Text**, **Extras**) | The preset's settings; the preview follows each change |
+| **Boxes** | The logo and text boxes on the preview. Drag a box to move it, or its corner to resize it, and the sliders follow. **Boxes** turns them off. |
+| **Save** / **Save as new** / **Undo changes** | Update the preset / keep the original and make a copy with your changes / go back to what's saved |
+| **Poster presets** in the list | Shown fitted to 16:9. They can't be changed from the designer: **Save** is off, and **Save as new** keeps your changes as a new thumb art preset. |
 
 ## Title card presets
 

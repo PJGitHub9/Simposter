@@ -49,7 +49,10 @@ The editor asks before closing with unsaved changes.
 
 ### Your images
 
-**Your images** (on the Overlays page, under Your overlays; it stays open or closed the way you left it) holds uploaded overlay images. Images from imported Kometa files and starter overlays land here too. Each image says which overlays use it (**In 2 overlays**, or **Not used**), and deleting one that's in use lists those overlays first. **Upload images** takes several files at once, or drag files onto the box.
+**Your images** (on the Overlays page, under Your overlays; it stays open or closed the way you left it) holds uploaded overlay images, plus images from imported Kometa files and starter overlays.
+
+- Each image says which overlays use it (**In 2 overlays**, or **Not used**); deleting one that's in use lists those overlays first.
+- **Upload images** takes several files at once, or drag files onto the box.
 
 ## Show when: rules
 
@@ -74,12 +77,19 @@ Operators depend on the field:
 
 Notes on some fields:
 
-- **Today's date** is for seasonal overlays. Tick **Every year** to pick a month and day for each end (or use **Quick pick** for Christmas, Halloween, St Patrick's Day and others); the range may cross New Year, e.g. Dec 27 to Jan 2. It uses the server's time zone. A poster only changes when it's rendered, so turn on a scheduled [Overlay Refresh](refresh.md) for the library to put seasonal layers on and take them off. In the preview, **Pretend today is** lets you check a season any time of year.
+- **Today's date** is for seasonal overlays.
+    - **Every year** picks a month and day for each end (or use **Quick pick** for Christmas, Halloween, St Patrick's Day and others). The range may cross New Year, e.g. Dec 27 to Jan 2.
+    - It uses the server's time zone.
+    - A poster only changes when it's rendered, so turn on a scheduled [Overlay Refresh](refresh.md) for the library to put seasonal layers on and take them off.
+    - In the preview, **Pretend today is** lets you check a season any time of year.
 - **A seasonal overlay**: make one overlay with a layer per season (Christmas, Halloween, ...), each with its own Today's date rule, plus any other rule such as being on a list.
 - **Days since added** and **Date added** come from the date your last library scan recorded. Use "is at most 7" for a "NEW" badge.
 - **Release date** and **Days since release** come from TMDb (movie release date, or a show's first air date), stored for 30 days. Days since release is below 0 before release.
 - **Show status** is continuing, ended, canceled or upcoming, from TMDb. TV shows only.
-- **Media server** is the server the poster is being sent to: pick a server by name, or any server of a type (any Plex, any Jellyfin, any Emby, any Silo). Use it to leave badges off on a server that draws its own (Silo shows quality badges on its cards): "Media server is none of Any Silo server" on the badge layers. When a poster goes to several servers in one send (Batch Edit, webhooks, the editor's send picker, Media Mirror), Simposter draws it once per different result, so Plex and Jellyfin share one render and Silo gets its own. Overlays without this rule are drawn once, as before. In the preview, **Sending to** picks the server to preview for.
+- **Media server** is the server the poster is being sent to: a server by name, or any server of a type (any Plex, any Jellyfin, any Emby, any Silo).
+    - **Use it** to leave badges off on a server that draws its own (Silo shows quality badges on its cards): "Media server is none of Any Silo server" on the badge layers.
+    - **Sending to several servers** in one send (Batch Edit, webhooks, the editor's send picker, Media Mirror): Simposter draws once per different result, so Plex and Jellyfin share one render and Silo gets its own. Overlays without this rule are drawn once, as before.
+    - In the preview, **Sending to** picks the server to preview for.
 - **Content rating** is the certification in a country, from TMDb (PG-13 or R in the US, 12A or 15 in GB, TV-MA for US shows). Set the country under the rule (US by default). Plex's spelling with a country prefix (`gb/12A`) matches too.
 - **Network** is a TV show's network from TMDb (HBO, Netflix, AMC; a show can have several).
 - **Streaming service** is a subscription service the title is on in a country, from TMDb's watch providers (rent/buy doesn't count). Use the service's name or TMDb's provider id (Netflix is 8); set the country under the rule.
@@ -88,7 +98,11 @@ Notes on some fields:
 - **Label** and **edition** come from Plex only. On Jellyfin/Emby, match the file name instead (most edition tags are in the file name).
 - Audience and critic rating are always listed; the other rating fields only appear once an MDBList key is set in Settings → Sources; "On a list" appears once any list service is set up there.
 - A rule that can't be checked (missing data) doesn't match, so the layer stays off.
-- **TV shows and seasons**: a show or season has no file of its own, so resolution, codec and audio come from its best episode (highest resolution, then most audio channels). A show with one 4K episode counts as 4K, matching Kometa; each season uses its own episodes. These values are read during a TV scan (one extra request per show), so scan once after updating. On Plex, audio language isn't available this way. File-name rules on a show check the show's folder.
+- **TV shows and seasons** have no file of their own, so resolution, codec and audio come from the best episode (highest resolution, then most audio channels).
+    - A show with one 4K episode counts as 4K, matching Kometa; each season uses its own episodes.
+    - These values are read during a TV scan (one extra request per show), so scan once after updating.
+    - On Plex, audio language isn't available this way.
+    - File-name rules on a show check the show's folder.
 
 ## Text with values
 

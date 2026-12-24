@@ -4,13 +4,15 @@ Simposter makes posters, title cards and other artwork for your media server fro
 
 ## How it compares
 
-A few related projects solve overlapping problems — no affiliation with any of them, just worth knowing which fits:
+A few related projects solve overlapping problems. There's no affiliation with any of them; this is just to help you pick what fits.
 
-- **[Kometa](https://kometa.wiki/)** manages your whole Plex metadata/collection setup, including posters pulled from its own defaults repo. Simposter is poster-generation-only, with a live in-app editor and per-item control — the two pair well together (Simposter's Kometa-type collection posters are directly modeled on Kometa's own poster conventions).
-- **[Posterizarr](https://github.com/fscorrupt/Posterizarr)** is best for mass library operations — a similar automation-first poster tool, but it misses out on manual per-item customization. Simposter leans more toward interactive editing (live preview, manual per-item tuning) alongside its automation, rather than automation-only.
-- **[PosterTools](https://postertools.org/square-lab/)** is best for non-selfhosters — a hosted poster/title-card creation tool, no server to run yourself.
-- **[TitleCardMaker](https://github.com/CollinHeist/TitleCardMaker)** focuses specifically on TV episode title cards, a different artifact than posters.
-- **[UMTK](https://github.com/netplexflix/Upcoming-Movies-TV-Shows-for-Kometa)** generates "coming soon" overlays, a narrower and complementary use case. Its Kometa overlay files can be imported into Simposter and kept in sync.
+| Project | Best for | What it does | Next to Simposter |
+|---|---|---|---|
+| **[Kometa](https://kometa.wiki/)** | Your whole Plex metadata and collection setup | Manages metadata and collections, with posters from its own defaults repo | Pairs well. Simposter only makes artwork, and its Kometa-type collection posters follow Kometa's own poster conventions |
+| **[Posterizarr](https://github.com/fscorrupt/Posterizarr)** | Whole libraries on autopilot | Automation-first, with a web UI for single titles too: Manual mode makes or replaces one item's artwork (search, upload or URL, with a logo browser), the Asset Replacer picks a new image from its providers, and Dynamic Overlays (Kometa-style YAML, live preview studio) are drawn without touching the clean files. Plex, Jellyfin and Emby (Silo experimental); Tautulli, Sonarr and Radarr triggers | Simposter centres on a visual editor: design presets, then fine-tune any title's poster by hand, with automation alongside |
+| **[PosterTools](https://postertools.org/square-lab/)** | People who don't self-host | Hosted poster and title card maker | No server to run |
+| **[TitleCardMaker](https://github.com/CollinHeist/TitleCardMaker)** | TV episode title cards | Title cards only | A different kind of artwork than posters |
+| **[UMTK](https://github.com/netplexflix/Upcoming-Movies-TV-Shows-for-Kometa)** | "Coming soon" overlays | Narrower, complementary | Its Kometa overlay files can be imported into Simposter and kept in sync |
 
 **Poster styles that inspired Simposter:** [darkmatte](https://www.reddit.com/r/PlexPosters/) and [ikonok](https://www.reddit.com/r/PlexPosters/) — both from r/PlexPosters.
 

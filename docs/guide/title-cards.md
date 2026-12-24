@@ -86,7 +86,11 @@ Click an episode's card in the Title cards section (it says **Edit** when you po
 1. Pick the background (the episode's still or one of the show's backdrops) and the logo, and change anything on the tabs.
 2. Press **Send to S01E05** (the episode's code). The card goes, as it looks now, to every server that has that episode.
 
-You don't need to save the preset first, and the preset isn't changed unless you press **Save**. A MediUX title card followed for that episode stops being followed. You can switch to another episode with the Season and Episode pickers and send that one too. Title card overlays on the **Extras** tab show in the preview with that episode's values and go out with the card; if you changed them without saving the preset, the card keeps them as sent. History says **S01E05 title card made by hand**.
+- You don't need to save the preset first, and the preset isn't changed unless you press **Save**.
+- A MediUX title card followed for that episode stops being followed.
+- Switch to another episode with the Season and Episode pickers and send that one too.
+- Title card overlays on the **Extras** tab show in the preview with that episode's values and go out with the card; if you changed them without saving the preset, the card keeps them as sent.
+- History says **S01E05 title card made by hand**.
 
 ## In Batch Edit
 

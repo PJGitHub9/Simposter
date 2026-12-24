@@ -6,8 +6,15 @@
 
 > **Beta.** Kometa import and live Kometa files work, but Kometa files vary a lot and some may still import slightly differently than Kometa draws them. Please report anything that looks off.
 
-1. Add the overlay `.yml` files, or **Paste YAML** to paste one in. You can also paste the `overlay_files` entries from your Kometa `config.yml`, such as `- default: ratings` with its `template_variables`: Simposter downloads Kometa's built-in file (`defaults/overlays/ratings.yml` from Kometa's GitHub, kept for a week) and expands it with your variables, all entries into one overlay. A `- file:` entry uses the uploaded file with that name. Copying the lines straight out of `config.yml` is fine, even when the first line lost its indent. Add the images and fonts they use alongside: loose files, a folder, or a zip.
-2. Pick the library type the files are for: **Movies**, **TV Shows**, or **Movies and TV Shows** (one overlay for both kinds of library, like a Kometa file both libraries use; layers that only apply to one kind, or look different, get a movie/show rule so they only show there). Also add the images the files use, unless they're already in Your images from an earlier import: an image with the same file name is reused.
+1. Add the overlay `.yml` files, or **Paste YAML** to paste one in. Add the images and fonts they use alongside: loose files, a folder, or a zip.
+    - **`overlay_files` entries** from your Kometa `config.yml` work too, such as `- default: ratings` with its `template_variables`: Simposter downloads Kometa's built-in file (`defaults/overlays/ratings.yml` from Kometa's GitHub, kept for a week) and expands it with your variables, all entries into one overlay.
+    - A `- file:` entry uses the uploaded file with that name.
+    - Copying the lines straight out of `config.yml` is fine, even when the first line lost its indent.
+2. Pick the library type the files are for:
+    - **Movies** or **TV Shows**;
+    - **Movies and TV Shows**: one overlay for both kinds of library, like a Kometa file both libraries use. Layers that only apply to one kind, or look different, get a movie/show rule so they only show there.
+
+    Also add the images the files use, unless they're already in Your images from an earlier import: an image with the same file name is reused.
 3. **Check** shows a report per file and per overlay: what imported, what was skipped and why, and which images weren't found.
 4. **Import** saves the overlays. Re-importing a file updates the same overlay instead of creating a copy.
 
@@ -37,7 +44,14 @@ An ID list (`tmdb_movie: 123, 456`) is copied at import time. If another tool re
 
 ### Fonts
 
-Kometa overlay files name font files, and Kometa's default is `Roboto-Medium.ttf`. Fonts you add with the import are used first. Otherwise Simposter downloads the font the first time it's needed: from its own font collection (24 open-source families such as Roboto, Oswald, Poppins, Bebas Neue and Playfair Display, in every weight), then from Kometa's, so imported text looks the same as in Kometa. A font it can't find anywhere falls back to a regular-weight system font. Your own fonts go in `config/fonts`.
+Kometa overlay files name font files, and Kometa's default is `Roboto-Medium.ttf`. Simposter finds each font in this order, so imported text looks the same as in Kometa:
+
+1. Fonts you add with the import.
+2. Its own font collection (24 open-source families such as Roboto, Oswald, Poppins, Bebas Neue and Playfair Display, in every weight), downloaded the first time it's needed.
+3. Kometa's fonts.
+4. A regular-weight system font, if it can't find it anywhere.
+
+Your own fonts go in `config/fonts`.
 
 ### UMTK and TSSK
 
@@ -48,7 +62,11 @@ Overlay files from [UMTK](https://github.com/netplexflix/Upcoming-Movies-TV-Show
 Some tools rewrite their Kometa overlay files every day (UMTK and TSSK update their item lists). **📐 Overlays → Advanced → Live Kometa files** (beta) keeps an overlay in step with such a file:
 
 - **File path on the Simposter server**: the `.yml` file. **Browse…** lists the folders on the Simposter server so you can pick it. In Docker, mount the folder with the file into the Simposter container (for example `- /mnt/user/appdata/kometa/config:/kometa/config:ro`) and use the path inside the container.
-- **Or a link**: a file someone shares, such as a GitHub file (`https://github.com/…/overlays.yml`; the page link is turned into the raw file) or Kometa's `git: Path/To/File` shorthand (Kometa's Community-Configs repo, as in a Kometa config). `repo:` needs your Kometa `custom_repo`, so paste the full link instead. Each check asks GitHub whether the file changed, so an unchanged file isn't downloaded again. Images the file names by path are looked for relative to the link.
+- **Or a link**: a file someone shares.
+    - A GitHub file (`https://github.com/…/overlays.yml`): the page link is turned into the raw file.
+    - Kometa's `git: Path/To/File` shorthand (Kometa's Community-Configs repo, as in a Kometa config). `repo:` needs your Kometa `custom_repo`, so paste the full link instead.
+    - Each check asks GitHub whether the file changed, so an unchanged file isn't downloaded again.
+    - Images the file names by path are looked for relative to the link.
 - **Ask before applying changes**: a change is shown as **Changes waiting** and only imported when you press **Apply changes**. Recommended for a link someone else edits, since their changes would otherwise reach your posters at the next check.
 - **Overlay name** (optional), **Library type** (Movies / TV shows / Movies and TV shows), and **Check the file** (every hour to once a day).
 - **When it changes, re-render posters whose overlay now looks different**: runs Overlay Refresh for every library of that type after the file changes.
@@ -64,7 +82,17 @@ To give an overlay to another Simposter user, use the **share** button on it in 
 - a **.yml** file when nothing else is needed. It's plain text, so it can also be opened in a text editor or pasted into a post;
 - a **.zip** when the overlay uses images you uploaded or fonts Simposter can't download by itself: `overlay.yml`, the images and the fonts.
 
-Linked images (image links, simposter-assets badges) stay links. The other install uses **Import overlay** (next to Import Kometa) and picks the file or pastes the YAML. Nothing of theirs is overwritten: an overlay they already have with the same layers is reused, and a different overlay with the same id is saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (presets using it pick up the new version). Fonts with a name they already have are kept. The imported overlay still has to be ticked in a preset (poster editor → Extras → Overlays) to be drawn.
+Linked images (image links, simposter-assets badges) stay links.
+
+**On the other install**, use **Import overlay** (next to Import Kometa) and pick the file or paste the YAML. Nothing of theirs is overwritten:
+
+| They already have | Result |
+|---|---|
+| An overlay with the same layers | Reused |
+| A different overlay with the same id | Saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (presets using it pick up the new version) |
+| A font with the same name | Kept |
+
+The imported overlay still has to be ticked in a preset (poster editor → Extras → Overlays) to be drawn.
 
 To give someone a preset with its overlays, use the **share** button on the preset in Presets (or **Share selected** for several). Tick **Include overlays** and download:
 
