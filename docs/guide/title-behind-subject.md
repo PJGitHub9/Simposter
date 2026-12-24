@@ -1,0 +1,39 @@
+# Title behind the subject
+
+The main subject of the art (a person, a car, a creature) is drawn in front of the logo or the custom text, so the title sits behind it. It's an add-on you install from Settings, because it needs a machine-learning model that would make the Docker image much bigger. Added in v2.1.0.
+
+## Turn it on
+
+**Settings → Advanced → Title behind the subject**, pick a model, then **Install**.
+
+| Step | What happens | Needs |
+| --- | --- | --- |
+| 1 | ONNX Runtime 1.32.0 (about 80 MB) is installed with pip | pypi.org |
+| 2 | The model is downloaded and its SHA-256 checked | github.com |
+| 3 | The model is loaded once to check it works | |
+
+- **Where it goes:** `config/addons/cutout/`, so it stays through container updates. Nothing is added to the image.
+- **Progress** shows while it installs. If a step fails, the card says which one and why, and nothing half-installed is kept.
+- **New image with another Python or CPU:** the card says to install again (the runtime is built for one Python).
+- **Remove** deletes the runtime, the model and the cached masks. Presets with the toggle on then render as usual.
+
+## Models
+
+| Model | Download | Speed per poster | Edges | Licence |
+| --- | --- | --- | --- | --- |
+| **Best edges** (IS-Net general use, default) | 179 MB | about 1 to 3 s on a typical CPU | Clean, keeps hair and thin parts | Code Apache-2.0; trained on the DIS5K dataset, which has its own terms of use |
+| **Fast** (U2-Net small) | 4.6 MB | under a second | Rougher, can miss thin parts | Apache-2.0 |
+
+Both come from the rembg project's releases. Switching model downloads the new one and deletes the old one. With the runtime, about 260 MB (Best edges) or 85 MB (Fast) on disk.
+
+## Use it in a preset
+
+| Where | Toggle |
+| --- | --- |
+| **Logo tab → Behind the subject** | Put the logo behind the subject |
+| **Text tab → Behind the subject** | Put the text behind the subject |
+
+- **Order:** background art, then the logo and text, then the subject cut from the art on top, then the overlays above the logo.
+- **No clear subject** (a flat graphic poster, a landscape): the poster renders as usual, and the log says why.
+- **Masks are cached** in `config/cache/masks/`, so a re-render of the same art doesn't run the model again.
+- Saved in the preset, so Batch Edit, webhooks and automation use it too. Works on posters, title cards, backdrops and thumb art.

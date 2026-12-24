@@ -14,6 +14,8 @@ import { useMovies } from '../../composables/useMovies'
 import TextOverlayPanel from './TextOverlayPanel.vue'
 import EditorCard from './EditorCard.vue'
 import { LOOK_DEFAULTS, LOOK_TYPES, lookPayload, applyLookFromPreset, lookSummary } from '@/services/posterLooks'
+import { cutoutInstalled, checkCutout } from '@/services/subjectCutout'
+checkCutout()
 import PreviewOverlay from './PreviewOverlay.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
@@ -4450,6 +4452,14 @@ watch(tmdbId, () => {
               </label>
             </template>
           </EditorCard>
+          <EditorCard v-if="isUniformLogo" title="Behind the subject" :summary="options.subjectBehindLogo ? 'On' : 'Off'">
+            <label class="checkbox-label">
+              <input type="checkbox" v-model="options.subjectBehindLogo" />
+              <span>Put the logo behind the subject</span>
+            </label>
+              <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; Advanced &gt; Title behind the subject. Until then the poster renders as usual.</div>
+              <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
+          </EditorCard>
         </div>
 
         <div v-show="!overlayOnly && activeTab === 'text'" class="tab-panel">
@@ -4477,6 +4487,14 @@ watch(tmdbId, () => {
             :availableFonts="availableFonts"
             :hidePosition="isUniformLogo"
           >
+            <EditorCard v-if="isUniformLogo" title="Behind the subject" :summary="options.subjectBehindText ? 'On' : 'Off'">
+              <label class="checkbox-label">
+                <input type="checkbox" v-model="options.subjectBehindText" />
+                <span>Put the text behind the subject</span>
+              </label>
+                <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; Advanced &gt; Title behind the subject. Until then the poster renders as usual.</div>
+                <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
+            </EditorCard>
             <EditorCard v-if="isUniformLogo" title="Text box" :default-open="true" :summary="`${textBox.maxW}×${textBox.maxH} at ${textBox.offsetX}%, ${textBox.offsetY}%`">
               <div class="field-hint" style="margin-bottom: 8px;">
                 Custom Text always sits in this box (blue outline on the preview) and shrinks to fit it. It's separate from the logo box.

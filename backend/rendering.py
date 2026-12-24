@@ -528,6 +528,10 @@ def render_with_overlay_cache(
                 canvas = apply_overlay_config(canvas, None, template_id, metadata, overlay_config_ids_below)
 
             # Logo handling
+            # v2.1.0-beta.4: title behind the subject (subject_cutout.py)
+            from .subject_cutout import Layering
+            layering = Layering(render_options, str(render_options.get("title") or "this poster"))
+            layering.take(canvas, layering.logo and bool(logo_url and logo_img))
             if logo_url and logo_img:
                 logo = logo_img
 
@@ -607,7 +611,10 @@ def render_with_overlay_cache(
             # (and a title card's second text box, v1.9.169)
             from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
             from .templates.universal import render_custom_texts
+            canvas = layering.put_back(canvas)
+            layering.take(canvas, layering.text)
             canvas = render_custom_texts(canvas, _scale_for_canvas(render_options))
+            canvas = layering.put_back(canvas)
 
             # Border
             if render_options.get("border_enabled", False):

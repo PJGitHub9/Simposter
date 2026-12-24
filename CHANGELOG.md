@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1.0-beta.4 (2026-12-24)
+
+Fourth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): title behind the subject. The betas moved here from `webui-overhaul-dev`, which is back on v2.0.3.
+
+### Added
+- **Title behind the subject** (`backend/subject_cutout.py`): the main subject of the art is drawn in front of the logo or the custom text. New preset options `subject_behind_logo` and `subject_behind_text` (editor: **Logo tab → Behind the subject**, **Text tab → Behind the subject**; also in Batch Edit's preset fields). Render order: background, logo and text, the subject cut from the art, then the overlays above the logo. Both render paths (full render and the overlay-cache path) do this.
+- **An opt-in add-on, not in the image.** **Settings → Advanced → Title behind the subject** installs ONNX Runtime 1.32.0 (MIT, about 80 MB, `pip install --target` with its pinned pure dependencies) and one model into `config/addons/cutout/`, so it stays through container updates, with progress and a clear message when pip or the download fails. **Remove** deletes it and the mask cache. The runtime folder is named for the Python and CPU, so a new image with another Python asks for a reinstall. API: `GET /api/subject-cutout`, `POST /api/subject-cutout/install`, `POST /api/subject-cutout/remove`.
+  - Models, from the rembg project's releases, checked against their SHA-256: **Best edges** `isnet-general-use.onnx` (178,648,008 bytes, 1024 px input; IS-Net code Apache-2.0, trained on DIS5K, which has its own terms of use) and **Fast** `u2netp.onnx` (4,574,861 bytes, 320 px input, Apache-2.0). Measured on a 2-core 2.1 GHz Xeon: about 1.1 to 1.3 s and 0.2 s per poster.
+- Masks are cached in `config/cache/masks/` by the art, so a re-render doesn't run the model again. Art with no clear subject (under 1% or over 85% of the poster) renders as usual, and the log says why.
+- Docs page **Title behind the subject** (Guide).
+
 ## v2.1.0-beta.3 (2026-12-24)
 
 Third test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: spoiler blur for title cards.

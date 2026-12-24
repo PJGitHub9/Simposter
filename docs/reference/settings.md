@@ -12,7 +12,7 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 | [Automation](#automation) | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
 | [Performance](#performance) | Concurrent renders (up to 10 — see the tip below), overlay cache, **UI animations**, API rate limits, cache management |
 | [Notifications](#notifications) | Discord webhook and Apprise URLs, per-event toggles (batch / manual / webhook / auto-generate / Media Mirror / Overlay Refresh / app updates), which library groups to notify for |
-| [Advanced](#advanced) | Run the setup wizard again, run the Simposter v2 tour again, API source order, database backup and restore |
+| [Advanced](#advanced) | Run the setup wizard again, run the Simposter v2 tour again, API source order, the title-behind-the-subject add-on, database backup and restore |
 | [Cleanup](#cleanup) | Clear Simposter's old cache files, compact its database, and run each media server's own maintenance |
 
 ## General
@@ -140,6 +140,7 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 ![Settings → Advanced](../images/settings-advanced.png)
 
 - **API Source Priority**: the order used for every poster Simposter picks.
+- **Title behind the subject**: install or remove the subject cut-out add-on, explained in [Title behind the subject](../guide/title-behind-subject.md).
 - **Settings backup** (export and restore) and the full database copy, explained in [Backups and restore](../guide/backups.md#settings-backup).
 - **Run setup wizard** and **Run the v2 tour** again.
 

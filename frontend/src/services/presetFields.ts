@@ -87,6 +87,7 @@ const EXTRUDE_FIELDS: PresetField[] = [
   { key: 'uniform_logo_extrude_angle', label: 'Light angle', group: 'logo', section: '3D logo', type: 'number', min: -180, max: 180, default: '-45', showIf: logoExtrudeOn },
   { key: 'uniform_logo_extrude_color', label: 'Side colour (empty = darker logo)', group: 'logo', section: '3D logo', type: 'text', showIf: logoExtrudeOn },
   { key: 'uniform_logo_extrude_bevel', label: 'Light edge', group: 'logo', section: '3D logo', type: 'bool', showIf: logoExtrudeOn },
+  { key: 'subject_behind_logo', label: 'Logo behind the subject', group: 'logo', section: '3D logo', type: 'bool', showIf: hasLogo },
 ]
 const textShadowOn = (v: ValueOf) => textOn(v) && !!v('shadow_enabled')
 const outlineOn = (v: ValueOf) => textOn(v) && !!v('stroke_enabled')
@@ -184,6 +185,7 @@ export const UNIFORMLOGO_FIELDS: PresetField[] = [
   ...EXTRUDE_FIELDS,
   // Text
   ...TEXT_COMMON,
+  { key: 'subject_behind_text', label: 'Text behind the subject', group: 'text', section: 'Text', type: 'bool', showIf: textOn },
   { key: 'font_weight', label: 'Font weight', group: 'text', section: 'Text', type: 'select', options: FONT_WEIGHTS, showIf: textOn },
   { key: 'text_align', label: 'Text align', group: 'text', section: 'Text', type: 'select', options: H_ALIGN, showIf: textOn },
   { key: 'text_transform', label: 'Text case', group: 'text', section: 'Text', type: 'select', options: TEXT_TRANSFORMS, showIf: textOn },

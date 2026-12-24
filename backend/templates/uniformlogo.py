@@ -33,6 +33,11 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
     if overlay_config_ids_below and not no_overlays:
         canvas = apply_overlay_config(canvas, None, "uniformlogo", metadata, overlay_config_ids_below)
 
+    # v2.1.0-beta.4: title behind the subject (subject_cutout.py, opt-in add-on)
+    from ..subject_cutout import Layering
+    layering = Layering(options, str(options.get("title") or "this poster"))
+    layering.take(canvas, layering.logo and logo is not None)
+
     # Handle logo rendering if logo is provided
     if logo is not None:
         # Normalize SVG to raster if needed
@@ -121,7 +126,10 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
 
     # ------------- TEXT OVERLAY (outside logo check) -------------
     # The custom text, and a title card's second text box when it's on (v1.9.169).
+    canvas = layering.put_back(canvas)
+    layering.take(canvas, layering.text)
     canvas = render_custom_texts(canvas, options)
+    canvas = layering.put_back(canvas)
 
     # Border?
     if options.get("border_enabled", False):

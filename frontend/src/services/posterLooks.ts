@@ -29,6 +29,9 @@ export const LOOK_DEFAULTS = {
   logoExtrudeAutoColor: true,
   logoExtrudeColor: '#3a2a10',
   logoExtrudeBevel: true,
+  // v2.1.0-beta.4: title behind the subject (backend/subject_cutout.py, opt-in add-on).
+  subjectBehindLogo: false,
+  subjectBehindText: false,
 }
 
 export type LookFields = typeof LOOK_DEFAULTS
@@ -53,6 +56,8 @@ export function lookPayload(o: LookFields): Record<string, unknown> {
     uniform_logo_extrude_angle: o.logoExtrudeAngle,
     uniform_logo_extrude_color: o.logoExtrudeAutoColor ? '' : o.logoExtrudeColor,
     uniform_logo_extrude_bevel: o.logoExtrudeBevel,
+    subject_behind_logo: o.subjectBehindLogo,
+    subject_behind_text: o.subjectBehindText,
   }
 }
 
@@ -82,6 +87,8 @@ export function applyLookFromPreset(p: Record<string, unknown>, o: LookFields): 
   o.logoExtrudeAutoColor = !side
   if (side) o.logoExtrudeColor = side
   if (typeof p.uniform_logo_extrude_bevel === 'boolean') o.logoExtrudeBevel = p.uniform_logo_extrude_bevel
+  o.subjectBehindLogo = !!p.subject_behind_logo
+  o.subjectBehindText = !!p.subject_behind_text
 }
 
 export const lookSummary = (o: LookFields): string =>

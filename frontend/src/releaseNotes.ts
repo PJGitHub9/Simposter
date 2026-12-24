@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.4',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Title behind the subject: the person or object in the art can sit in front of the logo or the text. Turn it on per preset in the editor (Logo tab and Text tab, Behind the subject).',
+          'It needs an add-on that isn\'t in the image: Settings > Advanced > Title behind the subject installs it into your config folder (about 260 MB for the best model, 85 MB for the fast one), and Remove takes it away again.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.3',
     date: '2026-12-24',
     sections: [

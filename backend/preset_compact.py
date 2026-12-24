@@ -51,6 +51,8 @@ RENDER_DEFAULTS: dict[str, Any] = {
     "uniform_logo_shadow_size": 15,
     "uniform_logo_shadow_color": "#000000",
     # 3D logo and poster looks (v2.1.0)
+    "subject_behind_logo": False,
+    "subject_behind_text": False,
     "uniform_logo_extrude_enabled": False,
     "uniform_logo_extrude_depth": 14,
     "uniform_logo_extrude_angle": -45,

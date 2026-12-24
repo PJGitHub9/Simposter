@@ -41,6 +41,7 @@ from . import (
     media_server_send,
     media_mirror,
     activity,
+    subject_cutout,
     overlay_refresh,
     poster_api,
     poster_modes,
@@ -99,3 +100,4 @@ router.include_router(overlay_only.router)
 router.include_router(first_run.router)
 router.include_router(mediux_follow.router)
 router.include_router(activity.router)
+router.include_router(subject_cutout.router)
