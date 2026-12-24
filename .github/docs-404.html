@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Simposter Docs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Root 404 page on the gh-pages branch (copied there by .github/workflows/docs.yml).
+  // The docs used to live at /Simposter/<page>; since the version picker they live at
+  // /Simposter/<version>/<page>. Old links without a version go to the same page in
+  // the stable docs. Links that already name a version just show "not found".
+  (function () {
+    var base = '/Simposter/';
+    var versions = ['stable', 'latest', 'dev'];
+    var path = window.location.pathname;
+    if (path.indexOf(base) !== 0) return;
+    var rest = path.slice(base.length);
+    if (versions.indexOf(rest.split('/')[0]) !== -1) return;
+    window.location.replace(base + 'stable/' + rest + window.location.search + window.location.hash);
+  })();
+</script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1rem; color: #ddd; background: #1e2129; }
+  a { color: #f5a623; }
+</style>
+</head>
+<body>
+<h1>Page not found</h1>
+<p>This page isn't in the Simposter docs. <a href="/Simposter/">Go to the docs home page.</a></p>
+</body>
+</html>

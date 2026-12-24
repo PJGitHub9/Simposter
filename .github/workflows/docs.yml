@@ -4,9 +4,17 @@ name: Docs
 # or a page missing from the nav fails here instead of on the live site. Separate
 # from CI and the Docker image: the app image never includes the docs.
 #
-# Publishing to GitHub Pages (https://pjgithub9.github.io/Simposter/) runs on pushes
-# to webui-overhaul-dev and on a manual run there. Pages deploys from GitHub Actions,
-# and the github-pages environment allows the webui-overhaul-dev branch.
+# Two ways of publishing to https://pjgithub9.github.io/Simposter/ run side by side
+# until the repository's Pages source moves to the gh-pages branch:
+#
+# - versions (new): mike publishes each branch into its own folder on the gh-pages
+#   branch, with Material's version picker. main is "stable" (also "latest", and the
+#   default the site opens on) and webui-overhaul-dev is "dev". A root 404.html
+#   (.github/docs-404.html) sends old links without a version to the stable docs.
+#   Live once Settings > Pages > Source is "Deploy from a branch", gh-pages, / (root).
+# - deploy (old): pushes to webui-overhaul-dev deploy the dev docs through GitHub
+#   Actions Pages, which is what the site shows while the source is "GitHub Actions".
+#   Remove this job once the source is switched; it fails after that.
 
 on:
   push:
@@ -18,6 +26,7 @@ on:
       - "CONTRIBUTING.md"
       - "SECURITY.md"
       - ".github/workflows/docs.yml"
+      - ".github/docs-404.html"
   pull_request:
     paths:
       - "docs/**"
@@ -26,6 +35,7 @@ on:
       - "CONTRIBUTING.md"
       - "SECURITY.md"
       - ".github/workflows/docs.yml"
+      - ".github/docs-404.html"
   workflow_dispatch:
 
 permissions:
@@ -82,3 +92,62 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  versions:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/webui-overhaul-dev')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # main and webui-overhaul-dev both commit to gh-pages, so one at a time.
+    concurrency:
+      group: docs-gh-pages
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: docs/requirements.txt
+
+      - name: Install MkDocs and mike
+        run: pip install -r docs/requirements.txt
+
+      - name: Prepare git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Missing on the very first run; mike then creates it.
+          git fetch origin gh-pages:gh-pages || true
+          echo "APP_VERSION=$(sed -n "s/.*APP_VERSION = '\\(v[0-9.]*\\)'.*/\\1/p" frontend/src/version.ts)" >> "$GITHUB_ENV"
+
+      - name: Publish stable (main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+        run: |
+          mike deploy --push --update-aliases --title "stable ($APP_VERSION)" stable latest
+          mike set-default --push stable
+
+      - name: Publish dev (webui-overhaul-dev)
+        if: github.ref == 'refs/heads/webui-overhaul-dev'
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+        run: mike deploy --push --title "dev ($APP_VERSION)" dev
+
+      - name: Root 404 page
+        run: |
+          git worktree add "$RUNNER_TEMP/gh-pages" gh-pages
+          cp .github/docs-404.html "$RUNNER_TEMP/gh-pages/404.html"
+          cd "$RUNNER_TEMP/gh-pages"
+          git add 404.html
+          if git diff --cached --quiet; then
+            echo "404.html unchanged"
+          else
+            git commit -m "Root 404 page (redirects old unversioned links to stable)"
+            git push origin gh-pages
+          fi
