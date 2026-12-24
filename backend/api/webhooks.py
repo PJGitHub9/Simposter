@@ -1761,24 +1761,10 @@ def tautulli_webhook(
             "library.new": "added",
             "created": "added",  # Tautulli sometimes sends "created" for new items
             "library.update": "updated",
-            "playback.stop": "watched",
-            "watched": "watched",  # Tautulli's Watched trigger ({action} is "watched")
+            "playback.stop": "watched"
         }
 
         event_category = event_map.get(event, "unknown")
-        # Spoiler blur (v2.1.0): when the person a "Watched by" rule names
-        # watched an episode, redraw that show's title cards. Only that person
-        # counts, whoever else watches; it doesn't need "watched" in event_types.
-        spoiler_queued = False
-        if media_type == "episode" and event_category == "watched" and not test:
-            try:
-                from .. import watched_state
-                who = [str(payload.get(k) or "").strip() for k in ("username", "user", "friendly_name")]
-                spoiler_queued = watched_state.on_watched(
-                    [w for w in who if w], tmdb_id=payload.get("grandparent_tmdb_id") or None,
-                    show_key=str(payload.get("grandparent_rating_key") or "") or None, server_id="plex-1")
-            except Exception as e:
-                logger.debug("[TAUTULLI_WEBHOOK] Spoiler check failed: %s", e)
         from .. import notify_reason
         _tautulli_why = notify_reason.tautulli(event_category, event)
         processing_events = [e.strip().lower() for e in event_types.split(",")]
@@ -1788,10 +1774,7 @@ def tautulli_webhook(
         # Check if we should process this event
         if event_category not in processing_events:
             logger.info(f"[TAUTULLI_WEBHOOK] Event '{event_category}' not in processing list: {processing_events} - IGNORING")
-            out = {"status": "ignored", "reason": f"Event type {event_category} not in processing list"}
-            if spoiler_queued:
-                out["title_cards"] = "checking this show's title cards again (spoiler blur)"
-            return out
+            return {"status": "ignored", "reason": f"Event type {event_category} not in processing list"}
 
         if media_type not in ["movie", "episode", "show", "season"]:
             logger.warning(f"[TAUTULLI_WEBHOOK] Unknown media type: {media_type}")

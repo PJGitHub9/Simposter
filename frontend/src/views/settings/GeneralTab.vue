@@ -369,26 +369,6 @@ watch(() => props.unsavedChanges, (now, before) => { if (before && !now) loadSou
 let unmounted = false
 onBeforeUnmount(() => { unmounted = true; Object.keys(pollTimers).forEach(stopPolling) })
 
-const omdbTesting = ref(false)
-const omdbResult = ref<{ ok: boolean; message: string } | null>(null)
-const testOmdb = async () => {
-  omdbTesting.value = true
-  omdbResult.value = null
-  try {
-    const res = await fetch(`${getApiBase()}/api/test-omdb`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ api_key: settingsStore.omdb.value.apiKey }),
-    })
-    const data = await res.json()
-    omdbResult.value = { ok: data.status === 'ok', message: data.message || (data.status === 'ok' ? 'Key works' : 'Key not accepted') }
-  } catch {
-    omdbResult.value = { ok: false, message: 'Error: could not reach the server' }
-  } finally {
-    omdbTesting.value = false
-  }
-}
-
 const mdblistTesting = ref(false)
 const mdblistResult = ref<{ ok: boolean; message: string } | null>(null)
 async function testMdblist() {
@@ -751,27 +731,6 @@ const timezones = computed(() => {
             {{ mdblistResult.message }}
           </span>
             <span class="help-text" title="Kometa overlay files that use mdblist_list need it. Results are stored; how often they're fetched again is set in Overlays → Scheduler.">Free key at <a href="https://mdblist.com/preferences/" target="_blank">mdblist.com/preferences</a> (daily limit).</span>
-          </label>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>
-          <span class="fold-name">OMDb</span>
-          <span class="fold-what">Awards (Oscars, Emmys) on overlays</span>
-          <span :class="['fold-status', { on: !!settingsStore.omdb.value.apiKey }]">{{ settingsStore.omdb.value.apiKey ? 'Key set' : 'Not set' }}</span>
-        </summary>
-        <div class="fold-body api-keys-grid">
-          <label>
-            <span class="label-text">OMDb API Key</span>
-            <div class="input-with-button">
-              <input v-model="settingsStore.omdb.value.apiKey" type="password" placeholder="Enter your OMDb API key" />
-              <button @click="testOmdb" class="secondary" :disabled="!settingsStore.omdb.value.apiKey || omdbTesting" type="button">
-                {{ omdbTesting ? 'Testing...' : 'Test' }}
-              </button>
-            </div>
-            <span v-if="omdbResult" :class="['api-test-result', omdbResult.ok ? 'success' : 'error']">{{ omdbResult.message }}</span>
-            <span class="help-text">Only the Awards pill and award rules need it. Free key at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> (1,000 lookups a day; results are stored).</span>
           </label>
         </div>
       </details>

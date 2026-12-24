@@ -12,7 +12,6 @@
 | `TVDB_API_KEY` | TVDB API key | `efgh5678` |
 | `FANART_API_KEY` | Fanart.tv API key | `ijkl9012` |
 | `MDBLIST_API_KEY` | MDBList API key (ratings and lists for overlays) | `mnop3456` |
-| `OMDB_API_KEY` | OMDb API key (awards on overlays). A key saved in Settings wins | `qrst7890` |
 | `JELLYFIN_URL` | Adds a Jellyfin server to Settings → Media Servers (with `JELLYFIN_API_KEY`) | `http://jellyfin:8096` |
 | `JELLYFIN_API_KEY` | API key for that Jellyfin server | `0123abcd` |
 | `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → Automation (see [Webhooks](../automation/webhooks.md#shared-setup)) | `a-long-random-string` |

@@ -228,8 +228,7 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "seerr": False, "media_server": False, "facts": [], "watched_by": []}
-    from .item_facts import ALL_KEYS as _FACT_KEYS
+             "maintainerr": False, "seerr": False, "media_server": False}
     for element in elements:
         for cond in element.get("conditions") or []:
             if not isinstance(cond, dict):
@@ -251,13 +250,6 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["release"] = True
             elif field == "show_status":
                 needs["status"] = True
-            elif field == "watched_by":
-                for value in (cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]):
-                    if value and str(value) not in needs["watched_by"]:
-                        needs["watched_by"].append(str(value))
-            elif field in _FACT_KEYS:
-                if field not in needs["facts"]:
-                    needs["facts"].append(field)
             elif field in MAINTAINERR_FIELDS:
                 needs["maintainerr"] = True
             elif field in SEERR_TEXT_KEYS:
@@ -293,9 +285,6 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["maintainerr"] = True
             if names & SEERR_TEXT_KEYS:
                 needs["seerr"] = True
-            for name in sorted(names & _FACT_KEYS):
-                if name not in needs["facts"]:
-                    needs["facts"].append(name)
     return needs
 
 
@@ -518,8 +507,6 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("maintainerr", False)
     needs.setdefault("seerr", False)
     needs.setdefault("media_server", False)
-    needs.setdefault("facts", [])
-    needs.setdefault("watched_by", [])
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
     # Why data a rule needs is missing (shown in the render log by data_summary()).
@@ -720,21 +707,6 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             from .config import logger
             logger.debug("[OVERLAY] MDBList lookup failed: %s", e)
             notes.setdefault("ratings", f"MDBList lookup failed: {e}")
-    if needs["watched_by"]:
-        try:
-            from . import watched_state
-            watched_state.fill(ctx, list(needs["watched_by"]), notes)
-        except Exception as e:  # never fail a render over watched state
-            notes.setdefault("watched_by", f"lookup failed: {e}")
-    if needs["facts"]:
-        tmdb_id, _tvdb, media_type = _item_ids(ctx)
-        try:
-            from . import item_facts
-            item_facts.fill(ctx, set(needs["facts"]), notes, media_type, tmdb_id)
-        except Exception as e:  # never fail a render over item facts
-            from .config import logger
-            logger.debug("[OVERLAY] Item facts failed: %s", e)
-            notes.setdefault("item_facts", f"lookup failed: {e}")
     if needs["lists"]:
         tmdb_id, tvdb_id, media_type = _item_ids(ctx)
         try:
@@ -932,17 +904,29 @@ def _condition_values(cond: Dict[str, Any], ctx: Dict[str, Any]) -> List[Any]:
     return _field_values(field, ctx)
 
 
+# v2.0.3: rule fields from the 2.1.0 betas that were taken back off this branch
+# (Ratings & info pills, spoiler blur; they live on v2.1-test now). A starter
+# installed on a beta may still use them: such a rule fails closed, so a
+# "watched_by is not X" blur can't cover every title card on this build.
+_TAKEN_BACK_FIELDS = frozenset({
+    "watched_by",
+    "imdb_rating", "tmdb_rating", "rt_critic", "rt_audience", "rt_critic_state", "rt_audience_state",
+    "aspect_ratio", "aspect_ratio_text", "subtitle_language", "subtitles", "subtitle_count",
+    "runtime", "runtime_text", "post_credits", "post_credits_text",
+    "oscar_wins", "oscar_nominations", "emmy_wins", "emmy_nominations", "golden_globe_wins",
+    "award_wins", "award_nominations", "awards_text",
+})
+
+
 def check_condition(cond: Dict[str, Any], ctx: Dict[str, Any]) -> bool:
     """One condition. Unknown ops fail closed (the element doesn't render), so a
     typo never shows a badge on every poster."""
     op = str(cond.get("op") or "eq").strip().lower()
     target = cond.get("value")
     field = str(cond.get("field") or "").strip().lower()
-    values = _condition_values(cond, ctx)
-    if field == "watched_by" and ctx.get("watched_by") is None:
-        # Unknown (not a title card, or the server couldn't say): never drawn,
-        # so a lookup failure can't blur every card (v2.1.0 spoiler blur).
+    if field in _TAKEN_BACK_FIELDS:
         return False
+    values = _condition_values(cond, ctx)
     if field == "resolution":
         target = normalize_resolution(target) if not isinstance(target, list) else [normalize_resolution(t) for t in target]
     if field in _LIST_FIELDS:
@@ -1460,13 +1444,6 @@ FIELD_LABELS = {
     "requested_season_count": "Number of requested seasons", "season_requested": "This season requested",
     "poster_level": "Poster",
     "content_rating": "Content rating", "network": "Network", "streaming": "Streaming service",
-    "imdb_rating": "IMDb rating", "tmdb_rating": "TMDb rating", "rt_critic": "Rotten Tomatoes critic score",
-    "rt_audience": "Rotten Tomatoes audience score", "rt_critic_state": "Fresh or rotten",
-    "rt_audience_state": "Audience upright or spilled", "runtime": "Runtime", "aspect_ratio": "Aspect ratio",
-    "subtitle_language": "Subtitle language", "subtitle_count": "Number of subtitle languages",
-    "post_credits": "Post-credits scene", "oscar_wins": "Oscar wins", "oscar_nominations": "Oscar nominations",
-    "emmy_wins": "Emmy wins", "emmy_nominations": "Emmy nominations", "golden_globe_wins": "Golden Globe wins",
-    "award_wins": "Award wins", "award_nominations": "Award nominations", "watched_by": "Watched by",
 }
 _OP_WORDS = {
     "eq": "is", "is": "is", "ne": "is not", "not": "is not", "in": "is one of", "not_in": "is none of",
@@ -1745,26 +1722,4 @@ def data_summary(ctx: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
         parts.append(f"streaming ({region}): " + (_short(names, 3) if names else notes.get(key) or "none"))
     if needs["paths"] and notes.get("filepath"):
         parts.append("file: " + notes["filepath"])
-    if needs.get("watched_by"):
-        if ctx.get("watched_by") is not None:
-            seen = ctx.get("watched_by") or []
-            parts.append("watched by " + (_short(seen, 4) if seen else "none of " + _short(needs["watched_by"], 4)))
-        else:
-            parts.append("watched: " + (notes.get("watched_by") or "unknown"))
-    if needs.get("facts"):
-        shown, keys = [], []
-        base_of = {"runtime_text": "runtime", "aspect_ratio_text": "aspect_ratio", "subtitles": "subtitle_language",
-                   "subtitle_count": "subtitle_language", "post_credits_text": "post_credits"}
-        for key in needs["facts"]:
-            key = base_of.get(key, key)
-            if key in keys or key == "awards_text":
-                continue
-            keys.append(key)
-        for key in keys:
-            value = ctx.get(key)
-            if value in (None, "", []):
-                continue
-            shown.append(f"{FIELD_LABELS.get(key, key)} {_short(value, 4) if isinstance(value, list) else _format_value(value)}")
-        why = [notes[k] for k in ("item_facts", "ratings_pack", "subtitle_language", "post_credits", "awards") if notes.get(k)]
-        parts.append("item info: " + (", ".join(shown) if shown else "none found") + (f" ({'; '.join(why)})" if why else ""))
     return ", ".join(parts) or "no media info"

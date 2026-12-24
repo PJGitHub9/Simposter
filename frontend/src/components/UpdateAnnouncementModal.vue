@@ -48,8 +48,10 @@ onMounted(() => {
     notes.push(note)
   }
 
-  // If user has never seen any version, just show the latest
-  if (!lastSeen && notes.length > 1) {
+  // If user has never seen any version, just show the latest. Same when the last
+  // seen version is newer than this app (a build that was taken back, v2.0.3):
+  // it isn't in this list, so the loop above would collect every note.
+  if ((!lastSeen || compareVersions(lastSeen, APP_VERSION) > 0) && notes.length > 1) {
     notes.length = 1
   }
 

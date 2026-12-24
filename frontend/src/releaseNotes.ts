@@ -10,45 +10,11 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
-    version: 'v2.1.0-beta.3',
+    version: 'v2.0.3',
     date: '2026-12-24',
     sections: [
-      {
-        title: 'Added',
-        items: [
-          'Spoiler blur for title cards: two new starter overlays blur the card and hide the episode name until the episode is watched. One follows a person you pick (Plex, Jellyfin, Emby and Silo); the other follows a show label (Plex).',
-          'A new rule field, Watched by, for your own title card overlays. A Tautulli Watched webhook from the person you picked turns their cards sharp within seconds; anyone else watching changes nothing.',
-        ],
-      },
-    ],
-  },
-  {
-    version: 'v2.1.0-beta.2',
-    date: '2026-12-24',
-    sections: [
-      {
-        title: 'Added',
-        items: [
-          'Poster looks: a new Look card on the Image tab turns the background into a duotone, a halftone dot print or a faded retro film still. The logo, text and overlays stay clean, and the look is saved in the preset.',
-          'A 3D logo on the Logo tab, next to the drop shadow: the logo gets a solid side, in a darker shade of the logo or a colour you pick, with a light edge on the front.',
-        ],
-      },
-    ],
-  },
-  {
-    version: 'v2.1.0-beta.1',
-    date: '2026-12-24',
-    sections: [
-      {
-        title: 'Added',
-        items: [
-          'A new starter overlay, Ratings & info pills: IMDb, TMDb and Rotten Tomatoes pills (a tomato or splat for fresh or rotten, full or spilled popcorn for the audience), plus awards, runtime, aspect ratio, subtitles and post-credits pills. Add it from Overlays \u2192 Starter overlays.',
-          'It works on Plex, Jellyfin, Emby and Silo, using what your server already has and filling gaps from MDBList, TMDb or OMDb. The docs page Ratings & info pills says where each value comes from.',
-          'New rule fields and text values for your own overlays: IMDb, TMDb, Rotten Tomatoes critics and audience (with fresh/rotten), runtime, aspect ratio, subtitle languages, post-credits scene and awards.',
-          'Settings \u2192 Sources has an OMDb key, only needed for awards.',
-        ],
-      },
-      { title: 'Changed', items: ['Versions now follow X.Y.Z: big features raise Y, fixes raise Z. Test builds of a feature set are numbered like v2.1.0-beta.1 and come before v2.1.0.'] },
+      { title: 'Changed', items: ['The 2.1.0 betas (Ratings & info pills, poster looks and the 3D logo, spoiler blur) moved to their own test image, v2.1-test, so the dev image stays steady. They come back to dev when 2.1.0 is ready.'] },
+      { title: 'Fixed', items: ['If you ran a 2.1.0 beta: overlays and rules from the beta starters stay hidden here instead of showing on every poster or title card, and this note shows once.'] },
     ],
   },
   {

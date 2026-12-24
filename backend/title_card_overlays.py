@@ -480,12 +480,6 @@ def episode_options(show: Dict[str, Any], ep: Dict[str, Any], template_id: str, 
                 episode=en, episode_code=f"S{sn:02d}E{en:02d}", episode_title=ep.get("title") or "")
     if ep.get("key"):
         meta["episode_rating_key"] = str(ep["key"])  # its own Maintainerr collections
-    meta["show_rating_key"] = str(show["rating_key"])  # watched state (spoiler blur, v2.1.0)
-    if not meta.get("labels"):
-        try:  # the show's labels, for a label rule on its title cards (Plex, Jellyfin/Emby tags)
-            meta["labels"] = db.get_tv_labels(str(show["rating_key"]))
-        except Exception:
-            pass
     if show.get("title"):
         meta.setdefault("movie_title", show["title"])
     if show.get("year"):

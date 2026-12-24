@@ -111,10 +111,16 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
         else:  # center
             y = cy - new_h // 2
 
-        if options.get("uniform_logo_shadow_enabled", False) or options.get("uniform_logo_extrude_enabled"):
-            # 3D side (v2.1.0) then drop shadow, as one image.
-            from ..poster_looks import logo_with_effects
-            shadowed, pad = logo_with_effects(logo_res, options, W)
+        if options.get("uniform_logo_shadow_enabled", False):
+            from ..drop_shadow import add_drop_shadow
+            shadowed, pad = add_drop_shadow(
+                logo_res,
+                opacity_pct=float(options.get("uniform_logo_shadow_opacity", 60)),
+                angle_deg=float(options.get("uniform_logo_shadow_angle", -45)),
+                distance_px=float(options.get("uniform_logo_shadow_distance", 8)),
+                size_px=float(options.get("uniform_logo_shadow_size", 15)),
+                shadow_color=_hex_to_rgb(str(options.get("uniform_logo_shadow_color", "#000000"))),
+            )
             canvas.paste(shadowed, (x - pad, y - pad), shadowed)
         else:
             canvas.paste(logo_res, (x, y), logo_res)

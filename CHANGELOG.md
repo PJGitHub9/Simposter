@@ -1,53 +1,16 @@
 # Changelog
 
-## v2.1.0-beta.3 (2026-12-24)
+## v2.0.3 (2026-12-24)
 
-Third test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: spoiler blur for title cards.
-
-### Added
-- **Watched by** rule field (`watched_by`, `backend/watched_state.py`): which of the people a rule names have watched a title card's episode. A card is one image for everyone, so it follows one named person; names match without case across a library's servers.
-  - Plex: the server's accounts (`/accounts`); the owner by Plex's watched mark (`viewCount` in `/allLeaves`), anyone else by their play history (`/status/sessions/history/all?accountID=`, read once per person and kept 10 minutes).
-  - Jellyfin/Emby: `/Users`, then `/Users/{id}/Items?ParentId=<show>&IsPlayed=true`.
-  - Silo: profiles of the key's account by the season's episode list read as that profile (`user_data.played`; a PIN profile only when it's the primary one with its PIN saved), other accounts' profiles by each episode's detail (`/admin/users/{id}/profiles/{pid}/catalog/items/{id}`).
-  - Unknown (not a title card, no such person, server unreachable) never passes, so a lookup failure can't blur every card; the render log says why. Results are kept 10 minutes per show and person.
-  - Title card values now carry the show's key and labels (`show_rating_key`, `labels` from the scan), so a label rule works on title cards too.
-- **Spoiler blur starter overlays** (`backend/starter_overlays/spoiler_blur.json`, title card shape): **one person** (whole-overlay rule "Watched by is not <person>", nothing blurred until a real person is picked) and **show label** (label `spoiler`, Plex). Both draw a blur of 60 over the card and the episode code sharp on top. Starter overlays can now set `shape`.
-- **Tautulli**: a `watched` action (Tautulli's Watched trigger) or `playback.stop` for an episode from the person a Watched by rule names redraws that show's title cards about 20 seconds later (`watched_state.on_watched`), whatever `event_types` says; anyone else watching is ignored. Scheduled Overlay Refresh runs check watched state for every server, which covers Jellyfin, Emby and Silo.
-- Overlay editor: the Watched by field with a list of the people on your servers (`GET /api/watched-users`), and a **Watched the episode** test value in the preview.
-- Docs: new page Overlays → Spoiler blur; Tautulli JSON fields in Webhooks.
-
-## v2.1.0-beta.2 (2026-12-24)
-
-Second test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: poster looks and the 3D logo.
-
-### Added
-- **Poster looks** (`backend/poster_looks.py`): a Look card on the Image tab of both editors (movies and TV), saved in the preset. It changes only the background, right after it's placed on the canvas and before mattes, fades, vignette, grain, logo, text and overlays, in both render paths (`build_base_poster` and the overlay-cache path in `rendering.py`).
-  - **Duotone**: greyscale with a gentle S-curve, mapped to a shadows and a highlights colour, or both taken from the poster (`look_from_poster`).
-  - **Halftone**: a dot grid with every other row offset, drawn at 2x and scaled down; ink dots on paper (`mono`, two colours) or dots in the poster's own colours (`color`); dot size scales with the canvas.
-  - **Retro film**: lifted blacks, softer whites, warm highlights and cool shadows, less saturation, a warm light leak from one edge, dust and scratches. Seeded from the poster, so it's repeatable and posters don't all match.
-  - `look_strength` mixes the look with the original. No new packages (Pillow and numpy only).
-- **3D logo**: a 3D logo card next to Drop shadow on the Logo tab (`uniform_logo_extrude_*`). Stacked copies of the logo's shape, shaded darker towards the back, in a darker shade of the logo or a picked colour, plus an optional light edge on the face. The light angle works like the drop shadow's, and the drop shadow is cast by the logo and its side together (`logo_with_effects`). Uniform logo templates (posters, thumb art, title cards, backdrops, collections).
-- Template Manager's type-in form has the new Look and 3D logo fields; compact preset exports leave their defaults out.
-- Docs: new page Using Simposter → Poster looks and 3D logo; Poster editor links to it.
-
-## v2.1.0-beta.1 (2026-12-24)
-
-First test build of the v2.1.0 feature set (overlay pack, poster looks, spoiler blur, subject cut-out), on `webui-overhaul-dev` only. This one adds the overlay pack.
-
-### Added
-- **Ratings & info pills starter overlay** (`backend/starter_overlays/info_pack.json`): rating pills in the top-left corner (IMDb and TMDb with a green, amber or red outline by score; Rotten Tomatoes critics with a tomato or a splat; Rotten Tomatoes audience with full or spilled popcorn) and info pills in the bottom-left (awards, runtime, aspect ratio, subtitle languages, post-credits scene). Each group is a Kometa-style queue, so a pill with no value leaves no gap. The icons are Simposter's own drawings (`scripts/make_info_pack.py` draws them and writes the JSON) and ship in `backend/starter_overlays/images/info-pack/`; a starter layer can now name a shipped image with `builtin_image`, copied into Your images when the starter is added.
-- **Item facts** (`backend/item_facts.py`): new overlay rule fields and text values `imdb_rating`, `tmdb_rating`, `rt_critic`, `rt_audience` (0-100), `rt_critic_state` (fresh/rotten), `rt_audience_state` (upright/spilled), `runtime` and `{runtime_text}`, `aspect_ratio` and `{aspect_ratio_text}`, `subtitle_language`, `subtitle_count` and `{subtitles}`, `post_credits` and `{post_credits_text}`, `oscar_wins`, `oscar_nominations`, `emmy_wins`, `emmy_nominations`, `golden_globe_wins`, `award_wins`, `award_nominations` and `{awards_text}`.
-  - Read live from the item's media server once (Plex `/library/metadata`, Jellyfin/Emby `/Items` with MediaStreams, Silo `/catalog/items/{id}` plus the admin listing for RT scores the viewer catalog hides) and kept in a new `item_facts` table for a week. Title cards read the episode.
-  - Plex ratings follow their rating image: `rottentomatoes://` fills the RT fields and Plex's ripe/rotten and upright/spilled marks, `imdb://` fills IMDb, `themoviedb://` fills TMDb. Jellyfin/Emby CriticRating is RT critics; their CommunityRating has no fixed source, so it isn't used as IMDb. Silo has IMDb, TMDb and both RT scores but no fresh/rotten mark; 60% or more counts as fresh or upright everywhere a mark is missing.
-  - Gaps: MDBList (IMDb, RT critics, RT audience; needs the key), TMDb (user score, runtime, post-credits keywords `duringcreditsstinger`/`aftercreditsstinger`, movies only), OMDb (awards, needs the new key).
-  - The render log's data line has an "item info" part with the values found and why any are missing.
-- **OMDb key** in Settings → Sources (`omdb.apiKey`, env `OMDB_API_KEY`, masked like the other keys), with a Test button (`POST /api/test-omdb`).
-- Overlay editor: the new fields in the Rules editor (Ratings and a new Info group) and Insert value list, example values in the preview, and Rotten Tomatoes critics % / RT audience % test boxes. A real title in the preview fetches its own values.
-- Docs: new page Overlays → Ratings & info pills (where each value comes from per server, keys, field names); OMDb in Settings and Environment.
+The 2.1.0 betas are off `webui-overhaul-dev` and on their own test branch.
 
 ### Changed
-- **Version numbers**: X.Y.Z, where Y is a feature set and Z a fix. Pre-releases such as `v2.1.0-beta.1` sort before their release in the update check, What's new, starter overlay `min_version` and the last seen version (`parse_version`, `compareVersions`, `_version_tuple`); `scripts/check_version.py` accepts them.
-- Rules editor: fields whose note mentions MDBList as a fallback are no longer hidden without an MDBList key; only "Needs an MDBList API key" fields are.
+- **The 2.1.0 work moved to the `v2.1-test` branch** (image tag `ghcr.io/pjgithub9/simposter:v2.1-test`): the Ratings & info pills starter overlay (v2.1.0-beta.1), poster looks and the 3D logo (v2.1.0-beta.2) and spoiler blur for title cards (v2.1.0-beta.3). They are taken back off this branch with a revert commit so people running the dev image don't get unfinished features; they come back to dev when 2.1.0 is ready.
+- The version code keeps its pre-release support (v2.1.0-beta.1 sorts before v2.1.0), so the update check and What's new understand beta numbers.
+
+### Fixed
+- **Coming back from a 2.1.0 beta**: an install that ran a beta keeps working on this version. What's new shows only this version once (it no longer lists every old release, or comes back on every visit, because the last version seen is newer than the app); the last seen version may move down when it is newer than the running app.
+- Rules installed by the beta starters fail closed here: a rule on a field from the betas (`watched_by`, Rotten Tomatoes, runtime, aspect ratio, subtitles, post-credits, awards) never matches on this version, so a spoiler blur rule can't blur every title card and info pills stay hidden. Their images, presets with a look or 3D logo, and a saved OMDb key do nothing here (the OMDb key is dropped the next time settings are saved). The beta's cache table stays in the database unused.
 
 ## v2.0.2 (2026-12-24)
 

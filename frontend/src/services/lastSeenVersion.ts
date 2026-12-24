@@ -2,6 +2,7 @@
 // every browser agrees (it used to be per browser, in localStorage only).
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
+import { APP_VERSION } from '@/version'
 
 export const LAST_SEEN_KEY = 'simposter-last-seen-version'
 
@@ -42,7 +43,11 @@ export async function markVersionSeen(version: string): Promise<void> {
   try { localStorage.setItem(LAST_SEEN_KEY, version) } catch { /* ignore */ }
   const settings = useSettingsStore()
   const cur = settings.lastSeenVersion.value
-  if (!cur || compareVersions(cur, version) < 0) settings.lastSeenVersion.value = version
+  // A seen version newer than the app itself is left from a build that was taken
+  // back (the 2.1.0 betas on webui-overhaul-dev, v2.0.3), so it may move down.
+  if (!cur || compareVersions(cur, version) < 0 || compareVersions(cur, APP_VERSION) > 0) {
+    settings.lastSeenVersion.value = version
+  }
   try {
     await fetch(`${getApiBase()}/api/ui-settings/last-seen-version`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version }),

@@ -488,7 +488,6 @@ const captureSettingsSnapshot = () => {
     arrInstances: JSON.parse(JSON.stringify(settings.arrInstances.value)),
     // MDBList (GeneralTab) is bound directly to the store too.
     mdblist: JSON.parse(JSON.stringify(settings.mdblist.value)),
-    omdb: JSON.parse(JSON.stringify(settings.omdb.value)),
     // WeTrakr / SIMKL / Floppy list sources (GeneralTab), also bound to the store.
     wetrakr: JSON.parse(JSON.stringify(settings.wetrakr.value)),
     simkl: JSON.parse(JSON.stringify(settings.simkl.value)),
@@ -633,7 +632,6 @@ const checkForChanges = () => {
     libraryGroups: settings.libraryGroups.value,
     arrInstances: settings.arrInstances.value,
     mdblist: settings.mdblist.value,
-    omdb: settings.omdb.value,
     wetrakr: settings.wetrakr.value,
     simkl: settings.simkl.value,
     floppy: settings.floppy.value,
@@ -731,7 +729,7 @@ const checkForChanges = () => {
   sectionsWithChanges.value.animations = differs(['uiAnimations'])
   sectionsWithChanges.value.libraryDisplay = differs(['deduplicateMovies', 'defaultSort'])
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
-  sectionsWithChanges.value.ratings = differs(['mdblist', 'omdb', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
+  sectionsWithChanges.value.ratings = differs(['mdblist', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
   sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
@@ -1642,7 +1640,6 @@ watch([
   () => settings.libraryGroups.value,
   () => settings.arrInstances.value,
   () => settings.mdblist.value,
-  () => settings.omdb.value,
   () => settings.wetrakr.value,
   () => settings.simkl.value,
   () => settings.floppy.value,

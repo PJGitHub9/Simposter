@@ -386,9 +386,6 @@ _PREVIEW_ITEM_FIELDS = {"days_since_added", "added_date", "release_date", "days_
                         "requested_by", "requested_by_all", "requested_date", "request_count",
                         "days_since_request", "approved_by", "seerr_status", "requested_4k",
                         "requested_seasons", "requested_season_count"}
-# v2.1.0: ratings with their source, runtime, aspect ratio, subtitles, post-credits, awards.
-from ..item_facts import ALL_KEYS as _ITEM_FACT_KEYS  # noqa: E402
-_PREVIEW_ITEM_FIELDS = _PREVIEW_ITEM_FIELDS | set(_ITEM_FACT_KEYS)
 # Per-country fields, requested as "content_rating@GB" / "streaming@US".
 _PREVIEW_REGIONAL_FIELDS = {"content_rating", "streaming"}
 
@@ -399,28 +396,6 @@ def _preview_field_ok(name: str) -> bool:
         return True
     base, _, region = name.partition("@")
     return base in _PREVIEW_REGIONAL_FIELDS and bool(_re.fullmatch(r"[A-Z]{2}", region))
-
-
-@router.get("/watched-users")
-def api_watched_users(refresh: bool = False):
-    """The people on each media server, for the "Watched by" rule (spoiler
-    blur on title cards, v2.1.0): {"servers": [{id, label, users: [names]}],
-    "errors": {server id: reason}}."""
-    from .. import watched_state
-    from ..media_server import registry
-    out, errors = [], {}
-    servers = [e for e in (db.get_ui_settings() or {}).get("mediaServers") or [] if isinstance(e, dict) and e.get("id")]
-    ids = [str(e["id"]) for e in servers if e.get("enabled", True) is not False]
-    from ..config import settings as _settings
-    if "plex-1" not in ids and _settings.PLEX_URL and _settings.PLEX_TOKEN:
-        ids.insert(0, "plex-1")
-    for sid in ids:
-        try:
-            users = watched_state.list_users(sid, refresh=refresh)
-            out.append({"id": sid, "label": registry.get_server_label(sid), "users": [u["name"] for u in users]})
-        except Exception as e:
-            errors[sid] = str(e)[:200]
-    return {"servers": out, "errors": errors}
 
 
 @router.get("/overlay-preview/episodes")

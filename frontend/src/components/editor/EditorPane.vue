@@ -12,7 +12,6 @@ import { useSettingsStore } from '../../stores/settings'
 import { useMovies } from '../../composables/useMovies'
 import TextOverlayPanel from './TextOverlayPanel.vue'
 import EditorCard from './EditorCard.vue'
-import { LOOK_DEFAULTS, LOOK_TYPES, lookPayload, applyLookFromPreset, lookSummary } from '@/services/posterLooks'
 import PreviewOverlay from './PreviewOverlay.vue'
 import AddToRetryQueueModal from '../AddToRetryQueueModal.vue'
 import SendToServerModal from './SendToServerModal.vue'
@@ -552,7 +551,6 @@ const options = ref({
   uniformLogoShadowDistance: 8,
   uniformLogoShadowSize: 15,
   uniformLogoShadowColor: '#000000',
-  ...LOOK_DEFAULTS,
   borderEnabled: false,
   borderThickness: 0,
   borderColor: '#ffffff',
@@ -977,7 +975,6 @@ const optionsPayload = computed(() => ({
   uniform_logo_shadow_distance: options.value.uniformLogoShadowDistance,
   uniform_logo_shadow_size: options.value.uniformLogoShadowSize,
   uniform_logo_shadow_color: options.value.uniformLogoShadowColor,
-  ...lookPayload(options.value),
   border_enabled: options.value.borderEnabled,
   border_px: options.value.borderThickness,
   border_color: options.value.borderColor,
@@ -1087,7 +1084,6 @@ const reloadPreset = async () => {
     if (typeof o.uniform_logo_shadow_distance === 'number') options.value.uniformLogoShadowDistance = o.uniform_logo_shadow_distance
     if (typeof o.uniform_logo_shadow_size === 'number') options.value.uniformLogoShadowSize = o.uniform_logo_shadow_size
     if (o.uniform_logo_shadow_color) options.value.uniformLogoShadowColor = String(o.uniform_logo_shadow_color)
-    applyLookFromPreset(o as Record<string, unknown>, options.value)
     options.value.borderEnabled = !!o.border_enabled
     options.value.borderThickness = Number(o.border_px) || 0
     if (o.border_color) options.value.borderColor = String(o.border_color)
@@ -1169,7 +1165,6 @@ const saveCurrentPreset = async () => {
     uniform_logo_shadow_distance: options.value.uniformLogoShadowDistance,
     uniform_logo_shadow_size: options.value.uniformLogoShadowSize,
     uniform_logo_shadow_color: options.value.uniformLogoShadowColor,
-    ...lookPayload(options.value),
     border_enabled: options.value.borderEnabled,
     border_px: options.value.borderThickness,
     border_color: options.value.borderColor,
@@ -1257,7 +1252,6 @@ const saveAsNewPreset = async () => {
     uniform_logo_shadow_distance: options.value.uniformLogoShadowDistance,
     uniform_logo_shadow_size: options.value.uniformLogoShadowSize,
     uniform_logo_shadow_color: options.value.uniformLogoShadowColor,
-    ...lookPayload(options.value),
     border_enabled: options.value.borderEnabled,
     border_px: options.value.borderThickness,
     border_color: options.value.borderColor,
@@ -2024,7 +2018,6 @@ const applyPresetOptions = (id: string) => {
   if (typeof o.uniform_logo_shadow_distance === 'number') options.value.uniformLogoShadowDistance = o.uniform_logo_shadow_distance
   if (typeof o.uniform_logo_shadow_size === 'number') options.value.uniformLogoShadowSize = o.uniform_logo_shadow_size
   if (o.uniform_logo_shadow_color) options.value.uniformLogoShadowColor = String(o.uniform_logo_shadow_color)
-  applyLookFromPreset(o as Record<string, unknown>, options.value)
   options.value.borderEnabled = !!o.border_enabled
   options.value.borderThickness = Number(o.border_px) || 0
   if (o.border_color) options.value.borderColor = String(o.border_color)
@@ -2372,70 +2365,6 @@ watch(
               </div>
             </div>
           </EditorCard>
-          <EditorCard :summary="lookSummary(options)" title="Look">
-            <div class="slider">
-              <label>Look</label>
-              <select v-model="options.lookType">
-                <option v-for="t in LOOK_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
-              </select>
-            </div>
-            <template v-if="options.lookType !== 'none'">
-              <div class="slider">
-                <label>Strength (%)</label>
-                <div class="slider-row">
-                  <input v-model.number="options.lookStrength" type="range" min="0" max="100" />
-                  <input v-model.number="options.lookStrength" type="number" min="0" max="100" class="slider-num" />
-                </div>
-              </div>
-              <template v-if="options.lookType === 'duotone'">
-                <label class="checkbox-label">
-                  <input type="checkbox" v-model="options.lookFromPoster" />
-                  <span>Colours from the poster</span>
-                </label>
-                <template v-if="!options.lookFromPoster">
-                  <div class="slider"><label>Shadows</label><input v-model="options.lookDark" type="color" /></div>
-                  <div class="slider"><label>Highlights</label><input v-model="options.lookLight" type="color" /></div>
-                </template>
-              </template>
-              <template v-if="options.lookType === 'halftone'">
-                <div class="slider">
-                  <label>Dots</label>
-                  <select v-model="options.lookHalftoneMode">
-                    <option value="mono">Ink on paper</option>
-                    <option value="color">In the poster's colours</option>
-                  </select>
-                </div>
-                <div class="slider">
-                  <label>Dot size (px)</label>
-                  <div class="slider-row">
-                    <input v-model.number="options.lookDotSize" type="range" min="6" max="60" />
-                    <input v-model.number="options.lookDotSize" type="number" min="6" max="60" class="slider-num" />
-                  </div>
-                </div>
-                <template v-if="options.lookHalftoneMode === 'mono'">
-                  <div class="slider"><label>Ink</label><input v-model="options.lookInk" type="color" /></div>
-                  <div class="slider"><label>Paper</label><input v-model="options.lookPaper" type="color" /></div>
-                </template>
-              </template>
-              <template v-if="options.lookType === 'retro'">
-                <div class="slider">
-                  <label>Light leak (%)</label>
-                  <div class="slider-row">
-                    <input v-model.number="options.lookLeak" type="range" min="0" max="100" />
-                    <input v-model.number="options.lookLeak" type="number" min="0" max="100" class="slider-num" />
-                  </div>
-                </div>
-                <div class="slider">
-                  <label>Dust (%)</label>
-                  <div class="slider-row">
-                    <input v-model.number="options.lookDust" type="range" min="0" max="100" />
-                    <input v-model.number="options.lookDust" type="number" min="0" max="100" class="slider-num" />
-                  </div>
-                </div>
-              </template>
-              <p class="help-text">Changes the background only; the logo, text and overlays stay as they are.</p>
-            </template>
-          </EditorCard>
         </div>
 
         <div v-show="!overlayOnly && activeTab === 'logo'" class="tab-panel">
@@ -2666,37 +2595,6 @@ watch(
               </div>
             </template>
 
-          </EditorCard>
-          <EditorCard v-if="isUniformLogo" title="3D logo" :summary="options.logoExtrudeEnabled ? `${options.logoExtrudeDepth}px` : 'Off'">
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="options.logoExtrudeEnabled" />
-              <span>3D logo</span>
-            </label>
-            <template v-if="options.logoExtrudeEnabled">
-              <div class="slider">
-                <label>Depth (px)</label>
-                <div class="slider-row">
-                  <input v-model.number="options.logoExtrudeDepth" type="range" min="1" max="60" />
-                  <input v-model.number="options.logoExtrudeDepth" type="number" min="1" max="60" class="slider-num" />
-                </div>
-              </div>
-              <div class="slider">
-                <label>Light angle (°)</label>
-                <div class="slider-row">
-                  <input v-model.number="options.logoExtrudeAngle" type="range" min="-180" max="180" />
-                  <input v-model.number="options.logoExtrudeAngle" type="number" min="-180" max="180" class="slider-num" />
-                </div>
-              </div>
-              <label class="checkbox-label">
-                <input type="checkbox" v-model="options.logoExtrudeAutoColor" />
-                <span>Side in a darker shade of the logo</span>
-              </label>
-              <div v-if="!options.logoExtrudeAutoColor" class="slider"><label>Side colour</label><input v-model="options.logoExtrudeColor" type="color" /></div>
-              <label class="checkbox-label">
-                <input type="checkbox" v-model="options.logoExtrudeBevel" />
-                <span>Light edge on the front</span>
-              </label>
-            </template>
           </EditorCard>
         </div>
 

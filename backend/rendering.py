@@ -496,13 +496,11 @@ def render_with_overlay_cache(
                 from .templates.universal import place_on_short_canvas
                 base, paste_y = place_on_short_canvas(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
                                                       shift_x=poster_shift_x, thumb=render_options.get("canvas_mode") == "thumb")
-                from .poster_looks import apply_look
-                canvas.paste(apply_look(base, render_options), (0, paste_y))
+                canvas.paste(base, (0, paste_y))
             else:
                 base = _resize_cover(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_x=poster_shift_x)
                 shift_px = int(poster_shift_y * canvas_h)
-                from .poster_looks import apply_look
-                canvas.paste(apply_look(base, render_options), (0, shift_px))
+                canvas.paste(base, (0, shift_px))
 
             # Composite cached overlay
             overlay = Image.open(overlay_path).convert("RGBA")
@@ -591,9 +589,16 @@ def render_with_overlay_cache(
                     else:
                         y = cy - new_h // 2
 
-                    if render_options.get("uniform_logo_shadow_enabled", False) or render_options.get("uniform_logo_extrude_enabled"):
-                        from .poster_looks import logo_with_effects
-                        shadowed, pad = logo_with_effects(logo_res, render_options, canvas_w)
+                    if render_options.get("uniform_logo_shadow_enabled", False):
+                        from .drop_shadow import add_drop_shadow
+                        shadowed, pad = add_drop_shadow(
+                            logo_res,
+                            opacity_pct=float(render_options.get("uniform_logo_shadow_opacity", 60)),
+                            angle_deg=float(render_options.get("uniform_logo_shadow_angle", -45)),
+                            distance_px=float(render_options.get("uniform_logo_shadow_distance", 8)),
+                            size_px=float(render_options.get("uniform_logo_shadow_size", 15)),
+                            shadow_color=_hex_to_rgb(str(render_options.get("uniform_logo_shadow_color", "#000000"))),
+                        )
                         canvas.paste(shadowed, (x - pad, y - pad), shadowed)
                     else:
                         canvas.paste(logo_res, (x, y), logo_res)
