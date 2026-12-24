@@ -4,17 +4,12 @@ name: Docs
 # or a page missing from the nav fails here instead of on the live site. Separate
 # from CI and the Docker image: the app image never includes the docs.
 #
-# Two ways of publishing to https://pjgithub9.github.io/Simposter/ run side by side
-# until the repository's Pages source moves to the gh-pages branch:
-#
-# - versions (new): mike publishes each branch into its own folder on the gh-pages
-#   branch, with Material's version picker. main is "stable" (also "latest", and the
-#   default the site opens on) and webui-overhaul-dev is "dev". A root 404.html
-#   (.github/docs-404.html) sends old links without a version to the stable docs.
-#   Live once Settings > Pages > Source is "Deploy from a branch", gh-pages, / (root).
-# - deploy (old): pushes to webui-overhaul-dev deploy the dev docs through GitHub
-#   Actions Pages, which is what the site shows while the source is "GitHub Actions".
-#   Remove this job once the source is switched; it fails after that.
+# Publishing: mike publishes each branch into its own folder on the gh-pages branch,
+# which GitHub Pages serves (Settings > Pages > Source: Deploy from a branch, gh-pages,
+# / (root)) at https://pjgithub9.github.io/Simposter/, with Material's version picker.
+# main is "stable" (also "latest", and the default the site opens on) and
+# webui-overhaul-dev is "dev". A root 404.html (.github/docs-404.html) sends old links
+# without a version to the stable docs. Other branches and pull requests only build.
 
 on:
   push:
@@ -45,14 +40,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/webui-overhaul-dev' }}
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      publish: ${{ env.PUBLISH }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -71,27 +61,6 @@ jobs:
         env:
           NO_MKDOCS_2_WARNING: "1"
         run: mkdocs build --strict
-
-      - name: Upload the site for Pages
-        if: env.PUBLISH == 'true'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    if: needs.build.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
 
   versions:
     needs: build

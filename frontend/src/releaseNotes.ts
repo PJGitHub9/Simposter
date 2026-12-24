@@ -10,6 +10,13 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.0.2',
+    date: '2026-12-24',
+    sections: [
+      { title: 'Changed', items: ['The docs website now has its version picker live: the stable docs open by default and the dev docs are one click away. No changes in the app itself.'] },
+    ],
+  },
+  {
     version: 'v2.0.1',
     date: '2026-12-24',
     sections: [

@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.0.2 (2026-12-24)
+
+Docs and maintenance only. No changes in the app itself.
+
+### Changed
+- **The versioned docs site is live**: GitHub Pages now serves the `gh-pages` branch, so https://pjgithub9.github.io/Simposter/ opens the stable docs with the version picker, the dev docs are at `/dev/`, and old links without a version open the same page in the stable docs.
+- `.github/workflows/docs.yml`: removed the old GitHub Actions Pages deploy (the `deploy` job and the Pages upload), which can't run now that Pages deploys from a branch. Publishing is the `versions` job only; every other branch and pull request still only builds the site.
+- CONTRIBUTING.md: how the stable and dev docs are published.
+
 ## v2.0.1 (2026-12-24)
 
 Docs and maintenance only. No changes in the app itself.
