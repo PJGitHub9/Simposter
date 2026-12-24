@@ -213,6 +213,8 @@ export type TVDBSettings = {
   comingSoon?: boolean
 }
 
+export type OMDbSettings = { apiKey: string }
+
 export type MDBListSettings = {
   apiKey: string
   audienceRatingSource: string
@@ -343,6 +345,7 @@ export type UISettings = {
   tvdb?: TVDBSettings
   fanart?: FanartSettings
   mdblist?: Partial<MDBListSettings>
+  omdb?: Partial<OMDbSettings>
   posterApi?: Partial<PosterApiSettings>
   wetrakr?: Partial<WeTrakrSettings>
   simkl?: Partial<SimklSettings>
@@ -439,6 +442,7 @@ const tmdb = ref<TMDBSettings>({ apiKey: '' })
 const tvdb = ref<TVDBSettings>({ apiKey: '', comingSoon: false })
 const fanart = ref<FanartSettings>({ apiKey: '' })
 const mdblist = ref<MDBListSettings>({ apiKey: '', audienceRatingSource: 'server', criticRatingSource: 'server', cacheDays: 7 })
+const omdb = ref<OMDbSettings>({ apiKey: '' })
 const posterApi = ref<PosterApiSettings>({ enabled: false, key: '', defaultMoviePreset: '', defaultTvPreset: '', waitSeconds: 10, retentionDays: 90 })
 // Whether the Poster API is on as last saved/loaded. The sidebar reads this, not
 // posterApi.enabled, so unticking the Settings checkbox doesn't hide the page until Save.
@@ -590,6 +594,7 @@ async function doLoadSettings() {
       criticRatingSource: data.mdblist?.criticRatingSource ?? 'server',
       cacheDays: data.mdblist?.cacheDays ?? 7
     }
+    omdb.value = { apiKey: data.omdb?.apiKey ?? '' }
     posterApi.value = {
       enabled: data.posterApi?.enabled ?? false,
       key: data.posterApi?.key ?? '',
@@ -726,6 +731,7 @@ async function saveSettings(opts: { allowEmptyMediaServers?: boolean } = {}) {
       tvdb: { ...tvdb.value },
       fanart: { ...fanart.value },
       mdblist: { ...mdblist.value },
+      omdb: { ...omdb.value },
       posterApi: { ...posterApi.value },
       wetrakr: { ...wetrakr.value },
       simkl: { ...simkl.value },
@@ -786,6 +792,7 @@ export function useSettingsStore() {
     tvdb,
     fanart,
     mdblist,
+    omdb,
     posterApi,
     posterApiEnabledSaved,
     wetrakr,

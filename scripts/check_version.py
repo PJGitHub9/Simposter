@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# v1.2.3, or a pre-release such as v2.1.0-beta.1 (X.Y.Z: X major, Y features, Z fixes).
+VERSION = r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?"
 
 
 def first(pattern: str, path: Path) -> str | None:
@@ -15,9 +17,9 @@ def first(pattern: str, path: Path) -> str | None:
 
 
 found = {
-    "frontend/src/version.ts": first(r"APP_VERSION\s*=\s*['\"](v[\d.]+)['\"]", ROOT / "frontend/src/version.ts"),
-    "CHANGELOG.md (first ## heading)": first(r"^##\s+(v[\d.]+)", ROOT / "CHANGELOG.md"),
-    "frontend/src/releaseNotes.ts (first entry)": first(r"version:\s*['\"](v[\d.]+)['\"]", ROOT / "frontend/src/releaseNotes.ts"),
+    "frontend/src/version.ts": first(rf"APP_VERSION\s*=\s*['\"]({VERSION})['\"]", ROOT / "frontend/src/version.ts"),
+    "CHANGELOG.md (first ## heading)": first(rf"^##\s+({VERSION})(?:\s|$)", ROOT / "CHANGELOG.md"),
+    "frontend/src/releaseNotes.ts (first entry)": first(rf"version:\s*['\"]({VERSION})['\"]", ROOT / "frontend/src/releaseNotes.ts"),
 }
 for where, v in found.items():
     print(f"{where}: {v}")

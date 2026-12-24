@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.1',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A new starter overlay, Ratings & info pills: IMDb, TMDb and Rotten Tomatoes pills (a tomato or splat for fresh or rotten, full or spilled popcorn for the audience), plus awards, runtime, aspect ratio, subtitles and post-credits pills. Add it from Overlays \u2192 Starter overlays.',
+          'It works on Plex, Jellyfin, Emby and Silo, using what your server already has and filling gaps from MDBList, TMDb or OMDb. The docs page Ratings & info pills says where each value comes from.',
+          'New rule fields and text values for your own overlays: IMDb, TMDb, Rotten Tomatoes critics and audience (with fresh/rotten), runtime, aspect ratio, subtitle languages, post-credits scene and awards.',
+          'Settings \u2192 Sources has an OMDb key, only needed for awards.',
+        ],
+      },
+      { title: 'Changed', items: ['Versions now follow X.Y.Z: big features raise Y, fixes raise Z. Test builds of a feature set are numbered like v2.1.0-beta.1 and come before v2.1.0.'] },
+    ],
+  },
+  {
     version: 'v2.0.2',
     date: '2026-12-24',
     sections: [

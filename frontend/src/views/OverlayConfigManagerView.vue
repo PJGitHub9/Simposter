@@ -15,7 +15,7 @@ import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
 import OverlayWorkflowGuide from '@/components/overlay/OverlayWorkflowGuide.vue'
 import OverlayRefreshPrompt from '@/components/overlay/OverlayRefreshPrompt.vue'
 import { elementNoun, elementPlace, elementWhen } from '@/services/overlayLabels'
-import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS } from '@/services/overlayFields'
+import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS, ITEM_FACT_KEYS, ITEM_FACT_EXAMPLES } from '@/services/overlayFields'
 import { useSettingsStore } from '@/stores/settings'
 import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
@@ -261,6 +261,8 @@ const previewItemLabels = ref<string[]>([])
 const previewItemFilePaths = ref<string[]>([])
 const previewItemLists = ref<string[]>([])
 const previewCriticRating = ref('7.5')
+const previewRtCritic = ref('92')
+const previewRtAudience = ref('85')
 const previewDaysAdded = ref('3')
 const previewShowStatus = ref('continuing')
 // Example "Media server" the poster is being sent to (rule field media_server).
@@ -1377,13 +1379,13 @@ interface ItemData { metadata: Record<string, string>; labels: string[]; file_pa
 
 // Rating fields (MDBList), for conditions and {text} values.
 const RATING_KEYS = new Set([
-  ...FIELDS.filter(f => f.group === 'Ratings').map(f => f.value),
-  ...TEXT_VARIABLES.filter(v => v.group === 'Ratings').map(v => v.key),
+  ...FIELDS.filter(f => f.group === 'Ratings' && !ITEM_FACT_KEYS.has(f.value)).map(f => f.value),
+  ...TEXT_VARIABLES.filter(v => v.group === 'Ratings' && !ITEM_FACT_KEYS.has(v.key)).map(v => v.key),
 ])
 const TEXT_VAR_RE = /\{([A-Za-z0-9_.]+)[%#/]?\}/g
 const textKeys = (el: OverlayElement): string[] => [...String(el.text || '').matchAll(TEXT_VAR_RE)].map(m => m[1] as string)
 
-const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'network'])
+const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'network', ...ITEM_FACT_KEYS])
 
 /** What the current layers (saved or not) need from a real item, sent with the metadata request. */
 const itemNeeds = computed(() => {
@@ -1673,6 +1675,11 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   else if (previewPosterLevel.value === 'season') meta.season_number = EXAMPLE_EPISODE.season_number
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
+  // Rotten Tomatoes test scores (fresh/rotten and upright/spilled follow them).
+  if (String(previewRtCritic.value).trim() !== '') meta.rt_critic = Number(previewRtCritic.value)
+  if (String(previewRtAudience.value).trim() !== '') meta.rt_audience = Number(previewRtAudience.value)
+  // Item facts (IMDb, runtime, aspect ratio, subtitles, awards...) use example values.
+  for (const [k, v] of Object.entries(ITEM_FACT_EXAMPLES)) if (meta[k] === undefined) meta[k] = v
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
   for (const v of TEXT_VARIABLES) {
     if (v.group === 'Ratings' && meta[v.key] === undefined) meta[v.key] = Number(v.example)
@@ -2615,7 +2622,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 watch([previewCard, previewThumb, selectedMovie], async () => {
@@ -2669,6 +2676,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   seerr_status: 'seerr_status', requested_4k: 'requested_4k',
   requested_seasons: 'requested_seasons', requested_season_count: 'requested_seasons',
   season_requested: 'poster_level', poster_level: 'poster_level',
+  rt_critic: 'rt_critic', rt_critic_state: 'rt_critic', rt_audience: 'rt_audience', rt_audience_state: 'rt_audience',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -4222,6 +4230,14 @@ onMounted(() => {
                     <label v-if="showTest('critic_rating')" class="preview-value-field">
                       <span>Critic rating</span>
                       <input type="number" step="0.1" v-model.lazy="previewCriticRating" />
+                    </label>
+                    <label v-if="showTest('rt_critic')" class="preview-value-field">
+                      <span>Rotten Tomatoes critics %</span>
+                      <input type="number" min="0" max="100" step="1" v-model.lazy="previewRtCritic" title="60 or more is fresh" />
+                    </label>
+                    <label v-if="showTest('rt_audience')" class="preview-value-field">
+                      <span>RT audience %</span>
+                      <input type="number" min="0" max="100" step="1" v-model.lazy="previewRtAudience" title="60 or more is upright" />
                     </label>
                     <label v-if="showTest('days_since_added')" class="preview-value-field">
                       <span>Days since added</span>

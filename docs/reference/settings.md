@@ -5,7 +5,7 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 | Tab | In short |
 |-----|----------|
 | [General](#general) | Theme, posters per page, timezone, library display. |
-| [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
+| [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
 | [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
 | [Media Servers](#media-servers) | Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: **Edit** opens it. Add more with the **Add a server** buttons (and **+ Radarr** / **+ Sonarr**). Radarr and Sonarr can add and remove Simposter webhooks (one for each library) |
 | [Output](#output) | Where saved posters go and how they're named, image format and quality |
@@ -29,6 +29,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 |---|---|
 | **Artwork and metadata** | TMDb, TVDB and Fanart.tv keys; the MediUX switch and creator ranking (below) |
 | **Overlay ratings** | Where audience and critic ratings come from: your media server, TMDb or MDBList; the MDBList key (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
+| **OMDb** | Free key for the Awards pill and award rules (see [Ratings & info pills](../overlays/info-pills.md#keys)) |
 | **Lists and other services** | WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr |
 | **Poster API** | The on/off switch (see [Poster API](../poster-api.md)) |
 

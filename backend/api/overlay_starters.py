@@ -170,6 +170,21 @@ def api_list_starters(refresh: bool = False):
     return {"starters": items}
 
 
+_IMAGES_DIR = _STARTER_DIR / "images"
+
+
+def _builtin_image(name: str) -> Optional[bytes]:
+    """Bytes of an image shipped in backend/starter_overlays/images, or None.
+    Only plain relative names inside that folder."""
+    try:
+        path = (_IMAGES_DIR / name).resolve()
+        if _IMAGES_DIR.resolve() not in path.parents or path.suffix.lower() not in (".png", ".webp"):
+            return None
+        return path.read_bytes() if path.is_file() else None
+    except Exception:
+        return None
+
+
 def _download_font(font: Dict[str, Any]) -> Optional[str]:
     """Fetch a font the overlay uses into config/fonts unless it's already there."""
     name = Path(str(font.get("file") or "")).name
@@ -218,6 +233,15 @@ def api_install_starter(starter_id: str, replace: bool = False):
     missing: List[str] = []
     for el in starter.get("elements") or []:
         el = dict(el)
+        builtin = el.pop("builtin_image", None)
+        if builtin and not el.get("asset_id"):
+            # An image shipped with Simposter (backend/starter_overlays/images/).
+            content = _builtin_image(str(builtin))
+            asset_id = saver.save(Path(str(builtin)).name, content) if content else None
+            if asset_id:
+                el["asset_id"] = asset_id
+            else:
+                missing.append(Path(str(builtin)).name)
         url = el.get("url")
         if url and not el.get("asset_id"):
             got = download_remote_image(url)

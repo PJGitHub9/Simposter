@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.1.0-beta.1 (2026-12-24)
+
+First test build of the v2.1.0 feature set (overlay pack, poster looks, spoiler blur, subject cut-out), on `webui-overhaul-dev` only. This one adds the overlay pack.
+
+### Added
+- **Ratings & info pills starter overlay** (`backend/starter_overlays/info_pack.json`): rating pills in the top-left corner (IMDb and TMDb with a green, amber or red outline by score; Rotten Tomatoes critics with a tomato or a splat; Rotten Tomatoes audience with full or spilled popcorn) and info pills in the bottom-left (awards, runtime, aspect ratio, subtitle languages, post-credits scene). Each group is a Kometa-style queue, so a pill with no value leaves no gap. The icons are Simposter's own drawings (`scripts/make_info_pack.py` draws them and writes the JSON) and ship in `backend/starter_overlays/images/info-pack/`; a starter layer can now name a shipped image with `builtin_image`, copied into Your images when the starter is added.
+- **Item facts** (`backend/item_facts.py`): new overlay rule fields and text values `imdb_rating`, `tmdb_rating`, `rt_critic`, `rt_audience` (0-100), `rt_critic_state` (fresh/rotten), `rt_audience_state` (upright/spilled), `runtime` and `{runtime_text}`, `aspect_ratio` and `{aspect_ratio_text}`, `subtitle_language`, `subtitle_count` and `{subtitles}`, `post_credits` and `{post_credits_text}`, `oscar_wins`, `oscar_nominations`, `emmy_wins`, `emmy_nominations`, `golden_globe_wins`, `award_wins`, `award_nominations` and `{awards_text}`.
+  - Read live from the item's media server once (Plex `/library/metadata`, Jellyfin/Emby `/Items` with MediaStreams, Silo `/catalog/items/{id}` plus the admin listing for RT scores the viewer catalog hides) and kept in a new `item_facts` table for a week. Title cards read the episode.
+  - Plex ratings follow their rating image: `rottentomatoes://` fills the RT fields and Plex's ripe/rotten and upright/spilled marks, `imdb://` fills IMDb, `themoviedb://` fills TMDb. Jellyfin/Emby CriticRating is RT critics; their CommunityRating has no fixed source, so it isn't used as IMDb. Silo has IMDb, TMDb and both RT scores but no fresh/rotten mark; 60% or more counts as fresh or upright everywhere a mark is missing.
+  - Gaps: MDBList (IMDb, RT critics, RT audience; needs the key), TMDb (user score, runtime, post-credits keywords `duringcreditsstinger`/`aftercreditsstinger`, movies only), OMDb (awards, needs the new key).
+  - The render log's data line has an "item info" part with the values found and why any are missing.
+- **OMDb key** in Settings → Sources (`omdb.apiKey`, env `OMDB_API_KEY`, masked like the other keys), with a Test button (`POST /api/test-omdb`).
+- Overlay editor: the new fields in the Rules editor (Ratings and a new Info group) and Insert value list, example values in the preview, and Rotten Tomatoes critics % / RT audience % test boxes. A real title in the preview fetches its own values.
+- Docs: new page Overlays → Ratings & info pills (where each value comes from per server, keys, field names); OMDb in Settings and Environment.
+
+### Changed
+- **Version numbers**: X.Y.Z, where Y is a feature set and Z a fix. Pre-releases such as `v2.1.0-beta.1` sort before their release in the update check, What's new, starter overlay `min_version` and the last seen version (`parse_version`, `compareVersions`, `_version_tuple`); `scripts/check_version.py` accepts them.
+- Rules editor: fields whose note mentions MDBList as a fallback are no longer hidden without an MDBList key; only "Needs an MDBList API key" fields are.
+
 ## v2.0.2 (2026-12-24)
 
 Docs and maintenance only. No changes in the app itself.

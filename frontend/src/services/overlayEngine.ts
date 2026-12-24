@@ -251,6 +251,52 @@ export const dateInRange = (value: unknown, target: unknown): boolean | null => 
   return when >= start && when <= end
 }
 
+/** "1h 35m" from minutes (backend item_facts.runtime_text). */
+export const runtimeText = (minutes: unknown): string | null => {
+  const m = Math.round(Number(minutes))
+  if (!Number.isFinite(m) || m <= 0) return null
+  const h = Math.floor(m / 60), rest = m % 60
+  if (!h) return `${rest}m`
+  return rest ? `${h}h ${rest}m` : `${h}h`
+}
+
+const ASPECT_NAMES: Array<[number, string]> = [[1.33, '4:3'], [1.37, '1.37:1'], [1.43, '1.43:1'], [1.66, '1.66:1'],
+  [1.78, '16:9'], [1.85, '1.85:1'], [1.9, '1.90:1'], [2.0, '2:1'], [2.2, '2.20:1'], [2.39, '2.39:1'], [2.76, '2.76:1']]
+
+/** "2.39:1" from 2.35 (backend item_facts.aspect_text). */
+export const aspectText = (ratio: unknown): string | null => {
+  const r = Number(ratio)
+  if (!Number.isFinite(r) || r <= 0) return null
+  if (r >= 2.3 && r <= 2.45) return '2.39:1'
+  let best = ASPECT_NAMES[0] as [number, string]
+  for (const p of ASPECT_NAMES) if (Math.abs(p[0] - r) < Math.abs(best[0] - r)) best = p
+  return Math.abs(best[0] - r) <= 0.03 ? best[1] : `${r.toFixed(2)}:1`
+}
+
+const POST_CREDITS_TEXT: Record<string, string> = { during: 'During credits', after: 'After credits', both: 'Mid and post credits' }
+
+/** Values worked out from the item facts, like backend item_facts.fill(). */
+const deriveItemFacts = (ctx: OverlayContext) => {
+  const empty = (v: unknown) => v === null || v === undefined || v === ''
+  const score = (v: unknown) => (empty(v) || !Number.isFinite(Number(v)) ? null : Number(v))
+  const critic = score(ctx.rt_critic), audience = score(ctx.rt_audience)
+  if (empty(ctx.rt_critic_state) && critic !== null) ctx.rt_critic_state = critic >= 60 ? 'fresh' : 'rotten'
+  if (empty(ctx.rt_audience_state) && audience !== null) ctx.rt_audience_state = audience >= 60 ? 'upright' : 'spilled'
+  if (empty(ctx.runtime_text) && !empty(ctx.runtime)) ctx.runtime_text = runtimeText(ctx.runtime)
+  if (empty(ctx.aspect_ratio_text) && !empty(ctx.aspect_ratio)) ctx.aspect_ratio_text = aspectText(ctx.aspect_ratio)
+  if (typeof ctx.subtitle_language === 'string') {
+    ctx.subtitle_language = (ctx.subtitle_language as string).split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+  }
+  const subs = Array.isArray(ctx.subtitle_language) ? (ctx.subtitle_language as unknown[]).map(String) : []
+  if (subs.length && empty(ctx.subtitles)) {
+    ctx.subtitles = subs.slice(0, 3).map(s => s.toUpperCase()).join(' · ') + (subs.length > 3 ? ` +${subs.length - 3}` : '')
+    ctx.subtitle_count = subs.length
+  }
+  if (empty(ctx.post_credits_text) && POST_CREDITS_TEXT[String(ctx.post_credits || '')]) {
+    ctx.post_credits_text = POST_CREDITS_TEXT[String(ctx.post_credits)]
+  }
+}
+
 export const buildContext = (meta: Record<string, unknown>): OverlayContext => {
   const ctx: OverlayContext = { ...meta }
   ctx.resolution = normalizeResolution(ctx.video_resolution)
@@ -273,6 +319,7 @@ export const buildContext = (meta: Record<string, unknown>): OverlayContext => {
   }
   if (ctx.year == null && ctx.movie_year != null && ctx.movie_year !== '') ctx.year = ctx.movie_year
   if (ctx.title == null && ctx.movie_title) ctx.title = ctx.movie_title
+  deriveItemFacts(ctx)
   ctx.labels = ((meta.labels as unknown[]) || []).map(String)
   ctx.file_paths = ((meta.file_paths as unknown[]) || []).map(String)
   ctx.lists = ((meta.lists as unknown[]) || []).map(l => normalizeListUrl(l) || String(l))

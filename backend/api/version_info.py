@@ -1,4 +1,5 @@
 """Version info API endpoints for git branch detection and update checking."""
+import re
 import os
 import subprocess
 import logging
@@ -17,15 +18,21 @@ REPO_ROOT = Path(__file__).parent.parent.parent
 def parse_version(version_str: str) -> tuple:
     """
     Parse version string to tuple for comparison.
-    Example: 'v1.5.5' -> (1, 5, 5)
+    Example: 'v1.5.5' -> (1, 5, 5, 1, 0); 'v2.1.0-beta.2' -> (2, 1, 0, 0, 2).
+    A pre-release (v2.1.0-beta.2, -rc.1, -dev) sorts before its release
+    (v2.1.0), and pre-releases of one version sort by their number.
     """
     try:
-        # Remove 'v' prefix and any suffixes like '-dev'
-        clean = version_str.lstrip('v').split('-')[0]
-        parts = clean.split('.')
-        return tuple(int(p) for p in parts)
+        core, _, pre = str(version_str).strip().lstrip('vV').partition('-')
+        parts = [int(p) for p in core.split('.')]
+        while len(parts) < 3:
+            parts.append(0)
+        if not pre:
+            return tuple(parts[:3]) + (1, 0)
+        num = re.search(r"(\d+)$", pre)
+        return tuple(parts[:3]) + (0, int(num.group(1)) if num else 0)
     except (ValueError, AttributeError):
-        return (0, 0, 0)
+        return (0, 0, 0, 0, 0)
 
 
 def get_current_version() -> str:

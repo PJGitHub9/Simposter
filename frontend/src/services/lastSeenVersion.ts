@@ -5,10 +5,21 @@ import { useSettingsStore } from '@/stores/settings'
 
 export const LAST_SEEN_KEY = 'simposter-last-seen-version'
 
+/** v1.2.3 or v2.1.0-beta.1 as [major, minor, patch, release?, pre-release number]:
+ *  a pre-release sorts before its release (v2.1.0-beta.3 < v2.1.0). */
+function versionParts(v: string): number[] {
+  const [core, ...rest] = String(v || '').trim().replace(/^v/i, '').split('-')
+  const nums = (core || '').split('.').map((n) => parseInt(n, 10) || 0)
+  while (nums.length < 3) nums.push(0)
+  const pre = rest.join('-')
+  if (!pre) return [...nums.slice(0, 3), 1, 0]
+  const m = pre.match(/(\d+)$/)
+  return [...nums.slice(0, 3), 0, m ? Number(m[1]) : 0]
+}
+
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => v.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
-  const [pa, pb] = [parts(a), parts(b)]
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+  const [pa, pb] = [versionParts(a), versionParts(b)]
+  for (let i = 0; i < pa.length; i++) {
     const diff = (pa[i] || 0) - (pb[i] || 0)
     if (diff !== 0) return diff
   }

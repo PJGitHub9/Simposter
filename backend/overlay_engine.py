@@ -228,7 +228,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "seerr": False, "media_server": False}
+             "maintainerr": False, "seerr": False, "media_server": False, "facts": []}
+    from .item_facts import ALL_KEYS as _FACT_KEYS
     for element in elements:
         for cond in element.get("conditions") or []:
             if not isinstance(cond, dict):
@@ -250,6 +251,9 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["release"] = True
             elif field == "show_status":
                 needs["status"] = True
+            elif field in _FACT_KEYS:
+                if field not in needs["facts"]:
+                    needs["facts"].append(field)
             elif field in MAINTAINERR_FIELDS:
                 needs["maintainerr"] = True
             elif field in SEERR_TEXT_KEYS:
@@ -285,6 +289,9 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["maintainerr"] = True
             if names & SEERR_TEXT_KEYS:
                 needs["seerr"] = True
+            for name in sorted(names & _FACT_KEYS):
+                if name not in needs["facts"]:
+                    needs["facts"].append(name)
     return needs
 
 
@@ -507,6 +514,7 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("maintainerr", False)
     needs.setdefault("seerr", False)
     needs.setdefault("media_server", False)
+    needs.setdefault("facts", [])
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
     # Why data a rule needs is missing (shown in the render log by data_summary()).
@@ -707,6 +715,15 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             from .config import logger
             logger.debug("[OVERLAY] MDBList lookup failed: %s", e)
             notes.setdefault("ratings", f"MDBList lookup failed: {e}")
+    if needs["facts"]:
+        tmdb_id, _tvdb, media_type = _item_ids(ctx)
+        try:
+            from . import item_facts
+            item_facts.fill(ctx, set(needs["facts"]), notes, media_type, tmdb_id)
+        except Exception as e:  # never fail a render over item facts
+            from .config import logger
+            logger.debug("[OVERLAY] Item facts failed: %s", e)
+            notes.setdefault("item_facts", f"lookup failed: {e}")
     if needs["lists"]:
         tmdb_id, tvdb_id, media_type = _item_ids(ctx)
         try:
@@ -1428,6 +1445,13 @@ FIELD_LABELS = {
     "requested_season_count": "Number of requested seasons", "season_requested": "This season requested",
     "poster_level": "Poster",
     "content_rating": "Content rating", "network": "Network", "streaming": "Streaming service",
+    "imdb_rating": "IMDb rating", "tmdb_rating": "TMDb rating", "rt_critic": "Rotten Tomatoes critic score",
+    "rt_audience": "Rotten Tomatoes audience score", "rt_critic_state": "Fresh or rotten",
+    "rt_audience_state": "Audience upright or spilled", "runtime": "Runtime", "aspect_ratio": "Aspect ratio",
+    "subtitle_language": "Subtitle language", "subtitle_count": "Number of subtitle languages",
+    "post_credits": "Post-credits scene", "oscar_wins": "Oscar wins", "oscar_nominations": "Oscar nominations",
+    "emmy_wins": "Emmy wins", "emmy_nominations": "Emmy nominations", "golden_globe_wins": "Golden Globe wins",
+    "award_wins": "Award wins", "award_nominations": "Award nominations",
 }
 _OP_WORDS = {
     "eq": "is", "is": "is", "ne": "is not", "not": "is not", "in": "is one of", "not_in": "is none of",
@@ -1706,4 +1730,20 @@ def data_summary(ctx: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
         parts.append(f"streaming ({region}): " + (_short(names, 3) if names else notes.get(key) or "none"))
     if needs["paths"] and notes.get("filepath"):
         parts.append("file: " + notes["filepath"])
+    if needs.get("facts"):
+        shown, keys = [], []
+        base_of = {"runtime_text": "runtime", "aspect_ratio_text": "aspect_ratio", "subtitles": "subtitle_language",
+                   "subtitle_count": "subtitle_language", "post_credits_text": "post_credits"}
+        for key in needs["facts"]:
+            key = base_of.get(key, key)
+            if key in keys or key == "awards_text":
+                continue
+            keys.append(key)
+        for key in keys:
+            value = ctx.get(key)
+            if value in (None, "", []):
+                continue
+            shown.append(f"{FIELD_LABELS.get(key, key)} {_short(value, 4) if isinstance(value, list) else _format_value(value)}")
+        why = [notes[k] for k in ("item_facts", "ratings_pack", "subtitle_language", "post_credits", "awards") if notes.get(k)]
+        parts.append("item info: " + (", ".join(shown) if shown else "none found") + (f" ({'; '.join(why)})" if why else ""))
     return ", ".join(parts) or "no media info"

@@ -32,7 +32,7 @@ export const setMediaServerOptions = (servers: Array<{ id: string; label: string
   if (def) def.options = [...servers.map(s => ({ value: s.id, label: s.label })), ...opts(MEDIA_SERVER_TYPES)]
 }
 
-export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Lists', 'Dates', 'Maintainerr', 'Seerr', 'Item'] as const
+export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Info', 'Lists', 'Dates', 'Maintainerr', 'Seerr', 'Item'] as const
 
 export const FIELDS: FieldDef[] = [
   {
@@ -79,6 +79,58 @@ export const FIELDS: FieldDef[] = [
   { value: 'mdb_tmdb_rating', label: 'TMDb rating (0-100)', group: 'Ratings', kind: 'number', placeholder: '75', note: 'Needs an MDBList API key.' },
   { value: 'mdb_trakt_rating', label: 'Trakt rating (0-100)', group: 'Ratings', kind: 'number', placeholder: '75', note: 'Needs an MDBList API key.' },
   { value: 'mdb_letterboxd_rating', label: 'Letterboxd rating (0-5)', group: 'Ratings', kind: 'number', placeholder: '3.5', note: 'Needs an MDBList API key.' },
+  // v2.1.0 (Ratings & info pills): each rating from its own source, see backend/item_facts.py.
+  {
+    value: 'imdb_rating', label: 'IMDb (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5',
+    note: 'From Plex or Silo when they have it, else MDBList (needs the MDBList key).',
+  },
+  {
+    value: 'tmdb_rating', label: 'TMDb (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5',
+    note: 'From Plex or Silo when they have it, else TMDb. No extra key.',
+  },
+  {
+    value: 'rt_critic', label: 'Rotten Tomatoes critics (0-100)', group: 'Ratings', kind: 'number', placeholder: '60',
+    note: 'From Plex, Jellyfin, Emby or Silo when they have it, else MDBList (needs the MDBList key).',
+  },
+  {
+    value: 'rt_critic_state', label: 'Fresh or rotten', group: 'Ratings', kind: 'choice',
+    options: opts([['fresh', 'Fresh'], ['rotten', 'Rotten']]),
+    note: "Plex's own fresh/rotten mark when it has one, else fresh at 60% or more.",
+  },
+  {
+    value: 'rt_audience', label: 'Rotten Tomatoes audience (0-100)', group: 'Ratings', kind: 'number', placeholder: '60',
+    note: 'From Plex or Silo when they have it, else MDBList (needs the MDBList key).',
+  },
+  {
+    value: 'rt_audience_state', label: 'Audience upright or spilled', group: 'Ratings', kind: 'choice',
+    options: opts([['upright', 'Upright'], ['spilled', 'Spilled']]),
+    note: "Plex's own mark when it has one, else upright at 60% or more.",
+  },
+  {
+    value: 'runtime', label: 'Runtime (minutes)', group: 'Info', kind: 'number', placeholder: '120',
+    hint: 'A show uses its episode length; a title card uses the episode\'s.', note: 'From your media server, else TMDb.',
+  },
+  {
+    value: 'aspect_ratio', label: 'Aspect ratio', group: 'Info', kind: 'number', placeholder: '2.39',
+    hint: 'As a number: 1.78 is 16:9, 2.39 is scope. Movies and title cards only.', note: 'From your media server.',
+  },
+  {
+    value: 'subtitle_language', label: 'Subtitle language', group: 'Info', kind: 'text', placeholder: 'en',
+    hint: 'Any subtitle track in this language. Movies and title cards only.', note: 'From your media server.',
+  },
+  {
+    value: 'subtitle_count', label: 'Number of subtitle languages', group: 'Info', kind: 'number', placeholder: '3',
+    note: 'From your media server.',
+  },
+  {
+    value: 'post_credits', label: 'Post-credits scene', group: 'Info', kind: 'choice',
+    options: opts([['during', 'During the credits'], ['after', 'After the credits'], ['both', 'Both'], ['none', 'None']]),
+    note: 'Movies only; from TMDb keywords.',
+  },
+  { value: 'oscar_wins', label: 'Oscar wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb API key.' },
+  { value: 'oscar_nominations', label: 'Oscar nominations', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb API key.' },
+  { value: 'emmy_wins', label: 'Emmy wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb API key.' },
+  { value: 'award_wins', label: 'Award wins (all)', group: 'Info', kind: 'number', placeholder: '5', note: 'Needs an OMDb API key.' },
   {
     value: 'list', label: 'On a list', group: 'Lists', kind: 'list',
     placeholder: 'Paste a MDBList, WeTrakr, SIMKL or Floppy list link',
@@ -368,6 +420,17 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'mdb_metacriticuser_rating', label: 'Metacritic user score', group: 'Ratings', example: '7.6', note: 'Needs an MDBList API key' },
   { key: 'mdb_myanimelist_rating', label: 'MyAnimeList score', group: 'Ratings', example: '8.7', note: 'Needs an MDBList API key' },
   { key: 'mdb_average_rating', label: 'MDBList average', group: 'Ratings', example: '79', note: 'Needs an MDBList API key' },
+  { key: 'imdb_rating', label: 'IMDb (0-10)', group: 'Ratings', example: '7.9', note: 'Plex or Silo, else MDBList' },
+  { key: 'tmdb_rating', label: 'TMDb (0-10; {tmdb_rating%} for 79)', group: 'Ratings', example: '7.9', note: 'Plex or Silo, else TMDb' },
+  { key: 'rt_critic', label: 'Rotten Tomatoes critics (%)', group: 'Ratings', example: '92', note: 'Your server, else MDBList' },
+  { key: 'rt_audience', label: 'Rotten Tomatoes audience (%)', group: 'Ratings', example: '85', note: 'Plex or Silo, else MDBList' },
+  { key: 'runtime_text', label: 'Runtime (2h 35m)', group: 'Info', example: '2h 35m' },
+  { key: 'runtime', label: 'Runtime in minutes', group: 'Info', example: '155' },
+  { key: 'aspect_ratio_text', label: 'Aspect ratio (2.39:1)', group: 'Info', example: '2.39:1', note: 'Movies and title cards' },
+  { key: 'subtitles', label: 'Subtitle languages (EN · ES · FR)', group: 'Info', example: 'EN · ES · FR', note: 'Movies and title cards' },
+  { key: 'post_credits_text', label: 'Post-credits scene (After credits)', group: 'Info', example: 'After credits', note: 'Movies only' },
+  { key: 'awards_text', label: 'Awards (3 Oscars, Emmy nominee)', group: 'Info', example: '3 Oscars', note: 'Needs an OMDb API key' },
+  { key: 'oscar_wins', label: 'Oscar wins', group: 'Info', example: '3', note: 'Needs an OMDb API key' },
   { key: 'episode_code', label: 'Episode code', group: 'Episode', example: 'S01E05', note: 'Title cards only' },
   { key: 'episode_title', label: 'Episode title', group: 'Episode', example: 'Pilot', note: 'Title cards only' },
   { key: 'episode', label: 'Episode number', group: 'Episode', example: '5', note: 'Title cards only' },
@@ -388,10 +451,26 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', example: '3', note: 'Needs Seerr' },
 ]
 
-export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratings', 'Dates', 'Maintainerr', 'Seerr'] as const
+export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratings', 'Info', 'Dates', 'Maintainerr', 'Seerr'] as const
+
+/** Keys filled by backend/item_facts.py (asked for on request in the preview). */
+export const ITEM_FACT_KEYS = new Set(['imdb_rating', 'tmdb_rating', 'rt_critic', 'rt_audience', 'rt_critic_state',
+  'rt_audience_state', 'runtime', 'runtime_text', 'aspect_ratio', 'aspect_ratio_text', 'subtitle_language', 'subtitles',
+  'subtitle_count', 'post_credits', 'post_credits_text', 'oscar_wins', 'oscar_nominations', 'emmy_wins',
+  'emmy_nominations', 'golden_globe_wins', 'award_wins', 'award_nominations', 'awards_text'])
+
+/** Example values for those keys in the preview's example mode. */
+export const ITEM_FACT_EXAMPLES: Record<string, unknown> = {
+  imdb_rating: 7.9, tmdb_rating: 7.9, rt_critic: 92, rt_audience: 85, runtime: 155, aspect_ratio: 2.39,
+  subtitle_language: ['en', 'es', 'fr'], post_credits: 'after', oscar_wins: 3, oscar_nominations: 10, emmy_wins: 0,
+  award_wins: 160, award_nominations: 335, awards_text: '3 Oscars',
+}
+
+/** Fields and {text} values that only have data with an OMDb API key. */
+export const needsOmdb = (item: { note?: string }): boolean => /OMDb/.test(item.note || '')
 
 /** Fields and {text} values that only have data with an MDBList API key. */
-export const needsMdblist = (item: { note?: string }): boolean => /MDBList/i.test(item.note || '')
+export const needsMdblist = (item: { note?: string }): boolean => /needs an MDBList/i.test(item.note || '')
 
 /** Fields and {text} values that only have data once Maintainerr is set up. */
 export const needsMaintainerr = (item: { note?: string }): boolean => /Maintainerr/i.test(item.note || '')

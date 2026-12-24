@@ -293,6 +293,9 @@ def _apply_runtime_settings(merged: dict):
     # MDBList runtime key (ratings and lists for overlays)
     mdblist_data = merged.get("mdblist", {}) or {}
     object.__setattr__(settings, "MDBLIST_API_KEY", mdblist_data.get("apiKey") or "")
+    # OMDb key (awards on overlays)
+    omdb_data = merged.get("omdb", {}) or {}
+    object.__setattr__(settings, "OMDB_API_KEY", omdb_data.get("apiKey") or os.getenv("OMDB_API_KEY", ""))
 
     # Library mappings for name/id resolution
     object.__setattr__(settings, "PLEX_LIBRARY_MAPPINGS", library_mappings)
@@ -365,6 +368,9 @@ def _env_overrides() -> dict:
         out.setdefault("fanart", {})["apiKey"] = fanart_key
     if mdblist_key:
         out.setdefault("mdblist", {})["apiKey"] = mdblist_key
+    omdb_key = os.getenv("OMDB_API_KEY")
+    if omdb_key:
+        out.setdefault("omdb", {})["apiKey"] = omdb_key
     return out
 
 
@@ -432,7 +438,7 @@ def _read_settings(include_env: bool = True) -> UISettings:
         # Merge with defaults so newly added fields are included
         defaults = _default_ui_settings().model_dump(exclude_none=False, exclude_defaults=False)
         merged = {**defaults, **data}
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "omdb", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {**defaults.get(nested_key, {}), **data.get(nested_key, {})}
 
         # ENV variables are now copied to DB on container startup instead of runtime overrides
@@ -497,10 +503,13 @@ def api_ping():
 
 
 def _version_tuple(v) -> tuple:
-    try:
-        return tuple(int(x) for x in str(v).lstrip("vV").split("."))
-    except (TypeError, ValueError):
+    """v1.2.3 or v2.1.0-beta.1 as a comparable tuple (a pre-release sorts
+    before its release); () when it isn't a version."""
+    import re as _re
+    if not _re.fullmatch(r"[vV]?\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?", str(v or "").strip()):
         return ()
+    from .version_info import parse_version
+    return parse_version(str(v))
 
 
 @router.post("/ui-settings/last-seen-version")
@@ -576,7 +585,7 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             merged["last_seen_version"] = _seen
         else:
             merged.pop("last_seen_version", None)
-        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
+        for nested_key in ("plex", "tmdb", "tvdb", "fanart", "mdblist", "omdb", "posterApi", "wetrakr", "simkl", "floppy", "maintainerr", "seerr", "mediux", "imageQuality", "performance", "automation", "scheduler", "notifications"):
             merged[nested_key] = {
                 **defaults.get(nested_key, {}),
                 **current.get(nested_key, {}),
@@ -587,6 +596,8 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
         # stored section; only an explicitly-sent posterApi may change it.
         if "posterApi" not in payload.model_fields_set:
             merged["posterApi"] = current.get("posterApi") or defaults.get("posterApi")
+        if "omdb" not in payload.model_fields_set:
+            merged["omdb"] = current.get("omdb") or defaults.get("omdb")
         if "maintainerr" not in payload.model_fields_set:
             merged["maintainerr"] = current.get("maintainerr") or defaults.get("maintainerr")
         if "seerr" not in payload.model_fields_set:
