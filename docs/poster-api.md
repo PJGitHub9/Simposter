@@ -4,10 +4,6 @@ Simposter can serve posters to other apps by TMDb id. An app such as Ether asks 
 
 It also works with no media server at all, but **we strongly recommend connecting your Plex, Jellyfin or Emby server** even if you only want the Poster API. With a server, Simposter can read your actual files (4K, HDR, Dolby Vision, audio, edition), get ratings from the server, keep posters up to date when things change, and serve the poster you already have instead of rendering a new one. See [Why connect a media server](#why-connect-a-media-server).
 
-![Poster API](images/poster-api.png)
-
-Other apps can request a poster by TMDb id and get the one you pinned, the one already in your library, or a fresh render with your preset. Turn it on in Settings → Sources (**Poster API**), then set a key on the Poster API page and copy the URL. See [Poster API]().
-
 ## Enable it
 
 Turn it on in **Settings → Sources → Poster API**. The **🔌 Poster API** page then appears in the sidebar; open it for the rest:

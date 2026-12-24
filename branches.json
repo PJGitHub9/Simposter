@@ -43,6 +43,16 @@
       "status": "merged",
       "move_to": "webui-overhaul-dev",
       "message": "MediUX posters, creator ranking and overlay sharing are now part of webui-overhaul-dev (v1.8.102 and later)."
+    },
+    "simposter-v2": {
+      "status": "merged",
+      "move_to": "webui-overhaul-dev",
+      "message": "Simposter v2 is now part of webui-overhaul-dev (v1.9.168 and later)."
+    },
+    "v1.8-stable": {
+      "status": "retired",
+      "move_to": "main",
+      "message": "v1.8-stable is the last v1.8 release, kept for going back. Simposter v2 is on main (the latest image) from v2.0.0."
     }
   }
 }

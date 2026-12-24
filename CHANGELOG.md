@@ -1,5 +1,39 @@
 # Changelog
 
+## v2.0.0 (2026-12-24)
+
+Simposter v2 is now the stable release: `main` and the `latest` image move from v1.8.107 to v2.0.0. Same code as v1.9.180 on `webui-overhaul-dev`, plus the docs changes below.
+
+### Changed
+- **Version 2.0.0.** `webui-overhaul-dev` (with the merged `simposter-v2` work) is merged into `main`, tagged `v2.0.0` and published as `latest`. Installs on `latest` get the curated "Simposter v2" highlights (majorReleases v1.9.0) and the **Welcome to Simposter v2** tour once; the setup wizard doesn't run on an existing install.
+- **`v1.8-stable` branch and image** (`ghcr.io/pjgithub9/simposter:v1.8-stable`, v1.8.107) kept for going back. `branches.json` lists it as retired with a pointer to `main`.
+- **Docs, Upgrading to v2**: `latest` is v2 from v2.0.0 (it said `latest` was v1.8 and to switch to `webui-overhaul-dev`); new **Before you upgrade** (make a Full backup: upgrades don't get the wizard's Before Simposter backup), first-start notes (nothing is redrawn on its own, the old webhook keeps working, the image's new memory settings), and **Going back to v1.8** (restore the `.db.bak` copy, `v1.8-stable` image). The upgrade's database copy is `simposter_<old version>.db.bak`, or `simposter_pre-upgrade.db.bak` when v1.8 hadn't stored its version since the last settings save (v1.8's settings save cleared it).
+- **README**: the quick start's `webui-overhaul-dev` comment now says development builds, not v2.
+- Docs: removed two empty links (Poster API, Overlays).
+
+### Notes
+- `main` and `webui-overhaul-dev` both used v1.8.104 to v1.8.106 for different releases in December. Both sets are kept below: the ones marked `main` branch are main's, the others are webui-overhaul-dev's. Main's dependency updates were already in v1.9.164.
+
+## v1.8.107 (2026-12-22) — `main` branch
+
+### Changed
+- `branches.json`: `simposter-v2` is marked as merged into `webui-overhaul-dev` (v1.9.168 and later), so installs on the `simposter-v2` image are told to switch. No app changes.
+
+## v1.8.106 (2026-12-21) — `main` branch
+
+### Improvements
+- **Dependency updates** (Dependabot rebased PRs #104, #107, #108, #117 and #118 onto v1.8.105 with newer patch releases): fastapi 0.168.1 → 0.168.3, uvicorn 0.57.0 → 0.58.0 (only changes defaults when the optional zttp or zuvloop packages are installed; neither is), vue-router 5.6.0 → 5.7.6, @vitejs/plugin-vue 6.1.0 → 6.1.2, vue-tsc 3.4.1 → 3.4.3. Vite stays on 8.3.7. Checked the same way as v1.8.105. No app changes.
+
+## v1.8.105 (2026-12-21) — `main` branch
+
+### Improvements
+- **Dependency updates** (Dependabot PRs #104, #106, #107, #108, #109, #111, #112, #117, #118, #119, in one commit): fastapi 0.165.0 → 0.168.1 (starlette 1.11.2), uvicorn 0.54.0 → 0.57.0, apprise 2.2.0 → 2.4.0, pydantic-settings 2.16.3 → 2.16.4, PyYAML 6.0.4 → 6.0.5; vue-router 5.3.1 → 5.6.0, @vitejs/plugin-vue 6.0.8 → 6.1.0, autoprefixer 10.5.4 → 10.7.1, eslint-plugin-vue 10.10.0 → 10.13.0, vue-tsc 3.3.10 → 3.4.1. Vite stays on 8.3.7. Checked on Python 3.12 with `import backend.main`, a backend start against an empty config (version, settings, presets and the web UI all 200), `vue-tsc --noEmit` and `vite build`. No app changes.
+
+## v1.8.104 (2026-12-17) — `main` branch
+
+### Security
+- **Vite 8.3.5 → 8.3.7** (GitHub advisory GHSA-p4f5-76q4-ffq7, CVE-2026-140097): the Vite dev server could run code sent to it when exposed to the network with `--host` or `server.host`. Only `npm run dev` was affected; the Docker image only uses Vite to build the frontend, so it was not. Lockfile now has rolldown 1.2.19. No app changes.
+
 ## v1.9.180 (2026-12-24)
 
 ### Added

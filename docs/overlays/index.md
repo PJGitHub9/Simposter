@@ -59,7 +59,7 @@ The overlay editor has the list of layers on the left and a live preview on the 
 
 ![Overlay editor](../images/overlay-editor.png)
 
-An overlay does nothing until it's added to a preset: tick it in the poster editor (Extras → Overlays) or in Presets, then save the preset. Overlays has two lists: **Poster overlays** go in poster presets, and **Title card overlays** go in title card presets, which can draw them on the server's own title cards ([Overlays on title cards](other-artwork.md#overlays-on-title-cards)). The full guide is [Overlays]().
+An overlay does nothing until it's added to a preset: tick it in the poster editor (Extras → Overlays) or in Presets, then save the preset. Overlays has two lists: **Poster overlays** go in poster presets, and **Title card overlays** go in title card presets, which can draw them on the server's own title cards ([Overlays on title cards](other-artwork.md#overlays-on-title-cards)).
 
 ## Starter overlays
 

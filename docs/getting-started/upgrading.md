@@ -1,27 +1,41 @@
 # Upgrading to v2
 
-Simposter v2 brings the setup wizard, per-library webhooks, an artwork plan for every library, title cards, MediUX following and full artwork backups. If you're coming from v1.8 (the `main` branch or an older `webui-overhaul-dev`), your settings, presets and posters carry over.
+Simposter v2 (v2.0.0 and later on `latest`) brings the setup wizard, per-library webhooks, an artwork plan for every library, title cards, MediUX following and full artwork backups. If you're coming from v1.8 (the `main` branch or an older `webui-overhaul-dev`), your settings, presets and posters carry over.
 
 ## Which image has v2
 
+From v2.0.0, `latest` is Simposter v2.
+
 | Image tag | What it runs |
 |-----------|--------------|
-| `ghcr.io/pjgithub9/simposter:webui-overhaul-dev` | Simposter v2, the development branch with the newest features |
-| `ghcr.io/pjgithub9/simposter:latest` | `main`, the stable v1.8 release |
+| `ghcr.io/pjgithub9/simposter:latest` | `main`, the stable release: Simposter v2 from v2.0.0 |
+| `ghcr.io/pjgithub9/simposter:webui-overhaul-dev` | The development branch, with the newest features before they reach `main` |
+| `ghcr.io/pjgithub9/simposter:v1.8-stable` | The last v1.8 release (v1.8.107), kept for [going back](#going-back-to-v18) |
 
-To move to v2, change the image tag in your `docker-compose.yml` (or the Unraid template) to `webui-overhaul-dev`, then pull and restart:
+## Before you upgrade
+
+Make a **Full backup** of your artwork first: open any library's **Tools → Backup / Restore** and press **Back up everything now** (see [Full backups](../guide/backups.md#full-backups)). New installs get a **Before Simposter** backup from the setup wizard, but an upgrade doesn't, so this is the copy to restore from if you don't like what v2 sends.
+
+## Upgrading
+
+If you're on `latest`, pull and restart. Unraid users press **Check for Updates** instead:
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
+If you were already on `webui-overhaul-dev` you have v2, and you can stay there or move to `latest` for the stable releases.
+
 The version badge in the top bar shows a dot when a newer version of your branch is out, and a **Move to** link if your branch has been merged into another one.
 
 ## What happens on the first start
 
-- Your database is upgraded in place. Before that, a copy of the old one is saved beside it in `config/settings/` as `simposter_<old version>.db.bak`. This happens on every version upgrade.
+- Your database is upgraded in place. Before that, a copy of the old one is saved beside it in `config/settings/` as `simposter_<old version>.db.bak` (or `simposter_pre-upgrade.db.bak` when the old version isn't known). This happens on every version upgrade.
 - Settings, presets, overlays, History and saved posters are all kept.
+- Nothing is redrawn on its own. Titles keep their posters until a webhook, a scan that finds a new title, Batch Edit or a plan you change sends something.
+- Your older Radarr and Sonarr webhook keeps working as it is. You don't have to switch to per-library webhooks.
+- No new ports, volumes or environment variables are needed. The image now sets a few memory settings (`MALLOC_ARENA_MAX` and two others) that keep memory use lower after big renders.
 
 ## The v2 tour
 
@@ -42,6 +56,16 @@ Nothing changes unless you change it there. **Don't show again** or **Remind me 
 - **Items that already have a poster**: new installs default to **Resend** (send the saved copy). An install that never changed this setting keeps **Regenerate**. See [Webhooks](../automation/webhooks.md#shared-setup).
 - **Poster plan names**: Full is now **Simposter design**, Overlay only is **Server poster + overlays**, Leave alone is **Keep server poster**, and MediUX first is **MediUX (auto pick)**. See [Poster plans](../guide/poster-plans.md).
 - **Presets page**: it was called Template Manager. Old links to it still work.
+
+## Going back to v1.8
+
+If v2 doesn't work out, you can run v1.8 again:
+
+1. Stop the container.
+2. In `config/settings/`, rename `simposter.db` (keep it, in case you come back), then rename the copy the upgrade made to `simposter.db`. It's `simposter_v1.8.107.db.bak`, named after the version you came from, or `simposter_pre-upgrade.db.bak` if v1.8 hadn't recorded its version since your last settings change.
+3. Change the image to `ghcr.io/pjgithub9/simposter:v1.8-stable` and start it again.
+
+Posters v2 already sent to your servers stay there. Restore them from the Full backup you made before upgrading.
 
 ## Want to start fresh instead?
 

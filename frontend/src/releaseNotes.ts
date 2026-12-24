@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.0.0',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Simposter v2 is now the stable release: the latest image moves from v1.8 to v2.0.0. Nothing changes for installs already on webui-overhaul-dev.',
+          'Coming from v1.8? The Upgrading page in the docs now says to make a Full backup first and how to go back to v1.8 (the v1.8-stable image) if you need to.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v1.9.180',
     date: '2026-12-24',
     sections: [

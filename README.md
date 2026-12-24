@@ -24,7 +24,7 @@ The [docs](https://pjgithub9.github.io/Simposter/) cover every feature, with scr
 # docker-compose.yml
 services:
   simposter:
-    image: ghcr.io/pjgithub9/simposter:latest   # or :webui-overhaul-dev for v2
+    image: ghcr.io/pjgithub9/simposter:latest   # or :webui-overhaul-dev for development builds
     container_name: simposter
     ports:
       - "8003:8003"
