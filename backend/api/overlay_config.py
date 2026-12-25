@@ -595,6 +595,28 @@ def api_overlay_preview_metadata(
                         info[f] = ctx[f]
             except Exception as extra_err:
                 logger.debug(f"[OVERLAY] Preview extra fields error: {extra_err}")
+        # v2.1.0-beta.6: on a real title card, who has watched the episode, for the
+        # config's "Watched by" rules (the preview used the test value instead).
+        if saved_cfg and episode_key:
+            try:
+                watched_conds = [c for c in (saved_cfg.get("conditions") or []) + [
+                    c for e in saved_cfg.get("elements", []) if isinstance(e, dict) for c in (e.get("conditions") or [])]
+                    if isinstance(c, dict) and str(c.get("field") or "").lower() == "watched_by"]
+                if watched_conds:
+                    from .. import overlay_engine
+                    tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
+                    meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type,
+                            "episode_rating_key": str(episode_key), "show_rating_key": str(rating_key),
+                            "poster_level": "episode"}
+                    try:
+                        meta["media_server"] = db.get_server_id_for_rating_key(str(rating_key)) or "plex-1"
+                    except Exception:
+                        pass
+                    ctx = overlay_engine.build_context(meta, elements=[{"type": "text_label", "conditions": watched_conds}])
+                    if ctx.get("watched_by") is not None:
+                        info["watched_by"] = list(ctx["watched_by"])
+            except Exception as watched_err:
+                logger.debug(f"[OVERLAY] Preview watched-by error: {watched_err}")
         return {"metadata": info, "labels": labels, "file_paths": file_paths, "lists": lists_out}
     except Exception as e:
         logger.warning(f"[OVERLAY] Failed to fetch preview metadata for {rating_key}: {e}")

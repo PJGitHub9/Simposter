@@ -202,8 +202,10 @@ PILL = {
 }
 LEFT = [{"horizontal_align": "left", "vertical_align": "top", "horizontal_offset": 30, "vertical_offset": 30 + i * 86}
         for i in range(4)]
-BOTTOM = [{"horizontal_align": "left", "vertical_align": "bottom", "horizontal_offset": 30, "vertical_offset": 30 + i * 86}
-          for i in range(5)]
+# v2.1.0-beta.6: the info pills sit in the top-right column, clear of the logo,
+# which lives in the bottom part of most presets (they covered it bottom-left).
+RIGHT = [{"horizontal_align": "right", "vertical_align": "top", "horizontal_offset": 30, "vertical_offset": 30 + i * 86}
+         for i in range(5)]
 GOOD, OK, BAD = "#5CCB6E", "#F2C14E", "#EE6A5F"
 
 
@@ -240,21 +242,21 @@ def overlay():
                     [{"field": "rt_audience_state", "op": "eq", "value": "upright"}, {"field": "rt_audience", "op": "exists"}]))
     els.append(pill("RT audience (spilled)", "{rt_audience}%", "popcorn-spilled.png", "ratings", LEFT, 10,
                     [{"field": "rt_audience_state", "op": "eq", "value": "spilled"}, {"field": "rt_audience", "op": "exists"}]))
-    els.append(pill("Awards", "{awards_text}", "trophy.png", "info", BOTTOM, 50,
+    els.append(pill("Awards", "{awards_text}", "trophy.png", "info", RIGHT, 50,
                     [{"field": "awards_text", "op": "exists"}]))
-    els.append(pill("Runtime", "{runtime_text}", "clock.png", "info", BOTTOM, 40,
+    els.append(pill("Runtime", "{runtime_text}", "clock.png", "info", RIGHT, 40,
                     [{"field": "runtime", "op": "exists"}]))
-    els.append(pill("Aspect ratio", "{aspect_ratio_text}", "aspect.png", "info", BOTTOM, 30,
+    els.append(pill("Aspect ratio", "{aspect_ratio_text}", "aspect.png", "info", RIGHT, 30,
                     [{"field": "aspect_ratio", "op": "exists"}]))
-    els.append(pill("Subtitles", "{subtitles}", "subtitles.png", "info", BOTTOM, 20,
+    els.append(pill("Subtitles", "{subtitles}", "subtitles.png", "info", RIGHT, 20,
                     [{"field": "subtitle_language", "op": "exists"}]))
-    els.append(pill("Post-credits scene", "{post_credits_text}", "credits.png", "info", BOTTOM, 10,
+    els.append(pill("Post-credits scene", "{post_credits_text}", "credits.png", "info", RIGHT, 10,
                     [{"field": "post_credits", "op": "in", "value": ["during", "after", "both"]}]))
     return {
         "id": "starter-info-pills",
         "name": "Ratings & info pills",
         "description": ("Rating pills (IMDb, TMDb, Rotten Tomatoes critics and audience) in the top-left corner and "
-                        "info pills (awards, runtime, aspect ratio, subtitles, post-credits scene) in the bottom-left. "
+                        "info pills (awards, runtime, aspect ratio, subtitles, post-credits scene) in the top-right, clear of the logo. "
                         "A pill only shows when its value is known."),
         "notes": ("Simposter's own icons. Where each value comes from (Plex, Jellyfin, Emby, Silo, MDBList, TMDb, "
                   "OMDb) is in the docs: Overlays > Ratings & info pills. Awards come from MDBList, or "

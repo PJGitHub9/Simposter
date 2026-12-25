@@ -170,7 +170,63 @@ def test_logo_goes_behind_the_subject_and_mask_is_cached():
     _clean()
 
 
+def test_subject_never_hides_the_whole_logo():
+    """v2.1.0-beta.6: a logo the subject would cover almost entirely stays in front."""
+    real = _pretend_installed(-1)
+    try:
+        opts = {"uniform_logo_max_w": 360, "uniform_logo_max_h": 80, "uniform_logo_offset_y": 0.4}
+        front = render_uniform_logo(_art(), _logo(), opts).convert("RGB")
+        behind = render_uniform_logo(_art(), _logo(), {**opts, "subject_behind_logo": True}).convert("RGB")
+    finally:
+        sc._run_model = real
+    assert behind.tobytes() == front.tobytes()
+    _clean()
+
+
+def test_look_and_grain_use_the_clean_art_and_the_cache():
+    """v2.1.0-beta.6: with a look or grain the subject is found on the art without
+    them, so halftone keeps working and grain doesn't rerun the model each time."""
+    real = _pretend_installed(-1)
+    seen = []
+    inner = sc._run_model
+    sc._run_model = lambda img, model: seen.append(img.convert("RGB").tobytes()) or inner(img, model)
+    try:
+        from backend.templates.universal import build_base_poster
+        opts = {"uniform_logo_max_w": 1600, "uniform_logo_max_h": 400, "uniform_logo_offset_y": 0.4,
+                "subject_behind_logo": True, "look_type": "halftone", "grain_amount": 0.2}
+        render_uniform_logo(_art(), _logo(), opts)
+        render_uniform_logo(_art(), _logo(), opts)
+        clean = build_base_poster(_art(), {**opts, "look_type": "none", "grain_amount": 0.0}).convert("RGB").tobytes()
+    finally:
+        sc._run_model = real
+    assert len(seen) == 1 and seen[0] == clean
+    assert len(list(sc.mask_cache_dir().glob("*.png"))) == 1
+    _clean()
+
+
+def test_mask_cache_is_trimmed():
+    _clean()
+    sc.mask_cache_dir().mkdir(parents=True)
+    saved = sc.MASK_CACHE_MAX
+    sc.MASK_CACHE_MAX = 3
+    try:
+        for i in range(6):
+            Image.new("L", (4, 4)).save(sc.mask_cache_dir() / f"{i}.png")
+        sc._trim_mask_cache()
+        assert len(list(sc.mask_cache_dir().glob("*.png"))) == 3
+    finally:
+        sc.MASK_CACHE_MAX = saved
+    _clean()
+
+
+def test_log_lines_name_the_title():
+    assert sc.title_of({"movie_title": "Dune", "movie_year": 2024}) == "Dune (2024)"
+    assert sc.title_of({}) == "this poster"
+
+
 if __name__ == "__main__":
     _harness.run([test_not_installed_renders_as_usual, test_pip_failure_is_clear_and_leaves_nothing,
                   test_checksum_mismatch_deletes_the_download, test_install_then_remove,
-                  test_no_subject_and_all_subject_fall_back, test_logo_goes_behind_the_subject_and_mask_is_cached])
+                  test_no_subject_and_all_subject_fall_back, test_logo_goes_behind_the_subject_and_mask_is_cached,
+                  test_subject_never_hides_the_whole_logo, test_look_and_grain_use_the_clean_art_and_the_cache,
+                  test_mask_cache_is_trimmed, test_log_lines_name_the_title])

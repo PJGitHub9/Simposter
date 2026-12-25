@@ -34,9 +34,13 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
         canvas = apply_overlay_config(canvas, None, "uniformlogo", metadata, overlay_config_ids_below)
 
     # v2.1.0-beta.4: title behind the subject (subject_cutout.py, opt-in add-on)
-    from ..subject_cutout import Layering
-    layering = Layering(options, str(options.get("title") or "this poster"))
-    layering.take(canvas, layering.logo and logo is not None)
+    from ..subject_cutout import Layering, needs_clean_reference, title_of
+    reference = None
+    if needs_clean_reference(options):
+        # The subject is found on the art without the look or grain (v2.1.0-beta.6).
+        reference = lambda: build_base_poster(bg, {**options, "look_type": "none", "grain_amount": 0.0})  # noqa: E731
+    layering = Layering(options, title_of(options), reference)
+    layering.take(canvas, layering.logo and logo is not None, "logo")
 
     # Handle logo rendering if logo is provided
     if logo is not None:
@@ -127,7 +131,7 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
     # ------------- TEXT OVERLAY (outside logo check) -------------
     # The custom text, and a title card's second text box when it's on (v1.9.169).
     canvas = layering.put_back(canvas)
-    layering.take(canvas, layering.text)
+    layering.take(canvas, layering.text, "text")
     canvas = render_custom_texts(canvas, options)
     canvas = layering.put_back(canvas)
 

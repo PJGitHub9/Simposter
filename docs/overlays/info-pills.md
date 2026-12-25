@@ -1,6 +1,6 @@
 # Ratings & info pills
 
-A ready-made overlay: rating pills in the top-left corner and info pills in the bottom-left. Add it from **Overlays → Starter overlays → Ratings & info pills** (v2.1.0 and newer).
+A ready-made overlay: rating pills in the top-left corner and info pills in the top-right, clear of the logo. Add it from **Overlays → Starter overlays → Ratings & info pills** (v2.1.0 and newer).
 
 - **A pill only shows when its value is known.** The others move up, so there are no gaps.
 - **Icons are Simposter's own drawings**, not the services' logos.

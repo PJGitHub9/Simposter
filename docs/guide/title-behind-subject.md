@@ -35,5 +35,7 @@ Both come from the rembg project's releases. Switching model downloads the new o
 
 - **Order:** background art, then the logo and text, then the subject cut from the art on top, then the overlays above the logo.
 - **No clear subject** (a flat graphic poster, a landscape): the poster renders as usual, and the log says why.
-- **Masks are cached** in `config/cache/masks/`, so a re-render of the same art doesn't run the model again.
+- **The logo or text stays readable:** if the subject would cover more than about two thirds of it, that one is drawn in front as usual, and the log names the title.
+- **Looks and grain:** the subject is found on the art before the [look](poster-looks.md) and grain go on, so halftone and grain don't confuse it, and grain doesn't make it run again on every render.
+- **Masks are cached** in `config/cache/masks/` (the newest 400), so a re-render of the same art doesn't run the model again.
 - Saved in the preset, so Batch Edit, webhooks and automation use it too. Works on posters, title cards, backdrops and thumb art.

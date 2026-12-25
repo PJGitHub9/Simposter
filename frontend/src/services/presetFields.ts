@@ -83,7 +83,7 @@ const LOOK_FIELDS: PresetField[] = [
 ]
 const EXTRUDE_FIELDS: PresetField[] = [
   { key: 'uniform_logo_extrude_enabled', label: '3D logo on', group: 'logo', section: '3D logo', type: 'bool', showIf: hasLogo },
-  { key: 'uniform_logo_extrude_depth', label: 'Depth (px)', group: 'logo', section: '3D logo', type: 'number', min: 1, max: 60, default: '14', showIf: logoExtrudeOn },
+  { key: 'uniform_logo_extrude_depth', label: 'Depth (px)', group: 'logo', section: '3D logo', type: 'number', min: 1, max: 60, default: '24', showIf: logoExtrudeOn },
   { key: 'uniform_logo_extrude_angle', label: 'Light angle', group: 'logo', section: '3D logo', type: 'number', min: -180, max: 180, default: '-45', showIf: logoExtrudeOn },
   { key: 'uniform_logo_extrude_color', label: 'Side colour (empty = darker logo)', group: 'logo', section: '3D logo', type: 'text', showIf: logoExtrudeOn },
   { key: 'uniform_logo_extrude_bevel', label: 'Light edge', group: 'logo', section: '3D logo', type: 'bool', showIf: logoExtrudeOn },

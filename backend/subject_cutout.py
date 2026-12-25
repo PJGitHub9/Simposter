@@ -28,7 +28,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from PIL import Image, ImageFilter
 
@@ -327,6 +327,15 @@ def _run_model(img: Image.Image, model: str) -> Image.Image:
     return mask.resize(img.size, Image.BILINEAR)
 
 
+MASK_CACHE_MAX = 400  # newest masks kept (each about 0.1 to 0.4 MB)
+
+
+def _trim_mask_cache() -> None:
+    files = sorted(mask_cache_dir().glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for old in files[MASK_CACHE_MAX:]:
+        old.unlink(missing_ok=True)
+
+
 def _cache_key(img: Image.Image, model: str) -> str:
     thumb = img.convert("RGB").resize((96, 144), Image.BILINEAR)
     h = hashlib.sha1(thumb.tobytes())
@@ -361,6 +370,7 @@ def subject_mask(img: Image.Image) -> Tuple[Optional[Image.Image], str]:
         try:
             mask_cache_dir().mkdir(parents=True, exist_ok=True)
             mask.save(cached)
+            _trim_mask_cache()
         except Exception:
             pass
     hist = mask.histogram()
@@ -379,36 +389,85 @@ def wanted(options: Dict[str, Any]) -> Tuple[bool, bool]:
     return bool(options.get("subject_behind_logo")), bool(options.get("subject_behind_text"))
 
 
+def title_of(options: Dict[str, Any]) -> str:
+    """The title a render is for, for log lines."""
+    title = str(options.get("movie_title") or options.get("title") or "").strip()
+    year = str(options.get("movie_year") or "").strip()
+    return f"{title} ({year})" if title and year else (title or "this poster")
+
+
+def needs_clean_reference(options: Dict[str, Any]) -> bool:
+    """v2.1.0-beta.6: a look (halftone breaks the edges the model needs) or grain
+    (random, so every render would miss the mask cache) means the subject is
+    found on the art without them."""
+    look = str(options.get("look_type") or "none").lower()
+    try:
+        grain = float(options.get("grain_amount") or 0)
+    except (TypeError, ValueError):
+        grain = 0.0
+    return look not in ("", "none") or grain > 0
+
+
+# A logo or text with less than this share of itself left in view after the
+# subject goes in front is drawn in front instead (v2.1.0-beta.6).
+MIN_VISIBLE = 0.35
+
+
 class Layering:
     """Puts the subject back in front of whatever is drawn between take() and
-    put_back(). One per render; the mask is found on the first take()."""
+    put_back(). One per render; the mask is found on the first take(), on
+    reference() when given (the art without a look or grain, same size)."""
 
-    def __init__(self, options: Dict[str, Any], what: str = "poster"):
+    def __init__(self, options: Dict[str, Any], what: str = "this poster",
+                 reference: Optional[Callable[[], Image.Image]] = None):
         self.logo, self.text = wanted(options)
         self.what = what
+        self.reference = reference
         self.mask: Optional[Image.Image] = None
         self.tried = False
         self._under: Optional[Image.Image] = None
+        self._part = ""
 
     def active(self) -> bool:
         return self.logo or self.text
 
-    def take(self, canvas: Image.Image, on: bool) -> None:
+    def take(self, canvas: Image.Image, on: bool, part: str = "logo") -> None:
         """Remember the canvas before the logo or text goes on."""
         self._under = None
         if not on:
             return
         if not self.tried:
             self.tried = True
-            self.mask, why = subject_mask(canvas)
+            src = canvas
+            if self.reference is not None:
+                try:
+                    ref = self.reference()
+                    if ref is not None and ref.size == canvas.size:
+                        src = ref
+                except Exception as e:  # noqa: BLE001
+                    logger.debug("[CUTOUT] Reference art failed for %s: %s", self.what, e)
+            self.mask, why = subject_mask(src)
             if self.mask is None:
                 logger.info("[CUTOUT] Drawing the title in front as usual for %s: %s", self.what, why)
         if self.mask is not None:
             self._under = canvas.copy()
+            self._part = part
 
     def put_back(self, canvas: Image.Image) -> Image.Image:
         if self._under is None or self.mask is None or self._under.size != canvas.size:
             return canvas
         under = self._under if self._under.mode == canvas.mode else self._under.convert(canvas.mode)
         self._under = None
+        # What the logo or text drew, and how much of it the subject would cover.
+        from PIL import ImageChops
+        drawn = ImageChops.difference(under.convert("RGB"), canvas.convert("RGB")).convert("L").point(
+            lambda v: 255 if v > 24 else 0)
+        drawn_px = sum(drawn.histogram()[255:])
+        if drawn_px:
+            hidden = ImageChops.multiply(drawn, self.mask.point(lambda v: 255 if v > 127 else 0))
+            hidden_px = sum(hidden.histogram()[255:])
+            if drawn_px - hidden_px < MIN_VISIBLE * drawn_px:
+                logger.info("[CUTOUT] Keeping the %s in front for %s: the subject would cover %.0f%% of it",
+                            self._part, self.what, 100.0 * hidden_px / drawn_px)
+                return canvas
         return Image.composite(under, canvas, self.mask)

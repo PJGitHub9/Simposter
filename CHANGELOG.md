@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.1.0-beta.6 (2026-12-25)
+
+Sixth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): fixes from the test run on pj's library.
+
+### Fixed
+- **TMDb pill on Plex showed the Rotten Tomatoes audience score.** Plex can put one source's number under another's image in the item's `audienceRating`; `item_facts.from_plex_xml()` now reads each source from Plex's `<Rating image= type= value=>` children first and uses the item's own attributes only for gaps (never as TMDb). Facts cached before this (no version mark) are read again.
+- **Title behind the subject with a look or grain.** The subject is found on the art without the look and grain (`subject_cutout.needs_clean_reference()`, in both render paths), so halftone no longer breaks it and grain no longer makes every render a cache miss that runs the model again.
+- **Mask cache growth:** `config/cache/masks/` keeps the newest 400 masks.
+- **The subject can't hide the logo or text:** when it would cover more than 65% of what the logo or text drew, that part is drawn in front as usual, with a log line.
+- **Info pills covered the logo:** the Ratings & info pills starter puts its info pills (awards, runtime, aspect ratio, subtitles, post-credits) in a top-right column instead of bottom-left. An overlay already added keeps its layout until it is added again with Replace.
+- **Spoiler blur preview:** the overlay editor's real-show preview now uses who has watched the picked episode on the server (`/api/overlay-preview-metadata` returns `watched_by` for a config's "Watched by" rules); the "Watched the episode" test value only stands in when the server gives none.
+- Halftone spreads dark art over the full range before sizing the dots, so faces on dark posters keep their shape.
+- The 3D logo's default depth is 24 px (was 14 and hard to see). A preset saved on an earlier beta with the old default gets the new one.
+- Cut-out log lines name the title.
+
 ## v2.1.0-beta.5 (2026-12-24)
 
 Fifth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): awards from MDBList.

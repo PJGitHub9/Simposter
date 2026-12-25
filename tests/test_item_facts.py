@@ -32,6 +32,17 @@ def test_plex_ratings_follow_their_image():
     imdb = item_facts.from_plex_xml('<MediaContainer><Video audienceRating="7.4" audienceRatingImage="imdb://image.rating" '
                                     'rating="6.1" ratingImage="rottentomatoes://image.rating.rotten"/></MediaContainer>')
     assert imdb["imdb_rating"] == 7.4 and imdb["rt_critic"] == 61 and imdb["rt_critic_state"] == "rotten"
+    # Plex's own attribute shows the RT audience number under a TMDb badge; the
+    # <Rating> children have each source right (Toy Story: RT audience 92, TMDb 8.0).
+    toy = item_facts.from_plex_xml(
+        '<MediaContainer><Video audienceRating="9.2" audienceRatingImage="themoviedb://image.rating" rating="10" '
+        'ratingImage="rottentomatoes://image.rating.ripe">'
+        '<Rating image="imdb://image.rating" value="8.3" type="audience"/>'
+        '<Rating image="rottentomatoes://image.rating.ripe" value="10" type="critic"/>'
+        '<Rating image="rottentomatoes://image.rating.upright" value="9.2" type="audience"/>'
+        '<Rating image="themoviedb://image.rating" value="8.0" type="audience"/></Video></MediaContainer>')
+    assert toy["tmdb_rating"] == 8.0 and toy["rt_audience"] == 92 and toy["imdb_rating"] == 8.3, toy
+    assert toy["rt_critic"] == 100 and toy["rt_critic_state"] == "fresh" and toy["rt_audience_state"] == "upright"
     show = item_facts.from_plex_xml('<MediaContainer><Directory type="show" duration="2700000"/></MediaContainer>')
     assert show == {"runtime": 45}
 

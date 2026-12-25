@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.6',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The TMDb pill shows TMDb\'s score on Plex, not the Rotten Tomatoes audience score.',
+          'Title behind the subject works with halftone and grain, never hides the whole logo or text, and keeps its saved cut-outs tidy.',
+          'The info pills moved to the top-right so they no longer cover the logo. Add the starter again with Replace to get the new layout.',
+          'The overlay editor\'s spoiler blur preview follows who has really watched the episode.',
+          'Halftone keeps faces on dark posters, and the 3D logo is deeper by default.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.5',
     date: '2026-12-24',
     sections: [

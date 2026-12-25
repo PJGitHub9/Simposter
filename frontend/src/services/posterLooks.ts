@@ -24,7 +24,7 @@ export const LOOK_DEFAULTS = {
   lookLeak: 50,
   lookDust: 40,
   logoExtrudeEnabled: false,
-  logoExtrudeDepth: 14,
+  logoExtrudeDepth: 24,
   logoExtrudeAngle: -45,
   logoExtrudeAutoColor: true,
   logoExtrudeColor: '#3a2a10',

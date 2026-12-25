@@ -16,7 +16,7 @@ overlays are drawn, so logos and badges stay clean. Preset options:
 3D logo (Logo tab, next to the drop shadow; uniform logo templates):
 
   uniform_logo_extrude_enabled  bool
-  uniform_logo_extrude_depth    px on a 2000 px wide canvas (default 14)
+  uniform_logo_extrude_depth    px on a 2000 px wide canvas (default 24; 14 before v2.1.0-beta.6)
   uniform_logo_extrude_angle    light direction in degrees, like the drop shadow (default -45)
   uniform_logo_extrude_color    side colour (hex), or "" for a darker shade of the logo
   uniform_logo_extrude_bevel    bool, a light edge on the face (default True)
@@ -101,6 +101,17 @@ def duotone(img: Image.Image, dark: Tuple[int, int, int], light: Tuple[int, int,
 # Halftone
 # --------------------------------------------------------------------------
 
+def _stretch(lum: "np.ndarray") -> "np.ndarray":
+    """v2.1.0-beta.6: spread dark (or flat) art over the full range before the
+    dots are sized, so faces on dark posters don't turn into solid ink. The 2nd
+    and 98th percentiles become black and white; art that already spans the
+    range is left nearly as it is."""
+    lo, hi = float(np.percentile(lum, 2)), float(np.percentile(lum, 98))
+    if hi - lo < 0.05:
+        return lum
+    return np.clip((lum - lo) / (hi - lo), 0.0, 1.0)
+
+
 def halftone(img: Image.Image, cell: float, mode: str, ink: Tuple[int, int, int],
              paper: Tuple[int, int, int]) -> Image.Image:
     W, H = img.size
@@ -108,7 +119,7 @@ def halftone(img: Image.Image, cell: float, mode: str, ink: Tuple[int, int, int]
     cols, rows = W // cell + 2, H // cell + 2
     rgb = img.convert("RGB")
     small = rgb.resize((cols, rows), Image.BOX)
-    lum = np.asarray(small.convert("L"), dtype=np.float32) / 255.0
+    lum = _stretch(np.asarray(small.convert("L"), dtype=np.float32) / 255.0)
     px = np.asarray(small, dtype=np.uint8)
     k = 2  # drawn at 2x for smooth dots
     if mode == "color":
@@ -230,7 +241,7 @@ def extrude_logo(logo: Image.Image, options: Dict[str, Any], canvas_w: int = 200
     if logo.mode != "RGBA":
         logo = logo.convert("RGBA")
     scale = canvas_w / 2000.0
-    depth = int(round(_num(options.get("uniform_logo_extrude_depth"), 14, 1, 80) * scale))
+    depth = int(round(_num(options.get("uniform_logo_extrude_depth"), 24, 1, 80) * scale))
     angle = math.radians(_num(options.get("uniform_logo_extrude_angle"), -45, -360, 360))
     # Light direction like the drop shadow: the side falls away from the light.
     dx, dy = -math.cos(angle), math.sin(angle)

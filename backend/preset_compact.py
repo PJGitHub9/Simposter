@@ -54,7 +54,7 @@ RENDER_DEFAULTS: dict[str, Any] = {
     "subject_behind_logo": False,
     "subject_behind_text": False,
     "uniform_logo_extrude_enabled": False,
-    "uniform_logo_extrude_depth": 14,
+    "uniform_logo_extrude_depth": 24,
     "uniform_logo_extrude_angle": -45,
     "uniform_logo_extrude_color": "",
     "uniform_logo_extrude_bevel": True,

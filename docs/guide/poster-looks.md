@@ -25,7 +25,7 @@ A **Look** restyles the poster's background, and a **3D logo** gives the logo a 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Depth | How far the side reaches, in px on a 2000 px wide poster | 14 |
+| Depth | How far the side reaches, in px on a 2000 px wide poster | 24 |
 | Light angle | Where the light comes from; the side falls away from it, like the drop shadow | -45° |
 | Side in a darker shade of the logo | Uses the logo's own colour, darker; untick to pick a colour | On |
 | Light edge on the front | A thin highlight on the side facing the light | On |

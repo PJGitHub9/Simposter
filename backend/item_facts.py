@@ -36,6 +36,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 FACTS_MAX_AGE = 7 * 86400
+FACTS_VERSION = 2  # bump when what a server's answer gives changes
 _TMDB_MAX_AGE = 30 * 86400
 
 RATING_KEYS = ("imdb_rating", "tmdb_rating", "rt_critic", "rt_audience", "rt_critic_state", "rt_audience_state")
@@ -178,29 +179,59 @@ def from_plex_xml(xml_text: str) -> Dict[str, Any]:
     if el is None:
         return {}
     out: Dict[str, Any] = {}
+    # v2.1.0-beta.6: Plex lists each source's score as a <Rating image=... type=...
+    # value=...> child, which is right even when the item's own audienceRating
+    # carries one source's number under another's image (a TMDb badge on the
+    # Rotten Tomatoes audience score). Those come first; the item's attributes
+    # only fill what they don't have.
+    for r in el.findall("Rating"):
+        src, kind, value = _plex_image_source(r.get("image")), str(r.get("type") or "").lower(), _num(r.get("value"))
+        if value is None or not src:
+            continue
+        img = str(r.get("image")).lower()
+        if src == "rt" and kind == "critic":
+            out.setdefault("rt_critic", int(round(value * 10)))
+            if img.endswith(".ripe") or img.endswith(".certified"):
+                out.setdefault("rt_critic_state", "fresh")
+            elif img.endswith(".rotten"):
+                out.setdefault("rt_critic_state", "rotten")
+        elif src == "rt" and kind == "audience":
+            out.setdefault("rt_audience", int(round(value * 10)))
+            if img.endswith(".upright"):
+                out.setdefault("rt_audience_state", "upright")
+            elif img.endswith(".spilled"):
+                out.setdefault("rt_audience_state", "spilled")
+        elif src == "imdb":
+            out.setdefault("imdb_rating", round(value, 1))
+        elif src == "tmdb":
+            out.setdefault("tmdb_rating", round(value, 1))
+    from_children = bool(out)
     # rating + ratingImage = critic side, audienceRating + audienceRatingImage = audience side.
     critic_src, aud_src = _plex_image_source(el.get("ratingImage")), _plex_image_source(el.get("audienceRatingImage"))
+    if from_children:  # an attribute only fills a gap, and never as TMDb (the mislabelled one)
+        critic_src = "" if critic_src == "tmdb" else critic_src
+        aud_src = "" if aud_src == "tmdb" else aud_src
     critic, audience = _num(el.get("rating")), _num(el.get("audienceRating"))
     if critic is not None:
         if critic_src == "rt":
-            out["rt_critic"] = int(round(critic * 10))
+            out.setdefault("rt_critic", int(round(critic * 10)))
             img = str(el.get("ratingImage")).lower()
             if img.endswith(".ripe") or img.endswith(".certified"):
-                out["rt_critic_state"] = "fresh"
+                out.setdefault("rt_critic_state", "fresh")
             elif img.endswith(".rotten"):
-                out["rt_critic_state"] = "rotten"
+                out.setdefault("rt_critic_state", "rotten")
         elif critic_src == "imdb":
-            out["imdb_rating"] = round(critic, 1)
+            out.setdefault("imdb_rating", round(critic, 1))
         elif critic_src == "tmdb":
-            out["tmdb_rating"] = round(critic, 1)
+            out.setdefault("tmdb_rating", round(critic, 1))
     if audience is not None:
         if aud_src == "rt":
-            out["rt_audience"] = int(round(audience * 10))
+            out.setdefault("rt_audience", int(round(audience * 10)))
             img = str(el.get("audienceRatingImage")).lower()
             if img.endswith(".upright"):
-                out["rt_audience_state"] = "upright"
+                out.setdefault("rt_audience_state", "upright")
             elif img.endswith(".spilled"):
-                out["rt_audience_state"] = "spilled"
+                out.setdefault("rt_audience_state", "spilled")
         elif aud_src == "imdb":
             out.setdefault("imdb_rating", round(audience, 1))
         elif aud_src == "tmdb":
@@ -328,8 +359,12 @@ def server_facts(server_id: str, item_key: str, refresh: bool = False) -> Tuple[
                                (str(server_id), str(item_key))).fetchone()
         if row:
             stale = json.loads(row["data_json"] or "{}")
-            if not refresh and time.time() - float(row["fetched_at"]) < FACTS_MAX_AGE:
+            # v2.1.0-beta.6: entries from before Plex's <Rating> children were read
+            # (no "_v") are read again, so a mislabelled TMDb score doesn't stay a week.
+            if not refresh and stale.get("_v") == FACTS_VERSION and time.time() - float(row["fetched_at"]) < FACTS_MAX_AGE:
+                stale.pop("_v", None)
                 return stale, ""
+            stale.pop("_v", None)
     except Exception:
         stale = None
     try:
@@ -344,7 +379,7 @@ def server_facts(server_id: str, item_key: str, refresh: bool = False) -> Tuple[
         with db.get_db() as conn:
             _cache_table(conn)
             conn.execute("INSERT OR REPLACE INTO item_facts (server_id, item_key, data_json, fetched_at) VALUES (?, ?, ?, ?)",
-                         (str(server_id), str(item_key), json.dumps(fresh), time.time()))
+                         (str(server_id), str(item_key), json.dumps({**fresh, "_v": FACTS_VERSION}), time.time()))
     except Exception:
         pass
     return fresh, ""

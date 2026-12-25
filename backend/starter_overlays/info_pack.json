@@ -4,7 +4,7 @@
   {
    "id": "starter-info-pills",
    "name": "Ratings & info pills",
-   "description": "Rating pills (IMDb, TMDb, Rotten Tomatoes critics and audience) in the top-left corner and info pills (awards, runtime, aspect ratio, subtitles, post-credits scene) in the bottom-left. A pill only shows when its value is known.",
+   "description": "Rating pills (IMDb, TMDb, Rotten Tomatoes critics and audience) in the top-left corner and info pills (awards, runtime, aspect ratio, subtitles, post-credits scene) in the top-right, clear of the logo. A pill only shows when its value is known.",
    "notes": "Simposter's own icons. Where each value comes from (Plex, Jellyfin, Emby, Silo, MDBList, TMDb, OMDb) is in the docs: Overlays > Ratings & info pills. Awards come from MDBList, or a free OMDb key (Settings > Sources). Delete the layers you don't want; the others move up to fill the gap.",
    "credit": {
     "author": "Simposter",
@@ -643,32 +643,32 @@
      "queue": "info",
      "queue_positions": [
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 30
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 116
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 202
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 288
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 374
       }
@@ -680,8 +680,8 @@
        "op": "exists"
       }
      ],
-     "horizontal_align": "left",
-     "vertical_align": "bottom",
+     "horizontal_align": "right",
+     "vertical_align": "top",
      "horizontal_offset": 30,
      "vertical_offset": 30
     },
@@ -705,32 +705,32 @@
      "queue": "info",
      "queue_positions": [
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 30
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 116
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 202
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 288
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 374
       }
@@ -742,8 +742,8 @@
        "op": "exists"
       }
      ],
-     "horizontal_align": "left",
-     "vertical_align": "bottom",
+     "horizontal_align": "right",
+     "vertical_align": "top",
      "horizontal_offset": 30,
      "vertical_offset": 30
     },
@@ -767,32 +767,32 @@
      "queue": "info",
      "queue_positions": [
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 30
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 116
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 202
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 288
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 374
       }
@@ -804,8 +804,8 @@
        "op": "exists"
       }
      ],
-     "horizontal_align": "left",
-     "vertical_align": "bottom",
+     "horizontal_align": "right",
+     "vertical_align": "top",
      "horizontal_offset": 30,
      "vertical_offset": 30
     },
@@ -829,32 +829,32 @@
      "queue": "info",
      "queue_positions": [
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 30
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 116
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 202
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 288
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 374
       }
@@ -866,8 +866,8 @@
        "op": "exists"
       }
      ],
-     "horizontal_align": "left",
-     "vertical_align": "bottom",
+     "horizontal_align": "right",
+     "vertical_align": "top",
      "horizontal_offset": 30,
      "vertical_offset": 30
     },
@@ -891,32 +891,32 @@
      "queue": "info",
      "queue_positions": [
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 30
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 116
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 202
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 288
       },
       {
-       "horizontal_align": "left",
-       "vertical_align": "bottom",
+       "horizontal_align": "right",
+       "vertical_align": "top",
        "horizontal_offset": 30,
        "vertical_offset": 374
       }
@@ -933,8 +933,8 @@
        ]
       }
      ],
-     "horizontal_align": "left",
-     "vertical_align": "bottom",
+     "horizontal_align": "right",
+     "vertical_align": "top",
      "horizontal_offset": 30,
      "vertical_offset": 30
     }

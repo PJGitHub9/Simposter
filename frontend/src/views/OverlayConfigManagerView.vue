@@ -1630,7 +1630,10 @@ const watchedValue = () => (previewWatched.value === 'yes' ? watchedRuleNames() 
 
 const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
-  watched_by: watchedValue(),
+  // v2.1.0-beta.6: a real title card uses who has watched it on the server; the
+  // "Watched the episode" test value only stands in when the server gave none.
+  watched_by: Array.isArray((d.metadata as Record<string, unknown>).watched_by)
+    ? (d.metadata as Record<string, unknown>).watched_by : watchedValue(),
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
   ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
