@@ -34,12 +34,11 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
         canvas = apply_overlay_config(canvas, None, "uniformlogo", metadata, overlay_config_ids_below)
 
     # v2.1.0-beta.4: title behind the subject (subject_cutout.py, opt-in add-on)
-    from ..subject_cutout import Layering, needs_clean_reference, title_of
-    reference = None
-    if needs_clean_reference(options):
-        # The subject is found on the art without the look or grain (v2.1.0-beta.6).
-        reference = lambda: build_base_poster(bg, {**options, "look_type": "none", "grain_amount": 0.0})  # noqa: E731
-    layering = Layering(options, title_of(options), reference)
+    from ..subject_cutout import Layering, title_of
+    from .universal import place_like_poster
+    # The subject is found on the raw background art, before any look, grain,
+    # matte, fade or overlay, then placed like the art (v2.1.0-beta.7).
+    layering = Layering(options, title_of(options), raw=bg, place=lambda m: place_like_poster(m, options))
     layering.take(canvas, layering.logo and logo is not None, "logo")
 
     # Handle logo rendering if logo is provided
@@ -120,7 +119,7 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
         else:  # center
             y = cy - new_h // 2
 
-        if options.get("uniform_logo_shadow_enabled", False) or options.get("uniform_logo_extrude_enabled"):
+        if options.get("uniform_logo_shadow_enabled", False):
             # 3D side (v2.1.0) then drop shadow, as one image.
             from ..poster_looks import logo_with_effects
             shadowed, pad = logo_with_effects(logo_res, options, W)

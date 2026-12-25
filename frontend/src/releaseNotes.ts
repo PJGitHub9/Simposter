@@ -10,6 +10,14 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.7',
+    date: '2026-12-25',
+    sections: [
+      { title: 'Removed', items: ['The Retro film look and the 3D logo. Presets that used them render without them.'] },
+      { title: 'Changed', items: ['Title behind the subject finds the subject on the raw background art, so looks, grain, fades and overlays never change it.'] },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.6',
     date: '2026-12-25',
     sections: [

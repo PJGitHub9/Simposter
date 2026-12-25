@@ -1,25 +1,17 @@
-"""Poster looks and the 3D logo (v2.1.0-beta.2).
+"""Poster looks (v2.1.0-beta.2; retro film and the 3D logo dropped in beta.7).
 
 Looks change the background image before the mattes, fades, logo, text and
 overlays are drawn, so logos and badges stay clean. Preset options:
 
-  look_type        "none" | "duotone" | "halftone" | "retro"
+  look_type        "none" | "duotone" | "halftone" (a preset with "retro" from an earlier beta renders as none)
   look_strength    0-1, how much of the look is mixed in (default 1)
   look_dark        duotone: colour for the shadows (hex), halftone: ink colour
   look_light       duotone: colour for the highlights, halftone: paper colour
   look_from_poster duotone: take both colours from the poster itself
   look_dot_size    halftone: dot cell size in px on a 2000 px wide canvas (default 22)
   look_halftone_mode "mono" (ink dots on paper) | "color" (dots in the poster's colours)
-  look_leak        retro: light leak amount 0-1 (default 0.5)
-  look_dust        retro: dust and scratches amount 0-1 (default 0.4)
 
-3D logo (Logo tab, next to the drop shadow; uniform logo templates):
-
-  uniform_logo_extrude_enabled  bool
-  uniform_logo_extrude_depth    px on a 2000 px wide canvas (default 24; 14 before v2.1.0-beta.6)
-  uniform_logo_extrude_angle    light direction in degrees, like the drop shadow (default -45)
-  uniform_logo_extrude_color    side colour (hex), or "" for a darker shade of the logo
-  uniform_logo_extrude_bevel    bool, a light edge on the face (default True)
+logo_with_effects() draws the logo's drop shadow for both render paths.
 
 Only Pillow and numpy, which Simposter already has. Every look is
 deterministic: the same poster and settings draw the same pixels.
@@ -27,13 +19,12 @@ deterministic: the same poster and settings draw the same pixels.
 from __future__ import annotations
 
 import math
-import zlib
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-LOOK_TYPES = ("none", "duotone", "halftone", "retro")
+LOOK_TYPES = ("none", "duotone", "halftone")  # retro film was dropped in v2.1.0-beta.7
 
 
 def _num(value: Any, default: float, lo: float, hi: float) -> float:
@@ -149,55 +140,6 @@ def halftone(img: Image.Image, cell: float, mode: str, ink: Tuple[int, int, int]
 
 
 # --------------------------------------------------------------------------
-# Retro film
-# --------------------------------------------------------------------------
-
-def _seed(img: Image.Image) -> int:
-    tiny = img.convert("L").resize((16, 16), Image.BILINEAR).tobytes()
-    return zlib.crc32(tiny)
-
-
-def retro(img: Image.Image, leak: float, dust: float) -> Image.Image:
-    W, H = img.size
-    a = np.asarray(img.convert("RGB"), dtype=np.float32) / 255.0
-    # Faded film: lifted blacks, softer whites, warm highlights, cooler shadows, less saturation.
-    gray = a.mean(axis=2, keepdims=True)
-    a = gray + (a - gray) * 0.72
-    a = 0.08 + a * 0.84
-    lum = a.mean(axis=2, keepdims=True)
-    warm = np.array([1.10, 1.0, 0.80], dtype=np.float32)
-    cool = np.array([0.92, 1.0, 1.10], dtype=np.float32)
-    a = a * (cool + (warm - cool) * lum)
-    rng = np.random.default_rng(_seed(img))
-    if leak > 0:
-        # A warm light leak from one edge (picked per poster, so not every poster matches).
-        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-        side = int(rng.integers(0, 4))
-        cx, cy = [(0, H * 0.25), (W, H * 0.3), (0, H * 0.8), (W, H * 0.75)][side]
-        dist = np.sqrt(((xx - cx) / W) ** 2 + ((yy - cy) / H) ** 2)
-        glow = np.clip(1.0 - dist / 0.75, 0, 1) ** 1.6 * leak * 0.9
-        color = np.array([1.0, 0.45, 0.15], dtype=np.float32)
-        a = 1 - (1 - a) * (1 - glow[..., None] * color)  # screen
-    out = Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8), "RGB")
-    if dust > 0:
-        layer = Image.new("L", (W, H), 0)
-        draw = ImageDraw.Draw(layer)
-        scale = W / 2000.0
-        for _ in range(int(220 * dust)):
-            x, y = float(rng.uniform(0, W)), float(rng.uniform(0, H))
-            r = float(rng.uniform(0.8, 3.2)) * scale
-            draw.ellipse([x - r, y - r, x + r, y + r], fill=int(rng.uniform(90, 200)))
-        for _ in range(int(6 * dust)):
-            x = float(rng.uniform(0, W))
-            y0 = float(rng.uniform(0, H * 0.6))
-            draw.line([(x, y0), (x + float(rng.uniform(-6, 6)) * scale, y0 + float(rng.uniform(H * 0.1, H * 0.4)))],
-                      fill=int(rng.uniform(60, 130)), width=max(1, int(1.5 * scale)))
-        layer = layer.filter(ImageFilter.GaussianBlur(0.6 * scale))
-        out = Image.composite(Image.new("RGB", (W, H), (235, 228, 210)), out, layer)
-    return out
-
-
-# --------------------------------------------------------------------------
 # Entry points
 # --------------------------------------------------------------------------
 
@@ -226,7 +168,7 @@ def apply_look(img: Image.Image, options: Optional[Dict[str, Any]]) -> Image.Ima
         styled = halftone(rgb, _num(options.get("look_dot_size"), 22, 6, 80) * scale, hmode,
                           _rgb(options.get("look_dark"), (20, 20, 24)), _rgb(options.get("look_light"), (240, 232, 214)))
     else:
-        styled = retro(rgb, _num(options.get("look_leak"), 0.5, 0, 1), _num(options.get("look_dust"), 0.4, 0, 1))
+        return img
     out = Image.blend(rgb, styled, strength) if strength < 1 else styled
     if alpha is not None:
         out = out.convert("RGBA")
@@ -235,57 +177,10 @@ def apply_look(img: Image.Image, options: Optional[Dict[str, Any]]) -> Image.Ima
     return out.convert(mode) if mode not in ("RGB",) else out
 
 
-def extrude_logo(logo: Image.Image, options: Dict[str, Any], canvas_w: int = 2000) -> Tuple[Image.Image, int]:
-    """The logo with a 3D side behind it. Returns (image, padding) like
-    drop_shadow.add_drop_shadow: paste at (x - pad, y - pad)."""
-    if logo.mode != "RGBA":
-        logo = logo.convert("RGBA")
-    scale = canvas_w / 2000.0
-    depth = int(round(_num(options.get("uniform_logo_extrude_depth"), 24, 1, 80) * scale))
-    angle = math.radians(_num(options.get("uniform_logo_extrude_angle"), -45, -360, 360))
-    # Light direction like the drop shadow: the side falls away from the light.
-    dx, dy = -math.cos(angle), math.sin(angle)
-    side_hex = str(options.get("uniform_logo_extrude_color") or "").strip()
-    alpha = logo.split()[3]
-    if side_hex:
-        side = _rgb(side_hex, (40, 40, 40))
-    else:
-        arr = np.asarray(logo, dtype=np.float32)
-        a = arr[..., 3:4] / 255.0
-        total = float(a.sum()) or 1.0
-        avg = (arr[..., :3] * a).sum(axis=(0, 1)) / total
-        side = tuple(int(c * 0.45) for c in avg)
-    pad = depth + 4
-    W, H = logo.width + pad * 2, logo.height + pad * 2
-    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    for i in range(depth, 0, -1):
-        shade = 1.0 - 0.45 * (i / depth)
-        color = tuple(int(c * shade) for c in side) + (255,)
-        layer = Image.new("RGBA", logo.size, color)
-        layer.putalpha(alpha)
-        out.alpha_composite(layer, (pad + int(round(dx * i)), pad + int(round(dy * i))))
-    out.alpha_composite(logo, (pad, pad))
-    if options.get("uniform_logo_extrude_bevel", True):
-        inner = alpha.filter(ImageFilter.MinFilter(3))
-        edge = Image.fromarray(np.clip(np.asarray(alpha, dtype=np.int16) - np.asarray(inner, dtype=np.int16), 0, 255)
-                               .astype(np.uint8), "L")
-        shift = (-int(round(dx)), -int(round(dy)))
-        hl = Image.new("L", logo.size, 0)
-        hl.paste(edge, shift)
-        hl = Image.fromarray((np.asarray(hl, dtype=np.float32) * (np.asarray(alpha, dtype=np.float32) / 255.0) * 0.55)
-                             .astype(np.uint8), "L")
-        white = Image.new("RGBA", logo.size, (255, 255, 255, 255))
-        white.putalpha(hl)
-        out.alpha_composite(white, (pad, pad))
-    return out, pad
-
-
 def logo_with_effects(logo: Image.Image, options: Dict[str, Any], canvas_w: int = 2000) -> Tuple[Image.Image, int]:
-    """The sized logo with its 3D side and drop shadow, as (image, padding)."""
+    """The sized logo with its drop shadow, as (image, padding)."""
     pad = 0
     img = logo
-    if options.get("uniform_logo_extrude_enabled"):
-        img, pad = extrude_logo(logo, options, canvas_w)
     if options.get("uniform_logo_shadow_enabled", False):
         from .drop_shadow import add_drop_shadow
         from .templates.universal import _hex_to_rgb

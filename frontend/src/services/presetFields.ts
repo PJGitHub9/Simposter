@@ -60,14 +60,13 @@ const on = (key: string) => (v: ValueOf) => !!v(key)
 const textOn = on('text_overlay_enabled')
 const hasLogo = (v: ValueOf) => v('logo_mode') !== 'none'
 const logoShadowOn = (v: ValueOf) => hasLogo(v) && !!v('uniform_logo_shadow_enabled')
-const logoExtrudeOn = (v: ValueOf) => hasLogo(v) && !!v('uniform_logo_extrude_enabled')
 const lookIs = (t: string) => (v: ValueOf) => (v('look_type') || 'none') === t
 const lookOn = (v: ValueOf) => (v('look_type') || 'none') !== 'none'
 // Poster looks (v2.1.0, backend/poster_looks.py).
 const LOOK_FIELDS: PresetField[] = [
   {
     key: 'look_type', label: 'Look', group: 'image', section: 'Look', type: 'select', default: 'none',
-    options: [{ value: 'none', label: 'None' }, { value: 'duotone', label: 'Duotone' }, { value: 'halftone', label: 'Halftone' }, { value: 'retro', label: 'Retro film' }],
+    options: [{ value: 'none', label: 'None' }, { value: 'duotone', label: 'Duotone' }, { value: 'halftone', label: 'Halftone' }],
   },
   { key: 'look_strength', label: 'Strength %', group: 'image', section: 'Look', type: 'percent', min: 0, max: 100, default: '100', showIf: lookOn },
   { key: 'look_from_poster', label: 'Colours from the poster', group: 'image', section: 'Look', type: 'bool', showIf: lookIs('duotone') },
@@ -78,16 +77,9 @@ const LOOK_FIELDS: PresetField[] = [
     options: [{ value: 'mono', label: 'Ink on paper' }, { value: 'color', label: "In the poster's colours" }],
   },
   { key: 'look_dot_size', label: 'Dot size (px)', group: 'image', section: 'Look', type: 'number', min: 6, max: 60, default: '22', showIf: lookIs('halftone') },
-  { key: 'look_leak', label: 'Light leak %', group: 'image', section: 'Look', type: 'percent', min: 0, max: 100, default: '50', showIf: lookIs('retro') },
-  { key: 'look_dust', label: 'Dust %', group: 'image', section: 'Look', type: 'percent', min: 0, max: 100, default: '40', showIf: lookIs('retro') },
 ]
-const EXTRUDE_FIELDS: PresetField[] = [
-  { key: 'uniform_logo_extrude_enabled', label: '3D logo on', group: 'logo', section: '3D logo', type: 'bool', showIf: hasLogo },
-  { key: 'uniform_logo_extrude_depth', label: 'Depth (px)', group: 'logo', section: '3D logo', type: 'number', min: 1, max: 60, default: '24', showIf: logoExtrudeOn },
-  { key: 'uniform_logo_extrude_angle', label: 'Light angle', group: 'logo', section: '3D logo', type: 'number', min: -180, max: 180, default: '-45', showIf: logoExtrudeOn },
-  { key: 'uniform_logo_extrude_color', label: 'Side colour (empty = darker logo)', group: 'logo', section: '3D logo', type: 'text', showIf: logoExtrudeOn },
-  { key: 'uniform_logo_extrude_bevel', label: 'Light edge', group: 'logo', section: '3D logo', type: 'bool', showIf: logoExtrudeOn },
-  { key: 'subject_behind_logo', label: 'Logo behind the subject', group: 'logo', section: '3D logo', type: 'bool', showIf: hasLogo },
+const SUBJECT_LOGO_FIELDS: PresetField[] = [
+  { key: 'subject_behind_logo', label: 'Logo behind the subject', group: 'logo', section: 'Behind the subject', type: 'bool', showIf: hasLogo },
 ]
 const textShadowOn = (v: ValueOf) => textOn(v) && !!v('shadow_enabled')
 const outlineOn = (v: ValueOf) => textOn(v) && !!v('stroke_enabled')
@@ -182,7 +174,7 @@ export const UNIFORMLOGO_FIELDS: PresetField[] = [
   { key: 'uniform_logo_shadow_distance', label: 'Distance', group: 'logo', section: 'Drop shadow', type: 'number', min: 0, max: 100, showIf: logoShadowOn },
   { key: 'uniform_logo_shadow_size', label: 'Size', group: 'logo', section: 'Drop shadow', type: 'number', min: 0, max: 250, showIf: logoShadowOn },
   { key: 'uniform_logo_shadow_color', label: 'Color', group: 'logo', section: 'Drop shadow', type: 'color', showIf: logoShadowOn },
-  ...EXTRUDE_FIELDS,
+  ...SUBJECT_LOGO_FIELDS,
   // Text
   ...TEXT_COMMON,
   { key: 'subject_behind_text', label: 'Text behind the subject', group: 'text', section: 'Text', type: 'bool', showIf: textOn },

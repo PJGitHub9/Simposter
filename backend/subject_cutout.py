@@ -396,18 +396,6 @@ def title_of(options: Dict[str, Any]) -> str:
     return f"{title} ({year})" if title and year else (title or "this poster")
 
 
-def needs_clean_reference(options: Dict[str, Any]) -> bool:
-    """v2.1.0-beta.6: a look (halftone breaks the edges the model needs) or grain
-    (random, so every render would miss the mask cache) means the subject is
-    found on the art without them."""
-    look = str(options.get("look_type") or "none").lower()
-    try:
-        grain = float(options.get("grain_amount") or 0)
-    except (TypeError, ValueError):
-        grain = 0.0
-    return look not in ("", "none") or grain > 0
-
-
 # A logo or text with less than this share of itself left in view after the
 # subject goes in front is drawn in front instead (v2.1.0-beta.6).
 MIN_VISIBLE = 0.35
@@ -415,14 +403,21 @@ MIN_VISIBLE = 0.35
 
 class Layering:
     """Puts the subject back in front of whatever is drawn between take() and
-    put_back(). One per render; the mask is found on the first take(), on
-    reference() when given (the art without a look or grain, same size)."""
+    put_back(). One per render; the mask is found on the first take().
+
+    v2.1.0-beta.7: with raw (the background art as downloaded) and place (puts
+    an image of raw's size on the canvas the way the art is placed), the
+    subject is found on the raw art, before any look, grain, matte, fade,
+    vignette or overlay, and its mask is then placed like the art. Without
+    them it is found on the canvas itself."""
 
     def __init__(self, options: Dict[str, Any], what: str = "this poster",
-                 reference: Optional[Callable[[], Image.Image]] = None):
+                 raw: Optional[Image.Image] = None,
+                 place: Optional[Callable[[Image.Image], Image.Image]] = None):
         self.logo, self.text = wanted(options)
         self.what = what
-        self.reference = reference
+        self.raw = raw
+        self.place = place
         self.mask: Optional[Image.Image] = None
         self.tried = False
         self._under: Optional[Image.Image] = None
@@ -438,15 +433,19 @@ class Layering:
             return
         if not self.tried:
             self.tried = True
-            src = canvas
-            if self.reference is not None:
-                try:
-                    ref = self.reference()
-                    if ref is not None and ref.size == canvas.size:
-                        src = ref
-                except Exception as e:  # noqa: BLE001
-                    logger.debug("[CUTOUT] Reference art failed for %s: %s", self.what, e)
-            self.mask, why = subject_mask(src)
+            if self.raw is not None and self.place is not None:
+                mask, why = subject_mask(self.raw.convert("RGB"))
+                if mask is not None:
+                    try:
+                        mask = self.place(mask).convert("L")
+                        if mask.size != canvas.size:
+                            mask = None
+                            why = "the art couldn't be lined up with the poster"
+                    except Exception as e:  # noqa: BLE001
+                        mask, why = None, f"the art couldn't be lined up with the poster: {e}"
+                self.mask = mask
+            else:
+                self.mask, why = subject_mask(canvas)
             if self.mask is None:
                 logger.info("[CUTOUT] Drawing the title in front as usual for %s: %s", self.what, why)
         if self.mask is not None:

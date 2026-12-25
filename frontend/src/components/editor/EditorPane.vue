@@ -2419,22 +2419,6 @@ watch(
                   <div class="slider"><label>Paper</label><input v-model="options.lookPaper" type="color" /></div>
                 </template>
               </template>
-              <template v-if="options.lookType === 'retro'">
-                <div class="slider">
-                  <label>Light leak (%)</label>
-                  <div class="slider-row">
-                    <input v-model.number="options.lookLeak" type="range" min="0" max="100" />
-                    <input v-model.number="options.lookLeak" type="number" min="0" max="100" class="slider-num" />
-                  </div>
-                </div>
-                <div class="slider">
-                  <label>Dust (%)</label>
-                  <div class="slider-row">
-                    <input v-model.number="options.lookDust" type="range" min="0" max="100" />
-                    <input v-model.number="options.lookDust" type="number" min="0" max="100" class="slider-num" />
-                  </div>
-                </div>
-              </template>
               <p class="help-text">Changes the background only; the logo, text and overlays stay as they are.</p>
             </template>
           </EditorCard>
@@ -2668,37 +2652,6 @@ watch(
               </div>
             </template>
 
-          </EditorCard>
-          <EditorCard v-if="isUniformLogo" title="3D logo" :summary="options.logoExtrudeEnabled ? `${options.logoExtrudeDepth}px` : 'Off'">
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="options.logoExtrudeEnabled" />
-              <span>3D logo</span>
-            </label>
-            <template v-if="options.logoExtrudeEnabled">
-              <div class="slider">
-                <label>Depth (px)</label>
-                <div class="slider-row">
-                  <input v-model.number="options.logoExtrudeDepth" type="range" min="1" max="60" />
-                  <input v-model.number="options.logoExtrudeDepth" type="number" min="1" max="60" class="slider-num" />
-                </div>
-              </div>
-              <div class="slider">
-                <label>Light angle (°)</label>
-                <div class="slider-row">
-                  <input v-model.number="options.logoExtrudeAngle" type="range" min="-180" max="180" />
-                  <input v-model.number="options.logoExtrudeAngle" type="number" min="-180" max="180" class="slider-num" />
-                </div>
-              </div>
-              <label class="checkbox-label">
-                <input type="checkbox" v-model="options.logoExtrudeAutoColor" />
-                <span>Side in a darker shade of the logo</span>
-              </label>
-              <div v-if="!options.logoExtrudeAutoColor" class="slider"><label>Side colour</label><input v-model="options.logoExtrudeColor" type="color" /></div>
-              <label class="checkbox-label">
-                <input type="checkbox" v-model="options.logoExtrudeBevel" />
-                <span>Light edge on the front</span>
-              </label>
-            </template>
           </EditorCard>
           <EditorCard v-if="isUniformLogo" title="Behind the subject" :summary="options.subjectBehindLogo ? 'On' : 'Off'">
             <label class="checkbox-label">

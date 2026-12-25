@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.0-beta.7 (2026-12-25)
+
+Seventh test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`), after pj tried the test image.
+
+### Removed
+- **Retro film look** and the **3D logo** (pj: not useful). Gone from the editor (Image tab Look list, Logo tab 3D logo card), Batch Edit's preset fields, `backend/poster_looks.py` (`retro()`, `extrude_logo()`), `preset_compact` defaults and the docs (page renamed **Poster looks**). A preset saved on an earlier beta with `look_type: retro` or `uniform_logo_extrude_*` renders without them. Duotone and halftone stay.
+
+### Changed
+- **Title behind the subject works on the raw background art.** The model sees the image as downloaded, before any look, grain, matte, fade, vignette or overlay, and the mask is placed on the canvas like the art (zoom, shifts, canvas mode; `universal.place_like_poster()`), in both render paths. This replaces beta.6's "art without the look and grain". The cut-out is keyed by the raw art, so zoom and position changes reuse it too.
+
 ## v2.1.0-beta.6 (2026-12-25)
 
 Sixth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): fixes from the test run on pj's library.

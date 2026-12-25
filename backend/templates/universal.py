@@ -1281,6 +1281,27 @@ def render_custom_texts(canvas: Image.Image, options: Dict[str, Any]) -> Image.I
 # Base poster (used by universal + uniformlogo)
 # ============================================================
 
+def place_like_poster(img: Image.Image, options: Dict[str, Any] | None) -> Image.Image:
+    """v2.1.0-beta.7: img (the size of the raw background art, e.g. its subject
+    mask) placed on the canvas exactly as build_base_poster() places the art
+    (zoom, shifts, canvas mode), with nothing outside it. Same mode as img."""
+    options = options or {}
+    from .canvas import resolve_canvas_size
+    canvas_w, canvas_h = resolve_canvas_size(options)
+    zoom = max(float(options.get("poster_zoom", 1.0)), 0.1)
+    shift_y = max(-0.5, min(0.5, float(options.get("poster_shift_y", 0.0))))
+    shift_x = max(-0.5, min(0.5, float(options.get("poster_shift_x", 0.0))))
+    src = img.convert("RGB")
+    out = Image.new("RGB", (canvas_w, canvas_h), (0, 0, 0))
+    if options.get("canvas_mode") in ("square", "thumb"):
+        placed, paste_y = place_on_short_canvas(src, canvas_w, canvas_h, zoom=zoom, shift_y=shift_y, shift_x=shift_x,
+                                                thumb=options.get("canvas_mode") == "thumb")
+        out.paste(placed, (0, paste_y))
+    else:
+        out.paste(_resize_cover(src, canvas_w, canvas_h, zoom=zoom, shift_x=shift_x), (0, int(shift_y * canvas_h)))
+    return out.convert(img.mode)
+
+
 def build_base_poster(
     background: Image.Image,
     options: Dict[str, Any] | None,

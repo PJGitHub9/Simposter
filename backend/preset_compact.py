@@ -50,21 +50,14 @@ RENDER_DEFAULTS: dict[str, Any] = {
     "uniform_logo_shadow_distance": 8,
     "uniform_logo_shadow_size": 15,
     "uniform_logo_shadow_color": "#000000",
-    # 3D logo and poster looks (v2.1.0)
+    # Title behind the subject and poster looks (v2.1.0)
     "subject_behind_logo": False,
     "subject_behind_text": False,
-    "uniform_logo_extrude_enabled": False,
-    "uniform_logo_extrude_depth": 24,
-    "uniform_logo_extrude_angle": -45,
-    "uniform_logo_extrude_color": "",
-    "uniform_logo_extrude_bevel": True,
     "look_type": "none",
     "look_strength": 1.0,
     "look_from_poster": False,
     "look_dot_size": 22,
     "look_halftone_mode": "mono",
-    "look_leak": 0.5,
-    "look_dust": 0.4,
     # Text
     "text_color": "#ffffff",
     "text_transform": "uppercase",

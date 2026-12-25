@@ -8,8 +8,8 @@ The editor has three columns.
 
 | Tab | What's in it |
 |-----|--------------|
-| **Image** | Posters or backdrops as the background, a text filter (textless only, with text, any), which sources to use (TMDb, Fanart.tv, TVDB, and MediUX once it's switched on, with the creator's name on each poster), the thumbnails to choose from, **View all**, and **Upload** (a file or a link). Cards below set position and zoom, top fade, bottom fade, vignette and grain, and a [look](poster-looks.md) (duotone, halftone, retro film). |
-| **Logo** | Logo mode (none, first available, white, color...), style, source, the logo to use, the logo box (size and position), a drop shadow, a [3D logo](poster-looks.md#3d-logo), and [behind the subject](title-behind-subject.md). |
+| **Image** | Posters or backdrops as the background, a text filter (textless only, with text, any), which sources to use (TMDb, Fanart.tv, TVDB, and MediUX once it's switched on, with the creator's name on each poster), the thumbnails to choose from, **View all**, and **Upload** (a file or a link). Cards below set position and zoom, top fade, bottom fade, vignette and grain, and a [look](poster-looks.md) (duotone, halftone). |
+| **Logo** | Logo mode (none, first available, white, color...), style, source, the logo to use, the logo box (size and position), a drop shadow, and [behind the subject](title-behind-subject.md). |
 | **Text** | Custom text, such as `{title}` or `{season}`, with font, size, color, alignment, shadow and outline. The text sits in its own box, and can go [behind the subject](title-behind-subject.md). |
 | **Extras** | Border and the overlays to draw on this poster. |
 

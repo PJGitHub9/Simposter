@@ -1,4 +1,4 @@
-"""v2.1.0-beta.2: poster looks (duotone, halftone, retro film) on the background
+"""v2.1.0-beta.2: poster looks (duotone, halftone) on the background
 before the logo, and the 3D logo next to the drop shadow (backend/poster_looks.py)."""
 import time
 
@@ -36,8 +36,7 @@ def test_none_is_untouched():
 def test_each_look_changes_the_background_and_is_repeatable():
     bg = _bg()
     for opts in ({"look_type": "duotone"}, {"look_type": "duotone", "look_from_poster": True},
-                 {"look_type": "halftone"}, {"look_type": "halftone", "look_halftone_mode": "color"},
-                 {"look_type": "retro"}):
+                 {"look_type": "halftone"}, {"look_type": "halftone", "look_halftone_mode": "color"}):
         t = time.time()
         a = poster_looks.apply_look(bg, opts)
         took = time.time() - t
@@ -61,17 +60,16 @@ def test_duotone_maps_dark_and_light():
     assert half.getpixel((0, 0))[0] in (127, 128)
 
 
-def test_extruded_logo_and_shadow():
-    logo = _logo()
-    img, pad = poster_looks.extrude_logo(logo, {"uniform_logo_extrude_depth": 10, "uniform_logo_extrude_angle": -45})
-    assert pad == 14 and img.size == (logo.width + 28, logo.height + 28)
-    face = img.getpixel((pad + 200, pad + 60))
-    assert face[:3] == (250, 220, 120) or face[0] > 240, face
-    side_px = img.getpixel((pad + 385, pad + 105))  # beyond the face, where the side shows (down-right of -45 light)
-    alt_px = img.getpixel((pad + 15, pad + 15))
-    assert side_px[3] > 0 or alt_px[3] > 0, "the side is drawn"
-    both, pad2 = poster_looks.logo_with_effects(logo, {"uniform_logo_extrude_enabled": True, "uniform_logo_shadow_enabled": True})
-    assert pad2 > pad and both.width > img.width
+def test_dropped_looks_and_3d_logo_render_as_none():
+    """v2.1.0-beta.7: retro film and the 3D logo were taken out; a preset saved
+    with them on an earlier beta renders without them."""
+    bg, logo = _bg(), _logo()
+    assert poster_looks.apply_look(bg, {"look_type": "retro"}).tobytes() == bg.tobytes()
+    assert not hasattr(poster_looks, "extrude_logo")
+    plain = render_uniform_logo(bg, logo, {"uniform_logo_offset_y": 0.5})
+    old = render_uniform_logo(bg, logo, {"uniform_logo_offset_y": 0.5, "uniform_logo_extrude_enabled": True,
+                                         "uniform_logo_extrude_depth": 20, "look_type": "retro"})
+    assert plain.tobytes() == old.tobytes()
 
 
 def test_render_uses_both():
@@ -79,12 +77,8 @@ def test_render_uses_both():
     plain = render_uniform_logo(bg, logo, {})
     looked = render_uniform_logo(bg, logo, {"look_type": "halftone"})
     assert plain.tobytes() != looked.tobytes()
-    flat = render_uniform_logo(bg, logo, {"uniform_logo_offset_y": 0.5})
-    deep = render_uniform_logo(bg, logo, {"uniform_logo_offset_y": 0.5, "uniform_logo_extrude_enabled": True,
-                                          "uniform_logo_extrude_depth": 20})
-    assert flat.tobytes() != deep.tobytes()
 
 
 if __name__ == "__main__":
     _harness.run([test_none_is_untouched, test_each_look_changes_the_background_and_is_repeatable,
-                  test_duotone_maps_dark_and_light, test_extruded_logo_and_shadow, test_render_uses_both])
+                  test_duotone_maps_dark_and_light, test_dropped_looks_and_3d_logo_render_as_none, test_render_uses_both])

@@ -529,15 +529,12 @@ def render_with_overlay_cache(
 
             # Logo handling
             # v2.1.0-beta.4: title behind the subject (subject_cutout.py)
-            from .subject_cutout import Layering, needs_clean_reference, title_of
-            reference = None
-            if needs_clean_reference(render_options):
-                # The subject is found on the art without the look or grain (v2.1.0-beta.6).
-                def reference():
-                    ref = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 255))
-                    ref.paste(base, (0, paste_y if render_options.get("canvas_mode") in ("square", "thumb") else shift_px))
-                    return Image.alpha_composite(ref, overlay)
-            layering = Layering(render_options, title_of(render_options), reference)
+            from .subject_cutout import Layering, title_of
+            from .templates.universal import place_like_poster
+            # The subject is found on the raw background art, before any look, grain,
+            # matte, fade or overlay, then placed like the art (v2.1.0-beta.7).
+            layering = Layering(render_options, title_of(render_options), raw=bg,
+                                place=lambda m: place_like_poster(m, render_options))
             layering.take(canvas, layering.logo and bool(logo_url and logo_img), "logo")
             if logo_url and logo_img:
                 logo = logo_img
@@ -602,7 +599,7 @@ def render_with_overlay_cache(
                     else:
                         y = cy - new_h // 2
 
-                    if render_options.get("uniform_logo_shadow_enabled", False) or render_options.get("uniform_logo_extrude_enabled"):
+                    if render_options.get("uniform_logo_shadow_enabled", False):
                         from .poster_looks import logo_with_effects
                         shadowed, pad = logo_with_effects(logo_res, render_options, canvas_w)
                         canvas.paste(shadowed, (x - pad, y - pad), shadowed)
