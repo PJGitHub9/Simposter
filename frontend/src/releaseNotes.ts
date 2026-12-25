@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.9',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The Starter overlays window is now a grid of cards, each with a picture of the overlay on a sample poster. Click a picture for a larger view, and use the group buttons at the top to show one group.',
+        ],
+      },
+      {
+        title: 'New',
+        items: [
+          'New starter overlay in Networks & streaming: Streaming & network logos, where it streams and its TV network side by side at the bottom center.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.8',
     date: '2026-12-25',
     sections: [

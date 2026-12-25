@@ -2,7 +2,9 @@
 // Ready-made overlays, listed from the simposter-assets repo (bundled copies as
 // the fallback; backend/api/overlay_starters.py). Adding one downloads
 // its images from the creator's repo into "Your images" (backend/api/overlay_starters.py).
-import { computed, onMounted, ref } from 'vue'
+// v2.1.1-beta.9: a grid of cards, each with a picture of what the overlay
+// adds (the starter's "preview"), filtered by group; a card opens a larger view.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
 interface Starter {
@@ -15,21 +17,34 @@ interface Starter {
   needs_version: string | null
   source: string | null
   group?: string
+  preview_url?: string | null
 }
 interface Group { id: string; name: string }
 
 const emit = defineEmits<{ close: []; added: [configId: string] }>()
 const apiBase = getApiBase()
 const starters = ref<Starter[]>([])
-// v2.1.1-beta.7: starters come in groups (Ratings, Awards...), with a filter.
 const groups = ref<Group[]>([])
 const groupFilter = ref<string>('all')
-const shownGroups = computed(() => groups.value
-  .map(g => ({ ...g, items: starters.value.filter(s => (s.group || 'other') === g.id) }))
-  .filter(g => g.items.length && (groupFilter.value === 'all' || groupFilter.value === g.id)))
 const loading = ref(true)
 const busy = ref<string | null>(null)
 const message = ref<{ id: string; ok: boolean; text: string } | null>(null)
+const open = ref<Starter | null>(null)
+const brokenPreview = ref<Set<string>>(new Set())
+
+const groupOf = (s: Starter) => s.group || 'other'
+const groupName = (id: string) => groups.value.find(g => g.id === id)?.name || 'Other'
+const usedGroups = computed(() => groups.value.filter(g => starters.value.some(s => groupOf(s) === g.id)))
+const shown = computed(() => usedGroups.value
+  .filter(g => groupFilter.value === 'all' || groupFilter.value === g.id)
+  .map(g => ({ ...g, items: starters.value.filter(s => groupOf(s) === g.id) })))
+
+/** The preview through Simposter's image proxy (cached on the server). */
+const previewSrc = (s: Starter) => (s.preview_url && !brokenPreview.value.has(s.id)
+  ? `${apiBase}/api/proxy-image?url=${encodeURIComponent(s.preview_url)}`
+  : null)
+const markBroken = (s: Starter) => { brokenPreview.value = new Set([...brokenPreview.value, s.id]) }
+const initials = (name: string) => name.replace(/\s*-\s*.*$/, '').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase()
 
 const load = async (refresh = false) => {
   loading.value = true
@@ -39,7 +54,8 @@ const load = async (refresh = false) => {
       const data = await res.json()
       starters.value = data.starters || []
       groups.value = data.groups?.length ? data.groups : [{ id: 'other', name: 'Other' }]
-      if (groupFilter.value !== 'all' && !starters.value.some(s => (s.group || 'other') === groupFilter.value)) groupFilter.value = 'all'
+      if (groupFilter.value !== 'all' && !starters.value.some(s => groupOf(s) === groupFilter.value)) groupFilter.value = 'all'
+      brokenPreview.value = new Set()
     }
   } finally {
     loading.value = false
@@ -57,63 +73,112 @@ const add = async (s: Starter) => {
     const missing = (data.missing || []).length
     message.value = {
       id: s.id, ok: missing === 0,
-      text: missing ? `Added, but ${missing} image(s) couldn't be downloaded.` : `Added with ${data.images} image(s).`,
+      text: missing ? `Added, but ${missing} image(s) couldn't be downloaded.` : 'Added. Tick it in a preset to use it.',
     }
     s.installed = true
     emit('added', data.config_id)
-  } catch (e: any) {
-    message.value = { id: s.id, ok: false, text: e.message || String(e) }
+  } catch (e) {
+    message.value = { id: s.id, ok: false, text: e instanceof Error ? e.message : String(e) }
   } finally {
     busy.value = null
   }
 }
 
-onMounted(() => load())
+const buttonLabel = (s: Starter) => (busy.value === s.id ? 'Adding...' : s.needs_version ? `Needs ${s.needs_version}` : s.installed ? 'Replace' : 'Add')
+
+const onKey = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape') return
+  if (open.value) open.value = null
+  else emit('close')
+}
+onMounted(() => { load(); window.addEventListener('keydown', onKey) })
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
   <Teleport to="body">
     <div class="so-backdrop" @click.self="emit('close')">
-      <div class="so-modal" role="dialog" aria-label="Starter overlays">
-        <div class="so-head">
-          <h3>Starter overlays</h3>
+      <div class="so-modal" role="dialog" aria-modal="true" aria-labelledby="so-title">
+        <header class="so-head">
+          <div>
+            <h3 id="so-title">Starter overlays</h3>
+            <p class="so-intro">Ready-made overlays. Add one, then tick it in a preset to use it.</p>
+          </div>
           <span class="so-head-actions">
             <button type="button" class="so-link" :disabled="loading" title="Look for new or updated starter overlays" @click="load(true)">Check for new</button>
-            <button type="button" class="so-close" title="Close" @click="emit('close')">✕</button>
+            <button type="button" class="so-close" aria-label="Close" @click="emit('close')">✕</button>
           </span>
+        </header>
+
+        <div v-if="!loading && usedGroups.length > 1" class="so-chips" role="group" aria-label="Show a group">
+          <button type="button" class="so-chip" :class="{ on: groupFilter === 'all' }" :aria-pressed="groupFilter === 'all'" @click="groupFilter = 'all'">All</button>
+          <button v-for="g in usedGroups" :key="g.id" type="button" class="so-chip" :class="{ on: groupFilter === g.id }"
+            :aria-pressed="groupFilter === g.id" @click="groupFilter = g.id">{{ g.name }}</button>
         </div>
-        <p class="so-intro">
-          Ready-made overlays shared by their creators. Adding one downloads its images into Your images.
-          After adding, tick it in a preset (poster editor → Extras → Overlays) to use it.
-        </p>
-        <div v-if="loading" class="so-empty">Loading...</div>
-        <div v-else-if="!starters.length" class="so-empty">No starter overlays available.</div>
-        <div v-if="!loading && shownGroups.length" class="so-chips" role="tablist" aria-label="Starter overlay groups">
-          <button type="button" class="so-chip" :class="{ on: groupFilter === 'all' }" @click="groupFilter = 'all'">All</button>
-          <button v-for="g in groups.filter(g => starters.some(s => (s.group || 'other') === g.id))" :key="g.id" type="button"
-            class="so-chip" :class="{ on: groupFilter === g.id }" @click="groupFilter = g.id">{{ g.name }}</button>
+
+        <div class="so-body">
+          <div v-if="loading" class="so-empty">Loading...</div>
+          <div v-else-if="!starters.length" class="so-empty">No starter overlays available. Check for new looks again.</div>
+          <template v-else>
+            <section v-for="g in shown" :key="g.id" class="so-section">
+              <h4 v-if="groupFilter === 'all'" class="so-group">{{ g.name }}</h4>
+              <div class="so-grid">
+                <article v-for="s in g.items" :key="s.id" class="so-card" :class="{ added: s.installed }">
+                  <button type="button" class="so-thumb" :aria-label="`Larger view of ${s.name}`" @click="open = s">
+                    <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="`${s.name} on a sample poster`" loading="lazy" @error="markBroken(s)" />
+                    <span v-else class="so-thumb-empty" aria-hidden="true">{{ initials(s.name) }}</span>
+                    <span v-if="s.installed" class="so-added">Added</span>
+                  </button>
+                  <div class="so-card-body">
+                    <div class="so-name">{{ s.name }}</div>
+                    <div class="so-desc">{{ s.description }}</div>
+                    <div v-if="message?.id === s.id" class="so-msg" :class="{ bad: !message.ok }" role="status">{{ message.text }}</div>
+                  </div>
+                  <div class="so-card-foot">
+                    <span class="so-meta">
+                      <template v-if="s.credit.author">by
+                        <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ s.credit.author }}</a>
+                        <template v-else>{{ s.credit.author }}</template>
+                      </template>
+                    </span>
+                    <button type="button" class="so-btn" :class="{ quiet: s.installed }" :disabled="busy !== null || !!s.needs_version"
+                      :title="s.needs_version ? `Update Simposter to ${s.needs_version} or newer to add this` : undefined" @click="add(s)">
+                      {{ buttonLabel(s) }}
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </template>
         </div>
-        <template v-for="g in shownGroups" :key="g.id">
-        <div v-if="!loading" class="so-group">{{ g.name }}</div>
-        <div v-for="s in g.items" :key="s.id" class="so-item">
-          <div class="so-info">
-            <div class="so-name">{{ s.name }} <span v-if="s.installed" class="so-added">Added</span></div>
-            <div class="so-desc">{{ s.description }}</div>
-            <div class="so-meta">
-              {{ s.layers }} layer{{ s.layers === 1 ? '' : 's' }}
-              <template v-if="s.credit.author"> · by
-                <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ s.credit.author }}</a>
-                <template v-else>{{ s.credit.author }}</template>
-              </template>
+
+        <!-- Larger view of one starter -->
+        <div v-if="open" class="so-detail-backdrop" @click.self="open = null">
+          <div class="so-detail" role="dialog" aria-modal="true" :aria-label="open.name">
+            <div class="so-detail-pic">
+              <img v-if="previewSrc(open)" :src="previewSrc(open)!" :alt="`${open.name} on a sample poster`" @error="markBroken(open)" />
+              <span v-else class="so-thumb-empty big" aria-hidden="true">{{ initials(open.name) }}</span>
             </div>
-            <div v-if="s.needs_version" class="so-msg bad">Needs Simposter {{ s.needs_version }} or newer.</div>
-            <div v-if="message?.id === s.id" class="so-msg" :class="{ bad: !message.ok }">{{ message.text }}</div>
+            <div class="so-detail-info">
+              <div class="so-detail-group">{{ groupName(groupOf(open)) }}</div>
+              <h4>{{ open.name }}</h4>
+              <p>{{ open.description }}</p>
+              <p class="so-meta">
+                {{ open.layers }} layer{{ open.layers === 1 ? '' : 's' }}
+                <template v-if="open.credit.author"> · by
+                  <a v-if="open.credit.url" :href="open.credit.url" target="_blank" rel="noopener noreferrer">{{ open.credit.author }}</a>
+                  <template v-else>{{ open.credit.author }}</template>
+                </template>
+              </p>
+              <p v-if="!previewSrc(open)" class="so-meta">No picture for this one yet.</p>
+              <div v-if="message?.id === open.id" class="so-msg" :class="{ bad: !message.ok }" role="status">{{ message.text }}</div>
+              <div class="so-detail-actions">
+                <button type="button" class="so-btn" :class="{ quiet: open.installed }" :disabled="busy !== null || !!open.needs_version" @click="add(open)">{{ buttonLabel(open) }}</button>
+                <button type="button" class="so-link" @click="open = null">Back</button>
+              </div>
+            </div>
           </div>
-          <button type="button" class="so-btn" :disabled="busy !== null || !!s.needs_version" @click="add(s)">
-            {{ busy === s.id ? 'Adding...' : s.installed ? 'Replace' : 'Add' }}
-          </button>
         </div>
-        </template>
       </div>
     </div>
   </Teleport>
@@ -121,39 +186,70 @@ onMounted(() => load())
 
 <style scoped>
 .so-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 1rem; }
-.so-modal { width: min(620px, 100%); max-height: 85vh; overflow-y: auto; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1.1rem 1.25rem; }
-.so-head { display: flex; justify-content: space-between; align-items: center; }
+.so-modal { position: relative; width: min(980px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; overflow: hidden; }
+.so-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.1rem 1.25rem 0.6rem; }
 .so-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
-.so-head-actions { display: inline-flex; align-items: center; gap: 0.75rem; }
-.so-link { background: none; border: none; padding: 0; color: var(--accent, #3dd6b7); font-size: var(--fs-meta); cursor: pointer; }
+.so-intro { margin: 0.25rem 0 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
+.so-head-actions { display: inline-flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+.so-link { background: none; border: none; padding: 0.25rem 0; color: var(--accent, #3dd6b7); font-size: var(--fs-meta); cursor: pointer; }
 .so-link:disabled { opacity: 0.5; cursor: default; }
-.so-close { background: none; border: none; color: var(--text-secondary, #8b95a7); font-size: var(--fs-lead); cursor: pointer; }
-.so-intro { margin: 0.5rem 0 0.9rem; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); line-height: 1.45; }
-.so-empty { padding: 1rem 0; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
-.so-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; }
-.so-chip { padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
+.so-close { background: none; border: none; color: var(--text-secondary, #8b95a7); font-size: var(--fs-lead); cursor: pointer; min-width: 32px; min-height: 32px; border-radius: 6px; }
+.so-close:hover { background: rgba(255, 255, 255, 0.06); }
+.so-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 1.25rem 0.75rem; border-bottom: 1px solid var(--border, #2a2f3e); }
+.so-chip { padding: 0.3rem 0.75rem; min-height: 30px; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
+.so-chip:hover { color: var(--text-primary, #fff); }
 .so-chip.on { border-color: rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
-.so-group { margin-top: 0.9rem; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
-.so-item { display: flex; gap: 1rem; align-items: flex-start; padding: 0.8rem 0; border-top: 1px solid var(--border, #2a2f3e); }
-.so-info { flex: 1; min-width: 0; }
-.so-name { font-weight: 600; color: var(--text-primary, #fff); font-size: var(--fs-body); }
-.so-added { margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; color: var(--accent, #3dd6b7); background: rgba(61, 214, 183, 0.12); }
-.so-desc { margin-top: 0.2rem; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
-.so-meta { margin-top: 0.25rem; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); }
+.so-body { overflow-y: auto; padding: 0.25rem 1.25rem 1.25rem; }
+.so-empty { padding: 2rem 0; text-align: center; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
+.so-group { margin: 1.1rem 0 0.6rem; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
+.so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.9rem; }
+.so-section:first-child .so-grid:first-child { margin-top: 0.9rem; }
+.so-card { display: flex; flex-direction: column; border: 1px solid var(--border, #2a2f3e); border-radius: 10px; background: rgba(255, 255, 255, 0.02); overflow: hidden; }
+.so-card.added { border-color: rgba(61, 214, 183, 0.35); }
+.so-thumb { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: none; background: #0f121a; cursor: zoom-in; overflow: hidden; }
+.so-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s ease; }
+.so-thumb:hover img { transform: scale(1.03); }
+.so-thumb:focus-visible { outline: 2px solid var(--accent, #3dd6b7); outline-offset: -2px; }
+.so-thumb-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 2rem; font-weight: 700; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.25); background: linear-gradient(160deg, #1d2331, #10131b); }
+.so-thumb-empty.big { font-size: 3rem; }
+.so-added { position: absolute; top: 8px; left: 8px; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; color: #0d1a16; background: var(--accent, #3dd6b7); }
+.so-card-body { padding: 0.65rem 0.75rem 0.4rem; flex: 1; min-width: 0; }
+.so-name { font-weight: 600; color: var(--text-primary, #fff); font-size: var(--fs-body); line-height: 1.3; }
+.so-desc { margin-top: 0.25rem; font-size: var(--fs-meta); color: var(--text-secondary, #9aa4b2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.so-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.75rem 0.7rem; }
+.so-meta { font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-meta a { color: var(--accent, #3dd6b7); }
 .so-msg { margin-top: 0.35rem; font-size: var(--fs-meta); color: var(--accent, #3dd6b7); }
 .so-msg.bad { color: #f87171; }
-.so-btn { flex-shrink: 0; padding: 0.4rem 0.95rem; border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.45); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
-.so-btn:disabled { opacity: 0.5; cursor: default; }
+.so-btn { flex-shrink: 0; min-height: 32px; padding: 0.35rem 0.95rem; border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.16); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
+.so-btn.quiet { background: transparent; border-color: var(--border, #2a2f3e); color: var(--text-secondary, #9aa4b2); }
+.so-btn:disabled { opacity: 0.55; cursor: default; }
+.so-detail-backdrop { position: absolute; inset: 0; background: rgba(8, 10, 16, 0.82); display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
+.so-detail { display: flex; gap: 1.25rem; width: min(720px, 100%); max-height: 100%; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1rem; overflow: auto; }
+.so-detail-pic { flex: 0 0 min(300px, 45%); aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #0f121a; }
+.so-detail-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.so-detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.so-detail-info h4 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
+.so-detail-info p { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); line-height: 1.5; }
+.so-detail-info .so-meta { white-space: normal; }
+.so-detail-group { font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
+.so-detail-actions { margin-top: auto; padding-top: 0.75rem; display: flex; align-items: center; gap: 1rem; }
+@media (max-width: 560px) {
+  .so-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .so-detail { flex-direction: column; }
+  .so-detail-pic { flex-basis: auto; width: 60%; margin: 0 auto; }
+}
 </style>
 
 <style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
+/* light theme */
 :root[data-theme='light'] .so-link { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .so-added { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-chip.on { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-card { background: rgba(0, 0, 0, 0.015); }
 :root[data-theme='light'] .so-meta a { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-msg.bad { color: color-mix(in srgb, #f87171 55%, black); }
-:root[data-theme='light'] .so-chip.on { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-btn.quiet { color: var(--text-secondary); }
+:root[data-theme='light'] .so-detail-backdrop { background: rgba(240, 242, 246, 0.85); }
 </style>

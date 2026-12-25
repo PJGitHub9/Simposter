@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.1-beta.9 (2026-12-25)
+
+Ninth test build of v2.1.1 on the `v2.1-test` branch, from pj: add the logos overlay, and make the Starter overlays window cleaner with a picture of what each overlay adds.
+
+### Changed
+- **Starter overlays window** (`StarterOverlaysModal.vue`), redesigned after a design review of the old list (text only, no picture, the layer count and credit given as much weight as the description, the Add button far from the name). Now 980 px wide, a grid of cards (190 px minimum, two across on a phone): each card shows the starter's `preview` (through `/api/proxy-image`, initials when it has none), an **Added** tag, the name, a three-line description, the credit and one Add / Replace / "Needs vX" button. Clicking a picture opens a larger view with the full description, layer count and the same button. The group buttons stay; group headings only show under **All**. Shorter intro line, Escape closes the larger view then the window, buttons at least 32 px tall, pictures have alt text and the group buttons say which is on (`aria-pressed`).
+
+### Added
+- simposter-assets (`6ba2948`): the **Streaming & network logos** starter (`streaming-network-logos.json`, needs v2.1.1-beta.8: streaming on the left, network on the right, bottom center, soft shadow), and a `group` on every starter there.
+
 ## v2.1.1-beta.8 (2026-12-25)
 
 Eighth test build of v2.1.1 on the `v2.1-test` branch. pj wants network and streaming overlays as "just the logos", streaming on the left and network on the right at the bottom center.
