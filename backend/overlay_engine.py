@@ -252,9 +252,10 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
             elif field == "show_status":
                 needs["status"] = True
             elif field == "watched_by":
-                for value in (cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]):
-                    if value and str(value) not in needs["watched_by"]:
-                        needs["watched_by"].append(str(value))
+                from .watched_state import rule_names
+                for value in rule_names(cond.get("value")):
+                    if value not in needs["watched_by"]:
+                        needs["watched_by"].append(value)
             elif field in _FACT_KEYS:
                 if field not in needs["facts"]:
                     needs["facts"].append(field)
@@ -943,6 +944,13 @@ def check_condition(cond: Dict[str, Any], ctx: Dict[str, Any]) -> bool:
         # Unknown (not a title card, or the server couldn't say): never drawn,
         # so a lookup failure can't blur every card (v2.1.0 spoiler blur).
         return False
+    if field == "watched_by" and op in ("eq", "is", "ne", "not"):
+        # v2.1.0-beta.11: "EnglandPJ, PJ97" is one person with a name per
+        # server; watched when any of the names has watched it.
+        from .watched_state import rule_names
+        seen = {str(v).strip().casefold() for v in values}
+        hit = any(n.casefold() in seen for n in rule_names(target))
+        return hit if op in ("eq", "is") else not hit
     if field == "resolution":
         target = normalize_resolution(target) if not isinstance(target, list) else [normalize_resolution(t) for t in target]
     if field in _LIST_FIELDS:

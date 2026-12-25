@@ -370,6 +370,13 @@ export const checkCondition = (cond: OverlayCondition, ctx: OverlayContext): boo
   }
   // Unknown watched state never draws (backend check_condition, spoiler blur).
   if (field === 'watched_by' && (ctx.watched_by === undefined || ctx.watched_by === null)) return false
+  if (field === 'watched_by' && ['eq', 'is', 'ne', 'not'].includes(op)) {
+    // One person with a name per server: "EnglandPJ, PJ97" (v2.1.0-beta.11).
+    const seen = new Set(values.map(v => String(v).trim().toLowerCase()))
+    const names = (Array.isArray(target) ? target : [target]).flatMap(t => String(t ?? '').split(',')).map(n => n.trim().toLowerCase()).filter(Boolean)
+    const hit = names.some(n => seen.has(n))
+    return op === 'eq' || op === 'is' ? hit : !hit
+  }
   if (field === 'resolution') {
     target = Array.isArray(target) ? target.map(normalizeResolution) : normalizeResolution(target)
   }

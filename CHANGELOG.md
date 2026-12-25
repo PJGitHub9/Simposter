@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.1.0-beta.11 (2026-12-25)
+
+Eleventh test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`), from pj's test: Stick S02E08 looked blurred in the overlay preview though pj had watched it on Plex (EnglandPJ) and Silo (PJ97).
+
+### Added
+- **One person, a name per server.** A "Watched by" rule's value can list names, `EnglandPJ, PJ97` (`watched_state.rule_names()`). `fill()` skips a name the server doesn't have (`NoSuchUser`) instead of making the state unknown; only when none of the names is on the server is it unknown (never blurred). `check_condition()` (and the preview's `checkCondition`) treats is/is not on watched_by as "any of the names has watched it". Webhooks (`users_in_rules()`) count every listed name. Before, a rule naming the Plex account left every Silo card unblurred, and listing both made every card unknown.
+
+### Fixed
+- **"A real show" preview fell back to the test value.** When the server couldn't say who watched the episode, `/api/overlay-preview-metadata` left `watched_by` out and the editor used the "Watched the episode: Not yet" test value, so the card looked blurred while a real render (state unknown) would not blur it. pj saw this on Stick S02E08 in "A real show" mode. Now the editor uses only the server's answer there (unknown = not blurred, as on a real render), and the endpoint returns `watched_note` with the reason, shown as a **Watched** line under the preview ("Yes (EnglandPJ)", "Not yet, by ...", or "Can't tell: ..."), and logged (`[WATCHED] Preview of ...`). The editor also sends the names its rules use now (`watched_names`), so an unsaved rule is checked too; before, only the saved overlay's names were.
+- **Plex owner:** `_plex_watched()` now also counts the owner's play history (accountID 1), not only the watched marks Simposter's own Plex token sees. If that token belongs to another account, the owner's marks weren't what it saw.
+
+### Changed
+- The preview's **Watched the episode** test value (Example values) now says it is a test value and points to **A real show**. The rule field's hint and the spoiler blur docs explain the name list.
+
 ## v2.1.0-beta.10 (2026-12-25)
 
 Tenth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): title behind the subject fixes from pj's test on Violent Night (two-line logo; "Night" showed through Santa's face and was mostly hidden).

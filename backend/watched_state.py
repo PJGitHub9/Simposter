@@ -38,6 +38,23 @@ def _norm(name: Any) -> str:
     return str(name or "").strip().casefold()
 
 
+def rule_names(value: Any) -> List[str]:
+    """The names in a "Watched by" rule's value (v2.1.0-beta.11): one person
+    can have a name per server, written as a list or "EnglandPJ, PJ97"."""
+    items = value if isinstance(value, (list, tuple)) else [value]
+    out: List[str] = []
+    for item in items:
+        for part in str(item or "").split(","):
+            part = part.strip()
+            if part and _norm(part) not in {_norm(o) for o in out}:
+                out.append(part)
+    return out
+
+
+class NoSuchUser(ValueError):
+    """The name isn't a user on this server (another server may have it)."""
+
+
 def forget(server_id: Optional[str] = None) -> None:
     with _lock:
         for k in [k for k in _cache if server_id is None or k[0] == server_id]:
@@ -153,11 +170,24 @@ def find_user(server_id: str, name: str) -> Optional[Dict[str, str]]:
 # --------------------------------------------------------------------------
 
 def _plex_watched(user: Dict[str, str], show_key: str) -> Set[str]:
-    if user["id"] == "1":  # the server owner: Simposter's own token
+    owned: Set[str] = set()
+    if user["id"] == "1":  # the server owner: Simposter's own token's watched marks
         data = _plex_get(f"/library/metadata/{show_key}/allLeaves")
-        return {str(m["ratingKey"]) for m in (data.get("MediaContainer") or {}).get("Metadata") or []
-                if m.get("ratingKey") and int(m.get("viewCount") or 0) > 0}
-    # Anyone else: their play history (one listing per user, kept 10 minutes).
+        owned = {str(m["ratingKey"]) for m in (data.get("MediaContainer") or {}).get("Metadata") or []
+                 if m.get("ratingKey") and int(m.get("viewCount") or 0) > 0}
+    # Their play history too (one listing per user, kept 10 minutes). For the
+    # owner it adds plays the token's marks may not show (v2.1.0-beta.11: a
+    # Plex token from another account sees that account's marks, not the owner's).
+    if user["id"] != "1":
+        return _plex_history(user, show_key)
+    try:
+        return owned | _plex_history(user, show_key)
+    except Exception as e:  # the owner's marks still answer
+        logger.debug("[WATCHED] Plex play history for the owner: %s", e)
+        return owned
+
+
+def _plex_history(user: Dict[str, str], show_key: str) -> Set[str]:
     hkey = ("plex-1", "history", user["id"])
     now = time.time()
     with _lock:
@@ -232,7 +262,7 @@ def watched_episodes(server_id: str, user_name: str, show_key: str) -> Set[str]:
         return hit[1]
     user = find_user(server_id, user_name)
     if not user:
-        raise ValueError(f"no user called {user_name} on this server")
+        raise NoSuchUser(f"no user called {user_name} on this server")
     kind = _kind(server_id)
     if kind == "plex":
         seen = _plex_watched(user, show_key)
@@ -262,14 +292,22 @@ def fill(ctx: Dict[str, Any], names: List[str], notes: Dict[str, str]) -> None:
         return
     out: List[str] = []
     why: List[str] = []
+    missing: List[str] = []
     for name in names:
         try:
             if str(episode) in watched_episodes(str(server), name, str(show)):
                 out.append(name)
+        except NoSuchUser:
+            # v2.1.0-beta.11: a rule can name the same person once per server
+            # ("EnglandPJ, PJ97"); a name another server uses isn't an error.
+            missing.append(name)
         except Exception as e:
             why.append(f"{name}: {e}")
     if why:
         notes["watched_by"] = "; ".join(why)
+        return
+    if missing and len(missing) == len(names):
+        notes["watched_by"] = f"no user called {', '.join(missing)} on this server"
         return
     ctx["watched_by"] = out
 
@@ -289,8 +327,7 @@ def users_in_rules() -> Set[str]:
     for cfg in configs:
         for cond in list(cfg.get("conditions") or []) + [c for e in cfg.get("elements") or [] for c in (e.get("conditions") or [])]:
             if isinstance(cond, dict) and str(cond.get("field") or "").lower() == "watched_by":
-                vals = cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]
-                names |= {_norm(v) for v in vals if v}
+                names |= {_norm(v) for v in rule_names(cond.get("value"))}
     return names
 
 

@@ -19,7 +19,9 @@ A title card is one image that everyone on the server sees, so "watched" has to 
 2. In its whole-overlay rule **Watched by is not**, pick the person from the list (it lists everyone on your servers). Until you do, nothing is blurred.
 3. Save. To follow someone else in another library, duplicate the overlay and pick that person.
 
-The name is matched without case, so one rule works on every server of a library where that person has the same name.
+The name is matched without case. If the same person has a different name on another server (EnglandPJ on Plex, PJ97 on Silo), list both, separated by a comma: `EnglandPJ, PJ97`. Each server uses the name it has, and the card is sharp once that person has watched the episode there.
+
+The preview's **Example values** use the **Watched the episode** test value, not your server. Pick **A real show** to see the card as it will be drawn.
 
 ## Where "watched" comes from
 

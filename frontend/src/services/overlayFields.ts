@@ -138,7 +138,7 @@ export const FIELDS: FieldDef[] = [
   },
   {
     value: 'watched_by', label: 'Watched by', group: 'Item', kind: 'text', placeholder: 'a person on your server',
-    hint: 'Title cards only. "Watched by is not Sam" draws the layer until Sam has watched the episode (the spoiler blur). Pick a name from the list.',
+    hint: 'Title cards only. "Watched by is not Sam" draws the layer until Sam has watched the episode (the spoiler blur). Pick a name from the list. Same person with another name on another server? List both, like Sam, SamB.',
     note: 'Plex, Jellyfin, Emby and Silo. A card is one image for everyone, so it follows one person.',
   },
   {

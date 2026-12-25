@@ -1417,7 +1417,7 @@ const itemNeeds = computed(() => {
   if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
   return { ratings, lists: configLists.value, types, fields: [...used].sort() }
 })
-const itemNeedsKey = computed(() => JSON.stringify(itemNeeds.value))
+const itemNeedsKey = computed(() => JSON.stringify([itemNeeds.value, previewCard.value ? watchedRuleNames() : []]))
 
 const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemData | null> => {
   if (isTmdbKey(ratingKey)) return null // TMDb-sourced item: no media-server metadata to look up
@@ -1432,6 +1432,9 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
     if (needs.fields.length) params.set('fields', needs.fields.join(','))
     // A title card: the picked episode's own data (its Maintainerr collections).
     if (previewCard.value && previewEpisodeKey.value) params.set('episode_key', previewEpisodeKey.value)
+    // The names the editor's "Watched by" rules use now, saved or not (v2.1.0-beta.11).
+    const watchedNames = watchedRuleNames()
+    if (previewCard.value && watchedNames.length) params.set('watched_names', watchedNames.join(', '))
     const res = await fetch(`${apiBase}/api/overlay-preview-metadata?${params}`)
     if (!res.ok) return null
     const data = await res.json()
@@ -1622,18 +1625,29 @@ const watchedRuleNames = (): string[] => {
   const out: string[] = []
   for (const c of [...(selectedConfig.value?.elements || []).flatMap(el => el.conditions || []), ...(selectedConfig.value?.conditions || [])]) {
     if (String(c.field || '').toLowerCase() !== 'watched_by') continue
-    for (const v of Array.isArray(c.value) ? c.value : [c.value]) if (v && !out.includes(String(v))) out.push(String(v))
+    for (const v of Array.isArray(c.value) ? c.value : [c.value]) {
+      for (const n of String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)) if (!out.includes(n)) out.push(n)
+    }
   }
   return out
 }
+/** What the server said about who watched the preview episode (A real show). */
+const watchedSummary = computed(() => {
+  const m = previewItemMetadata.value as Record<string, unknown>
+  const seen = m.watched_by
+  if (Array.isArray(seen)) return seen.length ? `Yes (${seen.join(', ')})` : `Not yet, by ${watchedRuleNames().join(' or ')}`
+  if (m.watched_note) return `Can't tell: ${String(m.watched_note)}. Cards stay sharp.`
+  return '—'
+})
 const watchedValue = () => (previewWatched.value === 'yes' ? watchedRuleNames() : [])
 
 const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
-  // v2.1.0-beta.6: a real title card uses who has watched it on the server; the
-  // "Watched the episode" test value only stands in when the server gave none.
+  // v2.1.0-beta.11: a real title card uses who has watched it on the server.
+  // When the server can't say, it's unknown (null), as on a real render: the
+  // rule fails and the card isn't blurred. The test value is never used here.
   watched_by: Array.isArray((d.metadata as Record<string, unknown>).watched_by)
-    ? (d.metadata as Record<string, unknown>).watched_by : watchedValue(),
+    ? (d.metadata as Record<string, unknown>).watched_by : null,
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
   ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
@@ -4177,6 +4191,10 @@ onMounted(() => {
                     <span>Studio</span>
                     <span class="item-val">{{ previewItemMetadata['studio'] || '—' }}</span>
                   </div>
+                  <div v-if="previewCard && watchedRuleNames().length" class="preview-value-field preview-value-wide">
+                    <span>Watched</span>
+                    <span class="item-val">{{ watchedSummary }}</span>
+                  </div>
                   <template v-if="hasAnyRules">
                     <div class="preview-value-field">
                       <span>Labels</span>
@@ -4253,6 +4271,7 @@ onMounted(() => {
                     <label v-if="showTest('watched_by')" class="preview-value-field" title="The person a Watched by rule names. On a real title card this comes from your server.">
                       <span>Watched the episode</span>
                       <select v-model="previewWatched"><option value="no">Not yet</option><option value="yes">Yes</option></select>
+                      <small class="preview-value-hint">A test value, not your server. Switch to "A real show" to use who has watched the episode.</small>
                     </label>
                     <label v-if="showTest('rt_critic')" class="preview-value-field">
                       <span>Rotten Tomatoes critics %</span>
@@ -4940,6 +4959,7 @@ onMounted(() => {
 .preview-value-field { display: flex; flex-direction: column; gap: 0.15rem; }
 .preview-value-field span { color: var(--text-secondary, #666); font-size: var(--fs-caption); font-weight: 500; }
 .preview-value-field select { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
+.preview-value-hint { color: var(--text-secondary, #888); font-size: var(--fs-caption); line-height: 1.3; }
 .preview-value-field select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .preview-value-field input[type='date'] { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); color-scheme: dark; }
 :root[data-theme='light'] .preview-value-field input[type='date'] { color-scheme: light; }

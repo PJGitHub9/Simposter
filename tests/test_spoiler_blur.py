@@ -67,6 +67,9 @@ def test_plex_owner_and_other_users():
         if path.endswith("/allLeaves"):
             return {"MediaContainer": {"Metadata": [{"ratingKey": "e1", "viewCount": 1}, {"ratingKey": "e2"}]}}
         if path == "/status/sessions/history/all":
+            if params["accountID"] == "1":   # the owner's plays the token's marks don't show (beta.11)
+                return {"MediaContainer": {"Metadata": [
+                    {"type": "episode", "ratingKey": "e3", "grandparentKey": "/library/metadata/s1"}]}}
             assert params["accountID"] == "7"
             return {"MediaContainer": {"Metadata": [
                 {"type": "episode", "ratingKey": "e2", "grandparentKey": "/library/metadata/s1"},
@@ -79,7 +82,7 @@ def test_plex_owner_and_other_users():
     watched_state._users_cache.clear()
     try:
         assert [u["name"] for u in watched_state.list_users("plex-1")] == ["pj", "Sam"]
-        assert watched_state.watched_episodes("plex-1", "PJ", "s1") == {"e1"}, "owner: viewCount, any case"
+        assert watched_state.watched_episodes("plex-1", "PJ", "s1") == {"e1", "e3"}, "owner: viewCount and plays, any case"
         assert watched_state.watched_episodes("plex-1", "sam", "s1") == {"e2"}, "others: their history for this show"
         try:
             watched_state.watched_episodes("plex-1", "Nobody", "s1")
@@ -150,7 +153,72 @@ def test_jellyfin_webhook():
         watched_state._jellyfin_show, watched_state.on_watched = real_show, real_on
 
 
+def test_one_person_with_a_name_per_server():
+    """v2.1.0-beta.11: "EnglandPJ, PJ97" is one person: EnglandPJ on Plex, PJ97
+    on Silo. A name the server doesn't have is skipped, not an error; none of
+    them on the server leaves it unknown (never blurred)."""
+    users = {"plex-1": {"englandpj": {"ep8"}}, "silo-1": {"pj97": {"ep8"}}}
+
+    def fake(server, name, show):
+        seen = users[server].get(watched_state._norm(name))
+        if seen is None:
+            raise watched_state.NoSuchUser(f"no user called {name} on this server")
+        return seen
+
+    real = watched_state.watched_episodes
+    watched_state.watched_episodes = fake
+    cond = _cond("ne", "EnglandPJ, PJ97")
+    try:
+        assert watched_state.rule_names("EnglandPJ, PJ97") == ["EnglandPJ", "PJ97"]
+        assert watched_state.rule_names(["a", "b, A"]) == ["a", "b"]
+        for server in ("plex-1", "silo-1"):
+            for ep, blurred in (("ep8", False), ("ep9", True)):
+                ctx = {"episode_rating_key": ep, "show_rating_key": "s", "media_server": [server, "x"]}
+                notes = {}
+                watched_state.fill(ctx, ["EnglandPJ", "PJ97"], notes)
+                assert ctx.get("watched_by") is not None, (server, notes)
+                assert overlay_engine.check_condition(cond, ctx) is blurred, (server, ep, ctx)
+        ctx = {"episode_rating_key": "ep8", "show_rating_key": "s", "media_server": ["plex-1", "plex"]}
+        notes = {}
+        watched_state.fill(ctx, ["Nobody"], notes)
+        assert ctx.get("watched_by") is None and "no user called Nobody" in notes["watched_by"]
+        assert overlay_engine.check_condition(_cond("ne", "Nobody"), ctx) is False
+        db.save_overlay_config("spoil2", "Spoil", [{"type": "blur"}], conditions=[cond], shape="card")
+        assert {"englandpj", "pj97"} <= watched_state.users_in_rules()
+    finally:
+        watched_state.watched_episodes = real
+
+
+def test_preview_says_who_watched_or_why_not():
+    """v2.1.0-beta.11: the preview reads the names the editor sends, and when the
+    server can't tell it says why (watched_note) instead of leaving it out,
+    which made the editor fall back to the "Not yet" test value."""
+    from backend import config
+    from backend.api import overlay_config as oc
+    real_info, real_eps = config.get_plex_media_info, watched_state.watched_episodes
+    config.get_plex_media_info = lambda rk: {"video_resolution": "1080"}
+    try:
+        def eps(server, name, show):
+            if name == "PJ97":
+                raise watched_state.NoSuchUser(f"no user called {name} on this server")
+            return {"ep8"}
+        watched_state.watched_episodes = eps
+        m = oc.api_overlay_preview_metadata(rating_key="123", media_type="tv", episode_key="ep8",
+                                            watched_names="EnglandPJ, PJ97")["metadata"]
+        assert m["watched_by"] == ["EnglandPJ"] and "watched_note" not in m, m
+
+        def broken(server, name, show):
+            raise RuntimeError("Plex said 401")
+        watched_state.watched_episodes = broken
+        m = oc.api_overlay_preview_metadata(rating_key="123", media_type="tv", episode_key="ep8",
+                                            watched_names="EnglandPJ")["metadata"]
+        assert "watched_by" not in m and "Plex said 401" in m["watched_note"], m
+    finally:
+        config.get_plex_media_info, watched_state.watched_episodes = real_info, real_eps
+
+
 if __name__ == "__main__":
     _harness.run([test_unknown_never_blurs, test_watched_by_follows_the_named_person, test_lookup_failure_leaves_it_unknown,
                   test_plex_owner_and_other_users, test_webhook_only_counts_the_named_person, test_spoiler_starters,
-                  test_jellyfin_webhook])
+                  test_jellyfin_webhook, test_one_person_with_a_name_per_server,
+                  test_preview_says_who_watched_or_why_not])

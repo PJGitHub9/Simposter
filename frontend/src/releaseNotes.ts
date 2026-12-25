@@ -10,6 +10,31 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.11',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Spoiler blur follows one person across servers with different names: write the Watched by rule as EnglandPJ, PJ97 and each server uses the name it has.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The overlay preview says that Watched the episode is a test value, and that A real show uses who has really watched it.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'The spoiler blur preview on a real show no longer shows the card blurred when the server can\'t say who watched it. A Watched line under the preview says what the server answered, or why it couldn\'t.',
+          'On Plex, the server owner\'s plays count as watched too, not only the watched marks.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.10',
     date: '2026-12-25',
     sections: [

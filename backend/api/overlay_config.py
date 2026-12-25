@@ -461,6 +461,7 @@ def api_overlay_preview_metadata(
     badge_types: Optional[str] = None,
     fields: Optional[str] = None,
     episode_key: Optional[str] = None,
+    watched_names: Optional[str] = None,
 ):
     """Return Plex media metadata for a given rating_key for use in the overlay config preview.
 
@@ -597,11 +598,17 @@ def api_overlay_preview_metadata(
                 logger.debug(f"[OVERLAY] Preview extra fields error: {extra_err}")
         # v2.1.0-beta.6: on a real title card, who has watched the episode, for the
         # config's "Watched by" rules (the preview used the test value instead).
-        if saved_cfg and episode_key:
+        # v2.1.0-beta.11: the editor sends the names its rules use now
+        # (watched_names, saved or not), and the answer says why when the
+        # server can't tell (watched_note) instead of leaving it out.
+        if (saved_cfg or watched_names) and episode_key:
             try:
-                watched_conds = [c for c in (saved_cfg.get("conditions") or []) + [
-                    c for e in saved_cfg.get("elements", []) if isinstance(e, dict) for c in (e.get("conditions") or [])]
-                    if isinstance(c, dict) and str(c.get("field") or "").lower() == "watched_by"]
+                if watched_names:
+                    watched_conds = [{"field": "watched_by", "op": "ne", "value": watched_names}]
+                else:
+                    watched_conds = [c for c in (saved_cfg.get("conditions") or []) + [
+                        c for e in saved_cfg.get("elements", []) if isinstance(e, dict) for c in (e.get("conditions") or [])]
+                        if isinstance(c, dict) and str(c.get("field") or "").lower() == "watched_by"]
                 if watched_conds:
                     from .. import overlay_engine
                     tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
@@ -613,8 +620,13 @@ def api_overlay_preview_metadata(
                     except Exception:
                         pass
                     ctx = overlay_engine.build_context(meta, elements=[{"type": "text_label", "conditions": watched_conds}])
+                    info["watched_server"] = str(meta.get("media_server") or "")
                     if ctx.get("watched_by") is not None:
                         info["watched_by"] = list(ctx["watched_by"])
+                    else:
+                        info["watched_note"] = (ctx.get("_notes") or {}).get("watched_by") or "the server couldn't say"
+                        logger.info("[WATCHED] Preview of %s episode %s: can't tell who watched it: %s",
+                                    rating_key, episode_key, info["watched_note"])
             except Exception as watched_err:
                 logger.debug(f"[OVERLAY] Preview watched-by error: {watched_err}")
         return {"metadata": info, "labels": labels, "file_paths": file_paths, "lists": lists_out}
