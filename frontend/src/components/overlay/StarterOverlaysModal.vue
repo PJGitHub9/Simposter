@@ -186,7 +186,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <style scoped>
 .so-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 1rem; }
-.so-modal { position: relative; width: min(980px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; overflow: hidden; }
+.so-modal { position: relative; width: min(980px, 100%); height: min(88vh, 920px); display: flex; flex-direction: column; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; overflow: hidden; }
 .so-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.1rem 1.25rem 0.6rem; }
 .so-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
 .so-intro { margin: 0.25rem 0 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
@@ -199,7 +199,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-chip { padding: 0.3rem 0.75rem; min-height: 30px; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
 .so-chip:hover { color: var(--text-primary, #fff); }
 .so-chip.on { border-color: rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
-.so-body { overflow-y: auto; padding: 0.25rem 1.25rem 1.25rem; }
+.so-body { flex: 1; overflow-y: auto; padding: 0.25rem 1.25rem 1.25rem; }
 .so-empty { padding: 2rem 0; text-align: center; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
 .so-group { margin: 1.1rem 0 0.6rem; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
 .so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.9rem; }
@@ -235,7 +235,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-detail-group { font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
 .so-detail-actions { margin-top: auto; padding-top: 0.75rem; display: flex; align-items: center; gap: 1rem; }
 @media (max-width: 560px) {
+  .so-modal { height: 92vh; }
+  .so-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .so-chip { flex-shrink: 0; }
   .so-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .so-card-foot .so-meta { display: none; }
+  .so-card-foot { justify-content: flex-end; }
+  .so-btn { width: 100%; }
   .so-detail { flex-direction: column; }
   .so-detail-pic { flex-basis: auto; width: 60%; margin: 0 auto; }
 }

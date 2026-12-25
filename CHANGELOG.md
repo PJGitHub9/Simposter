@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.1-beta.10 (2026-12-25)
+
+Tenth test build of v2.1.1 on the `v2.1-test` branch, from screenshots of beta.9's Starter overlays window taken on the demo install.
+
+### Fixed
+- The window shrank when a group with fewer starters was picked, so the group buttons jumped; it now has a fixed height (`min(88vh, 920px)`, 92vh on a phone) and only the cards scroll.
+- On a phone (under 560 px) the group buttons took three rows and the credit was cut to "by…": the buttons now scroll sideways in one row, the credit is left off the cards (it's in the larger view) and the button fills the card's width.
+
 ## v2.1.1-beta.9 (2026-12-25)
 
 Ninth test build of v2.1.1 on the `v2.1-test` branch, from pj: add the logos overlay, and make the Starter overlays window cleaner with a picture of what each overlay adds.

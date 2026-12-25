@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.10',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The Starter overlays window keeps the same size when you switch groups, and on a phone the group buttons scroll sideways and each card\'s button fills its width.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.9',
     date: '2026-12-25',
     sections: [
