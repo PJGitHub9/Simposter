@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.1.0-beta.8 (2026-12-25)
+
+Eighth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).
+
+### Added
+- **Simposter starter overlays** (simposter-assets `starter_overlays/`; the starters themselves need no app change), made at pj's ask and picked by pj from rendered previews. All `min_version` v2.1.0-beta.7, so older installs list them but can't add them, and each has a 400×600 preview in `previews/overlays/`:
+  - **Critic stamp** (`critic-stamp.json`): round Rotten Tomatoes critics stamp top-right, red for fresh and olive for rotten (`rt_critic_state`), with a smaller audience stamp (amber upright, grey spilled). Text layers only.
+  - **Spec strip** (`spec-strip.json`): a `box_only` bar along the bottom with a gold rule and five fixed slots: resolution, audio codec, channels (`gte`/`lt` on `audio_channels`), `{runtime_text}` and `{aspect_ratio_text}`. Text layers only.
+  - **Award banner** (`award-banner.json`): `{awards_text}` in a gold tab hanging from the top edge, only when awards are known. Text layers only.
+  - **Library flags** (`library-flags.json`): left-edge queue of NEW (`days_since_added` ≤ 14), STAY FOR THE CREDITS (`post_credits` during/after/both) and `LEAVING {leaving}` (Maintainerr). Text layers only.
+  - **Ratings & info pills** (`info_pills.json`): the bundled starter, now also served from simposter-assets. Its icons are in simposter-assets `starter_overlays/images/info-pack/`; each icon layer keeps `builtin_image` and gets a `url` there as a fallback. It replaces the bundled copy by id.
+
+### Fixed
+- Adding a starter overlay reported a layer's `builtin_image` as missing even when its `url` then downloaded the image (`overlay_starters.api_install_starter`). It's only reported missing when neither works.
+
 ## v2.1.0-beta.7 (2026-12-25)
 
 Seventh test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`), after pj tried the test image.

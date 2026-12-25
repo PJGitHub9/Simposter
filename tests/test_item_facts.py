@@ -216,9 +216,31 @@ def test_pills_render_and_queue_without_gaps():
     assert universal is not None
 
 
+def test_builtin_image_falls_back_to_its_url():
+    """v2.1.0-beta.8: simposter-assets' copy of the pills gives each icon layer a
+    url too. When the shipped image is missing the url is used, and the layer
+    isn't reported missing."""
+    from backend.api import overlay_starters
+    icon = (Path(overlay_starters._STARTER_DIR) / "images" / "info-pack" / "trophy.png").read_bytes()
+    starter = {"id": "starter-url-fallback", "name": "Fallback", "elements": [
+        {"type": "image", "name": "a", "builtin_image": "info-pack/gone.png", "url": "https://example.test/trophy.png"},
+        {"type": "image", "name": "b", "builtin_image": "info-pack/gone.png"},
+    ]}
+    real_find, real_dl = overlay_starters._find, overlay_starters.download_remote_image
+    overlay_starters._find = lambda i: starter
+    overlay_starters.download_remote_image = lambda url: ("trophy.png", icon)
+    try:
+        out = overlay_starters.api_install_starter("starter-url-fallback", replace=True)
+    finally:
+        overlay_starters._find, overlay_starters.download_remote_image = real_find, real_dl
+    assert out["missing"] == ["gone.png"], out   # only the layer with no url
+    saved = db.get_overlay_config("starter-url-fallback")["elements"]
+    assert saved[0].get("asset_id") and not saved[1].get("asset_id")
+
+
 if __name__ == "__main__":
     _harness.run([test_plex_ratings_follow_their_image, test_jellyfin_and_silo, test_texts,
                   test_fill_uses_the_server_then_falls_back, test_awards_need_an_omdb_key, test_mdblist_awards_lines, test_awards_mdblist_first_then_omdb,
                   test_mdblist_normalize_keeps_awards_from_single_calls_only,
                   test_post_credits_from_tmdb_keywords, test_starter_overlay_installs_with_its_own_icons,
-                  test_pills_render_and_queue_without_gaps])
+                  test_pills_render_and_queue_without_gaps, test_builtin_image_falls_back_to_its_url])

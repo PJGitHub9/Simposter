@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.8',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Four new starter overlays under Overlays \u2192 Starter overlays: Critic stamp (a round Rotten Tomatoes stamp, red when fresh, olive when rotten), Spec strip (resolution, audio, channels, runtime and aspect ratio along the bottom), Award banner (a gold tab for award winners and nominees) and Library flags (NEW, STAY FOR THE CREDITS and LEAVING). They come from simposter-assets, so no update is needed to get changes to them.',
+          'Ratings & info pills now also comes from simposter-assets, with its icons hosted there.',
+        ],
+      },
+      { title: 'Fixed', items: ['Adding a starter overlay no longer lists an image as missing when it was downloaded from its link instead.'] },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.7',
     date: '2026-12-25',
     sections: [

@@ -240,7 +240,9 @@ def api_install_starter(starter_id: str, replace: bool = False):
             asset_id = saver.save(Path(str(builtin)).name, content) if content else None
             if asset_id:
                 el["asset_id"] = asset_id
-            else:
+            elif not el.get("url"):
+                # With a url (simposter-assets' own copy) the download below
+                # decides whether the image is missing.
                 missing.append(Path(str(builtin)).name)
         url = el.get("url")
         if url and not el.get("asset_id"):

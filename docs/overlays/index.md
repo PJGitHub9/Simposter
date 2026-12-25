@@ -50,7 +50,7 @@ Simposter renders the poster from the original artwork with the overlay baked in
 
 The **Overlays** page (under **Workspace** in the sidebar) starts with a short "How overlays work" guide.
 
-- **Starter overlays**: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon"). One click adds them with their images.
+- **Starter overlays**: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon", critic stamps, a spec strip, award banners and more). One click adds them with their images.
 - **Import**: a Simposter overlay file, or your Kometa overlay files (beta).
 - **New overlay**: build your own.
 - **Your images**: images for badges and image layers. Each one says which overlays use it. **Upload images** takes several at once, or drag files onto the box.
@@ -67,13 +67,17 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 
 - **MediaInfo - jmxd**: resolution, HDR/Dolby Vision, audio codec and edition badges (needs TRaSH-style file names).
 - **Audience Rating - jmxd**: a green/yellow/red audience score badge, using your media server's audience rating (or MDBList, see [Ratings](ratings-and-lists.md#ratings)).
-- **Ratings & info pills**: IMDb, TMDb and Rotten Tomatoes pills, plus awards, runtime, aspect ratio, subtitles and post-credits pills. Works on Plex, Jellyfin, Emby and Silo; see [Ratings & info pills](info-pills.md) for where each value comes from. Its icons ship with Simposter.
+- **Ratings & info pills**: IMDb, TMDb and Rotten Tomatoes pills, plus awards, runtime, aspect ratio, subtitles and post-credits pills. Works on Plex, Jellyfin, Emby and Silo; see [Ratings & info pills](info-pills.md) for where each value comes from. Its icons ship with Simposter and are also in simposter-assets.
+- **Critic stamp**: a round Rotten Tomatoes stamp in the top-right corner, red when the critics score is fresh and olive when it's rotten, with the audience score in a smaller stamp beside it.
+- **Spec strip**: a slim black strip along the bottom with resolution, audio format, channels, runtime and aspect ratio. A slot with no value stays empty.
+- **Award banner**: a gold tab hanging from the top edge with the title's awards ("3 Oscars", "Emmy nominee"). Nothing shows without awards; see [Ratings & info pills](info-pills.md) for where awards come from.
+- **Library flags**: small flags down the left edge for NEW (first two weeks), STAY FOR THE CREDITS and LEAVING with [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)'s date. They stack without gaps.
 - **Spoiler blur - one person** and **Spoiler blur - show label**: title cards stay blurred, with the episode name hidden, until the episode is watched or the label is removed. See [Spoiler blur](spoiler-blur.md).
 - **Maintainerr - Leaving Soon**: a red border and "Leaving &lt;day&gt;" text on titles a Maintainerr collection will remove (needs [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)).
 
 ![Starter overlays](../images/starter-overlays.png)
 
-The first two were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
+The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
 
 ## Add a 4K or rating badge
 
