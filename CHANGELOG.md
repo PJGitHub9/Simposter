@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.0-beta.12 (2026-12-25)
+
+Twelfth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).
+
+### Fixed
+- **"Show when uses awards_text, which Simposter doesn't know"** (pj, Award banner; also Ratings & info pills, and `leaving` in Library flags and Maintainerr starters). The editor only knew rule fields from its `FIELDS` list, though the engine reads any value in the overlay context. `fieldDef()` (overlayFields.ts) now falls back to the `{value}` list (`TEXT_VARIABLES`) as a text field, so every value a text layer can use works in a rule without a warning. Added as listed rule fields: **Awards line** (`awards_text`), **Award nominations**, **Emmy nominations**, **Golden Globe wins**. The rules worked before; only the warning and the field picker were wrong.
+- A rule on `leaving` (or `leaving_date`, `leaving_day`, `leaving_days`) alone now loads Maintainerr's dates (`needed_data()`); before, only a text layer using them did.
+- New test `test_starter_rule_fields.py`: every rule field a bundled starter uses is one the editor knows.
+
 ## v2.1.0-beta.11 (2026-12-25)
 
 Eleventh test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`), from pj's test: Stick S02E08 looked blurred in the overlay preview though pj had watched it on Plex (EnglandPJ) and Silo (PJ97).

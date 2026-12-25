@@ -259,7 +259,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
             elif field in _FACT_KEYS:
                 if field not in needs["facts"]:
                     needs["facts"].append(field)
-            elif field in MAINTAINERR_FIELDS:
+            elif field in MAINTAINERR_TEXT_KEYS:
+                # v2.1.0-beta.12: "leaving" and its siblings as rule fields too.
                 needs["maintainerr"] = True
             elif field in SEERR_TEXT_KEYS:
                 needs["seerr"] = True

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.12',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The Award banner, Ratings & info pills and Library flags overlays no longer warn that a Show when rule uses a value Simposter doesn\'t know. Every value a text layer can show can now be used in a Show when rule too.',
+          'New Show when fields: Awards line, Award nominations, Emmy nominations and Golden Globe wins.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.11',
     date: '2026-12-25',
     sections: [

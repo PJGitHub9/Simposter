@@ -131,6 +131,14 @@ export const FIELDS: FieldDef[] = [
   { value: 'oscar_nominations', label: 'Oscar nominations', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
   { value: 'emmy_wins', label: 'Emmy wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
   { value: 'award_wins', label: 'Award wins (all)', group: 'Info', kind: 'number', placeholder: '5', note: 'Needs an OMDb or MDBList API key.' },
+  // v2.1.0-beta.12: the other award counts and the awards line as rule fields.
+  { value: 'emmy_nominations', label: 'Emmy nominations', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
+  { value: 'golden_globe_wins', label: 'Golden Globe wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
+  { value: 'award_nominations', label: 'Award nominations (all)', group: 'Info', kind: 'number', placeholder: '5', note: 'Needs an OMDb or MDBList API key.' },
+  {
+    value: 'awards_text', label: 'Awards line (3 Oscars, Emmy nominee)', group: 'Info', kind: 'text', placeholder: 'Oscar',
+    hint: '"is set" shows the layer only on titles with awards.', note: 'Needs an OMDb or MDBList API key.',
+  },
   {
     value: 'list', label: 'On a list', group: 'Lists', kind: 'list',
     placeholder: 'Paste a MDBList, WeTrakr, SIMKL or Floppy list link',
@@ -254,7 +262,13 @@ const ALIASES: Record<string, string> = {
 
 export const fieldDef = (field: string): FieldDef | undefined => {
   const f = (field || '').trim().toLowerCase()
-  return FIELDS.find(d => d.value === (ALIASES[f] || f))
+  const def = FIELDS.find(d => d.value === (ALIASES[f] || f))
+  if (def) return def
+  // v2.1.0-beta.12: any {value} a text layer can use also works in a rule
+  // (the engine reads the same context), e.g. "leaving is set" or
+  // "runtime_text contains h". Before, these showed "Simposter doesn't know".
+  const v = TEXT_VARIABLES.find(t => t.key === f)
+  return v ? { value: v.key, label: v.label, group: v.group, kind: 'text', note: v.note } : undefined
 }
 
 export interface OpDef { value: string; label: string; noValue?: boolean; multi?: boolean; range?: boolean }
