@@ -74,7 +74,7 @@ jobs:
 
       - name: Upload the site for Pages
         if: env.PUBLISH == 'true'
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
