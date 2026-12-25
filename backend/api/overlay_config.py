@@ -340,6 +340,28 @@ def api_list_fonts():
 _FONT_MEDIA_TYPES = {".ttf": "font/ttf", ".otf": "font/otf", ".ttc": "font/collection"}
 
 
+_SYSTEM_FONT_FILES = {"liberationsans": ["LiberationSans-Regular.ttf"], "dejavusans": ["DejaVuSans.ttf"],
+                      "arial": ["arial.ttf", "Arial.ttf"]}
+
+
+def _system_font_file(name: str):
+    """The installed file for a few common system fonts (preview only)."""
+    import os
+    from ..templates.universal import _normalize_font_token
+    files = _SYSTEM_FONT_FILES.get(_normalize_font_token(name))
+    if not files:
+        return None
+    for root in (Path("/usr/share/fonts"), Path("C:/Windows/Fonts"), Path("/Library/Fonts"),
+                 Path("/System/Library/Fonts"), Path(os.path.expanduser("~/Library/Fonts"))):
+        if not root.is_dir():
+            continue
+        for f in files:
+            hits = list(root.rglob(f))
+            if hits:
+                return hits[0]
+    return None
+
+
 @router.get("/fonts/file")
 def api_font_file(name: str):
     """The font file for a font name, so the Overlay Manager preview can draw
@@ -367,6 +389,15 @@ def api_font_file(name: str):
         # preview draws it at the file's default weight.
         from ..templates.universal import asset_font_path
         path = asset_font_path(wanted)
+    if path is None:
+        # v2.1.1-beta.3: an installed system font (Liberation Sans in the Docker image).
+        path = _system_font_file(wanted)
+    if path is None:
+        # Its open look-alike (Arial or Liberation Sans -> Arimo), as the render does.
+        from ..templates.universal import _OPEN_SUBSTITUTES, _normalize_font_token, asset_font_path
+        sub = _OPEN_SUBSTITUTES.get(_normalize_font_token(wanted))
+        if sub:
+            path = asset_font_path(sub[0])
     if path is None and _load_remote_kometa_font(wanted, 12, False) is not None:
         path = find()
     if path is None:

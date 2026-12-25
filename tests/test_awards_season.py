@@ -200,7 +200,27 @@ def test_short_errors():
     assert "slow down" in aw._short_error(E(R(429)))
 
 
+def test_liberation_sans_falls_back_to_arimo():
+    """beta.3: the starters' Liberation Sans isn't on Windows or macOS source
+    runs; the preview's font file and the render use Arimo (same design)."""
+    from pathlib import Path
+    from backend.api import overlay_config as oc
+    from backend.templates import universal as u
+    assert u._OPEN_SUBSTITUTES[u._normalize_font_token("Liberation Sans")] == ("Arimo-Regular", "Arimo-Bold")
+    fake = Path(aw._cache_dir()) / "Arimo.ttf"
+    fake.write_bytes(b"\0\1\0\0")
+    real_asset, real_sys = u.asset_font_path, oc._system_font_file
+    u.asset_font_path = lambda name: fake if name.startswith("Arimo") else None
+    oc._system_font_file = lambda name: None
+    try:
+        resp = oc.api_font_file("Liberation Sans")
+        assert Path(resp.path) == fake, resp.path
+    finally:
+        u.asset_font_path, oc._system_font_file = real_asset, real_sys
+        fake.unlink()
+
+
 if __name__ == "__main__":
     _harness.run([test_rows_and_values, test_fields_and_needs, test_fill_uses_the_table_and_the_preview_today,
                   test_wikidata_down_keeps_the_last_good_copy, test_a_render_never_waits_on_wikidata,
-                  test_short_errors])
+                  test_short_errors, test_liberation_sans_falls_back_to_arimo])

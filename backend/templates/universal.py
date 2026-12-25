@@ -354,6 +354,11 @@ _OPEN_SUBSTITUTES = {
     "helvetica": ("Arimo-Regular", "Arimo-Bold"),
     "helveticaneue": ("Arimo-Regular", "Arimo-Bold"),
     "helveticabold": ("Arimo-Bold", "Arimo-Bold"),
+    # v2.1.1-beta.3: Liberation Sans is in the Docker image but not on Windows
+    # or macOS source runs, and many starters use it. Arimo is the same design.
+    "liberationsans": ("Arimo-Regular", "Arimo-Bold"),
+    "liberationsansregular": ("Arimo-Regular", "Arimo-Bold"),
+    "liberationsansbold": ("Arimo-Bold", "Arimo-Bold"),
 }
 
 # Fonts downloaded when the Simposter defaults are imported, so they're ready

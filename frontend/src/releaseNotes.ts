@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.4',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The overlay preview now updates by itself once an award has loaded from Wikidata. Before, you had to switch to Example values and back.',
+          'Starter overlays that use Liberation Sans now draw with Arimo, the same design, when Liberation Sans isn\'t installed (Windows and macOS source runs), in the preview and on the poster.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.3',
     date: '2026-12-25',
     sections: [

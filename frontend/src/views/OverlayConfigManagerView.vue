@@ -1529,13 +1529,25 @@ const loadEpisodes = async () => {
 }
 const mainBg = () => (previewWide.value && cardBgImage.value) || posterBgImage.value
 
-const fetchItemMetadata = async (ratingKey: string) => {
+// v2.1.1-beta.3: while Wikidata's first answer for an award is loading, ask
+// again every 4 seconds (for up to 2 minutes) so the values show by themselves.
+let awardsRetry: ReturnType<typeof setTimeout> | null = null
+const fetchItemMetadata = async (ratingKey: string, tries = 0) => {
+  if (awardsRetry) { clearTimeout(awardsRetry); awardsRetry = null }
   const d = await loadItemData(ratingKey, previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie')
   if (!d) return
+  if (tries && selectedMovie.value?.key !== ratingKey) return
   previewItemMetadata.value = d.metadata
   previewItemLabels.value = d.labels
   previewItemFilePaths.value = d.file_paths
   previewItemLists.value = d.lists
+  if (tries) nextTick(renderPreview)
+  if (String(d.metadata.awards_note || '').includes('still loading') && tries < 30) {
+    awardsRetry = setTimeout(() => {
+      awardsRetry = null
+      if (previewMode.value === 'item' && selectedMovie.value?.key === ratingKey) fetchItemMetadata(ratingKey, tries + 1)
+    }, 4000)
+  }
 }
 
 const selectMovie = async (movie: SimpleMovie) => {

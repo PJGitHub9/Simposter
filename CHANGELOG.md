@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.1-beta.4 (2026-12-25)
+
+Fourth test build of v2.1.1 on the `v2.1-test` branch, on top of the MediUX feed change in beta.3, from pj's test of beta.2 (counts now right: One Battle After Another "won 6 of 13").
+
+### Fixed
+- **The preview didn't update when an award finished loading.** It said "still loading" until pj switched to Example values and back. `fetchItemMetadata()` now asks again every 4 seconds (up to 2 minutes) while `awards_note` says the award is still loading, and redraws.
+- **`/api/fonts/file?name=Liberation Sans` returned 404** on a Windows source run, so the preview drew the starters' text in the browser's default font, and a render fell back to DejaVu Sans or Arial. 26 layers in simposter-assets' starters and the three awards starters use Liberation Sans. It's now in `_OPEN_SUBSTITUTES` (Arimo, its source design, from Simposter's own font set), and the font file endpoint also looks for installed system fonts (Liberation Sans in the Docker image) and then the open look-alike, as the render does.
+
 ## v2.1.1-beta.3 (2026-12-25)
 
 Third test build of v2.1.1 on the `v2.1-test` branch (image tag `v2.1-test`): MediUX's good-client rules (https://docs.mediux.io/api/guides/good-client/), from pj's ask.
