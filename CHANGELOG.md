@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.1-beta.1 (2026-12-25)
+
+First test build of v2.1.1 on the `v2.1-test` branch (image tag `v2.1-test`). 2.1.0 is what 2.1.0-beta.12 (`0ae7e87`) holds; this builds on it.
+
+### Added
+- **Awards season** (pj's idea). New `backend/awards_season.py`: one Wikidata SPARQL query per award, at most every 12 hours (cached in `config/cache/awards/`, the last good copy kept when Wikidata is down), lists every nomination (P1411) and win (P166) in the award's categories (`?cat (wdt:P31|wdt:P279|wdt:P361) wd:<award>`) at ceremonies of the last 10 years, on the title or on a person "for work" (P1686) the title, with the ceremony from the statement's P805 qualifier and its date from the ceremony's P585. Titles match by TMDb movie (P4947) or TV (P4983) ID, or IMDb ID (P345). Fields per award (`oscars`, `golden_globes`, `emmys`): `_up_for`, `_won`, `_lost`, `_days_to_ceremony`, `_days_since_ceremony`, `_ceremony_date`, `_ceremony`, for the title's next ceremony, else its latest; won and lost only after it. Award sets (Wikidata item, years) come from simposter-assets `awards/` (10 minutes) over `backend/awards/*.json`. `GET /api/awards-season` shows each award and the last answer's size (`?refresh=true` asks again). The render log line says e.g. "oscars: up for 13, 98th Academy Awards in 20 days".
+- Three bundled starters, **Awards season - Oscars / Golden Globes / Emmys**: "Up for N" with a gold wreath in the 60 days before the ceremony (row above), then won (gold) and not won (silver) pills on the bottom row, forever by default. Original icons (a wreath around a film reel, globe or TV, in `backend/starter_overlays/images/awards/`), not the statuettes. Not in simposter-assets yet.
+- Editor: an **Awards season** group of rule fields and `{values}`, example values with an **Awards ceremony** test value (20 days away / passed 40 days ago), and a real item's values from the server in the preview. Docs: Overlays → Awards season.
+- Not checked against live Wikidata from the build machine (its network can't reach Wikidata); tested with a recorded-shape answer.
+
 ## v2.1.0-beta.12 (2026-12-25)
 
 Twelfth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).

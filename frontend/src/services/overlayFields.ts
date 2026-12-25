@@ -32,7 +32,18 @@ export const setMediaServerOptions = (servers: Array<{ id: string; label: string
   if (def) def.options = [...servers.map(s => ({ value: s.id, label: s.label })), ...opts(MEDIA_SERVER_TYPES)]
 }
 
-export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Info', 'Lists', 'Dates', 'Maintainerr', 'Seerr', 'Item'] as const
+export const FIELD_GROUPS = ['Video', 'Audio', 'File', 'Ratings', 'Info', 'Awards season', 'Lists', 'Dates', 'Maintainerr', 'Seerr', 'Item'] as const
+
+/** v2.1.1: awards season (backend/awards_season.py), one set of fields per award. */
+export const AWARDS_SEASON = [['oscars', 'Oscars'], ['emmys', 'Emmys'], ['golden_globes', 'Golden Globes']] as const
+const AWARDS_NOTE = 'From Wikidata (no key needed), for the title\'s next ceremony, else its latest.'
+const awardsSeasonFields = (): FieldDef[] => AWARDS_SEASON.flatMap(([id, name]) => [
+  { value: `${id}_up_for`, label: `${name}: nominations`, group: 'Awards season', kind: 'number' as const, placeholder: '1', note: AWARDS_NOTE },
+  { value: `${id}_won`, label: `${name}: won`, group: 'Awards season', kind: 'number' as const, placeholder: '1', note: `${AWARDS_NOTE} Known once the ceremony has passed.` },
+  { value: `${id}_lost`, label: `${name}: nominations not won`, group: 'Awards season', kind: 'number' as const, placeholder: '1', note: `${AWARDS_NOTE} Known once the ceremony has passed.` },
+  { value: `${id}_days_to_ceremony`, label: `${name}: days to the ceremony`, group: 'Awards season', kind: 'number' as const, placeholder: '60', hint: '0 on the day. Unknown once the ceremony has passed.', note: AWARDS_NOTE },
+  { value: `${id}_days_since_ceremony`, label: `${name}: days since the ceremony`, group: 'Awards season', kind: 'number' as const, placeholder: '365', hint: 'Unknown before the ceremony.', note: AWARDS_NOTE },
+])
 
 export const FIELDS: FieldDef[] = [
   {
@@ -139,6 +150,7 @@ export const FIELDS: FieldDef[] = [
     value: 'awards_text', label: 'Awards line (3 Oscars, Emmy nominee)', group: 'Info', kind: 'text', placeholder: 'Oscar',
     hint: '"is set" shows the layer only on titles with awards.', note: 'Needs an OMDb or MDBList API key.',
   },
+  ...awardsSeasonFields(),
   {
     value: 'list', label: 'On a list', group: 'Lists', kind: 'list',
     placeholder: 'Paste a MDBList, WeTrakr, SIMKL or Floppy list link',
@@ -468,9 +480,18 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'seerr_status', label: 'Seerr status', group: 'Seerr', example: 'Partially available', note: 'Needs Seerr' },
   { key: 'requested_seasons', label: 'Requested seasons', group: 'Seerr', example: 'S1–S3', note: 'Needs Seerr' },
   { key: 'requested_season_count', label: 'Number of requested seasons', group: 'Seerr', example: '3', note: 'Needs Seerr' },
+  // v2.1.1: awards season, per award (backend/awards_season.py).
+  ...AWARDS_SEASON.flatMap(([id, name]) => [
+    { key: `${id}_up_for`, label: `${name}: nominations (13)`, group: 'Awards season', example: '13', note: 'From Wikidata' },
+    { key: `${id}_won`, label: `${name}: won (3)`, group: 'Awards season', example: '3', note: 'From Wikidata, after the ceremony' },
+    { key: `${id}_lost`, label: `${name}: not won (10)`, group: 'Awards season', example: '10', note: 'From Wikidata, after the ceremony' },
+    { key: `${id}_days_to_ceremony`, label: `${name}: days to the ceremony (20)`, group: 'Awards season', example: '20', note: 'From Wikidata' },
+    { key: `${id}_ceremony`, label: `${name}: ceremony (98th Academy Awards)`, group: 'Awards season', example: '98th Academy Awards', note: 'From Wikidata' },
+    { key: `${id}_ceremony_date`, label: `${name}: ceremony date`, group: 'Awards season', example: '2027-03-14', note: 'From Wikidata' },
+  ]),
 ]
 
-export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratings', 'Info', 'Dates', 'Maintainerr', 'Seerr'] as const
+export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratings', 'Info', 'Awards season', 'Dates', 'Maintainerr', 'Seerr'] as const
 
 /** Keys filled by backend/item_facts.py (asked for on request in the preview). */
 export const ITEM_FACT_KEYS = new Set(['imdb_rating', 'tmdb_rating', 'rt_critic', 'rt_audience', 'rt_critic_state',
@@ -479,6 +500,12 @@ export const ITEM_FACT_KEYS = new Set(['imdb_rating', 'tmdb_rating', 'rt_critic'
   'emmy_nominations', 'golden_globe_wins', 'award_wins', 'award_nominations', 'awards_text'])
 
 /** Example values for those keys in the preview's example mode. */
+/** Awards season example values: after the ceremony, or (before) the days before it. */
+export const awardsSeasonExamples = (phase: 'before' | 'after'): Record<string, unknown> => Object.fromEntries(
+  AWARDS_SEASON.flatMap(([id, name]) => phase === 'before'
+    ? [[`${id}_up_for`, 13], [`${id}_days_to_ceremony`, 20], [`${id}_ceremony_date`, '2027-03-14'], [`${id}_ceremony`, `Next ${name}`]]
+    : [[`${id}_up_for`, 13], [`${id}_won`, 3], [`${id}_lost`, 10], [`${id}_days_since_ceremony`, 40], [`${id}_ceremony_date`, '2026-03-15'], [`${id}_ceremony`, `Last ${name}`]]))
+
 export const ITEM_FACT_EXAMPLES: Record<string, unknown> = {
   imdb_rating: 7.9, tmdb_rating: 7.9, rt_critic: 92, rt_audience: 85, runtime: 155, aspect_ratio: 2.39,
   subtitle_language: ['en', 'es', 'fr'], post_credits: 'after', oscar_wins: 3, oscar_nominations: 10, emmy_wins: 0,

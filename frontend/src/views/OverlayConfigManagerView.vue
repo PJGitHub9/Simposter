@@ -15,7 +15,7 @@ import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
 import OverlayWorkflowGuide from '@/components/overlay/OverlayWorkflowGuide.vue'
 import OverlayRefreshPrompt from '@/components/overlay/OverlayRefreshPrompt.vue'
 import { elementNoun, elementPlace, elementWhen } from '@/services/overlayLabels'
-import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS, ITEM_FACT_KEYS, ITEM_FACT_EXAMPLES } from '@/services/overlayFields'
+import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS, ITEM_FACT_KEYS, ITEM_FACT_EXAMPLES, AWARDS_SEASON, awardsSeasonExamples } from '@/services/overlayFields'
 import { useSettingsStore } from '@/stores/settings'
 import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
@@ -1387,7 +1387,14 @@ const RATING_KEYS = new Set([
 const TEXT_VAR_RE = /\{([A-Za-z0-9_.]+)[%#/]?\}/g
 const textKeys = (el: OverlayElement): string[] => [...String(el.text || '').matchAll(TEXT_VAR_RE)].map(m => m[1] as string)
 
-const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'network', ...ITEM_FACT_KEYS])
+// v2.1.1: awards season fields (oscars_up_for, emmys_won...), filled by the server on a real item.
+const AWARDS_SEASON_KEYS = new Set(AWARDS_SEASON.flatMap(([id]) => ['up_for', 'won', 'lost', 'days_to_ceremony', 'days_since_ceremony', 'ceremony_date', 'ceremony'].map(s => `${id}_${s}`)))
+const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'network', ...ITEM_FACT_KEYS, ...AWARDS_SEASON_KEYS])
+/** Before or after the ceremony, for the awards season example values. */
+const previewAwardsPhase = ref<'before' | 'after'>('after')
+const usesAwardsSeason = computed(() => (selectedConfig.value?.elements || []).some(el =>
+  textKeys(el).some(k => AWARDS_SEASON_KEYS.has(k)) || (el.conditions || []).some(c => AWARDS_SEASON_KEYS.has(String(c.field || '').toLowerCase())))
+  || (selectedConfig.value?.conditions || []).some(c => AWARDS_SEASON_KEYS.has(String(c.field || '').toLowerCase())))
 
 /** What the current layers (saved or not) need from a real item, sent with the metadata request. */
 const itemNeeds = computed(() => {
@@ -1712,6 +1719,7 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (String(previewRtAudience.value).trim() !== '') meta.rt_audience = Number(previewRtAudience.value)
   // Item facts (IMDb, runtime, aspect ratio, subtitles, awards...) use example values.
   for (const [k, v] of Object.entries(ITEM_FACT_EXAMPLES)) if (meta[k] === undefined) meta[k] = v
+  for (const [k, v] of Object.entries(awardsSeasonExamples(previewAwardsPhase.value))) if (meta[k] === undefined) meta[k] = v
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
   for (const v of TEXT_VARIABLES) {
     if (v.group === 'Ratings' && meta[v.key] === undefined) meta[v.key] = Number(v.example)
@@ -2654,7 +2662,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewWatched, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewWatched, previewAwardsPhase, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 watch([previewCard, previewThumb, selectedMovie], async () => {
@@ -4267,6 +4275,10 @@ onMounted(() => {
                     <label v-if="showTest('critic_rating')" class="preview-value-field">
                       <span>Critic rating</span>
                       <input type="number" step="0.1" v-model.lazy="previewCriticRating" />
+                    </label>
+                    <label v-if="usesAwardsSeason" class="preview-value-field" title="Awards season example values: 13 nominations, then 3 won and 10 not won. A real movie or show uses Wikidata.">
+                      <span>Awards ceremony</span>
+                      <select v-model="previewAwardsPhase"><option value="before">20 days away</option><option value="after">Passed 40 days ago</option></select>
                     </label>
                     <label v-if="showTest('watched_by')" class="preview-value-field" title="The person a Watched by rule names. On a real title card this comes from your server.">
                       <span>Watched the episode</span>

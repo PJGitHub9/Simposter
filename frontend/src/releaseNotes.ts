@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.1',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Awards season overlays for the Oscars, Golden Globes and Emmys: "Up for 13" in the 60 days before the ceremony, then how many the title won (gold) and didn\'t win (silver). Add them from Overlays \u2192 Starter overlays. The numbers come from Wikidata, with no key needed.',
+          'New Show when fields and values for each award: nominations, won, not won, days to the ceremony and days since it.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.12',
     date: '2026-12-25',
     sections: [

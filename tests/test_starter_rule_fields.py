@@ -18,6 +18,11 @@ def _editor_fields():
     known = set(re.findall(r"value: '([a-z_0-9]+)', label", fields))
     variables = s[s.index("export const TEXT_VARIABLES"):]
     known |= set(re.findall(r"\{ key: '([a-z_0-9]+)'", variables))
+    # v2.1.1: awards season fields, made per award id with template strings.
+    line = s[s.index("export const AWARDS_SEASON"):].split("\n", 1)[0]
+    from backend.awards_season import SUFFIXES
+    for aid in re.findall(r"\['([a-z_]+)', '", line):
+        known |= {f"{aid}_{suffix}" for suffix in SUFFIXES}
     return known | {"file_path", "labels", "lists", "filename", "mdblist_list"}
 
 

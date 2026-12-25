@@ -42,6 +42,7 @@ from . import (
     media_mirror,
     activity,
     subject_cutout,
+    awards_season,
     overlay_refresh,
     poster_api,
     poster_modes,
@@ -101,3 +102,4 @@ router.include_router(first_run.router)
 router.include_router(mediux_follow.router)
 router.include_router(activity.router)
 router.include_router(subject_cutout.router)
+router.include_router(awards_season.router)

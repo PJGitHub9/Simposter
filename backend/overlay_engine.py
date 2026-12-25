@@ -228,7 +228,8 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "seerr": False, "media_server": False, "facts": [], "watched_by": []}
+             "maintainerr": False, "seerr": False, "media_server": False, "facts": [], "watched_by": [],
+             "awards_season": []}
     from .item_facts import ALL_KEYS as _FACT_KEYS
     for element in elements:
         for cond in element.get("conditions") or []:
@@ -275,6 +276,9 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 for value in (cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]):
                     if value and str(value) not in needs["lists"]:
                         needs["lists"].append(str(value))
+            elif _awards_field(field):
+                if field not in needs["awards_season"]:
+                    needs["awards_season"].append(field)
         if _uses_seerr_avatar(element):
             needs["seerr"] = True
         text = element.get("text")
@@ -298,6 +302,9 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
             for name in sorted(names & _FACT_KEYS):
                 if name not in needs["facts"]:
                     needs["facts"].append(name)
+            for name in sorted(n for n in names if _awards_field(n)):
+                if name not in needs["awards_season"]:
+                    needs["awards_season"].append(name)
     return needs
 
 
@@ -504,6 +511,15 @@ def _rating_source_name(field: str, sources: Dict[str, str]) -> str:
     return field
 
 
+def _awards_field(name: str) -> bool:
+    """An awards season field such as oscars_up_for (v2.1.1)."""
+    try:
+        from .awards_season import is_field
+        return is_field(name)
+    except Exception:
+        return False
+
+
 def build_context(meta: Dict[str, Any], needs_paths: bool = False,
                   elements: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Data context for conditions and text variables. Starts from the overlay
@@ -522,6 +538,7 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("media_server", False)
     needs.setdefault("facts", [])
     needs.setdefault("watched_by", [])
+    needs.setdefault("awards_season", [])
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
     # Why data a rule needs is missing (shown in the render log by data_summary()).
@@ -728,6 +745,12 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             watched_state.fill(ctx, list(needs["watched_by"]), notes)
         except Exception as e:  # never fail a render over watched state
             notes.setdefault("watched_by", f"lookup failed: {e}")
+    if needs["awards_season"]:
+        try:
+            from . import awards_season
+            awards_season.fill(ctx, list(needs["awards_season"]), notes)
+        except Exception as e:  # never fail a render over awards
+            notes.setdefault("awards_season", f"lookup failed: {e}")
     if needs["facts"]:
         tmdb_id, _tvdb, media_type = _item_ids(ctx)
         try:
@@ -1760,6 +1783,19 @@ def data_summary(ctx: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
             parts.append("watched by " + (_short(seen, 4) if seen else "none of " + _short(needs["watched_by"], 4)))
         else:
             parts.append("watched: " + (notes.get("watched_by") or "unknown"))
+    if needs.get("awards_season"):
+        # v2.1.1: e.g. "Oscars: up for 13, 98th Academy Awards in 40 days".
+        from .awards_season import wanted_awards
+        for award in wanted_awards(needs["awards_season"]):
+            up = ctx.get(f"{award}_up_for")
+            if up is None:
+                parts.append(f"{award}: " + (notes.get("awards_season") or "unknown"))
+            elif not up:
+                parts.append(f"{award}: no nominations")
+            elif ctx.get(f"{award}_days_to_ceremony") is not None:
+                parts.append(f"{award}: up for {up}, {ctx.get(f'{award}_ceremony')} in {ctx[f'{award}_days_to_ceremony']} days")
+            else:
+                parts.append(f"{award}: won {ctx.get(f'{award}_won')} of {up} at {ctx.get(f'{award}_ceremony')}")
     if needs.get("facts"):
         shown, keys = [], []
         base_of = {"runtime_text": "runtime", "aspect_ratio_text": "aspect_ratio", "subtitles": "subtitle_language",

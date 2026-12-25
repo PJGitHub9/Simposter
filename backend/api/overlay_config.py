@@ -397,6 +397,9 @@ def _preview_field_ok(name: str) -> bool:
     import re as _re
     if name in _PREVIEW_ITEM_FIELDS:
         return True
+    from ..awards_season import is_field as _awards_field  # v2.1.1
+    if _awards_field(name):
+        return True
     base, _, region = name.partition("@")
     return base in _PREVIEW_REGIONAL_FIELDS and bool(_re.fullmatch(r"[A-Z]{2}", region))
 
