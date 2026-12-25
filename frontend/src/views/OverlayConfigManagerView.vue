@@ -1070,7 +1070,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
     const noUrl = keys.filter(v => mode(v) === 'url' && !(el.badge_urls?.[v] || (v !== '__other__' && el.badge_urls?.['__other__'])))
     if (noUrl.length) out.push(`No link entered for ${noUrl.map(label).join(', ')}.`)
   }
-  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url && el.image_source !== 'seerr_avatar') out.push('No image picked yet.')
+  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url && !el.image_source) out.push('No image picked yet.')
   if (el.type === 'text_label' && !String(el.text || '').trim() && !el.box_only) out.push('No text entered yet.')
   if (el.box_only && !el.back_color && !(Number(el.back_line_width) > 0)) out.push('This box has no color or border, so it draws nothing.')
   if (!hasMaintainerr.value && ((el.conditions || []).some(c => MAINTAINERR_KEYS.has(String(c.field || '')))
@@ -1412,6 +1412,11 @@ const itemNeeds = computed(() => {
     if (REGIONAL_FIELDS.includes(f)) used.add(regionalKey(f, conditionRegion(c)))
   }
   for (const el of els) for (const k of textKeys(el)) if (ITEM_DATA_FIELDS.has(k)) used.add(k)
+  // Title logo layers: the network and the streaming services for their country.
+  for (const el of els) {
+    if (el.image_source === 'network_logo' || el.image_source === 'streaming_network_logos') used.add('network')
+    if (el.image_source === 'streaming_logo' || el.image_source === 'streaming_network_logos') used.add(regionalKey('streaming', String(el.streaming_region || 'US').toUpperCase()))
+  }
   // Maintainerr: the removal date is enough (the {leaving} values are worked out from it here).
   const mtrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].filter(k => MAINTAINERR_KEYS.has(k))
@@ -1723,6 +1728,12 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
       meta[regionalKey(f, region)] = previewStreaming.value.split(',').map(s => s.trim()).filter(Boolean)
     }
   }
+  // A streaming logo layer uses the example streaming services for its country.
+  for (const el of selectedConfig.value?.elements || []) {
+    if ((el.image_source === 'streaming_logo' || el.image_source === 'streaming_network_logos') && previewStreaming.value.trim()) {
+      meta[regionalKey('streaming', String(el.streaming_region || 'US').toUpperCase())] = previewStreaming.value.split(',').map(s => s.trim()).filter(Boolean)
+    }
+  }
   if (previewToday.value) meta.today = previewToday.value
   if (previewAddedDate.value) meta.added_date = previewAddedDate.value
   if (previewReleaseDate.value) meta.release_date = previewReleaseDate.value
@@ -2025,6 +2036,32 @@ const loadAvatarImage = async (el: OverlayElement, sceneCtx: Record<string, unkn
   return img
 }
 
+/** v2.1.1-beta.8: the logo(s) a title logo layer draws, rendered by the server
+ * from the scene's network and streaming values (null: no logo). */
+const titleLogoCache: Record<string, HTMLImageElement | null> = {}
+const loadTitleLogo = async (el: OverlayElement, sceneCtx: Record<string, unknown>): Promise<HTMLImageElement | null> => {
+  const region = String(el.streaming_region || 'US').toUpperCase()
+  const first = (v: unknown, skipIds = false) => (Array.isArray(v) ? v : [v]).map(x => String(x ?? '').trim()).find(x => x && !(skipIds && /^\d+$/.test(x))) || ''
+  const params = new URLSearchParams({ source: String(el.image_source), region })
+  const network = first(sceneCtx.network)
+  const streaming = first(sceneCtx[regionalKey('streaming', region)], true)
+  if (network) params.set('network', network)
+  if (streaming) params.set('streaming', streaming)
+  if (!network && !streaming) return null
+  for (const k of ['logo_width', 'logo_height', 'logo_gap'] as const) if (el[k]) params.set(k, String(el[k]))
+  if (el.logo_shadow) params.set('logo_shadow', 'true')
+  const url = `${apiBase}/api/title-logo?${params}`
+  if (url in titleLogoCache) return titleLogoCache[url] ?? null
+  const img = await new Promise<HTMLImageElement | null>(resolve => {
+    const i = new Image()
+    i.onload = () => resolve(i)
+    i.onerror = () => resolve(null)
+    i.src = url
+  })
+  titleLogoCache[url] = img
+  return img
+}
+
 const loadUrlImage = (url: string): Promise<HTMLImageElement> => {
   const proxyUrl = `${apiBase}/api/proxy-image?url=${encodeURIComponent(url)}`
   return new Promise((resolve, reject) => {
@@ -2265,6 +2302,10 @@ const renderKometaPreview = async (
     if (el.image_source === 'seerr_avatar') {
       addon = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
       if (isStale(scene, ver)) return
+    } else if (isLogoSource(el)) {
+      addon = await loadTitleLogo(el, scene.ctx as Record<string, unknown>)
+      if (isStale(scene, ver)) return
+      if (!addon) return // no logo: the layer isn't drawn
     } else if (el.asset_id || el.url) {
       try {
         addon = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
@@ -2318,6 +2359,10 @@ const renderKometaPreview = async (
     let img: HTMLImageElement | null = null
     try {
       if (el.image_source === 'seerr_avatar') img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      else if (isLogoSource(el)) {
+        img = await loadTitleLogo(el, scene.ctx as Record<string, unknown>)
+        if (!img) return // no logo: the layer isn't drawn
+      }
       else if (el.asset_id) img = await loadAssetImage(el.asset_id)
       else if (el.url) img = await loadUrlImage(el.url)
     } catch { img = null }
@@ -2768,6 +2813,8 @@ const usedTestFields = computed(() => {
     if (el.type === 'streaming_platform_badge') out.add('platform')
     if (el.type === 'studio_badge') out.add('studio')
     if (el.image_source === 'seerr_avatar') out.add('requested_by')
+    if (el.image_source === 'network_logo' || el.image_source === 'streaming_network_logos') out.add('network')
+    if (el.image_source === 'streaming_logo' || el.image_source === 'streaming_network_logos') out.add('streaming')
     for (const c of el.conditions || []) {
       const f = CONDITION_TEST_FIELD[String(c.field || '').toLowerCase()]
       if (f) out.add(f)
@@ -2812,9 +2859,12 @@ const toggleAssets = () => setAssetsOpen(!showAssets.value)
 
 /** Image layers can use a link instead of (or as a fallback for) an uploaded image. */
 /** Image layer / text addon source: '' (an image or link) or 'seerr_avatar'. */
+const LOGO_SOURCES = new Set(['network_logo', 'streaming_logo', 'streaming_network_logos'])
+const isLogoSource = (el: OverlayElement) => LOGO_SOURCES.has(String(el.image_source || ''))
 const setImageSource = (el: OverlayElement, value: string) => {
   if (value) el.image_source = value
   else { delete el.image_source; delete el.avatar_round }
+  if (!LOGO_SOURCES.has(value)) { delete el.logo_width; delete el.logo_height; delete el.logo_gap; delete el.logo_shadow; delete el.streaming_region }
 }
 const setOptionalText = (el: OverlayElement, key: 'font_style' | 'asset_id', value: string) => {
   const v = value.trim()
@@ -3918,25 +3968,51 @@ onMounted(() => {
                     <!-- Custom Image -->
                     <template v-if="element.type === 'custom_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
-                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                      <label class="field-full">
                         <span>Source</span>
                         <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
                           <option value="">One of your images, or a link</option>
                           <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                          <option v-if="element.placement === 'kometa'" value="streaming_network_logos">Where it streams and its network (logos side by side)</option>
+                          <option v-if="element.placement === 'kometa'" value="streaming_logo">Where it streams (logo)</option>
+                          <option v-if="element.placement === 'kometa'" value="network_logo">TV network (logo)</option>
                         </select>
                       </label>
+                      <template v-if="isLogoSource(element)">
+                        <p class="field-full look-help">The logo comes from simposter-assets: the network is TMDb's first network for a show, and the streaming service is TMDb's first subscription service in the country below. A title with no logo gets no layer.</p>
+                        <label v-if="element.image_source !== 'network_logo'">
+                          <span>Streaming country</span>
+                          <input type="text" maxlength="2" :value="element.streaming_region || 'US'" @change="element.streaming_region = ($event.target as HTMLInputElement).value.trim().toUpperCase() || 'US'" />
+                        </label>
+                        <label>
+                          <span>Logo width (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_width" min="20" max="1000" step="10" placeholder="190" />
+                        </label>
+                        <label>
+                          <span>Logo height (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_height" min="10" max="600" step="5" placeholder="64" />
+                        </label>
+                        <label v-if="element.image_source === 'streaming_network_logos'">
+                          <span>Gap between logos</span>
+                          <input type="number" v-model.number="element.logo_gap" min="0" max="400" step="5" placeholder="40" />
+                        </label>
+                        <label class="field-full checkbox-inline">
+                          <input type="checkbox" :checked="!!element.logo_shadow" @change="element.logo_shadow = ($event.target as HTMLInputElement).checked" />
+                          <span>Soft shadow under the logos (easier to read on a light poster)</span>
+                        </label>
+                      </template>
                       <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
                         <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
                         <span>Round (cut to a circle). The avatar is 150 px square at scale 1; titles nobody requested get no image.</span>
                       </label>
-                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="!element.image_source" class="field-full">
                         <span>Image</span>
                         <select :value="element.asset_id || ''" @change="pickImageAsset(element, ($event.target as HTMLSelectElement).value)">
                           <option value="">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
-                      <p v-if="element.image_source !== 'seerr_avatar' && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
+                      <p v-if="!element.image_source && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
                         This image is the size of a whole {{ shapeNoun }}, but here it's drawn at its own size, so it may not reach the edges.
                         <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ shapeNoun }}</button>
                       </p>
@@ -3952,7 +4028,7 @@ onMounted(() => {
                         <span>Scale{{ element.placement === 'kometa' ? ' (Kometa size)' : '' }}</span>
                         <input type="number" v-model.number="element.scale" min="0.05" max="4" step="0.05" placeholder="1.0" />
                       </label>
-                      <label v-if="element.placement !== 'kometa' && element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="element.placement !== 'kometa' && !element.image_source" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
@@ -4042,29 +4118,55 @@ onMounted(() => {
                       </label>
                       </div></div>
                       <div v-if="element.placement === 'kometa'" class="look-sec"><div class="look-sec-title">Image next to the text</div><div class="look-sec-grid">
-                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                      <label class="field-full">
                         <span>Source</span>
                         <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
                           <option value="">One of your images, or a link</option>
                           <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                          <option value="streaming_network_logos">Where it streams and its network (logos side by side)</option>
+                          <option value="streaming_logo">Where it streams (logo)</option>
+                          <option value="network_logo">TV network (logo)</option>
                         </select>
                       </label>
+                      <template v-if="isLogoSource(element)">
+                        <p class="field-full look-help">The logo comes from simposter-assets: the network is TMDb's first network for a show, and the streaming service is TMDb's first subscription service in the country below. A title with no logo gets no layer.</p>
+                        <label v-if="element.image_source !== 'network_logo'">
+                          <span>Streaming country</span>
+                          <input type="text" maxlength="2" :value="element.streaming_region || 'US'" @change="element.streaming_region = ($event.target as HTMLInputElement).value.trim().toUpperCase() || 'US'" />
+                        </label>
+                        <label>
+                          <span>Logo width (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_width" min="20" max="1000" step="10" placeholder="190" />
+                        </label>
+                        <label>
+                          <span>Logo height (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_height" min="10" max="600" step="5" placeholder="64" />
+                        </label>
+                        <label v-if="element.image_source === 'streaming_network_logos'">
+                          <span>Gap between logos</span>
+                          <input type="number" v-model.number="element.logo_gap" min="0" max="400" step="5" placeholder="40" />
+                        </label>
+                        <label class="field-full checkbox-inline">
+                          <input type="checkbox" :checked="!!element.logo_shadow" @change="element.logo_shadow = ($event.target as HTMLInputElement).checked" />
+                          <span>Soft shadow under the logos (easier to read on a light poster)</span>
+                        </label>
+                      </template>
                       <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
                         <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
                         <span>Round (cut to a circle)</span>
                       </label>
-                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="!element.image_source" class="field-full">
                         <span>Image</span>
                         <select :value="element.asset_id" @change="setOptionalText(element, 'asset_id', ($event.target as HTMLSelectElement).value)">
                           <option value="">None</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
-                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="!element.image_source" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
-                      <template v-if="element.asset_id || element.url || element.image_source === 'seerr_avatar'">
+                      <template v-if="element.asset_id || element.url || element.image_source">
                         <label>
                           <span>Side</span>
                           <select :value="element.addon_position || 'left'" @change="element.addon_position = ($event.target as HTMLSelectElement).value">

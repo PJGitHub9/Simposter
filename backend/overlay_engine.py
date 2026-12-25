@@ -121,6 +121,12 @@ SEERR_FIELDS = {"requested_by", "request_count", "days_since_request", "approved
 SEERR_TEXT_KEYS = SEERR_FIELDS | {"requested_by_all", "requested_date", "requested_seasons"}
 # Image source for an image layer, or the image next to a text layer.
 SEERR_AVATAR_SOURCE = "seerr_avatar"
+# A Kometa-placed image layer can show the title's own logo (v2.1.1-beta.8):
+# its TV network (TMDb's first network), where it streams (TMDb's first
+# subscription service in the layer's streaming_region), or both side by side
+# (streaming first; once when they're the same, like a Netflix original),
+# drawn from simposter-assets' logos. No logo, no layer.
+LOGO_SOURCES = ("network_logo", "streaming_logo", "streaming_network_logos")
 
 
 def _uses_seerr_avatar(element: Dict[str, Any]) -> bool:
@@ -281,6 +287,13 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                     needs["awards_season"].append(field)
         if _uses_seerr_avatar(element):
             needs["seerr"] = True
+        source = str(element.get("image_source") or "")
+        if source in ("network_logo", "streaming_network_logos"):
+            needs["network"] = True
+        if source in ("streaming_logo", "streaming_network_logos"):
+            region = str(element.get("streaming_region") or "US").upper()
+            if region not in needs["streaming"]:
+                needs["streaming"].append(region)
         text = element.get("text")
         if text:
             names = {m.group(1) for m in _VAR_RE.finditer(str(text))}
@@ -1266,10 +1279,113 @@ def _load_seerr_avatar(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -
         return None
 
 
+def _first_name(value: Any, skip_ids: bool = False) -> Optional[str]:
+    for v in (value if isinstance(value, list) else [value]):
+        v = str(v or "").strip()
+        if v and not (skip_ids and v.isdigit()):
+            return v
+    return None
+
+
+def title_logo_urls(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> List[str]:
+    """simposter-assets' logo URLs the layer shows for the title: its
+    streaming service, its network, or both (streaming first, once if the
+    same logo). Logos missing from simposter-assets are left out."""
+    from .simposter_assets import get_asset_url
+    from .tmdb_client import normalize_provider_name, normalize_studio_name
+    source = str(element.get("image_source") or "")
+    ctx = ctx or {}
+    region = str(element.get("streaming_region") or "US").upper()
+    urls: List[str] = []
+    if source in ("streaming_logo", "streaming_network_logos"):
+        name = _first_name(ctx.get(regional_key("streaming", region)), skip_ids=True)
+        if name:
+            urls.append(get_asset_url(normalize_provider_name(name)) or "")
+    if source in ("network_logo", "streaming_network_logos"):
+        name = _first_name(ctx.get("network"))
+        if name:
+            urls.append(get_asset_url(normalize_studio_name(name)) or "")
+    out: List[str] = []
+    for u in urls:
+        if u.startswith("http") and u not in out:
+            out.append(u)
+    return out
+
+
+def title_logo_image(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> Optional[Image.Image]:
+    """The layer's title logo(s) as one image in Kometa units, or None."""
+    from .templates.universal import _fetch_url_badge_image
+    logos = []
+    for url in title_logo_urls(element, ctx):
+        img = _fetch_url_badge_image(url)
+        if img is not None:
+            logos.append(_fit_logo(img.convert("RGBA"), element))
+    if not logos:
+        return None
+    if len(logos) == 1:
+        out = logos[0]
+    else:
+        gap = int(_as_number(element.get("logo_gap")) or 40)
+        w = sum(i.width for i in logos) + gap * (len(logos) - 1)
+        h = max(i.height for i in logos)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        x = 0
+        for i in logos:
+            out.alpha_composite(i, (x, (h - i.height) // 2))
+            x += i.width + gap
+        out.info["logo_lum"] = min(i.info.get("logo_lum", 1.0) for i in logos)
+    if element.get("logo_shadow"):
+        out = _with_shadow(out)
+    return out
+
+
+def _with_shadow(img: Image.Image) -> Image.Image:
+    """A soft dark shadow under the logos, so they read on a light poster."""
+    from PIL import ImageFilter
+    pad = 14
+    base = Image.new("RGBA", (img.width + pad * 2, img.height + pad * 2), (0, 0, 0, 0))
+    alpha = Image.new("L", base.size, 0)
+    alpha.paste(img.getchannel("A"), (pad, pad))
+    alpha = alpha.filter(ImageFilter.GaussianBlur(7)).point(lambda a: int(a * 0.75))
+    shadow = Image.new("RGBA", base.size, (0, 0, 0, 255))
+    shadow.putalpha(alpha)
+    base.alpha_composite(shadow, (0, 3))
+    base.alpha_composite(img, (pad, pad))
+    base.info.update(img.info)
+    return base
+
+
+LOGO_BOX = (190, 64)   # default logo size in Kometa units (width, height)
+LIGHT_BACK = "#F1F3F7EB"
+
+
+def _fit_logo(img: Image.Image, element: Dict[str, Any]) -> Image.Image:
+    """A title logo cropped to what it draws and fitted into logo_width x
+    logo_height (Kometa units), with its brightness in info["logo_lum"] so an
+    "auto" back box can pick a light box for a dark logo."""
+    box = img.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
+    if box:
+        img = img.crop(box)
+    bw = _as_number(element.get("logo_width")) or LOGO_BOX[0]
+    bh = _as_number(element.get("logo_height")) or LOGO_BOX[1]
+    k = min(bw / max(1, img.width), bh / max(1, img.height))
+    img = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
+    small = img.resize((max(1, img.width // 4), max(1, img.height // 4)))
+    total = n = 0.0
+    for r, g, b, a in small.getdata():
+        if a > 128:
+            total += 0.2126 * (r / 255) ** 2.2 + 0.7152 * (g / 255) ** 2.2 + 0.0722 * (b / 255) ** 2.2
+            n += 1
+    img.info["logo_lum"] = total / n if n else 1.0
+    return img
+
+
 def _load_element_image(element: Dict[str, Any], ctx: Optional[Dict[str, Any]] = None) -> Optional[Image.Image]:
     from .config import settings
     if _uses_seerr_avatar(element):
         return _load_seerr_avatar(element, ctx)
+    if str(element.get("image_source") or "") in LOGO_SOURCES:
+        return title_logo_image(element, ctx)
     asset_id = element.get("asset_id")
     if asset_id:
         try:
@@ -1309,27 +1425,41 @@ def _render_content(element: Dict[str, Any], ctx: Dict[str, Any], s: float) -> O
             stroke_fill=_parse_color(element.get("stroke_color"), (0, 0, 0, 255)),
         )
         addon = _load_addon_image(element, s, ctx)
-        return _with_addon(img, addon, element, s) if addon is not None else img
+        if addon is None and str(element.get("image_source") or "") in LOGO_SOURCES:
+            return None  # "Streaming on" with no logo to show: skip the layer
+        if addon is None:
+            return img
+        out = _with_addon(img, addon, element, s)
+        if "logo_lum" in addon.info:
+            out.info["logo_lum"] = addon.info["logo_lum"]
+        return out
 
     img = _load_element_image(element, ctx)
     if img is None:
         return None
+    lum = img.info.get("logo_lum")
     mult = (_as_number(element.get("scale")) or 1.0) * s
     if abs(mult - 1.0) > 1e-6:
         img = img.resize((max(1, int(img.width * mult)), max(1, int(img.height * mult))), Image.LANCZOS)
+    if lum is not None:
+        img.info["logo_lum"] = lum
     return img
 
 
 def _load_addon_image(element: Dict[str, Any], s: float, ctx: Optional[Dict[str, Any]] = None) -> Optional[Image.Image]:
     """The image drawn next to a text layer (Kometa's text addon), sized for the canvas."""
-    if not (element.get("asset_id") or element.get("url") or _uses_seerr_avatar(element)):
+    if not (element.get("asset_id") or element.get("url") or _uses_seerr_avatar(element)
+            or str(element.get("image_source") or "") in LOGO_SOURCES):
         return None
     img = _load_element_image(element, ctx)
     if img is None:
         return None
+    lum = img.info.get("logo_lum")
     mult = (_as_number(element.get("addon_scale")) or 1.0) * s
     if abs(mult - 1.0) > 1e-6:
         img = img.resize((max(1, int(img.width * mult)), max(1, int(img.height * mult))), Image.LANCZOS)
+    if lum is not None:
+        img.info["logo_lum"] = lum
     return img
 
 
@@ -1434,6 +1564,11 @@ def render_kometa_element(canvas: Image.Image, element: Dict[str, Any], ctx: Dic
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
 
     back_color = element.get("back_color")
+    if isinstance(back_color, str) and back_color.lower().startswith("auto"):
+        # "auto" or "auto:#dark": a light box behind a dark logo, else the dark one.
+        dark = back_color.split(":", 1)[1] if ":" in back_color else "#10131BD9"
+        lum = content.info.get("logo_lum")
+        back_color = LIGHT_BACK if lum is not None and lum < 0.2 else dark
     line_w = int(round((_as_number(element.get("back_line_width")) or 0) * s))
     if back_color or (line_w and element.get("back_line_color")):
         radius = int(round((_as_number(element.get("back_radius")) or 0) * s))

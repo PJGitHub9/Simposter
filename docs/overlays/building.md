@@ -133,6 +133,16 @@ Ratings can be formatted the way Kometa does by adding a character before the cl
 
 Example: a text layer `{countdown} days to Christmas`, Countdown to Dec 25, with "Show when: Today is between Dec 1 and Dec 25". The number on a poster only changes when the poster is made again, so give the library groups using it a daily [Overlay Refresh](refresh.md). In the preview, **Pretend today is** shows the countdown for any day.
 
+## Network and streaming logos
+
+An **Image** layer placed Kometa-style (or the image next to a Text layer) can show the title's own logo instead of a picked image. Set **Source** to:
+
+- **TV network (logo)**: the network a show airs on (TMDb's first network). Movies have none.
+- **Where it streams (logo)**: TMDb's first subscription service for the title in the **Streaming country** (US to start).
+- **Where it streams and its network (logos side by side)**: both, streaming on the left. When they're the same (a Netflix original on Netflix) the logo shows once; a movie shows only where it streams.
+
+The logos come from simposter-assets' `logos` folder. **Logo width** and **Logo height** (Kometa px) are the box each logo is fitted into, after trimming its empty edges; **Gap between logos** spaces the pair. **Soft shadow** helps on a light poster. A title with no logo gets no layer. With **Box color** set to `auto`, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The **Streaming & network logos** starter overlay is a ready-made bottom-center pair.
+
 ## Badge sets and hide rules
 
 - **Badge sets** (left tab 2): put layers in a set and order them; only the first one whose rules match is drawn. For example, a set of "Ultra HD Dolby Vision", "Ultra HD HDR", "Ultra HD", "1080p" badges shows only the best match. Sets work across all the overlays a preset uses.

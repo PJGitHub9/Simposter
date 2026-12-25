@@ -737,3 +737,33 @@ def api_proxy_image(url: str):
     except Exception as e:
         logger.warning(f"[OVERLAY] Proxy image error for {url[:80]}: {e}")
         raise HTTPException(status_code=502, detail="Failed to proxy image")
+
+
+@router.get("/title-logo")
+def api_title_logo(source: str, network: str = "", streaming: str = "", region: str = "US",
+                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False):
+    """v2.1.1-beta.8: the logo(s) a "Title's network / streaming logo" layer
+    draws, as a PNG in Kometa units, for the Overlay Manager preview. network
+    and streaming are names (streaming may list several, comma-separated, the
+    first name is used), as the preview's values give them."""
+    from .. import overlay_engine as oe
+    if source not in oe.LOGO_SOURCES:
+        raise HTTPException(400, "Unknown logo source")
+    region = (region or "US").upper()[:2]
+    if not re.fullmatch(r"[A-Z]{2}", region):
+        region = "US"
+    element = {"image_source": source, "streaming_region": region, "logo_shadow": logo_shadow}
+    for k, v in (("logo_width", logo_width), ("logo_height", logo_height), ("logo_gap", logo_gap)):
+        if v and 0 < v <= 1000:
+            element[k] = v
+    ctx = {}
+    if network.strip():
+        ctx["network"] = [network.strip()[:120]]
+    if streaming.strip():
+        ctx[oe.regional_key("streaming", region)] = [s.strip()[:120] for s in streaming.split(",") if s.strip()][:10]
+    img = oe.title_logo_image(element, ctx)
+    if img is None:
+        raise HTTPException(404, "No logo for this title")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return Response(content=buf.getvalue(), media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})

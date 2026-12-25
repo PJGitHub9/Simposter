@@ -49,8 +49,15 @@ export interface OverlayRuleFields {
   addon_offset?: number
   addon_align?: string
   addon_scale?: number
-  /** 'seerr_avatar': the image is the first Seerr requester's avatar. */
+  /** 'seerr_avatar': the image is the first Seerr requester's avatar.
+   * 'network_logo' / 'streaming_logo' / 'streaming_network_logos': the title's
+   * network and/or streaming service logo from simposter-assets. */
   image_source?: string
+  streaming_region?: string
+  logo_width?: number
+  logo_height?: number
+  logo_gap?: number
+  logo_shadow?: boolean
   /** Seerr avatar cut to a circle (default true). */
   avatar_round?: boolean
   blur_amount?: number

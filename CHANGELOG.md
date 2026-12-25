@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.1.1-beta.8 (2026-12-25)
+
+Eighth test build of v2.1.1 on the `v2.1-test` branch. pj wants network and streaming overlays as "just the logos", streaming on the left and network on the right at the bottom center.
+
+### Added
+- **Title logo layers.** A Kometa-placed image layer, or a text layer's addon image, takes `image_source` `network_logo` (TMDb's first network, shows only), `streaming_logo` (TMDb's first subscription service in the layer's `streaming_region`, US by default) or `streaming_network_logos` (both side by side, streaming first, once when they're the same logo). `overlay_engine.title_logo_urls()` maps the names with `normalize_provider_name()` / `normalize_studio_name()` to simposter-assets' logos (`get_asset_url()`); `title_logo_image()` trims each logo to what it draws and fits it into `logo_width` × `logo_height` Kometa px (default 190 × 64), joins a pair with `logo_gap` (40), and adds a soft shadow with `logo_shadow`. No logo, no layer. `needed_data()` loads the network and the streaming services the layer needs.
+- `back_color: "auto"` (or `"auto:#RRGGBBAA"` for the dark color) picks a light box behind a dark logo (HBO, Max, Paramount+) and the dark one otherwise.
+- Overlay Manager: the image **Source** list (Kometa placement) has the three logo choices, with Streaming country, Logo width/height, Gap and Soft shadow. The preview draws the logos from the item's network and streaming values (A real movie or show) or the Network and Streaming services test values, through the new `GET /api/title-logo` (a PNG in Kometa units).
+- Docs: Overlays → Building → Network and streaming logos. Tests: `test_title_logos.py`.
+
+### Fixed
+- **Paramount+, AMC+ and Apple TV+ logos.** simposter-assets' file names were turned into slugs without the "+", so `Paramount+.png`, `AMC+.png` and `apple tv+.png` shared a slug with `paramount.png`, `amc.png` and `Apple TV.png`, and whichever came later in logos.json won. `_name_to_slug()` now reads "+" as "plus" (`paramount-plus`, `amc-plus`, `apple-tv-plus`), and the network names "Paramount+", "Paramount+ with Showtime", "AMC+" and "A&E" map to their own logos.
+
 ## v2.1.1-beta.7 (2026-12-25)
 
 Seventh test build of v2.1.1 on the `v2.1-test` branch, from pj's idea of groups in Starter overlays.

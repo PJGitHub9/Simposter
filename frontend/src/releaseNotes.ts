@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.8',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Image layers can show a title\'s own logos: its TV network, where it streams, or both side by side. Pick it under Source in the layer\'s Look. The logos come from simposter-assets, and the preview shows them too.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Paramount+, AMC+ and Apple TV+ now show their own logos instead of Paramount\'s, AMC\'s or the old Apple TV logo.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.7',
     date: '2026-12-25',
     sections: [

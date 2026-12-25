@@ -573,6 +573,11 @@ _STUDIO_SLUG_MAP = {
     "FX Productions": "fx",
     "AMC": "amc",
     "AMC Networks": "amc",
+    # v2.1.1-beta.8: networks with a "+" have their own logo
+    "AMC+": "amc-plus",
+    "Paramount+": "paramount-plus",
+    "Paramount+ with Showtime": "paramount-plus",
+    "A&E": "ae",
     "Showtime": "showtime",
     "Starz": "starz",
     "CBS": "cbs",
