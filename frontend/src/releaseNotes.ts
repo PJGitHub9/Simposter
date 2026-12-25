@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.6',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The Golden Globes and Emmys overlays now count every nomination, not just the wins. The daily awards file reads each ceremony\'s Wikipedia page too, so One Battle After Another shows 9 Golden Globe nominations and 4 wins.',
+          'The next Golden Globes (January 10, 2027) already show "Up for" on nominated titles.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.5',
     date: '2026-12-25',
     sections: [

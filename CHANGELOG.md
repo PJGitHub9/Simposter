@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.1-beta.6 (2026-12-25)
+
+Sixth test build of v2.1.1 on the `v2.1-test` branch. No code change in Simposter: pj said yes to reading Wikipedia for the Golden Globes and Emmys, and that runs in simposter-assets' daily job.
+
+### Changed
+- **Golden Globes and Emmys nominees from Wikipedia** (simposter-assets `f8dc81f`, data `499558e`). Wikidata lists mostly wins for these two. The award sets now name their English Wikipedia ceremony pages (`"wikipedia": ["{ordinal} Golden Globe Awards"]`, and for the Emmys the main and Creative Arts pages); `scripts/build_awards.py` reads each page's winners and nominees tables (winner = bold entry; a work mentioned again unlinked is matched to the same page's link), finds each linked work's Wikidata item and its TMDb/IMDb IDs, and replaces Wikidata's statements for that ceremony number. Results: One Battle After Another, 83rd Golden Globes 9 nominations, 4 won (was 3 of 3); Severance, 77th Emmys 24 nominations, 8 won (was 2 of 2); Shōgun, 76th Emmys 24, 19 won; The Pitt is up for 2 at the 84th Golden Globes (2027-01-10). Golden Globes: 1,569 statements for 660 titles; Emmys: 5,876 for 937. Docs (Overlays → Awards season) updated.
+
 ## v2.1.1-beta.5 (2026-12-25)
 
 Fifth test build of v2.1.1 on the `v2.1-test` branch. pj OK'd a daily awards data job in simposter-assets ("we can make it daily then?").
