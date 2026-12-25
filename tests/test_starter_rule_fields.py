@@ -52,5 +52,21 @@ def test_leaving_rule_loads_maintainerr():
     assert needs["maintainerr"] is True
 
 
+def test_every_starter_has_a_group():
+    """v2.1.1-beta.7: the Starter overlays window groups starters. Every
+    bundled and simposter-assets starter lands in a named group, not Other."""
+    from backend.api import overlay_starters as st
+    st._remote_starters = lambda refresh=False: []
+    ids = {g for g, _ in st.STARTER_GROUPS}
+    for s in st._bundled_starters():
+        g = st.starter_group(s)
+        assert g in ids and g != "other", (s["id"], g)
+    for sid in st._KNOWN_GROUPS:
+        assert st._KNOWN_GROUPS[sid] in ids
+    assert st.starter_group({"id": "x", "group": "Awards"}) == "awards", "a starter's own group"
+    assert st.starter_group({"id": "x", "group": "nope"}) == "other"
+
+
 if __name__ == "__main__":
-    _harness.run([test_every_starter_rule_field_is_known, test_leaving_rule_loads_maintainerr])
+    _harness.run([test_every_starter_rule_field_is_known, test_leaving_rule_loads_maintainerr,
+                  test_every_starter_has_a_group])

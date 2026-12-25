@@ -151,6 +151,34 @@ def _find(starter_id: str) -> Dict[str, Any]:
 from ..simposter_assets import asset_url  # noqa: E402
 
 
+# v2.1.1-beta.7: groups in the Starter overlays window. A starter names its
+# group with "group" (one of STARTER_GROUPS' ids); these are the groups of the
+# starters that shipped before that key existed.
+STARTER_GROUPS = [
+    ("ratings", "Ratings"),
+    ("informative", "Informative"),
+    ("awards", "Awards"),
+    ("network", "Networks & streaming"),
+    ("spoilers", "Spoilers"),
+    ("third_party", "Needs another app"),
+    ("other", "Other"),
+]
+_KNOWN_GROUPS = {
+    "starter-jmxd-audience-rating": "ratings", "starter-critic-stamp": "ratings", "starter-info-pills": "ratings",
+    "starter-jmxd-media-info": "informative", "starter-spec-strip": "informative", "starter-library-flags": "informative",
+    "starter-award-banner": "awards", "starter-awards-season-oscars": "awards",
+    "starter-awards-season-golden-globes": "awards", "starter-awards-season-emmys": "awards",
+    "starter-spoiler-blur-user": "spoilers", "starter-spoiler-blur-label": "spoilers",
+    "starter-maintainerr-leaving-soon": "third_party",
+}
+
+
+def starter_group(starter: Dict[str, Any]) -> str:
+    ids = {g for g, _ in STARTER_GROUPS}
+    g = str(starter.get("group") or "").strip().lower()
+    return g if g in ids else _KNOWN_GROUPS.get(starter.get("id"), "other")
+
+
 @router.get("/overlay-starters")
 def api_list_starters(refresh: bool = False):
     items = []
@@ -165,9 +193,10 @@ def api_list_starters(refresh: bool = False):
             "needs_version": _version_block(s),
             "source": s.get("_source"),
             "preview_url": asset_url(s.get("preview")),
+            "group": starter_group(s),
         })
     items.sort(key=lambda i: i["name"].lower())
-    return {"starters": items}
+    return {"starters": items, "groups": [{"id": g, "name": n} for g, n in STARTER_GROUPS]}
 
 
 _IMAGES_DIR = _STARTER_DIR / "images"

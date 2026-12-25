@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.1-beta.7 (2026-12-25)
+
+Seventh test build of v2.1.1 on the `v2.1-test` branch, from pj's idea of groups in Starter overlays.
+
+### Added
+- **Starter overlay groups.** `/api/overlay-starters` now gives each starter a `group` and lists the groups in order (`STARTER_GROUPS`): `ratings` (Ratings), `informative` (Informative), `awards` (Awards), `network` (Networks & streaming), `spoilers` (Spoilers), `third_party` (Needs another app), `other` (Other). A starter file names its group with `"group": "awards"`; starters without one use the built-in list (`_KNOWN_GROUPS`): Audience Rating, Critic stamp and Ratings & info pills in Ratings; MediaInfo, Spec strip and Library flags in Informative; Award banner and the three Awards season starters in Awards; both Spoiler blur starters in Spoilers; Maintainerr - Leaving Soon in Needs another app. The Starter overlays window shows a heading per group and a row of group buttons to show one group. New test: every bundled starter lands in a named group.
+
 ## v2.1.1-beta.6 (2026-12-25)
 
 Sixth test build of v2.1.1 on the `v2.1-test` branch. No code change in Simposter: pj said yes to reading Wikipedia for the Golden Globes and Emmys, and that runs in simposter-assets' daily job.

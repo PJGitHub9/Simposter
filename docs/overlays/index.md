@@ -63,7 +63,7 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 
 ## Starter overlays
 
-**📐 Overlays → Starter overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away):
+**📐 Overlays → Starter overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away). They're sorted into groups, with a button per group at the top to show only that group: **Ratings**, **Informative**, **Awards**, **Networks & streaming**, **Spoilers** and **Needs another app** (like Maintainerr). A starter file in simposter-assets names its group with `"group": "awards"` (`ratings`, `informative`, `awards`, `network`, `spoilers`, `third_party`).
 
 - **MediaInfo - jmxd**: resolution, HDR/Dolby Vision, audio codec and edition badges (needs TRaSH-style file names).
 - **Audience Rating - jmxd**: a green/yellow/red audience score badge, using your media server's audience rating (or MDBList, see [Ratings](ratings-and-lists.md#ratings)).
@@ -73,6 +73,7 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 - **Award banner**: a gold tab hanging from the top edge with the title's awards ("3 Oscars", "Emmy nominee"). Nothing shows without awards; see [Ratings & info pills](info-pills.md) for where awards come from.
 - **Library flags**: small flags down the left edge for NEW (first two weeks), STAY FOR THE CREDITS and LEAVING with [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)'s date. They stack without gaps.
 - **Spoiler blur - one person** and **Spoiler blur - show label**: title cards stay blurred, with the episode name hidden, until the episode is watched or the label is removed. See [Spoiler blur](spoiler-blur.md).
+- **Awards season - Oscars / Golden Globes / Emmys**: "Up for 13" before the ceremony, then how many it won and didn't win. See [Awards season](awards-season.md).
 - **Maintainerr - Leaving Soon**: a red border and "Leaving &lt;day&gt;" text on titles a Maintainerr collection will remove (needs [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)).
 
 ![Starter overlays](../images/starter-overlays.png)

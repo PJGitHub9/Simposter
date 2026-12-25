@@ -2,7 +2,7 @@
 // Ready-made overlays, listed from the simposter-assets repo (bundled copies as
 // the fallback; backend/api/overlay_starters.py). Adding one downloads
 // its images from the creator's repo into "Your images" (backend/api/overlay_starters.py).
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
 interface Starter {
@@ -14,11 +14,19 @@ interface Starter {
   installed: boolean
   needs_version: string | null
   source: string | null
+  group?: string
 }
+interface Group { id: string; name: string }
 
 const emit = defineEmits<{ close: []; added: [configId: string] }>()
 const apiBase = getApiBase()
 const starters = ref<Starter[]>([])
+// v2.1.1-beta.7: starters come in groups (Ratings, Awards...), with a filter.
+const groups = ref<Group[]>([])
+const groupFilter = ref<string>('all')
+const shownGroups = computed(() => groups.value
+  .map(g => ({ ...g, items: starters.value.filter(s => (s.group || 'other') === g.id) }))
+  .filter(g => g.items.length && (groupFilter.value === 'all' || groupFilter.value === g.id)))
 const loading = ref(true)
 const busy = ref<string | null>(null)
 const message = ref<{ id: string; ok: boolean; text: string } | null>(null)
@@ -27,7 +35,12 @@ const load = async (refresh = false) => {
   loading.value = true
   try {
     const res = await fetch(`${apiBase}/api/overlay-starters${refresh ? '?refresh=true' : ''}`)
-    if (res.ok) starters.value = (await res.json()).starters || []
+    if (res.ok) {
+      const data = await res.json()
+      starters.value = data.starters || []
+      groups.value = data.groups?.length ? data.groups : [{ id: 'other', name: 'Other' }]
+      if (groupFilter.value !== 'all' && !starters.value.some(s => (s.group || 'other') === groupFilter.value)) groupFilter.value = 'all'
+    }
   } finally {
     loading.value = false
   }
@@ -75,7 +88,14 @@ onMounted(() => load())
         </p>
         <div v-if="loading" class="so-empty">Loading...</div>
         <div v-else-if="!starters.length" class="so-empty">No starter overlays available.</div>
-        <div v-for="s in starters" :key="s.id" class="so-item">
+        <div v-if="!loading && shownGroups.length" class="so-chips" role="tablist" aria-label="Starter overlay groups">
+          <button type="button" class="so-chip" :class="{ on: groupFilter === 'all' }" @click="groupFilter = 'all'">All</button>
+          <button v-for="g in groups.filter(g => starters.some(s => (s.group || 'other') === g.id))" :key="g.id" type="button"
+            class="so-chip" :class="{ on: groupFilter === g.id }" @click="groupFilter = g.id">{{ g.name }}</button>
+        </div>
+        <template v-for="g in shownGroups" :key="g.id">
+        <div v-if="!loading" class="so-group">{{ g.name }}</div>
+        <div v-for="s in g.items" :key="s.id" class="so-item">
           <div class="so-info">
             <div class="so-name">{{ s.name }} <span v-if="s.installed" class="so-added">Added</span></div>
             <div class="so-desc">{{ s.description }}</div>
@@ -93,6 +113,7 @@ onMounted(() => load())
             {{ busy === s.id ? 'Adding...' : s.installed ? 'Replace' : 'Add' }}
           </button>
         </div>
+        </template>
       </div>
     </div>
   </Teleport>
@@ -109,6 +130,10 @@ onMounted(() => load())
 .so-close { background: none; border: none; color: var(--text-secondary, #8b95a7); font-size: var(--fs-lead); cursor: pointer; }
 .so-intro { margin: 0.5rem 0 0.9rem; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); line-height: 1.45; }
 .so-empty { padding: 1rem 0; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
+.so-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; }
+.so-chip { padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
+.so-chip.on { border-color: rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
+.so-group { margin-top: 0.9rem; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
 .so-item { display: flex; gap: 1rem; align-items: flex-start; padding: 0.8rem 0; border-top: 1px solid var(--border, #2a2f3e); }
 .so-info { flex: 1; min-width: 0; }
 .so-name { font-weight: 600; color: var(--text-primary, #fff); font-size: var(--fs-body); }
@@ -129,5 +154,6 @@ onMounted(() => load())
 :root[data-theme='light'] .so-meta a { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-msg.bad { color: color-mix(in srgb, #f87171 55%, black); }
+:root[data-theme='light'] .so-chip.on { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>
