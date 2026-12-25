@@ -295,7 +295,7 @@ def users_in_rules() -> Set[str]:
 
 
 def on_watched(user_names: List[str], tmdb_id: Any = None, show_key: Optional[str] = None,
-               server_id: str = "plex-1", delay: float = 20.0) -> bool:
+               server_id: Optional[str] = "plex-1", delay: float = 20.0) -> bool:
     """A webhook says someone watched an episode. When it's a person a
     "Watched by" rule names, redraw that show's title card overlays soon.
     Returns True when a redraw was queued."""
@@ -332,3 +332,66 @@ def on_watched(user_names: List[str], tmdb_id: Any = None, show_key: Optional[st
     logger.info("[WATCHED] %s watched an episode of TMDb %s: its title cards are checked again in %ds",
                 hit[0], tid, int(delay))
     return True
+
+
+# --------------------------------------------------------------------------
+# Jellyfin's Webhook plugin (v2.1.0-beta.9)
+# --------------------------------------------------------------------------
+
+def _truthy(value: Any) -> bool:
+    return str(value).strip().lower() in ("true", "1", "yes")
+
+
+def _jellyfin_show(series_id: str) -> Tuple[Optional[str], Any]:
+    """(Simposter server id, TMDb id) of a Jellyfin series id, or (None, None).
+    Asks each Jellyfin/Emby server, then Simposter's own cache."""
+    from .media_server import registry
+    from .media_server.jellyfin_client import JellyfinClient
+    for client in registry.get_enabled_clients():
+        if not isinstance(client, JellyfinClient):
+            continue
+        try:
+            meta = client.get_item_metadata(series_id)
+        except Exception as e:
+            logger.debug("[WATCHED] %s doesn't know series %s: %s", client.server_id, series_id, e)
+            continue
+        if meta and meta.tmdb_id:
+            return client.server_id, meta.tmdb_id
+    try:
+        from . import database as db
+        tid = db.get_ids_for_rating_key(series_id)[0]
+    except Exception:
+        tid = None
+    return None, tid
+
+
+def on_jellyfin_event(payload: Dict[str, Any], test: bool = False, delay: float = 20.0) -> Dict[str, Any]:
+    """An event from Jellyfin's Webhook plugin (Generic destination, Send All
+    Properties or the template in the docs). Counts:
+      PlaybackStop with PlayedToCompletion true;
+      UserDataSaved with Played true, or SaveReason TogglePlayed (marked
+      watched or unwatched by hand, so a card can blur again).
+    Only episodes, and only for a person a "Watched by" rule names."""
+    kind = str(payload.get("NotificationType") or "").strip()
+    if str(payload.get("ItemType") or "").strip().lower() != "episode":
+        return {"status": "ignored", "reason": "not an episode"}
+    if kind == "PlaybackStop":
+        counts = _truthy(payload.get("PlayedToCompletion"))
+    elif kind == "UserDataSaved":
+        counts = _truthy(payload.get("Played")) or str(payload.get("SaveReason") or "").strip() == "TogglePlayed"
+    else:
+        return {"status": "ignored", "reason": f"event {kind or '(none)'} isn't used; send Playback Stop or User Data Saved"}
+    if not counts:
+        return {"status": "ignored", "reason": "the episode wasn't watched"}
+    user = str(payload.get("NotificationUsername") or "").strip()
+    series = str(payload.get("SeriesId") or "").strip().replace("-", "").lower()
+    if not user or not series:
+        return {"status": "ignored", "reason": "NotificationUsername or SeriesId missing"}
+    if _norm(user) not in users_in_rules():
+        return {"status": "ignored", "reason": f"no Watched by rule names {user}"}
+    server_id, tmdb_id = _jellyfin_show(series)
+    if test:
+        return {"status": "ok", "test": True, "user": user, "server": server_id, "tmdb_id": tmdb_id}
+    if on_watched([user], tmdb_id=tmdb_id, show_key=series, server_id=server_id, delay=delay):
+        return {"status": "ok", "title_cards": "checking this show's title cards again (spoiler blur)"}
+    return {"status": "ignored", "reason": "the show couldn't be found; the next Overlay Refresh updates its title cards"}

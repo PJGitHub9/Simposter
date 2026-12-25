@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.9',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Spoiler blur on Jellyfin turns a card sharp about 20 seconds after the person you picked finishes the episode, through Jellyfin\'s Webhook plugin. Marking an episode unwatched blurs it again. Set it up in Settings \u2192 Automation \u2192 Webhooks \u2192 Jellyfin.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Installing Title behind the subject no longer fails when Simposter runs from source on Python 3.10: it installs the newest ONNX Runtime that fits instead. When nothing fits, the message names the Python version to use.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.8',
     date: '2026-12-25',
     sections: [

@@ -62,7 +62,9 @@ def test_pip_failure_is_clear_and_leaves_nothing():
     finally:
         subprocess.run = real
     assert st["progress"]["state"] == "error"
-    assert "pypi.org" in st["progress"]["error"] and "No matching distribution" in st["progress"]["error"]
+    err = st["progress"]["error"]
+    assert "has no build for Python" in err and "No matching distribution" in err, err
+    assert "container" not in err or Path("/.dockerenv").exists()
     assert not st["installed"]
     assert not sc.runtime_dir().exists() and not sc.runtime_dir().with_name(sc.runtime_dir().name + ".partial").exists()
 
@@ -227,8 +229,53 @@ def test_log_lines_name_the_title():
     assert sc.title_of({}) == "this poster"
 
 
+def test_no_build_of_the_tested_version_falls_back():
+    """v2.1.0-beta.9: a source run on Python 3.10 (Windows) has no onnxruntime
+    1.32.0, so pip is asked again for the newest version that fits."""
+    _clean()
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        if len(calls) == 1:
+            return subprocess.CompletedProcess(cmd, 1, "", "ERROR: Could not find a version that satisfies the "
+                                               "requirement onnxruntime==1.32.0 (from versions: 1.23.2)\n"
+                                               "ERROR: No matching distribution found for onnxruntime==1.32.0")
+        target = Path(cmd[cmd.index("--target") + 1])
+        (target / "onnxruntime").mkdir(parents=True, exist_ok=True)
+        (target / "onnxruntime-1.23.2.dist-info").mkdir()
+        return subprocess.CompletedProcess(cmd, 0, "Successfully installed", "")
+
+    real = subprocess.run
+    subprocess.run = run
+    try:
+        sc._install_runtime()
+    finally:
+        subprocess.run = real
+    assert len(calls) == 2 and "onnxruntime==1.32.0" in calls[0]
+    assert "onnxruntime>=1.19,<2" in calls[1] and not any("==" in a for a in calls[1][calls[1].index("--target") + 2:])
+    assert (sc.runtime_dir() / "onnxruntime").is_dir()
+    assert sc.installed_runtime_version() == "1.23.2"
+    _clean()
+
+
+def test_other_pip_failures_say_check_the_network():
+    _clean()
+    real = subprocess.run
+    subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "ERROR: Connection timed out")
+    try:
+        try:
+            sc._install_runtime()
+            raise AssertionError("should fail")
+        except RuntimeError as e:
+            assert "can reach pypi.org" in str(e) and "Connection timed out" in str(e), e
+    finally:
+        subprocess.run = real
+
+
 if __name__ == "__main__":
-    _harness.run([test_not_installed_renders_as_usual, test_pip_failure_is_clear_and_leaves_nothing,
+    _harness.run([test_not_installed_renders_as_usual, test_pip_failure_is_clear_and_leaves_nothing, test_no_build_of_the_tested_version_falls_back,
+                  test_other_pip_failures_say_check_the_network,
                   test_checksum_mismatch_deletes_the_download, test_install_then_remove,
                   test_no_subject_and_all_subject_fall_back, test_logo_goes_behind_the_subject_and_mask_is_cached,
                   test_subject_never_hides_the_whole_logo, test_subject_is_found_on_the_raw_art,

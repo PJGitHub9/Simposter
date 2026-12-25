@@ -36,6 +36,12 @@ from .config import logger, settings
 
 RUNTIME_PACKAGES = ["onnxruntime==1.32.0", "flatbuffers==26.12.11", "protobuf==7.37.1", "packaging==26.4"]
 RUNTIME_VERSION = "1.32.0"
+# v2.1.0-beta.9: when the tested versions have no build for this Python or
+# platform (onnxruntime 1.24 and newer need Python 3.11+; a source run on
+# Python 3.10 tops out at 1.23.2), pip picks the newest build that fits from
+# this range instead. 1.19 is the oldest that works with numpy 2.
+RUNTIME_FALLBACK = ["onnxruntime>=1.19,<2", "flatbuffers", "protobuf", "packaging"]
+_NO_BUILD = ("No matching distribution", "Could not find a version")
 
 _RELEASES = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/"
 MODELS: Dict[str, Dict[str, Any]] = {
@@ -186,14 +192,42 @@ def _install(model: str) -> None:
         old = _read_state().get("model")
         if old and old != model and old in MODELS:
             model_path(old).unlink(missing_ok=True)  # one model at a time
-        _write_state({"installed": True, "model": model, "runtime_version": RUNTIME_VERSION,
+        _write_state({"installed": True, "model": model, "runtime_version": installed_runtime_version(),
                       "python": _python_tag(), "installed_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
         _set_progress(state="idle", step="Installed", percent=100,
-                      message=f"Installed: {MODELS[model]['file']} with ONNX Runtime {RUNTIME_VERSION}.")
-        logger.info("[CUTOUT] Installed %s with onnxruntime %s in %s", MODELS[model]["file"], RUNTIME_VERSION, addon_dir())
+                      message=f"Installed: {MODELS[model]['file']} with ONNX Runtime {installed_runtime_version()}.")
+        logger.info("[CUTOUT] Installed %s with onnxruntime %s in %s", MODELS[model]["file"],
+                    installed_runtime_version(), addon_dir())
     except Exception as e:  # noqa: BLE001 - shown to the user as is
         logger.warning("[CUTOUT] Install failed: %s", e)
         _set_progress(state="error", error=str(e) or e.__class__.__name__, message="")
+
+
+def installed_runtime_version() -> str:
+    """The onnxruntime version in the runtime folder (from its dist-info)."""
+    for d in sorted(runtime_dir().glob("onnxruntime-*.dist-info")):
+        return d.name[len("onnxruntime-"):-len(".dist-info")]
+    return RUNTIME_VERSION
+
+
+def _where() -> str:
+    """Where Simposter runs, for error messages: Docker or this computer."""
+    return "the container" if Path("/.dockerenv").exists() else "this computer"
+
+
+def _pip(tmp: Path, packages: list) -> "subprocess.CompletedProcess":
+    cmd = [sys.executable, "-m", "pip", "install", "--no-deps", "--no-input", "--disable-pip-version-check",
+           "--no-cache-dir", "--only-binary=:all:", "--target", str(tmp), *packages]
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise RuntimeError(f"Installing ONNX Runtime took more than 15 minutes and was stopped. Check that "
+                           f"{_where()} can reach pypi.org, then try again.")
+    except FileNotFoundError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise RuntimeError(f"pip isn't available for the Python that runs Simposter ({sys.executable}), "
+                           "so ONNX Runtime can't be installed.")
 
 
 def _install_runtime() -> None:
@@ -205,22 +239,26 @@ def _install_runtime() -> None:
     tmp = target.with_name(target.name + ".partial")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True, exist_ok=True)
-    cmd = [sys.executable, "-m", "pip", "install", "--no-deps", "--no-input", "--disable-pip-version-check",
-           "--no-cache-dir", "--only-binary=:all:", "--target", str(tmp), *RUNTIME_PACKAGES]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-    except subprocess.TimeoutExpired:
+    proc = _pip(tmp, RUNTIME_PACKAGES)
+    out = proc.stderr or proc.stdout or ""
+    if proc.returncode != 0 and any(t in out for t in _NO_BUILD):
+        # No build of the tested version for this Python/platform: the newest that fits.
+        logger.info("[CUTOUT] onnxruntime %s has no build for Python %s on %s; trying the newest that fits",
+                    RUNTIME_VERSION, platform.python_version(), platform.machine())
         shutil.rmtree(tmp, ignore_errors=True)
-        raise RuntimeError("Installing ONNX Runtime took more than 15 minutes and was stopped. Check the "
-                           "container can reach pypi.org, then try again.")
-    except FileNotFoundError:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise RuntimeError("pip isn't available in this container, so ONNX Runtime can't be installed.")
+        tmp.mkdir(parents=True, exist_ok=True)
+        proc = _pip(tmp, RUNTIME_FALLBACK)
+        out = proc.stderr or proc.stdout or ""
     if proc.returncode != 0:
         shutil.rmtree(tmp, ignore_errors=True)
-        tail = "\n".join((proc.stderr or proc.stdout or "").strip().splitlines()[-4:])
-        raise RuntimeError(f"Installing ONNX Runtime failed (pip exit code {proc.returncode}). Check the "
-                           f"container can reach pypi.org. pip said: {tail}")
+        tail = "\n".join(out.strip().splitlines()[-4:])
+        if any(t in out for t in _NO_BUILD):
+            raise RuntimeError(
+                f"ONNX Runtime has no build for Python {platform.python_version()} on {platform.machine() or 'this CPU'} "
+                f"({platform.system()}). Run Simposter with Python 3.11 or newer (the Docker image uses 3.12). "
+                f"pip said: {tail}")
+        raise RuntimeError(f"Installing ONNX Runtime failed (pip exit code {proc.returncode}). Check that "
+                           f"{_where()} can reach pypi.org. pip said: {tail}")
     shutil.rmtree(target, ignore_errors=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     os.replace(tmp, target)
@@ -253,7 +291,7 @@ def _download_model(model: str) -> None:
                               percent=40 + int(55 * min(1.0, done / info["size"])))
     except Exception as e:
         part.unlink(missing_ok=True)
-        raise RuntimeError(f"Downloading the model failed: {e}. Check the container can reach github.com, "
+        raise RuntimeError(f"Downloading the model failed: {e}. Check that {_where()} can reach github.com, "
                            f"then try again.") from e
     if done != info["size"] or h.hexdigest() != info["sha256"]:
         part.unlink(missing_ok=True)

@@ -120,6 +120,37 @@ def test_spoiler_starters():
     assert out["status"] == "ok"
 
 
+def test_jellyfin_webhook():
+    """v2.1.0-beta.9: Jellyfin's Webhook plugin. Only a finished or hand-marked
+    episode of the named person queues a redraw; the series id may come with
+    dashes."""
+    from backend.api import webhooks
+    db.save_overlay_config("spoil", "Spoil", [{"type": "blur"}], conditions=[_cond("ne", "Sam")], shape="card")
+    calls = []
+    real_show, real_on = watched_state._jellyfin_show, watched_state.on_watched
+    watched_state._jellyfin_show = lambda sid: (calls.append(("show", sid)) or ("jellyfin-1", 1399))
+    watched_state.on_watched = lambda names, **kw: calls.append(("redraw", names, kw)) or True
+    base = {"ItemType": "Episode", "NotificationUsername": "sam", "SeriesId": "AB12-cd34"}
+    try:
+        ev = lambda **kw: webhooks.jellyfin_webhook(test=False, payload={**base, **kw})
+        assert ev(NotificationType="PlaybackStop", PlayedToCompletion=False)["status"] == "ignored"
+        assert ev(NotificationType="UserDataSaved", Played=False, SaveReason="PlaybackProgress")["status"] == "ignored"
+        assert ev(NotificationType="ItemAdded")["status"] == "ignored"
+        assert ev(NotificationType="PlaybackStop", PlayedToCompletion=True, NotificationUsername="Alex")["status"] == "ignored"
+        assert ev(NotificationType="PlaybackStop", PlayedToCompletion=True, ItemType="Movie")["status"] == "ignored"
+        assert not calls, "nothing above may look anything up or redraw"
+        assert ev(NotificationType="PlaybackStop", PlayedToCompletion="True")["status"] == "ok"
+        assert calls[-1] == ("redraw", ["sam"], {"tmdb_id": 1399, "show_key": "ab12cd34", "server_id": "jellyfin-1", "delay": 20.0}), calls
+        assert ev(NotificationType="UserDataSaved", Played=False, SaveReason="TogglePlayed")["status"] == "ok", "marked unwatched blurs again"
+        assert ev(NotificationType="UserDataSaved", Played=True)["status"] == "ok"
+        n = len(calls)
+        out = webhooks.jellyfin_webhook(test=True, payload={**base, "NotificationType": "PlaybackStop", "PlayedToCompletion": True})
+        assert out["test"] and out["tmdb_id"] == 1399 and calls[-1][0] == "show" and len(calls) == n + 1
+    finally:
+        watched_state._jellyfin_show, watched_state.on_watched = real_show, real_on
+
+
 if __name__ == "__main__":
     _harness.run([test_unknown_never_blurs, test_watched_by_follows_the_named_person, test_lookup_failure_leaves_it_unknown,
-                  test_plex_owner_and_other_users, test_webhook_only_counts_the_named_person, test_spoiler_starters])
+                  test_plex_owner_and_other_users, test_webhook_only_counts_the_named_person, test_spoiler_starters,
+                  test_jellyfin_webhook])

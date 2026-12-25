@@ -187,6 +187,10 @@ Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segm
 
 **Test/dry-run:** append `&test=true` — logs the event without generating a poster.
 
+## Jellyfin
+
+The Jellyfin webhook (`/api/webhook/jellyfin`, v2.1.0) is for the [spoiler blur](../overlays/spoiler-blur.md#jellyfin) only: it tells Simposter when someone finished an episode or marked it watched, so that show's title cards are checked again. It doesn't make posters; Radarr and Sonarr do that for Jellyfin. Setup is on the spoiler blur page.
+
 ## Debugging a webhook that isn't firing
 
 This is a general troubleshooting checklist — two of the steps below use test tools that are easy to confuse with each other, so read #2 and #5 carefully: they're different things.

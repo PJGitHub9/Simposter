@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.1.0-beta.9 (2026-12-25)
+
+Ninth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).
+
+### Added
+- **Instant spoiler blur on Jellyfin** (pj's ask). New `POST /api/webhook/jellyfin` for Jellyfin's Webhook plugin (Generic destination, Send All Properties; behind the webhook secret like the others). `watched_state.on_jellyfin_event()` counts an episode's `PlaybackStop` with `PlayedToCompletion` true, or `UserDataSaved` with `Played` true or `SaveReason` `TogglePlayed` (so marking unwatched blurs again), only for a `NotificationUsername` a "Watched by" rule names; anything else is ignored before any lookup. The show comes from `SeriesId` (dashes dropped) via each Jellyfin/Emby server's item metadata, else Simposter's cache; then `on_watched()` clears the watched cache and redraws the show's title cards after 20 s. `?test=true` only reports. It never makes posters.
+- Settings → Automation → Webhooks has a **Jellyfin (spoiler blur)** type with the address and plugin settings. Docs: spoiler blur page (Jellyfin setup), Webhooks page, architecture list.
+
+### Fixed
+- **Title behind the subject install failed on a source run with Python 3.10** (pj, Windows): pip has no `onnxruntime==1.32.0` there (1.24+ ship cp311+ wheels only), so the install stopped. `subject_cutout._install_runtime()` now tries the tested pins first and, when pip says no build fits, `RUNTIME_FALLBACK` (`onnxruntime>=1.19,<2` and unpinned flatbuffers/protobuf/packaging; 1.19 is the oldest that works with numpy 2), so Python 3.10 gets 1.23.2. The installed version is read from the runtime's dist-info for the card and the log. When nothing fits, the error names the Python version and platform and says to use 3.11+; other pip and download errors say "this computer" instead of "the container" outside Docker. Checked: pip resolution for cp310/win_amd64 (1.32.0 refused, 1.23.2 picked) and a real fallback install of 1.23.2 that loads U2-Net small and draws a mask.
+- Docs: source runs need Python 3.12+ (requirements pin numpy 2.5).
+
 ## v2.1.0-beta.8 (2026-12-25)
 
 Eighth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).

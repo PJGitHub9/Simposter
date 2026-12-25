@@ -8,12 +8,13 @@ The main subject of the art (a person, a car, a creature) is drawn in front of t
 
 | Step | What happens | Needs |
 | --- | --- | --- |
-| 1 | ONNX Runtime 1.32.0 (about 80 MB) is installed with pip | pypi.org |
+| 1 | ONNX Runtime 1.32.0 (about 80 MB) is installed with pip. If this Python or platform has no build of it, the newest version that fits (1.19 or newer) is installed instead | pypi.org |
 | 2 | The model is downloaded and its SHA-256 checked | github.com |
 | 3 | The model is loaded once to check it works | |
 
 - **Where it goes:** `config/addons/cutout/`, so it stays through container updates. Nothing is added to the image.
 - **Progress** shows while it installs. If a step fails, the card says which one and why, and nothing half-installed is kept.
+- **Running from source** (no Docker): the add-on goes into the Python that runs Simposter. ONNX Runtime 1.24 and newer need Python 3.11 or newer, so Python 3.10 gets 1.23.2. Older Python has no build at all, and the card says so.
 - **New image with another Python or CPU:** the card says to install again (the runtime is built for one Python).
 - **Remove** deletes the runtime, the model and the cached masks. Presets with the toggle on then render as usual.
 

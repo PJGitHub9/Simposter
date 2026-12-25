@@ -2096,3 +2096,19 @@ def test_webhook():
             "/webhook/tautulli?template_id=...&preset_id=...&event_types=watched,added,updated&include_seasons=true|false"
         ]
     }
+
+
+@router.post("/webhook/jellyfin", dependencies=[Depends(verify_webhook_secret)])
+def jellyfin_webhook(
+    test: bool = Query(default=False, description="Check the payload and the show without redrawing anything"),
+    payload: Dict[str, Any] = Body(...),
+):
+    """Jellyfin's Webhook plugin (v2.1.0-beta.9): spoiler blur only. When the
+    person a "Watched by" rule names finishes an episode (Playback Stop) or
+    marks it watched or unwatched (User Data Saved), that show's title cards are
+    checked again about 20 seconds later. It makes no posters."""
+    from .. import watched_state
+    out = watched_state.on_jellyfin_event(payload, test=test)
+    logger.info("[JELLYFIN_WEBHOOK%s] %s %s: %s", "_TEST" if test else "", payload.get("NotificationType") or "?",
+                payload.get("NotificationUsername") or "?", out.get("title_cards") or out.get("reason") or out.get("status"))
+    return out

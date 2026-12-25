@@ -113,7 +113,7 @@ onMounted(() => {
   fetchPresets()
 })
 
-const webhookType = ref<'radarr' | 'sonarr' | 'tautulli'>('radarr')
+const webhookType = ref<'radarr' | 'sonarr' | 'tautulli' | 'jellyfin'>('radarr')
 // 'universal' was never a real template_id (backend/templates/universal.py
 // is a shared rendering-utility module, not a template -- the two real ids
 // are 'uniformlogo' and 'kometa') -- with no option matching this default,
@@ -211,6 +211,9 @@ const generatedWebhookUrl = computed(() => {
   } else if (webhookType.value === 'tautulli') {
     const preset = webhookPreset.value ? `template_id=${webhookTemplate.value}&preset_id=${webhookPreset.value}&` : ''
     return `${baseUrl}/api/webhook/tautulli?${preset}event_types=${webhookEventTypes.value}`
+  } else if (webhookType.value === 'jellyfin') {
+    // v2.1.0-beta.9: spoiler blur only, so no preset or library.
+    return `${baseUrl}/api/webhook/jellyfin`
   }
   return ''
 })
@@ -243,6 +246,8 @@ const webhookInstructions = computed(() => {
     return 'In Sonarr: Settings → Connect → Webhook. Set URL above, triggers: "On Import Complete"'
   } else if (webhookType.value === 'tautulli') {
     return 'In Tautulli: Settings → Notification Agents → Add Webhook. Trigger: "Recently Added". Use the JSON headers and data below.'
+  } else if (webhookType.value === 'jellyfin') {
+    return 'For spoiler blur only. In Jellyfin: Dashboard → Plugins → Webhook → Add Generic Destination. Paste the URL above and set it up as below.'
   }
   return ''
 })
@@ -302,10 +307,11 @@ const webhookInstructions = computed(() => {
               <option value="radarr">Radarr (Movies)</option>
               <option value="sonarr">Sonarr (TV Shows)</option>
               <option value="tautulli">Tautulli (Plex)</option>
+              <option value="jellyfin">Jellyfin (spoiler blur)</option>
             </select>
           </label>
 
-          <label v-if="webhookPreset">
+          <label v-if="webhookPreset && webhookType !== 'jellyfin'">
             <span class="label-text">Template</span>
             <!-- Only ever offered as a real choice once a 2nd non-Kometa
                  template exists -- today there's exactly one (uniformlogo),
@@ -319,7 +325,7 @@ const webhookInstructions = computed(() => {
             <div v-else class="webhook-static-field">{{ templateLabel(webhookTemplate) }}</div>
           </label>
 
-          <label>
+          <label v-if="webhookType !== 'jellyfin'">
             <span class="label-text">Preset</span>
             <select v-model="webhookPreset">
               <option value="">Each library's design preset (recommended)</option>
@@ -382,6 +388,26 @@ const webhookInstructions = computed(() => {
           <div class="webhook-instructions">
             <strong>Where to paste it:</strong>
             <p>{{ webhookInstructions }}</p>
+          </div>
+
+          <!-- Jellyfin Webhook plugin (v2.1.0-beta.9, spoiler blur) -->
+          <div v-if="webhookType === 'jellyfin'" class="tautulli-config">
+            <div class="config-block">
+              <span class="config-label">Notification Type</span>
+              <div class="config-value">Playback Stop and User Data Saved</div>
+            </div>
+            <div class="config-block">
+              <span class="config-label">Item Type</span>
+              <div class="config-value">Episodes</div>
+            </div>
+            <div class="config-block">
+              <span class="config-label">Send All Properties</span>
+              <div class="config-value">On (no template needed)</div>
+            </div>
+            <div class="config-block">
+              <span class="config-label">Webhook Secret</span>
+              <div class="config-value">If you set one, add a request header X-Webhook-Secret with it</div>
+            </div>
           </div>
 
           <!-- Tautulli JSON config -->
