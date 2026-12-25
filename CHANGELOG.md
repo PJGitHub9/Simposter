@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.1.1-beta.2 (2026-12-25)
+
+Second test build of v2.1.1 on the `v2.1-test` branch, from pj's test of beta.1 on One Battle After Another.
+
+### Fixed
+- **Counts were per person.** Wikidata lists a nomination on the film and on each person "for work" the film (three producers for Best Picture, the writer, the editor), and beta.1 counted each (category, person), so the film showed 10 won and 19 not won at the 98th Academy Awards instead of 6 of 13. `_count()` now counts a category once, and each person only in acting and hosting categories (by the category's English name, `?catLabel`, now in the query and the cache). Not won is nominations minus wins. The disk cache has a format number; beta.1's cache is asked again.
+- **Slow queries blocked the editor.** Wikidata took 52 s for the Golden Globes and 25 s for the Oscars on pj's server, and the preview waited. `table()` no longer waits when a copy exists (an old one is used while a new one loads in a background thread), and the editor's preview (`_preview` in the context) never waits: with no copy yet it starts the query and says "still loading". Real renders wait for the first answer only.
+- `/api/awards-season?refresh=true` asked the awards one after another (two to three minutes, so the Emmys hadn't answered when pj looked); it now asks all of them at once. Its answer adds `loading` and `error` per award. A Wikidata timeout says "the query ran past Wikidata's one-minute limit".
+- The missing simposter-assets `awards/index.json` is logged as "No award sets from simposter-assets (HTTP 404); using the built-in ones" (debug), and the log says "nomination entries", which counts people.
+
+### Added
+- An **Awards** line under a real movie's preview: "Oscars: won 6 of 13 (98th Academy Awards)", or why it's not known yet (`awards_note` from `/api/overlay-preview-metadata`).
+
 ## v2.1.1-beta.1 (2026-12-25)
 
 First test build of v2.1.1 on the `v2.1-test` branch (image tag `v2.1-test`). 2.1.0 is what 2.1.0-beta.12 (`0ae7e87`) holds; this builds on it.

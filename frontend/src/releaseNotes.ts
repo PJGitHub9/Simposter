@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.2',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Awards season counted every person in a category, so One Battle After Another showed 10 Oscars won and 19 not won. A category now counts once (Best Picture is one, however many producers), and each nominee counts in acting and hosting categories. It should now show 6 won and 7 not won.',
+          'The overlay editor no longer waits up to a minute for Wikidata. The first time, the preview says the award is still loading, and a new Awards line under a real movie shows what Wikidata gave.',
+          '/api/awards-season?refresh=true now asks for all three awards at once and says why one failed.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.1',
     date: '2026-12-25',
     sections: [

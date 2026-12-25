@@ -68,7 +68,9 @@ _lock = threading.Lock()
 _fetch_locks: Dict[str, threading.Lock] = {}
 _sets: Optional[Dict[str, Dict[str, Any]]] = None
 _sets_checked = 0.0
-_tables: Dict[str, Dict[str, Any]] = {}   # award id -> {"fetched_at", "rows", "index", "error"}
+_tables: Dict[str, Dict[str, Any]] = {}   # award id -> {"fetched_at", "rows", "index"}
+_errors: Dict[str, str] = {}               # award id -> why the last ask failed
+_loading: set = set()                      # award ids being asked in the background
 
 
 # --------------------------------------------------------------------------
@@ -138,7 +140,7 @@ def award_sets(refresh: bool = False) -> Dict[str, Dict[str, Any]]:
         disk.write_text(json.dumps(remote), encoding="utf-8")
         merged.update(remote)
     except Exception as e:
-        logger.debug("[AWARDS] Couldn't read award sets from simposter-assets: %s", e)
+        logger.debug("[AWARDS] No award sets from simposter-assets (%s); using the built-in ones", _short_error(e))
         try:
             merged.update({k: v for k, v in json.loads(disk.read_text(encoding="utf-8")).items() if _valid_set(v)})
         except Exception:
@@ -155,7 +157,7 @@ def award_sets(refresh: bool = False) -> Dict[str, Dict[str, Any]]:
 def sparql(award_qid: str, since: str) -> str:
     """Every nomination and win in the award's categories at ceremonies on or
     after `since` (YYYY-MM-DD), on the title or on a person for the title."""
-    return f"""SELECT ?item ?who ?cat ?won ?ceremony ?ceremonyLabel ?date ?tmdbm ?tmdbt ?imdb WHERE {{
+    return f"""SELECT ?item ?who ?cat ?catLabel ?won ?ceremony ?ceremonyLabel ?date ?tmdbm ?tmdbt ?imdb WHERE {{
   ?cat (wdt:P31|wdt:P279|wdt:P361) wd:{award_qid} .
   {{ ?item p:P1411 ?st . ?st ps:P1411 ?cat . BIND(?item AS ?who) BIND(0 AS ?won) }}
   UNION {{ ?item p:P166 ?st . ?st ps:P166 ?cat . BIND(?item AS ?who) BIND(1 AS ?won) }}
@@ -180,10 +182,11 @@ def parse_rows(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for b in ((data or {}).get("results") or {}).get("bindings") or []:
         v = {k: (b.get(k) or {}).get("value") for k in
-             ("item", "who", "cat", "won", "ceremony", "ceremonyLabel", "date", "tmdbm", "tmdbt", "imdb")}
+             ("item", "who", "cat", "catLabel", "won", "ceremony", "ceremonyLabel", "date", "tmdbm", "tmdbt", "imdb")}
         if not v["item"] or not v["cat"] or not v["ceremony"] or not v["date"]:
             continue
         out.append({"item": _qid(v["item"]), "who": _qid(v["who"] or v["item"]), "cat": _qid(v["cat"]),
+                    "cat_label": v["catLabel"] or "",
                     "won": str(v["won"]) in ("1", "true"), "ceremony": _qid(v["ceremony"]),
                     "ceremony_label": v["ceremonyLabel"] or _qid(v["ceremony"]), "date": str(v["date"])[:10],
                     "tmdb_movie": v["tmdbm"], "tmdb_tv": v["tmdbt"], "imdb": v["imdb"]})
@@ -225,65 +228,112 @@ def _short_error(e: Exception) -> str:
     """A short reason: the HTTP status, or the kind of failure (not the whole query URL)."""
     resp = getattr(e, "response", None)
     if resp is not None and getattr(resp, "status_code", None):
+        body = ""
+        try:
+            body = resp.text[:4000]
+        except Exception:
+            pass
+        if "TimeoutException" in body or resp.status_code == 504:
+            return "the query ran past Wikidata's one-minute limit"
+        if resp.status_code == 429:
+            return "Wikidata asked Simposter to slow down"
         return f"HTTP {resp.status_code}"
     name = e.__class__.__name__
     return {"ConnectionError": "can't connect", "ProxyError": "can't connect", "Timeout": "timed out",
             "ReadTimeout": "timed out", "ConnectTimeout": "timed out"}.get(name, str(e)[:120] or name)
 
 
-def table(award_id: str, refresh: bool = False) -> Tuple[Optional[Dict[str, Any]], str]:
-    """({"rows", "index", "fetched_at"}, "") for an award, or (None, why)."""
-    aset = award_sets().get(award_id)
-    if not aset:
-        return None, f"no award set called {award_id}"
-    with _lock:
-        cached = _tables.get(award_id)
-        lock = _fetch_locks.setdefault(award_id, threading.Lock())
-    if cached and not refresh and time.time() - cached["fetched_at"] < TABLE_MAX_AGE:
-        return cached, ""
+CACHE_FORMAT = 2  # v2.1.1-beta.2: rows carry the category's name
+
+
+def _load_disk(award_id: str, aset: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     disk = _cache_dir() / f"{award_id}.json"
+    try:
+        saved = json.loads(disk.read_text(encoding="utf-8"))
+        if saved.get("award") != aset["wikidata_award"] or saved.get("format") != CACHE_FORMAT:
+            return None
+        return {"rows": saved["rows"], "index": _index(saved["rows"]), "fetched_at": float(saved["fetched_at"])}
+    except Exception:
+        return None
+
+
+def _refresh(award_id: str, aset: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
+    """Ask Wikidata now (one award at a time). Keeps the last good copy on failure."""
+    with _lock:
+        lock = _fetch_locks.setdefault(award_id, threading.Lock())
     with lock:
-        with _lock:
-            cached = _tables.get(award_id)
-        if cached and not refresh and time.time() - cached["fetched_at"] < TABLE_MAX_AGE:
-            return cached, ""
-        if not cached and not refresh and disk.is_file():
-            try:
-                saved = json.loads(disk.read_text(encoding="utf-8"))
-                if saved.get("award") == aset["wikidata_award"] and time.time() - float(saved["fetched_at"]) < TABLE_MAX_AGE:
-                    cached = {"rows": saved["rows"], "index": _index(saved["rows"]), "fetched_at": float(saved["fetched_at"])}
-                    with _lock:
-                        _tables[award_id] = cached
-                    return cached, ""
-            except Exception:
-                pass
         try:
             t0 = time.time()
             rows = _fetch_table(aset)
             entry = {"rows": rows, "index": _index(rows), "fetched_at": time.time()}
-            disk.write_text(json.dumps({"award": aset["wikidata_award"], "fetched_at": entry["fetched_at"],
-                                        "rows": rows}), encoding="utf-8")
+            (_cache_dir() / f"{award_id}.json").write_text(json.dumps(
+                {"award": aset["wikidata_award"], "format": CACHE_FORMAT, "fetched_at": entry["fetched_at"],
+                 "rows": rows}), encoding="utf-8")
             with _lock:
                 _tables[award_id] = entry
-            logger.info("[AWARDS] %s: %d nominations from Wikidata in %.1fs", aset["name"], len(rows), time.time() - t0)
+                _errors.pop(award_id, None)
+            if rows:
+                logger.info("[AWARDS] %s: %d nomination entries from Wikidata in %.1fs", aset["name"], len(rows), time.time() - t0)
+            else:
+                logger.warning("[AWARDS] %s: Wikidata listed no nominations for %s; its award set (simposter-assets "
+                               "awards/) may name the wrong item", aset["name"], aset["wikidata_award"])
             return entry, ""
         except Exception as e:
             why = f"Wikidata couldn't be reached for the {aset['name']} ({_short_error(e)})"
             logger.warning("[AWARDS] %s", why)
-            old = cached
-            if not old and disk.is_file():
-                try:
-                    saved = json.loads(disk.read_text(encoding="utf-8"))
-                    old = {"rows": saved["rows"], "index": _index(saved["rows"]), "fetched_at": float(saved["fetched_at"])}
-                except Exception:
-                    old = None
-            if old:
-                # Keep the last good copy; try again in an hour, not on every render.
-                old = {**old, "fetched_at": time.time() - TABLE_MAX_AGE + 3600}
-                with _lock:
-                    _tables[award_id] = old
-                return old, ""
-            return None, why
+            with _lock:
+                _errors[award_id] = why
+                old = _tables.get(award_id)
+                if old:
+                    # Keep the last good copy; try again in an hour, not on every render.
+                    old["fetched_at"] = time.time() - TABLE_MAX_AGE + 3600
+            return old, "" if old else why
+
+
+def _refresh_in_background(award_id: str, aset: Dict[str, Any]) -> None:
+    with _lock:
+        if award_id in _loading:
+            return
+        _loading.add(award_id)
+
+    def run():
+        try:
+            _refresh(award_id, aset)
+        finally:
+            with _lock:
+                _loading.discard(award_id)
+    threading.Thread(target=run, name=f"awards-{award_id}", daemon=True).start()
+
+
+def table(award_id: str, refresh: bool = False, wait: bool = False) -> Tuple[Optional[Dict[str, Any]], str]:
+    """({"rows", "index", "fetched_at"}, "") for an award, or (None, why).
+
+    Nothing waits on a new answer while an older one exists (one query can
+    take a minute): an answer older than 12 hours is used while a new one
+    loads in the background. With no answer at all yet, wait=True asks now
+    (a real render) and wait=False starts it in the background and says it's
+    loading (the editor's preview). refresh=True with wait=True asks now
+    (the status page). v2.1.1-beta.2."""
+    aset = award_sets().get(award_id)
+    if not aset:
+        return None, f"no award set called {award_id}"
+    if refresh and wait:
+        return _refresh(award_id, aset)
+    with _lock:
+        cached = _tables.get(award_id)
+    if cached is None:
+        cached = _load_disk(award_id, aset)
+        if cached is not None:
+            with _lock:
+                _tables[award_id] = cached
+    if cached is None and wait:
+        # The very first answer, for a render that isn't the editor's preview.
+        return _refresh(award_id, aset)
+    if cached is None or refresh or time.time() - cached["fetched_at"] >= TABLE_MAX_AGE:
+        _refresh_in_background(award_id, aset)
+    if cached is not None:
+        return cached, ""
+    return None, _errors.get(award_id) or f"the {aset['name']} are still loading from Wikidata (the first time takes up to a minute)"
 
 
 # --------------------------------------------------------------------------
@@ -295,6 +345,32 @@ def _parse_day(value: Any) -> Optional[_date]:
         return datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
     except (TypeError, ValueError):
         return None
+
+
+# Categories where each nominee is a nomination of their own (two actors from
+# one film in Best Supporting Actor are two). In every other category the
+# title has one nomination however many people share it (a film's producers
+# for Best Picture, two writers for a screenplay).
+_PERFORMANCE = re.compile(r"\b(actor|actress|performance|performer|lead|supporting|host)\b", re.I)
+
+
+def _count(rs: List[Dict[str, Any]]) -> Tuple[int, int]:
+    """(nominations, wins) for one title's rows at one ceremony: one per
+    category, or one per person in a performance category (v2.1.1-beta.2;
+    beta.1 counted every person in every category)."""
+    by_cat: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rs:
+        by_cat.setdefault(r["cat"], []).append(r)
+    noms = wins = 0
+    for cat_rows in by_cat.values():
+        people = {r["who"] for r in cat_rows if r["who"] != r["item"]}
+        if people and _PERFORMANCE.search(cat_rows[0].get("cat_label") or ""):
+            noms += len(people)
+            wins += len({r["who"] for r in cat_rows if r["won"] and r["who"] != r["item"]})
+        else:
+            noms += 1
+            wins += 1 if any(r["won"] for r in cat_rows) else 0
+    return noms, wins
 
 
 def values_for(rows: List[Dict[str, Any]], today: _date) -> Dict[str, Any]:
@@ -312,16 +388,14 @@ def values_for(rows: List[Dict[str, Any]], today: _date) -> Dict[str, Any]:
         return {"up_for": 0}
     day, ceremony = upcoming[0] if upcoming else past[0]
     rs = by_ceremony[ceremony]
-    # One nomination per category and nominee (two actors in one category are two).
-    noms = {(r["cat"], r["who"]) for r in rs}
-    wins = {(r["cat"], r["who"]) for r in rs if r["won"]}
-    out: Dict[str, Any] = {"up_for": len(noms), "ceremony_date": day.isoformat(), "ceremony": rs[0]["ceremony_label"]}
+    noms, wins = _count(rs)
+    out: Dict[str, Any] = {"up_for": noms, "ceremony_date": day.isoformat(), "ceremony": rs[0]["ceremony_label"]}
     if day >= today:
         out["days_to_ceremony"] = (day - today).days
     else:
         out["days_since_ceremony"] = (today - day).days
-        out["won"] = len(wins)
-        out["lost"] = len(noms - wins)
+        out["won"] = wins
+        out["lost"] = max(0, noms - wins)
     return out
 
 
@@ -362,7 +436,7 @@ def fill(ctx: Dict[str, Any], keys: List[str], notes: Dict[str, str]) -> None:
     today = _parse_day(ctx.get("today")) or _date.today()
     why = []
     for award_id in want:
-        entry, err = table(award_id)
+        entry, err = table(award_id, wait=not ctx.get("_preview"))
         if entry is None:
             why.append(err)
             continue
@@ -387,6 +461,7 @@ def status() -> Dict[str, Any]:
     for aid, s in sorted(award_sets().items()):
         t = _tables.get(aid)
         out.append({"id": aid, "name": s["name"], "wikidata_award": s["wikidata_award"], "years": s["years"],
-                    "nominations": len(t["rows"]) if t else None,
+                    "nominations": len(t["rows"]) if t else None, "loading": aid in _loading,
+                    "error": _errors.get(aid),
                     "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t["fetched_at"])) if t else None})
     return {"awards": out}

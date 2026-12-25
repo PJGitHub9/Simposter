@@ -586,7 +586,8 @@ def api_overlay_preview_metadata(
                     base, _, region = f.partition("@")
                     conds.append({"field": base, "op": "exists", **({"region": region} if region else {})})
                 stand_in = [{"type": "text_label", "conditions": conds}]
-                base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type}
+                base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type,
+                             "_preview": True}  # v2.1.1-beta.2: never wait on Wikidata here
                 if episode_key:
                     base_meta["episode_rating_key"] = str(episode_key)
                     try:  # its server's type, for its Maintainerr episode collections
@@ -597,6 +598,11 @@ def api_overlay_preview_metadata(
                 for f in wanted:
                     if ctx.get(f) not in (None, ""):
                         info[f] = ctx[f]
+                # v2.1.1-beta.2: say why awards values are missing (still loading from Wikidata...).
+                awards_note = (ctx.get("_notes") or {}).get("awards_season")
+                from ..awards_season import is_field as _is_awards_field
+                if awards_note and any(_is_awards_field(f) for f in wanted):
+                    info["awards_note"] = awards_note
             except Exception as extra_err:
                 logger.debug(f"[OVERLAY] Preview extra fields error: {extra_err}")
         # v2.1.0-beta.6: on a real title card, who has watched the episode, for the

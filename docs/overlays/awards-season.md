@@ -15,8 +15,10 @@ The won and not won pills sit on the bottom row and the "Up for" pills on the ro
 
 [Wikidata](https://www.wikidata.org), with no key needed. For each award, Simposter asks once and keeps the answer for 12 hours (in `config/cache/awards/`), so a render asks nothing. It lists every nomination and win in the award's categories at the ceremonies of the last 10 years, including those given to a person for the title (an actor's nomination counts for the film). Titles are matched by their TMDb or IMDb ID.
 
+One Wikidata query can take up to a minute. The editor's preview never waits for it: the first time, the **Awards** line under a real movie's preview says the award is still loading, and the values show once it's in. Renders and webhooks wait for the first answer only; after that, an answer older than 12 hours is used while the new one loads in the background.
+
 - A title's numbers are for its next ceremony if it has one, otherwise its latest.
-- **Up for** counts every nomination at that ceremony, including the ones it won. **Won** and **not won** are only known once the ceremony has passed.
+- **Up for** counts every nomination at that ceremony, including the ones it won. A category counts once however many people share it (a film's producers for Best Picture), except acting and hosting categories, where each nominee is a nomination of their own (two actors from one film up for Best Supporting Actor are two). This matches how the awards count them. **Won** and **not won** are only known once the ceremony has passed.
 - Wikidata is edited by volunteers. Big awards usually appear within hours of the announcement, but a nomination or result can take a while, and a result missing on the night means the nomination shows as not won until it's added.
 - If Wikidata can't be reached, the last answer is used. With no answer yet, nothing is drawn, and the render log says why.
 
@@ -41,4 +43,4 @@ The preview's **Example values** have an **Awards ceremony** test value: 20 days
 
 ## Award sets
 
-What Simposter asks Wikidata for each award (its Wikidata item and how many years back) comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository's `awards/` folder, read at most every 10 minutes, so an award can be fixed or added there without updating Simposter. The copies in `backend/awards/` are used when it can't be reached. `GET /api/awards-season` lists the awards and how many nominations the last answer had; `?refresh=true` asks Wikidata again.
+What Simposter asks Wikidata for each award (its Wikidata item and how many years back) comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository's `awards/` folder, read at most every 10 minutes, so an award can be fixed or added there without updating Simposter. The copies in `backend/awards/` are used when it can't be reached. To check them, open `http://<your Simposter address>/api/awards-season` in a browser (for example `http://192.168.1.10:8003/api/awards-season`). It lists each award, how many nomination entries Wikidata gave (one per person, so more than the nominations), and why the last ask failed, if it did. Add `?refresh=true` to the address to ask Wikidata again for all awards at once; that page can take a minute to load. Until simposter-assets has an `awards/` folder, the log says at debug level that it's using the built-in sets; that's expected.

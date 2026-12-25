@@ -1422,6 +1422,11 @@ const itemNeeds = computed(() => {
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
     || els.some(el => el.image_source === 'seerr_avatar')
   if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
+  // Awards season: also the count and ceremony, for the Awards line under the preview.
+  for (const k of [...used]) {
+    const id = AWARDS_SEASON_KEYS.has(k) ? AWARDS_SEASON.find(([a]) => k.startsWith(`${a}_`))?.[0] : undefined
+    if (id) for (const x of ['up_for', 'won', 'ceremony']) used.add(`${id}_${x}`)
+  }
   return { ratings, lists: configLists.value, types, fields: [...used].sort() }
 })
 const itemNeedsKey = computed(() => JSON.stringify([itemNeeds.value, previewCard.value ? watchedRuleNames() : []]))
@@ -1644,6 +1649,29 @@ const watchedSummary = computed(() => {
   const seen = m.watched_by
   if (Array.isArray(seen)) return seen.length ? `Yes (${seen.join(', ')})` : `Not yet, by ${watchedRuleNames().join(' or ')}`
   if (m.watched_note) return `Can't tell: ${String(m.watched_note)}. Cards stay sharp.`
+  return '—'
+})
+/** v2.1.1-beta.2: what Wikidata gave for the preview title, per award the overlay uses. */
+const awardsSummary = computed(() => {
+  const m = previewItemMetadata.value as Record<string, unknown>
+  const used = new Set<string>()
+  for (const el of selectedConfig.value?.elements || []) {
+    for (const k of [...textKeys(el), ...(el.conditions || []).map(c => String(c.field || '').toLowerCase())]) {
+      if (AWARDS_SEASON_KEYS.has(k)) used.add(AWARDS_SEASON.find(([id]) => k.startsWith(`${id}_`))?.[0] || '')
+    }
+  }
+  const parts: string[] = []
+  for (const [id, name] of AWARDS_SEASON) {
+    if (!used.has(id)) continue
+    const up = m[`${id}_up_for`]
+    if (up === undefined || up === null) continue
+    if (!Number(up)) { parts.push(`${name}: no nominations`); continue }
+    const at = m[`${id}_ceremony`] ? ` (${String(m[`${id}_ceremony`])})` : ''
+    if (m[`${id}_won`] !== undefined && m[`${id}_won`] !== null) parts.push(`${name}: won ${m[`${id}_won`]} of ${up}${at}`)
+    else parts.push(`${name}: up for ${up}${at}`)
+  }
+  if (parts.length) return parts.join('; ')
+  if (m.awards_note) return `Not known yet: ${String(m.awards_note)}`
   return '—'
 })
 const watchedValue = () => (previewWatched.value === 'yes' ? watchedRuleNames() : [])
@@ -4202,6 +4230,10 @@ onMounted(() => {
                   <div v-if="previewCard && watchedRuleNames().length" class="preview-value-field preview-value-wide">
                     <span>Watched</span>
                     <span class="item-val">{{ watchedSummary }}</span>
+                  </div>
+                  <div v-if="usesAwardsSeason" class="preview-value-field preview-value-wide">
+                    <span>Awards</span>
+                    <span class="item-val">{{ awardsSummary }}</span>
                   </div>
                   <template v-if="hasAnyRules">
                     <div class="preview-value-field">

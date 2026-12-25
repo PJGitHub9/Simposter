@@ -9,9 +9,14 @@ from backend import awards_season as aw
 from backend import overlay_engine
 
 
+CATS = {"Q100": "Academy Award for Best Picture", "Q101": "Academy Award for Best Director",
+        "Q102": "Academy Award for Best Supporting Actor", "Q103": "Academy Award for Best Film Editing"}
+
+
 def _b(item, cat, won, ceremony, label, day, tmdbm=None, tmdbt=None, imdb=None, who=None):
     w = "http://www.wikidata.org/entity/"
     row = {"item": {"value": w + item}, "who": {"value": w + (who or item)}, "cat": {"value": w + cat},
+           "catLabel": {"value": CATS.get(cat, cat)},
            "won": {"value": "1" if won else "0"}, "ceremony": {"value": w + ceremony},
            "ceremonyLabel": {"value": label}, "date": {"value": day + "T00:00:00Z"}}
     for k, v in (("tmdbm", tmdbm), ("tmdbt", tmdbt), ("imdb", imdb)):
@@ -24,6 +29,12 @@ ANSWER = {"results": {"bindings": [
     # A film at the 98th ceremony (2026-03-15): Best Picture (won), Director (lost)
     _b("Q1", "Q100", True, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867", imdb="tt30144839"),
     _b("Q1", "Q100", False, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867"),   # also listed as nominated
+    # its three producers won Best Picture too: still one award (beta.1 counted four)
+    _b("Q1", "Q100", True, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867", who="Q600"),
+    _b("Q1", "Q100", True, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867", who="Q601"),
+    _b("Q1", "Q100", True, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867", who="Q602"),
+    # the director lost: on the person and on the film, one nomination
+    _b("Q1", "Q101", False, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867", who="Q602"),
     _b("Q1", "Q101", False, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867"),
     # two actors for the film in one category: two nominations, one won
     _b("Q1", "Q102", True, "Q98", "98th Academy Awards", "2026-03-15", tmdbm="1054867", who="Q500"),
@@ -40,7 +51,7 @@ ANSWER = {"results": {"bindings": [
 
 def test_rows_and_values():
     rows = aw.parse_rows(ANSWER)
-    assert len(rows) == 8
+    assert len(rows) == 12
     idx = aw._index(rows)
     film = idx["movie:1054867"]
     after = aw.values_for(film, date(2026, 4, 24))
@@ -70,7 +81,7 @@ def test_fields_and_needs():
 def test_fill_uses_the_table_and_the_preview_today():
     rows = aw.parse_rows(ANSWER)
     real = aw.table
-    aw.table = lambda award_id, refresh=False: ({"rows": rows, "index": aw._index(rows), "fetched_at": time.time()}, "")
+    aw.table = lambda award_id, refresh=False, wait=False: ({"rows": rows, "index": aw._index(rows), "fetched_at": time.time()}, "")
     try:
         ctx = {"tmdb_id": 1054867, "media_type": "movie", "today": "2026-04-24"}
         notes = {}
@@ -112,22 +123,84 @@ def test_wikidata_down_keeps_the_last_good_copy():
         f.unlink()
     try:
         aw._fetch_table = ok
-        t, why = aw.table("oscars", refresh=True)
-        assert t and not why and len(t["rows"]) == 8 and calls == ["Q19020"]
+        t, why = aw.table("oscars", refresh=True, wait=True)
+        assert t and not why and len(t["rows"]) == 12 and calls == ["Q19020"]
         saved = json.loads((aw._cache_dir() / "oscars.json").read_text())
-        assert saved["award"] == "Q19020" and len(saved["rows"]) == 8
+        assert saved["award"] == "Q19020" and len(saved["rows"]) == 12
         aw._fetch_table = down
-        t, why = aw.table("oscars", refresh=True)
-        assert t and len(t["rows"]) == 8 and not why, "the last good copy"
+        t, why = aw.table("oscars", refresh=True, wait=True)
+        assert t and len(t["rows"]) == 12 and not why, "the last good copy"
         aw._tables.clear()
         (aw._cache_dir() / "oscars.json").unlink()
-        t, why = aw.table("oscars", refresh=True)
+        t, why = aw.table("oscars", refresh=True, wait=True)
         assert t is None and "Wikidata couldn't be reached" in why
     finally:
         aw._fetch_table = real
         aw._tables.clear()
 
 
+def test_a_render_never_waits_on_wikidata():
+    """beta.2: a query can take a minute, so renders use what's there and ask
+    Wikidata in the background."""
+    import threading
+    rows = aw.parse_rows(ANSWER)
+    gate = threading.Event()
+    real = aw._fetch_table
+
+    def slow(aset):
+        gate.wait(5)
+        return rows
+
+    aw._tables.clear()
+    aw._errors.clear()
+    for f in aw._cache_dir().glob("*.json"):
+        f.unlink()
+    try:
+        aw._fetch_table = slow
+        t0 = time.time()
+        t, why = aw.table("emmys")
+        assert t is None and "still loading" in why and time.time() - t0 < 1, why
+        ctx = {"tmdb_id": 1054867, "media_type": "movie", "_preview": True}
+        notes = {}
+        aw.fill(ctx, ["emmys_up_for"], notes)
+        assert "emmys_up_for" not in ctx and "still loading" in notes["awards_season"]
+        gate.set()
+        for _ in range(50):
+            if "emmys" in aw._tables:
+                break
+            time.sleep(0.05)
+        t, why = aw.table("emmys")
+        assert t and len(t["rows"]) == 12 and not why
+        # a real render with no answer yet waits for the first one
+        aw._tables.clear()
+        (aw._cache_dir() / "emmys.json").unlink()
+        ctx = {"tmdb_id": 1054867, "media_type": "movie", "today": "2026-04-24"}
+        aw.fill(ctx, ["emmys_won"], {})
+        assert ctx.get("emmys_won") == 2, ctx
+        # an old cache from beta.1 (no category names) is asked again
+        (aw._cache_dir() / "oscars.json").write_text(json.dumps({"award": "Q19020", "fetched_at": time.time(), "rows": []}))
+        assert aw._load_disk("oscars", aw.award_sets()["oscars"]) is None
+    finally:
+        gate.set()
+        aw._fetch_table = real
+        aw._tables.clear()
+        aw._errors.clear()
+
+
+def test_short_errors():
+    class R:
+        def __init__(self, code, text=""):
+            self.status_code, self.text = code, text
+
+    class E(Exception):
+        def __init__(self, r):
+            self.response = r
+    assert "one-minute limit" in aw._short_error(E(R(500, "java.util.concurrent.TimeoutException")))
+    assert aw._short_error(E(R(503))) == "HTTP 503"
+    assert "slow down" in aw._short_error(E(R(429)))
+
+
 if __name__ == "__main__":
     _harness.run([test_rows_and_values, test_fields_and_needs, test_fill_uses_the_table_and_the_preview_today,
-                  test_wikidata_down_keeps_the_last_good_copy])
+                  test_wikidata_down_keeps_the_last_good_copy, test_a_render_never_waits_on_wikidata,
+                  test_short_errors])
