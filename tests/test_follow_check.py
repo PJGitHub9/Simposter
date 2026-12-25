@@ -70,7 +70,7 @@ def test_changed_image_is_sent_and_recorded():
     r = rows()
     assert r[("poster", -1)]["image_id"] == "p2" and r[("poster", -1)]["status"] == "following"
     assert calls["notify"] == [(["The Matrix: poster updated in the set by bob"], [])], calls["notify"]
-    assert mf._get_state("last_feed_date") == date.today().isoformat()
+    assert mf._get_state("last_feed_date") == mediux_client._utc_today().isoformat()
 
 
 def test_changed_logo_is_sent():
@@ -142,9 +142,9 @@ def test_feed_window_capped_and_resumes():
     mf._set_state("last_feed_date", "2020-01-01")
     mf.run_check()
     since = calls["feed_since"][0]
-    assert (date.today() - since).days == 13, since
+    assert (mediux_client._utc_today() - since).days == 13, since
     mf.run_check()
-    assert calls["feed_since"][1] == date.today()
+    assert calls["feed_since"][1] == mediux_client._utc_today()
 
 
 def test_new_season_poster_followed():

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.3',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The nightly MediUX checks now ask MediUX only about titles with sets added or changed that day, as MediUX asks apps to: titles waiting for a first set, MediUX first titles and the switch to a higher-ranked creator. Before, they asked about every title, one a second. Sunday\'s full check still reads every title you follow.',
+          'When MediUX is down or asks Simposter to slow down without saying for how long, Simposter now waits as MediUX asks (10 minutes for a slow-down) before asking again.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.2',
     date: '2026-12-25',
     sections: [

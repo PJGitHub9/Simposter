@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.1.1-beta.3 (2026-12-25)
+
+Third test build of v2.1.1 on the `v2.1-test` branch (image tag `v2.1-test`): MediUX's good-client rules (https://docs.mediux.io/api/guides/good-client/), from pj's ask.
+
+### Changed
+- **Sync from the feed, not every title.** The nightly checks no longer read every waiting, MediUX first or switchable title from MediUX. `/feeds/media-sets/{day}` entries name the title a set is for by MediUX id (`entity: {kind, id, title, year}`; checked against the live feed for 2026-12-25: 14 showSet/show, 6 movieSet/movie). New `mediux_ids` table: each title's MediUX id (and a film's collection id), learnt whenever its sets are read (`_fetch`), a 404 lookup kept as "MediUX doesn't know it". `mediux_client.changes_since()` / `changes_after()` collect the feed's set ids, entities and names over days, each ended day read once per process and today at most every 5 minutes (shared by every check in a run; `changed_set_ids()` now uses it); `title_changed()` says whether a title should be read: the feed was incomplete (a day missing or truncated, or older than 14 days), its id isn't known or was learnt over 30 days ago, its id (or, for a film, its collection's) is in the feed, or MediUX didn't know it and an entry has its name.
+  - **Titles waiting for a first set** (`mediux_noset.check`): each title's feed window starts at its own last look, so a title over the daily cap of 100 stays due. Titles the feed shows unchanged are marked looked at with no request. A title whose cached sets already have a set it would take (a ranking change) is read too. The weekly full check now reads only the due titles and the titles MediUX didn't know (their lookup again), not every waiting title.
+  - **MediUX first** (`mediux_first.check_all`): the daily check reads a title fresh (once, `fetch_sets_now`) only when the feed points to it or nothing is cached, then works from the cache; before, every title was read through the 24 h cache each day. The feed window is kept in `first_feed_date`. The weekly full check (`run_check(full)` now passes `full`) still reads every title through the 24 h cache, one a second, so removed sets are noticed (the feed can't show removals).
+  - **Switch to a higher-ranked creator** (`mediux_upgrade.check`): same rule, per title from its last look; unchanged titles use their cached sets (a ranking change still switches them), and the daily cap of 100 counts reads only.
+- Feed days are UTC days: the follow check's dates now use the UTC date. Before, with the container's time zone east of UTC, the 04:MM local check asked for a day that hadn't started in UTC, got a 404 and re-read every followed set.
+
+### Fixed
+- **429 with no Retry-After** now holds every request for 10 minutes (MediUX's guide), not 30 seconds.
+- **503** now holds every request until its Retry-After (30 s when none) instead of letting the next title's request through; the run still stops and tries again next time.
+
 ## v2.1.1-beta.2 (2026-12-25)
 
 Second test build of v2.1.1 on the `v2.1-test` branch, from pj's test of beta.1 on One Battle After Another.

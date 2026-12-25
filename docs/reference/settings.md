@@ -44,7 +44,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 | Topic | How it works |
 |---|---|
 | **When** | A creator higher in your list than the one a title follows posts a set for it |
-| **What happens** | The nightly check imports that set and follows it instead (up to 100 titles a night, oldest look first, all of them in the weekly full check) and sends a notification |
+| **What happens** | The nightly check imports that set and follows it instead (only titles with sets added or changed on MediUX since the last look, up to 100 a night, oldest look first; a ranking change is worked out from the sets read before) and sends a notification |
 | **Creators outside your list** | Never switched to. A title following one switches as soon as one of your creators has a set. |
 | **Kept** | Pieces you stopped or changed by hand, and title cards you picked by hand |
 | **Pieces the new set lacks** | Stay on the old set, or get the show's Batch Edit **Fill with** choice, until the new creator adds them |

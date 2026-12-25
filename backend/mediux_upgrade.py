@@ -39,8 +39,13 @@ _TABLE = """
         PRIMARY KEY (group_id, media_type, item_key)
     )"""
 
-# Titles looked at per daily check (oldest look first); the weekly full check
-# looks at all. MediUX's 24 h set cache keeps it to one request a title a day.
+# MediUX asks apps to sync from its feeds rather than check every title. A
+# followed title's sets are read from MediUX only when the changed-sets feed
+# since its last look has a set for it (or can't tell, or its MediUX id isn't
+# known yet); the others are worked out from the sets cached before, so a
+# ranking change still switches them. At most _DAILY_LIMIT titles are read a
+# daily run (oldest look first; the rest stay due), every due title on the
+# weekly run, one title a second.
 _DAILY_LIMIT = 100
 _GAP = 1.0
 
@@ -168,10 +173,10 @@ def _plan(rows: List[Dict[str, Any]], wanted: List[Dict[str, Any]]):
 def check(full: bool = False, fetched: Optional[Dict[tuple, Any]] = None) -> Dict[str, Any]:
     """Switch followed titles to a better-ranked creator's set where one is
     out. `fetched`: sets already read this run, by (media_type, tmdb_id).
-    Returns {checked, updated: [Line], errors, skipped_outage}. Never raises."""
+    Returns {checked, updated: [Line], errors, skipped_outage, asked}. Never raises."""
     from . import mediux_client, mediux_first, mediux_follow as mf, mediux_gaps, mediux_ranking as mr
     from .notify_lines import Line, library_name
-    result: Dict[str, Any] = {"checked": 0, "updated": [], "errors": [], "skipped_outage": False}
+    result: Dict[str, Any] = {"checked": 0, "updated": [], "errors": [], "skipped_outage": False, "asked": 0}
     try:
         if not is_on():
             return result
@@ -182,8 +187,6 @@ def check(full: bool = False, fetched: Optional[Dict[tuple, Any]] = None) -> Dic
     except Exception as e:
         result["errors"].append(str(e))
         return result
-    if not full:
-        todo = todo[:_DAILY_LIMIT]
     hand = hand_too()
     fetched = fetched if fetched is not None else {}
     asked = 0
@@ -202,15 +205,31 @@ def check(full: bool = False, fetched: Optional[Dict[tuple, Any]] = None) -> Dic
             pieces, skip_seasons, skip_cards = _plan(rows, wanted)
             if not pieces:
                 continue
+            started = _now()
             if (mt, tmdb_id) in fetched:
                 sets = fetched[(mt, tmdb_id)]
             else:
-                if asked:
-                    time.sleep(_GAP)
-                asked += 1
-                sets = mediux_client.get_show_sets(tmdb_id) if mt == "tv" else mediux_client.get_movie_sets(tmdb_id)
+                ch = mediux_client.changes_after(_looked(gid, mt, ikey))
+                if ch is None:
+                    result["skipped_outage"] = True
+                    break
+                kind = "movie" if mt == "movie" else "show"
+                cached = (mediux_client._read_cache(mt, tmdb_id, any_age=True)
+                          or mediux_client._read_cache(kind, tmdb_id, any_age=True))
+                if cached is not None and not mediux_client.title_changed(mt, tmdb_id, ch, title):
+                    sets = cached  # nothing new on MediUX for it since the last look
+                else:
+                    if not full and asked >= _DAILY_LIMIT:
+                        continue  # left for the next check (its last look stays as it was)
+                    if asked:
+                        time.sleep(_GAP)
+                    asked += 1
+                    sets = mediux_client.fetch_sets_now(mt, tmdb_id)
+                    if sets is None:
+                        result["skipped_outage"] = True
+                        break
                 fetched[(mt, tmdb_id)] = sets
-            _set(gid, mt, ikey, looked_at=_now())
+            _set(gid, mt, ikey, looked_at=started)
             result["checked"] += 1
             best = mf.pick_ranked(sets or [], rk, pieces, fallback_popular=False)
             followed = {str(r.get("set_id")) for r in rows if r["status"] == "following"}
@@ -239,4 +258,5 @@ def check(full: bool = False, fetched: Optional[Dict[tuple, Any]] = None) -> Dic
             result["errors"].extend(f"{title}: {e}" for e in (out.get("errors") or [])[:3])
         except Exception as e:
             result["errors"].append(f"{title}: {e}")
+    result["asked"] = asked
     return result

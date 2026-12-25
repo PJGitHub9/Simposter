@@ -43,8 +43,16 @@ _TABLE = """
         PRIMARY KEY (group_id, media_type, item_key)
     )"""
 
-# Titles looked at per daily check (oldest look first); the weekly full check
-# looks at all of them. One title a second, like the full follow check.
+# Which titles are looked at (MediUX asks apps to sync from its feeds, not
+# to check every title): a title is read from MediUX only when the
+# changed-sets feed since its last look has a set for it (by its MediUX id;
+# by name when MediUX didn't know the title), when its MediUX id isn't known
+# yet, when the feed can't tell (a day missing or truncated, or the last look
+# was over 13 days ago), or when its cached sets already have a set it would
+# take (the creator ranking changed). The weekly full check also tries again
+# the titles MediUX didn't know. At most _DAILY_LIMIT titles a daily run
+# (oldest look first; the rest stay due), every due title on the weekly
+# run, one title a second.
 _DAILY_LIMIT = 100
 _GAP = 1.0
 
@@ -113,11 +121,37 @@ def remove(group_id: str, media_type: str, item_key: str) -> int:
         return 0
 
 
-def _touch(r: Dict[str, Any]) -> None:
+def _touch(r: Dict[str, Any], when: Optional[str] = None) -> None:
     with db.get_db() as conn:
         conn.execute("UPDATE mediux_follow_noset SET checked_at=? WHERE group_id=? AND media_type=? AND item_key=?",
-                     (_now(), r["group_id"], r["media_type"], r["item_key"]))
+                     (when or _now(), r["group_id"], r["media_type"], r["item_key"]))
         conn.commit()
+
+
+def _pick(r: Dict[str, Any], sets: List[Dict[str, Any]], rk: Optional[List[str]]) -> Optional[Dict[str, Any]]:
+    from . import mediux_follow as mf
+    pieces = json.loads(r["pieces"] or "[]")
+    if r["source"] == "ranking":
+        return mf.pick_ranked(sets or [], rk or [], pieces, bool(r["fallback_popular"]))
+    return mf.pick_set(sets or [], "" if r["source"] == "popular" else (r["creator"] or ""), pieces)
+
+
+def _due(r: Dict[str, Any], full: bool, rk: Optional[List[str]]) -> Optional[bool]:
+    """Should this waiting title be read from MediUX now? None when the feed
+    can't be read (MediUX down)."""
+    from . import mediux_client
+    mt, tmdb_id = r["media_type"], int(r["tmdb_id"])
+    ch = mediux_client.changes_after(r.get("checked_at"))
+    if ch is None:
+        return None
+    if mediux_client.title_changed(mt, tmdb_id, ch, r.get("title")):
+        return True
+    known = mediux_client.known_id(mt, tmdb_id)
+    if full and known and known["mediux_id"] is None:
+        return True  # MediUX didn't know the title: ask again once a week
+    cached = (mediux_client._read_cache(mt, tmdb_id, any_age=True)
+              or mediux_client._read_cache("movie" if mt == "movie" else "show", tmdb_id, any_age=True))
+    return bool(cached) and _pick(r, cached, rk) is not None
 
 
 def fill(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id, title: str,
@@ -177,11 +211,7 @@ def look(r: Optional[Dict[str, Any]], rk: Optional[List[str]] = None) -> Dict[st
         res["checked"] = True
         _touch(r)
         pieces = json.loads(r["pieces"] or "[]")
-        if r["source"] == "ranking":
-            s = mf.pick_ranked(sets or [], mediux_ranking.ranking() if rk is None else rk, pieces,
-                               bool(r["fallback_popular"]))
-        else:
-            s = mf.pick_set(sets or [], "" if r["source"] == "popular" else (r["creator"] or ""), pieces)
+        s = _pick(r, sets, (mediux_ranking.ranking() if rk is None else rk) if r["source"] == "ranking" else None)
         if not s:
             return res
         ov = ({"template_id": r["overlay_template_id"], "preset_id": r["overlay_preset_id"]}
@@ -218,27 +248,49 @@ def look(r: Optional[Dict[str, Any]], rk: Optional[List[str]] = None) -> Dict[st
 
 
 def check(full: bool = False) -> Dict[str, Any]:
-    """Look for a set for each waiting title; import the first one found.
-    Returns {checked, updated, errors, skipped_outage}. Never raises."""
+    """Look for a set for each waiting title the changed-sets feed points to
+    (see _DAILY_LIMIT); import the first one found. Titles the feed shows
+    unchanged are marked as looked at without asking MediUX. Returns
+    {checked, updated, errors, skipped_outage, feed_skipped}. Never raises."""
     import time
     from . import mediux_first, mediux_ranking
-    result: Dict[str, Any] = {"checked": 0, "updated": [], "errors": [], "skipped_outage": False}
+    result: Dict[str, Any] = {"checked": 0, "updated": [], "errors": [], "skipped_outage": False,
+                              "feed_skipped": 0}
     try:
         todo = rows()
     except Exception as e:
         result["errors"].append(str(e))
         return result
-    if not full:
-        todo = todo[:_DAILY_LIMIT]
     rk = None
-    for n, r in enumerate(todo):
+    due: List[Dict[str, Any]] = []
+    for r in todo:
         try:
             if mediux_first.is_on(r["group_id"], r["media_type"], int(r["tmdb_id"])):
                 continue  # MediUX first looks for sets itself
-            if n:
-                time.sleep(_GAP)
             if rk is None and r["source"] == "ranking":
                 rk = mediux_ranking.ranking()
+            started = _now()
+            d = _due(r, full, rk)
+            if d is None:
+                result["skipped_outage"] = True
+                break
+            if d:
+                due.append(r)
+            else:
+                _touch(r, started)  # the feed says nothing new for it up to now
+                result["feed_skipped"] += 1
+        except Exception as e:
+            result["errors"].append(f"{r.get('title') or r.get('item_key')}: {e}")
+    if result["skipped_outage"]:
+        logger.info("[MEDIUX_NOSET] MediUX's changed-sets feed is unavailable; trying again next run")
+        return result
+    limit = len(due) if full else _DAILY_LIMIT
+    asked = 0
+    for r in due[:limit]:
+        try:
+            if asked:
+                time.sleep(_GAP)
+            asked += 1
             res = look(r, rk)
             if res["outage"]:
                 result["skipped_outage"] = True
@@ -249,7 +301,8 @@ def check(full: bool = False) -> Dict[str, Any]:
             result["errors"].extend(res["errors"])
         except Exception as e:
             result["errors"].append(f"{r.get('title') or r.get('item_key')}: {e}")
-    if result["checked"] or result["updated"]:
-        logger.info("[MEDIUX_NOSET] Looked for sets for %d title(s); %d found", result["checked"],
-                    len(result["updated"]))
+    if result["checked"] or result["updated"] or len(due) > limit:
+        logger.info("[MEDIUX_NOSET] Looked for sets for %d title(s) the feed pointed to (%d found, %d left for "
+                    "the next check); %d unchanged", result["checked"], len(result["updated"]),
+                    max(0, len(due) - limit), result["feed_skipped"])
     return result
