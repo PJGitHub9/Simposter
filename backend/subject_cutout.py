@@ -418,8 +418,51 @@ def subject_mask(img: Image.Image) -> Tuple[Optional[Image.Image], str]:
     if cover > MAX_COVER:
         return None, f"the whole art looks like the subject ({cover:.0%} of the poster)"
     # Firm up the soft edge a little: model output fades over many pixels.
-    mask = mask.point(lambda v: 0 if v < 64 else 255 if v > 192 else int((v - 64) * 2))
-    return mask.filter(ImageFilter.GaussianBlur(1.2)), ""
+    firm = mask.point(lambda v: 0 if v < 64 else 255 if v > 192 else int((v - 64) * 2))
+    # v2.1.0-beta.10: gaps the model left inside the subject (a face it was
+    # unsure of, surrounded by beard and hat) become solid, so the title can't
+    # show through them.
+    try:
+        from PIL import ImageChops
+        firm = ImageChops.lighter(firm, fill_holes(mask))
+    except Exception as e:  # noqa: BLE001 - the plain mask still works
+        logger.debug("[CUTOUT] Couldn't fill gaps in the mask: %s", e)
+    return firm.filter(ImageFilter.GaussianBlur(1.2)), ""
+
+
+# Gaps inside the subject up to this share of the art are filled (v2.1.0-beta.10).
+MAX_HOLE = 0.02
+
+
+def fill_holes(mask: Image.Image, max_hole: float = MAX_HOLE, work_w: int = 256) -> Image.Image:
+    """White where mask has a gap fully inside the subject (not reachable from
+    the art's edge through background) that is smaller than max_hole of the
+    art; black elsewhere. Found on a small copy, then scaled back up."""
+    import numpy as np
+    from PIL import ImageDraw
+    w, h = mask.size
+    sw = min(work_w, w)
+    sh = max(1, round(h * sw / w))
+    small = mask.resize((sw, sh), Image.BILINEAR).point(lambda v: 255 if v >= 128 else 0)
+    pad = Image.new("L", (sw + 2, sh + 2), 0)
+    pad.paste(small, (1, 1))
+    ImageDraw.floodfill(pad, (0, 0), 128)            # background joined to the edge
+    a = np.array(pad)[1:-1, 1:-1]
+    fill = np.zeros(a.shape, np.uint8)
+    # .copy(): an image made with fromarray shares numpy's memory and is
+    # read-only, so floodfill on it would change nothing.
+    work = Image.fromarray(np.where(a == 0, 0, 255).astype(np.uint8)).copy()
+    limit = max_hole * sw * sh
+    for y, x in zip(*np.nonzero(a == 0)):             # each enclosed gap once
+        if work.getpixel((int(x), int(y))) != 0:
+            continue
+        ImageDraw.floodfill(work, (int(x), int(y)), 100)
+        arr = np.array(work)
+        gap = arr == 100
+        if gap.sum() <= limit:
+            fill[gap] = 255
+        work = Image.fromarray(np.where(gap, 255, arr).astype(np.uint8)).copy()
+    return Image.fromarray(fill).resize((w, h), Image.BILINEAR).point(lambda v: 255 if v >= 128 else 0)
 
 
 def wanted(options: Dict[str, Any]) -> Tuple[bool, bool]:
@@ -434,9 +477,38 @@ def title_of(options: Dict[str, Any]) -> str:
     return f"{title} ({year})" if title and year else (title or "this poster")
 
 
-# A logo or text with less than this share of itself left in view after the
-# subject goes in front is drawn in front instead (v2.1.0-beta.6).
-MIN_VISIBLE = 0.35
+# v2.1.0-beta.10: when the subject would hide more than this share of any
+# line of the logo or text, the whole logo or text is drawn in front instead
+# (preset option subject_max_hidden, in percent). beta.6 to 9 judged the
+# whole logo at once with 65%, so a two-line logo could lose most of a line.
+MAX_HIDDEN_DEFAULT = 40
+LINE_GAP = 6  # empty rows (px) that separate two lines
+
+
+def max_hidden(options: Dict[str, Any]) -> float:
+    try:
+        v = float(options.get("subject_max_hidden", MAX_HIDDEN_DEFAULT))
+    except (TypeError, ValueError):
+        v = MAX_HIDDEN_DEFAULT
+    return min(100.0, max(0.0, v)) / 100.0
+
+
+def _lines(rows) -> list:
+    """(start, end) row bands that hold drawn pixels, split at LINE_GAP empty rows."""
+    bands, start, empty = [], None, 0
+    for y, has in enumerate(rows):
+        if has:
+            if start is None:
+                start = y
+            empty = 0
+        elif start is not None:
+            empty += 1
+            if empty >= LINE_GAP:
+                bands.append((start, y - empty + 1))
+                start, empty = None, 0
+    if start is not None:
+        bands.append((start, len(rows) - empty))
+    return bands
 
 
 class Layering:
@@ -453,6 +525,7 @@ class Layering:
                  raw: Optional[Image.Image] = None,
                  place: Optional[Callable[[Image.Image], Image.Image]] = None):
         self.logo, self.text = wanted(options)
+        self.max_hidden = max_hidden(options)
         self.what = what
         self.raw = raw
         self.place = place
@@ -495,16 +568,20 @@ class Layering:
             return canvas
         under = self._under if self._under.mode == canvas.mode else self._under.convert(canvas.mode)
         self._under = None
-        # What the logo or text drew, and how much of it the subject would cover.
+        # What the logo or text drew, and how much of each of its lines the
+        # subject would cover.
+        import numpy as np
         from PIL import ImageChops
-        drawn = ImageChops.difference(under.convert("RGB"), canvas.convert("RGB")).convert("L").point(
-            lambda v: 255 if v > 24 else 0)
-        drawn_px = sum(drawn.histogram()[255:])
-        if drawn_px:
-            hidden = ImageChops.multiply(drawn, self.mask.point(lambda v: 255 if v > 127 else 0))
-            hidden_px = sum(hidden.histogram()[255:])
-            if drawn_px - hidden_px < MIN_VISIBLE * drawn_px:
-                logger.info("[CUTOUT] Keeping the %s in front for %s: the subject would cover %.0f%% of it",
-                            self._part, self.what, 100.0 * hidden_px / drawn_px)
-                return canvas
+        drawn = np.asarray(ImageChops.difference(under.convert("RGB"), canvas.convert("RGB")).convert("L")) > 24
+        if drawn.any():
+            hard = np.asarray(self.mask) > 127
+            for top, bottom in _lines(drawn.any(axis=1)):
+                ink = drawn[top:bottom]
+                n = int(ink.sum())
+                share = float((ink & hard[top:bottom]).sum()) / n if n else 0.0
+                if n and share > self.max_hidden:
+                    logger.info("[CUTOUT] Keeping the %s in front for %s: the subject would cover %.0f%% of one of "
+                                "its lines (more than %.0f%%)", self._part, self.what, 100 * share,
+                                100 * self.max_hidden)
+                    return canvas
         return Image.composite(under, canvas, self.mask)

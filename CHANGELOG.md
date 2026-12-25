@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.0-beta.10 (2026-12-25)
+
+Tenth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): title behind the subject fixes from pj's test on Violent Night (two-line logo; "Night" showed through Santa's face and was mostly hidden).
+
+### Changed
+- **Per-line hidden check.** `Layering.put_back()` splits what the logo or text drew into lines (row bands with ink, split at 6 empty rows; `_lines()`) and draws the whole logo or text in front when the subject would cover more than `subject_max_hidden` percent of any one line (preset option, default 40; slider **Hide at most** on the Logo and Text tabs of both editors, and in Batch Edit). Replaces beta.6's whole-logo check (`MIN_VISIBLE`, in front only above 65% hidden), which let a two-line logo lose most of one line.
+
+### Fixed
+- **Gaps inside the subject.** `subject_cutout.fill_holes()` finds parts of the model's mask that are not subject but are fully enclosed by it (not joined to the art's edge; on a 256-px-wide copy, flood fill) and smaller than `MAX_HOLE` (2% of the art), and `subject_mask()` makes them solid, so a title can't show through a face the model was unsure of. Bigger openings and background that reaches the edge stay open. Cached masks are the model's raw output, so old cache entries get the fill too. About 0.15 s per poster.
+
 ## v2.1.0-beta.9 (2026-12-25)
 
 Ninth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).

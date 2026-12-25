@@ -80,6 +80,7 @@ const LOOK_FIELDS: PresetField[] = [
 ]
 const SUBJECT_LOGO_FIELDS: PresetField[] = [
   { key: 'subject_behind_logo', label: 'Logo behind the subject', group: 'logo', section: 'Behind the subject', type: 'bool', showIf: hasLogo },
+  { key: 'subject_max_hidden', label: 'Hide at most (% of a line)', group: 'logo', section: 'Behind the subject', type: 'number', min: 0, max: 100, default: '40', showIf: (v: ValueOf) => !!v('subject_behind_logo') || !!v('subject_behind_text') },
 ]
 const textShadowOn = (v: ValueOf) => textOn(v) && !!v('shadow_enabled')
 const outlineOn = (v: ValueOf) => textOn(v) && !!v('stroke_enabled')

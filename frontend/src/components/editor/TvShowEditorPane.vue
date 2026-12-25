@@ -4410,6 +4410,11 @@ watch(tmdbId, () => {
               <input type="checkbox" v-model="options.subjectBehindLogo" />
               <span>Put the logo behind the subject</span>
             </label>
+            <div v-if="options.subjectBehindLogo" class="field-group">
+              <label>Hide at most {{ options.subjectMaxHidden }}% of a line</label>
+              <input v-model.number="options.subjectMaxHidden" type="range" min="0" max="100" step="5" />
+              <div class="field-hint">When the subject would hide more of any line of the logo, the whole logo is drawn in front instead.</div>
+            </div>
               <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; Advanced &gt; Title behind the subject. Until then the poster renders as usual.</div>
               <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
           </EditorCard>
@@ -4445,6 +4450,11 @@ watch(tmdbId, () => {
                 <input type="checkbox" v-model="options.subjectBehindText" />
                 <span>Put the text behind the subject</span>
               </label>
+            <div v-if="options.subjectBehindText" class="field-group">
+              <label>Hide at most {{ options.subjectMaxHidden }}% of a line</label>
+              <input v-model.number="options.subjectMaxHidden" type="range" min="0" max="100" step="5" />
+              <div class="field-hint">When the subject would hide more of any line of the text, the whole text is drawn in front instead.</div>
+            </div>
                 <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; Advanced &gt; Title behind the subject. Until then the poster renders as usual.</div>
                 <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
             </EditorCard>

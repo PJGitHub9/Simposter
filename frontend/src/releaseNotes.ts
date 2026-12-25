@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.0-beta.10',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Title behind the subject checks each line of the logo or text: if the subject would hide more than 40% of any line, the whole title is drawn in front. A new Hide at most slider sets the share.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'The title no longer shows through gaps inside the subject, like a face framed by a beard and hat.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.0-beta.9',
     date: '2026-12-25',
     sections: [

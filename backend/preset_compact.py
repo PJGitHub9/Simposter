@@ -53,6 +53,7 @@ RENDER_DEFAULTS: dict[str, Any] = {
     # Title behind the subject and poster looks (v2.1.0)
     "subject_behind_logo": False,
     "subject_behind_text": False,
+    "subject_max_hidden": 40,
     "look_type": "none",
     "look_strength": 1.0,
     "look_from_poster": False,

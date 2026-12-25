@@ -273,10 +273,53 @@ def test_other_pip_failures_say_check_the_network():
         subprocess.run = real
 
 
+def test_gaps_inside_the_subject_are_filled():
+    """v2.1.0-beta.10: a gap the model leaves inside the subject (a face inside
+    beard and hat) becomes solid; background joined to the edge, and gaps
+    bigger than MAX_HOLE, stay open."""
+    from PIL import ImageDraw
+    m = Image.new("L", (400, 600), 0)
+    d = ImageDraw.Draw(m)
+    d.rectangle((100, 100, 300, 500), fill=255)      # the subject
+    d.ellipse((170, 170, 230, 230), fill=90)          # an unsure face inside it
+    d.rectangle((100, 300, 160, 340), fill=0)         # a notch open to the outside
+    big = Image.new("L", (400, 600), 0)
+    ImageDraw.Draw(big).rectangle((20, 20, 380, 580), fill=255)
+    ImageDraw.Draw(big).rectangle((60, 60, 340, 540), fill=0)   # a big hole (a ring), not a gap
+    f = sc.fill_holes(m)
+    assert f.getpixel((200, 200)) == 255
+    assert f.getpixel((130, 320)) == 0 and f.getpixel((50, 50)) == 0
+    assert sc.fill_holes(big).getpixel((200, 300)) == 0
+
+
+def test_a_line_hidden_too_much_keeps_the_title_in_front():
+    """v2.1.0-beta.10: the check is per line. A two-line title whose second
+    line would be half hidden stays in front at the default (40%), and goes
+    behind when the preset allows 60%."""
+    from PIL import ImageDraw
+    under = Image.new("RGB", (400, 400), (10, 10, 10))
+    titled = under.copy()
+    d = ImageDraw.Draw(titled)
+    d.rectangle((50, 40, 350, 80), fill=(250, 250, 250))     # line 1: VIOLENT
+    d.rectangle((50, 140, 350, 200), fill=(200, 20, 20))     # line 2: Night
+    mask = Image.new("L", (400, 400), 0)
+    ImageDraw.Draw(mask).rectangle((200, 120, 400, 400), fill=255)   # covers half of line 2 only
+    for opts, front in (({"subject_behind_logo": True}, True),
+                        ({"subject_behind_logo": True, "subject_max_hidden": 60}, False)):
+        lay = sc.Layering(opts, "test")
+        lay.tried, lay.mask = True, mask
+        lay.take(under, True)
+        out = lay.put_back(titled.copy())
+        assert (out.getpixel((300, 170)) == (200, 20, 20)) is front, (opts, out.getpixel((300, 170)))
+    assert sc._lines([1, 1, 0, 0, 1]) == [(0, 5)] and sc._lines([1] * 3 + [0] * 8 + [1] * 2) == [(0, 3), (11, 13)]
+    assert sc.max_hidden({}) == 0.4 and sc.max_hidden({"subject_max_hidden": "abc"}) == 0.4
+
+
 if __name__ == "__main__":
     _harness.run([test_not_installed_renders_as_usual, test_pip_failure_is_clear_and_leaves_nothing, test_no_build_of_the_tested_version_falls_back,
                   test_other_pip_failures_say_check_the_network,
                   test_checksum_mismatch_deletes_the_download, test_install_then_remove,
                   test_no_subject_and_all_subject_fall_back, test_logo_goes_behind_the_subject_and_mask_is_cached,
                   test_subject_never_hides_the_whole_logo, test_subject_is_found_on_the_raw_art,
-                  test_mask_cache_is_trimmed, test_log_lines_name_the_title])
+                  test_mask_cache_is_trimmed, test_log_lines_name_the_title, test_gaps_inside_the_subject_are_filled,
+                  test_a_line_hidden_too_much_keeps_the_title_in_front])

@@ -23,6 +23,8 @@ export const LOOK_DEFAULTS = {
   // v2.1.0-beta.4: title behind the subject (backend/subject_cutout.py, opt-in add-on).
   subjectBehindLogo: false,
   subjectBehindText: false,
+  // v2.1.0-beta.10: a line of the logo or text hidden more than this (%) goes in front.
+  subjectMaxHidden: 40,
 }
 
 export type LookFields = typeof LOOK_DEFAULTS
@@ -42,6 +44,7 @@ export function lookPayload(o: LookFields): Record<string, unknown> {
     look_dot_size: o.lookDotSize,
     subject_behind_logo: o.subjectBehindLogo,
     subject_behind_text: o.subjectBehindText,
+    subject_max_hidden: o.subjectMaxHidden,
   }
 }
 
@@ -64,6 +67,7 @@ export function applyLookFromPreset(p: Record<string, unknown>, o: LookFields): 
   if (num(p.look_dot_size) !== null) o.lookDotSize = num(p.look_dot_size) as number
   o.subjectBehindLogo = !!p.subject_behind_logo
   o.subjectBehindText = !!p.subject_behind_text
+  if (num(p.subject_max_hidden) !== null) o.subjectMaxHidden = num(p.subject_max_hidden) as number
 }
 
 export const lookSummary = (o: LookFields): string =>

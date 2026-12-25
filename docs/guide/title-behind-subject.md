@@ -36,7 +36,8 @@ Both come from the rembg project's releases. Switching model downloads the new o
 
 - **Order:** background art, then the logo and text, then the subject cut from the art on top, then the overlays above the logo.
 - **No clear subject** (a flat graphic poster, a landscape): the poster renders as usual, and the log says why.
-- **The logo or text stays readable:** if the subject would cover more than about two thirds of it, that one is drawn in front as usual, and the log names the title.
+- **The logo or text stays readable:** each line of it is checked on its own. If the subject would hide more than **Hide at most** (40% by default; a slider on the Logo and Text tabs, and in Batch Edit) of any line, the whole logo or text is drawn in front as usual, and the log names the title and how much was covered. Set it to 100% to always keep it behind.
+- **Gaps in the subject are filled:** the model is sometimes unsure about part of the subject, like a face framed by a beard and hat, and the title would show through it. A gap that is fully inside the subject and smaller than 2% of the art is made solid. Background that reaches the edge of the art, and bigger openings, stay open.
 - **Found on the raw art:** the subject is found on the background image as it was downloaded, before the [look](poster-looks.md), grain, mattes, fades, vignette and overlays, then lined up with the poster's zoom and position. So none of those change what counts as the subject, and the cut-out is reused even with grain.
 - **Masks are cached** in `config/cache/masks/` (the newest 400), so a re-render of the same art doesn't run the model again.
 - Saved in the preset, so Batch Edit, webhooks and automation use it too. Works on posters, title cards, backdrops and thumb art.
