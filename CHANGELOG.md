@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1.1-beta.5 (2026-12-25)
+
+Fifth test build of v2.1.1 on the `v2.1-test` branch. pj OK'd a daily awards data job in simposter-assets ("we can make it daily then?").
+
+### Changed
+- **Ready-made awards data.** `awards_season._refresh()` first downloads `awards/data/<id>.json` from simposter-assets (`_fetch_data_file()`, `expand_data()`), which that repo's **Awards data** workflow builds from Wikidata every day at 07:17 UTC with `scripts/build_awards.py` (the same SPARQL query). The file is small tables (categories, ceremonies, titles with their TMDb/IMDb IDs, and one `[title, person, category, ceremony, won]` row per statement), so it downloads in about a second instead of the 24 to 52 s a live query took on pj's server. Simposter asks Wikidata itself only when the file is missing, names another Wikidata item than the award set, or its `updated_at` is more than 45 days old. The log says which source answered; `/api/awards-season` adds `source`.
+- The awards table is now checked once a day (`TABLE_MAX_AGE` 24 h, was 12 h), since nominations only change on nomination day and after the ceremony.
+- The workflow commits a file only when its nominations change, or when it's 30 days old, which keeps simposter-assets active so GitHub doesn't pause the schedule after 60 days without activity. If it ever stops, Simposter falls back to Wikidata after 45 days.
+- First run of the job (Dec 25): Oscars 6,004 statements for 2,401 titles (13 s), Golden Globes 364 for 245 (8 s), Emmys 472 for 250 (34 s). One Battle After Another: 13 Oscar nominations, 6 won. Wikidata's Golden Globes and Emmys mostly list wins only (the same film shows 3 of 3 Globes instead of 4 of 9), noted in the docs.
+- The three Awards season starters, their icons, previews and the award sets (`awards/index.json`, `oscars.json`, `golden_globes.json`, `emmys.json`) are now in simposter-assets (`9f610a0`), so the awards/index.json 404 is gone.
+
 ## v2.1.1-beta.4 (2026-12-25)
 
 Fourth test build of v2.1.1 on the `v2.1-test` branch, on top of the MediUX feed change in beta.3, from pj's test of beta.2 (counts now right: One Battle After Another "won 6 of 13").

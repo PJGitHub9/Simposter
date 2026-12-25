@@ -8,6 +8,10 @@ import _harness  # noqa: F401  (sets up the app)
 from backend import awards_season as aw
 from backend import overlay_engine
 
+# The tests stand in for Wikidata; the simposter-assets file is tested on its own.
+_real_data_file = aw._fetch_data_file
+aw._fetch_data_file = lambda aset: None
+
 
 CATS = {"Q100": "Academy Award for Best Picture", "Q101": "Academy Award for Best Director",
         "Q102": "Academy Award for Best Supporting Actor", "Q103": "Academy Award for Best Film Editing"}
@@ -220,7 +224,43 @@ def test_liberation_sans_falls_back_to_arimo():
         fake.unlink()
 
 
+def test_ready_made_file_from_simposter_assets():
+    """beta.5: the day's file from simposter-assets comes first, in its small
+    table format, and gives the same values as Wikidata's answer."""
+    from datetime import date as _d
+    cats, cers, titles, noms = {}, {}, {}, set()
+    for r in aw.parse_rows(ANSWER):
+        cats[r["cat"]] = r["cat_label"]
+        cers[r["ceremony"]] = [r["ceremony_label"], r["date"]]
+        titles[r["item"]] = [r["tmdb_movie"] or "", r["tmdb_tv"] or "", r["imdb"] or ""]
+        noms.add((r["item"], r["who"], r["cat"], r["ceremony"], int(r["won"])))
+    doc = {"format": 1, "id": "oscars", "award": "Q19020", "updated_at": _d.today().isoformat() + "T07:17:00Z",
+           "categories": cats, "ceremonies": cers, "titles": titles, "nominations": [list(n) for n in sorted(noms)]}
+    real_text = aw._fetch_text
+    asked = []
+
+    def fake_text(url, **kw):
+        asked.append(url)
+        if url.endswith("data/oscars.json"):
+            return json.dumps(doc)
+        raise RuntimeError("offline")
+    aw._fetch_text = fake_text
+    try:
+        rows = _real_data_file(aw.award_sets()["oscars"])
+        assert rows and any(u.endswith("awards/data/oscars.json") for u in asked)
+        idx = aw._index(rows)
+        assert aw.values_for(idx["movie:1054867"], _d(2026, 4, 24))["won"] == 2
+        assert aw.values_for(idx["movie:1054867"], _d(2026, 4, 24))["lost"] == 2
+        doc["award"] = "Q1"
+        assert _real_data_file(aw.award_sets()["oscars"]) is None, "another award's file"
+        doc["award"], doc["updated_at"] = "Q19020", "2020-01-01T00:00:00Z"
+        assert _real_data_file(aw.award_sets()["oscars"]) is None, "too old"
+    finally:
+        aw._fetch_text = real_text
+
+
 if __name__ == "__main__":
     _harness.run([test_rows_and_values, test_fields_and_needs, test_fill_uses_the_table_and_the_preview_today,
                   test_wikidata_down_keeps_the_last_good_copy, test_a_render_never_waits_on_wikidata,
-                  test_short_errors, test_liberation_sans_falls_back_to_arimo])
+                  test_short_errors, test_liberation_sans_falls_back_to_arimo,
+                  test_ready_made_file_from_simposter_assets])

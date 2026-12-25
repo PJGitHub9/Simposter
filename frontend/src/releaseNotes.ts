@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.5',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Awards season numbers now load in about a second. Simposter downloads a ready-made file for each award from simposter-assets, built from Wikidata once a day, and checks for a new one once a day. It only asks Wikidata itself if that file is missing or more than 45 days old.',
+          'The three Awards season overlays are now in simposter-assets too, with their own preview pictures.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.4',
     date: '2026-12-25',
     sections: [

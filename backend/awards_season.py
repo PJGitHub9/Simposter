@@ -6,7 +6,11 @@ the days before the ceremony, and how many it won and lost after it.
 
 Where the data comes from
 -------------------------
-Wikidata (free, no key). One SPARQL query per award, at most every 12 hours,
+First a ready-made file from simposter-assets (awards/data/<id>.json), which
+a GitHub job there builds from Wikidata once a day, so Simposter downloads it
+in about a second (v2.1.1-beta.5). When that file is missing, for another
+Wikidata item or more than 45 days old, Simposter asks Wikidata itself:
+Wikidata (free, no key). One SPARQL query per award, at most once a day,
 lists every nomination (P1411 "nominated for") and win (P166 "award received")
 in the award's categories for ceremonies of the last few years, whether the
 statement is on the title itself or on a person "for work" (P1686) the title.
@@ -56,7 +60,8 @@ FIELD_RE = re.compile(r"^([a-z][a-z0-9_]*?)_(" + "|".join(SUFFIXES) + r")$")
 # The award ids the editor knows (frontend/src/services/overlayFields.ts).
 KNOWN_IDS = ("oscars", "emmys", "golden_globes")
 
-TABLE_MAX_AGE = 12 * 3600
+TABLE_MAX_AGE = 24 * 3600      # v2.1.1-beta.5: once a day (was 12 hours)
+DATA_MAX_AGE_DAYS = 45         # a simposter-assets data file older than this is stale
 SETS_MAX_AGE = 600
 WIKIDATA_URL = "https://query.wikidata.org/sparql"
 _REMOTE_BASE = "https://raw.githubusercontent.com/PJGitHub9/simposter-assets/main/awards/"
@@ -217,6 +222,49 @@ def _user_agent() -> str:
     return f"Simposter/{v} (https://github.com/PJGitHub9/Simposter)"
 
 
+def expand_data(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Rows (as parse_rows() gives them) from a simposter-assets data file
+    (awards/data/<id>.json, built daily by its scripts/build_awards.py)."""
+    cats = doc.get("categories") or {}
+    cers = doc.get("ceremonies") or {}
+    titles = doc.get("titles") or {}
+    out = []
+    for n in doc.get("nominations") or []:
+        if not isinstance(n, list) or len(n) != 5:
+            continue
+        item, who, cat, cer, won = n
+        if cer not in cers or item not in titles:
+            continue
+        tm, tt, imdb = (list(titles[item]) + ["", "", ""])[:3]
+        label, day = (list(cers[cer]) + ["", ""])[:2]
+        out.append({"item": str(item), "who": str(who), "cat": str(cat), "cat_label": str(cats.get(cat) or ""),
+                    "won": bool(won), "ceremony": str(cer), "ceremony_label": str(label or cer), "date": str(day)[:10],
+                    "tmdb_movie": tm or None, "tmdb_tv": tt or None, "imdb": imdb or None})
+    return out
+
+
+def _fetch_data_file(aset: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The day's ready-made file from simposter-assets, or None when it's
+    missing, for another Wikidata item or older than DATA_MAX_AGE_DAYS."""
+    try:
+        doc = json.loads(_fetch_text(f"{_REMOTE_BASE}data/{aset['id']}.json", timeout=20))
+    except Exception as e:
+        logger.debug("[AWARDS] No ready-made %s file in simposter-assets (%s); asking Wikidata", aset["name"], _short_error(e))
+        return None
+    if doc.get("format") != 1 or doc.get("award") != aset["wikidata_award"]:
+        logger.debug("[AWARDS] simposter-assets' %s file is for another award or format; asking Wikidata", aset["name"])
+        return None
+    try:
+        written = datetime.strptime(str(doc.get("updated_at"))[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    if (_date.today() - written).days > DATA_MAX_AGE_DAYS:
+        logger.info("[AWARDS] simposter-assets' %s file is from %s, too old; asking Wikidata", aset["name"], written)
+        return None
+    rows = expand_data(doc)
+    return rows or None
+
+
 def _fetch_table(aset: Dict[str, Any]) -> List[Dict[str, Any]]:
     since = _date(_date.today().year - aset["years"], 1, 1).isoformat()
     text = _fetch_text(WIKIDATA_URL, timeout=90, params={"query": sparql(aset["wikidata_award"], since), "format": "json"},
@@ -264,8 +312,12 @@ def _refresh(award_id: str, aset: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
     with lock:
         try:
             t0 = time.time()
-            rows = _fetch_table(aset)
-            entry = {"rows": rows, "index": _index(rows), "fetched_at": time.time()}
+            rows = _fetch_data_file(aset)
+            source = "simposter-assets"
+            if rows is None:
+                rows = _fetch_table(aset)
+                source = "Wikidata"
+            entry = {"rows": rows, "index": _index(rows), "fetched_at": time.time(), "source": source}
             (_cache_dir() / f"{award_id}.json").write_text(json.dumps(
                 {"award": aset["wikidata_award"], "format": CACHE_FORMAT, "fetched_at": entry["fetched_at"],
                  "rows": rows}), encoding="utf-8")
@@ -273,7 +325,7 @@ def _refresh(award_id: str, aset: Dict[str, Any]) -> Tuple[Optional[Dict[str, An
                 _tables[award_id] = entry
                 _errors.pop(award_id, None)
             if rows:
-                logger.info("[AWARDS] %s: %d nomination entries from Wikidata in %.1fs", aset["name"], len(rows), time.time() - t0)
+                logger.info("[AWARDS] %s: %d nomination entries from %s in %.1fs", aset["name"], len(rows), source, time.time() - t0)
             else:
                 logger.warning("[AWARDS] %s: Wikidata listed no nominations for %s; its award set (simposter-assets "
                                "awards/) may name the wrong item", aset["name"], aset["wikidata_award"])
@@ -462,6 +514,7 @@ def status() -> Dict[str, Any]:
         t = _tables.get(aid)
         out.append({"id": aid, "name": s["name"], "wikidata_award": s["wikidata_award"], "years": s["years"],
                     "nominations": len(t["rows"]) if t else None, "loading": aid in _loading,
+                    "source": (t or {}).get("source"),
                     "error": _errors.get(aid),
                     "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t["fetched_at"])) if t else None})
     return {"awards": out}
