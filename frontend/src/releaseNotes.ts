@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.5',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Starter overlays: Show on one of your own movies or shows. Every picture is drawn on that title with its own values, so you see what an overlay adds before you add it.',
+          'Starter overlays: a Community group with overlays other Simposter users shared, and who made each one.',
+          'Submit to simposter-assets asks for your GitHub account and puts everything in one folder named after it. The picture can be the overlay on one of your own titles.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.4',
     date: '2026-12-26',
     sections: [

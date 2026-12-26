@@ -1,12 +1,16 @@
 """Submit an overlay to simposter-assets (v2.1.1-beta.18).
 
-Packages one of your overlays the way simposter-assets keeps its starter
-overlays, so it can be offered to everyone from Starter overlays:
+Packages one of your overlays the way simposter-assets keeps submitted
+overlays (v2.1.5), all in one folder named after your GitHub account, so it
+can be offered to everyone from Starter overlays:
 
-    starter_overlays/<slug>.json                 the starter (version 1 format)
-    starter_overlays/images/<slug>/<file>        its uploaded images
-    starter_overlays/fonts/<slug>/<file>         fonts the other install can't get itself
-    previews/overlays/starter-<slug>.jpg         a picture of it
+    starter_overlays/user_submitted/<github-name>/<slug>/overlay.json       the starter (version 1 format)
+    starter_overlays/user_submitted/<github-name>/<slug>/preview.jpg        a picture of it
+    starter_overlays/user_submitted/<github-name>/<slug>/images/<file>      its uploaded images
+    starter_overlays/user_submitted/<github-name>/<slug>/fonts/<file>       fonts the other install can't get itself
+
+The picture is the overlay on a sample picture with example values, on one
+of your own titles (preview_rating_key, v2.1.5), or a picture you upload.
 
 Uploaded images become links to where they will live in simposter-assets
 (raw.githubusercontent.com/.../main/...), so the starter works once the pull
@@ -35,6 +39,9 @@ GROUPS = ("ratings", "informative", "awards", "network", "spoilers", "third_part
 MAX_DESCRIPTION = 200
 MAX_NOTES = 160
 MAX_PREVIEW = 3 * 1024 * 1024
+# GitHub account names: letters, digits and single dashes, 39 at most.
+GITHUB_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+USER_DIR = "starter_overlays/user_submitted"
 
 
 def slug(text: str) -> str:
@@ -92,15 +99,20 @@ def _sample_art(size: Tuple[int, int]) -> bytes:
     return buf.getvalue()
 
 
-def preview_jpeg(config_id: str) -> bytes:
-    """The overlay drawn on the sample picture with example values, as a JPEG
-    (400x600 for posters, 800x450 for title cards and thumb art)."""
+def preview_jpeg(config_id: str, rating_key: Optional[str] = None) -> bytes:
+    """The overlay drawn on the sample picture with example values, or on one
+    of your titles (rating_key, v2.1.5), as a JPEG (400x600 for posters,
+    800x450 for title cards and thumb art). KeyError: no such overlay or title;
+    LookupError: no picture of the title to draw on."""
     from PIL import Image
     from .overlay_only import render_overlay_only
     config = db.get_overlay_config(config_id)
     if not config:
         raise KeyError(config_id)
     shape = _shape(config)
+    if rating_key:
+        from . import overlay_try
+        return overlay_try.render(config, str(rating_key), (400, 600) if shape == "poster" else (800, 450))
     size, out = ((2000, 1125), (800, 450)) if shape != "poster" else ((2000, 3000), (400, 600))
     meta = dict(EXAMPLE)
     if shape == "card":
@@ -129,25 +141,28 @@ def build_package(config_id: str, form: Dict[str, Any]) -> Tuple[str, bytes, Dic
         raise KeyError(config_id)
     description = str(form.get("description") or "").strip()
     notes = str(form.get("notes") or "").strip()
-    author = str(form.get("author") or "").strip()
+    github = str(form.get("github") or "").strip().lstrip("@")
+    if not GITHUB_NAME.match(github):
+        raise ValueError("Add your GitHub account name (letters, digits and dashes): your overlay goes in a folder with that name")
+    github = github.lower()
+    author = str(form.get("author") or "").strip() or github
     if not description:
         raise ValueError("Write a short description")
     if len(description) > MAX_DESCRIPTION:
         raise ValueError(f"Keep the description to {MAX_DESCRIPTION} characters")
     if len(notes) > MAX_NOTES:
         raise ValueError(f"Keep the note to {MAX_NOTES} characters")
-    if not author:
-        raise ValueError("Add your name or GitHub name for the credit")
     group = str(form.get("group") or "other").lower()
     if group not in GROUPS:
         group = "other"
-    author_url = str(form.get("author_url") or "").strip()
+    author_url = str(form.get("author_url") or "").strip() or f"https://github.com/{github}"
     if author_url and not re.match(r"^https://[^\s]+$", author_url):
         raise ValueError("The link has to start with https://")
 
     name = str(form.get("name") or config.get("name") or "Overlay").strip()
     key = slug(name)
-    sid = f"starter-{key}"
+    sid = f"starter-{github}-{key}"
+    folder = f"{USER_DIR}/{github}/{key}"
     files: List[Tuple[str, bytes]] = []
 
     # Uploaded images -> files in the package and links to where they'll live.
@@ -161,7 +176,7 @@ def build_package(config_id: str, form: Dict[str, Any]) -> Tuple[str, bytes, Dic
         if fname in used:
             fname = f"{slug(aid)}-{fname}"
         used.add(fname)
-        path = f"starter_overlays/images/{key}/{fname}"
+        path = f"{folder}/images/{fname}"
         files.append((path, base64.b64decode(a["data"])))
         urls[aid] = RAW + path
 
@@ -182,7 +197,7 @@ def build_package(config_id: str, form: Dict[str, Any]) -> Tuple[str, bytes, Dic
     from .share_fonts import font_names_in_elements, shareable_font_files
     fonts = []
     for font in shareable_font_files(font_names_in_elements(elements)):
-        path = f"starter_overlays/fonts/{key}/{font.name}"
+        path = f"{folder}/fonts/{font.name}"
         files.append((path, font.read_bytes()))
         fonts.append({"file": font.name, "url": RAW + path})
 
@@ -198,8 +213,14 @@ def build_package(config_id: str, form: Dict[str, Any]) -> Tuple[str, bytes, Dic
         im.save(buf, "JPEG", quality=88)
         preview_bytes = buf.getvalue()
     else:
-        preview_bytes = preview_jpeg(config_id)
-    files.append((f"previews/overlays/{sid}.jpg", preview_bytes))
+        rk = str(form.get("preview_rating_key") or "").strip() or None
+        try:
+            preview_bytes = preview_jpeg(config_id, rk)
+        except (KeyError, LookupError):
+            if not rk:
+                raise
+            preview_bytes = preview_jpeg(config_id)  # that title has no picture: the sample one
+    files.append((f"{folder}/preview.jpg", preview_bytes))
 
     try:
         version = db._detect_app_version() or ""
@@ -209,7 +230,7 @@ def build_package(config_id: str, form: Dict[str, Any]) -> Tuple[str, bytes, Dic
     if _shape(config) != "poster":
         starter["shape"] = _shape(config)
     starter.update({
-        "preview": f"previews/overlays/{sid}.jpg", "name": name, "description": description, "notes": notes,
+        "preview": f"{folder}/preview.jpg", "name": name, "description": description, "notes": notes,
         "credit": {"author": author, **({"url": author_url} if author_url else {})},
         "min_version": (re.match(r"v\d+\.\d+\.\d+(?:-beta\.\d+)?", version) or [""])[0], "conditions": config.get("conditions") or [],
         "fonts": fonts, "streaming_region": config.get("streaming_region") or "US", "elements": elements,
@@ -217,10 +238,10 @@ def build_package(config_id: str, form: Dict[str, Any]) -> Tuple[str, bytes, Dic
     if not starter["min_version"]:
         starter.pop("min_version")
     doc = {"version": 1, "overlays": [starter]}
-    files.insert(0, (f"starter_overlays/{key}.json", (json.dumps(doc, indent=1, ensure_ascii=False) + "\n").encode("utf-8")))
+    files.insert(0, (f"{folder}/overlay.json", (json.dumps(doc, indent=1, ensure_ascii=False) + "\n").encode("utf-8")))
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for path, data in files:
             zf.writestr(path, data)
-    return f"simposter-assets-{key}.zip", buf.getvalue(), starter
+    return f"simposter-assets-{github}-{key}.zip", buf.getvalue(), starter

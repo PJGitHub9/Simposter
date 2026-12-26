@@ -10,8 +10,12 @@
 // thumb art), with the groups as filters inside each tab.
 // v2.1.2: a starter you added that has a newer version in simposter-assets
 // says "Update available", and its Replace becomes a highlighted Update.
+// v2.1.5: "Show on" one of your own movies or shows: every picture is the
+// starter drawn on that title with its own values (backend/overlay_try.py),
+// before you add it. Overlays people submitted are in a Community group.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import TitlePicker, { type PickedTitle } from './TitlePicker.vue'
 
 interface Starter {
   id: string
@@ -27,6 +31,8 @@ interface Starter {
   group?: string
   shape?: string
   preview_url?: string | null
+  /** v2.1.5: the GitHub account that submitted it (Community group). */
+  community_author?: string | null
 }
 interface Group { id: string; name: string }
 type Shape = 'poster' | 'card' | 'thumb'
@@ -70,11 +76,30 @@ const shown = computed(() => usedGroups.value
   .map(g => ({ ...g, items: inShape.value.filter(s => groupOf(s) === g.id) })))
 const shownItems = computed(() => shown.value.flatMap(g => g.items))
 
-/** The preview through Simposter's image proxy (cached on the server). */
-const previewSrc = (s: Starter) => (s.preview_url && !brokenPreview.value.has(s.id)
-  ? `${apiBase}/api/proxy-image?url=${encodeURIComponent(s.preview_url)}`
-  : null)
-const markBroken = (s: Starter) => { brokenPreview.value = new Set([...brokenPreview.value, s.id]) }
+// v2.1.5: one of your titles to show every starter on, remembered in this browser.
+const TRY_KEY = 'simposter.starterTryTitle'
+const tryTitle = ref<PickedTitle | null>((() => { try { return JSON.parse(localStorage.getItem(TRY_KEY) || 'null') } catch { return null } })())
+const brokenTry = ref<Set<string>>(new Set())
+const setTryTitle = (t: PickedTitle | null) => {
+  tryTitle.value = t
+  brokenTry.value = new Set()
+  try { if (t) localStorage.setItem(TRY_KEY, JSON.stringify(t)); else localStorage.removeItem(TRY_KEY) } catch { /* private window */ }
+}
+/** Title cards are drawn on a show; a movie keeps their sample pictures. */
+const canTry = (s: Starter) => !!tryTitle.value && !brokenTry.value.has(s.id) && !(shapeOf(s) === 'card' && tryTitle.value.kind !== 'show')
+const trySrc = (s: Starter) => `${apiBase}/api/overlay-starters/${encodeURIComponent(s.id)}/try?rating_key=${encodeURIComponent(tryTitle.value!.rating_key)}`
+/** The starter on your title, else its preview through Simposter's image proxy (cached on the server). */
+const previewSrc = (s: Starter) => (canTry(s) ? trySrc(s)
+  : s.preview_url && !brokenPreview.value.has(s.id) ? `${apiBase}/api/proxy-image?url=${encodeURIComponent(s.preview_url)}`
+    : null)
+const markBroken = (s: Starter) => {
+  if (canTry(s)) brokenTry.value = new Set([...brokenTry.value, s.id])
+  else brokenPreview.value = new Set([...brokenPreview.value, s.id])
+}
+const picAlt = (s: Starter) => (canTry(s) ? `${s.name} on ${tryTitle.value!.title}` : `${s.name} on a sample picture`)
+const tryNote = computed(() => (tryTitle.value && tryTitle.value.kind !== 'show' && shapeFilter.value === 'card'
+  ? 'Title cards are drawn on a show, so these use the sample pictures. Pick a show to see them on it.' : ''))
+const authorOf = (s: Starter) => s.credit.author || s.community_author || ''
 const initials = (name: string) => name.replace(/\s*-\s*.*$/, '').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase()
 
 const load = async (refresh = false) => {
@@ -184,6 +209,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </button>
         </div>
 
+        <div class="so-try">
+          <span class="so-try-label">Show on</span>
+          <button type="button" class="so-chip" :class="{ on: !tryTitle }" :aria-pressed="!tryTitle" @click="setTryTitle(null)">Sample pictures</button>
+          <span v-if="tryTitle" class="so-chip on so-try-title" :title="`${tryTitle.title}${tryTitle.year ? ` (${tryTitle.year})` : ''}`">
+            {{ tryTitle.title }}<template v-if="tryTitle.year"> ({{ tryTitle.year }})</template>
+            <button type="button" class="so-try-x" aria-label="Back to the sample pictures" @click="setTryTitle(null)">✕</button>
+          </span>
+          <TitlePicker class="so-try-pick" :placeholder="tryTitle ? 'Another of your titles' : 'One of your movies or shows'" @pick="setTryTitle" />
+          <span v-if="tryNote" class="so-try-note">{{ tryNote }}</span>
+        </div>
+
         <div v-if="!loading && usedGroups.length > 1" class="so-chips" role="group" aria-label="Show a group">
           <button type="button" class="so-chip" :class="{ on: groupFilter === 'all' }" :aria-pressed="groupFilter === 'all'" @click="groupFilter = 'all'">All</button>
           <button v-for="g in usedGroups" :key="g.id" type="button" class="so-chip" :class="{ on: groupFilter === g.id }"
@@ -198,7 +234,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <div class="so-grid" :class="{ wide: shapeFilter !== 'poster' }">
               <article v-for="s in shownItems" :key="s.id" class="so-card" :class="{ added: s.installed, 'has-update': s.update_available }">
                 <button type="button" class="so-thumb" :aria-label="`Larger view of ${s.name}`" @click="open = s">
-                  <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="`${s.name} on a sample poster`" loading="lazy" @error="markBroken(s)" />
+                  <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="picAlt(s)" loading="lazy" @error="markBroken(s)" />
                   <span v-else class="so-thumb-empty" aria-hidden="true">{{ initials(s.name) }}</span>
                 </button>
                 <div class="so-card-body">
@@ -216,9 +252,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 </div>
                 <div class="so-card-foot">
                   <span class="so-meta">
-                    <template v-if="s.credit.author">by
-                      <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ s.credit.author }}</a>
-                      <template v-else>{{ s.credit.author }}</template>
+                    <template v-if="authorOf(s)">by
+                      <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ authorOf(s) }}</a>
+                      <template v-else>{{ authorOf(s) }}</template>
                     </template>
                   </span>
                   <span class="so-foot-btns">
@@ -239,7 +275,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div v-if="open" class="so-detail-backdrop" @click.self="open = null">
           <div class="so-detail" role="dialog" aria-modal="true" :aria-label="open.name">
             <div class="so-detail-pic" :class="{ wide: shapeOf(open) !== 'poster' }">
-              <img v-if="previewSrc(open)" :src="previewSrc(open)!" :alt="`${open.name} on a sample poster`" @error="markBroken(open)" />
+              <img v-if="previewSrc(open)" :src="previewSrc(open)!" :alt="picAlt(open)" @error="markBroken(open)" />
               <span v-else class="so-thumb-empty big" aria-hidden="true">{{ initials(open.name) }}</span>
             </div>
             <div class="so-detail-info">
@@ -249,11 +285,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <p>{{ open.description }}</p>
               <p class="so-meta">
                 {{ open.layers }} layer{{ open.layers === 1 ? '' : 's' }}
-                <template v-if="open.credit.author"> · by
-                  <a v-if="open.credit.url" :href="open.credit.url" target="_blank" rel="noopener noreferrer">{{ open.credit.author }}</a>
-                  <template v-else>{{ open.credit.author }}</template>
+                <template v-if="authorOf(open)"> · by
+                  <a v-if="open.credit.url" :href="open.credit.url" target="_blank" rel="noopener noreferrer">{{ authorOf(open) }}</a>
+                  <template v-else>{{ authorOf(open) }}</template>
                 </template>
               </p>
+              <p v-if="open.community_author" class="so-meta">Shared by a Simposter user and checked before it was added here.</p>
+              <p v-if="canTry(open)" class="so-meta">Drawn on {{ tryTitle!.title }} with its own values. Layers whose rules it doesn't meet aren't shown.</p>
+              <div class="so-detail-try">
+                <TitlePicker :kind="shapeOf(open) === 'card' ? 'show' : ''" :placeholder="tryTitle ? 'See it on another title' : 'See it on one of your titles'" @pick="setTryTitle" />
+                <button v-if="tryTitle" type="button" class="so-link quiet" @click="setTryTitle(null)">Sample picture</button>
+              </div>
               <p v-if="!previewSrc(open)" class="so-meta">No picture for this one yet.</p>
               <div v-if="message?.id === open.id" class="so-msg" :class="{ bad: !message.ok }" role="status">{{ message.text }}</div>
               <div class="so-detail-actions">
@@ -285,6 +327,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-tab:hover { color: var(--text-primary, #fff); }
 .so-tab.on { color: var(--text-primary, #fff); border-bottom-color: var(--accent, #3dd6b7); }
 .so-tab-count { display: inline-block; min-width: 1.3em; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: var(--fs-caption); color: var(--text-secondary, #9aa4b2); }
+.so-try { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; padding: 0.7rem 1.25rem 0; }
+.so-try-label { font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
+.so-try-title { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.so-try-x { background: none; border: none; padding: 0 0.1rem; color: inherit; cursor: pointer; font-size: var(--fs-caption); }
+.so-try-pick { width: 240px; }
+.so-try-note { flex-basis: 100%; font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); }
+.so-detail-try { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.3rem; }
+.so-detail-try > :first-child { flex: 1; }
 .so-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--border, #2a2f3e); }
 .so-chip { padding: 0.3rem 0.75rem; min-height: 30px; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
 .so-chip:hover { color: var(--text-primary, #fff); }
@@ -349,6 +399,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   .so-btn { width: 100%; }
   .so-detail { flex-direction: column; }
   .so-detail-pic { flex-basis: auto; width: 60%; margin: 0 auto; }
+  .so-try-pick { width: 100%; flex-basis: 100%; }
 }
 </style>
 

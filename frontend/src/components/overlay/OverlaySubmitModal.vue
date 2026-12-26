@@ -3,10 +3,14 @@
 // Packages one overlay as a starter (its images, a preview picture) for the
 // person to upload on GitHub, where simposter-assets' upload page forks the
 // repository and opens a pull request. Nothing is sent from here.
+// v2.1.5: the package is one folder named after your GitHub account
+// (starter_overlays/user_submitted/<you>/<overlay>/), and the picture can be
+// the overlay on one of your own movies or shows.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import TitlePicker, { type PickedTitle } from './TitlePicker.vue'
 
-const props = defineProps<{ id: string; name: string; notes?: string }>()
+const props = defineProps<{ id: string; name: string; notes?: string; shape?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const apiBase = getApiBase()
 
@@ -22,17 +26,25 @@ const name = ref(props.name)
 const description = ref('')
 const notes = ref((props.notes || '').length <= 160 ? props.notes || '' : '')
 const group = ref('informative')
+const github = ref(localStorage.getItem('simposter.submitGithub') || '')
+const GITHUB_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+const githubOk = computed(() => GITHUB_RE.test(github.value.trim().replace(/^@/, '')))
 const author = ref(localStorage.getItem('simposter.submitAuthor') || '')
 const authorUrl = ref(localStorage.getItem('simposter.submitAuthorUrl') || '')
 const mine = ref(false)
 const ownPreview = ref<string | null>(null)
-const previewUrl = ref(`${apiBase}/api/overlay-configs/${encodeURIComponent(props.id)}/submission/preview?t=${Date.now()}`)
+const titlePick = ref<PickedTitle | null>(null)
+const opened = Date.now()
+const previewUrl = computed(() => `${apiBase}/api/overlay-configs/${encodeURIComponent(props.id)}/submission/preview?t=${opened}`
+  + (titlePick.value ? `&rating_key=${encodeURIComponent(titlePick.value.rating_key)}` : ''))
 const previewFailed = ref(false)
+const pickTitle = (t: PickedTitle) => { titlePick.value = t; ownPreview.value = null; previewFailed.value = false }
+const useSample = () => { titlePick.value = null; ownPreview.value = null; previewFailed.value = false }
 const busy = ref(false)
 const error = ref('')
 const downloaded = ref(false)
 
-const ready = computed(() => !!(name.value.trim() && description.value.trim() && author.value.trim() && mine.value
+const ready = computed(() => !!(name.value.trim() && description.value.trim() && githubOk.value && mine.value
   && description.value.length <= info.value.max_description && notes.value.length <= info.value.max_notes))
 
 onMounted(async () => {
@@ -58,6 +70,7 @@ async function download() {
   busy.value = true
   error.value = ''
   try {
+    localStorage.setItem('simposter.submitGithub', github.value.trim().replace(/^@/, ''))
     localStorage.setItem('simposter.submitAuthor', author.value.trim())
     localStorage.setItem('simposter.submitAuthorUrl', authorUrl.value.trim())
     const res = await fetch(`${apiBase}/api/overlay-configs/${encodeURIComponent(props.id)}/submission`, {
@@ -65,7 +78,8 @@ async function download() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: name.value.trim(), description: description.value.trim(), notes: notes.value.trim(), group: group.value,
-        author: author.value.trim(), author_url: authorUrl.value.trim(), preview: ownPreview.value || undefined,
+        github: github.value.trim().replace(/^@/, ''), author: author.value.trim(), author_url: authorUrl.value.trim(),
+        preview: ownPreview.value || undefined, preview_rating_key: (!ownPreview.value && titlePick.value?.rating_key) || undefined,
       }),
     })
     if (!res.ok) {
@@ -104,14 +118,16 @@ async function download() {
         <div class="sb-body">
           <div class="sb-pic">
             <img v-if="ownPreview" :src="ownPreview" alt="Your picture of the overlay" />
-            <img v-else-if="!previewFailed" :src="previewUrl" alt="The overlay on a sample picture" @error="previewFailed = true" />
-            <span v-else class="sb-pic-empty">No picture</span>
+            <img v-else-if="!previewFailed" :src="previewUrl" :alt="titlePick ? `The overlay on ${titlePick.title}` : 'The overlay on a sample picture'" @error="previewFailed = true" />
+            <span v-else class="sb-pic-empty">{{ titlePick ? `No picture of ${titlePick.title} to draw on` : 'No picture' }}</span>
+            <p class="sb-hint" v-if="titlePick && !ownPreview">On {{ titlePick.title }}, with its own values.</p>
+            <p class="sb-hint" v-else-if="!ownPreview">Drawn with example values. One of your titles often shows it better.</p>
+            <TitlePicker :kind="shape === 'card' ? 'show' : ''" :placeholder="titlePick ? 'Another of your titles' : 'Show it on one of your titles'" @pick="pickTitle" />
             <label class="sb-link sb-file">
-              {{ ownPreview ? 'Use another picture' : 'Use my own picture' }}
+              {{ ownPreview ? 'Use another picture' : 'Upload a picture instead' }}
               <input type="file" accept="image/png,image/jpeg,image/webp" @change="pickPicture" />
             </label>
-            <button v-if="ownPreview" type="button" class="sb-link" @click="ownPreview = null">Use the sample picture</button>
-            <p class="sb-hint">Drawn with example values. A picture on a real poster of yours often shows it better.</p>
+            <button v-if="ownPreview || titlePick" type="button" class="sb-link" @click="useSample">Use the sample picture</button>
           </div>
 
           <div class="sb-form">
@@ -128,9 +144,16 @@ async function download() {
               <label>Group
                 <select v-model="group"><option v-for="g in info.groups" :key="g" :value="g">{{ GROUP_NAMES[g] || g }}</option></select>
               </label>
-              <label>Your name or GitHub name<input v-model="author" type="text" maxlength="60" /></label>
+              <label>
+                <span>Your GitHub account <em v-if="github && !githubOk">letters, digits and dashes</em></span>
+                <input v-model="github" type="text" maxlength="40" placeholder="the name you sign in to GitHub with" autocomplete="username" spellcheck="false" />
+              </label>
             </div>
-            <label><span>Link for the credit <em>optional</em></span><input v-model="authorUrl" type="url" placeholder="https://github.com/you" /></label>
+            <div class="sb-row">
+              <label><span>Name for the credit <em>optional</em></span><input v-model="author" type="text" maxlength="60" :placeholder="github || 'your GitHub account'" /></label>
+              <label><span>Link for the credit <em>optional</em></span><input v-model="authorUrl" type="url" :placeholder="github ? `https://github.com/${github}` : 'https://github.com/you'" /></label>
+            </div>
+            <p class="sb-hint">Your overlay goes in a folder with your GitHub account's name, and only you can change it there.</p>
             <label class="sb-check"><input v-model="mine" type="checkbox" /> The images and fonts in it are mine, or free to share.</label>
             <p v-if="error" class="sb-error" role="alert">{{ error }}</p>
           </div>
@@ -143,7 +166,7 @@ async function download() {
           </li>
           <li>
             <a class="sb-btn quiet" :href="info.upload_url" target="_blank" rel="noopener noreferrer">Open GitHub's upload page</a>
-            <span>Sign in, then drag the <code>starter_overlays</code> and <code>previews</code> folders onto it. GitHub makes your own copy of simposter-assets.</span>
+            <span>Sign in with that account, then drag the <code>starter_overlays</code> folder onto it. GitHub makes your own copy of simposter-assets.</span>
           </li>
           <li><span>Pick <strong>Create a new branch and start a pull request</strong>, then <strong>Propose changes</strong>. An automatic check looks over the files.</span></li>
         </ol>

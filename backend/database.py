@@ -2535,8 +2535,30 @@ def get_all_overlay_configs() -> List[Dict[str, Any]]:
     ]
 
 
+# v2.1.5: overlays that aren't saved (a starter tried on one of your titles, a
+# preview), visible to get_overlay_config() in this thread only while
+# overlay_config_overrides() is active.
+import contextlib as _contextlib
+import contextvars as _contextvars
+_CONFIG_OVERRIDES: "_contextvars.ContextVar[Optional[Dict[str, Dict[str, Any]]]]" = _contextvars.ContextVar(
+    "overlay_config_overrides", default=None)
+
+
+@_contextlib.contextmanager
+def overlay_config_overrides(configs: Dict[str, Dict[str, Any]]):
+    """get_overlay_config(id) returns configs[id] inside the block."""
+    token = _CONFIG_OVERRIDES.set({**(_CONFIG_OVERRIDES.get() or {}), **configs})
+    try:
+        yield
+    finally:
+        _CONFIG_OVERRIDES.reset(token)
+
+
 def get_overlay_config(config_id: str) -> Optional[Dict[str, Any]]:
     """Get a specific overlay configuration by ID."""
+    overrides = _CONFIG_OVERRIDES.get()
+    if overrides and config_id in overrides:
+        return overrides[config_id]
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""

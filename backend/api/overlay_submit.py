@@ -11,11 +11,14 @@ router = APIRouter()
 
 
 @router.get("/overlay-configs/{config_id}/submission/preview")
-async def api_submission_preview(config_id: str):
+async def api_submission_preview(config_id: str, rating_key: str = ""):
+    """The overlay on the sample picture, or on one of your titles (rating_key, v2.1.5)."""
     try:
-        data = await run_in_threadpool(sub.preview_jpeg, config_id)
+        data = await run_in_threadpool(sub.preview_jpeg, config_id, rating_key or None)
     except KeyError:
-        raise HTTPException(404, "Overlay not found")
+        raise HTTPException(404, "Overlay or title not found")
+    except LookupError as e:
+        raise HTTPException(404, f"No picture of that title to draw on ({e})")
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 

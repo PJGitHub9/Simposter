@@ -24,31 +24,36 @@ def _setup():
 
 
 def test_package_layout_and_links():
+    """v2.1.5: everything in one folder named after the GitHub account."""
     from backend import overlay_submit as sub
     _setup()
     name, body, starter = sub.build_package("mine", {"description": "A corner badge.", "notes": "Mine.", "group": "informative",
-                                                     "author": "pj", "author_url": "https://github.com/pj"})
-    assert name == "simposter-assets-my-corner-badge.zip"
+                                                     "github": "PJ-Fan", "author": "pj", "author_url": "https://github.com/pj"})
+    assert name == "simposter-assets-pj-fan-my-corner-badge.zip"
     zf = zipfile.ZipFile(io.BytesIO(body))
     names = set(zf.namelist())
-    assert "starter_overlays/my-corner-badge.json" in names
-    assert "previews/overlays/starter-my-corner-badge.jpg" in names
-    assert {"starter_overlays/images/my-corner-badge/badge4k.png", "starter_overlays/images/my-corner-badge/logo.png"} <= names
-    doc = json.loads(zf.read("starter_overlays/my-corner-badge.json"))
+    d = "starter_overlays/user_submitted/pj-fan/my-corner-badge"
+    assert names == {f"{d}/overlay.json", f"{d}/preview.jpg", f"{d}/images/badge4k.png", f"{d}/images/logo.png"}, names
+    doc = json.loads(zf.read(f"{d}/overlay.json"))
     o = doc["overlays"][0]
-    assert doc["version"] == 1 and o["id"] == "starter-my-corner-badge" and o["group"] == "informative" and "shape" not in o
-    assert o["credit"] == {"author": "pj", "url": "https://github.com/pj"}
+    assert doc["version"] == 1 and o["id"] == "starter-pj-fan-my-corner-badge" and o["group"] == "informative" and "shape" not in o
+    assert o["credit"] == {"author": "pj", "url": "https://github.com/pj"} and o["preview"] == f"{d}/preview.jpg"
     els = o["elements"]
-    assert "asset_id" not in els[0] and els[0]["url"].endswith("/main/starter_overlays/images/my-corner-badge/logo.png")
+    assert "asset_id" not in els[0] and els[0]["url"].endswith(f"/main/{d}/images/logo.png")
     assert "badge_assets" not in els[1] and els[1]["badge_urls"]["4k"].endswith("/badge4k.png")
     assert o["min_version"].startswith("v2.")
+    # No name for the credit: the GitHub account and its page.
+    _, _, starter = sub.build_package("mine", {"description": "x", "github": "someone"})
+    assert starter["credit"] == {"author": "someone", "url": "https://github.com/someone"}
 
 
-def test_package_needs_description_and_author():
+def test_package_needs_description_and_github_name():
     from backend import overlay_submit as sub
     _setup()
-    for form, word in (({"author": "pj"}, "description"), ({"description": "x"}, "credit"),
-                       ({"description": "x" * 300, "author": "pj"}, "200"), ({"description": "x", "author": "pj", "author_url": "http://a"}, "https")):
+    for form, word in (({"github": "pj"}, "description"), ({"description": "x"}, "GitHub"),
+                       ({"description": "x", "github": "bad name"}, "GitHub"), ({"description": "x", "github": "-pj"}, "GitHub"),
+                       ({"description": "x" * 300, "github": "pj"}, "200"),
+                       ({"description": "x", "github": "pj", "author_url": "http://a"}, "https")):
         try:
             sub.build_package("mine", form)
         except ValueError as e:
@@ -67,4 +72,4 @@ def test_preview_sizes():
 
 
 if __name__ == "__main__":
-    run([test_package_layout_and_links, test_package_needs_description_and_author, test_preview_sizes])
+    run([test_package_layout_and_links, test_package_needs_description_and_github_name, test_preview_sizes])

@@ -4854,7 +4854,7 @@ onMounted(() => {
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
     <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
     <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
-    <OverlaySubmitModal v-if="submitTarget" :id="submitTarget.id" :name="submitTarget.name || submitTarget.id" :notes="submitTarget.notes" @close="submitTarget = null" />
+    <OverlaySubmitModal v-if="submitTarget" :id="submitTarget.id" :name="submitTarget.name || submitTarget.id" :notes="submitTarget.notes" :shape="submitTarget.shape" @close="submitTarget = null" />
   </div>
 </template>
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.1.5 (2026-12-26)
+
+Try overlays on your own titles, and overlays shared by other users.
+
+### Added
+- **Show on** in Starter overlays: pick one of your movies or shows, and every starter's picture is drawn on that title with its own values (media info, ratings, awards, Maintainerr...), before you add it. Title cards use a show's backdrop and its first episode. The larger view of a starter has the same search, and the title is remembered in this browser.
+- **Community** group in Starter overlays: overlays other users shared in simposter-assets' `starter_overlays/user_submitted/` folder, with who made each one. A shared overlay never takes the place of one of Simposter's own.
+- **Submit to simposter-assets** asks for your GitHub account and builds one folder, `starter_overlays/user_submitted/<account>/<overlay>/`, with `overlay.json`, `preview.jpg`, images and fonts. Its picture can be the overlay drawn on one of your own titles.
+
+### Changed
+- The upload step of Submit is one folder to drag (`starter_overlays`) instead of two.
+
 ## v2.1.4 (2026-12-26)
 
 ### Fixed
