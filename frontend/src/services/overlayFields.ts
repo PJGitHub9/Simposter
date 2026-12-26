@@ -138,6 +138,21 @@ export const FIELDS: FieldDef[] = [
     options: opts([['during', 'During the credits'], ['after', 'After the credits'], ['both', 'Both'], ['none', 'None']]),
     note: 'Movies only; from TMDb keywords.',
   },
+  // v2.1.1-beta.15: an episode's own values (title cards).
+  {
+    value: 'episode_rating', label: 'Episode rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '8',
+    hint: "Title cards only: the episode's own score.", note: "Your media server's IMDb or TMDb score for the episode, else TMDb's.",
+  },
+  {
+    value: 'days_since_air', label: 'Days since the episode aired', group: 'Dates', kind: 'number', placeholder: '7',
+    hint: 'Title cards only. Below 0 before it airs.', note: 'From TMDb.',
+  },
+  {
+    value: 'episode_flag', label: 'Premiere or finale', group: 'Info', kind: 'choice',
+    options: opts([['Series premiere', 'Series premiere'], ['Season premiere', 'Season premiere'], ['Mid-season finale', 'Mid-season finale'],
+      ['Season finale', 'Season finale'], ['Series finale', 'Series finale']]),
+    hint: 'Title cards only.', note: 'From TMDb.',
+  },
   { value: 'oscar_wins', label: 'Oscar wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
   { value: 'oscar_nominations', label: 'Oscar nominations', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
   { value: 'emmy_wins', label: 'Emmy wins', group: 'Info', kind: 'number', placeholder: '1', note: 'Needs an OMDb or MDBList API key.' },
@@ -438,6 +453,7 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'audio_codec', label: 'Audio codec', group: 'Audio', example: 'truehd' },
   { key: 'audio_channels', label: 'Audio channels', group: 'Audio', example: '8' },
   { key: 'audio_language', label: 'Audio language', group: 'Audio', example: 'en' },
+  { key: 'audio_language_text', label: 'Audio language (EN)', group: 'Audio', example: 'EN' },
   { key: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', example: '8.4', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
   { key: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', example: '9.1', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
   { key: 'mdb_rating', label: 'MDBList score (0-100)', group: 'Ratings', example: '82', note: 'Needs an MDBList API key' },
@@ -465,6 +481,11 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'episode_code', label: 'Episode code', group: 'Episode', example: 'S01E05', note: 'Title cards only' },
   { key: 'episode_title', label: 'Episode title', group: 'Episode', example: 'Pilot', note: 'Title cards only' },
   { key: 'episode', label: 'Episode number', group: 'Episode', example: '5', note: 'Title cards only' },
+  { key: 'episode_rating', label: 'Episode rating (8.4)', group: 'Episode', example: '8.4', note: 'Title cards only; your server, else TMDb' },
+  { key: 'episode_rating_source', label: 'Where the rating is from (IMDb)', group: 'Episode', example: 'IMDb', note: 'Title cards only' },
+  { key: 'air_date', label: 'Air date', group: 'Episode', example: '2026-12-20', note: 'Title cards only; from TMDb' },
+  { key: 'days_since_air', label: 'Days since it aired', group: 'Episode', example: '3', note: 'Title cards only; from TMDb' },
+  { key: 'episode_flag', label: 'Premiere or finale (Season finale)', group: 'Episode', example: 'Season finale', note: 'Title cards only; from TMDb' },
   { key: 'season_number', label: 'Season number', group: 'Episode', example: '1', note: 'Season posters and title cards' },
   { key: 'countdown', label: 'Countdown (days)', group: 'Dates', example: '37', note: 'Set "Countdown to" on this layer' },
   { key: 'leaving', label: 'Leaving (today, tomorrow, Wednesday, Nov 12)', group: 'Maintainerr', example: 'tomorrow', note: 'Needs Maintainerr' },
@@ -497,7 +518,8 @@ export const TEXT_VARIABLE_GROUPS = ['Item', 'Episode', 'Video', 'Audio', 'Ratin
 export const ITEM_FACT_KEYS = new Set(['imdb_rating', 'tmdb_rating', 'rt_critic', 'rt_audience', 'rt_critic_state',
   'rt_audience_state', 'runtime', 'runtime_text', 'aspect_ratio', 'aspect_ratio_text', 'subtitle_language', 'subtitles',
   'subtitle_count', 'post_credits', 'post_credits_text', 'oscar_wins', 'oscar_nominations', 'emmy_wins',
-  'emmy_nominations', 'golden_globe_wins', 'award_wins', 'award_nominations', 'awards_text'])
+  'emmy_nominations', 'golden_globe_wins', 'award_wins', 'award_nominations', 'awards_text',
+  'episode_rating', 'episode_rating_source', 'air_date', 'days_since_air', 'episode_flag'])
 
 /** Example values for those keys in the preview's example mode. */
 /** Awards season example values: after the ceremony, or (before) the days before it. */
@@ -510,6 +532,7 @@ export const ITEM_FACT_EXAMPLES: Record<string, unknown> = {
   imdb_rating: 7.9, tmdb_rating: 7.9, rt_critic: 92, rt_audience: 85, runtime: 155, aspect_ratio: 2.39,
   subtitle_language: ['en', 'es', 'fr'], post_credits: 'after', oscar_wins: 3, oscar_nominations: 10, emmy_wins: 0,
   award_wins: 160, award_nominations: 335, awards_text: '3 Oscars',
+  episode_rating: 8.4, episode_rating_source: 'IMDb', air_date: '2026-12-20', days_since_air: 3, episode_flag: 'Season finale',
 }
 
 /** Fields and {text} values that only have data with an OMDb or MDBList API key (awards). */

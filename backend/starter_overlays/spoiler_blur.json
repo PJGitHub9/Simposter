@@ -5,8 +5,8 @@
    "id": "starter-spoiler-blur-user",
    "name": "Spoiler blur - one person",
    "shape": "card",
-   "description": "Title cards: blurs the still and hides the episode name until the person you pick has watched the episode. The card shows the episode code instead.",
-   "notes": "After adding it, open its rules (whole-overlay rules at the top) and pick the person in \"Watched by is not\". Until then nothing is blurred. A title card is one image for everyone, so it follows one person. Works on Plex, Jellyfin, Emby and Silo; see the docs page Spoiler blur. Tick it in a title card preset, or in the library's title card overlays.",
+   "description": "Title cards: blurs the still and hides the episode name until the person you pick has watched it.",
+   "notes": "After adding it, pick the person in its Watched by rule. Until then nothing is blurred.",
    "credit": {
     "author": "Simposter",
     "url": "https://pjgithub9.github.io/Simposter/"
@@ -66,8 +66,8 @@
    "id": "starter-spoiler-blur-label",
    "name": "Spoiler blur - show label",
    "shape": "card",
-   "description": "Title cards on Plex: blurs every episode's still and hides its name while the show has the label spoiler. Remove the label to bring the cards back.",
-   "notes": "Add the label spoiler to a show in Plex (labels are Plex only; on Jellyfin, Emby and Silo use Spoiler blur - one person). Change the label in the whole-overlay rule if you like. Tick it in a title card preset, or in the library's title card overlays.",
+   "description": "Title cards on Plex: blurs every episode's still while the show has the label spoiler.",
+   "notes": "Give a show the Plex label spoiler to blur its title cards.",
    "credit": {
     "author": "Simposter",
     "url": "https://pjgithub9.github.io/Simposter/"

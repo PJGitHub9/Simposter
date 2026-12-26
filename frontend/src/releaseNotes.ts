@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.15',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Episode values for title cards: the episode\'s own rating (your media server\'s IMDb or TMDb score, else TMDb\'s), its air date, days since it aired, and whether it\'s a premiere or finale. Use them in rules and in text like {episode_rating} and {episode_flag}.',
+          '{audio_language_text} shows the audio language as EN, ES and so on.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Starter overlays have short notes now, a line or two each.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.14',
     date: '2026-12-26',
     sections: [

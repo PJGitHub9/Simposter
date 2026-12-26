@@ -33,6 +33,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 KOMETA_W = 1000
+# Three-letter language codes media servers use -> two letters (audio_language_text).
+_LANG3 = {"eng": "en", "spa": "es", "fre": "fr", "fra": "fr", "ger": "de", "deu": "de", "ita": "it", "jpn": "ja",
+          "kor": "ko", "chi": "zh", "zho": "zh", "por": "pt", "rus": "ru", "dut": "nl", "nld": "nl", "swe": "sv",
+          "nor": "no", "dan": "da", "fin": "fi", "pol": "pl", "tur": "tr", "hin": "hi", "ara": "ar", "heb": "he",
+          "tha": "th", "ces": "cs", "cze": "cs", "hun": "hu", "gre": "el", "ell": "el", "und": "und"}
 KOMETA_H = 1500
 
 # {name} or {name%} / {name#} / {name/} (Kometa's number formats, see _format_value).
@@ -558,6 +563,10 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     notes: Dict[str, str] = {}
     ctx["_notes"] = notes
     ctx["resolution"] = normalize_resolution(ctx.get("video_resolution"))
+    # v2.1.1-beta.15: the audio language as text ("EN"), for a {audio_language_text} pill.
+    if ctx.get("audio_language") and not ctx.get("audio_language_text"):
+        raw = str(ctx["audio_language"]).strip().lower().replace("_", "-").split("-", 1)[0]
+        ctx["audio_language_text"] = (_LANG3.get(raw, raw) if len(raw) == 3 else raw[:2] if len(raw) == 2 else raw).upper()
     # "Poster" rule: a show's series poster or one of its season posters.
     if ctx.get("poster_level") in (None, ""):
         is_show = str(ctx.get("media_type") or "").lower() in ("tv", "show", "tv-show", "season")

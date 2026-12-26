@@ -307,6 +307,12 @@ const deriveItemFacts = (ctx: OverlayContext) => {
 export const buildContext = (meta: Record<string, unknown>): OverlayContext => {
   const ctx: OverlayContext = { ...meta }
   ctx.resolution = normalizeResolution(ctx.video_resolution)
+  // v2.1.1-beta.15: the audio language as text ("EN"); same as build_context().
+  if (ctx.audio_language && !ctx.audio_language_text) {
+    const raw = String(ctx.audio_language).trim().toLowerCase().replace('_', '-').split('-')[0] || ''
+    const three: Record<string, string> = { eng: 'en', spa: 'es', fre: 'fr', fra: 'fr', ger: 'de', deu: 'de', ita: 'it', jpn: 'ja', kor: 'ko', chi: 'zh', zho: 'zh', por: 'pt' }
+    ctx.audio_language_text = (raw.length === 3 ? (three[raw] || raw) : raw).toUpperCase()
+  }
   // "Poster" rule (same as backend build_context): series, season or movie poster.
   if (ctx.poster_level == null || ctx.poster_level === '') {
     const isShow = ['tv', 'show', 'tv-show', 'season'].includes(String(ctx.media_type || '').toLowerCase())

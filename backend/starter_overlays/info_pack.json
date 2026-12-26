@@ -4,8 +4,8 @@
   {
    "id": "starter-info-pills",
    "name": "Ratings & info pills",
-   "description": "Rating pills (IMDb, TMDb, Rotten Tomatoes critics and audience) in the top-left corner and info pills (awards, runtime, aspect ratio, subtitles, post-credits scene) in the top-right, clear of the logo. A pill only shows when its value is known.",
-   "notes": "Simposter's own icons. Where each value comes from (Plex, Jellyfin, Emby, Silo, MDBList, TMDb, OMDb) is in the docs: Overlays > Ratings & info pills. Awards come from MDBList, or a free OMDb key (Settings > Sources). Delete the layers you don't want; the others move up to fill the gap.",
+   "description": "Rating pills (IMDb, TMDb, Rotten Tomatoes) in the top left and info pills (awards, runtime, aspect ratio, subtitles) in the top right.",
+   "notes": "Simposter's own icons. Delete the pills you don't want; the others move up.",
    "credit": {
     "author": "Simposter",
     "url": "https://pjgithub9.github.io/Simposter/"

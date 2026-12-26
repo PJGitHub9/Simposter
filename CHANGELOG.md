@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1.1-beta.15 (2026-12-26)
+
+Fifteenth test build of v2.1.1 on the `v2.1-test` branch: the data for pj's picks of new title card overlays (episode info strip, language pills, episode rating, premiere and finale flags, watched tick, backdrop logos).
+
+### Added
+- **Episode values** (`item_facts.episode_facts()`, `EPISODE_KEYS`): `episode_rating` and `episode_rating_source` (the media server's IMDb or TMDb score for the episode, else TMDb's episode `vote_average` with 3+ votes), `air_date`, `days_since_air` and `episode_flag` (Series premiere, Season premiere, Mid-season finale, Season finale, Series finale; from TMDb's `episode_type`, the season's last episode and the show's status). TMDb's season is cached a day (`tmdbseason:` in the ratings cache). Rule fields, text values and example values in the editor. Tests: `tests/test_episode_facts.py`.
+- **`{audio_language_text}`**: the audio language as two upper-case letters (eng → EN), in `build_context()` and the editor preview.
+
+### Changed
+- Bundled starters' notes cut to a line or two; the same in simposter-assets (70dad85), which also gets the spoiler blur starters, bigger Library flags and their preview pictures.
+
 ## v2.1.1-beta.14 (2026-12-26)
 
 Fourteenth test build of v2.1.1 on the `v2.1-test` branch. pj asked how a user would put layers in a queue, since only a Kometa import could.

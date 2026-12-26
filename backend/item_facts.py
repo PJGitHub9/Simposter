@@ -45,8 +45,10 @@ RUNTIME_KEYS = ("runtime", "runtime_text")
 CREDITS_KEYS = ("post_credits", "post_credits_text")
 AWARD_KEYS = ("oscar_wins", "oscar_nominations", "emmy_wins", "emmy_nominations", "golden_globe_wins",
               "award_wins", "award_nominations", "awards_text")
+# v2.1.1-beta.15: an episode's own values, for title cards (episode_facts()).
+EPISODE_KEYS = ("episode_rating", "episode_rating_source", "air_date", "days_since_air", "episode_flag")
 # Every key this module fills, for overlay_engine.needed_data().
-ALL_KEYS = set(RATING_KEYS) | set(FILE_KEYS) | set(RUNTIME_KEYS) | set(CREDITS_KEYS) | set(AWARD_KEYS)
+ALL_KEYS = set(RATING_KEYS) | set(FILE_KEYS) | set(RUNTIME_KEYS) | set(CREDITS_KEYS) | set(AWARD_KEYS) | set(EPISODE_KEYS)
 # Keys read from the media server (the rest come from TMDb or OMDb).
 SERVER_KEYS = set(RATING_KEYS) | set(FILE_KEYS) | set(RUNTIME_KEYS)
 
@@ -467,6 +469,100 @@ def post_credits_text(value: Any) -> Optional[str]:
 
 
 # --------------------------------------------------------------------------
+# TMDb: one episode (title cards)
+# --------------------------------------------------------------------------
+
+_EPISODE_MAX_AGE = 86400  # a season on air gets new episodes and votes
+
+
+def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
+    """TMDb's season (its episodes) plus the show's status and season count,
+    stored for a day."""
+    from . import database as db
+    key = f"tmdbseason:{tmdb_id}:{season}"
+    stale = None
+    try:
+        cached = db.get_item_ratings(key)
+    except Exception:
+        cached = None
+    if cached:
+        data, fetched_at = cached
+        if time.time() - fetched_at < _EPISODE_MAX_AGE:
+            return data, ""
+        stale = data
+    try:
+        from . import tmdb_client
+        details = tmdb_client._cached_tmdb_get(f"/tv/{int(tmdb_id)}/season/{int(season)}", {})
+        show = tmdb_client._cached_tmdb_get(f"/tv/{int(tmdb_id)}", {})
+        data = {
+            "episodes": [{"n": e.get("episode_number"), "air_date": e.get("air_date"), "type": e.get("episode_type"),
+                          "vote": e.get("vote_average"), "votes": e.get("vote_count")}
+                         for e in details.get("episodes") or [] if isinstance(e, dict)],
+            "status": show.get("status"), "seasons": show.get("number_of_seasons"),
+        }
+    except Exception as e:  # noqa: BLE001
+        if stale is not None:
+            return stale, ""
+        return {}, f"TMDb lookup failed: {e}"
+    try:
+        db.save_item_ratings(key, data, time.time())
+    except Exception:
+        pass
+    return data, ""
+
+
+def episode_flag(season: int, episode: int, kind: Optional[str], last_in_season: bool,
+                 show_ended: bool, last_season: bool) -> str:
+    """Series premiere, Season premiere, Mid-season finale, Season finale or Series finale ("" otherwise)."""
+    if episode == 1:
+        return "Series premiere" if season == 1 else "Season premiere"
+    if kind == "mid_season":
+        return "Mid-season finale"
+    if kind == "finale" or (last_in_season and show_ended):
+        return "Series finale" if show_ended and last_season else "Season finale"
+    return ""
+
+
+def episode_facts(ctx: Dict[str, Any], tmdb_id: Any, server_facts_: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
+    """A title card's episode: its rating (the media server's IMDb or TMDb
+    score for the episode, else TMDb's), air date, days since it aired and a
+    premiere or finale flag."""
+    out: Dict[str, Any] = {}
+    for key, name in (("imdb_rating", "IMDb"), ("tmdb_rating", "TMDb")):
+        if _num(server_facts_.get(key)) is not None:
+            out["episode_rating"], out["episode_rating_source"] = round(float(server_facts_[key]), 1), name
+            break
+    try:
+        season, episode = int(ctx.get("season_number")), int(ctx.get("episode"))
+    except (TypeError, ValueError):
+        return out, "not an episode"
+    if not tmdb_id:
+        return out, "" if out else "this show has no TMDb ID"
+    data, why = _tmdb_season(tmdb_id, season)
+    eps = data.get("episodes") or []
+    me = next((e for e in eps if e.get("n") == episode), None)
+    if me is None:
+        return out, why or "TMDb doesn't list this episode"
+    if "episode_rating" not in out and _num(me.get("vote")) and (_num(me.get("votes")) or 0) >= 3:
+        out["episode_rating"], out["episode_rating_source"] = round(float(me["vote"]), 1), "TMDb"
+    air = str(me.get("air_date") or "")
+    if air:
+        out["air_date"] = air
+        try:
+            import datetime as _dt
+            out["days_since_air"] = (_dt.date.today() - _dt.date.fromisoformat(air[:10])).days
+        except ValueError:
+            pass
+    numbers = [e.get("n") for e in eps if isinstance(e.get("n"), int)]
+    ended = str(data.get("status") or "") in ("Ended", "Canceled")
+    flag = episode_flag(season, episode, me.get("type"), bool(numbers) and episode == max(numbers),
+                        ended, season == (data.get("seasons") or season))
+    if flag:
+        out["episode_flag"] = flag
+    return out, ""
+
+
+# --------------------------------------------------------------------------
 # OMDb: awards
 # --------------------------------------------------------------------------
 
@@ -684,6 +780,7 @@ def fill(ctx: Dict[str, Any], wanted: set, notes: Dict[str, str], media_type: st
         server = _item_server(ctx)
         key = ctx.get("episode_rating_key") or ctx.get("rating_key")
         facts, why = server_facts(server, str(key)) if server and key else ({}, "not on a media server")
+        ctx["_episode_server_facts"] = facts if ctx.get("episode_rating_key") else {}
         for k, v in facts.items():
             if ctx.get(k) in (None, "", []):
                 ctx[k] = v
@@ -755,6 +852,19 @@ def fill(ctx: Dict[str, Any], wanted: set, notes: Dict[str, str], media_type: st
             text = post_credits_text(extra["post_credits"])
             if text:
                 ctx["post_credits_text"] = text
+    if wanted & set(EPISODE_KEYS):
+        if not ctx.get("episode_rating_key") and ctx.get("episode") in (None, ""):
+            notes["episode"] = "only title cards have an episode"
+        else:
+            if "_episode_server_facts" not in ctx:
+                server, key = _item_server(ctx), ctx.get("episode_rating_key")
+                ctx["_episode_server_facts"] = server_facts(server, str(key))[0] if server and key else {}
+            data, why = episode_facts(ctx, tmdb_id, ctx.get("_episode_server_facts") or {})
+            for k, v in data.items():
+                if ctx.get(k) in (None, ""):
+                    ctx[k] = v
+            if why:
+                notes["episode"] = why
     if wanted & set(AWARD_KEYS):
         imdb_id = ctx.get("imdb_id") or extra.get("imdb_id")
         data, why = awards_for(media_type, tmdb_id, imdb_id)

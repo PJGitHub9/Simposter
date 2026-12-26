@@ -115,6 +115,16 @@ Notes on some fields:
     - On Plex, audio language isn't available this way.
     - File-name rules on a show check the show's folder.
 
+## Episode values
+
+Title cards have values of their own episode, for rules and text:
+
+- **Episode rating**: your media server's IMDb or TMDb score for the episode, else TMDb's (with 3 votes or more). `{episode_rating_source}` says which.
+- **Air date** and **days since the episode aired**, from TMDb. Below 0 before it airs.
+- **Premiere or finale**: Series premiere, Season premiere, Mid-season finale, Season finale or Series finale, from TMDb.
+
+TMDb's season is read once a day. Runtime, resolution, audio and subtitles also work on title cards.
+
 ## Text with values
 
 A **Text** layer can include values that are filled in per item. Use **+ Insert value…** in the Text box, or type them in curly braces:
@@ -123,7 +133,8 @@ A **Text** layer can include values that are filled in per item. Use **+ Insert 
 |-------|--------|
 | Item | `{title}`, `{year}`, `{edition}` (Plex only), `{studio}` |
 | Video | `{resolution}`, `{video_codec}` |
-| Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}` |
+| Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}`, `{audio_language_text}` (EN) |
+| Episode (title cards) | `{episode_code}`, `{episode_title}`, `{episode}`, `{episode_rating}`, `{episode_rating_source}`, `{air_date}`, `{days_since_air}`, `{episode_flag}` ([Episode values](#episode-values)) |
 | Dates | `{countdown}` ([Countdowns](#countdowns)) |
 | Maintainerr | `{leaving}`, `{leaving_date}`, `{leaving_day}`, `{leaving_days}` ([Maintainerr leaving dates](ratings-and-lists.md#maintainerr-leaving-dates)) |
 | Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}`, `{request_count}`, `{days_since_request}`, `{approved_by}`, `{seerr_status}`, `{requested_seasons}`, `{requested_season_count}` ([Seerr requesters](ratings-and-lists.md#seerr-requesters)) |
