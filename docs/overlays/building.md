@@ -30,10 +30,21 @@ For the badge layers, each value gets its own setting: **None** (draw nothing), 
 ### Each layer's tabs
 
 - **Look**: the layer's own settings (image, text, font, colours), plus an optional **background box** and **outline** (text).
-- **Position**: a 3×3 **Pin to** grid and distances from that edge in pixels of the finished 2000×3000 poster.
+- **Position**: a 3×3 **Pin to** grid and distances from that edge in pixels of the finished 2000×3000 poster, and the layer's **Queue** (below).
 - **Show when**: the layer's own rules (see below).
 
 A ⚠ on a layer's header means something is incomplete, for example an image layer with no image, empty text, or a rule with no value. Hover it for the reason.
+
+### Queues
+
+A queue is a list of spots that its layers fill in order, so a layer that isn't shown leaves no gap. The Library flags starter uses one: NEW, STAY FOR THE CREDITS and LEAVING stack down the top left, and a title that's only leaving shows its LEAVING flag in the first spot.
+
+1. On a layer's **Position** tab, pick **New queue…** under **Queue**. The queue starts with two spots: the layer's own position and one just below it.
+2. On each other layer that should join, pick the same queue. A layer that joins goes last.
+3. Use the ↑ and ↓ buttons to change the order. The first layer that's shown takes spot 1, the next takes spot 2, and so on.
+4. Under **Spots**, set each spot's corner and its distances, or **Add a spot**. A new spot keeps the same step as the last two. Spots are shared, so a change shows on every layer in the queue.
+
+A queued layer takes its position from the queue, so its own position is hidden. **Take out of the queue** gives it back. If a queue has more layers than spots, the layers past the last spot aren't drawn when all of them are shown. Queues imported from Kometa files work the same way and can be changed here.
 
 ### Preview
 

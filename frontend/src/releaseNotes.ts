@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.14',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Queues in the overlay editor: on a layer\'s Position tab, put it in a new or existing queue, change the order with ↑ and ↓, set the queue\'s spots (corner and distances), add or remove spots, rename the queue or take the layer out. Layers in a queue fill its spots in order, so a badge that isn\'t shown leaves no gap. Before, only a Kometa import could make or change a queue.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.13',
     date: '2026-12-26',
     sections: [

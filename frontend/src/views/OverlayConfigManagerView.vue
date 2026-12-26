@@ -9,6 +9,7 @@ import StarterOverlaysModal from '@/components/overlay/StarterOverlaysModal.vue'
 import OverlayShareModal from '@/components/overlay/OverlayShareModal.vue'
 import OverlayImportModal from '@/components/overlay/OverlayImportModal.vue'
 import OverlayPositionEditor from '@/components/overlay/OverlayPositionEditor.vue'
+import OverlayQueueEditor from '@/components/overlay/OverlayQueueEditor.vue'
 import OverlayBadgeSets from '@/components/overlay/OverlayBadgeSets.vue'
 import LiveKometaFiles from '@/components/overlay/LiveKometaFiles.vue'
 import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
@@ -3452,12 +3453,11 @@ onMounted(() => {
                       </button>
                     </div>
 
-                    <p v-if="tabOf(element) === 'position' && element.queue" class="look-help">
-                      This layer is in the queue "{{ element.queue }}": it takes the queue's next free position (highest weight first),
-                      so the position below isn't used. Re-import the Kometa file to change the queue.
-                    </p>
-                    <p v-else-if="tabOf(element) === 'position' && element.type === 'blur'" class="look-help">A blur covers the whole poster; it has no position.</p>
-                    <OverlayPositionEditor v-else-if="tabOf(element) === 'position'" :element="element" />
+                    <p v-if="tabOf(element) === 'position' && element.type === 'blur'" class="look-help">A blur covers the whole poster; it has no position.</p>
+                    <template v-else-if="tabOf(element) === 'position'">
+                      <OverlayPositionEditor v-if="!element.queue" :element="element" />
+                      <OverlayQueueEditor :element="element" :elements="selectedConfig!.elements" />
+                    </template>
                     <OverlayRulesEditor v-else-if="tabOf(element) === 'when'" :element="element" />
 
                     <template v-else>

@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.1-beta.14 (2026-12-26)
+
+Fourteenth test build of v2.1.1 on the `v2.1-test` branch. pj asked how a user would put layers in a queue, since only a Kometa import could.
+
+### Added
+- **Queue editor** (`frontend/src/components/overlay/OverlayQueueEditor.vue`, on each layer's Position tab): pick **Not in a queue**, an existing queue or **New queue…** (starts with the layer's own position and a spot 140px below it); a joining layer goes last; ↑/↓ reorders by rewriting the members' `weight` (30, 20, 10...); spots are edited as corner plus distances in 2000×3000 poster pixels and written to every member's `queue_positions` (Kometa format, 1000×1500); **Add a spot** repeats the last step; rename and **Take out of the queue**. A queued layer hides its own position editor. A warning shows when a queue has more layers than spots. Docs: Overlays > Building, Queues.
+
 ## v2.1.1-beta.13 (2026-12-26)
 
 Thirteenth test build of v2.1.1 on the `v2.1-test` branch, from pj's look at beta.12.
