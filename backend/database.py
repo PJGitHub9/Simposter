@@ -5780,6 +5780,10 @@ RETRY_REASON_MANUAL_TEXTLESS = "manual_textless_pending"
 # creator wait itself lives in the creator_wait column, so a row can also carry any
 # other reason; this value is only used when there's no other reason.
 RETRY_REASON_MEDIUX_CREATOR = "mediux_creator"
+
+# TMDb/Fanart had no poster art at all for the title yet (NoPosterAvailableError):
+# nothing was rendered or sent, and the retry job tries again until art exists.
+RETRY_REASON_NO_POSTER = "no_poster"
 _KEEP = object()
 
 

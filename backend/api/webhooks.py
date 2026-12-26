@@ -988,6 +988,15 @@ def _process_webhook_poster_generation(
                         send_apprise_notification(**_tv_notif_kwargs, poster_data=tv_poster_data)
                     except Exception as notif_err:
                         logger.debug(f"[WEBHOOK] Failed to send Apprise notification: {notif_err}")
+            elif result_status == "no_poster_available":
+                # No poster art on TMDb/Fanart yet: queue it so the retry job tries
+                # again (v2.1.4; before this the title was never queued).
+                _ui = db.get_ui_settings() or {}
+                retry_queue.queue_no_poster(
+                    result, enabled=bool(_ui.get("automation", {}).get("retryUntilTemplateMet", False)),
+                    media_type="tv", rating_key=rating_key, library_id=library_id,
+                    template_id=template_id, preset_id=preset_id,
+                    title=result.get("show_title") or title_hint, log_tag="[WEBHOOK]")
             else:
                 # Log full result for debugging
                 logger.debug("[WEBHOOK] Result dict for %s [%s]: %s", rating_key, title_hint, result)
@@ -1103,6 +1112,14 @@ def _process_webhook_poster_generation(
                     send_apprise_notification(**_movie_notif_kwargs, poster_data=result.get("poster_data"))
                 except Exception as notif_err:
                     logger.debug(f"[WEBHOOK] Failed to send Apprise notification: {notif_err}")
+            elif result_status == "no_poster_available":
+                # See the TV branch above.
+                _ui = db.get_ui_settings() or {}
+                retry_queue.queue_no_poster(
+                    result, enabled=bool(_ui.get("automation", {}).get("retryUntilTemplateMet", False)),
+                    media_type="movie", rating_key=rating_key, library_id=library_id,
+                    template_id=template_id, preset_id=preset_id,
+                    title=result.get("title") or title_hint, log_tag="[WEBHOOK]")
             else:
                 # Log full result for debugging
                 logger.debug("[WEBHOOK] Result dict for %s [%s]: %s", rating_key, title_hint, result)

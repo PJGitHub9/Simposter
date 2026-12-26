@@ -44,6 +44,7 @@ export function useRetryQueue({ activeTab, apiBase }: {
       case 'no_logo_and_poster_fallback': return 'Missing both a matching poster and a logo. Redone once both exist.'
       case 'manual_textless_pending': return 'Added by hand: redone once a textless poster exists.'
       case 'mediux_creator': return 'Redone if a higher-ranked MediUX creator posts a set.'
+      case 'no_poster': return 'TMDb and Fanart had no poster art yet, so nothing was sent. Tried again until art exists.'
       default: return ''
     }
   }
@@ -103,6 +104,7 @@ export function useRetryQueue({ activeTab, apiBase }: {
       case 'no_logo_and_poster_fallback': return 'No logo + textless'
       case 'manual_textless_pending': return 'Waiting for textless poster (manual)'
       case 'mediux_creator': return 'Waiting for a better MediUX creator'
+      case 'no_poster': return 'No poster art yet'
       default: return reason || 'Unknown'
     }
   }
@@ -115,6 +117,7 @@ export function useRetryQueue({ activeTab, apiBase }: {
       case 'no_logo_and_poster_fallback': return 'reason-both'
       case 'manual_textless_pending': return 'reason-poster'
       case 'mediux_creator': return 'reason-poster'
+      case 'no_poster': return 'reason-poster'
       default: return 'reason-unknown'
     }
   }

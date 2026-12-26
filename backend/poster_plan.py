@@ -395,6 +395,7 @@ _RETRY_WHY = {
     "no_logo": "no logo",
     "no_logo_and_poster_fallback": "no poster the preset accepts and no logo",
     "manual_textless_pending": "no textless poster",
+    "no_poster": "no poster art on TMDb or Fanart yet",
 }
 
 

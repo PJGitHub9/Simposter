@@ -301,8 +301,11 @@ def after_retry(item: Dict[str, Any], result: Any, still_needs_retry: bool) -> b
     nr = retry_queue._needs_retry_part(result, media_type) if isinstance(result, dict) else None
     if not still_needs_retry:
         reason: Optional[str] = ""  # the ordinary reason is done
-    elif nr and nr.get("retry_reason") and item.get("reason") == db.RETRY_REASON_MEDIUX_CREATOR:
-        reason = nr.get("retry_reason")  # a creator-only row gained a real reason
+    elif nr and nr.get("retry_reason") and item.get("reason") in (
+            db.RETRY_REASON_MEDIUX_CREATOR, db.RETRY_REASON_NO_POSTER):
+        # A creator-only row gained a real reason, or a no-poster row now has art
+        # but still waits for something else (a logo, a textless poster).
+        reason = nr.get("retry_reason")
     else:
         reason = None  # keep the stored reason (e.g. manual "waiting for textless")
     db.add_to_retry_queue(

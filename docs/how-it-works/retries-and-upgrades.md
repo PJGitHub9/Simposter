@@ -10,6 +10,7 @@ A poster that couldn't follow its preset goes into the retry queue instead of st
 | A logo fallback was used, or a wanted logo was missing | No clearlogo yet |
 | A better-ranked MediUX creator could still post a set | The poster came from your #3 creator |
 | A poster you queued by hand is waiting for a textless poster | **Add to Retry Queue** in the editor |
+| TMDb and Fanart have no poster art for the title yet, so nothing was sent | A movie announced before its key art is out |
 
 ```mermaid
 flowchart TD

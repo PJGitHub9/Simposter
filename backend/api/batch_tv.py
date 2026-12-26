@@ -189,13 +189,17 @@ def _process_single_tv_show(
         if display_title == rating_key:
             cached_title, _ = db.get_title_for_rating_key(rating_key)
             display_title = cached_title or rating_key
-        logger.info("[BATCH TV] No poster found for %s (%s) — will retry at next interval", display_title, rating_key)
+        logger.info("[BATCH TV] No poster art yet for %s (%s)", display_title, rating_key)
         return {
             "rating_key": rating_key,
             "show_title": display_title if display_title != rating_key else "",
             "status": "no_poster_available",
             "poster_fallback": False,
             "logo_fallback": False,
+            # Read by retry_queue.apply_result(): without these the title was never
+            # queued, so the "will retry" above never happened (v2.1.4).
+            "needs_retry": True,
+            "retry_reason": db.RETRY_REASON_NO_POSTER,
         }
 
     except Exception as e:

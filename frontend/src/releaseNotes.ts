@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.4',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A title with no poster art on TMDb or Fanart yet said it would retry but was never queued. It now goes into the retry queue as No poster art yet, from Batch Edit, webhooks and the new-title scan, and is tried again until art exists.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.3',
     date: '2026-12-26',
     sections: [

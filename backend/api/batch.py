@@ -500,8 +500,9 @@ def _run_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], 
                 # Enqueue for retry if ideal template conditions weren't met
                 if retry_enabled and _retry_allowed(result.get("rating_key", ""), is_tv_batch, req.library_id):
                     # One helper for the ordinary retry reason and the MediUX creator wait
-                    # (Quirk #250). Only an ok result queues; errors are left alone.
-                    if result.get("status") == "ok" and retry_queue.batch_updates_queue(req):
+                    # (Quirk #250). An ok result, or one with no poster art yet, queues;
+                    # errors are left alone.
+                    if retry_queue.updates_queue(result) and retry_queue.batch_updates_queue(req):
                         try:
                             retry_queue.apply_result(
                                 result, media_type="tv" if is_tv_batch else "movie",

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.4 (2026-12-26)
+
+### Fixed
+- A title with no poster art on TMDb or Fanart yet (for example a movie announced before its key art is out) logged "will retry at next interval" but was never put in the retry queue, so nothing tried it again. Batch Edit, Radarr/Sonarr and media server webhooks, and the new-title scan now queue it as **No poster art yet**, and the retry job keeps trying until art exists. With **Retry until the preset can be met** off, the log now says that it won't be tried again.
+- The new-title scan no longer counts a title with no poster art yet as failed.
+
 ## v2.1.3 (2026-12-26)
 
 ### Added
