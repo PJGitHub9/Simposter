@@ -594,15 +594,20 @@ def api_overlay_preview_metadata(
                             slug = normalize_provider_name(providers[0].get("provider_name", ""))
                             if slug:
                                 info["streaming_platform"] = slug
+                                if providers[0].get("logo_path"):  # v2.1.7: TMDb's logo for asset mode
+                                    info["streaming_platform_logo_path"] = str(providers[0]["logo_path"])
                     except Exception as sp_err:
                         logger.debug(f"[OVERLAY] Preview streaming platform error: {sp_err}")
 
                 if tmdb_id and "studio_badge" in element_types:
                     try:
-                        from ..tmdb_client import get_studio_name, get_studio_company_id
+                        from ..tmdb_client import get_studio_name, get_studio_company_id, get_studio_logo_path
                         slug = get_studio_name(tmdb_id, media_type)
                         if slug:
                             info["studio"] = slug
+                            logo = get_studio_logo_path(tmdb_id, media_type)
+                            if logo:  # v2.1.7: TMDb's logo for asset mode
+                                info["studio_logo_path"] = logo
                         cid = get_studio_company_id(tmdb_id, media_type)
                         if cid is not None:
                             info["studio_company_id"] = str(cid)
@@ -743,18 +748,19 @@ def api_simposter_assets_map():
 
 
 @router.get("/asset-image")
-def api_asset_image(slug: str = "", company_id: Optional[int] = None):
+def api_asset_image(slug: str = "", company_id: Optional[int] = None, logo_path: str = "", region: str = "US"):
     """Resolve a simposter-assets slug (and/or TMDb company ID) and proxy the image.
 
     Does full resolution: company_id (ID cache) → logos.json slug → overrides → heuristic.
     Returns 404 when no image can be found so the canvas can fall back gracefully.
     """
-    if not slug and company_id is None:
-        raise HTTPException(status_code=400, detail="Missing slug or company_id")
+    if not slug and company_id is None and not logo_path:
+        raise HTTPException(status_code=400, detail="Missing slug, company_id or logo_path")
     try:
         from ..simposter_assets import get_asset_url
         from ..templates.universal import _fetch_url_badge_image
-        url = get_asset_url(slug, company_id=company_id)
+        region = region.upper() if re.fullmatch(r"[A-Za-z]{2}", region or "") else "US"
+        url = get_asset_url(slug, company_id=company_id, logo_path=logo_path or None, region=region)
         if not url:
             raise HTTPException(status_code=404, detail="No asset URL for slug")
         img = _fetch_url_badge_image(url)

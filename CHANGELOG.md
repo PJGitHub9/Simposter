@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.7 (2026-12-26)
+
+### Changed
+- **Studio, network and streaming badges** set to the logo mode (renamed **TMDb logo**, was **Simposter Asset**) now use TMDb's logos: the title's own studio or streaming service logo as TMDb lists it, else the name looked up on TMDb (a streaming service in the layer's country, a TV network or a company). They used to come from the logo collection in simposter-assets, which has no license, and Simposter no longer downloads its list. A name TMDb has no logo for falls back to text, as before.
+
 ## v2.1.6 (2026-12-26)
 
 ### Changed

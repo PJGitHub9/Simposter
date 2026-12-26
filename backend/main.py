@@ -35,11 +35,9 @@ async def startup_event():
     from .first_run import recover
     recover()
     init_scheduler()
-    # Pre-warm simposter asset cache so the first render doesn't block on a
-    # synchronous GitHub HTTP fetch.
+    # v2.1.7: badges use TMDb's logos, so the simposter-assets logos.json is no
+    # longer pre-fetched here.
     import threading
-    from .simposter_assets import _fetch_logos
-    threading.Thread(target=_fetch_logos, daemon=True, name="simposter-assets-prewarm").start()
     # Overlay effect caches for every preset (series and season settings), so the
     # first batch render of a preset is already fast.
     from .overlay_cache import warm_all

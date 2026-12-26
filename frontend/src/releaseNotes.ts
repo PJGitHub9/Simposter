@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.7',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Studio, network and streaming badges in logo mode now use TMDb\'s logos. The mode is called TMDb logo (it was Simposter Asset).',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.6',
     date: '2026-12-26',
     sections: [

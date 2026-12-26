@@ -25,7 +25,7 @@ Open **📐 Overlays** and create an overlay. The editor has a preview on the ri
 
 Imported Kometa files can also create **background box** layers (a coloured box with no image or text).
 
-For the badge layers, each value gets its own setting: **None** (draw nothing), **Text**, **Image** (one of your images), **URL** (an image link), or **Simposter Asset** (a logo from the Simposter assets repo, e.g. studio and streaming logos).
+For the badge layers, each value gets its own setting: **None** (draw nothing), **Text**, **Image** (one of your images), **URL** (an image link), or **TMDb logo** (TMDb's logo for the studio, network or streaming service; v2.1.7, before that a logo from the Simposter assets repo).
 
 ### Each layer's tabs
 

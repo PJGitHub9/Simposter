@@ -118,3 +118,72 @@ def streaming_logo_path(name: str, region: str = "US") -> str:
             if isinstance(p, dict) and _norm(p.get("provider_name")) == want and p.get("logo_path"):
                 return str(p["logo_path"])
     return ""
+
+
+# --------------------------------------------------------------------------
+# Badges by slug (v2.1.7): studio, network and streaming badges in
+# "Simposter Asset" mode give a slug ("a24", "netflix", "prime-video").
+# --------------------------------------------------------------------------
+
+_slug_cache: Dict[str, str] = {}
+_SLUG_CACHE_MAX = 2000
+
+
+def company_logo_path(company_id: int) -> str:
+    try:
+        from .tmdb_client import _cached_tmdb_get
+        return str(_cached_tmdb_get(f"/company/{int(company_id)}", {}).get("logo_path") or "")
+    except Exception as e:
+        logger.debug("[TMDB_LOGOS] Company %s: %s", company_id, e)
+        return ""
+
+
+def logo_path_for_slug(slug: str, region: str = "US") -> str:
+    """TMDb's logo for a badge slug: a streaming service in the region, then a
+    TV network, then a production company with that name. "" when none."""
+    slug = str(slug or "").strip().lower()
+    if not slug:
+        return ""
+    key = f"{region}:{slug}"
+    if key in _slug_cache:
+        return _slug_cache[key]
+    from .tmdb_client import _cached_tmdb_get, normalize_provider_name, normalize_studio_name
+    from .simposter_assets import _name_to_slug
+
+    def same(name: str, *norms) -> bool:
+        return any(f(name) == slug for f in norms)
+
+    path = ""
+    for kind in ("movie", "tv"):
+        if path:
+            break
+        try:
+            data = _cached_tmdb_get(f"/watch/providers/{kind}", {"watch_region": (region or "US").upper()})
+        except Exception:
+            continue
+        for p in data.get("results") or []:
+            if isinstance(p, dict) and p.get("logo_path") and same(str(p.get("provider_name") or ""),
+                                                                    normalize_provider_name, _name_to_slug):
+                path = str(p["logo_path"])
+                break
+    if not path:
+        for name_key, nid in network_ids().items():
+            if _name_to_slug(name_key) == slug or normalize_studio_name(name_key) == slug:
+                try:
+                    path = str(_cached_tmdb_get(f"/network/{int(nid)}", {}).get("logo_path") or "")
+                except Exception:
+                    path = ""
+                break
+    if not path:
+        try:
+            found = _cached_tmdb_get("/search/company", {"query": slug.replace("-", " ")}).get("results") or []
+        except Exception:
+            found = []
+        match = [c for c in found if isinstance(c, dict) and c.get("logo_path")
+                 and same(str(c.get("name") or ""), normalize_studio_name, _name_to_slug)]
+        if match:
+            path = str(match[0]["logo_path"])
+    if len(_slug_cache) > _SLUG_CACHE_MAX:
+        _slug_cache.clear()
+    _slug_cache[key] = path
+    return path
