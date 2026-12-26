@@ -516,10 +516,22 @@ const usedTitle = (id: string): string => {
   ].join('\n')
 }
 
+// v2.1.2: starter overlays you added that have a new version in simposter-assets.
+const starterUpdates = ref<Set<string>>(new Set())
+const loadStarterUpdates = async () => {
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-starters`)
+    if (res.ok) starterUpdates.value = new Set(((await res.json()).starters || []).filter((s: { update_available?: boolean }) => s.update_available).map((s: { id: string }) => s.id))
+  } catch { /* the cards just leave the hint out */ }
+}
+const starterFocus = ref<string | undefined>(undefined)
+const openStarterUpdate = (id: string) => { starterFocus.value = id; showStarters.value = true }
+
 const loadConfigs = async () => {
   loading.value = true
   loadLiveSources()
   loadWhereUsed()
+  loadStarterUpdates()
   try {
     const res = await fetch(`${apiBase}/api/overlay-configs`)
     if (res.ok) {
@@ -3292,6 +3304,9 @@ onMounted(() => {
               </div>
               <div v-if="usedText(config.id)" class="config-used" :title="usedTitle(config.id)">In {{ usedText(config.id) }}</div>
               <div v-else-if="whereUsedLoaded" class="config-used unused" title="Tick it in a preset to use it">Not in a preset yet</div>
+              <button v-if="starterUpdates.has(config.id)" type="button" class="config-update" title="This starter overlay has a new version in Starter overlays" @click="openStarterUpdate(config.id)">
+                <span class="config-update-dot" aria-hidden="true"></span>Update available
+              </button>
             </div>
             <div class="config-actions">
               <button class="btn-act" @click="editConfig(config)">Edit</button>
@@ -4835,7 +4850,7 @@ onMounted(() => {
       :groups="refreshPrompt.groups"
       @close="refreshPrompt = null"
     />
-    <StarterOverlaysModal v-if="showStarters" :kind="overlayKind" @close="showStarters = false" @added="onStarterAdded" />
+    <StarterOverlaysModal v-if="showStarters" :kind="overlayKind" :focus="starterFocus" @close="showStarters = false; starterFocus = undefined; loadStarterUpdates()" @added="onStarterAdded" />
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
     <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
     <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
@@ -4891,6 +4906,10 @@ onMounted(() => {
 .config-meta { color: var(--text-secondary, #777); font-size: var(--fs-meta); margin-top: 1px; }
 .config-used { margin-top: 2px; font-size: var(--fs-caption); color: var(--accent, #3dd6b7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
 .config-used.unused { color: var(--text-secondary, #8b95a7); font-style: italic; }
+.config-update { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.35rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid rgba(245, 184, 74, 0.45); background: rgba(245, 184, 74, 0.1); color: #f5b84a; font-size: var(--fs-caption); font-weight: 600; cursor: pointer; }
+.config-update:hover { background: rgba(245, 184, 74, 0.2); }
+.config-update-dot { width: 6px; height: 6px; border-radius: 50%; background: #f5b84a; }
+:root[data-theme='light'] .config-update { color: #8a5a00; border-color: rgba(176, 116, 0, 0.5); }
 .live-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
 .live-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .live-badge.paused { color: var(--text-secondary, #8b95a7); background: rgba(255, 255, 255, 0.05); border-color: var(--border, #2a2f3e); }

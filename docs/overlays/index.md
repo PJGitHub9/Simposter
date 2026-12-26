@@ -93,6 +93,8 @@ More posters: **Leaving soon banner** (a red bar counting down to the day Mainta
 
 The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
 
+When a starter you added gets a new version in simposter-assets, Simposter says so: the overlay's card on the Overlays page shows **Update available** (a click opens that starter), and in Starter overlays its card is outlined in amber, with a note at the top and an **Update** button in place of Replace. Update swaps your copy for the new version, so changes you made to your copy are replaced. **Keep mine** keeps your copy and stops offering that version (a later one is offered again).
+
 ## Add a 4K or rating badge
 
 1. **Overlays → Starter overlays → Add** next to "MediaInfo - jmxd" (resolution and audio) or "Audience Rating - jmxd".

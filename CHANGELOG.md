@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.3 (2026-12-26)
+
+### Added
+- **Update available** for starter overlays: when a starter you added has a new version in simposter-assets, its card on the Overlays page says so, and in Starter overlays it's outlined in amber with an **Update** button in place of Replace and a note at the top. **Keep mine** keeps your copy and stops offering that version.
+
 ## v2.1.2 (2026-12-26)
 
 Premiere and finale flags that match the episode, and layer queues that are easy to use.

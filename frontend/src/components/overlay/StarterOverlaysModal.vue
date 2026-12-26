@@ -8,6 +8,8 @@
 // the group and "Added" in a line above the name instead of over the picture.
 // v2.1.1-beta.13: tabs for what a starter is drawn on (posters, title cards,
 // thumb art), with the groups as filters inside each tab.
+// v2.1.2: a starter you added that has a newer version in simposter-assets
+// says "Update available", and its Replace becomes a highlighted Update.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
@@ -18,6 +20,8 @@ interface Starter {
   credit: { author?: string; url?: string }
   layers: number
   installed: boolean
+  /** v2.1.2: added, and simposter-assets has a newer version than the copy added. */
+  update_available?: boolean
   needs_version: string | null
   source: string | null
   group?: string
@@ -27,7 +31,7 @@ interface Starter {
 interface Group { id: string; name: string }
 type Shape = 'poster' | 'card' | 'thumb'
 
-const props = defineProps<{ kind?: Shape }>()
+const props = defineProps<{ kind?: Shape; focus?: string }>()
 const emit = defineEmits<{ close: []; added: [configId: string] }>()
 const apiBase = getApiBase()
 const starters = ref<Starter[]>([])
@@ -41,8 +45,17 @@ const SHAPES: Array<{ id: Shape; name: string }> = [
 const shapeFilter = ref<Shape>(props.kind || 'poster')
 const shapeOf = (s: Starter): Shape => (s.shape === 'card' || s.shape === 'thumb' ? s.shape : 'poster')
 const shapeCount = (k: Shape) => starters.value.filter(s => shapeOf(s) === k).length
-const inShape = computed(() => starters.value.filter(s => shapeOf(s) === shapeFilter.value))
+const onlyUpdates = ref(false)
+const updates = computed(() => starters.value.filter(s => s.update_available))
+const updateCount = (k: Shape) => updates.value.filter(s => shapeOf(s) === k).length
+const inShape = computed(() => starters.value.filter(s => shapeOf(s) === shapeFilter.value && (!onlyUpdates.value || s.update_available)))
 const pickShape = (k: Shape) => { shapeFilter.value = k; groupFilter.value = 'all' }
+/** Show only the starters with an update, on the first tab that has one. */
+const showUpdates = () => {
+  onlyUpdates.value = true
+  groupFilter.value = 'all'
+  if (!updateCount(shapeFilter.value)) shapeFilter.value = SHAPES.find(t => updateCount(t.id))?.id || shapeFilter.value
+}
 const loading = ref(true)
 const busy = ref<string | null>(null)
 const message = ref<{ id: string; ok: boolean; text: string } | null>(null)
@@ -76,6 +89,10 @@ const load = async (refresh = false) => {
       // Open on the tab you were on, unless it has none and posters do.
       if (!shapeCount(shapeFilter.value) && shapeCount('poster')) shapeFilter.value = 'poster'
       brokenPreview.value = new Set()
+      if (onlyUpdates.value && !updates.value.length) onlyUpdates.value = false
+      // Opened from an overlay's "Update available": show that starter.
+      const f = props.focus && !open.value ? starters.value.find(x => x.id === props.focus) : null
+      if (f) { shapeFilter.value = shapeOf(f); open.value = f }
     }
   } finally {
     loading.value = false
@@ -83,7 +100,8 @@ const load = async (refresh = false) => {
 }
 
 const add = async (s: Starter) => {
-  if (s.installed && !confirm(`Replace "${s.name}" with the latest shipped version? Any changes you made to it (layers, rules, notes) are lost. Presets that use it stay linked.`)) return
+  if (s.update_available && !confirm(`Update "${s.name}" to its new version? Any changes you made to your copy (layers, rules, notes) are replaced. Presets that use it stay linked.`)) return
+  if (s.installed && !s.update_available && !confirm(`Replace "${s.name}" with the latest shipped version? Any changes you made to it (layers, rules, notes) are lost. Presets that use it stay linked.`)) return
   busy.value = s.id
   message.value = null
   try {
@@ -91,11 +109,14 @@ const add = async (s: Starter) => {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`)
     const missing = (data.missing || []).length
+    const updated = !!s.update_available
     message.value = {
       id: s.id, ok: missing === 0,
-      text: missing ? `Added, but ${missing} image(s) couldn't be downloaded.` : 'Added. Tick it in a preset to use it.',
+      text: missing ? `${updated ? 'Updated' : 'Added'}, but ${missing} image(s) couldn't be downloaded.`
+        : updated ? 'Updated. Presets that use it get the new version on their next render.' : 'Added. Tick it in a preset to use it.',
     }
     s.installed = true
+    s.update_available = false
     emit('added', data.config_id)
   } catch (e) {
     message.value = { id: s.id, ok: false, text: e instanceof Error ? e.message : String(e) }
@@ -104,7 +125,25 @@ const add = async (s: Starter) => {
   }
 }
 
-const buttonLabel = (s: Starter) => (busy.value === s.id ? 'Adding...' : s.needs_version ? `Needs ${s.needs_version}` : s.installed ? 'Replace' : 'Add')
+const buttonLabel = (s: Starter) => (busy.value === s.id ? (s.update_available ? 'Updating...' : 'Adding...')
+  : s.needs_version ? `Needs ${s.needs_version}` : s.update_available ? 'Update' : s.installed ? 'Replace' : 'Add')
+const buttonClass = (s: Starter) => ({ quiet: s.installed && !s.update_available, update: !!s.update_available && !s.needs_version })
+
+/** Keep my copy: stop offering this version's update. */
+const keep = async (s: Starter) => {
+  busy.value = s.id
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-starters/${encodeURIComponent(s.id)}/keep`, { method: 'POST' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    s.update_available = false
+    message.value = { id: s.id, ok: true, text: "Kept your copy. You'll see the next update when there is one." }
+    if (onlyUpdates.value && !updates.value.length) onlyUpdates.value = false
+  } catch (e) {
+    message.value = { id: s.id, ok: false, text: e instanceof Error ? e.message : String(e) }
+  } finally {
+    busy.value = null
+  }
+}
 
 const onKey = (e: KeyboardEvent) => {
   if (e.key !== 'Escape') return
@@ -130,10 +169,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </span>
         </header>
 
+        <div v-if="!loading && updates.length" class="so-updates" role="status">
+          <span class="so-updates-dot" aria-hidden="true"></span>
+          <span>{{ updates.length === 1 ? `"${updates[0]!.name}" has` : `${updates.length} overlays you added have` }} a new version. Press <strong>Update</strong> to get it.</span>
+          <button v-if="!onlyUpdates" type="button" class="so-link" @click="showUpdates">Show {{ updates.length === 1 ? 'it' : 'them' }}</button>
+          <button v-else type="button" class="so-link" @click="onlyUpdates = false">Show all</button>
+        </div>
+
         <div class="so-tabs" role="tablist" aria-label="What the overlay goes on">
           <button v-for="t in SHAPES" :key="t.id" type="button" role="tab" class="so-tab" :class="{ on: shapeFilter === t.id }"
             :aria-selected="shapeFilter === t.id" @click="pickShape(t.id)">
             {{ t.name }} <span class="so-tab-count">{{ loading ? '' : shapeCount(t.id) }}</span>
+            <span v-if="updateCount(t.id)" class="so-tab-dot" :title="`${updateCount(t.id)} with an update`" aria-hidden="true"></span>
           </button>
         </div>
 
@@ -149,7 +196,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <div v-else-if="!inShape.length" class="so-empty">No starter {{ shapeFilter === 'card' ? 'title card' : 'thumb art' }} overlays yet. Check for new ones later, or build your own with New {{ shapeFilter === 'card' ? 'title card' : 'thumb art' }} overlay.</div>
           <template v-else>
             <div class="so-grid" :class="{ wide: shapeFilter !== 'poster' }">
-              <article v-for="s in shownItems" :key="s.id" class="so-card" :class="{ added: s.installed }">
+              <article v-for="s in shownItems" :key="s.id" class="so-card" :class="{ added: s.installed, 'has-update': s.update_available }">
                 <button type="button" class="so-thumb" :aria-label="`Larger view of ${s.name}`" @click="open = s">
                   <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="`${s.name} on a sample poster`" loading="lazy" @error="markBroken(s)" />
                   <span v-else class="so-thumb-empty" aria-hidden="true">{{ initials(s.name) }}</span>
@@ -157,7 +204,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 <div class="so-card-body">
                   <div class="so-kicker">
                     <span>{{ groupName(groupOf(s)) }}</span>
-                    <span v-if="s.installed" class="so-added">
+                    <span v-if="s.update_available" class="so-update-tag">Update available</span>
+                    <span v-else-if="s.installed" class="so-added">
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                       Added
                     </span>
@@ -173,10 +221,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                       <template v-else>{{ s.credit.author }}</template>
                     </template>
                   </span>
-                  <button type="button" class="so-btn" :class="{ quiet: s.installed }" :disabled="busy !== null || !!s.needs_version"
-                    :title="s.needs_version ? `Update Simposter to ${s.needs_version} or newer to add this` : undefined" @click="add(s)">
-                    {{ buttonLabel(s) }}
-                  </button>
+                  <span class="so-foot-btns">
+                    <button v-if="s.update_available && !s.needs_version" type="button" class="so-link quiet" :disabled="busy !== null"
+                      title="Keep your copy as it is and stop offering this update" @click="keep(s)">Keep mine</button>
+                    <button type="button" class="so-btn" :class="buttonClass(s)" :disabled="busy !== null || !!s.needs_version"
+                      :title="s.needs_version ? `Update Simposter to ${s.needs_version} or newer to ${s.update_available ? 'get this update' : 'add this'}` : s.update_available ? 'Swap your copy for the new version' : undefined" @click="add(s)">
+                      {{ buttonLabel(s) }}
+                    </button>
+                  </span>
                 </div>
               </article>
             </div>
@@ -193,6 +245,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <div class="so-detail-info">
               <div class="so-detail-group">{{ groupName(groupOf(open)) }}</div>
               <h4>{{ open.name }}</h4>
+              <p v-if="open.update_available" class="so-update-note">A new version is out. <strong>Update</strong> swaps your copy for it, and any changes you made to your copy are replaced.</p>
               <p>{{ open.description }}</p>
               <p class="so-meta">
                 {{ open.layers }} layer{{ open.layers === 1 ? '' : 's' }}
@@ -204,7 +257,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <p v-if="!previewSrc(open)" class="so-meta">No picture for this one yet.</p>
               <div v-if="message?.id === open.id" class="so-msg" :class="{ bad: !message.ok }" role="status">{{ message.text }}</div>
               <div class="so-detail-actions">
-                <button type="button" class="so-btn" :class="{ quiet: open.installed }" :disabled="busy !== null || !!open.needs_version" @click="add(open)">{{ buttonLabel(open) }}</button>
+                <button type="button" class="so-btn" :class="buttonClass(open)" :disabled="busy !== null || !!open.needs_version" @click="add(open)">{{ buttonLabel(open) }}</button>
+                <button v-if="open.update_available && !open.needs_version" type="button" class="so-link quiet" :disabled="busy !== null" @click="keep(open)">Keep mine</button>
                 <button type="button" class="so-link" @click="open = null">Back</button>
               </div>
             </div>
@@ -261,6 +315,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-msg.bad { color: #f87171; }
 .so-btn { flex-shrink: 0; min-height: 32px; padding: 0.3rem 0.85rem; font-size: var(--fs-small); border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.16); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
 .so-btn.quiet { background: transparent; border-color: var(--border, #2a2f3e); color: var(--text-secondary, #9aa4b2); }
+/* v2.1.2: updates stand out in amber. */
+.so-btn.update { background: #f5b84a; border-color: #f5b84a; color: #1a1406; }
+.so-btn.update:hover:not(:disabled) { background: #ffc864; }
+.so-card.has-update { border-color: rgba(245, 184, 74, 0.7); box-shadow: 0 0 0 1px rgba(245, 184, 74, 0.25); }
+.so-update-tag { flex-shrink: 0; padding: 0.05rem 0.4rem; border-radius: 4px; background: rgba(245, 184, 74, 0.16); color: #f5b84a; }
+.so-foot-btns { display: inline-flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+.so-link.quiet { color: var(--text-secondary, #9aa4b2); }
+.so-tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 0.3rem; border-radius: 50%; background: #f5b84a; vertical-align: middle; }
+.so-updates { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0 1.25rem 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid rgba(245, 184, 74, 0.35); background: rgba(245, 184, 74, 0.08); font-size: var(--fs-small); color: var(--text-primary, #e8ebf0); }
+.so-updates-dot { width: 8px; height: 8px; border-radius: 50%; background: #f5b84a; flex-shrink: 0; }
+:root[data-theme='light'] .so-update-tag { color: #8a5a00; }
+.so-update-note { padding: 0.45rem 0.6rem; border-radius: 6px; background: rgba(245, 184, 74, 0.1); border: 1px solid rgba(245, 184, 74, 0.3); color: var(--text-primary, #e8ebf0); font-size: var(--fs-small); }
 .so-btn:disabled { opacity: 0.55; cursor: default; }
 .so-detail-backdrop { position: absolute; inset: 0; background: rgba(8, 10, 16, 0.82); display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
 .so-detail { display: flex; gap: 1.25rem; width: min(720px, 100%); max-height: 100%; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1rem; overflow: auto; }

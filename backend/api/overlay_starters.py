@@ -185,17 +185,85 @@ def starter_shape(starter: Dict[str, Any]) -> str:
     return shape if shape in ("card", "thumb") else "poster"
 
 
+# v2.1.2: "Update available". Each install records a fingerprint of the
+# starter as published (table starter_installs); when the published
+# starter's fingerprint differs, its Replace becomes Update. Starters added
+# before v2.1.2 have no fingerprint: their saved copy is compared with the
+# starter instead (image ids and links aside), and the fingerprint is recorded
+# when they match.
+_FP_KEYS = ("name", "elements", "conditions", "notes", "shape", "streaming_region", "fonts")
+_IMAGE_KEYS = ("asset_id", "url", "builtin_image")
+
+
+def starter_fingerprint(starter: Dict[str, Any]) -> str:
+    import hashlib
+    body = {k: starter.get(k) for k in _FP_KEYS}
+    return hashlib.sha1(json.dumps(body, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+_FP_TABLE = ("CREATE TABLE IF NOT EXISTS starter_installs (starter_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, "
+             "updated_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+
+
+def _stored_fp(starter_id: str) -> Optional[str]:
+    with db.get_db() as conn:
+        conn.execute(_FP_TABLE)
+        row = conn.execute("SELECT fingerprint FROM starter_installs WHERE starter_id = ?", (starter_id,)).fetchone()
+    return row[0] if row else None
+
+
+def _store_fp(starter_id: str, fp: str) -> None:
+    with db.get_db() as conn:
+        conn.execute(_FP_TABLE)
+        conn.execute("INSERT INTO starter_installs (starter_id, fingerprint) VALUES (?, ?) ON CONFLICT(starter_id) "
+                     "DO UPDATE SET fingerprint = excluded.fingerprint, updated_at = CURRENT_TIMESTAMP", (starter_id, fp))
+
+
+def _same_as_installed(starter: Dict[str, Any], cfg: Dict[str, Any]) -> bool:
+    """A saved copy (from before fingerprints) matches the published starter,
+    leaving out the image ids and links that installing fills in."""
+    def els(items: Any) -> List[Dict[str, Any]]:
+        return [{k: v for k, v in e.items() if k not in _IMAGE_KEYS and v is not None}
+                for e in (items or []) if isinstance(e, dict)]
+    return (els(starter.get("elements")) == els(cfg.get("elements"))
+            and (starter.get("conditions") or []) == (cfg.get("conditions") or []))
+
+
+def update_available(starter: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """Is the published starter newer than the copy this install added?"""
+    if cfg is None:
+        cfg = db.get_overlay_config(starter["id"])
+    if not cfg:
+        return False
+    fp = starter_fingerprint(starter)
+    try:
+        stored = _stored_fp(starter["id"])
+    except Exception:
+        stored = None
+    if stored:
+        return stored != fp
+    if _same_as_installed(starter, cfg):
+        try:
+            _store_fp(starter["id"], fp)
+        except Exception:
+            pass
+        return False
+    return True
+
+
 @router.get("/overlay-starters")
 def api_list_starters(refresh: bool = False):
     items = []
     for s in _load_starters(refresh):
+        cfg = db.get_overlay_config(s["id"])
         items.append({
             "id": s["id"],
             "name": s.get("name") or s["id"],
             "description": s.get("description") or "",
             "credit": s.get("credit") or {},
             "layers": len(s.get("elements") or []),
-            "installed": db.get_overlay_config(s["id"]) is not None,
+            "installed": cfg is not None,
+            "update_available": update_available(s, cfg) if cfg else False,
             "needs_version": _version_block(s),
             "source": s.get("_source"),
             "preview_url": asset_url(s.get("preview")),
@@ -297,7 +365,22 @@ def api_install_starter(starter_id: str, replace: bool = False):
         notes=starter.get("notes") or "",
         shape=starter.get("shape") or None,
     )
+    try:  # v2.1.2: which version was added, for "Update available"
+        _store_fp(starter_id, starter_fingerprint(starter))
+    except Exception:
+        pass
     logger.info("[STARTERS] Added '%s': %d image(s) downloaded, %d reused, %d missing, fonts %s",
                 starter.get("name"), saver.saved, saver.reused, len(missing), fonts or "none")
     return {"status": "ok", "config_id": starter_id, "images": saver.saved + saver.reused,
             "missing": missing, "fonts": fonts}
+
+
+@router.post("/overlay-starters/{starter_id}/keep")
+def api_keep_starter(starter_id: str):
+    """v2.1.2: "Keep mine": stop offering the update for the starter as it is
+    published now (a later change to it is offered again)."""
+    starter = _find(starter_id)
+    if not db.get_overlay_config(starter_id):
+        raise HTTPException(404, "This starter overlay isn't added")
+    _store_fp(starter_id, starter_fingerprint(starter))
+    return {"status": "ok"}
