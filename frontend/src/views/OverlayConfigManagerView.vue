@@ -390,6 +390,15 @@ const fileStem = (f: File) => (f.name || 'image').replace(/\.[^.]+$/, '').replac
 // Page menus (v1.9.124): one Import menu, and Share/Delete behind each overlay's "⋯".
 const showImportMenu = ref(false)
 const openConfigMenu = ref<string | null>(null)
+// v2.1.1-beta.12: notes show two lines on the card; More shows the rest.
+const expandedNotes = ref<Set<string>>(new Set())
+const toggleNotes = (id: string) => {
+  const next = new Set(expandedNotes.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedNotes.value = next
+}
+const notesAreLong = (notes: string | undefined) => !!notes && (notes.length > 120 || notes.split('\n').length > 2)
 
 // Which overlays use each of your images (v1.9.124): image layers, and badges
 // that show one of your images for a value. Shown on the tiles and in Delete.
@@ -3156,46 +3165,51 @@ onMounted(() => {
         <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
       </div>
       <div v-else class="configs-list">
-        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id }">
-          <input
-            type="checkbox"
-            class="share-check"
-            :checked="shareSelected.has(config.id)"
-            :aria-label="`Select ${config.name} to share`"
-            title="Tick to share several overlays at once"
-            @change="toggleShareSelected(config.id)"
-          />
-          <div class="config-info">
-            <div class="config-name">
-              {{ config.name }}
-              <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
-                {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
-              </span>
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id, picked: shareSelected.has(config.id) }">
+          <div class="config-top">
+            <input
+              type="checkbox"
+              class="share-check"
+              :checked="shareSelected.has(config.id)"
+              :aria-label="`Select ${config.name} to share`"
+              title="Tick to share several overlays at once"
+              @change="toggleShareSelected(config.id)"
+            />
+            <div class="config-title">
+              <div class="config-name">
+                <span class="config-name-text">{{ config.name }}</span>
+                <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
+                  {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
+                </span>
+              </div>
+              <div class="config-meta">
+                {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
+              </div>
             </div>
-            <div class="config-meta">
-              {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
-            </div>
-            <div v-if="config.notes" class="config-notes">
-              <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
-                <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
-                <template v-else>{{ part.text }}</template>
-              </template>
-            </div>
-          </div>
-          <div class="config-actions">
-            <button class="btn-act" @click="editConfig(config)">Edit</button>
-            <div class="menu-wrap">
-              <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-              </button>
-              <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
-              <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
-                <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
-                <div class="menu-sep" aria-hidden="true"></div>
-                <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
+            <div class="config-actions">
+              <button class="btn-act" @click="editConfig(config)">Edit</button>
+              <div class="menu-wrap">
+                <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                </button>
+                <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
+                <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
+                  <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
+                  <div class="menu-sep" aria-hidden="true"></div>
+                  <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
+                </div>
               </div>
             </div>
           </div>
+          <div v-if="config.notes" class="config-notes" :class="{ clamped: !expandedNotes.has(config.id) }">
+            <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
+              <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
+              <template v-else>{{ part.text }}</template>
+            </template>
+          </div>
+          <button v-if="notesAreLong(config.notes)" type="button" class="notes-more" :aria-expanded="expandedNotes.has(config.id)" @click="toggleNotes(config.id)">
+            {{ expandedNotes.has(config.id) ? 'Less' : 'More' }}
+          </button>
         </div>
       </div>
     </div>
@@ -4707,7 +4721,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.overlay-manager { padding: 1.5rem; max-width: 1400px; }
+.overlay-manager { padding: 1.5rem; max-width: 1680px; }
 .page-header { margin-bottom: 1.5rem; }
 .page-header h1 { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: 2rem; font-weight: 700; }
 .page-header h1 svg { color: var(--accent, #3dd6b7); }
@@ -4726,7 +4740,7 @@ onMounted(() => {
 
 .loading, .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0.5rem; }
+.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0.6rem; align-items: start; }
 .btn-act { padding: 0.35rem 0.75rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
 .btn-act:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .menu-wrap { position: relative; }
@@ -4737,20 +4751,29 @@ onMounted(() => {
 .drop-menu > button:hover { background: rgba(255, 255, 255, 0.06); }
 .drop-menu > button.danger { color: #f87171; }
 .menu-sep { height: 1px; background: var(--border, #2a2f3e); margin: 0.25rem 0; }
-.config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
+.config-item { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s, border-color 0.15s; min-width: 0; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
+.config-item.picked { border-color: rgba(61, 214, 183, 0.45); }
 /* An open ... menu sits above the sections below it (a hover lift would
    otherwise trap it under them). */
 .config-item.menu-open { position: relative; z-index: 45; transform: none !important; }
-.config-info { flex: 1; min-width: 0; }
-.share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
-.config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: var(--fs-body); }
-.config-meta { color: var(--text-secondary, #777); font-size: var(--fs-small); margin-top: 2px; }
-.live-badge { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
+/* v2.1.1-beta.12: tick, name and buttons share the top row, so the buttons
+   no longer float in the middle of a tall card. */
+.config-top { display: flex; align-items: flex-start; gap: 0.6rem; }
+.config-title { flex: 1; min-width: 0; }
+.config-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+.share-check { margin: 0.2rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
+.config-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-body); line-height: 1.3; }
+.config-name-text { min-width: 0; overflow-wrap: anywhere; }
+.config-meta { color: var(--text-secondary, #777); font-size: var(--fs-meta); margin-top: 1px; }
+.live-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
 .live-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .live-badge.paused { color: var(--text-secondary, #8b95a7); background: rgba(255, 255, 255, 0.05); border-color: var(--border, #2a2f3e); }
 .live-note { margin: 0.4rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); }
-.config-notes { margin-top: 4px; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
+.config-notes { margin-left: calc(13px + 0.6rem); font-size: var(--fs-meta); line-height: 1.45; color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
+.config-notes.clamped { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.notes-more { align-self: flex-start; margin-left: calc(13px + 0.6rem); padding: 0; background: none; border: none; color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
+.notes-more:hover { text-decoration: underline; }
 .config-notes a { color: var(--accent, #3dd6b7); text-decoration: none; }
 .config-notes a:hover { text-decoration: underline; }
 /* The header's left side takes the free width, so the notes box isn't squeezed to the name field's width. */
@@ -4759,7 +4782,6 @@ onMounted(() => {
 .notes-field span { font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); font-weight: 500; }
 .notes-field textarea { padding: 0.4rem 0.55rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-small); font-family: inherit; resize: vertical; }
 .notes-field textarea:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.config-actions { display: flex; gap: 0.5rem; }
 
 .btn-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #aaa); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .btn-icon:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }

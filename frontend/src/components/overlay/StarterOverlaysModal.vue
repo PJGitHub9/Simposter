@@ -4,6 +4,8 @@
 // its images from the creator's repo into "Your images" (backend/api/overlay_starters.py).
 // v2.1.1-beta.9: a grid of cards, each with a picture of what the overlay
 // adds (the starter's "preview"), filtered by group; a card opens a larger view.
+// v2.1.1-beta.12: one grid for all groups (no half-empty rows per group), with
+// the group and "Added" in a line above the name instead of over the picture.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
@@ -38,6 +40,7 @@ const usedGroups = computed(() => groups.value.filter(g => starters.value.some(s
 const shown = computed(() => usedGroups.value
   .filter(g => groupFilter.value === 'all' || groupFilter.value === g.id)
   .map(g => ({ ...g, items: starters.value.filter(s => groupOf(s) === g.id) })))
+const shownItems = computed(() => shown.value.flatMap(g => g.items))
 
 /** The preview through Simposter's image proxy (cached on the server). */
 const previewSrc = (s: Starter) => (s.preview_url && !brokenPreview.value.has(s.id)
@@ -120,35 +123,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <div v-if="loading" class="so-empty">Loading...</div>
           <div v-else-if="!starters.length" class="so-empty">No starter overlays available. Check for new looks again.</div>
           <template v-else>
-            <section v-for="g in shown" :key="g.id" class="so-section">
-              <h4 v-if="groupFilter === 'all'" class="so-group">{{ g.name }}</h4>
-              <div class="so-grid">
-                <article v-for="s in g.items" :key="s.id" class="so-card" :class="{ added: s.installed }">
-                  <button type="button" class="so-thumb" :aria-label="`Larger view of ${s.name}`" @click="open = s">
-                    <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="`${s.name} on a sample poster`" loading="lazy" @error="markBroken(s)" />
-                    <span v-else class="so-thumb-empty" aria-hidden="true">{{ initials(s.name) }}</span>
-                    <span v-if="s.installed" class="so-added">Added</span>
-                  </button>
-                  <div class="so-card-body">
-                    <div class="so-name">{{ s.name }}</div>
-                    <div class="so-desc">{{ s.description }}</div>
-                    <div v-if="message?.id === s.id" class="so-msg" :class="{ bad: !message.ok }" role="status">{{ message.text }}</div>
-                  </div>
-                  <div class="so-card-foot">
-                    <span class="so-meta">
-                      <template v-if="s.credit.author">by
-                        <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ s.credit.author }}</a>
-                        <template v-else>{{ s.credit.author }}</template>
-                      </template>
+            <div class="so-grid">
+              <article v-for="s in shownItems" :key="s.id" class="so-card" :class="{ added: s.installed }">
+                <button type="button" class="so-thumb" :aria-label="`Larger view of ${s.name}`" @click="open = s">
+                  <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="`${s.name} on a sample poster`" loading="lazy" @error="markBroken(s)" />
+                  <span v-else class="so-thumb-empty" aria-hidden="true">{{ initials(s.name) }}</span>
+                </button>
+                <div class="so-card-body">
+                  <div class="so-kicker">
+                    <span>{{ groupName(groupOf(s)) }}</span>
+                    <span v-if="s.installed" class="so-added">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      Added
                     </span>
-                    <button type="button" class="so-btn" :class="{ quiet: s.installed }" :disabled="busy !== null || !!s.needs_version"
-                      :title="s.needs_version ? `Update Simposter to ${s.needs_version} or newer to add this` : undefined" @click="add(s)">
-                      {{ buttonLabel(s) }}
-                    </button>
                   </div>
-                </article>
-              </div>
-            </section>
+                  <div class="so-name">{{ s.name }}</div>
+                  <div class="so-desc">{{ s.description }}</div>
+                  <div v-if="message?.id === s.id" class="so-msg" :class="{ bad: !message.ok }" role="status">{{ message.text }}</div>
+                </div>
+                <div class="so-card-foot">
+                  <span class="so-meta">
+                    <template v-if="s.credit.author">by
+                      <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ s.credit.author }}</a>
+                      <template v-else>{{ s.credit.author }}</template>
+                    </template>
+                  </span>
+                  <button type="button" class="so-btn" :class="{ quiet: s.installed }" :disabled="busy !== null || !!s.needs_version"
+                    :title="s.needs_version ? `Update Simposter to ${s.needs_version} or newer to add this` : undefined" @click="add(s)">
+                    {{ buttonLabel(s) }}
+                  </button>
+                </div>
+              </article>
+            </div>
           </template>
         </div>
 
@@ -186,7 +192,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <style scoped>
 .so-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 1rem; }
-.so-modal { position: relative; width: min(980px, 100%); height: min(88vh, 920px); display: flex; flex-direction: column; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; overflow: hidden; }
+.so-modal { position: relative; width: min(1180px, 100%); height: min(88vh, 960px); display: flex; flex-direction: column; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; overflow: hidden; }
 .so-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.1rem 1.25rem 0.6rem; }
 .so-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
 .so-intro { margin: 0.25rem 0 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
@@ -199,11 +205,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-chip { padding: 0.3rem 0.75rem; min-height: 30px; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
 .so-chip:hover { color: var(--text-primary, #fff); }
 .so-chip.on { border-color: rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
-.so-body { flex: 1; overflow-y: auto; padding: 0.25rem 1.25rem 1.25rem; }
+.so-body { flex: 1; overflow-y: auto; padding: 1rem 1.25rem 1.25rem; }
 .so-empty { padding: 2rem 0; text-align: center; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
-.so-group { margin: 1.1rem 0 0.6rem; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
-.so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.9rem; }
-.so-section:first-child .so-grid:first-child { margin-top: 0.9rem; }
+.so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 0.8rem; }
 .so-card { display: flex; flex-direction: column; border: 1px solid var(--border, #2a2f3e); border-radius: 10px; background: rgba(255, 255, 255, 0.02); overflow: hidden; }
 .so-card.added { border-color: rgba(61, 214, 183, 0.35); }
 .so-thumb { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: none; background: #0f121a; cursor: zoom-in; overflow: hidden; }
@@ -212,16 +216,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-thumb:focus-visible { outline: 2px solid var(--accent, #3dd6b7); outline-offset: -2px; }
 .so-thumb-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 2rem; font-weight: 700; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.25); background: linear-gradient(160deg, #1d2331, #10131b); }
 .so-thumb-empty.big { font-size: 3rem; }
-.so-added { position: absolute; top: 8px; left: 8px; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; color: #0d1a16; background: var(--accent, #3dd6b7); }
-.so-card-body { padding: 0.65rem 0.75rem 0.4rem; flex: 1; min-width: 0; }
+.so-kicker { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.2rem; font-size: var(--fs-caption); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary, #8b95a7); }
+.so-kicker > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-added { display: inline-flex; align-items: center; gap: 0.2rem; flex-shrink: 0; color: var(--accent, #3dd6b7); }
+.so-card-body { padding: 0.6rem 0.7rem 0.4rem; flex: 1; min-width: 0; }
 .so-name { font-weight: 600; color: var(--text-primary, #fff); font-size: var(--fs-body); line-height: 1.3; }
-.so-desc { margin-top: 0.25rem; font-size: var(--fs-meta); color: var(--text-secondary, #9aa4b2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.so-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.75rem 0.7rem; }
+.so-desc { margin-top: 0.25rem; font-size: var(--fs-meta); color: var(--text-secondary, #9aa4b2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.so-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.7rem 0.65rem; }
 .so-meta { font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-meta a { color: var(--accent, #3dd6b7); }
 .so-msg { margin-top: 0.35rem; font-size: var(--fs-meta); color: var(--accent, #3dd6b7); }
 .so-msg.bad { color: #f87171; }
-.so-btn { flex-shrink: 0; min-height: 32px; padding: 0.35rem 0.95rem; border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.16); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
+.so-btn { flex-shrink: 0; min-height: 32px; padding: 0.3rem 0.85rem; font-size: var(--fs-small); border-radius: 6px; border: 1px solid rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.16); color: var(--accent, #3dd6b7); font-weight: 600; cursor: pointer; }
 .so-btn.quiet { background: transparent; border-color: var(--border, #2a2f3e); color: var(--text-secondary, #9aa4b2); }
 .so-btn:disabled { opacity: 0.55; cursor: default; }
 .so-detail-backdrop { position: absolute; inset: 0; background: rgba(8, 10, 16, 0.82); display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
@@ -253,6 +259,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 :root[data-theme='light'] .so-chip.on { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-card { background: rgba(0, 0, 0, 0.015); }
 :root[data-theme='light'] .so-meta a { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .so-added { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .so-msg.bad { color: color-mix(in srgb, #f87171 55%, black); }
 :root[data-theme='light'] .so-btn { color: color-mix(in srgb, var(--accent) 75%, black); }

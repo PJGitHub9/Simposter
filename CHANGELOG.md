@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.1-beta.12 (2026-12-26)
+
+Twelfth test build of v2.1.1 on the `v2.1-test` branch. pj asked for a cleaner Overlays page and Starter overlays window, with less wasted space.
+
+### Changed
+- **Your overlays cards** (`OverlayConfigManagerView.vue`): tick box, name, layer count and the Edit and ... buttons share a top row (the buttons used to sit halfway down a tall card); notes are cut to two lines with a **More**/**Less** link when longer; a ticked card gets an accent border. Cards are at least 340px wide (was 420px), top-aligned, and the page is up to 1680px wide (was 1400px), so a wide screen shows four columns.
+- **Starter overlays window** (`StarterOverlaysModal.vue`): All shows one grid in group order instead of a grid per group (a group of three left half a row empty); the window is up to 1180px wide (was 980px) and cards at least 168px (was 190px); the group name and a ✓ Added mark sit in a line above the name, so the Added tag no longer covers badges in the picture; descriptions show two lines.
+
 ## v2.1.1-beta.11 (2026-12-26)
 
 Eleventh test build of v2.1.1 on the `v2.1-test` branch. pj asked for awards badges that show which award they're for, and picked icons with the award names.

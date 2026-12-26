@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.12',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlays page: each overlay card is shorter and tidier. The tick box, name and Edit buttons sit on one row at the top, the notes show two lines with More to read the rest, and the page uses more of a wide screen (four columns where there is room).',
+          'Starter overlays: one grid for every group, so rows no longer stop half empty; the window is wider with smaller cards (six to a row on a wide screen), and the group name and Added now sit above each name instead of over the picture.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.11',
     date: '2026-12-26',
     sections: [
