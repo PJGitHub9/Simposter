@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.16',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Six new starter overlays in Starter overlays: for title cards, Episode info strip, Language pills, Episode rating, Premiere and finale flags and Watched tick; for thumb art, Backdrop logos. Press Check for new if they don\'t show yet.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.15',
     date: '2026-12-26',
     sections: [

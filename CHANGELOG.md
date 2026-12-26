@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.1-beta.16 (2026-12-26)
+
+Sixteenth test build of v2.1.1 on the `v2.1-test` branch. Docs and notes only: the six new starters pj picked are in simposter-assets (5025e2b), so they show in Starter overlays without a code change.
+
+### Changed
+- Docs (Overlays > Starter overlays): the Posters, Title cards and Thumb art tabs, the six new starters (Episode info strip, Language pills, Episode rating, Premiere and finale flags, Watched tick, Backdrop logos), Streaming & network logos, and the Library flags' new place.
+
 ## v2.1.1-beta.15 (2026-12-26)
 
 Fifteenth test build of v2.1.1 on the `v2.1-test` branch: the data for pj's picks of new title card overlays (episode info strip, language pills, episode rating, premiere and finale flags, watched tick, backdrop logos).
