@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.1.2 (2026-12-26)
+
+Premiere and finale flags that match the episode, and layer queues that are easy to use.
+
+### Changed
+- **Queues are now stacks.** On a layer's Position tab, a stack starts at a corner and goes down, up, right or left, with a space between layers that you set. Each layer takes the room it needs, and a layer that isn't shown leaves no gap. A small picture shows how it lines up, and **Show at most** keeps only the first few.
+- A stack's order is the layer list's order: the layer highest in the list comes first. ↑ and ↓ in the stack's Order move layers in the list too.
+- Distances on the Position tab are in pixels of the overlay's own image: 1920×1080 for title cards and thumb art (2000×3000 for posters, as before).
+- Layer numbers show on the preview only for the layer under the mouse.
+- Queues from Kometa files keep their fixed spots; **Line them up automatically** turns one into a stack.
+
+### Fixed
+- **Premiere or finale**: a show's first episode is the Series premiere even when its first season isn't numbered 1; specials (season 0) get no flag; the last episode of a season is its finale once a later season exists or the show has ended, even when TMDb hasn't marked it; the last listed episode of a season still airing isn't called a finale.
+- The preview with **A real show** used example values for an episode's air date, rating and premiere or finale, so S01E01 could show NEW EPISODE and SEASON FINALE. It now uses the picked episode's own values from TMDb. With **Example values**, Premiere or finale and Days since it aired can be set.
+
 ## v2.1.1 (2026-12-26)
 
 New starter overlays and the data behind them, spoiler blur for title cards, poster looks, the title behind the subject, and ways to share overlays. Tested on the `v2.1-test` image as 2.1.0 and 2.1.1 betas; this is the first dev build with all of it.

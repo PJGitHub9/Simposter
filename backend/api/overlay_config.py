@@ -548,11 +548,16 @@ def api_overlay_preview_metadata(
     fields: Optional[str] = None,
     episode_key: Optional[str] = None,
     watched_names: Optional[str] = None,
+    episode_season: Optional[int] = None,
+    episode_number: Optional[int] = None,
 ):
     """Return Plex media metadata for a given rating_key for use in the overlay config preview.
 
     episode_key: a title card overlay's preview episode (rating_key is its
     show), so the episode's own Maintainerr collections count.
+    episode_season / episode_number (v2.1.2): that episode's numbers, so its
+    own values (air date, premiere or finale, rating) come from TMDb as on a
+    real title card.
 
     If config_id is provided, also resolves streaming_platform and studio via the same
     TMDb pre-pass that apply_overlay_config uses, so item-mode preview reflects real values.
@@ -673,6 +678,9 @@ def api_overlay_preview_metadata(
                              "_preview": True}  # v2.1.1-beta.2: never wait on Wikidata here
                 if episode_key:
                     base_meta["episode_rating_key"] = str(episode_key)
+                    if episode_season is not None and episode_number is not None:
+                        base_meta.update(season_number=int(episode_season), episode=int(episode_number),
+                                         poster_level="episode")
                     try:  # its server's type, for its Maintainerr episode collections
                         base_meta["media_server"] = db.get_server_id_for_rating_key(str(rating_key)) or "plex-1"
                     except Exception:

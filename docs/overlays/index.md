@@ -82,7 +82,7 @@ For title cards (need v2.1.1, see [Episode values](building.md#episode-values)):
 - **Episode info strip**: the episode code, runtime, resolution and audio in a row along the bottom left.
 - **Language pills**: the audio language and subtitle languages in the bottom right.
 - **Episode rating**: a star and the episode's own score in the top right, green, yellow or red.
-- **Premiere and finale flags**: NEW EPISODE for a week after it airs, and a flag for premieres and finales, in the top left.
+- **Premiere and finale flags**: NEW EPISODE for a week after it airs, and a flag for premieres and finales, stacked in the top left (needs v2.1.2).
 - **Watched tick**: a green WATCHED badge on episodes the person you pick has watched; pick the person in its Watched by rule.
 
 For thumb art: **Backdrop logos**, the streaming and network logos in the bottom left.

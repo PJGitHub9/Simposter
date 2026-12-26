@@ -541,10 +541,11 @@ _EPISODE_MAX_AGE = 86400  # a season on air gets new episodes and votes
 
 
 def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
-    """TMDb's season (its episodes) plus the show's status and season count,
-    stored for a day."""
+    """TMDb's season (its episodes) plus the show's status and its first and
+    last regular seasons, stored for a day."""
     from . import database as db
-    key = f"tmdbseason:{tmdb_id}:{season}"
+    # v2.1.2: "tmdbseason2" (adds first_season/last_season; older entries lack them).
+    key = f"tmdbseason2:{tmdb_id}:{season}"
     stale = None
     try:
         cached = db.get_item_ratings(key)
@@ -559,11 +560,14 @@ def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
         from . import tmdb_client
         details = tmdb_client._cached_tmdb_get(f"/tv/{int(tmdb_id)}/season/{int(season)}", {})
         show = tmdb_client._cached_tmdb_get(f"/tv/{int(tmdb_id)}", {})
+        regular = sorted(int(x["season_number"]) for x in show.get("seasons") or []
+                         if isinstance(x, dict) and isinstance(x.get("season_number"), int) and x["season_number"] > 0)
         data = {
             "episodes": [{"n": e.get("episode_number"), "air_date": e.get("air_date"), "type": e.get("episode_type"),
                           "vote": e.get("vote_average"), "votes": e.get("vote_count")}
                          for e in details.get("episodes") or [] if isinstance(e, dict)],
             "status": show.get("status"), "seasons": show.get("number_of_seasons"),
+            "first_season": regular[0] if regular else None, "last_season": regular[-1] if regular else None,
         }
     except Exception as e:  # noqa: BLE001
         if stale is not None:
@@ -576,15 +580,31 @@ def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
     return data, ""
 
 
-def episode_flag(season: int, episode: int, kind: Optional[str], last_in_season: bool,
-                 show_ended: bool, last_season: bool) -> str:
-    """Series premiere, Season premiere, Mid-season finale, Season finale or Series finale ("" otherwise)."""
-    if episode == 1:
-        return "Series premiere" if season == 1 else "Season premiere"
+def episode_flag(season: int, episode: int, kind: Optional[str], *, first_episode: int = 1,
+                 last_episode: Optional[int] = None, first_season: int = 1, last_season: Optional[int] = None,
+                 show_ended: bool = False) -> str:
+    """Series premiere, Season premiere, Mid-season finale, Season finale or
+    Series finale ("" otherwise). kind is TMDb's episode_type ("standard",
+    "mid_season" or "finale"); first/last_episode are the season's lowest and
+    highest episode numbers on TMDb; first/last_season the show's first and
+    last regular seasons (specials, season 0, never get a flag).
+
+    v2.1.2: a premiere is the season's first episode (the series premiere only
+    in the show's first season, whatever its number). A finale is what TMDb
+    marks as one, or the season's last episode once the season is over (a
+    later season exists, or the show has ended). The last listed episode of a
+    season still airing isn't called a finale: more episodes may be added."""
+    if season <= 0 or episode <= 0:
+        return ""
+    if episode == first_episode:
+        return "Series premiere" if season == first_season else "Season premiere"
     if kind == "mid_season":
         return "Mid-season finale"
-    if kind == "finale" or (last_in_season and show_ended):
-        return "Series finale" if show_ended and last_season else "Season finale"
+    last = last_episode is not None and episode == last_episode
+    season_over = show_ended or (last_season is not None and season < last_season)
+    if kind == "finale" or (last and season_over):
+        final_season = last_season is None or season >= last_season
+        return "Series finale" if show_ended and final_season else "Season finale"
     return ""
 
 
@@ -618,10 +638,13 @@ def episode_facts(ctx: Dict[str, Any], tmdb_id: Any, server_facts_: Dict[str, An
             out["days_since_air"] = (_dt.date.today() - _dt.date.fromisoformat(air[:10])).days
         except ValueError:
             pass
-    numbers = [e.get("n") for e in eps if isinstance(e.get("n"), int)]
+    numbers = [e.get("n") for e in eps if isinstance(e.get("n"), int) and e.get("n") > 0]
     ended = str(data.get("status") or "") in ("Ended", "Canceled")
-    flag = episode_flag(season, episode, me.get("type"), bool(numbers) and episode == max(numbers),
-                        ended, season == (data.get("seasons") or season))
+    first_season = data.get("first_season") or 1
+    last_season = data.get("last_season") or data.get("seasons") or None
+    flag = episode_flag(season, episode, me.get("type"), first_episode=min(numbers) if numbers else 1,
+                        last_episode=max(numbers) if numbers else None, first_season=int(first_season),
+                        last_season=int(last_season) if last_season else None, show_ended=ended)
     if flag:
         out["episode_flag"] = flag
     return out, ""

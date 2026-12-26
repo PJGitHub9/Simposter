@@ -1815,7 +1815,7 @@ def apply_overlay_config(
 
     # Kometa blur(N): blur what's under this overlay bucket once, before its layers.
     canvas = overlay_engine.apply_blur(canvas, overlay_engine.blur_radius(selected, W, H))
-    queued = overlay_engine.queue_placements(selected)
+    queued = overlay_engine.queue_placements(selected, ctx, W, H)  # v2.1.2: stacks measure their layers
 
     for element in selected:
         if element.get("type") == "blur":

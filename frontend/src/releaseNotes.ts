@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.2',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Layer queues are now stacks: they start at a corner and go down, up, right or left, with a space you set between layers. A layer that isn\'t shown leaves no gap, and the order is the layer list\'s order.',
+          'Distances on the Position tab are in pixels of a 1920×1080 title card or thumb art (posters stay 2000×3000).',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Premiere and finale flags: series premieres, specials and season finales are worked out correctly, and the real show preview uses the picked episode\'s own air date and flag.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1',
     date: '2026-12-26',
     sections: [

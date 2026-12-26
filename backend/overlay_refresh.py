@@ -322,7 +322,7 @@ def _describe_facts(old: Optional[Dict[str, Any]], new: Dict[str, Any], conditio
 # What a changed layer setting means to a person, by key (first match wins).
 _DESIGN_WORDS = [
     ("position", ("position_x", "position_y", "anchor", "horizontal_align", "vertical_align",
-                  "horizontal_offset", "vertical_offset", "queue", "queue_positions")),
+                  "horizontal_offset", "vertical_offset", "queue", "queue_positions", "queue_stack", "weight")),
     ("size", ("scale", "max_width", "max_height", "font_size", "addon_scale", "width", "height")),
     ("image", ("asset_id", "url", "image", "badge_assets", "full_cover", "avatar_round")),
     ("text", ("text",)),

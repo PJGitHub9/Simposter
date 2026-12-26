@@ -10,7 +10,8 @@ import OverlayShareModal from '@/components/overlay/OverlayShareModal.vue'
 import OverlaySubmitModal from '@/components/overlay/OverlaySubmitModal.vue'
 import OverlayImportModal from '@/components/overlay/OverlayImportModal.vue'
 import OverlayPositionEditor from '@/components/overlay/OverlayPositionEditor.vue'
-import OverlayQueueEditor from '@/components/overlay/OverlayQueueEditor.vue'
+import OverlayStackEditor from '@/components/overlay/OverlayStackEditor.vue'
+import { alignListToWeights, syncQueueWeights } from '@/services/overlayStacks'
 import OverlayBadgeSets from '@/components/overlay/OverlayBadgeSets.vue'
 import LiveKometaFiles from '@/components/overlay/LiveKometaFiles.vue'
 import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
@@ -26,7 +27,7 @@ import { useServerless } from '@/composables/useServerless'
 import { useRoute } from 'vue-router'
 import { flash } from '@/directives/flash'
 import {
-  buildContext, selectElementIndices, fillText, placeBox, offsetsFromBox, cssColor, blurAmount, queuePlacements,
+  buildContext, selectElementIndices, fillText, placeBox, offsetsFromBox, cssColor, blurAmount, queuePlacements, queueMembers, stackLayout,
   KOMETA_W, KOMETA_H, referencedLists, checkCondition, type OverlayRuleFields, type OverlayCondition,
   REGIONAL_FIELDS, conditionRegion, regionalKey,
   usesCountdown as usesCountdownText, countdownWarning, localToday,
@@ -269,6 +270,9 @@ const previewWatched = ref<'yes' | 'no'>('no')
 const previewRtAudience = ref('85')
 const previewDaysAdded = ref('3')
 const previewShowStatus = ref('continuing')
+// v2.1.2: test values for a title card's episode (Premiere or finale, Days since it aired).
+const previewEpisodeFlag = ref('Season finale')
+const previewDaysSinceAir = ref('3')
 // Example "Media server" the poster is being sent to (rule field media_server).
 const previewMediaServer = ref('')
 const previewContentRating = ref('PG-13')
@@ -296,8 +300,12 @@ const previewCard = computed(() => previewPosterLevel.value === 'episode')
 const previewThumb = computed(() => !previewCard.value && selectedConfig.value?.shape === 'thumb')
 const previewWide = computed(() => previewCard.value || previewThumb.value)
 // The episode a title card preview pretends to be.
+// v2.1.2: only which episode it is (code, title, numbers). Its facts (air date,
+// premiere or finale, rating) come from the server on A real show, and from the
+// test values in example mode: they used to ride along here and won over the
+// real values (S01E01 showed NEW EPISODE and SEASON FINALE).
 const EXAMPLE_EPISODE: Record<string, string> = Object.fromEntries(
-  TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example]),
+  TEXT_VARIABLES.filter(v => v.group === 'Episode' && !ITEM_FACT_KEYS.has(v.key)).map(v => [v.key, v.example]),
 )
 // A title card overlay is previewed on a TV show's episode: only TV libraries are offered.
 const shownLibraries = computed(() =>
@@ -712,6 +720,9 @@ const editConfig = (config: OverlayConfig) => {
   leftTab.value = 'layers'
   selectedConfig.value = JSON.parse(JSON.stringify(config))
   migrateLegacyLabels(selectedConfig.value?.elements || [])
+  // v2.1.2: a stack's order is the layer list's: show its layers in the order they're drawn.
+  alignListToWeights(selectedConfig.value?.elements || [])
+  syncQueueWeights(selectedConfig.value?.elements || [])
   // Open it in the shape it was made for.
   const card = config.shape === 'card'
   const thumb = config.shape === 'thumb'
@@ -1495,7 +1506,13 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
     if (needs.types.length) params.set('badge_types', needs.types.join(','))
     if (needs.fields.length) params.set('fields', needs.fields.join(','))
     // A title card: the picked episode's own data (its Maintainerr collections).
-    if (previewCard.value && previewEpisodeKey.value) params.set('episode_key', previewEpisodeKey.value)
+    // (Only for the previewed show itself: a compare tile of another show has other episodes.)
+    if (previewCard.value && previewEpisodeKey.value && ratingKey === selectedMovie.value?.key) {
+      params.set('episode_key', previewEpisodeKey.value)
+      // v2.1.2: its numbers, so its air date and premiere/finale come from TMDb.
+      const ep = previewEpisode.value
+      if (ep) { params.set('episode_season', String(ep.season)); params.set('episode_number', String(ep.episode)) }
+    }
     // The names the editor's "Watched by" rules use now, saved or not (v2.1.0-beta.11).
     const watchedNames = watchedRuleNames()
     if (previewCard.value && watchedNames.length) params.set('watched_names', watchedNames.join(', '))
@@ -1762,6 +1779,8 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (String(previewCriticRating.value).trim() !== '') meta.critic_rating = Number(previewCriticRating.value)
   if (String(previewDaysAdded.value).trim() !== '') meta.days_since_added = Number(previewDaysAdded.value)
   if (previewShowStatus.value) meta.show_status = previewShowStatus.value
+  meta.episode_flag = previewEpisodeFlag.value
+  if (String(previewDaysSinceAir.value).trim() !== '') meta.days_since_air = Number(previewDaysSinceAir.value)
   // v2.1.1-beta.17: an example next episode for a continuing show.
   if (previewShowStatus.value === 'continuing' && meta.next_air === undefined) Object.assign(meta, { next_air: 'Friday', next_air_date: '2027-01-08', days_to_next_air: 3 })
   meta.media_server = previewServerValues()
@@ -2291,6 +2310,33 @@ const renderScene = async (scene: Scene) => {
   if (scene.interactive) kometaBoxes.clear()
   const visible = scene.visible
   const queued = queuePlacements(selectedConfig.value.elements, visible)
+  // v2.1.2: stacks. Measure each layer, then place them one after another.
+  // On the main preview, layers this item skips go after the shown ones (drawn
+  // faint with "Show skipped layers"), so they can still be found.
+  const els = selectedConfig.value.elements
+  const stackPos = new Map<number, { x: number; y: number } | null>()
+  const shownStacks = queueMembers(els, visible)
+  const everyStack = scene.interactive ? queueMembers(els, new Set(els.map((_, i) => i))) : shownStacks
+  for (const [name, all] of everyStack) {
+    const stack = els[all[0]!]?.queue_stack
+    if (!stack) continue
+    const shown = shownStacks.get(name) || []
+    const order = [...shown, ...all.filter(i => !shown.includes(i))]
+    const limit = Number(stack.max) || 0
+    const sizes: Array<{ w: number; h: number } | null> = []
+    let count = 0
+    for (const i of order) {
+      const isShown = visible.has(i)
+      let size: { w: number; h: number } | null = null
+      if (!isShown || !limit || count < limit) {
+        size = (await renderKometaPreview(ctx, { ...els[i]!, placement: 'kometa' }, -1, false, ver, scene, { measure: true })) || null
+        if (isStale(scene, ver)) return
+        if (size && isShown) count++
+      }
+      sizes.push(size)
+    }
+    stackLayout(stack, sizes, PREVIEW_W.value, PREVIEW_H.value).forEach((p, k) => stackPos.set(order[k]!, p))
+  }
   for (let idx = 0; idx < selectedConfig.value.elements.length; idx++) {
     if (isStale(scene, ver)) return  // A newer render has started; abort this stale one
     const raw = selectedConfig.value.elements[idx]
@@ -2298,7 +2344,10 @@ const renderScene = async (scene: Scene) => {
     // A queued layer takes its queue's position; past the last position it isn't drawn.
     const slot = queued.get(idx)
     if (queued.has(idx) && slot === null) continue
-    const el: OverlayElement = slot ? { ...raw, ...slot, placement: 'kometa' } : raw
+    // A stacked layer goes where the stack put it (nowhere: past "Show at most", or nothing to draw).
+    if (stackPos.has(idx) && !stackPos.get(idx)) continue
+    const at = stackPos.get(idx) || undefined
+    const el: OverlayElement = slot ? { ...raw, ...slot, placement: 'kometa' } : at ? { ...raw, placement: 'kometa' } : raw
     const x = el.position_x * PREVIEW_W.value
     const y = el.position_y * PREVIEW_H.value
     const isHovered = scene.interactive && (hoveredElementIdx.value === idx || draggingIdx.value === idx)
@@ -2311,9 +2360,9 @@ const renderScene = async (scene: Scene) => {
     }
     // Layer numbers are only drawn on the main preview (-1 = don't draw).
     const drawIdx = scene.interactive ? idx : -1
-    if (isKometaPlaced(el)) await renderKometaPreview(ctx, el, drawIdx, isHovered, ver, scene)
+    if (isKometaPlaced(el)) await renderKometaPreview(ctx, el, drawIdx, isHovered, ver, scene, at ? { at } : undefined)
     else await renderPreviewElement(ctx, el, x, y, drawIdx, isHovered, ver, scene)
-    if (slot && scene.interactive) kometaBoxes.delete(idx)  // its position comes from the queue: not draggable
+    if ((slot || at) && scene.interactive) kometaBoxes.delete(idx)  // its position comes from the queue: not draggable
     ctx.restore()
   }
 }
@@ -2321,8 +2370,10 @@ const renderScene = async (scene: Scene) => {
 // Kometa-placed element: same layout math as backend/overlay_engine.py, scaled
 // from Kometa's 1000x1500 space to the preview canvas.
 const renderKometaPreview = async (
-  ctx: CanvasRenderingContext2D, el: OverlayElement, idx: number, isHovered: boolean, ver: number, scene: Scene
-) => {
+  ctx: CanvasRenderingContext2D, el: OverlayElement, idx: number, isHovered: boolean, ver: number, scene: Scene,
+  // v2.1.2: measure: only work out the box size (stacks); at: the box's corner, set by its stack.
+  opts?: { measure?: boolean; at?: { x: number; y: number } },
+): Promise<{ w: number; h: number } | null> => {
   const s = Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   let cw = 0, ch = 0
   let drawContent: ((cx: number, cy: number) => void) | null = null
@@ -2346,20 +2397,22 @@ const renderKometaPreview = async (
     cw = tw
     ch = th
     const missing = filled === null
+    // A stack leaves out a layer with a missing value, as the render does.
+    if (missing && opts?.measure) return null
     // Image next to the text (Kometa text addon), laid out like the backend.
     let addon: HTMLImageElement | null = null
     if (el.image_source === 'seerr_avatar') {
       addon = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
-      if (isStale(scene, ver)) return
+      if (isStale(scene, ver)) return null
     } else if (isLogoSource(el)) {
       addon = await loadTitleLogo(el, scene.ctx as Record<string, unknown>)
-      if (isStale(scene, ver)) return
-      if (!addon) return // no logo: the layer isn't drawn
+      if (isStale(scene, ver)) return null
+      if (!addon) return null // no logo: the layer isn't drawn
     } else if (el.asset_id || el.url) {
       try {
         addon = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
       } catch { addon = null }
-      if (isStale(scene, ver)) return
+      if (isStale(scene, ver)) return null
     }
     let textX = 0, textY = 0, addX = 0, addY = 0, iw = 0, ih = 0
     if (addon) {
@@ -2410,12 +2463,12 @@ const renderKometaPreview = async (
       if (el.image_source === 'seerr_avatar') img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
       else if (isLogoSource(el)) {
         img = await loadTitleLogo(el, scene.ctx as Record<string, unknown>)
-        if (!img) return // no logo: the layer isn't drawn
+        if (!img) return null // no logo: the layer isn't drawn
       }
       else if (el.asset_id) img = await loadAssetImage(el.asset_id)
       else if (el.url) img = await loadUrlImage(el.url)
     } catch { img = null }
-    if (isStale(scene, ver)) return
+    if (isStale(scene, ver)) return null
     const mult = (el.scale || 1) * s
     if (img) {
       const im = img
@@ -2437,7 +2490,8 @@ const renderKometaPreview = async (
   const pad = (el.back_padding || 0) * s
   const bw = el.back_width ? el.back_width * s : el.box_only ? PREVIEW_W.value : cw + pad * 2
   const bh = el.back_height ? el.back_height * s : el.box_only ? PREVIEW_H.value : ch + pad * 2
-  const { x, y } = placeBox(el, PREVIEW_W.value, PREVIEW_H.value, bw, bh)
+  if (opts?.measure) return { w: bw, h: bh }
+  const { x, y } = opts?.at || placeBox(el, PREVIEW_W.value, PREVIEW_H.value, bw, bh)
   if (scene.interactive) kometaBoxes.set(idx, { x, y, w: bw, h: bh })
 
   const lineW = (el.back_line_width || 0) * s
@@ -2471,6 +2525,7 @@ const renderKometaPreview = async (
     ctx.strokeRect(x - 1, y - 1, bw + 2, bh + 2)
   }
   drawElementIndex(ctx, x, y, idx)
+  return { w: bw, h: bh }
 }
 
 const renderPreviewElement = async (
@@ -2757,6 +2812,9 @@ const drawBadge = (
 
 const drawElementIndex = (ctx: CanvasRenderingContext2D, x: number, y: number, idx: number) => {
   if (idx < 0) return
+  // v2.1.2: only on the layer under the mouse (or its card in the list), so the
+  // preview looks like the finished card and the numbers don't read as part of it.
+  if (hoveredElementIdx.value !== idx) return
   ctx.font = 'bold 7px sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -2771,6 +2829,12 @@ const drawElementIndex = (ctx: CanvasRenderingContext2D, x: number, y: number, i
 }
 
 // --- Watchers ---
+
+// v2.1.2: a stack's order follows the layer list (moving a layer up moves it up its stack).
+watch(
+  () => (selectedConfig.value?.elements || []).map(e => e.queue || '').join('\u0001'),
+  () => { if (selectedConfig.value) syncQueueWeights(selectedConfig.value.elements) },
+)
 
 watch(
   () => selectedConfig.value ? JSON.stringify(selectedConfig.value.elements) : '',
@@ -2796,7 +2860,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewWatched, previewAwardsPhase, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewEpisodeFlag, previewDaysSinceAir, previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewWatched, previewAwardsPhase, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 watch([previewCard, previewThumb, selectedMovie], async () => {
@@ -2848,6 +2912,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   requested_by: 'requested_by', requested_by_all: 'requested_by', requested_date: 'requested_by',
   request_count: 'requested_by', days_since_request: 'days_since_request', approved_by: 'approved_by',
   seerr_status: 'seerr_status', requested_4k: 'requested_4k',
+  episode_flag: 'episode_flag', days_since_air: 'days_since_air',
   requested_seasons: 'requested_seasons', requested_season_count: 'requested_seasons',
   season_requested: 'poster_level', poster_level: 'poster_level',
   rt_critic: 'rt_critic', rt_critic_state: 'rt_critic', rt_audience: 'rt_audience', rt_audience_state: 'rt_audience',
@@ -3497,8 +3562,8 @@ onMounted(() => {
 
                     <p v-if="tabOf(element) === 'position' && element.type === 'blur'" class="look-help">A blur covers the whole poster; it has no position.</p>
                     <template v-else-if="tabOf(element) === 'position'">
-                      <OverlayPositionEditor v-if="!element.queue" :element="element" />
-                      <OverlayQueueEditor :element="element" :elements="selectedConfig!.elements" />
+                      <OverlayPositionEditor v-if="!element.queue" :element="element" :shape="selectedConfig?.shape" />
+                      <OverlayStackEditor :element="element" :elements="selectedConfig!.elements" :shape="selectedConfig?.shape" :visible="visibleElements" />
                     </template>
                     <OverlayRulesEditor v-else-if="tabOf(element) === 'when'" :element="element" />
 
@@ -4569,6 +4634,21 @@ onMounted(() => {
                       <select v-model="previewMediaServer">
                         <option v-for="s in settingsStore.savedMediaServers.value || []" :key="s.id" :value="s.id">{{ mediaServerLabel(s.id, settingsStore.savedMediaServers.value || []) }}</option>
                       </select>
+                    </label>
+                    <label v-if="showTest('episode_flag')" class="preview-value-field">
+                      <span>Premiere or finale</span>
+                      <select v-model="previewEpisodeFlag">
+                        <option value="">Neither</option>
+                        <option>Series premiere</option>
+                        <option>Season premiere</option>
+                        <option>Mid-season finale</option>
+                        <option>Season finale</option>
+                        <option>Series finale</option>
+                      </select>
+                    </label>
+                    <label v-if="showTest('days_since_air')" class="preview-value-field">
+                      <span>Days since it aired</span>
+                      <input type="number" step="1" v-model.lazy="previewDaysSinceAir" title="Below 0 before it airs" />
                     </label>
                     <label v-if="showTest('show_status')" class="preview-value-field">
                       <span>Show status</span>

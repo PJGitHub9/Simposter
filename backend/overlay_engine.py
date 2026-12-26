@@ -1558,32 +1558,103 @@ def apply_blur(canvas: Image.Image, radius: float) -> Image.Image:
     return canvas.filter(ImageFilter.GaussianBlur(radius))
 
 
-def queue_placements(selected: List[Dict[str, Any]]) -> Dict[int, Optional[Dict[str, Any]]]:
-    """Kometa queues: the selected layers of each queue, highest weight first,
-    take the queue's positions in order. Returns {id(element): position} for
-    queued layers; None means the queue ran out of positions (not drawn)."""
+STACK_DIRECTIONS = ("down", "up", "right", "left")
+
+
+def stack_layout(stack: Dict[str, Any], sizes: List[Optional[Tuple[int, int]]], W: int, H: int
+                 ) -> List[Optional[Tuple[int, int]]]:
+    """v2.1.2: where a stack's boxes go. The first box sits at the stack's
+    corner (align + offsets, like any Kometa layer); each next one follows the
+    one before it in the stack's direction, with the gap between them, and
+    lines up with the corner on the other axis. A None size (a layer that
+    isn't drawn) takes no room. Same as stackLayout() in overlayEngine.ts."""
+    direction = str(stack.get("direction") or "down").lower()
+    if direction not in STACK_DIRECTIONS:
+        direction = "down"
+    vertical = direction in ("down", "up")
+    gap = _offset_px(stack.get("gap") or 0, H if vertical else W, KOMETA_H if vertical else KOMETA_W)
+    out: List[Optional[Tuple[int, int]]] = []
+    prev: Optional[Tuple[int, int, int, int]] = None
+    for size in sizes:
+        if size is None:
+            out.append(None)
+            continue
+        bw, bh = size
+        x, y = place_box(stack, W, H, bw, bh)
+        if prev is not None:
+            px, py, pw, ph = prev
+            if direction == "down":
+                y = py + ph + gap
+            elif direction == "up":
+                y = py - gap - bh
+            elif direction == "right":
+                x = px + pw + gap
+            else:
+                x = px - gap - bw
+        out.append((x, y))
+        prev = (x, y, bw, bh)
+    return out
+
+
+def _queue_members(selected: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    """Each queue's selected layers, highest weight first (then layer order)."""
     queues: Dict[str, List[Tuple[float, int, Dict[str, Any]]]] = {}
     for idx, element in enumerate(selected):
         name = element.get("queue")
-        if name and isinstance(element.get("queue_positions"), list):
+        if name and (isinstance(element.get("queue_stack"), dict) or isinstance(element.get("queue_positions"), list)):
             queues.setdefault(str(name), []).append((_as_number(element.get("weight")) or 0.0, idx, element))
-    out: Dict[int, Optional[Dict[str, Any]]] = {}
-    for members in queues.values():
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for name, members in queues.items():
         members.sort(key=lambda m: (-m[0], m[1]))
-        for slot, (_, _, element) in enumerate(members):
+        out[name] = [m[2] for m in members]
+    return out
+
+
+def queue_placements(selected: List[Dict[str, Any]], ctx: Optional[Dict[str, Any]] = None,
+                     W: int = 0, H: int = 0) -> Dict[int, Optional[Dict[str, Any]]]:
+    """Kometa queues: the selected layers of each queue, highest weight first,
+    take the queue's positions in order. Returns {id(element): position} for
+    queued layers; None means the queue ran out of positions (not drawn).
+
+    v2.1.2: a queue with "queue_stack" (a stack) places its layers one after
+    another from a corner instead (see stack_layout); that needs the item's
+    values and the canvas size to measure each layer. The position then holds
+    the box's top-left corner in canvas pixels ("_xy")."""
+    out: Dict[int, Optional[Dict[str, Any]]] = {}
+    for members in _queue_members(selected).values():
+        stack = members[0].get("queue_stack") if isinstance(members[0].get("queue_stack"), dict) else None
+        if stack is not None and ctx is not None and W and H:
+            limit = _as_number(stack.get("max"))
+            sizes: List[Optional[Tuple[int, int]]] = []
+            boxes: List[Any] = []
+            shown = 0
+            for element in members:
+                box = None
+                if not limit or shown < limit:
+                    try:
+                        box = _kometa_box({**element, "placement": "kometa"}, ctx, W, H)
+                    except Exception:
+                        box = None
+                    if box is not None:
+                        shown += 1
+                boxes.append(box)
+                sizes.append((box[1], box[2]) if box is not None else None)
+            for element, box, xy in zip(members, boxes, stack_layout(stack, sizes, W, H)):
+                # The measured box goes with the position, so it's drawn with the same content.
+                out[id(element)] = {"_xy": xy, "_box": box} if xy is not None else None
+            continue
+        for slot, element in enumerate(members):
             positions = element.get("queue_positions") or []
             pos = positions[slot] if slot < len(positions) and isinstance(positions[slot], dict) else None
             out[id(element)] = pos
     return out
 
 
-def render_kometa_element(canvas: Image.Image, element: Dict[str, Any], ctx: Dict[str, Any]) -> Image.Image:
-    """Draw one Kometa-placed element (back box + content) onto the canvas."""
-    if canvas.mode != "RGBA":
-        canvas = canvas.convert("RGBA")
-    W, H = canvas.size
+def _kometa_box(element: Dict[str, Any], ctx: Dict[str, Any], W: int, H: int
+                ) -> Optional[Tuple[Image.Image, int, int, int]]:
+    """A Kometa-placed layer's content and its box size: (content, bw, bh, pad),
+    or None when the layer has nothing to draw (a missing value, no logo)."""
     s = _scale(W, H)
-
     if element.get("box_only"):
         # Kometa's "backdrop" overlay: just the box. A missing size fills the canvas.
         content = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
@@ -1593,15 +1664,34 @@ def render_kometa_element(canvas: Image.Image, element: Dict[str, Any], ctx: Dic
     else:
         content = _render_content(element, ctx, s)
     if content is None:
-        return canvas
-
+        return None
     pad = int(round((_as_number(element.get("back_padding")) or 0) * s))
     back_w = _as_number(element.get("back_width"))
     back_h = _as_number(element.get("back_height"))
     bw = int(round(back_w * s)) if back_w else content.width + pad * 2
     bh = int(round(back_h * s)) if back_h else content.height + pad * 2
+    return content, bw, bh, pad
 
-    x, y = place_box(element, W, H, bw, bh)
+
+def render_kometa_element(canvas: Image.Image, element: Dict[str, Any], ctx: Dict[str, Any]) -> Image.Image:
+    """Draw one Kometa-placed element (back box + content) onto the canvas.
+    A stacked layer (v2.1.2) comes with its box measured ("_box") and placed ("_xy")."""
+    if canvas.mode != "RGBA":
+        canvas = canvas.convert("RGBA")
+    W, H = canvas.size
+    s = _scale(W, H)
+
+    box = element.get("_box") or _kometa_box(element, ctx, W, H)
+    if box is None:
+        return canvas
+    content, bw, bh, pad = box
+    if element.get("box_only"):
+        element = dict(element)
+        element.setdefault("back_width", KOMETA_W)
+        element.setdefault("back_height", KOMETA_H)
+
+    xy = element.get("_xy")
+    x, y = (int(xy[0]), int(xy[1])) if xy else place_box(element, W, H, bw, bh)
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
 
     back_color = element.get("back_color")

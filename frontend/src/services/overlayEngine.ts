@@ -63,6 +63,21 @@ export interface OverlayRuleFields {
   blur_amount?: number
   queue?: string
   queue_positions?: Array<Record<string, unknown>>
+  /** v2.1.2: a stack (see StackSettings) instead of fixed queue positions. */
+  queue_stack?: StackSettings
+}
+
+/** v2.1.2: a stack's settings, the same on every layer in it. The first layer
+ * sits at the corner (align + offsets in Kometa's 1000x1500 space); the others
+ * follow in `direction` with `gap` (Kometa px) between them; `max` caps how many show. */
+export interface StackSettings {
+  horizontal_align?: string
+  vertical_align?: string
+  horizontal_offset?: number | string
+  vertical_offset?: number | string
+  direction?: 'down' | 'up' | 'right' | 'left'
+  gap?: number
+  max?: number
 }
 
 export type OverlayContext = Record<string, unknown> & {
@@ -486,28 +501,62 @@ export const blurAmount = (elements: OverlayRuleFields[], visible: Set<number>):
   return best
 }
 
-/** Kometa queues: drawn layers of each queue, highest weight first, take the
- * queue's positions in order. null = the queue ran out of positions. Same as
- * queue_placements() in backend/overlay_engine.py. */
-export const queuePlacements = (
-  elements: OverlayRuleFields[], visible: Set<number>
-): Map<number, Record<string, unknown> | null> => {
+/** A queue's drawn layers, highest weight first (then layer order). */
+export const queueMembers = (elements: OverlayRuleFields[], visible: Set<number>): Map<string, number[]> => {
   const queues = new Map<string, Array<{ w: number; i: number }>>()
   elements.forEach((el, i) => {
-    if (!visible.has(i) || !el.queue || !Array.isArray(el.queue_positions)) return
+    if (!visible.has(i) || !el.queue || !(el.queue_stack || Array.isArray(el.queue_positions))) return
     const list = queues.get(el.queue) || []
     list.push({ w: asNumber(el.weight) ?? 0, i })
     queues.set(el.queue, list)
   })
+  const out = new Map<string, number[]>()
+  for (const [name, members] of queues) out.set(name, members.sort((a, b) => b.w - a.w || a.i - b.i).map(m => m.i))
+  return out
+}
+
+/** Kometa queues: drawn layers of each queue, highest weight first, take the
+ * queue's positions in order. null = the queue ran out of positions. Same as
+ * queue_placements() in backend/overlay_engine.py. Stacks (queue_stack) are
+ * left out: their places need the layers' sizes (see stackLayout). */
+export const queuePlacements = (
+  elements: OverlayRuleFields[], visible: Set<number>
+): Map<number, Record<string, unknown> | null> => {
   const out = new Map<number, Record<string, unknown> | null>()
-  for (const members of queues.values()) {
-    members.sort((a, b) => b.w - a.w || a.i - b.i)
-    members.forEach((m, slot) => {
-      const pos = elements[m.i]?.queue_positions?.[slot]
-      out.set(m.i, pos && typeof pos === 'object' ? pos : null)
+  for (const members of queueMembers(elements, visible).values()) {
+    if (elements[members[0]!]?.queue_stack) continue
+    members.forEach((i, slot) => {
+      const pos = elements[i]?.queue_positions?.[slot]
+      out.set(i, pos && typeof pos === 'object' ? pos : null)
     })
   }
   return out
+}
+
+/** v2.1.2: where a stack's boxes go (top-left corners in canvas pixels). The
+ * first sits at the stack's corner; each next one follows the one before in
+ * the stack's direction with the gap between, lined up with the corner on the
+ * other axis. A null size (not drawn) takes no room. Same as stack_layout()
+ * in backend/overlay_engine.py. */
+export const stackLayout = (
+  stack: StackSettings, sizes: Array<{ w: number; h: number } | null>, W: number, H: number
+): Array<{ x: number; y: number } | null> => {
+  const dir = ['down', 'up', 'right', 'left'].includes(String(stack.direction)) ? stack.direction! : 'down'
+  const vertical = dir === 'down' || dir === 'up'
+  const gap = offsetPx(stack.gap || 0, vertical ? H : W, vertical ? KOMETA_H : KOMETA_W)
+  let prev: { x: number; y: number; w: number; h: number } | null = null
+  return sizes.map(size => {
+    if (!size) return null
+    let { x, y } = placeBox(stack as OverlayRuleFields, W, H, size.w, size.h)
+    if (prev) {
+      if (dir === 'down') y = prev.y + prev.h + gap
+      else if (dir === 'up') y = prev.y - gap - size.h
+      else if (dir === 'right') x = prev.x + prev.w + gap
+      else x = prev.x - gap - size.w
+    }
+    prev = { x, y, w: size.w, h: size.h }
+    return { x, y }
+  })
 }
 
 // Kometa's number formats ({x%} = x * 10 whole, {x#} = no trailing ".0", {x/} = half);

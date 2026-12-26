@@ -30,21 +30,23 @@ For the badge layers, each value gets its own setting: **None** (draw nothing), 
 ### Each layer's tabs
 
 - **Look**: the layer's own settings (image, text, font, colours), plus an optional **background box** and **outline** (text).
-- **Position**: a 3×3 **Pin to** grid and distances from that edge in pixels of the finished 2000×3000 poster, and the layer's **Queue** (below).
+- **Position**: a 3×3 **Pin to** grid and distances from that edge in pixels of the finished image (a 2000×3000 poster, or a 1920×1080 title card or thumb art), and the layer's **Stack** (below).
 - **Show when**: the layer's own rules (see below).
 
 A ⚠ on a layer's header means something is incomplete, for example an image layer with no image, empty text, or a rule with no value. Hover it for the reason.
 
-### Queues
+### Stacks
 
-A queue is a list of spots that its layers fill in order, so a layer that isn't shown leaves no gap. The Library flags starter uses one: NEW, STAY FOR THE CREDITS and LEAVING stack down the top left, and a title that's only leaving shows its LEAVING flag in the first spot.
+A stack lines its layers up one after another from a corner, so a layer that isn't shown leaves no gap: the next one moves up. The Premiere and finale flags starter uses one: NEW EPISODE sits in the top left, and a premiere or finale flag goes right under it, or in its place when the episode isn't new.
 
-1. On a layer's **Position** tab, pick **New queue…** under **Queue**. The queue starts with two spots: the layer's own position and one just below it.
-2. On each other layer that should join, pick the same queue. A layer that joins goes last.
-3. Use the ↑ and ↓ buttons to change the order. The first layer that's shown takes spot 1, the next takes spot 2, and so on.
-4. Under **Spots**, set each spot's corner and its distances, or **Add a spot**. A new spot keeps the same step as the last two. Spots are shared, so a change shows on every layer in the queue.
+1. On a layer's **Position** tab, pick **Start a new stack…** under **Stack**. The stack starts where the layer is.
+2. On each other layer that should join, pick the same stack.
+3. Set where it **Starts at** (the 3×3 grid), which way it **Then goes** (down, up, right or left), the distances from the edges and the **Space between** layers. The little picture shows how it lines up. **Show at most** keeps only the first few that are shown.
+4. The order is the layer list's order: the layer highest in the list comes first. Move a layer up or down in the list, or use ↑ and ↓ in the stack's **Order**, which does the same.
 
-A queued layer takes its position from the queue, so its own position is hidden. **Take out of the queue** gives it back. If a queue has more layers than spots, the layers past the last spot aren't drawn when all of them are shown. Queues imported from Kometa files work the same way and can be changed here.
+Each layer takes the room it needs (a long flag pushes the next one further), and **skipped here** marks a layer that the preview's item doesn't show. Distances are in pixels of the overlay's own image: 2000×3000 for a poster, 1920×1080 for a title card or thumb art. A stack's settings are shared, so a change shows on every layer in it. **Take this layer out** gives a layer back its own position.
+
+Queues imported from Kometa files keep Kometa's fixed spots (each layer takes the next spot, and layers past the last spot aren't drawn). **Line them up automatically** turns one into a stack.
 
 ### Preview
 
@@ -126,7 +128,7 @@ Title cards have values of their own episode, for rules and text:
 
 - **Episode rating**: your media server's IMDb or TMDb score for the episode, else TMDb's (with 3 votes or more). `{episode_rating_source}` says which.
 - **Air date** and **days since the episode aired**, from TMDb. Below 0 before it airs.
-- **Premiere or finale**: Series premiere, Season premiere, Mid-season finale, Season finale or Series finale, from TMDb.
+- **Premiere or finale**: Series premiere, Season premiere, Mid-season finale, Season finale or Series finale, from TMDb. The first episode of a season is its premiere (the series premiere in the show's first season). A finale is what TMDb marks as one, or a season's last episode once a later season exists or the show has ended; while a season is still airing, its last listed episode isn't called a finale yet. Specials get no flag.
 
 TMDb's season is read once a day. Runtime, resolution, audio and subtitles also work on title cards.
 

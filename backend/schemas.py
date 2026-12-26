@@ -870,6 +870,10 @@ class OverlayElement(BaseModel):
     # Kometa queue: selected layers take these positions, highest weight first
     queue: Optional[str] = None
     queue_positions: Optional[List[Dict[str, Any]]] = None
+    # v2.1.2: a stack instead of fixed positions: the first layer at a corner
+    # (horizontal/vertical_align + offsets), the rest one after another
+    # (direction down/up/right/left, gap and offsets in Kometa px, max layers).
+    queue_stack: Optional[Dict[str, Any]] = None
 
 
 class OverlayConfigSaveRequest(BaseModel):
