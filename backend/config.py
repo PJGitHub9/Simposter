@@ -50,6 +50,7 @@ SECRET_FIELD_PATHS = (
     ("tvdb", "apiKey"),
     ("fanart", "apiKey"),
     ("mdblist", "apiKey"),
+    ("omdb", "apiKey"),
     ("wetrakr", "clientId"),
     ("simkl", "clientId"),
     ("floppy", "token"),
@@ -161,6 +162,7 @@ class Settings(BaseSettings):
     TVDB_PIN: str = ""
     FANART_API_KEY: str = ""
     MDBLIST_API_KEY: str = ""
+    OMDB_API_KEY: str = ""
 
     OUTPUT_ROOT: str = ""
     CONFIG_DIR: str = "./config"
@@ -440,7 +442,7 @@ def _known_secrets() -> tuple:
     vals = [
         getattr(settings, name, "") or ""
         for name in ("PLEX_TOKEN", "TMDB_API_KEY", "TVDB_API_KEY", "FANART_API_KEY",
-                     "MDBLIST_API_KEY", "WEBHOOK_SECRET")
+                     "MDBLIST_API_KEY", "OMDB_API_KEY", "WEBHOOK_SECRET")
     ]
     vals += _media_server_secrets()
     values = tuple(sorted({str(v) for v in vals if v and len(str(v)) >= 6}, key=len, reverse=True))

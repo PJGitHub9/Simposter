@@ -142,6 +142,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 - `/webhook/radarr/{template_id}/{preset_id}` — Radarr movie webhook (matches Plex by exact TMDb GUID)
 - `/webhook/sonarr/{template_id}/{preset_id}` — Sonarr TV webhook (matches by exact TVDb GUID; `include_seasons` query param)
 - `/webhook/tautulli` — Tautulli event handler (`added`/`updated`/`watched` events, fully custom JSON payload)
+- `/webhook/jellyfin` — Jellyfin Webhook plugin (Playback Stop / User Data Saved): spoiler blur redraws only (v2.1.0)
 - All three: shared webhook secret support, `?test=true` dry-run mode, ignore-label filtering — see [docs/WEBHOOKS.md](../automation/webhooks.md) for setup and payload details
 - Helpers live beside it: `webhook_helpers.py` (cooldowns, cache updates, labels, poster modes), `webhook_lookup.py` (finding the item on each server), `webhook_sync.py` (pending and cross-server poster sync); `webhooks.py` re-exports them
 

@@ -45,6 +45,7 @@ flowchart LR
 
 - **A piece you change by hand** stops following; the rest of the set keeps following.
 - **Switch followed sets to a higher-ranked creator** (Settings → Sources) moves a followed title to a better creator's set, up to 100 titles a night.
+- **Asking MediUX politely**: the nightly checks read MediUX's list of sets changed each day and ask about only the titles it names (titles waiting for a first set, MediUX first titles, the switch to a higher-ranked creator). Sunday's full check reads every title you follow, one a second.
 
 ## Boxsets
 

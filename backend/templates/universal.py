@@ -354,6 +354,11 @@ _OPEN_SUBSTITUTES = {
     "helvetica": ("Arimo-Regular", "Arimo-Bold"),
     "helveticaneue": ("Arimo-Regular", "Arimo-Bold"),
     "helveticabold": ("Arimo-Bold", "Arimo-Bold"),
+    # v2.1.1-beta.3: Liberation Sans is in the Docker image but not on Windows
+    # or macOS source runs, and many starters use it. Arimo is the same design.
+    "liberationsans": ("Arimo-Regular", "Arimo-Bold"),
+    "liberationsansregular": ("Arimo-Regular", "Arimo-Bold"),
+    "liberationsansbold": ("Arimo-Bold", "Arimo-Bold"),
 }
 
 # Fonts downloaded when the Simposter defaults are imported, so they're ready
@@ -1281,6 +1286,27 @@ def render_custom_texts(canvas: Image.Image, options: Dict[str, Any]) -> Image.I
 # Base poster (used by universal + uniformlogo)
 # ============================================================
 
+def place_like_poster(img: Image.Image, options: Dict[str, Any] | None) -> Image.Image:
+    """v2.1.0-beta.7: img (the size of the raw background art, e.g. its subject
+    mask) placed on the canvas exactly as build_base_poster() places the art
+    (zoom, shifts, canvas mode), with nothing outside it. Same mode as img."""
+    options = options or {}
+    from .canvas import resolve_canvas_size
+    canvas_w, canvas_h = resolve_canvas_size(options)
+    zoom = max(float(options.get("poster_zoom", 1.0)), 0.1)
+    shift_y = max(-0.5, min(0.5, float(options.get("poster_shift_y", 0.0))))
+    shift_x = max(-0.5, min(0.5, float(options.get("poster_shift_x", 0.0))))
+    src = img.convert("RGB")
+    out = Image.new("RGB", (canvas_w, canvas_h), (0, 0, 0))
+    if options.get("canvas_mode") in ("square", "thumb"):
+        placed, paste_y = place_on_short_canvas(src, canvas_w, canvas_h, zoom=zoom, shift_y=shift_y, shift_x=shift_x,
+                                                thumb=options.get("canvas_mode") == "thumb")
+        out.paste(placed, (0, paste_y))
+    else:
+        out.paste(_resize_cover(src, canvas_w, canvas_h, zoom=zoom, shift_x=shift_x), (0, int(shift_y * canvas_h)))
+    return out.convert(img.mode)
+
+
 def build_base_poster(
     background: Image.Image,
     options: Dict[str, Any] | None,
@@ -1344,7 +1370,8 @@ def build_base_poster(
         # canvas), and no black-border look is wanted here (Quirk #43/#44).
         poster, paste_y = place_on_short_canvas(background, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
                                                 shift_x=poster_shift_x, thumb=options.get("canvas_mode") == "thumb")
-        base.paste(poster, (0, paste_y))
+        from ..poster_looks import apply_look
+        base.paste(apply_look(poster, options), (0, paste_y))
     else:
         # Default 2:3 canvas: shift is a raw pixel paste-offset onto the black
         # base canvas, not a crop-window move -- at larger values this can move
@@ -1352,7 +1379,8 @@ def build_base_poster(
         # border, which is the intended, user-relied-on look here (Quirk #53).
         poster = _resize_cover(background, canvas_w, canvas_h, zoom=poster_zoom, shift_x=poster_shift_x)
         shift_px = int(poster_shift_y * canvas_h)
-        base.paste(poster, (0, shift_px))
+        from ..poster_looks import apply_look
+        base.paste(apply_look(poster, options), (0, shift_px))
 
     # ------------- MATTE + FADE (bottom + top) -------------
     matte_h = int(canvas_h * matte_height_ratio)

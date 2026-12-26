@@ -33,6 +33,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 KOMETA_W = 1000
+# Three-letter language codes media servers use -> two letters (audio_language_text).
+_LANG3 = {"eng": "en", "spa": "es", "fre": "fr", "fra": "fr", "ger": "de", "deu": "de", "ita": "it", "jpn": "ja",
+          "kor": "ko", "chi": "zh", "zho": "zh", "por": "pt", "rus": "ru", "dut": "nl", "nld": "nl", "swe": "sv",
+          "nor": "no", "dan": "da", "fin": "fi", "pol": "pl", "tur": "tr", "hin": "hi", "ara": "ar", "heb": "he",
+          "tha": "th", "ces": "cs", "cze": "cs", "hun": "hu", "gre": "el", "ell": "el", "und": "und"}
 KOMETA_H = 1500
 
 # {name} or {name%} / {name#} / {name/} (Kometa's number formats, see _format_value).
@@ -121,6 +126,12 @@ SEERR_FIELDS = {"requested_by", "request_count", "days_since_request", "approved
 SEERR_TEXT_KEYS = SEERR_FIELDS | {"requested_by_all", "requested_date", "requested_seasons"}
 # Image source for an image layer, or the image next to a text layer.
 SEERR_AVATAR_SOURCE = "seerr_avatar"
+# A Kometa-placed image layer can show the title's own logo (v2.1.1-beta.8):
+# its TV network (TMDb's first network), where it streams (TMDb's first
+# subscription service in the layer's streaming_region), or both side by side
+# (streaming first; once when they're the same, like a Netflix original),
+# drawn from simposter-assets' logos. No logo, no layer.
+LOGO_SOURCES = ("network_logo", "streaming_logo", "streaming_network_logos")
 
 
 def _uses_seerr_avatar(element: Dict[str, Any]) -> bool:
@@ -228,7 +239,9 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
     rating_fields = _rating_field_names()
     needs = {"paths": False, "ratings": False, "lists": [], "ids": False, "added": False, "status": False,
              "release": False, "rating_fields": [], "network": False, "content_ratings": [], "streaming": [],
-             "maintainerr": False, "seerr": False, "media_server": False}
+             "maintainerr": False, "seerr": False, "media_server": False, "facts": [], "watched_by": [],
+             "awards_season": []}
+    from .item_facts import ALL_KEYS as _FACT_KEYS
     for element in elements:
         for cond in element.get("conditions") or []:
             if not isinstance(cond, dict):
@@ -248,9 +261,22 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["added"] = True
             elif field in ("release_date", "days_since_release"):
                 needs["release"] = True
-            elif field == "show_status":
+            elif field in ("show_status",) + NEXT_AIR_KEYS:
                 needs["status"] = True
-            elif field in MAINTAINERR_FIELDS:
+            elif field == "watched_by":
+                from .watched_state import rule_names
+                for value in rule_names(cond.get("value")):
+                    if value not in needs["watched_by"]:
+                        needs["watched_by"].append(value)
+            elif field in ("hdr", "atmos"):
+                needs["paths"] = True
+                if field not in needs["facts"]:
+                    needs["facts"].append(field)
+            elif field in _FACT_KEYS:
+                if field not in needs["facts"]:
+                    needs["facts"].append(field)
+            elif field in MAINTAINERR_TEXT_KEYS:
+                # v2.1.0-beta.12: "leaving" and its siblings as rule fields too.
                 needs["maintainerr"] = True
             elif field in SEERR_TEXT_KEYS:
                 needs["seerr"] = True
@@ -265,8 +291,18 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 for value in (cond.get("value") if isinstance(cond.get("value"), list) else [cond.get("value")]):
                     if value and str(value) not in needs["lists"]:
                         needs["lists"].append(str(value))
+            elif _awards_field(field):
+                if field not in needs["awards_season"]:
+                    needs["awards_season"].append(field)
         if _uses_seerr_avatar(element):
             needs["seerr"] = True
+        source = str(element.get("image_source") or "")
+        if source in ("network_logo", "streaming_network_logos"):
+            needs["network"] = True
+        if source in ("streaming_logo", "streaming_network_logos"):
+            region = str(element.get("streaming_region") or "US").upper()
+            if region not in needs["streaming"]:
+                needs["streaming"].append(region)
         text = element.get("text")
         if text:
             names = {m.group(1) for m in _VAR_RE.finditer(str(text))}
@@ -279,12 +315,20 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["added"] = True
             if names & {"release_date", "days_since_release"}:
                 needs["release"] = True
-            if "show_status" in names:
+            if names & ({"show_status"} | set(NEXT_AIR_KEYS)):
                 needs["status"] = True
             if names & MAINTAINERR_TEXT_KEYS:
                 needs["maintainerr"] = True
             if names & SEERR_TEXT_KEYS:
                 needs["seerr"] = True
+            if names & {"hdr", "hdr_text", "atmos"}:
+                needs["paths"] = True  # the file name, when the server doesn't say
+            for name in sorted(names & _FACT_KEYS):
+                if name not in needs["facts"]:
+                    needs["facts"].append(name)
+            for name in sorted(n for n in names if _awards_field(n)):
+                if name not in needs["awards_season"]:
+                    needs["awards_season"].append(name)
     return needs
 
 
@@ -381,6 +425,29 @@ def content_rating_values(rating: Optional[str], region: str) -> List[str]:
 
 # TMDb show status -> the words Kometa's tvdb_status filter uses (plus canceled,
 # which TMDb distinguishes from ended).
+# v2.1.1-beta.17: when a show's next episode airs (TMDb's next_episode_to_air).
+NEXT_AIR_KEYS = ("next_air", "next_air_date", "days_to_next_air")
+
+
+def next_air_fields(air_date: str, today: Any) -> Dict[str, Any]:
+    """{next_air_date, days_to_next_air, next_air}: next_air is "today",
+    "tomorrow", a weekday within a week ("Friday") or a date ("Jan 12")."""
+    try:
+        import datetime as _dt
+        d = _dt.date.fromisoformat(str(air_date)[:10])
+    except ValueError:
+        return {}
+    t = _parse_date(today) if today else None
+    if t is None:
+        import datetime as _dt
+        t = _dt.date.today()
+    days = (d - t).days
+    if days < 0:
+        return {}
+    text = "today" if days == 0 else "tomorrow" if days == 1 else d.strftime("%A") if days < 7 else f"{d.strftime('%b')} {d.day}"
+    return {"next_air_date": d.isoformat(), "days_to_next_air": days, "next_air": text}
+
+
 _SHOW_STATUS = {
     "returning series": "continuing", "ended": "ended", "canceled": "canceled", "cancelled": "canceled",
     "in production": "upcoming", "planned": "upcoming", "pilot": "upcoming",
@@ -491,6 +558,15 @@ def _rating_source_name(field: str, sources: Dict[str, str]) -> str:
     return field
 
 
+def _awards_field(name: str) -> bool:
+    """An awards season field such as oscars_up_for (v2.1.1)."""
+    try:
+        from .awards_season import is_field
+        return is_field(name)
+    except Exception:
+        return False
+
+
 def build_context(meta: Dict[str, Any], needs_paths: bool = False,
                   elements: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Data context for conditions and text variables. Starts from the overlay
@@ -507,12 +583,19 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
     needs.setdefault("maintainerr", False)
     needs.setdefault("seerr", False)
     needs.setdefault("media_server", False)
+    needs.setdefault("facts", [])
+    needs.setdefault("watched_by", [])
+    needs.setdefault("awards_season", [])
     needs_paths = needs_paths or needs["paths"]
     ctx = dict(meta or {})
     # Why data a rule needs is missing (shown in the render log by data_summary()).
     notes: Dict[str, str] = {}
     ctx["_notes"] = notes
     ctx["resolution"] = normalize_resolution(ctx.get("video_resolution"))
+    # v2.1.1-beta.15: the audio language as text ("EN"), for a {audio_language_text} pill.
+    if ctx.get("audio_language") and not ctx.get("audio_language_text"):
+        raw = str(ctx["audio_language"]).strip().lower().replace("_", "-").split("-", 1)[0]
+        ctx["audio_language_text"] = (_LANG3.get(raw, raw) if len(raw) == 3 else raw[:2] if len(raw) == 2 else raw).upper()
     # "Poster" rule: a show's series poster or one of its season posters.
     if ctx.get("poster_level") in (None, ""):
         is_show = str(ctx.get("media_type") or "").lower() in ("tv", "show", "tv-show", "season")
@@ -612,7 +695,10 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             else:
                 try:
                     from .tmdb_client import get_tv_show_details
-                    raw = str(get_tv_show_details(int(tmdb_id)).get("status") or "").strip().lower()
+                    details = get_tv_show_details(int(tmdb_id))
+                    raw = str(details.get("status") or "").strip().lower()
+                    for k, v in next_air_fields(details.get("next_episode_air_date") or "", ctx.get("today")).items():
+                        ctx.setdefault(k, v)
                     if raw:
                         ctx["show_status"] = _SHOW_STATUS.get(raw, raw)
                     else:
@@ -707,6 +793,27 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             from .config import logger
             logger.debug("[OVERLAY] MDBList lookup failed: %s", e)
             notes.setdefault("ratings", f"MDBList lookup failed: {e}")
+    if needs["watched_by"]:
+        try:
+            from . import watched_state
+            watched_state.fill(ctx, list(needs["watched_by"]), notes)
+        except Exception as e:  # never fail a render over watched state
+            notes.setdefault("watched_by", f"lookup failed: {e}")
+    if needs["awards_season"]:
+        try:
+            from . import awards_season
+            awards_season.fill(ctx, list(needs["awards_season"]), notes)
+        except Exception as e:  # never fail a render over awards
+            notes.setdefault("awards_season", f"lookup failed: {e}")
+    if needs["facts"]:
+        tmdb_id, _tvdb, media_type = _item_ids(ctx)
+        try:
+            from . import item_facts
+            item_facts.fill(ctx, set(needs["facts"]), notes, media_type, tmdb_id)
+        except Exception as e:  # never fail a render over item facts
+            from .config import logger
+            logger.debug("[OVERLAY] Item facts failed: %s", e)
+            notes.setdefault("item_facts", f"lookup failed: {e}")
     if needs["lists"]:
         tmdb_id, tvdb_id, media_type = _item_ids(ctx)
         try:
@@ -904,29 +1011,24 @@ def _condition_values(cond: Dict[str, Any], ctx: Dict[str, Any]) -> List[Any]:
     return _field_values(field, ctx)
 
 
-# v2.0.3: rule fields from the 2.1.0 betas that were taken back off this branch
-# (Ratings & info pills, spoiler blur; they live on v2.1-test now). A starter
-# installed on a beta may still use them: such a rule fails closed, so a
-# "watched_by is not X" blur can't cover every title card on this build.
-_TAKEN_BACK_FIELDS = frozenset({
-    "watched_by",
-    "imdb_rating", "tmdb_rating", "rt_critic", "rt_audience", "rt_critic_state", "rt_audience_state",
-    "aspect_ratio", "aspect_ratio_text", "subtitle_language", "subtitles", "subtitle_count",
-    "runtime", "runtime_text", "post_credits", "post_credits_text",
-    "oscar_wins", "oscar_nominations", "emmy_wins", "emmy_nominations", "golden_globe_wins",
-    "award_wins", "award_nominations", "awards_text",
-})
-
-
 def check_condition(cond: Dict[str, Any], ctx: Dict[str, Any]) -> bool:
     """One condition. Unknown ops fail closed (the element doesn't render), so a
     typo never shows a badge on every poster."""
     op = str(cond.get("op") or "eq").strip().lower()
     target = cond.get("value")
     field = str(cond.get("field") or "").strip().lower()
-    if field in _TAKEN_BACK_FIELDS:
-        return False
     values = _condition_values(cond, ctx)
+    if field == "watched_by" and ctx.get("watched_by") is None:
+        # Unknown (not a title card, or the server couldn't say): never drawn,
+        # so a lookup failure can't blur every card (v2.1.0 spoiler blur).
+        return False
+    if field == "watched_by" and op in ("eq", "is", "ne", "not"):
+        # v2.1.0-beta.11: "EnglandPJ, PJ97" is one person with a name per
+        # server; watched when any of the names has watched it.
+        from .watched_state import rule_names
+        seen = {str(v).strip().casefold() for v in values}
+        hit = any(n.casefold() in seen for n in rule_names(target))
+        return hit if op in ("eq", "is") else not hit
     if field == "resolution":
         target = normalize_resolution(target) if not isinstance(target, list) else [normalize_resolution(t) for t in target]
     if field in _LIST_FIELDS:
@@ -1218,10 +1320,113 @@ def _load_seerr_avatar(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -
         return None
 
 
+def _first_name(value: Any, skip_ids: bool = False) -> Optional[str]:
+    for v in (value if isinstance(value, list) else [value]):
+        v = str(v or "").strip()
+        if v and not (skip_ids and v.isdigit()):
+            return v
+    return None
+
+
+def title_logo_urls(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> List[str]:
+    """simposter-assets' logo URLs the layer shows for the title: its
+    streaming service, its network, or both (streaming first, once if the
+    same logo). Logos missing from simposter-assets are left out."""
+    from .simposter_assets import get_asset_url
+    from .tmdb_client import normalize_provider_name, normalize_studio_name
+    source = str(element.get("image_source") or "")
+    ctx = ctx or {}
+    region = str(element.get("streaming_region") or "US").upper()
+    urls: List[str] = []
+    if source in ("streaming_logo", "streaming_network_logos"):
+        name = _first_name(ctx.get(regional_key("streaming", region)), skip_ids=True)
+        if name:
+            urls.append(get_asset_url(normalize_provider_name(name)) or "")
+    if source in ("network_logo", "streaming_network_logos"):
+        name = _first_name(ctx.get("network"))
+        if name:
+            urls.append(get_asset_url(normalize_studio_name(name)) or "")
+    out: List[str] = []
+    for u in urls:
+        if u.startswith("http") and u not in out:
+            out.append(u)
+    return out
+
+
+def title_logo_image(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> Optional[Image.Image]:
+    """The layer's title logo(s) as one image in Kometa units, or None."""
+    from .templates.universal import _fetch_url_badge_image
+    logos = []
+    for url in title_logo_urls(element, ctx):
+        img = _fetch_url_badge_image(url)
+        if img is not None:
+            logos.append(_fit_logo(img.convert("RGBA"), element))
+    if not logos:
+        return None
+    if len(logos) == 1:
+        out = logos[0]
+    else:
+        gap = int(_as_number(element.get("logo_gap")) or 40)
+        w = sum(i.width for i in logos) + gap * (len(logos) - 1)
+        h = max(i.height for i in logos)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        x = 0
+        for i in logos:
+            out.alpha_composite(i, (x, (h - i.height) // 2))
+            x += i.width + gap
+        out.info["logo_lum"] = min(i.info.get("logo_lum", 1.0) for i in logos)
+    if element.get("logo_shadow"):
+        out = _with_shadow(out)
+    return out
+
+
+def _with_shadow(img: Image.Image) -> Image.Image:
+    """A soft dark shadow under the logos, so they read on a light poster."""
+    from PIL import ImageFilter
+    pad = 14
+    base = Image.new("RGBA", (img.width + pad * 2, img.height + pad * 2), (0, 0, 0, 0))
+    alpha = Image.new("L", base.size, 0)
+    alpha.paste(img.getchannel("A"), (pad, pad))
+    alpha = alpha.filter(ImageFilter.GaussianBlur(7)).point(lambda a: int(a * 0.75))
+    shadow = Image.new("RGBA", base.size, (0, 0, 0, 255))
+    shadow.putalpha(alpha)
+    base.alpha_composite(shadow, (0, 3))
+    base.alpha_composite(img, (pad, pad))
+    base.info.update(img.info)
+    return base
+
+
+LOGO_BOX = (190, 64)   # default logo size in Kometa units (width, height)
+LIGHT_BACK = "#F1F3F7EB"
+
+
+def _fit_logo(img: Image.Image, element: Dict[str, Any]) -> Image.Image:
+    """A title logo cropped to what it draws and fitted into logo_width x
+    logo_height (Kometa units), with its brightness in info["logo_lum"] so an
+    "auto" back box can pick a light box for a dark logo."""
+    box = img.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
+    if box:
+        img = img.crop(box)
+    bw = _as_number(element.get("logo_width")) or LOGO_BOX[0]
+    bh = _as_number(element.get("logo_height")) or LOGO_BOX[1]
+    k = min(bw / max(1, img.width), bh / max(1, img.height))
+    img = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
+    small = img.resize((max(1, img.width // 4), max(1, img.height // 4)))
+    total = n = 0.0
+    for r, g, b, a in small.getdata():
+        if a > 128:
+            total += 0.2126 * (r / 255) ** 2.2 + 0.7152 * (g / 255) ** 2.2 + 0.0722 * (b / 255) ** 2.2
+            n += 1
+    img.info["logo_lum"] = total / n if n else 1.0
+    return img
+
+
 def _load_element_image(element: Dict[str, Any], ctx: Optional[Dict[str, Any]] = None) -> Optional[Image.Image]:
     from .config import settings
     if _uses_seerr_avatar(element):
         return _load_seerr_avatar(element, ctx)
+    if str(element.get("image_source") or "") in LOGO_SOURCES:
+        return title_logo_image(element, ctx)
     asset_id = element.get("asset_id")
     if asset_id:
         try:
@@ -1261,27 +1466,41 @@ def _render_content(element: Dict[str, Any], ctx: Dict[str, Any], s: float) -> O
             stroke_fill=_parse_color(element.get("stroke_color"), (0, 0, 0, 255)),
         )
         addon = _load_addon_image(element, s, ctx)
-        return _with_addon(img, addon, element, s) if addon is not None else img
+        if addon is None and str(element.get("image_source") or "") in LOGO_SOURCES:
+            return None  # "Streaming on" with no logo to show: skip the layer
+        if addon is None:
+            return img
+        out = _with_addon(img, addon, element, s)
+        if "logo_lum" in addon.info:
+            out.info["logo_lum"] = addon.info["logo_lum"]
+        return out
 
     img = _load_element_image(element, ctx)
     if img is None:
         return None
+    lum = img.info.get("logo_lum")
     mult = (_as_number(element.get("scale")) or 1.0) * s
     if abs(mult - 1.0) > 1e-6:
         img = img.resize((max(1, int(img.width * mult)), max(1, int(img.height * mult))), Image.LANCZOS)
+    if lum is not None:
+        img.info["logo_lum"] = lum
     return img
 
 
 def _load_addon_image(element: Dict[str, Any], s: float, ctx: Optional[Dict[str, Any]] = None) -> Optional[Image.Image]:
     """The image drawn next to a text layer (Kometa's text addon), sized for the canvas."""
-    if not (element.get("asset_id") or element.get("url") or _uses_seerr_avatar(element)):
+    if not (element.get("asset_id") or element.get("url") or _uses_seerr_avatar(element)
+            or str(element.get("image_source") or "") in LOGO_SOURCES):
         return None
     img = _load_element_image(element, ctx)
     if img is None:
         return None
+    lum = img.info.get("logo_lum")
     mult = (_as_number(element.get("addon_scale")) or 1.0) * s
     if abs(mult - 1.0) > 1e-6:
         img = img.resize((max(1, int(img.width * mult)), max(1, int(img.height * mult))), Image.LANCZOS)
+    if lum is not None:
+        img.info["logo_lum"] = lum
     return img
 
 
@@ -1386,6 +1605,11 @@ def render_kometa_element(canvas: Image.Image, element: Dict[str, Any], ctx: Dic
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
 
     back_color = element.get("back_color")
+    if isinstance(back_color, str) and back_color.lower().startswith("auto"):
+        # "auto" or "auto:#dark": a light box behind a dark logo, else the dark one.
+        dark = back_color.split(":", 1)[1] if ":" in back_color else "#10131BD9"
+        lum = content.info.get("logo_lum")
+        back_color = LIGHT_BACK if lum is not None and lum < 0.2 else dark
     line_w = int(round((_as_number(element.get("back_line_width")) or 0) * s))
     if back_color or (line_w and element.get("back_line_color")):
         radius = int(round((_as_number(element.get("back_radius")) or 0) * s))
@@ -1444,6 +1668,13 @@ FIELD_LABELS = {
     "requested_season_count": "Number of requested seasons", "season_requested": "This season requested",
     "poster_level": "Poster",
     "content_rating": "Content rating", "network": "Network", "streaming": "Streaming service",
+    "imdb_rating": "IMDb rating", "tmdb_rating": "TMDb rating", "rt_critic": "Rotten Tomatoes critic score",
+    "rt_audience": "Rotten Tomatoes audience score", "rt_critic_state": "Fresh or rotten",
+    "rt_audience_state": "Audience upright or spilled", "runtime": "Runtime", "aspect_ratio": "Aspect ratio",
+    "subtitle_language": "Subtitle language", "subtitle_count": "Number of subtitle languages",
+    "post_credits": "Post-credits scene", "oscar_wins": "Oscar wins", "oscar_nominations": "Oscar nominations",
+    "emmy_wins": "Emmy wins", "emmy_nominations": "Emmy nominations", "golden_globe_wins": "Golden Globe wins",
+    "award_wins": "Award wins", "award_nominations": "Award nominations", "watched_by": "Watched by",
 }
 _OP_WORDS = {
     "eq": "is", "is": "is", "ne": "is not", "not": "is not", "in": "is one of", "not_in": "is none of",
@@ -1722,4 +1953,39 @@ def data_summary(ctx: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
         parts.append(f"streaming ({region}): " + (_short(names, 3) if names else notes.get(key) or "none"))
     if needs["paths"] and notes.get("filepath"):
         parts.append("file: " + notes["filepath"])
+    if needs.get("watched_by"):
+        if ctx.get("watched_by") is not None:
+            seen = ctx.get("watched_by") or []
+            parts.append("watched by " + (_short(seen, 4) if seen else "none of " + _short(needs["watched_by"], 4)))
+        else:
+            parts.append("watched: " + (notes.get("watched_by") or "unknown"))
+    if needs.get("awards_season"):
+        # v2.1.1: e.g. "Oscars: up for 13, 98th Academy Awards in 40 days".
+        from .awards_season import wanted_awards
+        for award in wanted_awards(needs["awards_season"]):
+            up = ctx.get(f"{award}_up_for")
+            if up is None:
+                parts.append(f"{award}: " + (notes.get("awards_season") or "unknown"))
+            elif not up:
+                parts.append(f"{award}: no nominations")
+            elif ctx.get(f"{award}_days_to_ceremony") is not None:
+                parts.append(f"{award}: up for {up}, {ctx.get(f'{award}_ceremony')} in {ctx[f'{award}_days_to_ceremony']} days")
+            else:
+                parts.append(f"{award}: won {ctx.get(f'{award}_won')} of {up} at {ctx.get(f'{award}_ceremony')}")
+    if needs.get("facts"):
+        shown, keys = [], []
+        base_of = {"runtime_text": "runtime", "aspect_ratio_text": "aspect_ratio", "subtitles": "subtitle_language",
+                   "subtitle_count": "subtitle_language", "post_credits_text": "post_credits"}
+        for key in needs["facts"]:
+            key = base_of.get(key, key)
+            if key in keys or key == "awards_text":
+                continue
+            keys.append(key)
+        for key in keys:
+            value = ctx.get(key)
+            if value in (None, "", []):
+                continue
+            shown.append(f"{FIELD_LABELS.get(key, key)} {_short(value, 4) if isinstance(value, list) else _format_value(value)}")
+        why = [notes[k] for k in ("item_facts", "ratings_pack", "subtitle_language", "post_credits", "awards") if notes.get(k)]
+        parts.append("item info: " + (", ".join(shown) if shown else "none found") + (f" ({'; '.join(why)})" if why else ""))
     return ", ".join(parts) or "no media info"

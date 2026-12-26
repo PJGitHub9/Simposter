@@ -10,6 +10,456 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.20',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Everything from the v2.1-test image is now on the dev image: new starter overlays (ratings and info pills, awards season, networks and streaming logos, library flags, title card and backdrop overlays, Leaving soon, show status and quality corner), spoiler blur for title cards, poster looks, the subject cut-out, layer queues, Where used and Submit to simposter-assets. The notes below list each step.',
+          'If you saved Settings while on v2.0.3 after setting an OMDb key in a beta, enter the key again in Settings > Ratings & Lists.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.19',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Overlay cards now say "Not in a preset yet" when no preset uses any of your overlays (it only showed once one was used).',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.18',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Submit to simposter-assets, in an overlay\'s … menu: write a short description, pick a group and add your name, and Simposter packages the overlay with its images and a preview picture. Upload the package on GitHub\'s page to open a pull request; an automatic check looks it over.',
+          'Three new starter overlays for posters: Leaving soon banner, Show status ribbon and Quality corner. Press Check for new in Starter overlays if they don\'t show yet.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.17',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Overlays page: each overlay card says where it is used, meaning which presets have it ticked and the libraries and label or tag rules that use those presets, or "Not in a preset yet".',
+          'New values for rules and text: HDR (Dolby Vision, HDR10+, HDR10, HLG or SDR) and Dolby Atmos, from your media server or the file name, and for shows the next episode\'s day ({next_air}: Friday, Jan 12) and days until it airs, from TMDb.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.16',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Six new starter overlays in Starter overlays: for title cards, Episode info strip, Language pills, Episode rating, Premiere and finale flags and Watched tick; for thumb art, Backdrop logos. Press Check for new if they don\'t show yet.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.15',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Episode values for title cards: the episode\'s own rating (your media server\'s IMDb or TMDb score, else TMDb\'s), its air date, days since it aired, and whether it\'s a premiere or finale. Use them in rules and in text like {episode_rating} and {episode_flag}.',
+          '{audio_language_text} shows the audio language as EN, ES and so on.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Starter overlays have short notes now, a line or two each.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.14',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Queues in the overlay editor: on a layer\'s Position tab, put it in a new or existing queue, change the order with ↑ and ↓, set the queue\'s spots (corner and distances), add or remove spots, rename the queue or take the layer out. Layers in a queue fill its spots in order, so a badge that isn\'t shown leaves no gap. Before, only a Kometa import could make or change a queue.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.13',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlays page: the page now fills a wide screen instead of stopping short and leaving an empty strip on the right, so you see more overlays per row.',
+          'Starter overlays: tabs for Posters, Title cards and Thumb art & backdrops, each with its count. The groups (Ratings, Awards and so on) filter inside the tab you are on, and the window opens on the same kind as the Your overlays tab you were on. Title card and thumb art starters show wide pictures.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.12',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlays page: each overlay card is shorter and tidier. The tick box, name and Edit buttons sit on one row at the top, the notes show two lines with More to read the rest, and the page uses more of a wide screen (four columns where there is room).',
+          'Starter overlays: one grid for every group, so rows no longer stop half empty; the window is wider with smaller cards (six to a row on a wide screen), and the group name and Added now sit above each name instead of over the picture.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.11',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The Awards season overlays now show which award a badge is for: each award has its own icon (a clapperboard on black for the Oscars, a globe on blue for the Golden Globes, a TV on purple for the Emmys), and the badges say "Up for 13 Oscars", "6 Oscars" and "7 nominated". Gold still means won and silver not won. Overlays you already added keep the old look until you press Replace in Starter overlays.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.10',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The Starter overlays window keeps the same size when you switch groups, and on a phone the group buttons scroll sideways and each card\'s button fills its width.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.9',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The Starter overlays window is now a grid of cards, each with a picture of the overlay on a sample poster. Click a picture for a larger view, and use the group buttons at the top to show one group.',
+        ],
+      },
+      {
+        title: 'New',
+        items: [
+          'New starter overlay in Networks & streaming: Streaming & network logos, where it streams and its TV network side by side at the bottom center.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.8',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Image layers can show a title\'s own logos: its TV network, where it streams, or both side by side. Pick it under Source in the layer\'s Look. The logos come from simposter-assets, and the preview shows them too.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Paramount+, AMC+ and Apple TV+ now show their own logos instead of Paramount\'s, AMC\'s or the old Apple TV logo.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.7',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Starter overlays are now in groups: Ratings, Informative, Awards, Networks & streaming, Spoilers, and Needs another app (like Maintainerr). Tap a group at the top of the window to show only that group.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.6',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The Golden Globes and Emmys overlays now count every nomination, not just the wins. The daily awards file reads each ceremony\'s Wikipedia page too, so One Battle After Another shows 9 Golden Globe nominations and 4 wins.',
+          'The next Golden Globes (January 10, 2027) already show "Up for" on nominated titles.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.5',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Awards season numbers now load in about a second. Simposter downloads a ready-made file for each award from simposter-assets, built from Wikidata once a day, and checks for a new one once a day. It only asks Wikidata itself if that file is missing or more than 45 days old.',
+          'The three Awards season overlays are now in simposter-assets too, with their own preview pictures.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.4',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The overlay preview now updates by itself once an award has loaded from Wikidata. Before, you had to switch to Example values and back.',
+          'Starter overlays that use Liberation Sans now draw with Arimo, the same design, when Liberation Sans isn\'t installed (Windows and macOS source runs), in the preview and on the poster.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.3',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The nightly MediUX checks now ask MediUX only about titles with sets added or changed that day, as MediUX asks apps to: titles waiting for a first set, MediUX first titles and the switch to a higher-ranked creator. Before, they asked about every title, one a second. Sunday\'s full check still reads every title you follow.',
+          'When MediUX is down or asks Simposter to slow down without saying for how long, Simposter now waits as MediUX asks (10 minutes for a slow-down) before asking again.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.2',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Awards season counted every person in a category, so One Battle After Another showed 10 Oscars won and 19 not won. A category now counts once (Best Picture is one, however many producers), and each nominee counts in acting and hosting categories. It should now show 6 won and 7 not won.',
+          'The overlay editor no longer waits up to a minute for Wikidata. The first time, the preview says the award is still loading, and a new Awards line under a real movie shows what Wikidata gave.',
+          '/api/awards-season?refresh=true now asks for all three awards at once and says why one failed.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.1-beta.1',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Awards season overlays for the Oscars, Golden Globes and Emmys: "Up for 13" in the 60 days before the ceremony, then how many the title won (gold) and didn\'t win (silver). Add them from Overlays \u2192 Starter overlays. The numbers come from Wikidata, with no key needed.',
+          'New Show when fields and values for each award: nominations, won, not won, days to the ceremony and days since it.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.12',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The Award banner, Ratings & info pills and Library flags overlays no longer warn that a Show when rule uses a value Simposter doesn\'t know. Every value a text layer can show can now be used in a Show when rule too.',
+          'New Show when fields: Awards line, Award nominations, Emmy nominations and Golden Globe wins.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.11',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Spoiler blur follows one person across servers with different names: write the Watched by rule as EnglandPJ, PJ97 and each server uses the name it has.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The overlay preview says that Watched the episode is a test value, and that A real show uses who has really watched it.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'The spoiler blur preview on a real show no longer shows the card blurred when the server can\'t say who watched it. A Watched line under the preview says what the server answered, or why it couldn\'t.',
+          'On Plex, the server owner\'s plays count as watched too, not only the watched marks.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.10',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Title behind the subject checks each line of the logo or text: if the subject would hide more than 40% of any line, the whole title is drawn in front. A new Hide at most slider sets the share.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'The title no longer shows through gaps inside the subject, like a face framed by a beard and hat.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.9',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Spoiler blur on Jellyfin turns a card sharp about 20 seconds after the person you picked finishes the episode, through Jellyfin\'s Webhook plugin. Marking an episode unwatched blurs it again. Set it up in Settings \u2192 Automation \u2192 Webhooks \u2192 Jellyfin.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Installing Title behind the subject no longer fails when Simposter runs from source on Python 3.10: it installs the newest ONNX Runtime that fits instead. When nothing fits, the message names the Python version to use.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.8',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Four new starter overlays under Overlays \u2192 Starter overlays: Critic stamp (a round Rotten Tomatoes stamp, red when fresh, olive when rotten), Spec strip (resolution, audio, channels, runtime and aspect ratio along the bottom), Award banner (a gold tab for award winners and nominees) and Library flags (NEW, STAY FOR THE CREDITS and LEAVING). They come from simposter-assets, so no update is needed to get changes to them.',
+          'Ratings & info pills now also comes from simposter-assets, with its icons hosted there.',
+        ],
+      },
+      { title: 'Fixed', items: ['Adding a starter overlay no longer lists an image as missing when it was downloaded from its link instead.'] },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.7',
+    date: '2026-12-25',
+    sections: [
+      { title: 'Removed', items: ['The Retro film look and the 3D logo. Presets that used them render without them.'] },
+      { title: 'Changed', items: ['Title behind the subject finds the subject on the raw background art, so looks, grain, fades and overlays never change it.'] },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.6',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The TMDb pill shows TMDb\'s score on Plex, not the Rotten Tomatoes audience score.',
+          'Title behind the subject works with halftone and grain, never hides the whole logo or text, and keeps its saved cut-outs tidy.',
+          'The info pills moved to the top-right so they no longer cover the logo. Add the starter again with Replace to get the new layout.',
+          'The overlay editor\'s spoiler blur preview follows who has really watched the episode.',
+          'Halftone keeps faces on dark posters, and the 3D logo is deeper by default.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.5',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Awards on overlays now come from MDBList when you have an MDBList key, so you don\'t need an OMDb key too. OMDb still works on its own, and is used when MDBList has nothing for a title. MDBList names only the top award, so it shows "Oscar winner" where OMDb shows "3 Oscars".',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.4',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Title behind the subject: the person or object in the art can sit in front of the logo or the text. Turn it on per preset in the editor (Logo tab and Text tab, Behind the subject).',
+          'It needs an add-on that isn\'t in the image: Settings > Advanced > Title behind the subject installs it into your config folder (about 260 MB for the best model, 85 MB for the fast one), and Remove takes it away again.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.3',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Spoiler blur for title cards: two new starter overlays blur the card and hide the episode name until the episode is watched. One follows a person you pick (Plex, Jellyfin, Emby and Silo); the other follows a show label (Plex).',
+          'A new rule field, Watched by, for your own title card overlays. A Tautulli Watched webhook from the person you picked turns their cards sharp within seconds; anyone else watching changes nothing.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.2',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Poster looks: a new Look card on the Image tab turns the background into a duotone, a halftone dot print or a faded retro film still. The logo, text and overlays stay clean, and the look is saved in the preset.',
+          'A 3D logo on the Logo tab, next to the drop shadow: the logo gets a solid side, in a darker shade of the logo or a colour you pick, with a light edge on the front.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.0-beta.1',
+    date: '2026-12-24',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A new starter overlay, Ratings & info pills: IMDb, TMDb and Rotten Tomatoes pills (a tomato or splat for fresh or rotten, full or spilled popcorn for the audience), plus awards, runtime, aspect ratio, subtitles and post-credits pills. Add it from Overlays \u2192 Starter overlays.',
+          'It works on Plex, Jellyfin, Emby and Silo, using what your server already has and filling gaps from MDBList, TMDb or OMDb. The docs page Ratings & info pills says where each value comes from.',
+          'New rule fields and text values for your own overlays: IMDb, TMDb, Rotten Tomatoes critics and audience (with fresh/rotten), runtime, aspect ratio, subtitle languages, post-credits scene and awards.',
+          'Settings \u2192 Sources has an OMDb key, only needed for awards.',
+        ],
+      },
+      { title: 'Changed', items: ['Versions now follow X.Y.Z: big features raise Y, fixes raise Z. Test builds of a feature set are numbered like v2.1.0-beta.1 and come before v2.1.0.'] },
+    ],
+  },
+  {
     version: 'v2.0.3',
     date: '2026-12-24',
     sections: [

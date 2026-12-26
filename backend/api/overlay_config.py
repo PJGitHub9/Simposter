@@ -44,6 +44,57 @@ def api_get_all_overlay_configs():
         raise HTTPException(500, "Failed to fetch overlay configurations")
 
 
+def _preset_places(groups: list) -> dict:
+    """{preset_id: [(kind, name, library)]}: the library groups whose settings
+    name the preset, and their label or tag rules that do."""
+    out: dict = {}
+
+    def walk(node, library: str, rule: Optional[str]):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if isinstance(v, str) and v and k.lower().endswith("presetid"):
+                    out.setdefault(v, set()).add(("rule", rule, library) if rule else ("library", library, library))
+                elif k == "posterModeRules" and isinstance(v, list):
+                    for r in v:
+                        if isinstance(r, dict):
+                            src = "tag" if r.get("source") == "arr_tag" else "label"
+                            walk(r, library, f"{src} {r.get('value') or ''}".strip())
+                elif isinstance(v, (dict, list)):
+                    walk(v, library, rule)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, library, rule)
+
+    for g in groups or []:
+        if isinstance(g, dict):
+            walk(g, str(g.get("name") or g.get("id") or "Library"), None)
+    return out
+
+
+@router.get("/overlay-configs/where-used")
+def api_overlay_configs_where_used():
+    """v2.1.1-beta.17: for every overlay, the presets that use it, and the
+    libraries and label or tag rules that use those presets."""
+    ui = db.get_ui_settings() or {}
+    places = _preset_places(ui.get("libraryGroups") or [])
+    by_config: dict = {}
+    all_presets = db.get_all_presets()
+    for template_id, data in all_presets.items():
+        for preset in data.get("presets", []):
+            opts = preset.get("options") or {}
+            ids = set(opts.get("overlay_config_ids") or []) | set(opts.get("overlay_config_ids_below") or [])
+            for cid in ids:
+                entry = by_config.setdefault(cid, {"presets": [], "libraries": [], "rules": []})
+                entry["presets"].append({"template_id": template_id, "preset_id": preset["id"],
+                                         "name": preset.get("name") or preset["id"]})
+                for kind, name, library in sorted(places.get(preset["id"], set())):
+                    item = {"name": name, "library": library}
+                    target = entry["libraries"] if kind == "library" else entry["rules"]
+                    if item not in target:
+                        target.append(item)
+    return {"overlays": by_config}
+
+
 @router.get("/overlay-configs/{config_id}")
 def api_get_overlay_config(config_id: str):
     """Get a specific overlay configuration."""
@@ -340,6 +391,28 @@ def api_list_fonts():
 _FONT_MEDIA_TYPES = {".ttf": "font/ttf", ".otf": "font/otf", ".ttc": "font/collection"}
 
 
+_SYSTEM_FONT_FILES = {"liberationsans": ["LiberationSans-Regular.ttf"], "dejavusans": ["DejaVuSans.ttf"],
+                      "arial": ["arial.ttf", "Arial.ttf"]}
+
+
+def _system_font_file(name: str):
+    """The installed file for a few common system fonts (preview only)."""
+    import os
+    from ..templates.universal import _normalize_font_token
+    files = _SYSTEM_FONT_FILES.get(_normalize_font_token(name))
+    if not files:
+        return None
+    for root in (Path("/usr/share/fonts"), Path("C:/Windows/Fonts"), Path("/Library/Fonts"),
+                 Path("/System/Library/Fonts"), Path(os.path.expanduser("~/Library/Fonts"))):
+        if not root.is_dir():
+            continue
+        for f in files:
+            hits = list(root.rglob(f))
+            if hits:
+                return hits[0]
+    return None
+
+
 @router.get("/fonts/file")
 def api_font_file(name: str):
     """The font file for a font name, so the Overlay Manager preview can draw
@@ -367,6 +440,15 @@ def api_font_file(name: str):
         # preview draws it at the file's default weight.
         from ..templates.universal import asset_font_path
         path = asset_font_path(wanted)
+    if path is None:
+        # v2.1.1-beta.3: an installed system font (Liberation Sans in the Docker image).
+        path = _system_font_file(wanted)
+    if path is None:
+        # Its open look-alike (Arial or Liberation Sans -> Arimo), as the render does.
+        from ..templates.universal import _OPEN_SUBSTITUTES, _normalize_font_token, asset_font_path
+        sub = _OPEN_SUBSTITUTES.get(_normalize_font_token(wanted))
+        if sub:
+            path = asset_font_path(sub[0])
     if path is None and _load_remote_kometa_font(wanted, 12, False) is not None:
         path = find()
     if path is None:
@@ -381,11 +463,15 @@ def api_font_file(name: str):
 
 # Item data the preview fills on request (overlay_engine.build_context derives them).
 _PREVIEW_ITEM_FIELDS = {"days_since_added", "added_date", "release_date", "days_since_release", "show_status",
+                        "next_air", "next_air_date", "days_to_next_air",
                         "network", "removal_date", "days_until_removal", "maintainerr_collection",
                         "leaving", "leaving_date", "leaving_day", "leaving_days",
                         "requested_by", "requested_by_all", "requested_date", "request_count",
                         "days_since_request", "approved_by", "seerr_status", "requested_4k",
                         "requested_seasons", "requested_season_count"}
+# v2.1.0: ratings with their source, runtime, aspect ratio, subtitles, post-credits, awards.
+from ..item_facts import ALL_KEYS as _ITEM_FACT_KEYS  # noqa: E402
+_PREVIEW_ITEM_FIELDS = _PREVIEW_ITEM_FIELDS | set(_ITEM_FACT_KEYS)
 # Per-country fields, requested as "content_rating@GB" / "streaming@US".
 _PREVIEW_REGIONAL_FIELDS = {"content_rating", "streaming"}
 
@@ -394,8 +480,33 @@ def _preview_field_ok(name: str) -> bool:
     import re as _re
     if name in _PREVIEW_ITEM_FIELDS:
         return True
+    from ..awards_season import is_field as _awards_field  # v2.1.1
+    if _awards_field(name):
+        return True
     base, _, region = name.partition("@")
     return base in _PREVIEW_REGIONAL_FIELDS and bool(_re.fullmatch(r"[A-Z]{2}", region))
+
+
+@router.get("/watched-users")
+def api_watched_users(refresh: bool = False):
+    """The people on each media server, for the "Watched by" rule (spoiler
+    blur on title cards, v2.1.0): {"servers": [{id, label, users: [names]}],
+    "errors": {server id: reason}}."""
+    from .. import watched_state
+    from ..media_server import registry
+    out, errors = [], {}
+    servers = [e for e in (db.get_ui_settings() or {}).get("mediaServers") or [] if isinstance(e, dict) and e.get("id")]
+    ids = [str(e["id"]) for e in servers if e.get("enabled", True) is not False]
+    from ..config import settings as _settings
+    if "plex-1" not in ids and _settings.PLEX_URL and _settings.PLEX_TOKEN:
+        ids.insert(0, "plex-1")
+    for sid in ids:
+        try:
+            users = watched_state.list_users(sid, refresh=refresh)
+            out.append({"id": sid, "label": registry.get_server_label(sid), "users": [u["name"] for u in users]})
+        except Exception as e:
+            errors[sid] = str(e)[:200]
+    return {"servers": out, "errors": errors}
 
 
 @router.get("/overlay-preview/episodes")
@@ -436,6 +547,7 @@ def api_overlay_preview_metadata(
     badge_types: Optional[str] = None,
     fields: Optional[str] = None,
     episode_key: Optional[str] = None,
+    watched_names: Optional[str] = None,
 ):
     """Return Plex media metadata for a given rating_key for use in the overlay config preview.
 
@@ -557,7 +669,8 @@ def api_overlay_preview_metadata(
                     base, _, region = f.partition("@")
                     conds.append({"field": base, "op": "exists", **({"region": region} if region else {})})
                 stand_in = [{"type": "text_label", "conditions": conds}]
-                base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type}
+                base_meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type,
+                             "_preview": True}  # v2.1.1-beta.2: never wait on Wikidata here
                 if episode_key:
                     base_meta["episode_rating_key"] = str(episode_key)
                     try:  # its server's type, for its Maintainerr episode collections
@@ -568,8 +681,46 @@ def api_overlay_preview_metadata(
                 for f in wanted:
                     if ctx.get(f) not in (None, ""):
                         info[f] = ctx[f]
+                # v2.1.1-beta.2: say why awards values are missing (still loading from Wikidata...).
+                awards_note = (ctx.get("_notes") or {}).get("awards_season")
+                from ..awards_season import is_field as _is_awards_field
+                if awards_note and any(_is_awards_field(f) for f in wanted):
+                    info["awards_note"] = awards_note
             except Exception as extra_err:
                 logger.debug(f"[OVERLAY] Preview extra fields error: {extra_err}")
+        # v2.1.0-beta.6: on a real title card, who has watched the episode, for the
+        # config's "Watched by" rules (the preview used the test value instead).
+        # v2.1.0-beta.11: the editor sends the names its rules use now
+        # (watched_names, saved or not), and the answer says why when the
+        # server can't tell (watched_note) instead of leaving it out.
+        if (saved_cfg or watched_names) and episode_key:
+            try:
+                if watched_names:
+                    watched_conds = [{"field": "watched_by", "op": "ne", "value": watched_names}]
+                else:
+                    watched_conds = [c for c in (saved_cfg.get("conditions") or []) + [
+                        c for e in saved_cfg.get("elements", []) if isinstance(e, dict) for c in (e.get("conditions") or [])]
+                        if isinstance(c, dict) and str(c.get("field") or "").lower() == "watched_by"]
+                if watched_conds:
+                    from .. import overlay_engine
+                    tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
+                    meta = {"rating_key": rating_key, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "media_type": media_type,
+                            "episode_rating_key": str(episode_key), "show_rating_key": str(rating_key),
+                            "poster_level": "episode"}
+                    try:
+                        meta["media_server"] = db.get_server_id_for_rating_key(str(rating_key)) or "plex-1"
+                    except Exception:
+                        pass
+                    ctx = overlay_engine.build_context(meta, elements=[{"type": "text_label", "conditions": watched_conds}])
+                    info["watched_server"] = str(meta.get("media_server") or "")
+                    if ctx.get("watched_by") is not None:
+                        info["watched_by"] = list(ctx["watched_by"])
+                    else:
+                        info["watched_note"] = (ctx.get("_notes") or {}).get("watched_by") or "the server couldn't say"
+                        logger.info("[WATCHED] Preview of %s episode %s: can't tell who watched it: %s",
+                                    rating_key, episode_key, info["watched_note"])
+            except Exception as watched_err:
+                logger.debug(f"[OVERLAY] Preview watched-by error: {watched_err}")
         return {"metadata": info, "labels": labels, "file_paths": file_paths, "lists": lists_out}
     except Exception as e:
         logger.warning(f"[OVERLAY] Failed to fetch preview metadata for {rating_key}: {e}")
@@ -638,3 +789,33 @@ def api_proxy_image(url: str):
     except Exception as e:
         logger.warning(f"[OVERLAY] Proxy image error for {url[:80]}: {e}")
         raise HTTPException(status_code=502, detail="Failed to proxy image")
+
+
+@router.get("/title-logo")
+def api_title_logo(source: str, network: str = "", streaming: str = "", region: str = "US",
+                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False):
+    """v2.1.1-beta.8: the logo(s) a "Title's network / streaming logo" layer
+    draws, as a PNG in Kometa units, for the Overlay Manager preview. network
+    and streaming are names (streaming may list several, comma-separated, the
+    first name is used), as the preview's values give them."""
+    from .. import overlay_engine as oe
+    if source not in oe.LOGO_SOURCES:
+        raise HTTPException(400, "Unknown logo source")
+    region = (region or "US").upper()[:2]
+    if not re.fullmatch(r"[A-Z]{2}", region):
+        region = "US"
+    element = {"image_source": source, "streaming_region": region, "logo_shadow": logo_shadow}
+    for k, v in (("logo_width", logo_width), ("logo_height", logo_height), ("logo_gap", logo_gap)):
+        if v and 0 < v <= 1000:
+            element[k] = v
+    ctx = {}
+    if network.strip():
+        ctx["network"] = [network.strip()[:120]]
+    if streaming.strip():
+        ctx[oe.regional_key("streaming", region)] = [s.strip()[:120] for s in streaming.split(",") if s.strip()][:10]
+    img = oe.title_logo_image(element, ctx)
+    if img is None:
+        raise HTTPException(404, "No logo for this title")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return Response(content=buf.getvalue(), media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})

@@ -50,7 +50,7 @@ Simposter renders the poster from the original artwork with the overlay baked in
 
 The **Overlays** page (under **Workspace** in the sidebar) starts with a short "How overlays work" guide.
 
-- **Starter overlays**: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon"). One click adds them with their images.
+- **Starter overlays**: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon", critic stamps, a spec strip, award banners and more). One click adds them with their images.
 - **Import**: a Simposter overlay file, or your Kometa overlay files (beta).
 - **New overlay**: build your own.
 - **Your images**: images for badges and image layers. Each one says which overlays use it. **Upload images** takes several at once, or drag files onto the box.
@@ -63,15 +63,35 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 
 ## Starter overlays
 
-**📐 Overlays → Starter overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away):
+**📐 Overlays → Starter overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away). Tabs at the top split them into **Posters**, **Title cards** and **Thumb art & backdrops** (a starter file says which with `"shape": "card"` or `"thumb"`). Inside each tab they're sorted into groups, with a button per group to show only that group: **Ratings**, **Informative**, **Awards**, **Networks & streaming**, **Spoilers** and **Needs another app** (like Maintainerr). A starter file in simposter-assets names its group with `"group": "awards"` (`ratings`, `informative`, `awards`, `network`, `spoilers`, `third_party`).
 
 - **MediaInfo - jmxd**: resolution, HDR/Dolby Vision, audio codec and edition badges (needs TRaSH-style file names).
 - **Audience Rating - jmxd**: a green/yellow/red audience score badge, using your media server's audience rating (or MDBList, see [Ratings](ratings-and-lists.md#ratings)).
+- **Ratings & info pills**: IMDb, TMDb and Rotten Tomatoes pills, plus awards, runtime, aspect ratio, subtitles and post-credits pills. Works on Plex, Jellyfin, Emby and Silo; see [Ratings & info pills](info-pills.md) for where each value comes from. Its icons ship with Simposter and are also in simposter-assets.
+- **Critic stamp**: a round Rotten Tomatoes stamp in the top-right corner, red when the critics score is fresh and olive when it's rotten, with the audience score in a smaller stamp beside it.
+- **Spec strip**: a slim black strip along the bottom with resolution, audio format, channels, runtime and aspect ratio. A slot with no value stays empty.
+- **Award banner**: a gold tab hanging from the top edge with the title's awards ("3 Oscars", "Emmy nominee"). Nothing shows without awards; see [Ratings & info pills](info-pills.md) for where awards come from.
+- **Library flags**: flags down the top left for NEW (first two weeks), STAY FOR THE CREDITS and LEAVING with [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)'s date. They stack without gaps.
+- **Spoiler blur - one person** and **Spoiler blur - show label**: title cards stay blurred, with the episode name hidden, until the episode is watched or the label is removed. See [Spoiler blur](spoiler-blur.md).
+- **Awards season - Oscars / Golden Globes / Emmys**: "Up for 13" before the ceremony, then how many it won and didn't win. See [Awards season](awards-season.md).
+- **Streaming & network logos**: where the title streams and, for shows, its TV network, at the bottom center.
 - **Maintainerr - Leaving Soon**: a red border and "Leaving &lt;day&gt;" text on titles a Maintainerr collection will remove (needs [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)).
+
+For title cards (need v2.1.1-beta.15, see [Episode values](building.md#episode-values)):
+
+- **Episode info strip**: the episode code, runtime, resolution and audio in a row along the bottom left.
+- **Language pills**: the audio language and subtitle languages in the bottom right.
+- **Episode rating**: a star and the episode's own score in the top right, green, yellow or red.
+- **Premiere and finale flags**: NEW EPISODE for a week after it airs, and a flag for premieres and finales, in the top left.
+- **Watched tick**: a green WATCHED badge on episodes the person you pick has watched; pick the person in its Watched by rule.
+
+For thumb art: **Backdrop logos**, the streaming and network logos in the bottom left.
+
+More posters: **Leaving soon banner** (a red bar counting down to the day Maintainerr removes the title), **Show status ribbon** (New episode Friday, Returning Jan 12, Ended or Canceled across the top of show posters) and **Quality corner** (4K, the HDR format and Atmos stacked in the top right; see [HDR, Atmos and the next episode](building.md#hdr-atmos-and-the-next-episode)).
 
 ![Starter overlays](../images/starter-overlays.png)
 
-The first two were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
+The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
 
 ## Add a 4K or rating badge
 
@@ -88,3 +108,18 @@ The first two were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving S
 - **Kometa builders** other than TMDb/TVDB ID lists and MDBList lists (Trakt, Plex searches, IMDb lists…) aren't supported; those layers import hidden.
 - **Overlay Refresh** only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.
 - **Preview**: the Overlay Manager preview draws a variable font at its default weight; the real render uses the weight you picked.
+
+## Where an overlay is used
+
+Each card under **Your overlays** has a line saying where the overlay is used: the presets that have it ticked, then the libraries and label or tag rules that use those presets. Hover it for the full list. "Not in a preset yet" means it isn't drawn anywhere until you tick it in a preset.
+
+## Submit to simposter-assets
+
+Made an overlay others would like? Offer it for Starter overlays:
+
+1. On its card, open the **…** menu and pick **Submit to simposter-assets**.
+2. Write a short description (where it sits and what it shows), a note if it needs something, pick a group and add your name for the credit. The picture is the overlay drawn with example values; **Use my own picture** swaps in yours.
+3. Tick that the images and fonts are yours or free to share, and press **Download the package**.
+4. Unzip it, press **Open GitHub's upload page**, sign in and drag the `starter_overlays` and `previews` folders onto the page. Pick **Create a new branch and start a pull request**, then **Propose changes**.
+
+The package holds the starter file, your uploaded images (as links to where they'll live in simposter-assets) and any font Simposter can't download itself. Nothing is sent from Simposter. An automatic check looks over the pull request, and once it's merged everyone sees the overlay after **Check for new**. The details are in simposter-assets' [contributing guide](https://github.com/PJGitHub9/simposter-assets/blob/main/CONTRIBUTING.md).

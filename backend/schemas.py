@@ -155,6 +155,11 @@ class FanartSettings(BaseModel):
     apiKey: str = ""
 
 
+class OMDbSettings(BaseModel):
+    # OMDb API key (free at omdbapi.com): awards for the overlay starter pack (v2.0.3).
+    apiKey: str = ""
+
+
 class MDBListSettings(BaseModel):
     apiKey: str = ""
     # What fills the overlay fields audience_rating / critic_rating (0-10, like
@@ -611,6 +616,7 @@ class UISettings(BaseModel):
     tvdb: TVDBSettings = Field(default_factory=TVDBSettings)
     fanart: FanartSettings = Field(default_factory=FanartSettings)
     mdblist: MDBListSettings = Field(default_factory=MDBListSettings)
+    omdb: OMDbSettings = Field(default_factory=OMDbSettings)
     posterApi: PosterApiSettings = Field(default_factory=PosterApiSettings)
     wetrakr: WeTrakrSettings = Field(default_factory=WeTrakrSettings)
     simkl: SimklSettings = Field(default_factory=SimklSettings)

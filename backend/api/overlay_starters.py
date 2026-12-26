@@ -151,6 +151,40 @@ def _find(starter_id: str) -> Dict[str, Any]:
 from ..simposter_assets import asset_url  # noqa: E402
 
 
+# v2.1.1-beta.7: groups in the Starter overlays window. A starter names its
+# group with "group" (one of STARTER_GROUPS' ids); these are the groups of the
+# starters that shipped before that key existed.
+STARTER_GROUPS = [
+    ("ratings", "Ratings"),
+    ("informative", "Informative"),
+    ("awards", "Awards"),
+    ("network", "Networks & streaming"),
+    ("spoilers", "Spoilers"),
+    ("third_party", "Needs another app"),
+    ("other", "Other"),
+]
+_KNOWN_GROUPS = {
+    "starter-jmxd-audience-rating": "ratings", "starter-critic-stamp": "ratings", "starter-info-pills": "ratings",
+    "starter-jmxd-media-info": "informative", "starter-spec-strip": "informative", "starter-library-flags": "informative",
+    "starter-award-banner": "awards", "starter-awards-season-oscars": "awards",
+    "starter-awards-season-golden-globes": "awards", "starter-awards-season-emmys": "awards",
+    "starter-spoiler-blur-user": "spoilers", "starter-spoiler-blur-label": "spoilers",
+    "starter-maintainerr-leaving-soon": "third_party",
+}
+
+
+def starter_group(starter: Dict[str, Any]) -> str:
+    ids = {g for g, _ in STARTER_GROUPS}
+    g = str(starter.get("group") or "").strip().lower()
+    return g if g in ids else _KNOWN_GROUPS.get(starter.get("id"), "other")
+
+
+def starter_shape(starter: Dict[str, Any]) -> str:
+    """What the starter is drawn on: poster, card (title cards) or thumb (thumb art)."""
+    shape = str(starter.get("shape") or "").strip().lower()
+    return shape if shape in ("card", "thumb") else "poster"
+
+
 @router.get("/overlay-starters")
 def api_list_starters(refresh: bool = False):
     items = []
@@ -165,9 +199,26 @@ def api_list_starters(refresh: bool = False):
             "needs_version": _version_block(s),
             "source": s.get("_source"),
             "preview_url": asset_url(s.get("preview")),
+            "group": starter_group(s),
+            "shape": starter_shape(s),
         })
     items.sort(key=lambda i: i["name"].lower())
-    return {"starters": items}
+    return {"starters": items, "groups": [{"id": g, "name": n} for g, n in STARTER_GROUPS]}
+
+
+_IMAGES_DIR = _STARTER_DIR / "images"
+
+
+def _builtin_image(name: str) -> Optional[bytes]:
+    """Bytes of an image shipped in backend/starter_overlays/images, or None.
+    Only plain relative names inside that folder."""
+    try:
+        path = (_IMAGES_DIR / name).resolve()
+        if _IMAGES_DIR.resolve() not in path.parents or path.suffix.lower() not in (".png", ".webp"):
+            return None
+        return path.read_bytes() if path.is_file() else None
+    except Exception:
+        return None
 
 
 def _download_font(font: Dict[str, Any]) -> Optional[str]:
@@ -218,6 +269,17 @@ def api_install_starter(starter_id: str, replace: bool = False):
     missing: List[str] = []
     for el in starter.get("elements") or []:
         el = dict(el)
+        builtin = el.pop("builtin_image", None)
+        if builtin and not el.get("asset_id"):
+            # An image shipped with Simposter (backend/starter_overlays/images/).
+            content = _builtin_image(str(builtin))
+            asset_id = saver.save(Path(str(builtin)).name, content) if content else None
+            if asset_id:
+                el["asset_id"] = asset_id
+            elif not el.get("url"):
+                # With a url (simposter-assets' own copy) the download below
+                # decides whether the image is missing.
+                missing.append(Path(str(builtin)).name)
         url = el.get("url")
         if url and not el.get("asset_id"):
             got = download_remote_image(url)
@@ -233,6 +295,7 @@ def api_install_starter(starter_id: str, replace: bool = False):
         starter_id, starter.get("name") or starter_id, elements, starter.get("streaming_region") or "US",
         conditions=starter.get("conditions") or [],
         notes=starter.get("notes") or "",
+        shape=starter.get("shape") or None,
     )
     logger.info("[STARTERS] Added '%s': %d image(s) downloaded, %d reused, %d missing, fonts %s",
                 starter.get("name"), saver.saved, saver.reused, len(missing), fonts or "none")

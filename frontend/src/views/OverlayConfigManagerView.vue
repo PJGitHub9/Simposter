@@ -7,15 +7,17 @@ import KometaPlacementEditor from '@/components/overlay/KometaPlacementEditor.vu
 import KometaImportModal from '@/components/overlay/KometaImportModal.vue'
 import StarterOverlaysModal from '@/components/overlay/StarterOverlaysModal.vue'
 import OverlayShareModal from '@/components/overlay/OverlayShareModal.vue'
+import OverlaySubmitModal from '@/components/overlay/OverlaySubmitModal.vue'
 import OverlayImportModal from '@/components/overlay/OverlayImportModal.vue'
 import OverlayPositionEditor from '@/components/overlay/OverlayPositionEditor.vue'
+import OverlayQueueEditor from '@/components/overlay/OverlayQueueEditor.vue'
 import OverlayBadgeSets from '@/components/overlay/OverlayBadgeSets.vue'
 import LiveKometaFiles from '@/components/overlay/LiveKometaFiles.vue'
 import OverlayScheduler from '@/components/overlay/OverlayScheduler.vue'
 import OverlayWorkflowGuide from '@/components/overlay/OverlayWorkflowGuide.vue'
 import OverlayRefreshPrompt from '@/components/overlay/OverlayRefreshPrompt.vue'
 import { elementNoun, elementPlace, elementWhen } from '@/services/overlayLabels'
-import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS } from '@/services/overlayFields'
+import { FIELDS, fieldDef, opDef, TEXT_VARIABLES, TEXT_VARIABLE_GROUPS, needsMdblist, needsMaintainerr, MAINTAINERR_KEYS, needsSeerr, SEERR_KEYS, ITEM_FACT_KEYS, ITEM_FACT_EXAMPLES, AWARDS_SEASON, awardsSeasonExamples } from '@/services/overlayFields'
 import { useSettingsStore } from '@/stores/settings'
 import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
@@ -261,6 +263,10 @@ const previewItemLabels = ref<string[]>([])
 const previewItemFilePaths = ref<string[]>([])
 const previewItemLists = ref<string[]>([])
 const previewCriticRating = ref('7.5')
+const previewRtCritic = ref('92')
+// Spoiler blur test: has the person a "Watched by" rule names watched the episode?
+const previewWatched = ref<'yes' | 'no'>('no')
+const previewRtAudience = ref('85')
 const previewDaysAdded = ref('3')
 const previewShowStatus = ref('continuing')
 // Example "Media server" the poster is being sent to (rule field media_server).
@@ -353,6 +359,7 @@ const onKometaImported = async (ids: string[]) => {
 // Sharing overlays with other Simposter installs (.yml / .zip)
 const showOverlayImport = ref(false)
 const shareTarget = ref<{ ids: string[]; title: string } | null>(null)
+const submitTarget = ref<OverlayConfig | null>(null)
 const shareSelected = ref<Set<string>>(new Set())
 const toggleShareSelected = (id: string) => {
   const next = new Set(shareSelected.value)
@@ -386,6 +393,15 @@ const fileStem = (f: File) => (f.name || 'image').replace(/\.[^.]+$/, '').replac
 // Page menus (v1.9.124): one Import menu, and Share/Delete behind each overlay's "⋯".
 const showImportMenu = ref(false)
 const openConfigMenu = ref<string | null>(null)
+// v2.1.1-beta.12: notes show two lines on the card; More shows the rest.
+const expandedNotes = ref<Set<string>>(new Set())
+const toggleNotes = (id: string) => {
+  const next = new Set(expandedNotes.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedNotes.value = next
+}
+const notesAreLong = (notes: string | undefined) => !!notes && (notes.length > 120 || notes.split('\n').length > 2)
 
 // Which overlays use each of your images (v1.9.124): image layers, and badges
 // that show one of your images for a value. Shown on the tiles and in Delete.
@@ -458,9 +474,44 @@ const noteParts = (text: string | undefined): Array<{ text: string; href?: strin
   return out
 }
 
+// v2.1.1-beta.17: which presets, libraries and label or tag rules use each overlay.
+interface WhereUsed { presets: Array<{ name: string; template_id: string }>; libraries: Array<{ name: string }>; rules: Array<{ name: string; library: string }> }
+const whereUsed = ref<Record<string, WhereUsed>>({})
+const whereUsedLoaded = ref(false)
+const loadWhereUsed = async () => {
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-configs/where-used`)
+    if (res.ok) {
+      whereUsed.value = (await res.json()).overlays || {}
+      whereUsedLoaded.value = true
+    }
+  } catch { /* the cards just leave the line out */ }
+}
+/** "Main, Aura poster presets · Movies · label AURA (TV)" */
+const usedText = (id: string): string => {
+  const u = whereUsed.value[id]
+  if (!u || !u.presets.length) return ''
+  const parts: string[] = []
+  const names = u.presets.map(p => p.name)
+  parts.push(`${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''} preset${names.length === 1 ? '' : 's'}`)
+  if (u.libraries.length) parts.push(u.libraries.map(l => l.name).join(', '))
+  if (u.rules.length) parts.push(u.rules.map(r => `${r.name} (${r.library})`).join(', '))
+  return parts.join(' · ')
+}
+const usedTitle = (id: string): string => {
+  const u = whereUsed.value[id]
+  if (!u) return ''
+  return [
+    ...u.presets.map(p => `Preset: ${p.name}`),
+    ...u.libraries.map(l => `Library: ${l.name}`),
+    ...u.rules.map(r => `Rule: ${r.name} in ${r.library}`),
+  ].join('\n')
+}
+
 const loadConfigs = async () => {
   loading.value = true
   loadLiveSources()
+  loadWhereUsed()
   try {
     const res = await fetch(`${apiBase}/api/overlay-configs`)
     if (res.ok) {
@@ -1066,7 +1117,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
     const noUrl = keys.filter(v => mode(v) === 'url' && !(el.badge_urls?.[v] || (v !== '__other__' && el.badge_urls?.['__other__'])))
     if (noUrl.length) out.push(`No link entered for ${noUrl.map(label).join(', ')}.`)
   }
-  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url && el.image_source !== 'seerr_avatar') out.push('No image picked yet.')
+  if ((el.type === 'custom_image' || el.type === 'full_cover_image') && !el.asset_id && !el.url && !el.image_source) out.push('No image picked yet.')
   if (el.type === 'text_label' && !String(el.text || '').trim() && !el.box_only) out.push('No text entered yet.')
   if (el.box_only && !el.back_color && !(Number(el.back_line_width) > 0)) out.push('This box has no color or border, so it draws nothing.')
   if (!hasMaintainerr.value && ((el.conditions || []).some(c => MAINTAINERR_KEYS.has(String(c.field || '')))
@@ -1377,13 +1428,20 @@ interface ItemData { metadata: Record<string, string>; labels: string[]; file_pa
 
 // Rating fields (MDBList), for conditions and {text} values.
 const RATING_KEYS = new Set([
-  ...FIELDS.filter(f => f.group === 'Ratings').map(f => f.value),
-  ...TEXT_VARIABLES.filter(v => v.group === 'Ratings').map(v => v.key),
+  ...FIELDS.filter(f => f.group === 'Ratings' && !ITEM_FACT_KEYS.has(f.value)).map(f => f.value),
+  ...TEXT_VARIABLES.filter(v => v.group === 'Ratings' && !ITEM_FACT_KEYS.has(v.key)).map(v => v.key),
 ])
 const TEXT_VAR_RE = /\{([A-Za-z0-9_.]+)[%#/]?\}/g
 const textKeys = (el: OverlayElement): string[] => [...String(el.text || '').matchAll(TEXT_VAR_RE)].map(m => m[1] as string)
 
-const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'network'])
+// v2.1.1: awards season fields (oscars_up_for, emmys_won...), filled by the server on a real item.
+const AWARDS_SEASON_KEYS = new Set(AWARDS_SEASON.flatMap(([id]) => ['up_for', 'won', 'lost', 'days_to_ceremony', 'days_since_ceremony', 'ceremony_date', 'ceremony'].map(s => `${id}_${s}`)))
+const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'next_air', 'next_air_date', 'days_to_next_air', 'network', ...ITEM_FACT_KEYS, ...AWARDS_SEASON_KEYS])
+/** Before or after the ceremony, for the awards season example values. */
+const previewAwardsPhase = ref<'before' | 'after'>('after')
+const usesAwardsSeason = computed(() => (selectedConfig.value?.elements || []).some(el =>
+  textKeys(el).some(k => AWARDS_SEASON_KEYS.has(k)) || (el.conditions || []).some(c => AWARDS_SEASON_KEYS.has(String(c.field || '').toLowerCase())))
+  || (selectedConfig.value?.conditions || []).some(c => AWARDS_SEASON_KEYS.has(String(c.field || '').toLowerCase())))
 
 /** What the current layers (saved or not) need from a real item, sent with the metadata request. */
 const itemNeeds = computed(() => {
@@ -1401,6 +1459,11 @@ const itemNeeds = computed(() => {
     if (REGIONAL_FIELDS.includes(f)) used.add(regionalKey(f, conditionRegion(c)))
   }
   for (const el of els) for (const k of textKeys(el)) if (ITEM_DATA_FIELDS.has(k)) used.add(k)
+  // Title logo layers: the network and the streaming services for their country.
+  for (const el of els) {
+    if (el.image_source === 'network_logo' || el.image_source === 'streaming_network_logos') used.add('network')
+    if (el.image_source === 'streaming_logo' || el.image_source === 'streaming_network_logos') used.add(regionalKey('streaming', String(el.streaming_region || 'US').toUpperCase()))
+  }
   // Maintainerr: the removal date is enough (the {leaving} values are worked out from it here).
   const mtrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].filter(k => MAINTAINERR_KEYS.has(k))
@@ -1411,9 +1474,14 @@ const itemNeeds = computed(() => {
     ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
     || els.some(el => el.image_source === 'seerr_avatar')
   if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
+  // Awards season: also the count and ceremony, for the Awards line under the preview.
+  for (const k of [...used]) {
+    const id = AWARDS_SEASON_KEYS.has(k) ? AWARDS_SEASON.find(([a]) => k.startsWith(`${a}_`))?.[0] : undefined
+    if (id) for (const x of ['up_for', 'won', 'ceremony']) used.add(`${id}_${x}`)
+  }
   return { ratings, lists: configLists.value, types, fields: [...used].sort() }
 })
-const itemNeedsKey = computed(() => JSON.stringify(itemNeeds.value))
+const itemNeedsKey = computed(() => JSON.stringify([itemNeeds.value, previewCard.value ? watchedRuleNames() : []]))
 
 const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemData | null> => {
   if (isTmdbKey(ratingKey)) return null // TMDb-sourced item: no media-server metadata to look up
@@ -1428,6 +1496,9 @@ const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemD
     if (needs.fields.length) params.set('fields', needs.fields.join(','))
     // A title card: the picked episode's own data (its Maintainerr collections).
     if (previewCard.value && previewEpisodeKey.value) params.set('episode_key', previewEpisodeKey.value)
+    // The names the editor's "Watched by" rules use now, saved or not (v2.1.0-beta.11).
+    const watchedNames = watchedRuleNames()
+    if (previewCard.value && watchedNames.length) params.set('watched_names', watchedNames.join(', '))
     const res = await fetch(`${apiBase}/api/overlay-preview-metadata?${params}`)
     if (!res.ok) return null
     const data = await res.json()
@@ -1510,13 +1581,25 @@ const loadEpisodes = async () => {
 }
 const mainBg = () => (previewWide.value && cardBgImage.value) || posterBgImage.value
 
-const fetchItemMetadata = async (ratingKey: string) => {
+// v2.1.1-beta.3: while Wikidata's first answer for an award is loading, ask
+// again every 4 seconds (for up to 2 minutes) so the values show by themselves.
+let awardsRetry: ReturnType<typeof setTimeout> | null = null
+const fetchItemMetadata = async (ratingKey: string, tries = 0) => {
+  if (awardsRetry) { clearTimeout(awardsRetry); awardsRetry = null }
   const d = await loadItemData(ratingKey, previewSelectedLibrary.value?.type === 'show' ? 'tv' : 'movie')
   if (!d) return
+  if (tries && selectedMovie.value?.key !== ratingKey) return
   previewItemMetadata.value = d.metadata
   previewItemLabels.value = d.labels
   previewItemFilePaths.value = d.file_paths
   previewItemLists.value = d.lists
+  if (tries) nextTick(renderPreview)
+  if (String(d.metadata.awards_note || '').includes('still loading') && tries < 30) {
+    awardsRetry = setTimeout(() => {
+      awardsRetry = null
+      if (previewMode.value === 'item' && selectedMovie.value?.key === ratingKey) fetchItemMetadata(ratingKey, tries + 1)
+    }, 4000)
+  }
 }
 
 const selectMovie = async (movie: SimpleMovie) => {
@@ -1613,8 +1696,57 @@ const previewServerValues = (): string[] => {
   return [id, type]
 }
 
+/** The names "Watched by" rules use, for the Watched test value. */
+const watchedRuleNames = (): string[] => {
+  const out: string[] = []
+  for (const c of [...(selectedConfig.value?.elements || []).flatMap(el => el.conditions || []), ...(selectedConfig.value?.conditions || [])]) {
+    if (String(c.field || '').toLowerCase() !== 'watched_by') continue
+    for (const v of Array.isArray(c.value) ? c.value : [c.value]) {
+      for (const n of String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)) if (!out.includes(n)) out.push(n)
+    }
+  }
+  return out
+}
+/** What the server said about who watched the preview episode (A real show). */
+const watchedSummary = computed(() => {
+  const m = previewItemMetadata.value as Record<string, unknown>
+  const seen = m.watched_by
+  if (Array.isArray(seen)) return seen.length ? `Yes (${seen.join(', ')})` : `Not yet, by ${watchedRuleNames().join(' or ')}`
+  if (m.watched_note) return `Can't tell: ${String(m.watched_note)}. Cards stay sharp.`
+  return '—'
+})
+/** v2.1.1-beta.2: what Wikidata gave for the preview title, per award the overlay uses. */
+const awardsSummary = computed(() => {
+  const m = previewItemMetadata.value as Record<string, unknown>
+  const used = new Set<string>()
+  for (const el of selectedConfig.value?.elements || []) {
+    for (const k of [...textKeys(el), ...(el.conditions || []).map(c => String(c.field || '').toLowerCase())]) {
+      if (AWARDS_SEASON_KEYS.has(k)) used.add(AWARDS_SEASON.find(([id]) => k.startsWith(`${id}_`))?.[0] || '')
+    }
+  }
+  const parts: string[] = []
+  for (const [id, name] of AWARDS_SEASON) {
+    if (!used.has(id)) continue
+    const up = m[`${id}_up_for`]
+    if (up === undefined || up === null) continue
+    if (!Number(up)) { parts.push(`${name}: no nominations`); continue }
+    const at = m[`${id}_ceremony`] ? ` (${String(m[`${id}_ceremony`])})` : ''
+    if (m[`${id}_won`] !== undefined && m[`${id}_won`] !== null) parts.push(`${name}: won ${m[`${id}_won`]} of ${up}${at}`)
+    else parts.push(`${name}: up for ${up}${at}`)
+  }
+  if (parts.length) return parts.join('; ')
+  if (m.awards_note) return `Not known yet: ${String(m.awards_note)}`
+  return '—'
+})
+const watchedValue = () => (previewWatched.value === 'yes' ? watchedRuleNames() : [])
+
 const itemContext = (d: ItemData, mediaType: string, title?: string, episode: Record<string, string> = EXAMPLE_EPISODE) => buildContext({
   ...d.metadata, media_type: mediaType, media_server: previewServerValues(), labels: d.labels, file_paths: d.file_paths, lists: d.lists,
+  // v2.1.0-beta.11: a real title card uses who has watched it on the server.
+  // When the server can't say, it's unknown (null), as on a real render: the
+  // rule fails and the card isn't blurred. The test value is never used here.
+  watched_by: Array.isArray((d.metadata as Record<string, unknown>).watched_by)
+    ? (d.metadata as Record<string, unknown>).watched_by : null,
   ...(title ? { movie_title: title } : {}),
   ...(previewToday.value ? { today: previewToday.value } : {}),
   ...(previewCard.value ? { ...episode, poster_level: 'episode' } : {}),
@@ -1630,6 +1762,8 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (String(previewCriticRating.value).trim() !== '') meta.critic_rating = Number(previewCriticRating.value)
   if (String(previewDaysAdded.value).trim() !== '') meta.days_since_added = Number(previewDaysAdded.value)
   if (previewShowStatus.value) meta.show_status = previewShowStatus.value
+  // v2.1.1-beta.17: an example next episode for a continuing show.
+  if (previewShowStatus.value === 'continuing' && meta.next_air === undefined) Object.assign(meta, { next_air: 'Friday', next_air_date: '2027-01-08', days_to_next_air: 3 })
   meta.media_server = previewServerValues()
   if (previewNetwork.value.trim()) meta.network = [previewNetwork.value.trim()]
   // Example content rating / streaming service, for every country a rule asks about.
@@ -1641,6 +1775,12 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
       meta[regionalKey(f, region)] = [r, `${region.toLowerCase()}/${r}`]
     } else if (f === 'streaming' && previewStreaming.value.trim()) {
       meta[regionalKey(f, region)] = previewStreaming.value.split(',').map(s => s.trim()).filter(Boolean)
+    }
+  }
+  // A streaming logo layer uses the example streaming services for its country.
+  for (const el of selectedConfig.value?.elements || []) {
+    if ((el.image_source === 'streaming_logo' || el.image_source === 'streaming_network_logos') && previewStreaming.value.trim()) {
+      meta[regionalKey('streaming', String(el.streaming_region || 'US').toUpperCase())] = previewStreaming.value.split(',').map(s => s.trim()).filter(Boolean)
     }
   }
   if (previewToday.value) meta.today = previewToday.value
@@ -1673,6 +1813,13 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   else if (previewPosterLevel.value === 'season') meta.season_number = EXAMPLE_EPISODE.season_number
   meta.lists = [...previewOnLists.value]
   if (title) meta.movie_title = title
+  meta.watched_by = watchedValue()
+  // Rotten Tomatoes test scores (fresh/rotten and upright/spilled follow them).
+  if (String(previewRtCritic.value).trim() !== '') meta.rt_critic = Number(previewRtCritic.value)
+  if (String(previewRtAudience.value).trim() !== '') meta.rt_audience = Number(previewRtAudience.value)
+  // Item facts (IMDb, runtime, aspect ratio, subtitles, awards...) use example values.
+  for (const [k, v] of Object.entries(ITEM_FACT_EXAMPLES)) if (meta[k] === undefined) meta[k] = v
+  for (const [k, v] of Object.entries(awardsSeasonExamples(previewAwardsPhase.value))) if (meta[k] === undefined) meta[k] = v
   // Ratings without a test box (IMDb, Rotten Tomatoes, ...) use the list's example values.
   for (const v of TEXT_VARIABLES) {
     if (v.group === 'Ratings' && meta[v.key] === undefined) meta[v.key] = Number(v.example)
@@ -1938,6 +2085,32 @@ const loadAvatarImage = async (el: OverlayElement, sceneCtx: Record<string, unkn
   return img
 }
 
+/** v2.1.1-beta.8: the logo(s) a title logo layer draws, rendered by the server
+ * from the scene's network and streaming values (null: no logo). */
+const titleLogoCache: Record<string, HTMLImageElement | null> = {}
+const loadTitleLogo = async (el: OverlayElement, sceneCtx: Record<string, unknown>): Promise<HTMLImageElement | null> => {
+  const region = String(el.streaming_region || 'US').toUpperCase()
+  const first = (v: unknown, skipIds = false) => (Array.isArray(v) ? v : [v]).map(x => String(x ?? '').trim()).find(x => x && !(skipIds && /^\d+$/.test(x))) || ''
+  const params = new URLSearchParams({ source: String(el.image_source), region })
+  const network = first(sceneCtx.network)
+  const streaming = first(sceneCtx[regionalKey('streaming', region)], true)
+  if (network) params.set('network', network)
+  if (streaming) params.set('streaming', streaming)
+  if (!network && !streaming) return null
+  for (const k of ['logo_width', 'logo_height', 'logo_gap'] as const) if (el[k]) params.set(k, String(el[k]))
+  if (el.logo_shadow) params.set('logo_shadow', 'true')
+  const url = `${apiBase}/api/title-logo?${params}`
+  if (url in titleLogoCache) return titleLogoCache[url] ?? null
+  const img = await new Promise<HTMLImageElement | null>(resolve => {
+    const i = new Image()
+    i.onload = () => resolve(i)
+    i.onerror = () => resolve(null)
+    i.src = url
+  })
+  titleLogoCache[url] = img
+  return img
+}
+
 const loadUrlImage = (url: string): Promise<HTMLImageElement> => {
   const proxyUrl = `${apiBase}/api/proxy-image?url=${encodeURIComponent(url)}`
   return new Promise((resolve, reject) => {
@@ -2178,6 +2351,10 @@ const renderKometaPreview = async (
     if (el.image_source === 'seerr_avatar') {
       addon = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
       if (isStale(scene, ver)) return
+    } else if (isLogoSource(el)) {
+      addon = await loadTitleLogo(el, scene.ctx as Record<string, unknown>)
+      if (isStale(scene, ver)) return
+      if (!addon) return // no logo: the layer isn't drawn
     } else if (el.asset_id || el.url) {
       try {
         addon = el.asset_id ? await loadAssetImage(el.asset_id) : await loadUrlImage(el.url as string)
@@ -2231,6 +2408,10 @@ const renderKometaPreview = async (
     let img: HTMLImageElement | null = null
     try {
       if (el.image_source === 'seerr_avatar') img = await loadAvatarImage(el, scene.ctx as Record<string, unknown>)
+      else if (isLogoSource(el)) {
+        img = await loadTitleLogo(el, scene.ctx as Record<string, unknown>)
+        if (!img) return // no logo: the layer isn't drawn
+      }
       else if (el.asset_id) img = await loadAssetImage(el.asset_id)
       else if (el.url) img = await loadUrlImage(el.url)
     } catch { img = null }
@@ -2615,7 +2796,7 @@ watch(previewAudioLanguage, () => { nextTick(renderPreview) })
 watch(previewEdition, () => { nextTick(renderPreview) })
 watch(previewStreamingPlatform, () => { nextTick(renderPreview) })
 watch(previewStudio, () => { nextTick(renderPreview) })
-watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
+watch([previewLabels, previewFilePath, previewRating, previewCriticRating, previewRtCritic, previewRtAudience, previewWatched, previewAwardsPhase, previewDaysAdded, previewShowStatus, previewMediaServer, previewContentRating, previewNetwork, previewStreaming, previewToday, previewAddedDate, previewReleaseDate, previewRemovalDate, previewMaintainerrCollection, previewRequestedBy, previewSeerrStatus, previewRequested4k, previewPosterLevel, previewRequestedSeasons, previewSeasonRequested, previewDaysSinceRequest, previewApprovedBy, previewOnLists, previewItemLabels, previewItemFilePaths, previewItemLists], () => { nextTick(renderPreview) })
 // Re-render when the simposter asset map loads (it arrives async after mount)
 watch(simposterAssetMap, () => { renderPreview() })
 watch([previewCard, previewThumb, selectedMovie], async () => {
@@ -2659,7 +2840,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   audio_channels: 'audio_channels', audio_language: 'audio_language', edition: 'edition', label: 'labels', labels: 'labels',
   filepath: 'filepath', file_path: 'filepath', filename: 'filepath', audience_rating: 'audience_rating',
   critic_rating: 'critic_rating', list: 'list', mdblist_list: 'list', streaming_platform: 'platform', studio: 'studio',
-  days_since_added: 'days_since_added', show_status: 'show_status', media_server: 'media_server',
+  days_since_added: 'days_since_added', show_status: 'show_status', days_to_next_air: 'show_status', media_server: 'media_server',
   added_date: 'added_date', release_date: 'release_date', days_since_release: 'release_date',
   content_rating: 'content_rating', network: 'network', streaming: 'streaming',
   removal_date: 'removal_date', days_until_removal: 'removal_date', leaving: 'removal_date', leaving_date: 'removal_date',
@@ -2669,6 +2850,8 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   seerr_status: 'seerr_status', requested_4k: 'requested_4k',
   requested_seasons: 'requested_seasons', requested_season_count: 'requested_seasons',
   season_requested: 'poster_level', poster_level: 'poster_level',
+  rt_critic: 'rt_critic', rt_critic_state: 'rt_critic', rt_audience: 'rt_audience', rt_audience_state: 'rt_audience',
+  watched_by: 'watched_by',
 }
 const usedTestFields = computed(() => {
   const out = new Set<string>()
@@ -2679,6 +2862,8 @@ const usedTestFields = computed(() => {
     if (el.type === 'streaming_platform_badge') out.add('platform')
     if (el.type === 'studio_badge') out.add('studio')
     if (el.image_source === 'seerr_avatar') out.add('requested_by')
+    if (el.image_source === 'network_logo' || el.image_source === 'streaming_network_logos') out.add('network')
+    if (el.image_source === 'streaming_logo' || el.image_source === 'streaming_network_logos') out.add('streaming')
     for (const c of el.conditions || []) {
       const f = CONDITION_TEST_FIELD[String(c.field || '').toLowerCase()]
       if (f) out.add(f)
@@ -2723,9 +2908,12 @@ const toggleAssets = () => setAssetsOpen(!showAssets.value)
 
 /** Image layers can use a link instead of (or as a fallback for) an uploaded image. */
 /** Image layer / text addon source: '' (an image or link) or 'seerr_avatar'. */
+const LOGO_SOURCES = new Set(['network_logo', 'streaming_logo', 'streaming_network_logos'])
+const isLogoSource = (el: OverlayElement) => LOGO_SOURCES.has(String(el.image_source || ''))
 const setImageSource = (el: OverlayElement, value: string) => {
   if (value) el.image_source = value
   else { delete el.image_source; delete el.avatar_round }
+  if (!LOGO_SOURCES.has(value)) { delete el.logo_width; delete el.logo_height; delete el.logo_gap; delete el.logo_shadow; delete el.streaming_region }
 }
 const setOptionalText = (el: OverlayElement, key: 'font_style' | 'asset_id', value: string) => {
   const v = value.trim()
@@ -3017,46 +3205,54 @@ onMounted(() => {
         <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
       </div>
       <div v-else class="configs-list">
-        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id }">
-          <input
-            type="checkbox"
-            class="share-check"
-            :checked="shareSelected.has(config.id)"
-            :aria-label="`Select ${config.name} to share`"
-            title="Tick to share several overlays at once"
-            @change="toggleShareSelected(config.id)"
-          />
-          <div class="config-info">
-            <div class="config-name">
-              {{ config.name }}
-              <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
-                {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
-              </span>
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id, picked: shareSelected.has(config.id) }">
+          <div class="config-top">
+            <input
+              type="checkbox"
+              class="share-check"
+              :checked="shareSelected.has(config.id)"
+              :aria-label="`Select ${config.name} to share`"
+              title="Tick to share several overlays at once"
+              @change="toggleShareSelected(config.id)"
+            />
+            <div class="config-title">
+              <div class="config-name">
+                <span class="config-name-text">{{ config.name }}</span>
+                <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
+                  {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
+                </span>
+              </div>
+              <div class="config-meta">
+                {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
+              </div>
+              <div v-if="usedText(config.id)" class="config-used" :title="usedTitle(config.id)">In {{ usedText(config.id) }}</div>
+              <div v-else-if="whereUsedLoaded" class="config-used unused" title="Tick it in a preset to use it">Not in a preset yet</div>
             </div>
-            <div class="config-meta">
-              {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
-            </div>
-            <div v-if="config.notes" class="config-notes">
-              <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
-                <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
-                <template v-else>{{ part.text }}</template>
-              </template>
-            </div>
-          </div>
-          <div class="config-actions">
-            <button class="btn-act" @click="editConfig(config)">Edit</button>
-            <div class="menu-wrap">
-              <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-              </button>
-              <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
-              <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
-                <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
-                <div class="menu-sep" aria-hidden="true"></div>
-                <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
+            <div class="config-actions">
+              <button class="btn-act" @click="editConfig(config)">Edit</button>
+              <div class="menu-wrap">
+                <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                </button>
+                <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
+                <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
+                  <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
+                  <button role="menuitem" @click="openConfigMenu = null; submitTarget = config">Submit to simposter-assets</button>
+                  <div class="menu-sep" aria-hidden="true"></div>
+                  <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
+                </div>
               </div>
             </div>
           </div>
+          <div v-if="config.notes" class="config-notes" :class="{ clamped: !expandedNotes.has(config.id) }">
+            <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
+              <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
+              <template v-else>{{ part.text }}</template>
+            </template>
+          </div>
+          <button v-if="notesAreLong(config.notes)" type="button" class="notes-more" :aria-expanded="expandedNotes.has(config.id)" @click="toggleNotes(config.id)">
+            {{ expandedNotes.has(config.id) ? 'Less' : 'More' }}
+          </button>
         </div>
       </div>
     </div>
@@ -3299,12 +3495,11 @@ onMounted(() => {
                       </button>
                     </div>
 
-                    <p v-if="tabOf(element) === 'position' && element.queue" class="look-help">
-                      This layer is in the queue "{{ element.queue }}": it takes the queue's next free position (highest weight first),
-                      so the position below isn't used. Re-import the Kometa file to change the queue.
-                    </p>
-                    <p v-else-if="tabOf(element) === 'position' && element.type === 'blur'" class="look-help">A blur covers the whole poster; it has no position.</p>
-                    <OverlayPositionEditor v-else-if="tabOf(element) === 'position'" :element="element" />
+                    <p v-if="tabOf(element) === 'position' && element.type === 'blur'" class="look-help">A blur covers the whole poster; it has no position.</p>
+                    <template v-else-if="tabOf(element) === 'position'">
+                      <OverlayPositionEditor v-if="!element.queue" :element="element" />
+                      <OverlayQueueEditor :element="element" :elements="selectedConfig!.elements" />
+                    </template>
                     <OverlayRulesEditor v-else-if="tabOf(element) === 'when'" :element="element" />
 
                     <template v-else>
@@ -3829,25 +4024,51 @@ onMounted(() => {
                     <!-- Custom Image -->
                     <template v-if="element.type === 'custom_image'">
                       <div class="look-sec"><div class="look-sec-title">Image</div><div class="look-sec-grid">
-                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                      <label class="field-full">
                         <span>Source</span>
                         <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
                           <option value="">One of your images, or a link</option>
                           <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                          <option v-if="element.placement === 'kometa'" value="streaming_network_logos">Where it streams and its network (logos side by side)</option>
+                          <option v-if="element.placement === 'kometa'" value="streaming_logo">Where it streams (logo)</option>
+                          <option v-if="element.placement === 'kometa'" value="network_logo">TV network (logo)</option>
                         </select>
                       </label>
+                      <template v-if="isLogoSource(element)">
+                        <p class="field-full look-help">The logo comes from simposter-assets: the network is TMDb's first network for a show, and the streaming service is TMDb's first subscription service in the country below. A title with no logo gets no layer.</p>
+                        <label v-if="element.image_source !== 'network_logo'">
+                          <span>Streaming country</span>
+                          <input type="text" maxlength="2" :value="element.streaming_region || 'US'" @change="element.streaming_region = ($event.target as HTMLInputElement).value.trim().toUpperCase() || 'US'" />
+                        </label>
+                        <label>
+                          <span>Logo width (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_width" min="20" max="1000" step="10" placeholder="190" />
+                        </label>
+                        <label>
+                          <span>Logo height (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_height" min="10" max="600" step="5" placeholder="64" />
+                        </label>
+                        <label v-if="element.image_source === 'streaming_network_logos'">
+                          <span>Gap between logos</span>
+                          <input type="number" v-model.number="element.logo_gap" min="0" max="400" step="5" placeholder="40" />
+                        </label>
+                        <label class="field-full checkbox-inline">
+                          <input type="checkbox" :checked="!!element.logo_shadow" @change="element.logo_shadow = ($event.target as HTMLInputElement).checked" />
+                          <span>Soft shadow under the logos (easier to read on a light poster)</span>
+                        </label>
+                      </template>
                       <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
                         <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
                         <span>Round (cut to a circle). The avatar is 150 px square at scale 1; titles nobody requested get no image.</span>
                       </label>
-                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="!element.image_source" class="field-full">
                         <span>Image</span>
                         <select :value="element.asset_id || ''" @change="pickImageAsset(element, ($event.target as HTMLSelectElement).value)">
                           <option value="">Pick an image...</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
-                      <p v-if="element.image_source !== 'seerr_avatar' && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
+                      <p v-if="!element.image_source && element.placement !== 'kometa' && fullShapedAsset(element)" class="field-full look-help">
                         This image is the size of a whole {{ shapeNoun }}, but here it's drawn at its own size, so it may not reach the edges.
                         <button type="button" class="btn-link" @click="element.type = 'full_cover_image'">Stretch it over the whole {{ shapeNoun }}</button>
                       </p>
@@ -3863,7 +4084,7 @@ onMounted(() => {
                         <span>Scale{{ element.placement === 'kometa' ? ' (Kometa size)' : '' }}</span>
                         <input type="number" v-model.number="element.scale" min="0.05" max="4" step="0.05" placeholder="1.0" />
                       </label>
-                      <label v-if="element.placement !== 'kometa' && element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="element.placement !== 'kometa' && !element.image_source" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
@@ -3953,29 +4174,55 @@ onMounted(() => {
                       </label>
                       </div></div>
                       <div v-if="element.placement === 'kometa'" class="look-sec"><div class="look-sec-title">Image next to the text</div><div class="look-sec-grid">
-                      <label v-if="hasSeerr || element.image_source" class="field-full">
+                      <label class="field-full">
                         <span>Source</span>
                         <select :value="element.image_source || ''" @change="setImageSource(element, ($event.target as HTMLSelectElement).value)">
                           <option value="">One of your images, or a link</option>
                           <option value="seerr_avatar">Seerr: avatar of whoever requested it</option>
+                          <option value="streaming_network_logos">Where it streams and its network (logos side by side)</option>
+                          <option value="streaming_logo">Where it streams (logo)</option>
+                          <option value="network_logo">TV network (logo)</option>
                         </select>
                       </label>
+                      <template v-if="isLogoSource(element)">
+                        <p class="field-full look-help">The logo comes from simposter-assets: the network is TMDb's first network for a show, and the streaming service is TMDb's first subscription service in the country below. A title with no logo gets no layer.</p>
+                        <label v-if="element.image_source !== 'network_logo'">
+                          <span>Streaming country</span>
+                          <input type="text" maxlength="2" :value="element.streaming_region || 'US'" @change="element.streaming_region = ($event.target as HTMLInputElement).value.trim().toUpperCase() || 'US'" />
+                        </label>
+                        <label>
+                          <span>Logo width (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_width" min="20" max="1000" step="10" placeholder="190" />
+                        </label>
+                        <label>
+                          <span>Logo height (Kometa px)</span>
+                          <input type="number" v-model.number="element.logo_height" min="10" max="600" step="5" placeholder="64" />
+                        </label>
+                        <label v-if="element.image_source === 'streaming_network_logos'">
+                          <span>Gap between logos</span>
+                          <input type="number" v-model.number="element.logo_gap" min="0" max="400" step="5" placeholder="40" />
+                        </label>
+                        <label class="field-full checkbox-inline">
+                          <input type="checkbox" :checked="!!element.logo_shadow" @change="element.logo_shadow = ($event.target as HTMLInputElement).checked" />
+                          <span>Soft shadow under the logos (easier to read on a light poster)</span>
+                        </label>
+                      </template>
                       <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
                         <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
                         <span>Round (cut to a circle)</span>
                       </label>
-                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="!element.image_source" class="field-full">
                         <span>Image</span>
                         <select :value="element.asset_id" @change="setOptionalText(element, 'asset_id', ($event.target as HTMLSelectElement).value)">
                           <option value="">None</option>
                           <option v-for="asset in assets" :key="asset.id" :value="asset.id">{{ asset.name }} ({{ asset.width }}x{{ asset.height }})</option>
                         </select>
                       </label>
-                      <label v-if="element.image_source !== 'seerr_avatar'" class="field-full">
+                      <label v-if="!element.image_source" class="field-full">
                         <span>Image link (used when no image is picked above)</span>
                         <input type="text" :value="element.url || ''" placeholder="https://..." @change="setElementUrl(element, ($event.target as HTMLInputElement).value)" />
                       </label>
-                      <template v-if="element.asset_id || element.url || element.image_source === 'seerr_avatar'">
+                      <template v-if="element.asset_id || element.url || element.image_source">
                         <label>
                           <span>Side</span>
                           <select :value="element.addon_position || 'left'" @change="element.addon_position = ($event.target as HTMLSelectElement).value">
@@ -4150,6 +4397,14 @@ onMounted(() => {
                     <span>Studio</span>
                     <span class="item-val">{{ previewItemMetadata['studio'] || '—' }}</span>
                   </div>
+                  <div v-if="previewCard && watchedRuleNames().length" class="preview-value-field preview-value-wide">
+                    <span>Watched</span>
+                    <span class="item-val">{{ watchedSummary }}</span>
+                  </div>
+                  <div v-if="usesAwardsSeason" class="preview-value-field preview-value-wide">
+                    <span>Awards</span>
+                    <span class="item-val">{{ awardsSummary }}</span>
+                  </div>
                   <template v-if="hasAnyRules">
                     <div class="preview-value-field">
                       <span>Labels</span>
@@ -4222,6 +4477,23 @@ onMounted(() => {
                     <label v-if="showTest('critic_rating')" class="preview-value-field">
                       <span>Critic rating</span>
                       <input type="number" step="0.1" v-model.lazy="previewCriticRating" />
+                    </label>
+                    <label v-if="usesAwardsSeason" class="preview-value-field" title="Awards season example values: 13 nominations, then 3 won and 10 not won. A real movie or show uses Wikidata.">
+                      <span>Awards ceremony</span>
+                      <select v-model="previewAwardsPhase"><option value="before">20 days away</option><option value="after">Passed 40 days ago</option></select>
+                    </label>
+                    <label v-if="showTest('watched_by')" class="preview-value-field" title="The person a Watched by rule names. On a real title card this comes from your server.">
+                      <span>Watched the episode</span>
+                      <select v-model="previewWatched"><option value="no">Not yet</option><option value="yes">Yes</option></select>
+                      <small class="preview-value-hint">A test value, not your server. Switch to "A real show" to use who has watched the episode.</small>
+                    </label>
+                    <label v-if="showTest('rt_critic')" class="preview-value-field">
+                      <span>Rotten Tomatoes critics %</span>
+                      <input type="number" min="0" max="100" step="1" v-model.lazy="previewRtCritic" title="60 or more is fresh" />
+                    </label>
+                    <label v-if="showTest('rt_audience')" class="preview-value-field">
+                      <span>RT audience %</span>
+                      <input type="number" min="0" max="100" step="1" v-model.lazy="previewRtAudience" title="60 or more is upright" />
                     </label>
                     <label v-if="showTest('days_since_added')" class="preview-value-field">
                       <span>Days since added</span>
@@ -4483,15 +4755,16 @@ onMounted(() => {
       :groups="refreshPrompt.groups"
       @close="refreshPrompt = null"
     />
-    <StarterOverlaysModal v-if="showStarters" @close="showStarters = false" @added="onStarterAdded" />
+    <StarterOverlaysModal v-if="showStarters" :kind="overlayKind" @close="showStarters = false" @added="onStarterAdded" />
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
     <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
     <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
+    <OverlaySubmitModal v-if="submitTarget" :id="submitTarget.id" :name="submitTarget.name || submitTarget.id" :notes="submitTarget.notes" @close="submitTarget = null" />
   </div>
 </template>
 
 <style scoped>
-.overlay-manager { padding: 1.5rem; max-width: 1400px; }
+.overlay-manager { padding: 1.5rem 2rem; max-width: 2400px; }
 .page-header { margin-bottom: 1.5rem; }
 .page-header h1 { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: 2rem; font-weight: 700; }
 .page-header h1 svg { color: var(--accent, #3dd6b7); }
@@ -4510,7 +4783,7 @@ onMounted(() => {
 
 .loading, .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0.5rem; }
+.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0.6rem; align-items: start; }
 .btn-act { padding: 0.35rem 0.75rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
 .btn-act:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .menu-wrap { position: relative; }
@@ -4521,20 +4794,31 @@ onMounted(() => {
 .drop-menu > button:hover { background: rgba(255, 255, 255, 0.06); }
 .drop-menu > button.danger { color: #f87171; }
 .menu-sep { height: 1px; background: var(--border, #2a2f3e); margin: 0.25rem 0; }
-.config-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s; }
+.config-item { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s, border-color 0.15s; min-width: 0; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
+.config-item.picked { border-color: rgba(61, 214, 183, 0.45); }
 /* An open ... menu sits above the sections below it (a hover lift would
    otherwise trap it under them). */
 .config-item.menu-open { position: relative; z-index: 45; transform: none !important; }
-.config-info { flex: 1; min-width: 0; }
-.share-check { margin: 0 0.65rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
-.config-name { color: var(--text-primary, #fff); font-weight: 500; font-size: var(--fs-body); }
-.config-meta { color: var(--text-secondary, #777); font-size: var(--fs-small); margin-top: 2px; }
-.live-badge { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
+/* v2.1.1-beta.12: tick, name and buttons share the top row, so the buttons
+   no longer float in the middle of a tall card. */
+.config-top { display: flex; align-items: flex-start; gap: 0.6rem; }
+.config-title { flex: 1; min-width: 0; }
+.config-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+.share-check { margin: 0.2rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
+.config-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-body); line-height: 1.3; }
+.config-name-text { min-width: 0; overflow-wrap: anywhere; }
+.config-meta { color: var(--text-secondary, #777); font-size: var(--fs-meta); margin-top: 1px; }
+.config-used { margin-top: 2px; font-size: var(--fs-caption); color: var(--accent, #3dd6b7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.config-used.unused { color: var(--text-secondary, #8b95a7); font-style: italic; }
+.live-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
 .live-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .live-badge.paused { color: var(--text-secondary, #8b95a7); background: rgba(255, 255, 255, 0.05); border-color: var(--border, #2a2f3e); }
 .live-note { margin: 0.4rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); }
-.config-notes { margin-top: 4px; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
+.config-notes { margin-left: calc(13px + 0.6rem); font-size: var(--fs-meta); line-height: 1.45; color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
+.config-notes.clamped { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.notes-more { align-self: flex-start; margin-left: calc(13px + 0.6rem); padding: 0; background: none; border: none; color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
+.notes-more:hover { text-decoration: underline; }
 .config-notes a { color: var(--accent, #3dd6b7); text-decoration: none; }
 .config-notes a:hover { text-decoration: underline; }
 /* The header's left side takes the free width, so the notes box isn't squeezed to the name field's width. */
@@ -4543,7 +4827,6 @@ onMounted(() => {
 .notes-field span { font-size: var(--fs-caption); color: var(--text-secondary, #8b95a7); font-weight: 500; }
 .notes-field textarea { padding: 0.4rem 0.55rem; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); font-size: var(--fs-small); font-family: inherit; resize: vertical; }
 .notes-field textarea:focus { outline: none; border-color: var(--accent, #3dd6b7); }
-.config-actions { display: flex; gap: 0.5rem; }
 
 .btn-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 5px; color: var(--text-secondary, #aaa); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }
 .btn-icon:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
@@ -4901,6 +5184,7 @@ onMounted(() => {
 .preview-value-field { display: flex; flex-direction: column; gap: 0.15rem; }
 .preview-value-field span { color: var(--text-secondary, #666); font-size: var(--fs-caption); font-weight: 500; }
 .preview-value-field select { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); }
+.preview-value-hint { color: var(--text-secondary, #888); font-size: var(--fs-caption); line-height: 1.3; }
 .preview-value-field select:focus { outline: none; border-color: var(--accent, #3dd6b7); }
 .preview-value-field input[type='date'] { padding: 0.25rem 0.35rem; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border, #2a2f3e); border-radius: 4px; color: var(--text-primary, #fff); font-size: var(--fs-caption); color-scheme: dark; }
 :root[data-theme='light'] .preview-value-field input[type='date'] { color-scheme: light; }
@@ -5022,6 +5306,7 @@ onMounted(() => {
 :root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-secondary-sm:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .live-badge { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .config-used:not(.unused) { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .config-notes a { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-icon:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-icon.danger:hover { color: color-mix(in srgb, #f87171 55%, black); }

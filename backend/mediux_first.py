@@ -368,45 +368,137 @@ def after_scan() -> None:
         t.start()
 
 
-def check_all() -> Dict[str, int]:
-    """After the daily follow check: look for better-ranked creators (MediUX's
-    24 h cache, so at most one request per title a day). Never raises."""
-    out = {"titles": 0, "sent": 0}
-    for n, (group_id, media_type, id_type, item_id) in enumerate(titles()):
+def _feed_changes(full: bool):
+    """(changes, today) for the daily check: what MediUX's changed-sets feed
+    shows since the last daily check (state first_feed_date). changes is
+    None when the feed can't be read; on a full check it's an incomplete
+    answer (every title read), without asking MediUX."""
+    from datetime import date, timedelta
+    from . import mediux_client, mediux_follow as mf
+    today = mediux_client._utc_today()
+    if full:
+        return {"sets": set(), "entities": set(), "names": set(), "incomplete": True}, today
+    last = mf._get_state("first_feed_date")
+    try:
+        since = date.fromisoformat(last) if last else today - timedelta(days=1)
+    except ValueError:
+        since = today - timedelta(days=1)
+    if since < today - timedelta(days=mediux_client.FEED_DAYS - 1):
+        return {"sets": set(), "entities": set(), "names": set(), "incomplete": True}, today
+    return mediux_client.changes_since(since, today), today
+
+
+def _ask(media_type: str, tmdb_id: int, changes: Dict[str, Any]) -> bool:
+    """Read this title's sets from MediUX now? Only when the feed shows a
+    change for it (or can't tell), or nothing is cached yet."""
+    from . import mediux_client
+    if mediux_client.title_changed(media_type, int(tmdb_id), changes):
+        return True
+    kind = "show" if media_type == "tv" else "movie"
+    return mediux_client._read_cache(kind, int(tmdb_id), any_age=True) is None
+
+
+def check_all(full: bool = False) -> Dict[str, int]:
+    """After the follow check: look for better-ranked creators. MediUX asks
+    apps to sync from its feeds rather than check every title, so a title's
+    sets are read from MediUX only when the changed-sets feed since the last
+    daily check has a set for it (or can't tell, or nothing is cached); the
+    others are worked out from the sets cached before (a ranking change still
+    upgrades them). The weekly full check reads every title (MediUX's 24 h
+    cache), at most one a second, so removed sets are noticed. Never raises."""
+    from . import mediux_follow as mf
+    out = {"titles": 0, "sent": 0, "asked": 0}
+    stopped = False
+    fresh: Set[Tuple[str, int]] = set()
+    feed: Dict[str, Any] = {}  # read when the first title needs it
+
+    def changes() -> Optional[Dict[str, Any]]:
+        if "changes" not in feed:
+            try:
+                feed["changes"], feed["today"] = _feed_changes(full)
+            except Exception as e:
+                logger.warning("[MEDIUX_FIRST] Changed-sets feed failed: %s", e)
+                feed["changes"], feed["today"] = None, None
+        return feed["changes"]
+
+    def ask_for(media_type: str, tmdb) -> Optional[bool]:
+        """ask_mediux for refresh(): the full check reads through MediUX's
+        24 h cache as before; the daily check reads a title the feed points
+        to fresh, once, then works from the cache. None: MediUX is down."""
+        from . import mediux_client
+        if full:
+            if out["asked"]:
+                time.sleep(1.0)
+            out["asked"] += 1
+            return True
+        kind = "show" if media_type == "tv" else "movie"
+        if (kind, int(tmdb)) in fresh:
+            return False
+        ch = changes()
+        if ch is None:
+            return None  # MediUX is down: try again next run
+        if not _ask(media_type, tmdb, ch):
+            return False
+        if out["asked"]:
+            time.sleep(1.0)
+        out["asked"] += 1
+        if mediux_client.fetch_sets_now(kind, int(tmdb)) is None:
+            return None
+        fresh.add((kind, int(tmdb)))
+        return False
+
+    for group_id, media_type, id_type, item_id in titles():
         tmdb = _tmdb_for(media_type, id_type, item_id)
         if not tmdb:
             continue
-        if n:
-            time.sleep(1.0)
+        ask = ask_for(media_type, tmdb)
+        if ask is None:
+            stopped = True
+            break
         with _run_lock:
-            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=True)
+            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=ask)
         if res.get("skipped") in ("MediUX can't be read", MEDIUX_OFF):
+            stopped = True
             break
         out["titles"] += 1
         out["sent"] += len(res["sent"])
-    for group_id, _ikey, tmdb, tvdb in card_titles():
+    for group_id, _ikey, tmdb, tvdb in ([] if stopped else card_titles()):
         if is_on(group_id, "tv", tmdb, tvdb):
             continue  # MediUX first does its title cards itself
-        time.sleep(1.0)
+        ask = ask_for("tv", tmdb)
+        if ask is None:
+            stopped = True
+            break
         with _run_lock:
-            res = refresh_cards(group_id, tmdb, tvdb, ask_mediux=True)
+            res = refresh_cards(group_id, tmdb, tvdb, ask_mediux=ask)
         if res["state"] != "done":
             continue
         out["titles"] += 1
         out["sent"] += len(res["sent"])
-    for fn, rows in ((refresh_backdrop, backdrop_titles()), (refresh_thumb, thumb_titles())):
+    for fn, rows in ([] if stopped else ((refresh_backdrop, backdrop_titles()), (refresh_thumb, thumb_titles()))):
+        if stopped:
+            break
         for group_id, media_type, ikey, tmdb, tvdb in rows:
             if is_on(group_id, media_type, tmdb, tvdb):
                 continue  # MediUX first does its backdrop and thumb art itself
-            time.sleep(1.0)
+            ask = ask_for(media_type, tmdb)
+            if ask is None:
+                stopped = True
+                break
             with _run_lock:
-                res = fn(group_id, media_type, tmdb, tvdb, ask_mediux=True)
+                res = fn(group_id, media_type, tmdb, tvdb, ask_mediux=ask)
             if res["state"] == "skipped" and not res["errors"]:
                 continue
             out["titles"] += 1
             out["sent"] += len(res["sent"])
+    if not stopped and not full and feed.get("today"):
+        try:
+            mf._set_state("first_feed_date", feed["today"].isoformat())
+        except Exception as e:
+            logger.debug("[MEDIUX_FIRST] state save failed: %s", e)
     if out["titles"]:
-        logger.info("[MEDIUX_FIRST] Daily check: %d title(s), %d upgrade(s) sent", out["titles"], out["sent"])
+        logger.info("[MEDIUX_FIRST] %s check: %d title(s), %d read from MediUX, %d upgrade(s) sent",
+                    "Full" if full else "Daily", out["titles"], out["asked"], out["sent"])
     flush_notifications()
     return out
 

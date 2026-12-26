@@ -66,6 +66,9 @@ def setup(sets, seasons=(1, 2, 3, 4, 5), ranking=("willtong93", "pejamas"), mode
     mediux_client._write_cache("show", 1399, sets)
     mediux_client._get_sets = lambda kind, tmdb, force=False, strict=False: mediux_client._read_cache(kind, tmdb, any_age=True)
     mediux_client.is_enabled = lambda: True  # MediUX first does nothing while MediUX is off
+    # The daily check's changed-sets feed (never asked for real in tests): "can't tell", so titles are read.
+    mediux_client.changes_since = lambda since, until=None: {"sets": set(), "entities": set(), "names": set(),
+                                                             "incomplete": True}
     poster_mode.set_manual(GID, "tv", [{"tmdb_id": 1399, "tvdb_id": 383203}], mode)
 
 
@@ -263,10 +266,45 @@ def test_rule_from_mediux_title_cards_with_any_poster():
          set_fallbacks.make_cards) = keep
 
 
+def test_daily_check_reads_only_titles_the_feed_points_to():
+    """v2.1.1-beta.3: MediUX's "sync from feeds" rule. The daily check reads a
+    title's sets only when the changed-sets feed has a set for it; otherwise
+    it works from the cached sets. The weekly full check reads every title."""
+    setup([show_set("w", "willtong93", seasons=(1,))], seasons=(1,))
+    reads, asks = [], []
+    mediux_client.fetch_sets_now = lambda kind, t: reads.append((kind, t)) or mediux_client._read_cache(
+        kind, t, any_age=True)
+    real = mx.refresh
+    mx.refresh = lambda *a, **k: asks.append(k.get("ask_mediux")) or real(*a, **k)
+
+    def feed(*ids):
+        return lambda since, until=None: {"sets": set(), "entities": {("show", i) for i in ids}, "names": set(),
+                                          "incomplete": False}
+    try:
+        mediux_client._remember_id("shows", 1399, 50, None)
+        mediux_client.changes_since = feed(51)
+        mx.check_all()
+        assert reads == [] and asks == [False], (reads, asks)      # unchanged: the cache only
+        assert mf._get_state("first_feed_date") == mediux_client._utc_today().isoformat()
+        asks.clear()
+        mediux_client.changes_since = feed(50)
+        mx.check_all()
+        assert reads == [("show", 1399)] and asks == [False], (reads, asks)  # read fresh once, then the cache
+        reads.clear(); asks.clear()
+        mediux_client.changes_since = lambda since, until=None: None   # feed down: nothing done
+        mx.check_all()
+        assert not reads and not asks, (reads, asks)
+        mx.check_all(full=True)
+        assert asks == [True], asks                                     # weekly: every title, as before
+    finally:
+        mx.refresh = real
+
+
 if __name__ == "__main__":
     _harness.run([test_fill_from_ranked_creators_then_template, test_upgrade_when_better_creator_posts,
                   test_outage_never_falls_back_to_template, test_hand_change_is_kept,
                   test_leaving_the_mode_stops_following_what_it_sent, test_overlays_mode_and_gate,
                   test_title_cards_by_rank_per_episode, test_rules_accept_the_new_modes,
                   test_mediux_title_cards_for_a_simposter_design_show,
-                  test_rule_from_mediux_title_cards_with_any_poster])
+                  test_rule_from_mediux_title_cards_with_any_poster,
+                  test_daily_check_reads_only_titles_the_feed_points_to])

@@ -30,10 +30,21 @@ For the badge layers, each value gets its own setting: **None** (draw nothing), 
 ### Each layer's tabs
 
 - **Look**: the layer's own settings (image, text, font, colours), plus an optional **background box** and **outline** (text).
-- **Position**: a 3×3 **Pin to** grid and distances from that edge in pixels of the finished 2000×3000 poster.
+- **Position**: a 3×3 **Pin to** grid and distances from that edge in pixels of the finished 2000×3000 poster, and the layer's **Queue** (below).
 - **Show when**: the layer's own rules (see below).
 
 A ⚠ on a layer's header means something is incomplete, for example an image layer with no image, empty text, or a rule with no value. Hover it for the reason.
+
+### Queues
+
+A queue is a list of spots that its layers fill in order, so a layer that isn't shown leaves no gap. The Library flags starter uses one: NEW, STAY FOR THE CREDITS and LEAVING stack down the top left, and a title that's only leaving shows its LEAVING flag in the first spot.
+
+1. On a layer's **Position** tab, pick **New queue…** under **Queue**. The queue starts with two spots: the layer's own position and one just below it.
+2. On each other layer that should join, pick the same queue. A layer that joins goes last.
+3. Use the ↑ and ↓ buttons to change the order. The first layer that's shown takes spot 1, the next takes spot 2, and so on.
+4. Under **Spots**, set each spot's corner and its distances, or **Add a spot**. A new spot keeps the same step as the last two. Spots are shared, so a change shows on every layer in the queue.
+
+A queued layer takes its position from the queue, so its own position is hidden. **Take out of the queue** gives it back. If a queue has more layers than spots, the layers past the last spot aren't drawn when all of them are shown. Queues imported from Kometa files work the same way and can be changed here.
 
 ### Preview
 
@@ -104,15 +115,31 @@ Notes on some fields:
     - On Plex, audio language isn't available this way.
     - File-name rules on a show check the show's folder.
 
+## HDR, Atmos and the next episode
+
+- **HDR** (Dolby Vision, HDR10+, HDR10, HLG or SDR) and **Dolby Atmos** come from your media server (Plex, Jellyfin, Emby), else from a TRaSH-style file name (`[DV HDR10]`, `[TrueHD Atmos 7.1]`). Movies and title cards; a show poster has no file of its own.
+- **Days to the next episode** and `{next_air}` (today, tomorrow, a weekday within a week, else a date like Jan 12) come from TMDb's next announced episode, for shows.
+
+## Episode values
+
+Title cards have values of their own episode, for rules and text:
+
+- **Episode rating**: your media server's IMDb or TMDb score for the episode, else TMDb's (with 3 votes or more). `{episode_rating_source}` says which.
+- **Air date** and **days since the episode aired**, from TMDb. Below 0 before it airs.
+- **Premiere or finale**: Series premiere, Season premiere, Mid-season finale, Season finale or Series finale, from TMDb.
+
+TMDb's season is read once a day. Runtime, resolution, audio and subtitles also work on title cards.
+
 ## Text with values
 
 A **Text** layer can include values that are filled in per item. Use **+ Insert value…** in the Text box, or type them in curly braces:
 
 | Group | Values |
 |-------|--------|
-| Item | `{title}`, `{year}`, `{edition}` (Plex only), `{studio}` |
-| Video | `{resolution}`, `{video_codec}` |
-| Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}` |
+| Item | `{title}`, `{year}`, `{edition}` (Plex only), `{studio}`, `{next_air}` (Friday, Jan 12), `{next_air_date}`, `{days_to_next_air}` |
+| Video | `{resolution}`, `{video_codec}`, `{hdr_text}` (Dolby Vision, HDR10+, HDR10, HLG) |
+| Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}`, `{audio_language_text}` (EN) |
+| Episode (title cards) | `{episode_code}`, `{episode_title}`, `{episode}`, `{episode_rating}`, `{episode_rating_source}`, `{air_date}`, `{days_since_air}`, `{episode_flag}` ([Episode values](#episode-values)) |
 | Dates | `{countdown}` ([Countdowns](#countdowns)) |
 | Maintainerr | `{leaving}`, `{leaving_date}`, `{leaving_day}`, `{leaving_days}` ([Maintainerr leaving dates](ratings-and-lists.md#maintainerr-leaving-dates)) |
 | Seerr | `{requested_by}`, `{requested_by_all}`, `{requested_date}`, `{request_count}`, `{days_since_request}`, `{approved_by}`, `{seerr_status}`, `{requested_seasons}`, `{requested_season_count}` ([Seerr requesters](ratings-and-lists.md#seerr-requesters)) |
@@ -132,6 +159,16 @@ Ratings can be formatted the way Kometa does by adding a character before the cl
 - A layer using `{countdown}` without a date is never drawn; the layer shows a warning.
 
 Example: a text layer `{countdown} days to Christmas`, Countdown to Dec 25, with "Show when: Today is between Dec 1 and Dec 25". The number on a poster only changes when the poster is made again, so give the library groups using it a daily [Overlay Refresh](refresh.md). In the preview, **Pretend today is** shows the countdown for any day.
+
+## Network and streaming logos
+
+An **Image** layer placed Kometa-style (or the image next to a Text layer) can show the title's own logo instead of a picked image. Set **Source** to:
+
+- **TV network (logo)**: the network a show airs on (TMDb's first network). Movies have none.
+- **Where it streams (logo)**: TMDb's first subscription service for the title in the **Streaming country** (US to start).
+- **Where it streams and its network (logos side by side)**: both, streaming on the left. When they're the same (a Netflix original on Netflix) the logo shows once; a movie shows only where it streams.
+
+The logos come from simposter-assets' `logos` folder. **Logo width** and **Logo height** (Kometa px) are the box each logo is fitted into, after trimming its empty edges; **Gap between logos** spaces the pair. **Soft shadow** helps on a light poster. A title with no logo gets no layer. With **Box color** set to `auto`, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The **Streaming & network logos** starter overlay is a ready-made bottom-center pair.
 
 ## Badge sets and hide rules
 

@@ -33,6 +33,14 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
     if overlay_config_ids_below and not no_overlays:
         canvas = apply_overlay_config(canvas, None, "uniformlogo", metadata, overlay_config_ids_below)
 
+    # v2.1.0-beta.4: title behind the subject (subject_cutout.py, opt-in add-on)
+    from ..subject_cutout import Layering, title_of
+    from .universal import place_like_poster
+    # The subject is found on the raw background art, before any look, grain,
+    # matte, fade or overlay, then placed like the art (v2.1.0-beta.7).
+    layering = Layering(options, title_of(options), raw=bg, place=lambda m: place_like_poster(m, options))
+    layering.take(canvas, layering.logo and logo is not None, "logo")
+
     # Handle logo rendering if logo is provided
     if logo is not None:
         # Normalize SVG to raster if needed
@@ -112,22 +120,19 @@ def render_uniform_logo(bg: Image.Image, logo: Image.Image, options: dict) -> Im
             y = cy - new_h // 2
 
         if options.get("uniform_logo_shadow_enabled", False):
-            from ..drop_shadow import add_drop_shadow
-            shadowed, pad = add_drop_shadow(
-                logo_res,
-                opacity_pct=float(options.get("uniform_logo_shadow_opacity", 60)),
-                angle_deg=float(options.get("uniform_logo_shadow_angle", -45)),
-                distance_px=float(options.get("uniform_logo_shadow_distance", 8)),
-                size_px=float(options.get("uniform_logo_shadow_size", 15)),
-                shadow_color=_hex_to_rgb(str(options.get("uniform_logo_shadow_color", "#000000"))),
-            )
+            # 3D side (v2.1.0) then drop shadow, as one image.
+            from ..poster_looks import logo_with_effects
+            shadowed, pad = logo_with_effects(logo_res, options, W)
             canvas.paste(shadowed, (x - pad, y - pad), shadowed)
         else:
             canvas.paste(logo_res, (x, y), logo_res)
 
     # ------------- TEXT OVERLAY (outside logo check) -------------
     # The custom text, and a title card's second text box when it's on (v1.9.169).
+    canvas = layering.put_back(canvas)
+    layering.take(canvas, layering.text, "text")
     canvas = render_custom_texts(canvas, options)
+    canvas = layering.put_back(canvas)
 
     # Border?
     if options.get("border_enabled", False):

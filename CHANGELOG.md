@@ -1,5 +1,345 @@
 # Changelog
 
+## v2.1.1-beta.20 (2026-12-26)
+
+The 2.1.0 and 2.1.1 work comes back to `webui-overhaul-dev`.
+
+### Changed
+- **Merged `v2.1-test` into `webui-overhaul-dev`.** The dev image now has everything from 2.1.0-beta.1 to 2.1.1-beta.19 (the entries below). The merge takes the `v2.1-test` files as they are, so the v2.0.3 revert doesn't take them back out again.
+- Kept from v2.0.3: the last seen version may move down when it is newer than the running app (`set_last_seen_version`, `markVersionSeen`, What's new).
+
+### Notes for dev installs
+- An OMDb key saved in a 2.1.0 beta was dropped if Settings were saved on v2.0.3; enter it again. Keys that were never re-saved come back as they were.
+- What's new lists the notes since the last version seen on that install.
+
+## v2.1.1-beta.19 (2026-12-26)
+
+### Fixed
+- Where used: "Not in a preset yet" showed only once at least one overlay was in a preset; it now shows once the list has loaded (`whereUsedLoaded`). The Submit dialog's "optional" label sits on the same line as "Link for the credit".
+
+## v2.1.1-beta.18 (2026-12-26)
+
+Eighteenth test build of v2.1.1 on the `v2.1-test` branch: Submit to simposter-assets, pj's pick for letting people share their overlays.
+
+### Added
+- **Submit to simposter-assets** (`backend/overlay_submit.py`, `backend/api/overlay_submit.py`, `OverlaySubmitModal.vue`): `GET /api/overlay-configs/{id}/submission/preview` draws the overlay on a made-up picture with example values (400x600, or 800x450 for title cards and thumb art); `POST /api/overlay-configs/{id}/submission` returns a zip laid out like simposter-assets (`starter_overlays/<slug>.json`, `starter_overlays/images/<slug>/`, `starter_overlays/fonts/<slug>/`, `previews/overlays/starter-<slug>.jpg`). Uploaded images become `url` links (and `badge_assets` become `badge_urls`) to their place in simposter-assets; `min_version` is the running version. Description (200) and note (160) limits match the repository's check. The dialog links GitHub's upload page, which forks the repository and opens the pull request. Tests: `tests/test_overlay_submit.py`.
+- simposter-assets (e1217e4): `CONTRIBUTING.md`, `scripts/check_starters.py` and a `Starter overlays` workflow that checks pull requests and rewrites `index.json` after merges; 83e7b5a added the Leaving soon banner, Show status ribbon and Quality corner starters.
+
+## v2.1.1-beta.17 (2026-12-26)
+
+Seventeenth test build of v2.1.1 on the `v2.1-test` branch, from pj's picks: Where used, and the data for the show status ribbon and quality corner starters.
+
+### Added
+- **Where used** (`GET /api/overlay-configs/where-used`, `_preset_places()`): per overlay, the presets whose `overlay_config_ids` (or `_below`) include it, and the library groups and `posterModeRules` (label or tag) whose settings name those presets (any key ending in `presetId`, pieces included). Shown as one line on each card with the full list on hover; "Not in a preset yet" otherwise. Tests: `tests/test_overlay_where_used.py`.
+- **HDR and Atmos** (`hdr`, `hdr_text`, `atmos` in `item_facts`): Plex `DOVIPresent`, `colorTrc` and stream titles; Jellyfin/Emby `VideoRangeType` and audio `Profile`; else the file name (`quality_from_path`). `FACTS_VERSION` 3, so stored facts are read again.
+- **Next episode** (`next_air`, `next_air_date`, `days_to_next_air`; `overlay_engine.next_air_fields`): from TMDb's `next_episode_to_air`, read with the show status. Tests: `tests/test_quality_fields.py`.
+
+## v2.1.1-beta.16 (2026-12-26)
+
+Sixteenth test build of v2.1.1 on the `v2.1-test` branch. Docs and notes only: the six new starters pj picked are in simposter-assets (5025e2b), so they show in Starter overlays without a code change.
+
+### Changed
+- Docs (Overlays > Starter overlays): the Posters, Title cards and Thumb art tabs, the six new starters (Episode info strip, Language pills, Episode rating, Premiere and finale flags, Watched tick, Backdrop logos), Streaming & network logos, and the Library flags' new place.
+
+## v2.1.1-beta.15 (2026-12-26)
+
+Fifteenth test build of v2.1.1 on the `v2.1-test` branch: the data for pj's picks of new title card overlays (episode info strip, language pills, episode rating, premiere and finale flags, watched tick, backdrop logos).
+
+### Added
+- **Episode values** (`item_facts.episode_facts()`, `EPISODE_KEYS`): `episode_rating` and `episode_rating_source` (the media server's IMDb or TMDb score for the episode, else TMDb's episode `vote_average` with 3+ votes), `air_date`, `days_since_air` and `episode_flag` (Series premiere, Season premiere, Mid-season finale, Season finale, Series finale; from TMDb's `episode_type`, the season's last episode and the show's status). TMDb's season is cached a day (`tmdbseason:` in the ratings cache). Rule fields, text values and example values in the editor. Tests: `tests/test_episode_facts.py`.
+- **`{audio_language_text}`**: the audio language as two upper-case letters (eng → EN), in `build_context()` and the editor preview.
+
+### Changed
+- Bundled starters' notes cut to a line or two; the same in simposter-assets (70dad85), which also gets the spoiler blur starters, bigger Library flags and their preview pictures.
+
+## v2.1.1-beta.14 (2026-12-26)
+
+Fourteenth test build of v2.1.1 on the `v2.1-test` branch. pj asked how a user would put layers in a queue, since only a Kometa import could.
+
+### Added
+- **Queue editor** (`frontend/src/components/overlay/OverlayQueueEditor.vue`, on each layer's Position tab): pick **Not in a queue**, an existing queue or **New queue…** (starts with the layer's own position and a spot 140px below it); a joining layer goes last; ↑/↓ reorders by rewriting the members' `weight` (30, 20, 10...); spots are edited as corner plus distances in 2000×3000 poster pixels and written to every member's `queue_positions` (Kometa format, 1000×1500); **Add a spot** repeats the last step; rename and **Take out of the queue**. A queued layer hides its own position editor. A warning shows when a queue has more layers than spots. Docs: Overlays > Building, Queues.
+
+## v2.1.1-beta.13 (2026-12-26)
+
+Thirteenth test build of v2.1.1 on the `v2.1-test` branch, from pj's look at beta.12.
+
+### Changed
+- **Overlays page width**: up to 2400px (was 1680px) with a little more side padding, so a 2560px screen no longer leaves a fifth of the width empty.
+- **Starter overlays by image type**: tabs for Posters, Title cards and Thumb art & backdrops with counts; group chips only list the groups in that tab; the window opens on the kind of the Your overlays tab you came from (falls back to Posters when that tab has no starters); title card and thumb art cards use 16:9 pictures. The starter list API now returns each starter's `shape` (`poster`, `card` or `thumb`; `starter_shape()` in `overlay_starters.py`), tested in `test_starter_shape`.
+
+## v2.1.1-beta.12 (2026-12-26)
+
+Twelfth test build of v2.1.1 on the `v2.1-test` branch. pj asked for a cleaner Overlays page and Starter overlays window, with less wasted space.
+
+### Changed
+- **Your overlays cards** (`OverlayConfigManagerView.vue`): tick box, name, layer count and the Edit and ... buttons share a top row (the buttons used to sit halfway down a tall card); notes are cut to two lines with a **More**/**Less** link when longer; a ticked card gets an accent border. Cards are at least 340px wide (was 420px), top-aligned, and the page is up to 1680px wide (was 1400px), so a wide screen shows four columns.
+- **Starter overlays window** (`StarterOverlaysModal.vue`): All shows one grid in group order instead of a grid per group (a group of three left half a row empty); the window is up to 1180px wide (was 980px) and cards at least 168px (was 190px); the group name and a ✓ Added mark sit in a line above the name, so the Added tag no longer covers badges in the picture; descriptions show two lines.
+
+## v2.1.1-beta.11 (2026-12-26)
+
+Eleventh test build of v2.1.1 on the `v2.1-test` branch. pj asked for awards badges that show which award they're for, and picked icons with the award names.
+
+### Changed
+- **Awards season icons** (`backend/starter_overlays/images/awards/`, also in simposter-assets): the wreaths looked alike at badge size. Each award now has a coloured disc and a bold symbol: a clapperboard on black (Oscars), a globe on a stand on deep blue (Golden Globes), a TV on purple (Emmys), with a gold rim and symbol for won and silver for not won. Original drawings, not the statuettes or award logos.
+- **Award names on the pills**: "Up for {oscars_up_for} Oscars", "{oscars_won} Oscars" (gold) and "{oscars_lost} nominated" (silver); the Golden Globes say "Globes" to stay short. The icons are drawn a little larger (`addon_scale` 0.34) and the bottom-row pills are 350 Kometa px apart (was 180) so the wider pills don't touch. Same in the simposter-assets starters, with new preview pictures. An overlay already added keeps its old layers and icons until **Replace**.
+
+## v2.1.1-beta.10 (2026-12-25)
+
+Tenth test build of v2.1.1 on the `v2.1-test` branch, from screenshots of beta.9's Starter overlays window taken on the demo install.
+
+### Fixed
+- The window shrank when a group with fewer starters was picked, so the group buttons jumped; it now has a fixed height (`min(88vh, 920px)`, 92vh on a phone) and only the cards scroll.
+- On a phone (under 560 px) the group buttons took three rows and the credit was cut to "by…": the buttons now scroll sideways in one row, the credit is left off the cards (it's in the larger view) and the button fills the card's width.
+
+## v2.1.1-beta.9 (2026-12-25)
+
+Ninth test build of v2.1.1 on the `v2.1-test` branch, from pj: add the logos overlay, and make the Starter overlays window cleaner with a picture of what each overlay adds.
+
+### Changed
+- **Starter overlays window** (`StarterOverlaysModal.vue`), redesigned after a design review of the old list (text only, no picture, the layer count and credit given as much weight as the description, the Add button far from the name). Now 980 px wide, a grid of cards (190 px minimum, two across on a phone): each card shows the starter's `preview` (through `/api/proxy-image`, initials when it has none), an **Added** tag, the name, a three-line description, the credit and one Add / Replace / "Needs vX" button. Clicking a picture opens a larger view with the full description, layer count and the same button. The group buttons stay; group headings only show under **All**. Shorter intro line, Escape closes the larger view then the window, buttons at least 32 px tall, pictures have alt text and the group buttons say which is on (`aria-pressed`).
+
+### Added
+- simposter-assets (`6ba2948`): the **Streaming & network logos** starter (`streaming-network-logos.json`, needs v2.1.1-beta.8: streaming on the left, network on the right, bottom center, soft shadow), and a `group` on every starter there.
+
+## v2.1.1-beta.8 (2026-12-25)
+
+Eighth test build of v2.1.1 on the `v2.1-test` branch. pj wants network and streaming overlays as "just the logos", streaming on the left and network on the right at the bottom center.
+
+### Added
+- **Title logo layers.** A Kometa-placed image layer, or a text layer's addon image, takes `image_source` `network_logo` (TMDb's first network, shows only), `streaming_logo` (TMDb's first subscription service in the layer's `streaming_region`, US by default) or `streaming_network_logos` (both side by side, streaming first, once when they're the same logo). `overlay_engine.title_logo_urls()` maps the names with `normalize_provider_name()` / `normalize_studio_name()` to simposter-assets' logos (`get_asset_url()`); `title_logo_image()` trims each logo to what it draws and fits it into `logo_width` × `logo_height` Kometa px (default 190 × 64), joins a pair with `logo_gap` (40), and adds a soft shadow with `logo_shadow`. No logo, no layer. `needed_data()` loads the network and the streaming services the layer needs.
+- `back_color: "auto"` (or `"auto:#RRGGBBAA"` for the dark color) picks a light box behind a dark logo (HBO, Max, Paramount+) and the dark one otherwise.
+- Overlay Manager: the image **Source** list (Kometa placement) has the three logo choices, with Streaming country, Logo width/height, Gap and Soft shadow. The preview draws the logos from the item's network and streaming values (A real movie or show) or the Network and Streaming services test values, through the new `GET /api/title-logo` (a PNG in Kometa units).
+- Docs: Overlays → Building → Network and streaming logos. Tests: `test_title_logos.py`.
+
+### Fixed
+- **Paramount+, AMC+ and Apple TV+ logos.** simposter-assets' file names were turned into slugs without the "+", so `Paramount+.png`, `AMC+.png` and `apple tv+.png` shared a slug with `paramount.png`, `amc.png` and `Apple TV.png`, and whichever came later in logos.json won. `_name_to_slug()` now reads "+" as "plus" (`paramount-plus`, `amc-plus`, `apple-tv-plus`), and the network names "Paramount+", "Paramount+ with Showtime", "AMC+" and "A&E" map to their own logos.
+
+## v2.1.1-beta.7 (2026-12-25)
+
+Seventh test build of v2.1.1 on the `v2.1-test` branch, from pj's idea of groups in Starter overlays.
+
+### Added
+- **Starter overlay groups.** `/api/overlay-starters` now gives each starter a `group` and lists the groups in order (`STARTER_GROUPS`): `ratings` (Ratings), `informative` (Informative), `awards` (Awards), `network` (Networks & streaming), `spoilers` (Spoilers), `third_party` (Needs another app), `other` (Other). A starter file names its group with `"group": "awards"`; starters without one use the built-in list (`_KNOWN_GROUPS`): Audience Rating, Critic stamp and Ratings & info pills in Ratings; MediaInfo, Spec strip and Library flags in Informative; Award banner and the three Awards season starters in Awards; both Spoiler blur starters in Spoilers; Maintainerr - Leaving Soon in Needs another app. The Starter overlays window shows a heading per group and a row of group buttons to show one group. New test: every bundled starter lands in a named group.
+
+## v2.1.1-beta.6 (2026-12-25)
+
+Sixth test build of v2.1.1 on the `v2.1-test` branch. No code change in Simposter: pj said yes to reading Wikipedia for the Golden Globes and Emmys, and that runs in simposter-assets' daily job.
+
+### Changed
+- **Golden Globes and Emmys nominees from Wikipedia** (simposter-assets `f8dc81f`, data `499558e`). Wikidata lists mostly wins for these two. The award sets now name their English Wikipedia ceremony pages (`"wikipedia": ["{ordinal} Golden Globe Awards"]`, and for the Emmys the main and Creative Arts pages); `scripts/build_awards.py` reads each page's winners and nominees tables (winner = bold entry; a work mentioned again unlinked is matched to the same page's link), finds each linked work's Wikidata item and its TMDb/IMDb IDs, and replaces Wikidata's statements for that ceremony number. Results: One Battle After Another, 83rd Golden Globes 9 nominations, 4 won (was 3 of 3); Severance, 77th Emmys 24 nominations, 8 won (was 2 of 2); Shōgun, 76th Emmys 24, 19 won; The Pitt is up for 2 at the 84th Golden Globes (2027-01-10). Golden Globes: 1,569 statements for 660 titles; Emmys: 5,876 for 937. Docs (Overlays → Awards season) updated.
+
+## v2.1.1-beta.5 (2026-12-25)
+
+Fifth test build of v2.1.1 on the `v2.1-test` branch. pj OK'd a daily awards data job in simposter-assets ("we can make it daily then?").
+
+### Changed
+- **Ready-made awards data.** `awards_season._refresh()` first downloads `awards/data/<id>.json` from simposter-assets (`_fetch_data_file()`, `expand_data()`), which that repo's **Awards data** workflow builds from Wikidata every day at 07:17 UTC with `scripts/build_awards.py` (the same SPARQL query). The file is small tables (categories, ceremonies, titles with their TMDb/IMDb IDs, and one `[title, person, category, ceremony, won]` row per statement), so it downloads in about a second instead of the 24 to 52 s a live query took on pj's server. Simposter asks Wikidata itself only when the file is missing, names another Wikidata item than the award set, or its `updated_at` is more than 45 days old. The log says which source answered; `/api/awards-season` adds `source`.
+- The awards table is now checked once a day (`TABLE_MAX_AGE` 24 h, was 12 h), since nominations only change on nomination day and after the ceremony.
+- The workflow commits a file only when its nominations change, or when it's 30 days old, which keeps simposter-assets active so GitHub doesn't pause the schedule after 60 days without activity. If it ever stops, Simposter falls back to Wikidata after 45 days.
+- First run of the job (Dec 25): Oscars 6,004 statements for 2,401 titles (13 s), Golden Globes 364 for 245 (8 s), Emmys 472 for 250 (34 s). One Battle After Another: 13 Oscar nominations, 6 won. Wikidata's Golden Globes and Emmys mostly list wins only (the same film shows 3 of 3 Globes instead of 4 of 9), noted in the docs.
+- The three Awards season starters, their icons, previews and the award sets (`awards/index.json`, `oscars.json`, `golden_globes.json`, `emmys.json`) are now in simposter-assets (`9f610a0`), so the awards/index.json 404 is gone.
+
+## v2.1.1-beta.4 (2026-12-25)
+
+Fourth test build of v2.1.1 on the `v2.1-test` branch, on top of the MediUX feed change in beta.3, from pj's test of beta.2 (counts now right: One Battle After Another "won 6 of 13").
+
+### Fixed
+- **The preview didn't update when an award finished loading.** It said "still loading" until pj switched to Example values and back. `fetchItemMetadata()` now asks again every 4 seconds (up to 2 minutes) while `awards_note` says the award is still loading, and redraws.
+- **`/api/fonts/file?name=Liberation Sans` returned 404** on a Windows source run, so the preview drew the starters' text in the browser's default font, and a render fell back to DejaVu Sans or Arial. 26 layers in simposter-assets' starters and the three awards starters use Liberation Sans. It's now in `_OPEN_SUBSTITUTES` (Arimo, its source design, from Simposter's own font set), and the font file endpoint also looks for installed system fonts (Liberation Sans in the Docker image) and then the open look-alike, as the render does.
+
+## v2.1.1-beta.3 (2026-12-25)
+
+Third test build of v2.1.1 on the `v2.1-test` branch (image tag `v2.1-test`): MediUX's good-client rules (https://docs.mediux.io/api/guides/good-client/), from pj's ask.
+
+### Changed
+- **Sync from the feed, not every title.** The nightly checks no longer read every waiting, MediUX first or switchable title from MediUX. `/feeds/media-sets/{day}` entries name the title a set is for by MediUX id (`entity: {kind, id, title, year}`; checked against the live feed for 2026-12-25: 14 showSet/show, 6 movieSet/movie). New `mediux_ids` table: each title's MediUX id (and a film's collection id), learnt whenever its sets are read (`_fetch`), a 404 lookup kept as "MediUX doesn't know it". `mediux_client.changes_since()` / `changes_after()` collect the feed's set ids, entities and names over days, each ended day read once per process and today at most every 5 minutes (shared by every check in a run; `changed_set_ids()` now uses it); `title_changed()` says whether a title should be read: the feed was incomplete (a day missing or truncated, or older than 14 days), its id isn't known or was learnt over 30 days ago, its id (or, for a film, its collection's) is in the feed, or MediUX didn't know it and an entry has its name.
+  - **Titles waiting for a first set** (`mediux_noset.check`): each title's feed window starts at its own last look, so a title over the daily cap of 100 stays due. Titles the feed shows unchanged are marked looked at with no request. A title whose cached sets already have a set it would take (a ranking change) is read too. The weekly full check now reads only the due titles and the titles MediUX didn't know (their lookup again), not every waiting title.
+  - **MediUX first** (`mediux_first.check_all`): the daily check reads a title fresh (once, `fetch_sets_now`) only when the feed points to it or nothing is cached, then works from the cache; before, every title was read through the 24 h cache each day. The feed window is kept in `first_feed_date`. The weekly full check (`run_check(full)` now passes `full`) still reads every title through the 24 h cache, one a second, so removed sets are noticed (the feed can't show removals).
+  - **Switch to a higher-ranked creator** (`mediux_upgrade.check`): same rule, per title from its last look; unchanged titles use their cached sets (a ranking change still switches them), and the daily cap of 100 counts reads only.
+- Feed days are UTC days: the follow check's dates now use the UTC date. Before, with the container's time zone east of UTC, the 04:MM local check asked for a day that hadn't started in UTC, got a 404 and re-read every followed set.
+
+### Fixed
+- **429 with no Retry-After** now holds every request for 10 minutes (MediUX's guide), not 30 seconds.
+- **503** now holds every request until its Retry-After (30 s when none) instead of letting the next title's request through; the run still stops and tries again next time.
+
+## v2.1.1-beta.2 (2026-12-25)
+
+Second test build of v2.1.1 on the `v2.1-test` branch, from pj's test of beta.1 on One Battle After Another.
+
+### Fixed
+- **Counts were per person.** Wikidata lists a nomination on the film and on each person "for work" the film (three producers for Best Picture, the writer, the editor), and beta.1 counted each (category, person), so the film showed 10 won and 19 not won at the 98th Academy Awards instead of 6 of 13. `_count()` now counts a category once, and each person only in acting and hosting categories (by the category's English name, `?catLabel`, now in the query and the cache). Not won is nominations minus wins. The disk cache has a format number; beta.1's cache is asked again.
+- **Slow queries blocked the editor.** Wikidata took 52 s for the Golden Globes and 25 s for the Oscars on pj's server, and the preview waited. `table()` no longer waits when a copy exists (an old one is used while a new one loads in a background thread), and the editor's preview (`_preview` in the context) never waits: with no copy yet it starts the query and says "still loading". Real renders wait for the first answer only.
+- `/api/awards-season?refresh=true` asked the awards one after another (two to three minutes, so the Emmys hadn't answered when pj looked); it now asks all of them at once. Its answer adds `loading` and `error` per award. A Wikidata timeout says "the query ran past Wikidata's one-minute limit".
+- The missing simposter-assets `awards/index.json` is logged as "No award sets from simposter-assets (HTTP 404); using the built-in ones" (debug), and the log says "nomination entries", which counts people.
+
+### Added
+- An **Awards** line under a real movie's preview: "Oscars: won 6 of 13 (98th Academy Awards)", or why it's not known yet (`awards_note` from `/api/overlay-preview-metadata`).
+
+## v2.1.1-beta.1 (2026-12-25)
+
+First test build of v2.1.1 on the `v2.1-test` branch (image tag `v2.1-test`). 2.1.0 is what 2.1.0-beta.12 (`0ae7e87`) holds; this builds on it.
+
+### Added
+- **Awards season** (pj's idea). New `backend/awards_season.py`: one Wikidata SPARQL query per award, at most every 12 hours (cached in `config/cache/awards/`, the last good copy kept when Wikidata is down), lists every nomination (P1411) and win (P166) in the award's categories (`?cat (wdt:P31|wdt:P279|wdt:P361) wd:<award>`) at ceremonies of the last 10 years, on the title or on a person "for work" (P1686) the title, with the ceremony from the statement's P805 qualifier and its date from the ceremony's P585. Titles match by TMDb movie (P4947) or TV (P4983) ID, or IMDb ID (P345). Fields per award (`oscars`, `golden_globes`, `emmys`): `_up_for`, `_won`, `_lost`, `_days_to_ceremony`, `_days_since_ceremony`, `_ceremony_date`, `_ceremony`, for the title's next ceremony, else its latest; won and lost only after it. Award sets (Wikidata item, years) come from simposter-assets `awards/` (10 minutes) over `backend/awards/*.json`. `GET /api/awards-season` shows each award and the last answer's size (`?refresh=true` asks again). The render log line says e.g. "oscars: up for 13, 98th Academy Awards in 20 days".
+- Three bundled starters, **Awards season - Oscars / Golden Globes / Emmys**: "Up for N" with a gold wreath in the 60 days before the ceremony (row above), then won (gold) and not won (silver) pills on the bottom row, forever by default. Original icons (a wreath around a film reel, globe or TV, in `backend/starter_overlays/images/awards/`), not the statuettes. Not in simposter-assets yet.
+- Editor: an **Awards season** group of rule fields and `{values}`, example values with an **Awards ceremony** test value (20 days away / passed 40 days ago), and a real item's values from the server in the preview. Docs: Overlays → Awards season.
+- Not checked against live Wikidata from the build machine (its network can't reach Wikidata); tested with a recorded-shape answer.
+
+## v2.1.0-beta.12 (2026-12-25)
+
+Twelfth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).
+
+### Fixed
+- **"Show when uses awards_text, which Simposter doesn't know"** (pj, Award banner; also Ratings & info pills, and `leaving` in Library flags and Maintainerr starters). The editor only knew rule fields from its `FIELDS` list, though the engine reads any value in the overlay context. `fieldDef()` (overlayFields.ts) now falls back to the `{value}` list (`TEXT_VARIABLES`) as a text field, so every value a text layer can use works in a rule without a warning. Added as listed rule fields: **Awards line** (`awards_text`), **Award nominations**, **Emmy nominations**, **Golden Globe wins**. The rules worked before; only the warning and the field picker were wrong.
+- A rule on `leaving` (or `leaving_date`, `leaving_day`, `leaving_days`) alone now loads Maintainerr's dates (`needed_data()`); before, only a text layer using them did.
+- New test `test_starter_rule_fields.py`: every rule field a bundled starter uses is one the editor knows.
+
+## v2.1.0-beta.11 (2026-12-25)
+
+Eleventh test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`), from pj's test: Stick S02E08 looked blurred in the overlay preview though pj had watched it on Plex (EnglandPJ) and Silo (PJ97).
+
+### Added
+- **One person, a name per server.** A "Watched by" rule's value can list names, `EnglandPJ, PJ97` (`watched_state.rule_names()`). `fill()` skips a name the server doesn't have (`NoSuchUser`) instead of making the state unknown; only when none of the names is on the server is it unknown (never blurred). `check_condition()` (and the preview's `checkCondition`) treats is/is not on watched_by as "any of the names has watched it". Webhooks (`users_in_rules()`) count every listed name. Before, a rule naming the Plex account left every Silo card unblurred, and listing both made every card unknown.
+
+### Fixed
+- **"A real show" preview fell back to the test value.** When the server couldn't say who watched the episode, `/api/overlay-preview-metadata` left `watched_by` out and the editor used the "Watched the episode: Not yet" test value, so the card looked blurred while a real render (state unknown) would not blur it. pj saw this on Stick S02E08 in "A real show" mode. Now the editor uses only the server's answer there (unknown = not blurred, as on a real render), and the endpoint returns `watched_note` with the reason, shown as a **Watched** line under the preview ("Yes (EnglandPJ)", "Not yet, by ...", or "Can't tell: ..."), and logged (`[WATCHED] Preview of ...`). The editor also sends the names its rules use now (`watched_names`), so an unsaved rule is checked too; before, only the saved overlay's names were.
+- **Plex owner:** `_plex_watched()` now also counts the owner's play history (accountID 1), not only the watched marks Simposter's own Plex token sees. If that token belongs to another account, the owner's marks weren't what it saw.
+
+### Changed
+- The preview's **Watched the episode** test value (Example values) now says it is a test value and points to **A real show**. The rule field's hint and the spoiler blur docs explain the name list.
+
+## v2.1.0-beta.10 (2026-12-25)
+
+Tenth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): title behind the subject fixes from pj's test on Violent Night (two-line logo; "Night" showed through Santa's face and was mostly hidden).
+
+### Changed
+- **Per-line hidden check.** `Layering.put_back()` splits what the logo or text drew into lines (row bands with ink, split at 6 empty rows; `_lines()`) and draws the whole logo or text in front when the subject would cover more than `subject_max_hidden` percent of any one line (preset option, default 40; slider **Hide at most** on the Logo and Text tabs of both editors, and in Batch Edit). Replaces beta.6's whole-logo check (`MIN_VISIBLE`, in front only above 65% hidden), which let a two-line logo lose most of one line.
+
+### Fixed
+- **Gaps inside the subject.** `subject_cutout.fill_holes()` finds parts of the model's mask that are not subject but are fully enclosed by it (not joined to the art's edge; on a 256-px-wide copy, flood fill) and smaller than `MAX_HOLE` (2% of the art), and `subject_mask()` makes them solid, so a title can't show through a face the model was unsure of. Bigger openings and background that reaches the edge stay open. Cached masks are the model's raw output, so old cache entries get the fill too. About 0.15 s per poster.
+
+## v2.1.0-beta.9 (2026-12-25)
+
+Ninth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).
+
+### Added
+- **Instant spoiler blur on Jellyfin** (pj's ask). New `POST /api/webhook/jellyfin` for Jellyfin's Webhook plugin (Generic destination, Send All Properties; behind the webhook secret like the others). `watched_state.on_jellyfin_event()` counts an episode's `PlaybackStop` with `PlayedToCompletion` true, or `UserDataSaved` with `Played` true or `SaveReason` `TogglePlayed` (so marking unwatched blurs again), only for a `NotificationUsername` a "Watched by" rule names; anything else is ignored before any lookup. The show comes from `SeriesId` (dashes dropped) via each Jellyfin/Emby server's item metadata, else Simposter's cache; then `on_watched()` clears the watched cache and redraws the show's title cards after 20 s. `?test=true` only reports. It never makes posters.
+- Settings → Automation → Webhooks has a **Jellyfin (spoiler blur)** type with the address and plugin settings. Docs: spoiler blur page (Jellyfin setup), Webhooks page, architecture list.
+
+### Fixed
+- **Title behind the subject install failed on a source run with Python 3.10** (pj, Windows): pip has no `onnxruntime==1.32.0` there (1.24+ ship cp311+ wheels only), so the install stopped. `subject_cutout._install_runtime()` now tries the tested pins first and, when pip says no build fits, `RUNTIME_FALLBACK` (`onnxruntime>=1.19,<2` and unpinned flatbuffers/protobuf/packaging; 1.19 is the oldest that works with numpy 2), so Python 3.10 gets 1.23.2. The installed version is read from the runtime's dist-info for the card and the log. When nothing fits, the error names the Python version and platform and says to use 3.11+; other pip and download errors say "this computer" instead of "the container" outside Docker. Checked: pip resolution for cp310/win_amd64 (1.32.0 refused, 1.23.2 picked) and a real fallback install of 1.23.2 that loads U2-Net small and draws a mask.
+- Docs: source runs need Python 3.12+ (requirements pin numpy 2.5).
+
+## v2.1.0-beta.8 (2026-12-25)
+
+Eighth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`).
+
+### Added
+- **Simposter starter overlays** (simposter-assets `starter_overlays/`; the starters themselves need no app change), made at pj's ask and picked by pj from rendered previews. All `min_version` v2.1.0-beta.7, so older installs list them but can't add them, and each has a 400×600 preview in `previews/overlays/`:
+  - **Critic stamp** (`critic-stamp.json`): round Rotten Tomatoes critics stamp top-right, red for fresh and olive for rotten (`rt_critic_state`), with a smaller audience stamp (amber upright, grey spilled). Text layers only.
+  - **Spec strip** (`spec-strip.json`): a `box_only` bar along the bottom with a gold rule and five fixed slots: resolution, audio codec, channels (`gte`/`lt` on `audio_channels`), `{runtime_text}` and `{aspect_ratio_text}`. Text layers only.
+  - **Award banner** (`award-banner.json`): `{awards_text}` in a gold tab hanging from the top edge, only when awards are known. Text layers only.
+  - **Library flags** (`library-flags.json`): left-edge queue of NEW (`days_since_added` ≤ 14), STAY FOR THE CREDITS (`post_credits` during/after/both) and `LEAVING {leaving}` (Maintainerr). Text layers only.
+  - **Ratings & info pills** (`info_pills.json`): the bundled starter, now also served from simposter-assets. Its icons are in simposter-assets `starter_overlays/images/info-pack/`; each icon layer keeps `builtin_image` and gets a `url` there as a fallback. It replaces the bundled copy by id.
+
+### Fixed
+- Adding a starter overlay reported a layer's `builtin_image` as missing even when its `url` then downloaded the image (`overlay_starters.api_install_starter`). It's only reported missing when neither works.
+
+## v2.1.0-beta.7 (2026-12-25)
+
+Seventh test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`), after pj tried the test image.
+
+### Removed
+- **Retro film look** and the **3D logo** (pj: not useful). Gone from the editor (Image tab Look list, Logo tab 3D logo card), Batch Edit's preset fields, `backend/poster_looks.py` (`retro()`, `extrude_logo()`), `preset_compact` defaults and the docs (page renamed **Poster looks**). A preset saved on an earlier beta with `look_type: retro` or `uniform_logo_extrude_*` renders without them. Duotone and halftone stay.
+
+### Changed
+- **Title behind the subject works on the raw background art.** The model sees the image as downloaded, before any look, grain, matte, fade, vignette or overlay, and the mask is placed on the canvas like the art (zoom, shifts, canvas mode; `universal.place_like_poster()`), in both render paths. This replaces beta.6's "art without the look and grain". The cut-out is keyed by the raw art, so zoom and position changes reuse it too.
+
+## v2.1.0-beta.6 (2026-12-25)
+
+Sixth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): fixes from the test run on pj's library.
+
+### Fixed
+- **TMDb pill on Plex showed the Rotten Tomatoes audience score.** Plex can put one source's number under another's image in the item's `audienceRating`; `item_facts.from_plex_xml()` now reads each source from Plex's `<Rating image= type= value=>` children first and uses the item's own attributes only for gaps (never as TMDb). Facts cached before this (no version mark) are read again.
+- **Title behind the subject with a look or grain.** The subject is found on the art without the look and grain (`subject_cutout.needs_clean_reference()`, in both render paths), so halftone no longer breaks it and grain no longer makes every render a cache miss that runs the model again.
+- **Mask cache growth:** `config/cache/masks/` keeps the newest 400 masks.
+- **The subject can't hide the logo or text:** when it would cover more than 65% of what the logo or text drew, that part is drawn in front as usual, with a log line.
+- **Info pills covered the logo:** the Ratings & info pills starter puts its info pills (awards, runtime, aspect ratio, subtitles, post-credits) in a top-right column instead of bottom-left. An overlay already added keeps its layout until it is added again with Replace.
+- **Spoiler blur preview:** the overlay editor's real-show preview now uses who has watched the picked episode on the server (`/api/overlay-preview-metadata` returns `watched_by` for a config's "Watched by" rules); the "Watched the episode" test value only stands in when the server gives none.
+- Halftone spreads dark art over the full range before sizing the dots, so faces on dark posters keep their shape.
+- The 3D logo's default depth is 24 px (was 14 and hard to see). A preset saved on an earlier beta with the old default gets the new one.
+- Cut-out log lines name the title.
+
+## v2.1.0-beta.5 (2026-12-24)
+
+Fifth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): awards from MDBList.
+
+### Changed
+- **The Awards pill and award rules use MDBList first.** With an MDBList key, awards come from the `awards` line of MDBList's single-title lookup (IMDb's summary, e.g. "Won: Best Picture (Oscars, 2020). Plus 11 more wins & 18 nominations."); OMDb is asked only when there's no MDBList key or MDBList has nothing for the title. `item_facts.awards_for()`, `mdblist_client.get_awards()`.
+  - `mdblist_client.normalize()` keeps `awards` from single-title calls (None when absent); a title cached from a batch call is looked up once on its own, which also refreshes its ratings.
+  - `parse_awards()` reads both wordings. MDBList names only the top award, so Oscar and Emmy counts are 1 (or 0) there, and "Oscar winner" stands in for "3 Oscars"; totals of wins and nominations come through from both.
+- Field notes, the OMDb help text in Settings → Sources, the starter's notes and the docs (**Ratings & info pills → Awards: MDBList or OMDb**) say so.
+
+## v2.1.0-beta.4 (2026-12-24)
+
+Fourth test build of the v2.1.0 feature set, on the `v2.1-test` branch (image tag `v2.1-test`): title behind the subject. The betas moved here from `webui-overhaul-dev`, which is back on v2.0.3.
+
+### Added
+- **Title behind the subject** (`backend/subject_cutout.py`): the main subject of the art is drawn in front of the logo or the custom text. New preset options `subject_behind_logo` and `subject_behind_text` (editor: **Logo tab → Behind the subject**, **Text tab → Behind the subject**; also in Batch Edit's preset fields). Render order: background, logo and text, the subject cut from the art, then the overlays above the logo. Both render paths (full render and the overlay-cache path) do this.
+- **An opt-in add-on, not in the image.** **Settings → Advanced → Title behind the subject** installs ONNX Runtime 1.32.0 (MIT, about 80 MB, `pip install --target` with its pinned pure dependencies) and one model into `config/addons/cutout/`, so it stays through container updates, with progress and a clear message when pip or the download fails. **Remove** deletes it and the mask cache. The runtime folder is named for the Python and CPU, so a new image with another Python asks for a reinstall. API: `GET /api/subject-cutout`, `POST /api/subject-cutout/install`, `POST /api/subject-cutout/remove`.
+  - Models, from the rembg project's releases, checked against their SHA-256: **Best edges** `isnet-general-use.onnx` (178,648,008 bytes, 1024 px input; IS-Net code Apache-2.0, trained on DIS5K, which has its own terms of use) and **Fast** `u2netp.onnx` (4,574,861 bytes, 320 px input, Apache-2.0). Measured on a 2-core 2.1 GHz Xeon: about 1.1 to 1.3 s and 0.2 s per poster.
+- Masks are cached in `config/cache/masks/` by the art, so a re-render doesn't run the model again. Art with no clear subject (under 1% or over 85% of the poster) renders as usual, and the log says why.
+- Docs page **Title behind the subject** (Guide).
+
+## v2.1.0-beta.3 (2026-12-24)
+
+Third test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: spoiler blur for title cards.
+
+### Added
+- **Watched by** rule field (`watched_by`, `backend/watched_state.py`): which of the people a rule names have watched a title card's episode. A card is one image for everyone, so it follows one named person; names match without case across a library's servers.
+  - Plex: the server's accounts (`/accounts`); the owner by Plex's watched mark (`viewCount` in `/allLeaves`), anyone else by their play history (`/status/sessions/history/all?accountID=`, read once per person and kept 10 minutes).
+  - Jellyfin/Emby: `/Users`, then `/Users/{id}/Items?ParentId=<show>&IsPlayed=true`.
+  - Silo: profiles of the key's account by the season's episode list read as that profile (`user_data.played`; a PIN profile only when it's the primary one with its PIN saved), other accounts' profiles by each episode's detail (`/admin/users/{id}/profiles/{pid}/catalog/items/{id}`).
+  - Unknown (not a title card, no such person, server unreachable) never passes, so a lookup failure can't blur every card; the render log says why. Results are kept 10 minutes per show and person.
+  - Title card values now carry the show's key and labels (`show_rating_key`, `labels` from the scan), so a label rule works on title cards too.
+- **Spoiler blur starter overlays** (`backend/starter_overlays/spoiler_blur.json`, title card shape): **one person** (whole-overlay rule "Watched by is not <person>", nothing blurred until a real person is picked) and **show label** (label `spoiler`, Plex). Both draw a blur of 60 over the card and the episode code sharp on top. Starter overlays can now set `shape`.
+- **Tautulli**: a `watched` action (Tautulli's Watched trigger) or `playback.stop` for an episode from the person a Watched by rule names redraws that show's title cards about 20 seconds later (`watched_state.on_watched`), whatever `event_types` says; anyone else watching is ignored. Scheduled Overlay Refresh runs check watched state for every server, which covers Jellyfin, Emby and Silo.
+- Overlay editor: the Watched by field with a list of the people on your servers (`GET /api/watched-users`), and a **Watched the episode** test value in the preview.
+- Docs: new page Overlays → Spoiler blur; Tautulli JSON fields in Webhooks.
+
+## v2.1.0-beta.2 (2026-12-24)
+
+Second test build of the v2.1.0 feature set, on `webui-overhaul-dev` only: poster looks and the 3D logo.
+
+### Added
+- **Poster looks** (`backend/poster_looks.py`): a Look card on the Image tab of both editors (movies and TV), saved in the preset. It changes only the background, right after it's placed on the canvas and before mattes, fades, vignette, grain, logo, text and overlays, in both render paths (`build_base_poster` and the overlay-cache path in `rendering.py`).
+  - **Duotone**: greyscale with a gentle S-curve, mapped to a shadows and a highlights colour, or both taken from the poster (`look_from_poster`).
+  - **Halftone**: a dot grid with every other row offset, drawn at 2x and scaled down; ink dots on paper (`mono`, two colours) or dots in the poster's own colours (`color`); dot size scales with the canvas.
+  - **Retro film**: lifted blacks, softer whites, warm highlights and cool shadows, less saturation, a warm light leak from one edge, dust and scratches. Seeded from the poster, so it's repeatable and posters don't all match.
+  - `look_strength` mixes the look with the original. No new packages (Pillow and numpy only).
+- **3D logo**: a 3D logo card next to Drop shadow on the Logo tab (`uniform_logo_extrude_*`). Stacked copies of the logo's shape, shaded darker towards the back, in a darker shade of the logo or a picked colour, plus an optional light edge on the face. The light angle works like the drop shadow's, and the drop shadow is cast by the logo and its side together (`logo_with_effects`). Uniform logo templates (posters, thumb art, title cards, backdrops, collections).
+- Template Manager's type-in form has the new Look and 3D logo fields; compact preset exports leave their defaults out.
+- Docs: new page Using Simposter → Poster looks and 3D logo; Poster editor links to it.
+
+## v2.1.0-beta.1 (2026-12-24)
+
+First test build of the v2.1.0 feature set (overlay pack, poster looks, spoiler blur, subject cut-out), on `webui-overhaul-dev` only. This one adds the overlay pack.
+
+### Added
+- **Ratings & info pills starter overlay** (`backend/starter_overlays/info_pack.json`): rating pills in the top-left corner (IMDb and TMDb with a green, amber or red outline by score; Rotten Tomatoes critics with a tomato or a splat; Rotten Tomatoes audience with full or spilled popcorn) and info pills in the bottom-left (awards, runtime, aspect ratio, subtitle languages, post-credits scene). Each group is a Kometa-style queue, so a pill with no value leaves no gap. The icons are Simposter's own drawings (`scripts/make_info_pack.py` draws them and writes the JSON) and ship in `backend/starter_overlays/images/info-pack/`; a starter layer can now name a shipped image with `builtin_image`, copied into Your images when the starter is added.
+- **Item facts** (`backend/item_facts.py`): new overlay rule fields and text values `imdb_rating`, `tmdb_rating`, `rt_critic`, `rt_audience` (0-100), `rt_critic_state` (fresh/rotten), `rt_audience_state` (upright/spilled), `runtime` and `{runtime_text}`, `aspect_ratio` and `{aspect_ratio_text}`, `subtitle_language`, `subtitle_count` and `{subtitles}`, `post_credits` and `{post_credits_text}`, `oscar_wins`, `oscar_nominations`, `emmy_wins`, `emmy_nominations`, `golden_globe_wins`, `award_wins`, `award_nominations` and `{awards_text}`.
+  - Read live from the item's media server once (Plex `/library/metadata`, Jellyfin/Emby `/Items` with MediaStreams, Silo `/catalog/items/{id}` plus the admin listing for RT scores the viewer catalog hides) and kept in a new `item_facts` table for a week. Title cards read the episode.
+  - Plex ratings follow their rating image: `rottentomatoes://` fills the RT fields and Plex's ripe/rotten and upright/spilled marks, `imdb://` fills IMDb, `themoviedb://` fills TMDb. Jellyfin/Emby CriticRating is RT critics; their CommunityRating has no fixed source, so it isn't used as IMDb. Silo has IMDb, TMDb and both RT scores but no fresh/rotten mark; 60% or more counts as fresh or upright everywhere a mark is missing.
+  - Gaps: MDBList (IMDb, RT critics, RT audience; needs the key), TMDb (user score, runtime, post-credits keywords `duringcreditsstinger`/`aftercreditsstinger`, movies only), OMDb (awards, needs the new key).
+  - The render log's data line has an "item info" part with the values found and why any are missing.
+- **OMDb key** in Settings → Sources (`omdb.apiKey`, env `OMDB_API_KEY`, masked like the other keys), with a Test button (`POST /api/test-omdb`).
+- Overlay editor: the new fields in the Rules editor (Ratings and a new Info group) and Insert value list, example values in the preview, and Rotten Tomatoes critics % / RT audience % test boxes. A real title in the preview fetches its own values.
+- Docs: new page Overlays → Ratings & info pills (where each value comes from per server, keys, field names); OMDb in Settings and Environment.
+
+### Changed
+- **Version numbers**: X.Y.Z, where Y is a feature set and Z a fix. Pre-releases such as `v2.1.0-beta.1` sort before their release in the update check, What's new, starter overlay `min_version` and the last seen version (`parse_version`, `compareVersions`, `_version_tuple`); `scripts/check_version.py` accepts them.
+- Rules editor: fields whose note mentions MDBList as a fallback are no longer hidden without an MDBList key; only "Needs an MDBList API key" fields are.
+
 ## v2.0.3 (2026-12-24)
 
 The 2.1.0 betas are off `webui-overhaul-dev` and on their own test branch.

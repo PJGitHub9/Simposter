@@ -1356,7 +1356,7 @@ def _run_check_locked(full: bool) -> Dict[str, Any]:
     if not result.get("skipped_outage"):
         try:
             from . import mediux_first
-            mediux_first.check_all()
+            mediux_first.check_all(full)
         except Exception as e:
             logger.warning("[MEDIUX_FIRST] Daily check failed: %s", e)
         try:
@@ -1401,7 +1401,7 @@ def _run_follow_check(full: bool = False) -> Dict[str, Any]:
         wanted = _wanted_rows()
         if not rows and not wanted:
             return result
-        today = date.today()
+        today = mediux_client._utc_today()  # the feed's days are UTC days
         followed = {str(r["set_id"]) for r in rows} | {str(w["set_id"]) for w in wanted}
         if full:
             targets = followed

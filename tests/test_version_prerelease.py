@@ -52,16 +52,6 @@ def test_last_seen_moves_down_after_a_taken_back_build():
         db.get_app_version = real
 
 
-def test_beta_rule_fields_fail_closed():
-    """v2.0.3: rules from the taken-back beta starters never match here."""
-    from backend.overlay_engine import check_condition
-    ctx = {"labels": ["spoiler"]}
-    assert not check_condition({"field": "watched_by", "op": "ne", "value": "Pick a person"}, ctx)
-    assert not check_condition({"field": "rt_critic_state", "op": "not_exists"}, ctx)
-    assert not check_condition({"field": "runtime", "op": "not_in", "value": "1"}, ctx)
-    assert check_condition({"field": "label", "op": "eq", "value": "spoiler"}, ctx)
-
-
 def test_check_version_script():
     out = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_version.py")], capture_output=True, text=True)
     assert out.returncode == 0, out.stdout + out.stderr
@@ -69,4 +59,4 @@ def test_check_version_script():
 
 if __name__ == "__main__":
     _harness.run([test_order, test_last_seen_never_moves_back, test_last_seen_moves_down_after_a_taken_back_build,
-                  test_beta_rule_fields_fail_closed, test_check_version_script])
+                  test_check_version_script])

@@ -1,0 +1,212 @@
+{
+ "version": 1,
+ "overlays": [
+  {
+   "id": "starter-awards-season-emmys",
+   "name": "Awards season - Emmys",
+   "description": "Bottom left, for shows: 'Up for 12 Emmys' before the ceremony, then how many it won (gold) and didn't win (silver).",
+   "notes": "Simposter's own design and icons. Nominations and wins come from Wikidata and Wikipedia, checked once a day.",
+   "credit": {
+    "author": "Simposter",
+    "url": "https://pjgithub9.github.io/Simposter/"
+   },
+   "min_version": "v2.1.1-beta.1",
+   "streaming_region": "US",
+   "conditions": [],
+   "fonts": [],
+   "elements": [
+    {
+     "type": "text_label",
+     "placement": "kometa",
+     "name": "Up for",
+     "text": "Up for {emmys_up_for} Emmys",
+     "font_family": "Liberation Sans",
+     "font_weight": "700",
+     "font_size": 38,
+     "font_color": "#FFFFFF",
+     "back_color": "#262A36E8",
+     "back_line_color": "#FFFFFF26",
+     "back_line_width": 2,
+     "back_radius": 36,
+     "back_padding": 18,
+     "back_height": 74,
+     "addon_position": "left",
+     "addon_offset": 10,
+     "addon_scale": 0.34,
+     "builtin_image": "awards/emmys-gold.png",
+     "url": "https://raw.githubusercontent.com/PJGitHub9/simposter-assets/main/starter_overlays/images/awards/emmys-gold.png",
+     "queue": "awards-before",
+     "queue_positions": [
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 30,
+       "vertical_offset": 118
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 310,
+       "vertical_offset": 118
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 590,
+       "vertical_offset": 118
+      }
+     ],
+     "weight": 15,
+     "conditions": [
+      {
+       "field": "emmys_days_to_ceremony",
+       "op": "lte",
+       "value": 60
+      },
+      {
+       "field": "emmys_up_for",
+       "op": "gte",
+       "value": 1
+      }
+     ],
+     "horizontal_align": "left",
+     "vertical_align": "bottom",
+     "horizontal_offset": 30,
+     "vertical_offset": 118
+    },
+    {
+     "type": "text_label",
+     "placement": "kometa",
+     "name": "Won",
+     "text": "{emmys_won} Emmys",
+     "font_family": "Liberation Sans",
+     "font_weight": "700",
+     "font_size": 38,
+     "font_color": "#FFD666",
+     "back_color": "#262A36E8",
+     "back_line_color": "#FFFFFF26",
+     "back_line_width": 2,
+     "back_radius": 36,
+     "back_padding": 18,
+     "back_height": 74,
+     "addon_position": "left",
+     "addon_offset": 10,
+     "addon_scale": 0.34,
+     "builtin_image": "awards/emmys-gold.png",
+     "url": "https://raw.githubusercontent.com/PJGitHub9/simposter-assets/main/starter_overlays/images/awards/emmys-gold.png",
+     "queue": "awards",
+     "queue_positions": [
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 30,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 380,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 730,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 1080,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 1430,
+       "vertical_offset": 30
+      }
+     ],
+     "weight": 14,
+     "conditions": [
+      {
+       "field": "emmys_won",
+       "op": "gte",
+       "value": 1
+      }
+     ],
+     "horizontal_align": "left",
+     "vertical_align": "bottom",
+     "horizontal_offset": 30,
+     "vertical_offset": 30
+    },
+    {
+     "type": "text_label",
+     "placement": "kometa",
+     "name": "Not won",
+     "text": "{emmys_lost} nominated",
+     "font_family": "Liberation Sans",
+     "font_weight": "700",
+     "font_size": 38,
+     "font_color": "#E6EAF0",
+     "back_color": "#262A36E8",
+     "back_line_color": "#FFFFFF26",
+     "back_line_width": 2,
+     "back_radius": 36,
+     "back_padding": 18,
+     "back_height": 74,
+     "addon_position": "left",
+     "addon_offset": 10,
+     "addon_scale": 0.34,
+     "builtin_image": "awards/emmys-silver.png",
+     "url": "https://raw.githubusercontent.com/PJGitHub9/simposter-assets/main/starter_overlays/images/awards/emmys-silver.png",
+     "queue": "awards",
+     "queue_positions": [
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 30,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 380,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 730,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 1080,
+       "vertical_offset": 30
+      },
+      {
+       "horizontal_align": "left",
+       "vertical_align": "bottom",
+       "horizontal_offset": 1430,
+       "vertical_offset": 30
+      }
+     ],
+     "weight": 13,
+     "conditions": [
+      {
+       "field": "emmys_lost",
+       "op": "gte",
+       "value": 1
+      }
+     ],
+     "horizontal_align": "left",
+     "vertical_align": "bottom",
+     "horizontal_offset": 30,
+     "vertical_offset": 30
+    }
+   ]
+  }
+ ]
+}

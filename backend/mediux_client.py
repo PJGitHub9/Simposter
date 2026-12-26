@@ -191,7 +191,10 @@ _memo: Dict[str, Tuple[float, _Resp]] = {}
 _memo_locks: Dict[str, threading.Lock] = {}
 _memo_guard = threading.Lock()
 _hold_until = 0.0
-_RETRY_AFTER_DEFAULT = 30.0
+# A 429 with no Retry-After: MediUX's guide asks for at least 10 minutes.
+_RETRY_AFTER_DEFAULT = 600.0
+# A 503 with no Retry-After (its usual one is ~30 s).
+_UNAVAILABLE_DEFAULT = 30.0
 _RETRY_AFTER_MAX = 600.0
 _ETAG_KEEP_SECONDS = 30 * 86400
 
@@ -229,12 +232,12 @@ def _etag_put(path: str, etag: str, body: str) -> None:
         logger.debug("[MEDIUX] etag store failed: %s", e)
 
 
-def _retry_after(r) -> float:
+def _retry_after(r, default: float = _RETRY_AFTER_DEFAULT) -> float:
     try:
         v = float((r.headers or {}).get("Retry-After"))
         return min(max(v, 1.0), _RETRY_AFTER_MAX)
     except (TypeError, ValueError):
-        return _RETRY_AFTER_DEFAULT
+        return default
 
 
 def _request(path: str) -> _Resp:
@@ -244,7 +247,7 @@ def _request(path: str) -> _Resp:
         wait = held_seconds()
         if wait > 0:
             if wait > _RETRY_AFTER_CAP:
-                raise _RateLimited("MediUX rate limit (asked to wait %d s)" % round(wait))
+                raise _RateLimited("MediUX asked us to wait %d s" % round(wait))
             time.sleep(wait)
         headers = _headers()
         stored = _etag_get(path)
@@ -257,7 +260,10 @@ def _request(path: str) -> _Resp:
         if r.status_code == 304 and stored:
             return _Resp(200, {"ETag": stored[0]}, stored[1])
         if r.status_code == 503:
-            # MediUX's API is down (its Retry-After is ~30 s): don't wait for it.
+            # MediUX's API is down: nothing is sent until its Retry-After has
+            # passed (requests in that time fail at once), and this request
+            # fails rather than waiting, so a check stops for this run.
+            _hold_until = max(_hold_until, time.time() + _retry_after(r, _UNAVAILABLE_DEFAULT))
             raise _Failed("MediUX is temporarily unavailable")
         if r.status_code == 429:
             _hold_until = max(_hold_until, time.time() + _retry_after(r))
@@ -406,6 +412,7 @@ def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
     family = "movies" if media_type == "movie" else "shows"
     mid = _lookup(family, tmdb_id)
     if mid is None:
+        _remember_id(family, tmdb_id, None, None)
         return []
     with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
         f_assets = pool.submit(_json, "/%s/%d/assets" % (family, mid))
@@ -423,6 +430,7 @@ def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
             if isinstance(cid, int):
                 for k, v in _set_info("collections", cid).items():
                     info.setdefault(k, v)
+            _remember_id(family, tmdb_id, mid, cid if isinstance(cid, int) else None)
         else:
             jobs = {}
             for season in (detail.get("seasons") or [])[:_MAX_SEASONS]:
@@ -435,6 +443,7 @@ def _fetch(media_type: str, tmdb_id: int) -> List[Dict[str, Any]]:
                 res = f.result() or {}
                 season_assets[n] = res.get("posters") or []
                 season_episodes[n] = res.get("episodes") or []
+            _remember_id(family, tmdb_id, mid, None)
     return _build_sets(assets, season_assets, info, season_episodes)
 
 
@@ -574,34 +583,189 @@ FEED_INCOMPLETE = "*"
 
 def changed_set_ids(since, until=None) -> Optional[set]:
     """Ids (as strings) of sets created or changed from `since` to `until`
-    (dates, inclusive; until defaults to today), from /feeds/media-sets/{day}.
-    None when MediUX is unavailable. If a day is missing (404) or truncated,
-    the result also holds FEED_INCOMPLETE: the caller should re-read every
-    followed set instead of trusting the list."""
-    from datetime import date, timedelta
-    until = until or date.today()
-    out: set = set()
+    (UTC dates, inclusive; until defaults to today, UTC), from
+    /feeds/media-sets/{day}. None when MediUX is unavailable. If a day is
+    missing (404) or truncated, the result also holds FEED_INCOMPLETE: the
+    caller should re-read every followed set instead of trusting the list."""
+    ch = changes_since(since, until)
+    if ch is None:
+        return None
+    out = set(ch["sets"])
+    if ch["incomplete"]:
+        out.add(FEED_INCOMPLETE)
+    return out
+
+
+# --- Which titles changed (MediUX's "sync from feeds" rule) -------------------
+#
+# The feed's entries name the title a set is for by MediUX's own id
+# (entity: {kind: show|movie|collection|..., id, title, year}), not by TMDb id.
+# `mediux_ids` keeps each title's MediUX id (and a film's collection id), learnt
+# whenever the title's sets are read, so a daily check can tell from the feed
+# which of its titles have new or changed sets and read only those.
+# A title MediUX doesn't know (its lookup was a 404) has no id yet: it is
+# matched to feed entries by name, and its lookup is tried again by the
+# weekly full check.
+
+_ID_RECHECK_SECONDS = 30 * 86400  # re-learn a title's id (and collection) monthly
+_FEED_DAY_KEEP = 20
+_feed_days: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_feed_lock = threading.Lock()
+
+
+def _ids_table(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS mediux_ids (family TEXT NOT NULL, tmdb_id INTEGER NOT NULL, "
+                 "mediux_id INTEGER, collection_id INTEGER, checked_at REAL, PRIMARY KEY (family, tmdb_id))")
+
+
+def _family(media_type: str) -> str:
+    return "movies" if media_type == "movie" else "shows"
+
+
+def _remember_id(family: str, tmdb_id: int, mid: Optional[int], collection_id: Optional[int]) -> None:
+    try:
+        with db.get_db() as conn:
+            _ids_table(conn)
+            conn.execute("INSERT OR REPLACE INTO mediux_ids VALUES (?,?,?,?,?)",
+                         (family, int(tmdb_id), mid, collection_id, time.time()))
+            conn.commit()
+    except Exception as e:
+        logger.debug("[MEDIUX] id store failed: %s", e)
+
+
+def known_id(media_type: str, tmdb_id: int) -> Optional[Dict[str, Any]]:
+    """{mediux_id (None: MediUX doesn't know the title), collection_id,
+    checked_at} as last learnt, or None when never learnt."""
+    try:
+        with db.get_db() as conn:
+            _ids_table(conn)
+            r = conn.execute("SELECT mediux_id, collection_id, checked_at FROM mediux_ids WHERE family=? AND "
+                             "tmdb_id=?", (_family(media_type), int(tmdb_id))).fetchone()
+    except Exception:
+        return None
+    if not r:
+        return None
+    return {"mediux_id": r[0], "collection_id": r[1], "checked_at": float(r[2] or 0)}
+
+
+def _norm(title: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(title or "").lower())
+
+
+def _utc_today():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).date()
+
+
+def _read_feed_day(day) -> Dict[str, Any]:
+    """One day of /feeds/media-sets as {sets, entities, names, incomplete}.
+    A day that had ended when it was read only loses entries later (a set
+    edited again moves to its new day), so it is read once per process;
+    today is read again after _MEMO_SECONDS. Raises _Failed."""
+    key = day.isoformat()
+    with _feed_lock:
+        hit = _feed_days.get(key)
+    if hit and (hit[0] > day.toordinal() or time.time() - hit[1].get("_at", 0) < _MEMO_SECONDS):
+        return hit[1]
+    out: Dict[str, Any] = {"sets": set(), "entities": set(), "names": set(), "incomplete": False,
+                           "_at": time.time()}
+    r = _get("/feeds/media-sets/%s" % key)
+    if r.status_code == 404:
+        out["incomplete"] = True
+    else:
+        try:
+            body = r.json()
+        except ValueError:
+            raise _Failed("MediUX returned an unreadable feed")
+        for x in (body.get("data") if isinstance(body, dict) else None) or []:
+            if not isinstance(x, dict) or x.get("id") is None:
+                continue
+            out["sets"].add(str(x["id"]))
+            ent = x.get("entity") if isinstance(x.get("entity"), dict) else {}
+            kind = str(ent.get("kind") or "")
+            if kind and ent.get("id") is not None:
+                try:
+                    out["entities"].add((kind, int(ent["id"])))
+                except (TypeError, ValueError):
+                    pass
+            if kind and _norm(ent.get("title")):
+                out["names"].add((kind, _norm(ent.get("title"))))
+        if ((body.get("meta") or {}) if isinstance(body, dict) else {}).get("truncated"):
+            out["incomplete"] = True
+    with _feed_lock:
+        # Keyed with the UTC day it was read on: an ended day read after it ended is final.
+        _feed_days[key] = (_utc_today().toordinal(), out)
+        if len(_feed_days) > _FEED_DAY_KEEP:
+            for k in sorted(_feed_days)[:-_FEED_DAY_KEEP]:
+                _feed_days.pop(k, None)
+    return out
+
+
+def changes_since(since, until=None) -> Optional[Dict[str, Any]]:
+    """What changed on MediUX from `since` to `until` (UTC dates, inclusive;
+    until defaults to today, UTC), from /feeds/media-sets/{day}:
+    {sets, entities, names, incomplete}. `incomplete` is True when a day is
+    missing (older than the feed keeps, 14 days) or truncated: the caller
+    should then not trust the lists. None when MediUX is unavailable. Each
+    day's feed is read once per check, however many checks ask."""
+    from datetime import timedelta
+    until = until or _utc_today()
+    if since > until:
+        since = until
+    out: Dict[str, Any] = {"sets": set(), "entities": set(), "names": set(), "incomplete": False}
     day = since
     try:
         while day <= until:
-            r = _get("/feeds/media-sets/%s" % day.isoformat())
-            if r.status_code == 404:
-                out.add(FEED_INCOMPLETE)
-            else:
-                try:
-                    body = r.json()
-                except ValueError:
-                    raise _Failed("MediUX returned an unreadable feed")
-                for x in (body.get("data") if isinstance(body, dict) else None) or []:
-                    if isinstance(x, dict) and x.get("id") is not None:
-                        out.add(str(x["id"]))
-                if ((body.get("meta") or {}) if isinstance(body, dict) else {}).get("truncated"):
-                    out.add(FEED_INCOMPLETE)
+            d = _read_feed_day(day)
+            out["sets"] |= d["sets"]
+            out["entities"] |= d["entities"]
+            out["names"] |= d["names"]
+            out["incomplete"] = out["incomplete"] or d["incomplete"]
             day += timedelta(days=1)
     except _Failed as e:
         logger.info("[MEDIUX] Changed-sets feed unavailable (%s); trying again next run", e)
         return None
     return out
+
+
+FEED_DAYS = 14  # today and the 13 days before it
+
+
+def changes_after(stamp: Any) -> Optional[Dict[str, Any]]:
+    """changes_since() from the UTC day of `stamp` (an ISO date-time, as a
+    check stores when it last looked at a title) to today. A stamp that is
+    missing, unreadable or older than the feed keeps gives an incomplete
+    answer without asking MediUX."""
+    from datetime import datetime, timedelta, timezone
+    today = _utc_today()
+    try:
+        t = datetime.fromisoformat(str(stamp))
+        day = (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).date()
+    except (TypeError, ValueError):
+        day = None
+    if day is None or day < today - timedelta(days=FEED_DAYS - 1):
+        return {"sets": set(), "entities": set(), "names": set(), "incomplete": True}
+    return changes_since(day, today)
+
+
+def title_changed(media_type: str, tmdb_id: int, changes: Dict[str, Any], title: Any = None) -> bool:
+    """True when a title may have new or changed sets in `changes` (from
+    changes_since), so its sets should be read from MediUX now: the feed was
+    incomplete, its MediUX id isn't known yet (or was learnt over a month
+    ago), a set for it (or, for a film, for its collection) is in the feed, or
+    MediUX didn't know it and a feed entry has its name."""
+    if changes.get("incomplete"):
+        return True
+    k = known_id(media_type, tmdb_id)
+    if k is None or time.time() - k["checked_at"] > _ID_RECHECK_SECONDS:
+        return True
+    kind = "movie" if media_type == "movie" else "show"
+    if k["mediux_id"] is None:
+        return bool(title) and (kind, _norm(title)) in changes.get("names", set())
+    ents = changes.get("entities", set())
+    if (kind, int(k["mediux_id"])) in ents:
+        return True
+    return bool(k["collection_id"]) and ("collection", int(k["collection_id"])) in ents
 
 
 def get_movie_sets(tmdb_id: int) -> List[Dict[str, Any]]:

@@ -25,6 +25,7 @@ from . import (
     backup,
     overlay_config,
     overlay_share,
+    overlay_submit,
     kometa_import,
     overlay_starters,
     live_kometa,
@@ -41,6 +42,8 @@ from . import (
     media_server_send,
     media_mirror,
     activity,
+    subject_cutout,
+    awards_season,
     overlay_refresh,
     poster_api,
     poster_modes,
@@ -76,6 +79,7 @@ router.include_router(notifications.router)
 router.include_router(backup.router)
 router.include_router(overlay_config.router)
 router.include_router(overlay_share.router)
+router.include_router(overlay_submit.router)
 router.include_router(kometa_import.router)
 router.include_router(live_kometa.router)
 router.include_router(mdblist.router)
@@ -99,3 +103,5 @@ router.include_router(overlay_only.router)
 router.include_router(first_run.router)
 router.include_router(mediux_follow.router)
 router.include_router(activity.router)
+router.include_router(subject_cutout.router)
+router.include_router(awards_season.router)
