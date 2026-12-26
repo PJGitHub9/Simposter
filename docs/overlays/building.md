@@ -115,6 +115,11 @@ Notes on some fields:
     - On Plex, audio language isn't available this way.
     - File-name rules on a show check the show's folder.
 
+## HDR, Atmos and the next episode
+
+- **HDR** (Dolby Vision, HDR10+, HDR10, HLG or SDR) and **Dolby Atmos** come from your media server (Plex, Jellyfin, Emby), else from a TRaSH-style file name (`[DV HDR10]`, `[TrueHD Atmos 7.1]`). Movies and title cards; a show poster has no file of its own.
+- **Days to the next episode** and `{next_air}` (today, tomorrow, a weekday within a week, else a date like Jan 12) come from TMDb's next announced episode, for shows.
+
 ## Episode values
 
 Title cards have values of their own episode, for rules and text:
@@ -131,8 +136,8 @@ A **Text** layer can include values that are filled in per item. Use **+ Insert 
 
 | Group | Values |
 |-------|--------|
-| Item | `{title}`, `{year}`, `{edition}` (Plex only), `{studio}` |
-| Video | `{resolution}`, `{video_codec}` |
+| Item | `{title}`, `{year}`, `{edition}` (Plex only), `{studio}`, `{next_air}` (Friday, Jan 12), `{next_air_date}`, `{days_to_next_air}` |
+| Video | `{resolution}`, `{video_codec}`, `{hdr_text}` (Dolby Vision, HDR10+, HDR10, HLG) |
 | Audio | `{audio_codec}`, `{audio_channels}`, `{audio_language}`, `{audio_language_text}` (EN) |
 | Episode (title cards) | `{episode_code}`, `{episode_title}`, `{episode}`, `{episode_rating}`, `{episode_rating_source}`, `{air_date}`, `{days_since_air}`, `{episode_flag}` ([Episode values](#episode-values)) |
 | Dates | `{countdown}` ([Countdowns](#countdowns)) |

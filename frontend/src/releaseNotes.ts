@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.17',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Overlays page: each overlay card says where it is used, meaning which presets have it ticked and the libraries and label or tag rules that use those presets, or "Not in a preset yet".',
+          'New values for rules and text: HDR (Dolby Vision, HDR10+, HDR10, HLG or SDR) and Dolby Atmos, from your media server or the file name, and for shows the next episode\'s day ({next_air}: Friday, Jan 12) and days until it airs, from TMDb.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.16',
     date: '2026-12-26',
     sections: [

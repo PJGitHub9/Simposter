@@ -261,13 +261,17 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["added"] = True
             elif field in ("release_date", "days_since_release"):
                 needs["release"] = True
-            elif field == "show_status":
+            elif field in ("show_status",) + NEXT_AIR_KEYS:
                 needs["status"] = True
             elif field == "watched_by":
                 from .watched_state import rule_names
                 for value in rule_names(cond.get("value")):
                     if value not in needs["watched_by"]:
                         needs["watched_by"].append(value)
+            elif field in ("hdr", "atmos"):
+                needs["paths"] = True
+                if field not in needs["facts"]:
+                    needs["facts"].append(field)
             elif field in _FACT_KEYS:
                 if field not in needs["facts"]:
                     needs["facts"].append(field)
@@ -311,12 +315,14 @@ def needed_data(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
                 needs["added"] = True
             if names & {"release_date", "days_since_release"}:
                 needs["release"] = True
-            if "show_status" in names:
+            if names & ({"show_status"} | set(NEXT_AIR_KEYS)):
                 needs["status"] = True
             if names & MAINTAINERR_TEXT_KEYS:
                 needs["maintainerr"] = True
             if names & SEERR_TEXT_KEYS:
                 needs["seerr"] = True
+            if names & {"hdr", "hdr_text", "atmos"}:
+                needs["paths"] = True  # the file name, when the server doesn't say
             for name in sorted(names & _FACT_KEYS):
                 if name not in needs["facts"]:
                     needs["facts"].append(name)
@@ -419,6 +425,29 @@ def content_rating_values(rating: Optional[str], region: str) -> List[str]:
 
 # TMDb show status -> the words Kometa's tvdb_status filter uses (plus canceled,
 # which TMDb distinguishes from ended).
+# v2.1.1-beta.17: when a show's next episode airs (TMDb's next_episode_to_air).
+NEXT_AIR_KEYS = ("next_air", "next_air_date", "days_to_next_air")
+
+
+def next_air_fields(air_date: str, today: Any) -> Dict[str, Any]:
+    """{next_air_date, days_to_next_air, next_air}: next_air is "today",
+    "tomorrow", a weekday within a week ("Friday") or a date ("Jan 12")."""
+    try:
+        import datetime as _dt
+        d = _dt.date.fromisoformat(str(air_date)[:10])
+    except ValueError:
+        return {}
+    t = _parse_date(today) if today else None
+    if t is None:
+        import datetime as _dt
+        t = _dt.date.today()
+    days = (d - t).days
+    if days < 0:
+        return {}
+    text = "today" if days == 0 else "tomorrow" if days == 1 else d.strftime("%A") if days < 7 else f"{d.strftime('%b')} {d.day}"
+    return {"next_air_date": d.isoformat(), "days_to_next_air": days, "next_air": text}
+
+
 _SHOW_STATUS = {
     "returning series": "continuing", "ended": "ended", "canceled": "canceled", "cancelled": "canceled",
     "in production": "upcoming", "planned": "upcoming", "pilot": "upcoming",
@@ -666,7 +695,10 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
             else:
                 try:
                     from .tmdb_client import get_tv_show_details
-                    raw = str(get_tv_show_details(int(tmdb_id)).get("status") or "").strip().lower()
+                    details = get_tv_show_details(int(tmdb_id))
+                    raw = str(details.get("status") or "").strip().lower()
+                    for k, v in next_air_fields(details.get("next_episode_air_date") or "", ctx.get("today")).items():
+                        ctx.setdefault(k, v)
                     if raw:
                         ctx["show_status"] = _SHOW_STATUS.get(raw, raw)
                     else:

@@ -410,6 +410,8 @@ def get_tv_show_details(tmdb_id: int) -> Dict[str, Any]:
         "first_air_date": first_air_date,
         "number_of_seasons": number_of_seasons,
         "status": data.get("status", ""),
+        # v2.1.1-beta.17: the next episode's air date ("" when none is announced).
+        "next_episode_air_date": ((data.get("next_episode_to_air") or {}).get("air_date") or ""),
         # TMDb's own user score (0-10) -- the "tmdb" overlay rating source.
         "vote_average": data.get("vote_average"),
         "vote_count": data.get("vote_count"),

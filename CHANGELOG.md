@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.1-beta.17 (2026-12-26)
+
+Seventeenth test build of v2.1.1 on the `v2.1-test` branch, from pj's picks: Where used, and the data for the show status ribbon and quality corner starters.
+
+### Added
+- **Where used** (`GET /api/overlay-configs/where-used`, `_preset_places()`): per overlay, the presets whose `overlay_config_ids` (or `_below`) include it, and the library groups and `posterModeRules` (label or tag) whose settings name those presets (any key ending in `presetId`, pieces included). Shown as one line on each card with the full list on hover; "Not in a preset yet" otherwise. Tests: `tests/test_overlay_where_used.py`.
+- **HDR and Atmos** (`hdr`, `hdr_text`, `atmos` in `item_facts`): Plex `DOVIPresent`, `colorTrc` and stream titles; Jellyfin/Emby `VideoRangeType` and audio `Profile`; else the file name (`quality_from_path`). `FACTS_VERSION` 3, so stored facts are read again.
+- **Next episode** (`next_air`, `next_air_date`, `days_to_next_air`; `overlay_engine.next_air_fields`): from TMDb's `next_episode_to_air`, read with the show status. Tests: `tests/test_quality_fields.py`.
+
 ## v2.1.1-beta.16 (2026-12-26)
 
 Sixteenth test build of v2.1.1 on the `v2.1-test` branch. Docs and notes only: the six new starters pj picked are in simposter-assets (5025e2b), so they show in Starter overlays without a code change.

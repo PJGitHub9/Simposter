@@ -36,11 +36,12 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 FACTS_MAX_AGE = 7 * 86400
-FACTS_VERSION = 2  # bump when what a server's answer gives changes
+FACTS_VERSION = 3  # bump when what a server's answer gives changes
 _TMDB_MAX_AGE = 30 * 86400
 
 RATING_KEYS = ("imdb_rating", "tmdb_rating", "rt_critic", "rt_audience", "rt_critic_state", "rt_audience_state")
-FILE_KEYS = ("aspect_ratio", "aspect_ratio_text", "subtitle_language", "subtitles", "subtitle_count")
+FILE_KEYS = ("aspect_ratio", "aspect_ratio_text", "subtitle_language", "subtitles", "subtitle_count",
+             "hdr", "hdr_text", "atmos")
 RUNTIME_KEYS = ("runtime", "runtime_text")
 CREDITS_KEYS = ("post_credits", "post_credits_text")
 AWARD_KEYS = ("oscar_wins", "oscar_nominations", "emmy_wins", "emmy_nominations", "golden_globe_wins",
@@ -168,6 +169,41 @@ def _plex_image_source(image: Any) -> str:
     return ""
 
 
+# v2.1.1-beta.17: HDR format and Dolby Atmos, for the Quality corner starter.
+HDR_TEXT = {"dolby_vision": "Dolby Vision", "hdr10plus": "HDR10+", "hdr10": "HDR10", "hlg": "HLG", "sdr": "SDR"}
+
+
+def hdr_fields(kind: Optional[str], atmos: Optional[bool]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    if kind:
+        out["hdr"], out["hdr_text"] = kind, HDR_TEXT.get(kind, kind)
+    if atmos is not None:
+        out["atmos"] = "yes" if atmos else "no"
+    return out
+
+
+def hdr_from_text(text: str) -> Optional[str]:
+    """Dolby Vision, HDR10+, HDR10 or HLG named in a stream title or file name."""
+    t = str(text or "").lower()
+    if re.search(r"dolby ?vision|\bdovi\b|\bdv\b", t):
+        return "dolby_vision"
+    if re.search(r"hdr10\+|hdr10plus|hdr10 ?plus", t):
+        return "hdr10plus"
+    if "hlg" in t:
+        return "hlg"
+    if re.search(r"\bhdr(10)?\b", t):
+        return "hdr10"
+    return None
+
+
+def quality_from_path(path: str) -> Dict[str, Any]:
+    """HDR and Atmos from a TRaSH-style file name, when the server doesn't say."""
+    name = str(path or "").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    kind = hdr_from_text(name.replace(".", " ").replace("_", " "))
+    atmos = True if re.search(r"atmos", name, re.I) else None
+    return hdr_fields(kind, atmos)
+
+
 def from_plex_xml(xml_text: str) -> Dict[str, Any]:
     """Facts from Plex's /library/metadata/{key} answer (movie, show or episode)."""
     import xml.etree.ElementTree as ET
@@ -249,6 +285,25 @@ def from_plex_xml(xml_text: str) -> Dict[str, Any]:
         langs = [s.get("languageTag") or s.get("languageCode") or s.get("language")
                  for s in media.iter("Stream") if s.get("streamType") == "3"]
         out.update(subtitle_fields(langs))
+        video = next((st for st in media.iter("Stream") if st.get("streamType") == "1"), None)
+        audio = [st for st in media.iter("Stream") if st.get("streamType") == "2"]
+        kind = None
+        if video is not None:
+            text = " ".join(str(video.get(k) or "") for k in ("displayTitle", "extendedDisplayTitle", "title"))
+            if str(video.get("DOVIPresent") or "") in ("1", "true"):
+                kind = "dolby_vision"
+            else:
+                kind = hdr_from_text(text)
+                trc = str(video.get("colorTrc") or "").lower()
+                if not kind and trc == "smpte2084":
+                    kind = "hdr10"
+                elif not kind and trc == "arib-std-b67":
+                    kind = "hlg"
+            kind = kind or "sdr"
+        atmos = None
+        if audio:
+            atmos = any("atmos" in " ".join(str(v) for v in st.attrib.values()).lower() for st in audio)
+        out.update(hdr_fields(kind, atmos))
     return out
 
 
@@ -275,6 +330,16 @@ def from_jellyfin_item(item: Dict[str, Any]) -> Dict[str, Any]:
         elif kind == "Subtitle":
             langs.append(stream.get("Language"))
     out.update(subtitle_fields(langs))
+    streams = item.get("MediaStreams") or []
+    video = next((st for st in streams if st.get("Type") == "Video"), None)
+    hdr = None
+    if video:
+        rng = str(video.get("VideoRangeType") or video.get("VideoRange") or "").lower()
+        hdr = ("dolby_vision" if rng.startswith("dovi") else "hdr10plus" if rng == "hdr10plus" else "hdr10" if rng in ("hdr10", "hdr")
+               else "hlg" if rng == "hlg" else hdr_from_text(str(video.get("DisplayTitle") or "")) or "sdr")
+    audio = [st for st in streams if st.get("Type") == "Audio"]
+    atmos = any("atmos" in " ".join(str(st.get(k) or "") for k in ("Profile", "DisplayTitle", "Title")).lower() for st in audio) if audio else None
+    out.update(hdr_fields(hdr, atmos))
     return out
 
 
@@ -781,6 +846,10 @@ def fill(ctx: Dict[str, Any], wanted: set, notes: Dict[str, str], media_type: st
         key = ctx.get("episode_rating_key") or ctx.get("rating_key")
         facts, why = server_facts(server, str(key)) if server and key else ({}, "not on a media server")
         ctx["_episode_server_facts"] = facts if ctx.get("episode_rating_key") else {}
+        # HDR and Atmos from the file name when the server didn't say (Silo).
+        if (not facts.get("hdr") or not facts.get("atmos")) and ctx.get("file_paths"):
+            named = quality_from_path((ctx.get("file_paths") or [""])[0])
+            facts = {**named, **facts}
         for k, v in facts.items():
             if ctx.get(k) in (None, "", []):
                 ctx[k] = v

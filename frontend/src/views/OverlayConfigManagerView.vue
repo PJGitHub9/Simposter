@@ -472,9 +472,40 @@ const noteParts = (text: string | undefined): Array<{ text: string; href?: strin
   return out
 }
 
+// v2.1.1-beta.17: which presets, libraries and label or tag rules use each overlay.
+interface WhereUsed { presets: Array<{ name: string; template_id: string }>; libraries: Array<{ name: string }>; rules: Array<{ name: string; library: string }> }
+const whereUsed = ref<Record<string, WhereUsed>>({})
+const loadWhereUsed = async () => {
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-configs/where-used`)
+    if (res.ok) whereUsed.value = (await res.json()).overlays || {}
+  } catch { /* the cards just leave the line out */ }
+}
+/** "Main, Aura poster presets · Movies · label AURA (TV)" */
+const usedText = (id: string): string => {
+  const u = whereUsed.value[id]
+  if (!u || !u.presets.length) return ''
+  const parts: string[] = []
+  const names = u.presets.map(p => p.name)
+  parts.push(`${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''} preset${names.length === 1 ? '' : 's'}`)
+  if (u.libraries.length) parts.push(u.libraries.map(l => l.name).join(', '))
+  if (u.rules.length) parts.push(u.rules.map(r => `${r.name} (${r.library})`).join(', '))
+  return parts.join(' · ')
+}
+const usedTitle = (id: string): string => {
+  const u = whereUsed.value[id]
+  if (!u) return ''
+  return [
+    ...u.presets.map(p => `Preset: ${p.name}`),
+    ...u.libraries.map(l => `Library: ${l.name}`),
+    ...u.rules.map(r => `Rule: ${r.name} in ${r.library}`),
+  ].join('\n')
+}
+
 const loadConfigs = async () => {
   loading.value = true
   loadLiveSources()
+  loadWhereUsed()
   try {
     const res = await fetch(`${apiBase}/api/overlay-configs`)
     if (res.ok) {
@@ -1399,7 +1430,7 @@ const textKeys = (el: OverlayElement): string[] => [...String(el.text || '').mat
 
 // v2.1.1: awards season fields (oscars_up_for, emmys_won...), filled by the server on a real item.
 const AWARDS_SEASON_KEYS = new Set(AWARDS_SEASON.flatMap(([id]) => ['up_for', 'won', 'lost', 'days_to_ceremony', 'days_since_ceremony', 'ceremony_date', 'ceremony'].map(s => `${id}_${s}`)))
-const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'network', ...ITEM_FACT_KEYS, ...AWARDS_SEASON_KEYS])
+const ITEM_DATA_FIELDS = new Set(['days_since_added', 'added_date', 'release_date', 'days_since_release', 'show_status', 'next_air', 'next_air_date', 'days_to_next_air', 'network', ...ITEM_FACT_KEYS, ...AWARDS_SEASON_KEYS])
 /** Before or after the ceremony, for the awards season example values. */
 const previewAwardsPhase = ref<'before' | 'after'>('after')
 const usesAwardsSeason = computed(() => (selectedConfig.value?.elements || []).some(el =>
@@ -1725,6 +1756,8 @@ const exampleContext = (overrides: Record<string, string> = {}, title?: string) 
   if (String(previewCriticRating.value).trim() !== '') meta.critic_rating = Number(previewCriticRating.value)
   if (String(previewDaysAdded.value).trim() !== '') meta.days_since_added = Number(previewDaysAdded.value)
   if (previewShowStatus.value) meta.show_status = previewShowStatus.value
+  // v2.1.1-beta.17: an example next episode for a continuing show.
+  if (previewShowStatus.value === 'continuing' && meta.next_air === undefined) Object.assign(meta, { next_air: 'Friday', next_air_date: '2027-01-08', days_to_next_air: 3 })
   meta.media_server = previewServerValues()
   if (previewNetwork.value.trim()) meta.network = [previewNetwork.value.trim()]
   // Example content rating / streaming service, for every country a rule asks about.
@@ -2801,7 +2834,7 @@ const CONDITION_TEST_FIELD: Record<string, string> = {
   audio_channels: 'audio_channels', audio_language: 'audio_language', edition: 'edition', label: 'labels', labels: 'labels',
   filepath: 'filepath', file_path: 'filepath', filename: 'filepath', audience_rating: 'audience_rating',
   critic_rating: 'critic_rating', list: 'list', mdblist_list: 'list', streaming_platform: 'platform', studio: 'studio',
-  days_since_added: 'days_since_added', show_status: 'show_status', media_server: 'media_server',
+  days_since_added: 'days_since_added', show_status: 'show_status', days_to_next_air: 'show_status', media_server: 'media_server',
   added_date: 'added_date', release_date: 'release_date', days_since_release: 'release_date',
   content_rating: 'content_rating', network: 'network', streaming: 'streaming',
   removal_date: 'removal_date', days_until_removal: 'removal_date', leaving: 'removal_date', leaving_date: 'removal_date',
@@ -3186,6 +3219,8 @@ onMounted(() => {
               <div class="config-meta">
                 {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
               </div>
+              <div v-if="usedText(config.id)" class="config-used" :title="usedTitle(config.id)">In {{ usedText(config.id) }}</div>
+              <div v-else-if="whereUsed[config.id] || Object.keys(whereUsed).length" class="config-used unused" title="Tick it in a preset to use it">Not in a preset yet</div>
             </div>
             <div class="config-actions">
               <button class="btn-act" @click="editConfig(config)">Edit</button>
@@ -4766,6 +4801,8 @@ onMounted(() => {
 .config-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-body); line-height: 1.3; }
 .config-name-text { min-width: 0; overflow-wrap: anywhere; }
 .config-meta { color: var(--text-secondary, #777); font-size: var(--fs-meta); margin-top: 1px; }
+.config-used { margin-top: 2px; font-size: var(--fs-caption); color: var(--accent, #3dd6b7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.config-used.unused { color: var(--text-secondary, #8b95a7); font-style: italic; }
 .live-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: #3dd6b7; background: rgba(61, 214, 183, 0.12); border: 1px solid rgba(61, 214, 183, 0.45); cursor: help; }
 .live-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .live-badge.paused { color: var(--text-secondary, #8b95a7); background: rgba(255, 255, 255, 0.05); border-color: var(--border, #2a2f3e); }
@@ -5261,6 +5298,7 @@ onMounted(() => {
 :root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-secondary-sm:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .live-badge { color: color-mix(in srgb, #3dd6b7 55%, black); }
+:root[data-theme='light'] .config-used:not(.unused) { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .config-notes a { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-icon:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-icon.danger:hover { color: color-mix(in srgb, #f87171 55%, black); }

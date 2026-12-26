@@ -44,6 +44,57 @@ def api_get_all_overlay_configs():
         raise HTTPException(500, "Failed to fetch overlay configurations")
 
 
+def _preset_places(groups: list) -> dict:
+    """{preset_id: [(kind, name, library)]}: the library groups whose settings
+    name the preset, and their label or tag rules that do."""
+    out: dict = {}
+
+    def walk(node, library: str, rule: Optional[str]):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if isinstance(v, str) and v and k.lower().endswith("presetid"):
+                    out.setdefault(v, set()).add(("rule", rule, library) if rule else ("library", library, library))
+                elif k == "posterModeRules" and isinstance(v, list):
+                    for r in v:
+                        if isinstance(r, dict):
+                            src = "tag" if r.get("source") == "arr_tag" else "label"
+                            walk(r, library, f"{src} {r.get('value') or ''}".strip())
+                elif isinstance(v, (dict, list)):
+                    walk(v, library, rule)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, library, rule)
+
+    for g in groups or []:
+        if isinstance(g, dict):
+            walk(g, str(g.get("name") or g.get("id") or "Library"), None)
+    return out
+
+
+@router.get("/overlay-configs/where-used")
+def api_overlay_configs_where_used():
+    """v2.1.1-beta.17: for every overlay, the presets that use it, and the
+    libraries and label or tag rules that use those presets."""
+    ui = db.get_ui_settings() or {}
+    places = _preset_places(ui.get("libraryGroups") or [])
+    by_config: dict = {}
+    all_presets = db.get_all_presets()
+    for template_id, data in all_presets.items():
+        for preset in data.get("presets", []):
+            opts = preset.get("options") or {}
+            ids = set(opts.get("overlay_config_ids") or []) | set(opts.get("overlay_config_ids_below") or [])
+            for cid in ids:
+                entry = by_config.setdefault(cid, {"presets": [], "libraries": [], "rules": []})
+                entry["presets"].append({"template_id": template_id, "preset_id": preset["id"],
+                                         "name": preset.get("name") or preset["id"]})
+                for kind, name, library in sorted(places.get(preset["id"], set())):
+                    item = {"name": name, "library": library}
+                    target = entry["libraries"] if kind == "library" else entry["rules"]
+                    if item not in target:
+                        target.append(item)
+    return {"overlays": by_config}
+
+
 @router.get("/overlay-configs/{config_id}")
 def api_get_overlay_config(config_id: str):
     """Get a specific overlay configuration."""
@@ -412,6 +463,7 @@ def api_font_file(name: str):
 
 # Item data the preview fills on request (overlay_engine.build_context derives them).
 _PREVIEW_ITEM_FIELDS = {"days_since_added", "added_date", "release_date", "days_since_release", "show_status",
+                        "next_air", "next_air_date", "days_to_next_air",
                         "network", "removal_date", "days_until_removal", "maintainerr_collection",
                         "leaving", "leaving_date", "leaving_day", "leaving_days",
                         "requested_by", "requested_by_all", "requested_date", "request_count",

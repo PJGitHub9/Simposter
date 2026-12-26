@@ -50,6 +50,16 @@ export const FIELDS: FieldDef[] = [
     value: 'resolution', label: 'Resolution', group: 'Video', kind: 'choice',
     options: opts([['4k', '4K'], ['1080p', '1080p'], ['720p', '720p'], ['sd', 'SD']]),
   },
+  // v2.1.1-beta.17: HDR format and Atmos (media server, else the file name).
+  {
+    value: 'hdr', label: 'HDR', group: 'Video', kind: 'choice',
+    options: opts([['dolby_vision', 'Dolby Vision'], ['hdr10plus', 'HDR10+'], ['hdr10', 'HDR10'], ['hlg', 'HLG'], ['sdr', 'SDR (none)']]),
+    hint: 'Movies and title cards.', note: 'From your media server, else the file name.',
+  },
+  {
+    value: 'atmos', label: 'Dolby Atmos', group: 'Audio', kind: 'choice', options: opts([['yes', 'Yes'], ['no', 'No']]),
+    hint: 'Movies and title cards.', note: 'From your media server, else the file name.',
+  },
   {
     value: 'video_codec', label: 'Video codec', group: 'Video', kind: 'choice',
     options: opts([['hevc', 'HEVC (H.265)'], ['h264', 'H.264'], ['av1', 'AV1'], ['vc1', 'VC-1'], ['mpeg2video', 'MPEG-2']]),
@@ -219,6 +229,10 @@ export const FIELDS: FieldDef[] = [
     value: 'show_status', label: 'Show status', group: 'Item', kind: 'choice',
     options: opts([['continuing', 'Continuing'], ['ended', 'Ended'], ['canceled', 'Canceled'], ['upcoming', 'Upcoming']]),
     note: 'TV shows; from TMDb.',
+  },
+  {
+    value: 'days_to_next_air', label: 'Days to the next episode', group: 'Dates', kind: 'number', placeholder: '7',
+    hint: 'TV shows: 0 on the day it airs. No value when no episode is announced.', note: 'From TMDb.',
   },
   { value: 'tmdb_id', label: 'TMDb ID', group: 'Item', kind: 'text', placeholder: '603', hint: 'Use "is any of" for a list of IDs.' },
   { value: 'tvdb_id', label: 'TVDB ID', group: 'Item', kind: 'text', placeholder: '81189', hint: 'TV shows. Use "is any of" for a list of IDs.' },
@@ -445,6 +459,9 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'studio', label: 'Studio', group: 'Item', example: 'Legendary' },
   { key: 'days_since_added', label: 'Days since added', group: 'Item', example: '3' },
   { key: 'show_status', label: 'Show status', group: 'Item', example: 'continuing', note: 'TV shows only' },
+  { key: 'next_air', label: 'Next episode (Friday, Jan 12)', group: 'Item', example: 'Friday', note: 'TV shows; from TMDb' },
+  { key: 'next_air_date', label: 'Next episode date', group: 'Item', example: '2027-01-08', note: 'TV shows; from TMDb' },
+  { key: 'days_to_next_air', label: 'Days to the next episode', group: 'Item', example: '3', note: 'TV shows; from TMDb' },
   { key: 'added_date', label: 'Date added', group: 'Item', example: '2026-11-02' },
   { key: 'release_date', label: 'Release date', group: 'Item', example: '2021-10-22' },
   { key: 'days_since_release', label: 'Days since release', group: 'Item', example: '12' },
@@ -454,6 +471,7 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'audio_channels', label: 'Audio channels', group: 'Audio', example: '8' },
   { key: 'audio_language', label: 'Audio language', group: 'Audio', example: 'en' },
   { key: 'audio_language_text', label: 'Audio language (EN)', group: 'Audio', example: 'EN' },
+  { key: 'hdr_text', label: 'HDR (Dolby Vision, HDR10+)', group: 'Video', example: 'Dolby Vision', note: 'Movies and title cards' },
   { key: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', example: '8.4', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
   { key: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', example: '9.1', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
   { key: 'mdb_rating', label: 'MDBList score (0-100)', group: 'Ratings', example: '82', note: 'Needs an MDBList API key' },
@@ -519,7 +537,7 @@ export const ITEM_FACT_KEYS = new Set(['imdb_rating', 'tmdb_rating', 'rt_critic'
   'rt_audience_state', 'runtime', 'runtime_text', 'aspect_ratio', 'aspect_ratio_text', 'subtitle_language', 'subtitles',
   'subtitle_count', 'post_credits', 'post_credits_text', 'oscar_wins', 'oscar_nominations', 'emmy_wins',
   'emmy_nominations', 'golden_globe_wins', 'award_wins', 'award_nominations', 'awards_text',
-  'episode_rating', 'episode_rating_source', 'air_date', 'days_since_air', 'episode_flag'])
+  'episode_rating', 'episode_rating_source', 'air_date', 'days_since_air', 'episode_flag', 'hdr', 'hdr_text', 'atmos'])
 
 /** Example values for those keys in the preview's example mode. */
 /** Awards season example values: after the ceremony, or (before) the days before it. */
@@ -532,6 +550,7 @@ export const ITEM_FACT_EXAMPLES: Record<string, unknown> = {
   imdb_rating: 7.9, tmdb_rating: 7.9, rt_critic: 92, rt_audience: 85, runtime: 155, aspect_ratio: 2.39,
   subtitle_language: ['en', 'es', 'fr'], post_credits: 'after', oscar_wins: 3, oscar_nominations: 10, emmy_wins: 0,
   award_wins: 160, award_nominations: 335, awards_text: '3 Oscars',
+  hdr: 'dolby_vision', hdr_text: 'Dolby Vision', atmos: 'yes',
   episode_rating: 8.4, episode_rating_source: 'IMDb', air_date: '2026-12-20', days_since_air: 3, episode_flag: 'Season finale',
 }
 
