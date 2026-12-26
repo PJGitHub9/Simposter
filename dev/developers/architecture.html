@@ -2540,10 +2540,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#simposter-assets-backendsimposter_assetspy" class="md-nav__link">
+  <a href="#logos-backendsimposter_assetspy-backendtmdb_logospy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Simposter Assets (backend/simposter_assets.py)
+        Logos (backend/simposter_assets.py, backend/tmdb_logos.py)
       
     </span>
   </a>
@@ -3414,10 +3414,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#simposter-assets-backendsimposter_assetspy" class="md-nav__link">
+  <a href="#logos-backendsimposter_assetspy-backendtmdb_logospy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Simposter Assets (backend/simposter_assets.py)
+        Logos (backend/simposter_assets.py, backend/tmdb_logos.py)
       
     </span>
   </a>
@@ -4150,14 +4150,11 @@
 <li><strong><code>check_and_update_version()</code></strong>: Compares database/app versions, triggers backup, then writes new version</li>
 <li><strong><code>init_database()</code></strong>: Creates tables, migrates legacy <code>ui_settings</code>, seeds indexes, then calls <code>check_and_update_version()</code></li>
 </ul>
-<h3 id="simposter-assets-backendsimposter_assetspy">Simposter Assets (<code>backend/simposter_assets.py</code>)<a class="headerlink" href="#simposter-assets-backendsimposter_assetspy" title="Permanent link">&para;</a></h3>
+<h3 id="logos-backendsimposter_assetspy-backendtmdb_logospy">Logos (<code>backend/simposter_assets.py</code>, <code>backend/tmdb_logos.py</code>)<a class="headerlink" href="#logos-backendsimposter_assetspy-backendtmdb_logospy" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Fetches <code>logos.json</code> from the <a href="https://github.com/PJGitHub9/simposter-assets">simposter-assets</a> GitHub repo (refreshed hourly)</li>
-<li>Builds two in-memory lookup caches:</li>
-<li><code>_logos_slug_cache: dict[str, str]</code> — studio slug → raw asset URL</li>
-<li><code>_logos_id_cache: dict[int, str]</code> — TMDb company ID → raw asset URL (keyed on <code>tmdb_production_company_id</code> column)</li>
-<li><strong><code>get_asset_url(slug, company_id=None)</code></strong>: Checks ID cache first (more reliable), then slug cache; returns <code>None</code> if not found</li>
-<li>Thread-safe cache prewarm with double-checked locking (<code>_fetch_lock</code>)</li>
+<li>Since v2.1.7, badges in "TMDb logo" mode (the <code>asset</code> badge mode) and title logo layers use TMDb's own logos; the <code>logos/</code> collection in simposter-assets is no longer read.</li>
+<li><strong><code>get_asset_url(slug, company_id=None, logo_path=None, region="US")</code></strong>: the title's own TMDb <code>logo_path</code> (studio or streaming service, from the overlay pre-pass) first, then a company's logo by id, then <code>tmdb_logos.logo_path_for_slug()</code> (a streaming service in the region, a TV network from TMDb's daily network export, a company search), returning an <code>image.tmdb.org</code> URL or <code>None</code>.</li>
+<li><code>asset_url(path)</code> still links simposter-assets files (starter and preset previews).</li>
 </ul>
 <h3 id="key-api-routers-backendapi">Key API Routers (<code>backend/api/</code>)<a class="headerlink" href="#key-api-routers-backendapi" title="Permanent link">&para;</a></h3>
 <h4 id="version_infopy"><code>version_info.py</code><a class="headerlink" href="#version_infopy" title="Permanent link">&para;</a></h4>
