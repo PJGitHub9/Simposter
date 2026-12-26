@@ -11,7 +11,7 @@
     "author": "Simposter",
     "url": "https://pjgithub9.github.io/Simposter/"
    },
-   "min_version": "v2.1.0-beta.3",
+   "min_version": "v2.1.1",
    "streaming_region": "US",
    "fonts": [],
    "conditions": [
@@ -72,7 +72,7 @@
     "author": "Simposter",
     "url": "https://pjgithub9.github.io/Simposter/"
    },
-   "min_version": "v2.1.0-beta.3",
+   "min_version": "v2.1.1",
    "streaming_region": "US",
    "fonts": [],
    "conditions": [

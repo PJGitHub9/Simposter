@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_order():
-    order = ["v1.9.180", "v2.0.0", "v2.0.2", "v2.1.0-beta.1", "v2.1.0-beta.2", "v2.1.0-beta.10", "v2.1.0", "v2.1.1"]
+    order = ["v1.9.180", "v2.0.0", "v2.0.2", "v2.1.0-beta.1", "v2.1.0-beta.2", "v2.1.0-beta.10", "v2.1.0", "v2.1.1-beta.20", "v2.1.1"]
     assert sorted(order, key=parse_version) == order
     assert parse_version("garbage") == (0, 0, 0, 0, 0)
     assert _version_tuple("v2.1.0-beta.1") and not _version_tuple("v2.1") and not _version_tuple("2.1.0 beta")

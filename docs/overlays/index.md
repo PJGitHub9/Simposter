@@ -77,7 +77,7 @@ An overlay does nothing until it's added to a preset: tick it in the poster edit
 - **Streaming & network logos**: where the title streams and, for shows, its TV network, at the bottom center.
 - **Maintainerr - Leaving Soon**: a red border and "Leaving &lt;day&gt;" text on titles a Maintainerr collection will remove (needs [Maintainerr](ratings-and-lists.md#maintainerr-leaving-dates)).
 
-For title cards (need v2.1.1-beta.15, see [Episode values](building.md#episode-values)):
+For title cards (need v2.1.1, see [Episode values](building.md#episode-values)):
 
 - **Episode info strip**: the episode code, runtime, resolution and audio in a row along the bottom left.
 - **Language pills**: the audio language and subtitle languages in the bottom right.

@@ -44,7 +44,9 @@ onMounted(() => {
   // releaseNotes is ordered newest-first. If no lastSeen, only show the current version.
   const notes: ReleaseNote[] = []
   for (const note of releaseNotes) {
-    if (note.version === lastSeen) break
+    // Compare, don't match: the last seen version may be a test build (-beta.N)
+    // that isn't in this list.
+    if (lastSeen && compareVersions(note.version, lastSeen) <= 0) break
     notes.push(note)
   }
 
