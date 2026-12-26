@@ -6,10 +6,10 @@ Add **Awards season - Oscars**, **Awards season - Golden Globes** or **Awards se
 
 | When | Shows (bottom left) |
 | --- | --- |
-| The 60 days before the ceremony | A gold wreath and **Up for 13** |
-| After the ceremony | A gold wreath with the number won, and a silver one with the number not won |
+| The 60 days before the ceremony | A gold icon and **Up for 13 Oscars** |
+| After the ceremony | A gold icon with the number won (**6 Oscars**), and a silver one with the number not won (**7 nominated**) |
 
-The won and not won pills sit on the bottom row and the "Up for" pills on the row above, so a title can be up for the Oscars while its Golden Globes results show. The icons are Simposter's own: a wreath around a film reel (Oscars), a globe (Golden Globes) or a TV (Emmys). They're not the awards' statuettes or logos.
+The won and not won pills sit on the bottom row and the "Up for" pills on the row above, so a title can be up for the Oscars while its Golden Globes results show. Each award has its own icon, so you can tell them apart at a glance: a clapperboard on black (Oscars), a globe on deep blue (Golden Globes) and a TV on purple (Emmys). Gold means won and silver means not won. The icons are Simposter's own drawings, not the awards' statuettes or logos. The Golden Globes pills say "Globes" to keep them short.
 
 ## Where the numbers come from
 

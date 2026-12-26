@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.11',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The Awards season overlays now show which award a badge is for: each award has its own icon (a clapperboard on black for the Oscars, a globe on blue for the Golden Globes, a TV on purple for the Emmys), and the badges say "Up for 13 Oscars", "6 Oscars" and "7 nominated". Gold still means won and silver not won. Overlays you already added keep the old look until you press Replace in Starter overlays.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.10',
     date: '2026-12-25',
     sections: [

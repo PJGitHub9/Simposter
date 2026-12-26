@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.1-beta.11 (2026-12-26)
+
+Eleventh test build of v2.1.1 on the `v2.1-test` branch. pj asked for awards badges that show which award they're for, and picked icons with the award names.
+
+### Changed
+- **Awards season icons** (`backend/starter_overlays/images/awards/`, also in simposter-assets): the wreaths looked alike at badge size. Each award now has a coloured disc and a bold symbol: a clapperboard on black (Oscars), a globe on a stand on deep blue (Golden Globes), a TV on purple (Emmys), with a gold rim and symbol for won and silver for not won. Original drawings, not the statuettes or award logos.
+- **Award names on the pills**: "Up for {oscars_up_for} Oscars", "{oscars_won} Oscars" (gold) and "{oscars_lost} nominated" (silver); the Golden Globes say "Globes" to stay short. The icons are drawn a little larger (`addon_scale` 0.34) and the bottom-row pills are 350 Kometa px apart (was 180) so the wider pills don't touch. Same in the simposter-assets starters, with new preview pictures. An overlay already added keeps its old layers and icons until **Replace**.
+
 ## v2.1.1-beta.10 (2026-12-25)
 
 Tenth test build of v2.1.1 on the `v2.1-test` branch, from screenshots of beta.9's Starter overlays window taken on the demo install.
