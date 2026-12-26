@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.6 (2026-12-26)
+
+### Changed
+- **Network and streaming logos** in overlays (the Streaming & network logos and Backdrop logos starters, and any image layer whose source is a title's network or streaming logo) now come from TMDb: the network's logo and the streaming service's logo as TMDb lists them for the title. They used to come from the logo collection in simposter-assets, which has no license. The editor's preview with example values looks them up by name. Studio badges are unchanged.
+- Help has a Credits section with TMDb's notice.
+
 ## v2.1.5 (2026-12-26)
 
 Try overlays on your own titles, and overlays shared by other users.

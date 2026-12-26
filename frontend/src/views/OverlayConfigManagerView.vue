@@ -2130,6 +2130,12 @@ const loadTitleLogo = async (el: OverlayElement, sceneCtx: Record<string, unknow
   if (!network && !streaming) return null
   for (const k of ['logo_width', 'logo_height', 'logo_gap'] as const) if (el[k]) params.set(k, String(el[k]))
   if (el.logo_shadow) params.set('logo_shadow', 'true')
+  // v2.1.6: on a real title, its own TMDb logos (TMDb's ids are numbers).
+  const tmdb = String(sceneCtx.tmdb_id ?? '')
+  if (/^\d+$/.test(tmdb)) {
+    params.set('tmdb_id', tmdb)
+    params.set('media_type', /^(tv|show|episode|season)$/i.test(String(sceneCtx.media_type || '')) ? 'tv' : 'movie')
+  }
   const url = `${apiBase}/api/title-logo?${params}`
   if (url in titleLogoCache) return titleLogoCache[url] ?? null
   const img = await new Promise<HTMLImageElement | null>(resolve => {

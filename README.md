@@ -47,6 +47,10 @@ Open `http://localhost:8003` and the setup wizard takes it from there. Unraid, b
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 - The docs' source is in [`docs/`](docs/index.md).
 
+## Credits
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork and title details come from [TMDB](https://www.themoviedb.org/), [Fanart.tv](https://fanart.tv/), [TVDB](https://thetvdb.com/) and [MediUX](https://mediux.pro/).
+
 ## License
 
 MIT License. See [LICENSE](LICENSE).

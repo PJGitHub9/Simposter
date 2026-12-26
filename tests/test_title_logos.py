@@ -1,36 +1,51 @@
 """v2.1.1-beta.8: title logo layers. A Kometa-placed layer can draw the
-title's network logo, its streaming service's logo, or both side by side,
-from simposter-assets' logos; "+" names get their own logo."""
+title's network logo, its streaming service's logo, or both side by side.
+v2.1.6: the logos are TMDb's own (through the title, or by name with no title)."""
 from PIL import Image
 
 import _harness  # noqa: F401  (sets up the app)
 from backend import overlay_engine as oe
 from backend import simposter_assets as sa
+from backend import tmdb_client, tmdb_logos
 from backend.templates import universal as u
 
-LOGOS = {
-    "netflix": "https://x/logos/netflix.png", "hbo": "https://x/logos/HBO.png", "max": "https://x/logos/Max.png",
-    "paramount": "https://x/logos/paramount.png", "paramount-plus": "https://x/logos/Paramount%2B.png",
-}
+T = "https://image.tmdb.org/t/p/w500"
+PROVIDERS = {"US": [{"provider_id": 1899, "provider_name": "Max", "logo_path": "/max.jpg"}],
+             "GB": [{"provider_id": 8, "provider_name": "Netflix", "logo_path": "/netflix.jpg"}]}
+SHOWS = {1399: {"networks": [{"id": 49, "name": "HBO", "logo_path": "/hbo.svg"}]},
+         66732: {"networks": [{"id": 213, "name": "Netflix", "logo_path": "/netflix.jpg"}]}}
+LOGOS = {"max": T + "/max.jpg", "hbo": T + "/hbo.png", "netflix": T + "/netflix.jpg"}
 
 
 def _fake(url):
-    colour = {"netflix": (229, 9, 20), "HBO": (40, 100, 190), "Max": (0, 40, 230)}
+    colour = {"netflix": (229, 9, 20), "hbo": (40, 100, 190), "max": (0, 40, 230)}
     name = url.rsplit("/", 1)[-1].split(".")[0]
     img = Image.new("RGBA", (161, 109), (0, 0, 0, 0))
     img.paste(Image.new("RGBA", (120, 40), (*colour.get(name, (240, 240, 240)), 255)), (20, 35))
     return img
 
 
+def _get(path, params):
+    if path.startswith("/tv/"):
+        return SHOWS.get(int(path.split("/")[2]), {})
+    if path == "/network/49":
+        return {"id": 49, "name": "HBO", "logo_path": "/hbo.svg"}
+    if path.startswith("/watch/providers/"):
+        return {"results": PROVIDERS.get(params.get("watch_region"), [])}
+    return {}
+
+
 def _patch():
-    real = (sa.get_asset_url, u._fetch_url_badge_image)
-    sa.get_asset_url = lambda slug, company_id=None: LOGOS.get(slug)
+    real = (tmdb_client._cached_tmdb_get, tmdb_client.get_watch_providers, u._fetch_url_badge_image, tmdb_logos.network_ids)
+    tmdb_client._cached_tmdb_get = _get
+    tmdb_client.get_watch_providers = lambda tid, kind, region: PROVIDERS.get(region, []) if tid in (603, 1399, 66732) else []
     u._fetch_url_badge_image = _fake
+    tmdb_logos.network_ids = lambda: {"hbo": 49}
     return real
 
 
 def _unpatch(real):
-    sa.get_asset_url, u._fetch_url_badge_image = real
+    tmdb_client._cached_tmdb_get, tmdb_client.get_watch_providers, u._fetch_url_badge_image, tmdb_logos.network_ids = real
 
 
 def test_sources_and_needs():
@@ -45,16 +60,19 @@ def test_logos_side_by_side_once_each():
     real = _patch()
     try:
         el = {"image_source": "streaming_network_logos", "logo_width": 190, "logo_height": 64, "logo_gap": 40}
-        ctx = {"network": ["HBO"], "streaming@US": ["1899", "Max"]}
-        assert oe.title_logo_urls(el, ctx) == [LOGOS["max"], LOGOS["hbo"]], "streaming first, then the network"
+        ctx = {"tmdb_id": 1399, "media_type": "tv", "network": ["HBO"], "streaming@US": ["1899", "Max"]}
+        assert oe.title_logo_urls(el, ctx) == [LOGOS["max"], LOGOS["hbo"]], "streaming first, then the network (SVG as PNG)"
         img = oe.title_logo_image(el, ctx)
         assert abs(img.height - 64) <= 1 and img.width > 2 * 150, img.size
         # A Netflix original streams on its own network: one logo
-        ctx = {"network": ["Netflix"], "streaming@US": ["8", "Netflix"]}
-        assert oe.title_logo_urls(el, ctx) == [LOGOS["netflix"]]
+        gb = {**el, "streaming_region": "GB"}
+        ctx = {"tmdb_id": 66732, "media_type": "tv", "network": ["Netflix"], "streaming@GB": ["8", "Netflix"]}
+        assert oe.title_logo_urls(gb, ctx) == [LOGOS["netflix"]]
         # A movie has no network: just where it streams
-        assert oe.title_logo_urls(el, {"streaming@US": ["8", "Netflix"]}) == [LOGOS["netflix"]]
-        # Nothing known, no logo in simposter-assets: no layer
+        assert oe.title_logo_urls(el, {"tmdb_id": 603, "streaming@US": ["1899", "Max"]}) == [LOGOS["max"]]
+        # No title (the editor's example values): by name
+        assert oe.title_logo_urls(el, {"network": ["HBO"], "streaming@US": ["Max"]}) == [LOGOS["max"], LOGOS["hbo"]]
+        # Nothing known, nothing TMDb has a logo for: no layer
         assert oe.title_logo_image(el, {}) is None
         assert oe.title_logo_image({"image_source": "network_logo"}, {"network": ["Unknown TV"]}) is None
         # A layer draws it, cropped and fitted, and a dark logo gets the light box
@@ -66,6 +84,13 @@ def test_logos_side_by_side_once_each():
         assert out.getpixel((35, 35))[0] > 200, "light box behind the dark HBO logo"
     finally:
         _unpatch(real)
+
+
+def test_tmdb_logo_url_is_safe():
+    assert oe.tmdb_logo_url("/a.svg") == T + "/a.png"
+    assert oe.tmdb_logo_url("/a.png") == T + "/a.png"
+    for bad in ("", None, "a.png", "/x/../y.png", "https://evil/x.png", "//evil/x.png"):
+        assert oe.tmdb_logo_url(bad) == "", bad
 
 
 def test_plus_names_have_their_own_slug():
@@ -96,6 +121,24 @@ def test_preview_endpoint():
         _unpatch(real)
 
 
+def test_network_export_by_name():
+    """TMDb's daily network export: names to ids, the lowest id for a repeated name."""
+    import gzip, json
+    import requests
+    rows = [{"id": 49, "name": "HBO"}, {"id": 3186, "name": "HBO"}, {"id": 2552, "name": "Apple TV+"}]
+    body = gzip.compress("\n".join(json.dumps(r) for r in rows).encode())
+
+    class R:
+        status_code, content = 200, body
+    real = requests.get
+    requests.get = lambda url, **k: R()
+    try:
+        ids = tmdb_logos._download_export()
+    finally:
+        requests.get = real
+    assert ids == {"hbo": 49, "apple tv plus": 2552}, ids
+
+
 if __name__ == "__main__":
     _harness.run([test_sources_and_needs, test_logos_side_by_side_once_each, test_plus_names_have_their_own_slug,
-                  test_preview_endpoint])
+                  test_preview_endpoint, test_tmdb_logo_url_is_safe, test_network_export_by_name])

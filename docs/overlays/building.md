@@ -170,7 +170,7 @@ An **Image** layer placed Kometa-style (or the image next to a Text layer) can s
 - **Where it streams (logo)**: TMDb's first subscription service for the title in the **Streaming country** (US to start).
 - **Where it streams and its network (logos side by side)**: both, streaming on the left. When they're the same (a Netflix original on Netflix) the logo shows once; a movie shows only where it streams.
 
-The logos come from simposter-assets' `logos` folder. **Logo width** and **Logo height** (Kometa px) are the box each logo is fitted into, after trimming its empty edges; **Gap between logos** spaces the pair. **Soft shadow** helps on a light poster. A title with no logo gets no layer. With **Box color** set to `auto`, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The **Streaming & network logos** starter overlay is a ready-made bottom-center pair.
+The logos are TMDb's own (v2.1.6; before, they came from simposter-assets' `logos` folder): the network's logo and the streaming service's logo as TMDb lists them for the title. In the editor's preview with example values they're looked up by name. **Logo width** and **Logo height** (Kometa px) are the box each logo is fitted into, after trimming its empty edges; **Gap between logos** spaces the pair. **Soft shadow** helps on a light poster. A title with no logo gets no layer. With **Box color** set to `auto`, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The **Streaming & network logos** starter overlay is a ready-made bottom-center pair.
 
 ## Badge sets and hide rules
 

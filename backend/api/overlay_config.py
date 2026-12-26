@@ -4,7 +4,7 @@ import os
 import re
 import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import io
 from fastapi import APIRouter, Form, HTTPException, UploadFile, File
@@ -801,11 +801,13 @@ def api_proxy_image(url: str):
 
 @router.get("/title-logo")
 def api_title_logo(source: str, network: str = "", streaming: str = "", region: str = "US",
-                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False):
+                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False,
+                   tmdb_id: int = 0, media_type: str = ""):
     """v2.1.1-beta.8: the logo(s) a "Title's network / streaming logo" layer
     draws, as a PNG in Kometa units, for the Overlay Manager preview. network
     and streaming are names (streaming may list several, comma-separated, the
-    first name is used), as the preview's values give them."""
+    first name is used), as the preview's values give them. v2.1.6: TMDb's
+    logos; with tmdb_id (a real title) through that title, else by name."""
     from .. import overlay_engine as oe
     if source not in oe.LOGO_SOURCES:
         raise HTTPException(400, "Unknown logo source")
@@ -816,7 +818,10 @@ def api_title_logo(source: str, network: str = "", streaming: str = "", region: 
     for k, v in (("logo_width", logo_width), ("logo_height", logo_height), ("logo_gap", logo_gap)):
         if v and 0 < v <= 1000:
             element[k] = v
-    ctx = {}
+    ctx: Dict[str, Any] = {}
+    if tmdb_id > 0:
+        ctx["tmdb_id"] = tmdb_id
+        ctx["media_type"] = "tv" if media_type in ("tv", "show") else "movie"
     if network.strip():
         ctx["network"] = [network.strip()[:120]]
     if streaming.strip():

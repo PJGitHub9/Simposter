@@ -174,6 +174,11 @@ const MORE_TIPS: Tip[] = [
       <p class="help-note">You're on {{ APP_VERSION }}. For a bug, the lines from the Logs page around the time it happened help a lot. Check it for anything private before posting.</p>
     </section>
 
+    <section class="help-card">
+      <h2>Credits</h2>
+      <p class="help-note">This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork, network and streaming logos and title details come from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, with more art from Fanart.tv, TVDB and MediUX, and ratings from the services you connect.</p>
+    </section>
+
     <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
     <QuickStartGuide v-if="showQuickGuide" :serverless="!hasServer" @done="showQuickGuide = false" />
     <ChangelogModal :visible="showChangelog" @close="showChangelog = false" />
