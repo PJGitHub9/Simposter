@@ -130,7 +130,7 @@ async function download() {
               </label>
               <label>Your name or GitHub name<input v-model="author" type="text" maxlength="60" /></label>
             </div>
-            <label>Link for the credit <em>optional</em><input v-model="authorUrl" type="url" placeholder="https://github.com/you" /></label>
+            <label><span>Link for the credit <em>optional</em></span><input v-model="authorUrl" type="url" placeholder="https://github.com/you" /></label>
             <label class="sb-check"><input v-model="mine" type="checkbox" /> The images and fonts in it are mine, or free to share.</label>
             <p v-if="error" class="sb-error" role="alert">{{ error }}</p>
           </div>

@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.1-beta.19 (2026-12-26)
+
+### Fixed
+- Where used: "Not in a preset yet" showed only once at least one overlay was in a preset; it now shows once the list has loaded (`whereUsedLoaded`). The Submit dialog's "optional" label sits on the same line as "Link for the credit".
+
 ## v2.1.1-beta.18 (2026-12-26)
 
 Eighteenth test build of v2.1.1 on the `v2.1-test` branch: Submit to simposter-assets, pj's pick for letting people share their overlays.

@@ -477,10 +477,14 @@ const noteParts = (text: string | undefined): Array<{ text: string; href?: strin
 // v2.1.1-beta.17: which presets, libraries and label or tag rules use each overlay.
 interface WhereUsed { presets: Array<{ name: string; template_id: string }>; libraries: Array<{ name: string }>; rules: Array<{ name: string; library: string }> }
 const whereUsed = ref<Record<string, WhereUsed>>({})
+const whereUsedLoaded = ref(false)
 const loadWhereUsed = async () => {
   try {
     const res = await fetch(`${apiBase}/api/overlay-configs/where-used`)
-    if (res.ok) whereUsed.value = (await res.json()).overlays || {}
+    if (res.ok) {
+      whereUsed.value = (await res.json()).overlays || {}
+      whereUsedLoaded.value = true
+    }
   } catch { /* the cards just leave the line out */ }
 }
 /** "Main, Aura poster presets · Movies · label AURA (TV)" */
@@ -3222,7 +3226,7 @@ onMounted(() => {
                 {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
               </div>
               <div v-if="usedText(config.id)" class="config-used" :title="usedTitle(config.id)">In {{ usedText(config.id) }}</div>
-              <div v-else-if="whereUsed[config.id] || Object.keys(whereUsed).length" class="config-used unused" title="Tick it in a preset to use it">Not in a preset yet</div>
+              <div v-else-if="whereUsedLoaded" class="config-used unused" title="Tick it in a preset to use it">Not in a preset yet</div>
             </div>
             <div class="config-actions">
               <button class="btn-act" @click="editConfig(config)">Edit</button>

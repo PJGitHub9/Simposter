@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.19',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Overlay cards now say "Not in a preset yet" when no preset uses any of your overlays (it only showed once one was used).',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.18',
     date: '2026-12-26',
     sections: [
