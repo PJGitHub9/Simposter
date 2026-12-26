@@ -733,6 +733,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -849,6 +853,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1200,6 +1260,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1297,6 +1363,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -2704,7 +2854,7 @@
 </tr>
 <tr>
 <td><a href="#sources">Sources</a></td>
-<td>TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see <a href="../overlays/ratings-and-lists.html#ratings">Ratings and lists</a>)</td>
+<td>TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see <a href="../overlays/ratings-and-lists.html#ratings">Ratings and lists</a>)</td>
 </tr>
 <tr>
 <td><a href="#libraries">Libraries</a></td>
@@ -2732,7 +2882,7 @@
 </tr>
 <tr>
 <td><a href="#advanced">Advanced</a></td>
-<td>Run the setup wizard again, run the Simposter v2 tour again, API source order, database backup and restore</td>
+<td>Run the setup wizard again, run the Simposter v2 tour again, API source order, the title-behind-the-subject add-on, database backup and restore</td>
 </tr>
 <tr>
 <td><a href="#cleanup">Cleanup</a></td>
@@ -2760,6 +2910,10 @@
 <tr>
 <td><strong>Overlay ratings</strong></td>
 <td>Where audience and critic ratings come from: your media server, TMDb or MDBList; the MDBList key (see <a href="../overlays/ratings-and-lists.html#ratings">Ratings and lists</a>)</td>
+</tr>
+<tr>
+<td><strong>OMDb</strong></td>
+<td>Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see <a href="../overlays/info-pills.html#keys">Ratings &amp; info pills</a>)</td>
 </tr>
 <tr>
 <td><strong>Lists and other services</strong></td>
@@ -2792,7 +2946,7 @@
 </tr>
 <tr>
 <td><strong>What happens</strong></td>
-<td>The nightly check imports that set and follows it instead (up to 100 titles a night, oldest look first, all of them in the weekly full check) and sends a notification</td>
+<td>The nightly check imports that set and follows it instead (only titles with sets added or changed on MediUX since the last look, up to 100 a night, oldest look first; a ranking change is worked out from the sets read before) and sends a notification</td>
 </tr>
 <tr>
 <td><strong>Creators outside your list</strong></td>
@@ -2960,6 +3114,7 @@
 <p><img alt="Settings → Advanced" src="../images/settings-advanced.png" /></p>
 <ul>
 <li><strong>API Source Priority</strong>: the order used for every poster Simposter picks.</li>
+<li><strong>Title behind the subject</strong>: install or remove the subject cut-out add-on, explained in <a href="../guide/title-behind-subject.html">Title behind the subject</a>.</li>
 <li><strong>Settings backup</strong> (export and restore) and the full database copy, explained in <a href="../guide/backups.html#settings-backup">Backups and restore</a>.</li>
 <li><strong>Run setup wizard</strong> and <strong>Run the v2 tour</strong> again.</li>
 </ul>

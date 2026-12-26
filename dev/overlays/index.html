@@ -733,6 +733,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -849,6 +853,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1202,6 +1262,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1302,6 +1368,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -2428,6 +2578,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#where-an-overlay-is-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where an overlay is used
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submit-to-simposter-assets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Submit to simposter-assets
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2490,7 +2662,7 @@
 <h2 id="the-overlays-page">The Overlays page<a class="headerlink" href="#the-overlays-page" title="Permanent link">&para;</a></h2>
 <p>The <strong>Overlays</strong> page (under <strong>Workspace</strong> in the sidebar) starts with a short "How overlays work" guide.</p>
 <ul>
-<li><strong>Starter overlays</strong>: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon"). One click adds them with their images.</li>
+<li><strong>Starter overlays</strong>: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon", critic stamps, a spec strip, award banners and more). One click adds them with their images.</li>
 <li><strong>Import</strong>: a Simposter overlay file, or your Kometa overlay files (beta).</li>
 <li><strong>New overlay</strong>: build your own.</li>
 <li><strong>Your images</strong>: images for badges and image layers. Each one says which overlays use it. <strong>Upload images</strong> takes several at once, or drag files onto the box.</li>
@@ -2499,14 +2671,32 @@
 <p><img alt="Overlay editor" src="../images/overlay-editor.png" /></p>
 <p>An overlay does nothing until it's added to a preset: tick it in the poster editor (Extras → Overlays) or in Presets, then save the preset. Overlays has two lists: <strong>Poster overlays</strong> go in poster presets, and <strong>Title card overlays</strong> go in title card presets, which can draw them on the server's own title cards (<a href="other-artwork.html#overlays-on-title-cards">Overlays on title cards</a>).</p>
 <h2 id="starter-overlays">Starter overlays<a class="headerlink" href="#starter-overlays" title="Permanent link">&para;</a></h2>
-<p><strong>📐 Overlays → Starter overlays</strong> lists ready-made overlays you can add with one click. The list comes from the <a href="https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays">simposter-assets</a> repository, so new ones appear without updating Simposter (<strong>Check for new</strong> looks again right away):</p>
+<p><strong>📐 Overlays → Starter overlays</strong> lists ready-made overlays you can add with one click. The list comes from the <a href="https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays">simposter-assets</a> repository, so new ones appear without updating Simposter (<strong>Check for new</strong> looks again right away). Tabs at the top split them into <strong>Posters</strong>, <strong>Title cards</strong> and <strong>Thumb art &amp; backdrops</strong> (a starter file says which with <code>"shape": "card"</code> or <code>"thumb"</code>). Inside each tab they're sorted into groups, with a button per group to show only that group: <strong>Ratings</strong>, <strong>Informative</strong>, <strong>Awards</strong>, <strong>Networks &amp; streaming</strong>, <strong>Spoilers</strong> and <strong>Needs another app</strong> (like Maintainerr). A starter file in simposter-assets names its group with <code>"group": "awards"</code> (<code>ratings</code>, <code>informative</code>, <code>awards</code>, <code>network</code>, <code>spoilers</code>, <code>third_party</code>).</p>
 <ul>
 <li><strong>MediaInfo - jmxd</strong>: resolution, HDR/Dolby Vision, audio codec and edition badges (needs TRaSH-style file names).</li>
 <li><strong>Audience Rating - jmxd</strong>: a green/yellow/red audience score badge, using your media server's audience rating (or MDBList, see <a href="ratings-and-lists.html#ratings">Ratings</a>).</li>
+<li><strong>Ratings &amp; info pills</strong>: IMDb, TMDb and Rotten Tomatoes pills, plus awards, runtime, aspect ratio, subtitles and post-credits pills. Works on Plex, Jellyfin, Emby and Silo; see <a href="info-pills.html">Ratings &amp; info pills</a> for where each value comes from. Its icons ship with Simposter and are also in simposter-assets.</li>
+<li><strong>Critic stamp</strong>: a round Rotten Tomatoes stamp in the top-right corner, red when the critics score is fresh and olive when it's rotten, with the audience score in a smaller stamp beside it.</li>
+<li><strong>Spec strip</strong>: a slim black strip along the bottom with resolution, audio format, channels, runtime and aspect ratio. A slot with no value stays empty.</li>
+<li><strong>Award banner</strong>: a gold tab hanging from the top edge with the title's awards ("3 Oscars", "Emmy nominee"). Nothing shows without awards; see <a href="info-pills.html">Ratings &amp; info pills</a> for where awards come from.</li>
+<li><strong>Library flags</strong>: flags down the top left for NEW (first two weeks), STAY FOR THE CREDITS and LEAVING with <a href="ratings-and-lists.html#maintainerr-leaving-dates">Maintainerr</a>'s date. They stack without gaps.</li>
+<li><strong>Spoiler blur - one person</strong> and <strong>Spoiler blur - show label</strong>: title cards stay blurred, with the episode name hidden, until the episode is watched or the label is removed. See <a href="spoiler-blur.html">Spoiler blur</a>.</li>
+<li><strong>Awards season - Oscars / Golden Globes / Emmys</strong>: "Up for 13" before the ceremony, then how many it won and didn't win. See <a href="awards-season.html">Awards season</a>.</li>
+<li><strong>Streaming &amp; network logos</strong>: where the title streams and, for shows, its TV network, at the bottom center.</li>
 <li><strong>Maintainerr - Leaving Soon</strong>: a red border and "Leaving &lt;day&gt;" text on titles a Maintainerr collection will remove (needs <a href="ratings-and-lists.html#maintainerr-leaving-dates">Maintainerr</a>).</li>
 </ul>
+<p>For title cards (need v2.1.1-beta.15, see <a href="building.html#episode-values">Episode values</a>):</p>
+<ul>
+<li><strong>Episode info strip</strong>: the episode code, runtime, resolution and audio in a row along the bottom left.</li>
+<li><strong>Language pills</strong>: the audio language and subtitle languages in the bottom right.</li>
+<li><strong>Episode rating</strong>: a star and the episode's own score in the top right, green, yellow or red.</li>
+<li><strong>Premiere and finale flags</strong>: NEW EPISODE for a week after it airs, and a flag for premieres and finales, in the top left.</li>
+<li><strong>Watched tick</strong>: a green WATCHED badge on episodes the person you pick has watched; pick the person in its Watched by rule.</li>
+</ul>
+<p>For thumb art: <strong>Backdrop logos</strong>, the streaming and network logos in the bottom left.</p>
+<p>More posters: <strong>Leaving soon banner</strong> (a red bar counting down to the day Maintainerr removes the title), <strong>Show status ribbon</strong> (New episode Friday, Returning Jan 12, Ended or Canceled across the top of show posters) and <strong>Quality corner</strong> (4K, the HDR format and Atmos stacked in the top right; see <a href="building.html#hdr-atmos-and-the-next-episode">HDR, Atmos and the next episode</a>).</p>
 <p><img alt="Starter overlays" src="../images/starter-overlays.png" /></p>
-<p>The first two were made by <a href="https://github.com/jmxd/Kometa">jmxd</a>; the Leaving Soon border image is by <a href="https://github.com/netplexflix/Overlays">netplexflix</a>. Adding one downloads its images (and any font it uses) from the creator's repository into <strong>Your images</strong>; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. <strong>Replace</strong> (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.</p>
+<p>The Simposter ones (Ratings &amp; info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by <a href="https://github.com/jmxd/Kometa">jmxd</a>; the Leaving Soon border image is by <a href="https://github.com/netplexflix/Overlays">netplexflix</a>. Adding one downloads its images (and any font it uses) from the creator's repository into <strong>Your images</strong>; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. <strong>Replace</strong> (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.</p>
 <h2 id="add-a-4k-or-rating-badge">Add a 4K or rating badge<a class="headerlink" href="#add-a-4k-or-rating-badge" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Overlays → Starter overlays → Add</strong> next to "MediaInfo - jmxd" (resolution and audio) or "Audience Rating - jmxd".</li>
@@ -2523,6 +2713,17 @@
 <li><strong>Overlay Refresh</strong> only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.</li>
 <li><strong>Preview</strong>: the Overlay Manager preview draws a variable font at its default weight; the real render uses the weight you picked.</li>
 </ul>
+<h2 id="where-an-overlay-is-used">Where an overlay is used<a class="headerlink" href="#where-an-overlay-is-used" title="Permanent link">&para;</a></h2>
+<p>Each card under <strong>Your overlays</strong> has a line saying where the overlay is used: the presets that have it ticked, then the libraries and label or tag rules that use those presets. Hover it for the full list. "Not in a preset yet" means it isn't drawn anywhere until you tick it in a preset.</p>
+<h2 id="submit-to-simposter-assets">Submit to simposter-assets<a class="headerlink" href="#submit-to-simposter-assets" title="Permanent link">&para;</a></h2>
+<p>Made an overlay others would like? Offer it for Starter overlays:</p>
+<ol>
+<li>On its card, open the <strong>…</strong> menu and pick <strong>Submit to simposter-assets</strong>.</li>
+<li>Write a short description (where it sits and what it shows), a note if it needs something, pick a group and add your name for the credit. The picture is the overlay drawn with example values; <strong>Use my own picture</strong> swaps in yours.</li>
+<li>Tick that the images and fonts are yours or free to share, and press <strong>Download the package</strong>.</li>
+<li>Unzip it, press <strong>Open GitHub's upload page</strong>, sign in and drag the <code>starter_overlays</code> and <code>previews</code> folders onto the page. Pick <strong>Create a new branch and start a pull request</strong>, then <strong>Propose changes</strong>.</li>
+</ol>
+<p>The package holds the starter file, your uploaded images (as links to where they'll live in simposter-assets) and any font Simposter can't download itself. Nothing is sent from Simposter. An automatic check looks over the pull request, and once it's merged everyone sees the overlay after <strong>Check for new</strong>. The details are in simposter-assets' <a href="https://github.com/PJGitHub9/simposter-assets/blob/main/CONTRIBUTING.md">contributing guide</a>.</p>
 
 
 

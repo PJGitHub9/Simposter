@@ -2,202 +2,222 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/index.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/poster-api.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/automation/radarr-sonarr.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/automation/webhooks.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/developers/architecture.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/developers/contributing.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/developers/security.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/developers/workflow.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/getting-started/first-poster.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/getting-started/install.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/getting-started/setup-wizard.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/getting-started/upgrading.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/getting-started/why-simposter.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/artwork.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/backups.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/batch-edit.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/collections.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/history.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/interface.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/logs-and-help.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/mediux.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/poster-editor.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
+         <loc>https://pjgithub9.github.io/Simposter/dev/guide/poster-looks.html</loc>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/poster-plans.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/presets.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
+         <loc>https://pjgithub9.github.io/Simposter/dev/guide/title-behind-subject.html</loc>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/title-cards.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/title-window.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/guide/tools.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/index.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/mediux.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/poster-plan.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/retries-and-upgrades.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/simposter-design.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/skipped.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/how-it-works/triggers.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/overlays/index.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
+         <loc>https://pjgithub9.github.io/Simposter/dev/overlays/awards-season.html</loc>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/overlays/building.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
+         <loc>https://pjgithub9.github.io/Simposter/dev/overlays/info-pills.html</loc>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/overlays/kometa.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/overlays/other-artwork.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/overlays/ratings-and-lists.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/overlays/refresh.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
+    </url>
+    <url>
+         <loc>https://pjgithub9.github.io/Simposter/dev/overlays/spoiler-blur.html</loc>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/reference/changelog.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/reference/environment.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/reference/files.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/reference/fonts.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/reference/settings.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/reference/troubleshooting.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/servers/index.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/servers/library-groups.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/servers/media-mirror.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
     <url>
          <loc>https://pjgithub9.github.io/Simposter/dev/servers/silo.html</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-26</lastmod>
     </url>
 </urlset>

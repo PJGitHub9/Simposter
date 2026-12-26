@@ -733,6 +733,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -849,6 +853,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1200,6 +1260,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1297,6 +1363,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -4082,6 +4232,7 @@
 <li><code>/webhook/radarr/{template_id}/{preset_id}</code> — Radarr movie webhook (matches Plex by exact TMDb GUID)</li>
 <li><code>/webhook/sonarr/{template_id}/{preset_id}</code> — Sonarr TV webhook (matches by exact TVDb GUID; <code>include_seasons</code> query param)</li>
 <li><code>/webhook/tautulli</code> — Tautulli event handler (<code>added</code>/<code>updated</code>/<code>watched</code> events, fully custom JSON payload)</li>
+<li><code>/webhook/jellyfin</code> — Jellyfin Webhook plugin (Playback Stop / User Data Saved): spoiler blur redraws only (v2.1.0)</li>
 <li>All three: shared webhook secret support, <code>?test=true</code> dry-run mode, ignore-label filtering — see <a href="../automation/webhooks.html">docs/WEBHOOKS.md</a> for setup and payload details</li>
 <li>Helpers live beside it: <code>webhook_helpers.py</code> (cooldowns, cache updates, labels, poster modes), <code>webhook_lookup.py</code> (finding the item on each server), <code>webhook_sync.py</code> (pending and cross-server poster sync); <code>webhooks.py</code> re-exports them</li>
 </ul>

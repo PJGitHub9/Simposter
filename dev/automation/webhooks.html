@@ -733,6 +733,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -849,6 +853,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1200,6 +1260,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1297,6 +1363,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -2034,6 +2184,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#jellyfin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Jellyfin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#debugging-a-webhook-that-isnt-firing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2653,6 +2814,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#jellyfin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Jellyfin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#debugging-a-webhook-that-isnt-firing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2896,13 +3068,16 @@ Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segm
 <td>Metadata updated</td>
 </tr>
 <tr>
-<td><code>playback.stop</code></td>
+<td><code>playback.stop</code> / <code>watched</code></td>
 <td><code>watched</code></td>
-<td>Playback finished</td>
+<td>Playback finished / Tautulli's Watched trigger</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Spoiler blur:</strong> a watched episode by the person a "Watched by" rule names redraws that show's title cards, whatever <code>event_types</code> says. Add <code>"username": "{username}"</code> and <code>"grandparent_rating_key": "{grandparent_rating_key}"</code> to the JSON (see <a href="../overlays/spoiler-blur.html#when-the-card-turns-sharp">Spoiler blur</a>).</p>
 <p><strong>Test/dry-run:</strong> append <code>&amp;test=true</code> — logs the event without generating a poster.</p>
+<h2 id="jellyfin">Jellyfin<a class="headerlink" href="#jellyfin" title="Permanent link">&para;</a></h2>
+<p>The Jellyfin webhook (<code>/api/webhook/jellyfin</code>, v2.1.0) is for the <a href="../overlays/spoiler-blur.html#jellyfin">spoiler blur</a> only: it tells Simposter when someone finished an episode or marked it watched, so that show's title cards are checked again. It doesn't make posters; Radarr and Sonarr do that for Jellyfin. Setup is on the spoiler blur page.</p>
 <h2 id="debugging-a-webhook-that-isnt-firing">Debugging a webhook that isn't firing<a class="headerlink" href="#debugging-a-webhook-that-isnt-firing" title="Permanent link">&para;</a></h2>
 <p>This is a general troubleshooting checklist — two of the steps below use test tools that are easy to confuse with each other, so read #2 and #5 carefully: they're different things.</p>
 <ol>
