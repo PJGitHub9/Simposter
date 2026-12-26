@@ -7,6 +7,7 @@ import KometaPlacementEditor from '@/components/overlay/KometaPlacementEditor.vu
 import KometaImportModal from '@/components/overlay/KometaImportModal.vue'
 import StarterOverlaysModal from '@/components/overlay/StarterOverlaysModal.vue'
 import OverlayShareModal from '@/components/overlay/OverlayShareModal.vue'
+import OverlaySubmitModal from '@/components/overlay/OverlaySubmitModal.vue'
 import OverlayImportModal from '@/components/overlay/OverlayImportModal.vue'
 import OverlayPositionEditor from '@/components/overlay/OverlayPositionEditor.vue'
 import OverlayQueueEditor from '@/components/overlay/OverlayQueueEditor.vue'
@@ -358,6 +359,7 @@ const onKometaImported = async (ids: string[]) => {
 // Sharing overlays with other Simposter installs (.yml / .zip)
 const showOverlayImport = ref(false)
 const shareTarget = ref<{ ids: string[]; title: string } | null>(null)
+const submitTarget = ref<OverlayConfig | null>(null)
 const shareSelected = ref<Set<string>>(new Set())
 const toggleShareSelected = (id: string) => {
   const next = new Set(shareSelected.value)
@@ -3231,6 +3233,7 @@ onMounted(() => {
                 <div v-if="openConfigMenu === config.id" class="menu-backdrop" @click="openConfigMenu = null"></div>
                 <div v-if="openConfigMenu === config.id" class="drop-menu small" role="menu">
                   <button role="menuitem" @click="openConfigMenu = null; openShare(config)">Share as a file</button>
+                  <button role="menuitem" @click="openConfigMenu = null; submitTarget = config">Submit to simposter-assets</button>
                   <div class="menu-sep" aria-hidden="true"></div>
                   <button role="menuitem" class="danger" @click="openConfigMenu = null; deleteConfig(config.id)">Delete…</button>
                 </div>
@@ -4752,6 +4755,7 @@ onMounted(() => {
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
     <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
     <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
+    <OverlaySubmitModal v-if="submitTarget" :id="submitTarget.id" :name="submitTarget.name || submitTarget.id" :notes="submitTarget.notes" @close="submitTarget = null" />
   </div>
 </template>
 

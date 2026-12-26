@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.1-beta.18 (2026-12-26)
+
+Eighteenth test build of v2.1.1 on the `v2.1-test` branch: Submit to simposter-assets, pj's pick for letting people share their overlays.
+
+### Added
+- **Submit to simposter-assets** (`backend/overlay_submit.py`, `backend/api/overlay_submit.py`, `OverlaySubmitModal.vue`): `GET /api/overlay-configs/{id}/submission/preview` draws the overlay on a made-up picture with example values (400x600, or 800x450 for title cards and thumb art); `POST /api/overlay-configs/{id}/submission` returns a zip laid out like simposter-assets (`starter_overlays/<slug>.json`, `starter_overlays/images/<slug>/`, `starter_overlays/fonts/<slug>/`, `previews/overlays/starter-<slug>.jpg`). Uploaded images become `url` links (and `badge_assets` become `badge_urls`) to their place in simposter-assets; `min_version` is the running version. Description (200) and note (160) limits match the repository's check. The dialog links GitHub's upload page, which forks the repository and opens the pull request. Tests: `tests/test_overlay_submit.py`.
+- simposter-assets (e1217e4): `CONTRIBUTING.md`, `scripts/check_starters.py` and a `Starter overlays` workflow that checks pull requests and rewrites `index.json` after merges; 83e7b5a added the Leaving soon banner, Show status ribbon and Quality corner starters.
+
 ## v2.1.1-beta.17 (2026-12-26)
 
 Seventeenth test build of v2.1.1 on the `v2.1-test` branch, from pj's picks: Where used, and the data for the show status ribbon and quality corner starters.

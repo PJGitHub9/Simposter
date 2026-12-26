@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.18',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Submit to simposter-assets, in an overlay\'s … menu: write a short description, pick a group and add your name, and Simposter packages the overlay with its images and a preview picture. Upload the package on GitHub\'s page to open a pull request; an automatic check looks it over.',
+          'Three new starter overlays for posters: Leaving soon banner, Show status ribbon and Quality corner. Press Check for new in Starter overlays if they don\'t show yet.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.17',
     date: '2026-12-26',
     sections: [

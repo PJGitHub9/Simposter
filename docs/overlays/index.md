@@ -87,6 +87,8 @@ For title cards (need v2.1.1-beta.15, see [Episode values](building.md#episode-v
 
 For thumb art: **Backdrop logos**, the streaming and network logos in the bottom left.
 
+More posters: **Leaving soon banner** (a red bar counting down to the day Maintainerr removes the title), **Show status ribbon** (New episode Friday, Returning Jan 12, Ended or Canceled across the top of show posters) and **Quality corner** (4K, the HDR format and Atmos stacked in the top right; see [HDR, Atmos and the next episode](building.md#hdr-atmos-and-the-next-episode)).
+
 ![Starter overlays](../images/starter-overlays.png)
 
 The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
@@ -106,3 +108,18 @@ The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner
 - **Kometa builders** other than TMDb/TVDB ID lists and MDBList lists (Trakt, Plex searches, IMDb lists…) aren't supported; those layers import hidden.
 - **Overlay Refresh** only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.
 - **Preview**: the Overlay Manager preview draws a variable font at its default weight; the real render uses the weight you picked.
+
+## Where an overlay is used
+
+Each card under **Your overlays** has a line saying where the overlay is used: the presets that have it ticked, then the libraries and label or tag rules that use those presets. Hover it for the full list. "Not in a preset yet" means it isn't drawn anywhere until you tick it in a preset.
+
+## Submit to simposter-assets
+
+Made an overlay others would like? Offer it for Starter overlays:
+
+1. On its card, open the **…** menu and pick **Submit to simposter-assets**.
+2. Write a short description (where it sits and what it shows), a note if it needs something, pick a group and add your name for the credit. The picture is the overlay drawn with example values; **Use my own picture** swaps in yours.
+3. Tick that the images and fonts are yours or free to share, and press **Download the package**.
+4. Unzip it, press **Open GitHub's upload page**, sign in and drag the `starter_overlays` and `previews` folders onto the page. Pick **Create a new branch and start a pull request**, then **Propose changes**.
+
+The package holds the starter file, your uploaded images (as links to where they'll live in simposter-assets) and any font Simposter can't download itself. Nothing is sent from Simposter. An automatic check looks over the pull request, and once it's merged everyone sees the overlay after **Check for new**. The details are in simposter-assets' [contributing guide](https://github.com/PJGitHub9/simposter-assets/blob/main/CONTRIBUTING.md).
