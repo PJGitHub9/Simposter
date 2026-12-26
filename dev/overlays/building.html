@@ -1414,10 +1414,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#queues" class="md-nav__link">
+  <a href="#stacks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Queues
+        Stacks
       
     </span>
   </a>
@@ -2720,10 +2720,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#queues" class="md-nav__link">
+  <a href="#stacks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Queues
+        Stacks
       
     </span>
   </a>
@@ -2917,19 +2917,20 @@
 <h3 id="each-layers-tabs">Each layer's tabs<a class="headerlink" href="#each-layers-tabs" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Look</strong>: the layer's own settings (image, text, font, colours), plus an optional <strong>background box</strong> and <strong>outline</strong> (text).</li>
-<li><strong>Position</strong>: a 3×3 <strong>Pin to</strong> grid and distances from that edge in pixels of the finished 2000×3000 poster, and the layer's <strong>Queue</strong> (below).</li>
+<li><strong>Position</strong>: a 3×3 <strong>Pin to</strong> grid and distances from that edge in pixels of the finished image (a 2000×3000 poster, or a 1920×1080 title card or thumb art), and the layer's <strong>Stack</strong> (below).</li>
 <li><strong>Show when</strong>: the layer's own rules (see below).</li>
 </ul>
 <p>A ⚠ on a layer's header means something is incomplete, for example an image layer with no image, empty text, or a rule with no value. Hover it for the reason.</p>
-<h3 id="queues">Queues<a class="headerlink" href="#queues" title="Permanent link">&para;</a></h3>
-<p>A queue is a list of spots that its layers fill in order, so a layer that isn't shown leaves no gap. The Library flags starter uses one: NEW, STAY FOR THE CREDITS and LEAVING stack down the top left, and a title that's only leaving shows its LEAVING flag in the first spot.</p>
+<h3 id="stacks">Stacks<a class="headerlink" href="#stacks" title="Permanent link">&para;</a></h3>
+<p>A stack lines its layers up one after another from a corner, so a layer that isn't shown leaves no gap: the next one moves up. The Premiere and finale flags starter uses one: NEW EPISODE sits in the top left, and a premiere or finale flag goes right under it, or in its place when the episode isn't new.</p>
 <ol>
-<li>On a layer's <strong>Position</strong> tab, pick <strong>New queue…</strong> under <strong>Queue</strong>. The queue starts with two spots: the layer's own position and one just below it.</li>
-<li>On each other layer that should join, pick the same queue. A layer that joins goes last.</li>
-<li>Use the ↑ and ↓ buttons to change the order. The first layer that's shown takes spot 1, the next takes spot 2, and so on.</li>
-<li>Under <strong>Spots</strong>, set each spot's corner and its distances, or <strong>Add a spot</strong>. A new spot keeps the same step as the last two. Spots are shared, so a change shows on every layer in the queue.</li>
+<li>On a layer's <strong>Position</strong> tab, pick <strong>Start a new stack…</strong> under <strong>Stack</strong>. The stack starts where the layer is.</li>
+<li>On each other layer that should join, pick the same stack.</li>
+<li>Set where it <strong>Starts at</strong> (the 3×3 grid), which way it <strong>Then goes</strong> (down, up, right or left), the distances from the edges and the <strong>Space between</strong> layers. The little picture shows how it lines up. <strong>Show at most</strong> keeps only the first few that are shown.</li>
+<li>The order is the layer list's order: the layer highest in the list comes first. Move a layer up or down in the list, or use ↑ and ↓ in the stack's <strong>Order</strong>, which does the same.</li>
 </ol>
-<p>A queued layer takes its position from the queue, so its own position is hidden. <strong>Take out of the queue</strong> gives it back. If a queue has more layers than spots, the layers past the last spot aren't drawn when all of them are shown. Queues imported from Kometa files work the same way and can be changed here.</p>
+<p>Each layer takes the room it needs (a long flag pushes the next one further), and <strong>skipped here</strong> marks a layer that the preview's item doesn't show. Distances are in pixels of the overlay's own image: 2000×3000 for a poster, 1920×1080 for a title card or thumb art. A stack's settings are shared, so a change shows on every layer in it. <strong>Take this layer out</strong> gives a layer back its own position.</p>
+<p>Queues imported from Kometa files keep Kometa's fixed spots (each layer takes the next spot, and layers past the last spot aren't drawn). <strong>Line them up automatically</strong> turns one into a stack.</p>
 <h3 id="preview">Preview<a class="headerlink" href="#preview" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Preview with: Example values</strong> lets you set test values (resolution, codecs, ratings…) and see which layers appear. Only the fields your overlay uses are listed; <strong>More values</strong> shows the rest.</li>
@@ -3039,7 +3040,7 @@
 <ul>
 <li><strong>Episode rating</strong>: your media server's IMDb or TMDb score for the episode, else TMDb's (with 3 votes or more). <code>{episode_rating_source}</code> says which.</li>
 <li><strong>Air date</strong> and <strong>days since the episode aired</strong>, from TMDb. Below 0 before it airs.</li>
-<li><strong>Premiere or finale</strong>: Series premiere, Season premiere, Mid-season finale, Season finale or Series finale, from TMDb.</li>
+<li><strong>Premiere or finale</strong>: Series premiere, Season premiere, Mid-season finale, Season finale or Series finale, from TMDb. The first episode of a season is its premiere (the series premiere in the show's first season). A finale is what TMDb marks as one, or a season's last episode once a later season exists or the show has ended; while a season is still airing, its last listed episode isn't called a finale yet. Specials get no flag.</li>
 </ul>
 <p>TMDb's season is read once a day. Runtime, resolution, audio and subtitles also work on title cards.</p>
 <h2 id="text-with-values">Text with values<a class="headerlink" href="#text-with-values" title="Permanent link">&para;</a></h2>
