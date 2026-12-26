@@ -179,6 +179,12 @@ def starter_group(starter: Dict[str, Any]) -> str:
     return g if g in ids else _KNOWN_GROUPS.get(starter.get("id"), "other")
 
 
+def starter_shape(starter: Dict[str, Any]) -> str:
+    """What the starter is drawn on: poster, card (title cards) or thumb (thumb art)."""
+    shape = str(starter.get("shape") or "").strip().lower()
+    return shape if shape in ("card", "thumb") else "poster"
+
+
 @router.get("/overlay-starters")
 def api_list_starters(refresh: bool = False):
     items = []
@@ -194,6 +200,7 @@ def api_list_starters(refresh: bool = False):
             "source": s.get("_source"),
             "preview_url": asset_url(s.get("preview")),
             "group": starter_group(s),
+            "shape": starter_shape(s),
         })
     items.sort(key=lambda i: i["name"].lower())
     return {"starters": items, "groups": [{"id": g, "name": n} for g, n in STARTER_GROUPS]}

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.1-beta.13',
+    date: '2026-12-26',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlays page: the page now fills a wide screen instead of stopping short and leaving an empty strip on the right, so you see more overlays per row.',
+          'Starter overlays: tabs for Posters, Title cards and Thumb art & backdrops, each with its count. The groups (Ratings, Awards and so on) filter inside the tab you are on, and the window opens on the same kind as the Your overlays tab you were on. Title card and thumb art starters show wide pictures.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.1-beta.12',
     date: '2026-12-26',
     sections: [

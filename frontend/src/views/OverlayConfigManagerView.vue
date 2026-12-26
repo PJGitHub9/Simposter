@@ -4713,7 +4713,7 @@ onMounted(() => {
       :groups="refreshPrompt.groups"
       @close="refreshPrompt = null"
     />
-    <StarterOverlaysModal v-if="showStarters" @close="showStarters = false" @added="onStarterAdded" />
+    <StarterOverlaysModal v-if="showStarters" :kind="overlayKind" @close="showStarters = false" @added="onStarterAdded" />
     <KometaImportModal v-if="showKometaImport" @close="showKometaImport = false" @imported="onKometaImported" />
     <OverlayImportModal v-if="showOverlayImport" @close="showOverlayImport = false" @imported="onOverlayImported" />
     <OverlayShareModal v-if="shareTarget" :ids="shareTarget.ids" :title="shareTarget.title" @close="shareTarget = null" />
@@ -4721,7 +4721,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.overlay-manager { padding: 1.5rem; max-width: 1680px; }
+.overlay-manager { padding: 1.5rem 2rem; max-width: 2400px; }
 .page-header { margin-bottom: 1.5rem; }
 .page-header h1 { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: 2rem; font-weight: 700; }
 .page-header h1 svg { color: var(--accent, #3dd6b7); }

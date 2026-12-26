@@ -67,6 +67,17 @@ def test_every_starter_has_a_group():
     assert st.starter_group({"id": "x", "group": "nope"}) == "other"
 
 
+def test_starter_shape():
+    """v2.1.1-beta.13: the window splits starters into posters, title cards and thumb art."""
+    from backend.api import overlay_starters as st
+    assert st.starter_shape({"shape": "card"}) == "card"
+    assert st.starter_shape({"shape": "thumb"}) == "thumb"
+    assert st.starter_shape({}) == "poster"
+    assert st.starter_shape({"shape": "nope"}) == "poster"
+    shapes = {s["id"]: st.starter_shape(s) for s in st._bundled_starters()}
+    assert shapes.get("starter-spoiler-blur-user") == "card", shapes
+
+
 if __name__ == "__main__":
     _harness.run([test_every_starter_rule_field_is_known, test_leaving_rule_loads_maintainerr,
-                  test_every_starter_has_a_group])
+                  test_every_starter_has_a_group, test_starter_shape])

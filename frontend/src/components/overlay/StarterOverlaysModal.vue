@@ -6,6 +6,8 @@
 // adds (the starter's "preview"), filtered by group; a card opens a larger view.
 // v2.1.1-beta.12: one grid for all groups (no half-empty rows per group), with
 // the group and "Added" in a line above the name instead of over the picture.
+// v2.1.1-beta.13: tabs for what a starter is drawn on (posters, title cards,
+// thumb art), with the groups as filters inside each tab.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
@@ -19,15 +21,28 @@ interface Starter {
   needs_version: string | null
   source: string | null
   group?: string
+  shape?: string
   preview_url?: string | null
 }
 interface Group { id: string; name: string }
+type Shape = 'poster' | 'card' | 'thumb'
 
+const props = defineProps<{ kind?: Shape }>()
 const emit = defineEmits<{ close: []; added: [configId: string] }>()
 const apiBase = getApiBase()
 const starters = ref<Starter[]>([])
 const groups = ref<Group[]>([])
 const groupFilter = ref<string>('all')
+const SHAPES: Array<{ id: Shape; name: string }> = [
+  { id: 'poster', name: 'Posters' },
+  { id: 'card', name: 'Title cards' },
+  { id: 'thumb', name: 'Thumb art & backdrops' },
+]
+const shapeFilter = ref<Shape>(props.kind || 'poster')
+const shapeOf = (s: Starter): Shape => (s.shape === 'card' || s.shape === 'thumb' ? s.shape : 'poster')
+const shapeCount = (k: Shape) => starters.value.filter(s => shapeOf(s) === k).length
+const inShape = computed(() => starters.value.filter(s => shapeOf(s) === shapeFilter.value))
+const pickShape = (k: Shape) => { shapeFilter.value = k; groupFilter.value = 'all' }
 const loading = ref(true)
 const busy = ref<string | null>(null)
 const message = ref<{ id: string; ok: boolean; text: string } | null>(null)
@@ -36,10 +51,10 @@ const brokenPreview = ref<Set<string>>(new Set())
 
 const groupOf = (s: Starter) => s.group || 'other'
 const groupName = (id: string) => groups.value.find(g => g.id === id)?.name || 'Other'
-const usedGroups = computed(() => groups.value.filter(g => starters.value.some(s => groupOf(s) === g.id)))
+const usedGroups = computed(() => groups.value.filter(g => inShape.value.some(s => groupOf(s) === g.id)))
 const shown = computed(() => usedGroups.value
   .filter(g => groupFilter.value === 'all' || groupFilter.value === g.id)
-  .map(g => ({ ...g, items: starters.value.filter(s => groupOf(s) === g.id) })))
+  .map(g => ({ ...g, items: inShape.value.filter(s => groupOf(s) === g.id) })))
 const shownItems = computed(() => shown.value.flatMap(g => g.items))
 
 /** The preview through Simposter's image proxy (cached on the server). */
@@ -57,7 +72,9 @@ const load = async (refresh = false) => {
       const data = await res.json()
       starters.value = data.starters || []
       groups.value = data.groups?.length ? data.groups : [{ id: 'other', name: 'Other' }]
-      if (groupFilter.value !== 'all' && !starters.value.some(s => groupOf(s) === groupFilter.value)) groupFilter.value = 'all'
+      if (groupFilter.value !== 'all' && !inShape.value.some(s => groupOf(s) === groupFilter.value)) groupFilter.value = 'all'
+      // Open on the tab you were on, unless it has none and posters do.
+      if (!shapeCount(shapeFilter.value) && shapeCount('poster')) shapeFilter.value = 'poster'
       brokenPreview.value = new Set()
     }
   } finally {
@@ -113,6 +130,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </span>
         </header>
 
+        <div class="so-tabs" role="tablist" aria-label="What the overlay goes on">
+          <button v-for="t in SHAPES" :key="t.id" type="button" role="tab" class="so-tab" :class="{ on: shapeFilter === t.id }"
+            :aria-selected="shapeFilter === t.id" @click="pickShape(t.id)">
+            {{ t.name }} <span class="so-tab-count">{{ loading ? '' : shapeCount(t.id) }}</span>
+          </button>
+        </div>
+
         <div v-if="!loading && usedGroups.length > 1" class="so-chips" role="group" aria-label="Show a group">
           <button type="button" class="so-chip" :class="{ on: groupFilter === 'all' }" :aria-pressed="groupFilter === 'all'" @click="groupFilter = 'all'">All</button>
           <button v-for="g in usedGroups" :key="g.id" type="button" class="so-chip" :class="{ on: groupFilter === g.id }"
@@ -122,8 +146,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div class="so-body">
           <div v-if="loading" class="so-empty">Loading...</div>
           <div v-else-if="!starters.length" class="so-empty">No starter overlays available. Check for new looks again.</div>
+          <div v-else-if="!inShape.length" class="so-empty">No starter {{ shapeFilter === 'card' ? 'title card' : 'thumb art' }} overlays yet. Check for new ones later, or build your own with New {{ shapeFilter === 'card' ? 'title card' : 'thumb art' }} overlay.</div>
           <template v-else>
-            <div class="so-grid">
+            <div class="so-grid" :class="{ wide: shapeFilter !== 'poster' }">
               <article v-for="s in shownItems" :key="s.id" class="so-card" :class="{ added: s.installed }">
                 <button type="button" class="so-thumb" :aria-label="`Larger view of ${s.name}`" @click="open = s">
                   <img v-if="previewSrc(s)" :src="previewSrc(s)!" :alt="`${s.name} on a sample poster`" loading="lazy" @error="markBroken(s)" />
@@ -161,7 +186,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <!-- Larger view of one starter -->
         <div v-if="open" class="so-detail-backdrop" @click.self="open = null">
           <div class="so-detail" role="dialog" aria-modal="true" :aria-label="open.name">
-            <div class="so-detail-pic">
+            <div class="so-detail-pic" :class="{ wide: shapeOf(open) !== 'poster' }">
               <img v-if="previewSrc(open)" :src="previewSrc(open)!" :alt="`${open.name} on a sample poster`" @error="markBroken(open)" />
               <span v-else class="so-thumb-empty big" aria-hidden="true">{{ initials(open.name) }}</span>
             </div>
@@ -201,13 +226,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-link:disabled { opacity: 0.5; cursor: default; }
 .so-close { background: none; border: none; color: var(--text-secondary, #8b95a7); font-size: var(--fs-lead); cursor: pointer; min-width: 32px; min-height: 32px; border-radius: 6px; }
 .so-close:hover { background: rgba(255, 255, 255, 0.06); }
-.so-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 1.25rem 0.75rem; border-bottom: 1px solid var(--border, #2a2f3e); }
+.so-tabs { display: flex; gap: 0.25rem; padding: 0 1.25rem; border-bottom: 1px solid var(--border, #2a2f3e); overflow-x: auto; scrollbar-width: none; }
+.so-tab { flex-shrink: 0; padding: 0.55rem 0.85rem; min-height: 38px; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-small); font-weight: 600; cursor: pointer; }
+.so-tab:hover { color: var(--text-primary, #fff); }
+.so-tab.on { color: var(--text-primary, #fff); border-bottom-color: var(--accent, #3dd6b7); }
+.so-tab-count { display: inline-block; min-width: 1.3em; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: var(--fs-caption); color: var(--text-secondary, #9aa4b2); }
+.so-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--border, #2a2f3e); }
 .so-chip { padding: 0.3rem 0.75rem; min-height: 30px; border-radius: 999px; border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-meta); cursor: pointer; }
 .so-chip:hover { color: var(--text-primary, #fff); }
 .so-chip.on { border-color: rgba(61, 214, 183, 0.55); background: rgba(61, 214, 183, 0.12); color: var(--accent, #3dd6b7); }
 .so-body { flex: 1; overflow-y: auto; padding: 1rem 1.25rem 1.25rem; }
 .so-empty { padding: 2rem 0; text-align: center; font-size: var(--fs-body); color: var(--text-secondary, #8b95a7); }
 .so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 0.8rem; }
+.so-grid.wide { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.so-grid.wide .so-thumb { aspect-ratio: 16 / 9; }
 .so-card { display: flex; flex-direction: column; border: 1px solid var(--border, #2a2f3e); border-radius: 10px; background: rgba(255, 255, 255, 0.02); overflow: hidden; }
 .so-card.added { border-color: rgba(61, 214, 183, 0.35); }
 .so-thumb { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: none; background: #0f121a; cursor: zoom-in; overflow: hidden; }
@@ -233,6 +265,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-detail-backdrop { position: absolute; inset: 0; background: rgba(8, 10, 16, 0.82); display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
 .so-detail { display: flex; gap: 1.25rem; width: min(720px, 100%); max-height: 100%; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1rem; overflow: auto; }
 .so-detail-pic { flex: 0 0 min(300px, 45%); aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #0f121a; }
+.so-detail-pic.wide { flex-basis: min(380px, 55%); aspect-ratio: 16 / 9; align-self: flex-start; }
 .so-detail-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .so-detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .so-detail-info h4 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }

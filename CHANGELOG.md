@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.1.1-beta.13 (2026-12-26)
+
+Thirteenth test build of v2.1.1 on the `v2.1-test` branch, from pj's look at beta.12.
+
+### Changed
+- **Overlays page width**: up to 2400px (was 1680px) with a little more side padding, so a 2560px screen no longer leaves a fifth of the width empty.
+- **Starter overlays by image type**: tabs for Posters, Title cards and Thumb art & backdrops with counts; group chips only list the groups in that tab; the window opens on the kind of the Your overlays tab you came from (falls back to Posters when that tab has no starters); title card and thumb art cards use 16:9 pictures. The starter list API now returns each starter's `shape` (`poster`, `card` or `thumb`; `starter_shape()` in `overlay_starters.py`), tested in `test_starter_shape`.
+
 ## v2.1.1-beta.12 (2026-12-26)
 
 Twelfth test build of v2.1.1 on the `v2.1-test` branch. pj asked for a cleaner Overlays page and Starter overlays window, with less wasted space.
