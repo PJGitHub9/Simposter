@@ -170,6 +170,7 @@ nav:
   - Reference:
       - Settings: reference/settings.md
       - Environment variables: reference/environment.md
+      - Security and login: reference/security.md
       - Fonts: reference/fonts.md
       - Files and folders: reference/files.md
       - Troubleshooting: reference/troubleshooting.md

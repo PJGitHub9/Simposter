@@ -1,0 +1,584 @@
+"""
+Optional login (v2.2.0). Off by default: Simposter then works exactly as before
+(no login, anyone who reaches the port has full access, see SECURITY.md).
+
+Turned on in Settings -> Security, with one of two methods:
+
+- ``form``: Simposter's own login page. One account (user name and password).
+  The password is stored as a salted scrypt hash. A successful login gets a
+  random session token in an HttpOnly, SameSite=Lax cookie; only the token's
+  SHA-256 is stored.
+- ``proxy``: a reverse proxy (Authelia, Authentik, oauth2-proxy, Tailscale
+  Serve...) has already signed the person in and passes their name in a header
+  (``Remote-User`` by default). The header is only believed when the request
+  comes straight from one of the listed proxy addresses; from anywhere else
+  it is ignored and the login page is shown.
+
+Either way:
+
+- scripts can use an API key in the ``X-Api-Key`` header (only its SHA-256 is kept),
+- webhook and Poster API addresses keep working with their own secret or key,
+- "Don't ask on my local network" (off by default) lets private addresses in
+  without a login. It never applies to a request that came through a proxy
+  (it has X-Forwarded-For or Forwarded) unless that proxy is listed.
+
+Everything lives in ``settings/auth.json`` (mode 0600) and ``settings/auth.db``,
+not in the main database, so it is never part of a database download, a backup
+or a restore. Locked out: start the container with ``SIMPOSTER_AUTH=off`` (the
+login is ignored while it is set), or delete ``settings/auth.json``.
+"""
+
+import base64
+import hashlib
+import hmac
+import ipaddress
+import json
+import logging
+import os
+import secrets
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger("simposter")
+
+COOKIE_NAME = "simposter_session"
+API_KEY_HEADER = "x-api-key"
+MIN_PASSWORD_LENGTH = 10
+DEFAULT_SESSION_DAYS = 30
+MAX_SESSION_DAYS = 365
+
+# Login attempts: after this many failures from one address within the window,
+# that address waits LOCK_SECONDS. Each failure for an existing user name also
+# adds a short, growing delay for that name, from any address.
+FAIL_LIMIT = 5
+FAIL_WINDOW = 15 * 60
+LOCK_SECONDS = 15 * 60
+
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 1
+
+_lock = threading.RLock()
+_config_cache: Optional[Dict[str, Any]] = None
+_config_mtime: float = -1.0
+_config_checked_at: float = 0.0
+_fail_by_ip: Dict[str, List[float]] = {}
+_locked_until: Dict[str, float] = {}
+_name_failures: Dict[str, int] = {}
+
+
+# ---------------------------------------------------------------- storage
+
+def _settings_dir() -> Path:
+    from .config import settings
+    return Path(settings.SETTINGS_DIR)
+
+
+def _config_path() -> Path:
+    return _settings_dir() / "auth.json"
+
+
+def _db_path() -> Path:
+    return _settings_dir() / "auth.db"
+
+
+def env_override_off() -> bool:
+    return (os.environ.get("SIMPOSTER_AUTH") or "").strip().lower() in ("off", "0", "false", "no", "disabled")
+
+
+def _defaults() -> Dict[str, Any]:
+    return {
+        "enabled": False,
+        "method": "form",
+        "username": "",
+        "password_hash": "",
+        "session_days": DEFAULT_SESSION_DAYS,
+        "local_bypass": False,
+        "proxy_header": "Remote-User",
+        "trusted_proxies": [],
+        "api_key_hash": "",
+        "api_key_hint": "",
+    }
+
+
+def load_config(force: bool = False) -> Dict[str, Any]:
+    """The saved settings (cached; re-read when the file changes, checked at most once a second)."""
+    global _config_cache, _config_mtime, _config_checked_at
+    now = time.monotonic()
+    with _lock:
+        if _config_cache is not None and not force and now - _config_checked_at < 1.0:
+            return _config_cache
+        _config_checked_at = now
+        p = _config_path()
+        try:
+            mtime = p.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        if _config_cache is not None and not force and mtime == _config_mtime:
+            return _config_cache
+        cfg = _defaults()
+        if mtime:
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    raise ValueError("not a settings object")
+                cfg.update({k: v for k, v in data.items() if k in cfg})
+            except Exception as e:
+                # A damaged file must not open the door: keep the login on if it says so,
+                # but with nothing that matches, so only the env override gets in.
+                logger.error("[AUTH] Couldn't read %s (%s); the login stays as it was", p, e)
+                if _config_cache is not None:
+                    return _config_cache
+                cfg["enabled"] = True
+                cfg["password_hash"] = ""
+        _config_cache = cfg
+        _config_mtime = mtime
+        return cfg
+
+
+def save_config(cfg: Dict[str, Any]) -> None:
+    global _config_cache, _config_mtime
+    p = _config_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".json.tmp")
+    data = json.dumps({k: cfg.get(k, v) for k, v in _defaults().items()}, indent=2)
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(data)
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, p)
+    with _lock:
+        _config_cache = None
+        _config_mtime = -1.0
+    load_config(force=True)
+
+
+def _conn() -> sqlite3.Connection:
+    p = _db_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    new = not p.exists()
+    c = sqlite3.connect(str(p), timeout=10)
+    if new:
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
+    c.execute("""CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY,
+        username TEXT NOT NULL,
+        created REAL NOT NULL,
+        expires REAL NOT NULL,
+        last_seen REAL NOT NULL,
+        ip TEXT,
+        user_agent TEXT)""")
+    return c
+
+
+# ---------------------------------------------------------------- state
+
+def is_enabled() -> bool:
+    if env_override_off():
+        return False
+    return bool(load_config().get("enabled"))
+
+
+def blocks_rebinding() -> bool:
+    """True when a page on another name can't use the API: the login is on and
+    private addresses aren't let in without it."""
+    return is_enabled() and not load_config().get("local_bypass")
+
+
+def public_status() -> Dict[str, Any]:
+    cfg = load_config()
+    return {
+        "enabled": is_enabled(),
+        "saved_enabled": bool(cfg.get("enabled")),
+        "env_override_off": env_override_off(),
+        "method": cfg.get("method") or "form",
+    }
+
+
+def settings_view() -> Dict[str, Any]:
+    """Settings for the Security tab: never the hashes."""
+    cfg = load_config()
+    return {
+        "enabled": bool(cfg.get("enabled")),
+        "active": is_enabled(),
+        "env_override_off": env_override_off(),
+        "method": cfg.get("method") or "form",
+        "username": cfg.get("username") or "",
+        "has_password": bool(cfg.get("password_hash")),
+        "session_days": int(cfg.get("session_days") or DEFAULT_SESSION_DAYS),
+        "local_bypass": bool(cfg.get("local_bypass")),
+        "proxy_header": cfg.get("proxy_header") or "Remote-User",
+        "trusted_proxies": list(cfg.get("trusted_proxies") or []),
+        "has_api_key": bool(cfg.get("api_key_hash")),
+        "api_key_hint": cfg.get("api_key_hint") or "",
+        "min_password_length": MIN_PASSWORD_LENGTH,
+        "webhook_secret_set": _webhook_secret_set(),
+    }
+
+
+def _webhook_secret_set() -> bool:
+    try:
+        from .config import settings
+        return bool(getattr(settings, "WEBHOOK_SECRET", ""))
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------- passwords
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=32)
+    return "scrypt$%d$%d$%d$%s$%s" % (_SCRYPT_N, _SCRYPT_R, _SCRYPT_P,
+                                      base64.b64encode(salt).decode(), base64.b64encode(dk).decode())
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, n, r, p, salt_b64, dk_b64 = stored.split("$")
+        if algo != "scrypt":
+            return False
+        salt = base64.b64decode(salt_b64)
+        expected = base64.b64decode(dk_b64)
+        dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=int(n), r=int(r), p=int(p),
+                            dklen=len(expected), maxmem=128 * 1024 * 1024)
+        return hmac.compare_digest(dk, expected)
+    except Exception:
+        return False
+
+
+# Used for a wrong user name, so a guess takes as long either way.
+_DUMMY_HASH = None
+
+
+def _dummy_hash() -> str:
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password(secrets.token_hex(8))
+    return _DUMMY_HASH
+
+
+def password_problem(password: str, username: str = "") -> Optional[str]:
+    if len(password or "") < MIN_PASSWORD_LENGTH:
+        return f"Use at least {MIN_PASSWORD_LENGTH} characters."
+    if len(password) > 1024:
+        return "That password is too long."
+    if username and password.strip().lower() == username.strip().lower():
+        return "The password can't be the user name."
+    return None
+
+
+# ---------------------------------------------------------------- addresses
+
+def _parse_networks(entries) -> List[Any]:
+    nets = []
+    for e in entries or []:
+        try:
+            nets.append(ipaddress.ip_network(str(e).strip(), strict=False))
+        except ValueError:
+            continue
+    return nets
+
+
+def _ip(value: Optional[str]):
+    if not value:
+        return None
+    v = value.strip()
+    if v.startswith("[") and "]" in v:
+        v = v[1:v.index("]")]
+    try:
+        return ipaddress.ip_address(v)
+    except ValueError:
+        return None
+
+
+def _in(ip, nets) -> bool:
+    if ip is None:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return any(ip.version == n.version and ip in n for n in nets)
+
+
+def peer_is_trusted_proxy(peer: Optional[str]) -> bool:
+    return _in(_ip(peer), _parse_networks(load_config().get("trusted_proxies")))
+
+
+def client_ip(peer: Optional[str], headers: Dict[str, str]) -> Tuple[Optional[str], bool]:
+    """(the client's address, whether it came through a proxy that isn't listed).
+    X-Forwarded-For is only read when the direct peer is a listed proxy; the client
+    is then the right-most address that isn't itself a listed proxy."""
+    nets = _parse_networks(load_config().get("trusted_proxies"))
+    forwarded = headers.get("x-forwarded-for") or headers.get("x-real-ip") or headers.get("forwarded")
+    if not _in(_ip(peer), nets):
+        return peer, bool(forwarded)
+    # From a listed proxy: the client is the address that proxy says. Never the
+    # proxy's own address (v2.2.0 review), which is usually a private one.
+    xff = headers.get("x-forwarded-for") or ""
+    hops = [h.strip() for h in xff.split(",") if h.strip()]
+    for hop in reversed(hops):
+        if not _in(_ip(hop), nets):
+            return (hop if _ip(hop) else None), False
+    real = headers.get("x-real-ip")
+    if real and _ip(real):
+        return real.strip(), False
+    return None, False
+
+
+def _is_private(ip_str: Optional[str]) -> bool:
+    ip = _ip(ip_str)
+    if ip is None:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return ip.is_private or ip.is_loopback or ip.is_link_local
+
+
+# ---------------------------------------------------------------- sessions
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_session(username: str, ip: Optional[str], user_agent: str) -> Tuple[str, int]:
+    days = max(1, min(MAX_SESSION_DAYS, int(load_config().get("session_days") or DEFAULT_SESSION_DAYS)))
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _conn() as c:
+        c.execute("DELETE FROM sessions WHERE expires < ?", (now,))
+        c.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)",
+                  (_token_hash(token), username, now, now + days * 86400, now, ip or "", (user_agent or "")[:200]))
+    return token, days * 86400
+
+
+_last_seen_written: Dict[str, float] = {}
+# token hash -> (user name, session expiry, when checked). A grid page loads hundreds
+# of images at once; each would otherwise open the session store.
+_session_memo: Dict[str, Tuple[str, float, float]] = {}
+_SESSION_MEMO_SECONDS = 30.0
+
+
+def _forget_sessions() -> None:
+    with _lock:
+        _session_memo.clear()
+
+
+def session_user(token: Optional[str]) -> Optional[str]:
+    if not token or len(token) > 200:
+        return None
+    th = _token_hash(token)
+    now = time.time()
+    with _lock:
+        hit = _session_memo.get(th)
+    if hit and hit[1] > now and now - hit[2] < _SESSION_MEMO_SECONDS \
+            and hit[0] == (load_config().get("username") or ""):
+        return hit[0]
+    try:
+        with _conn() as c:
+            row = c.execute("SELECT username, expires FROM sessions WHERE token_hash=?", (th,)).fetchone()
+            if not row:
+                return None
+            if row[1] < now:
+                c.execute("DELETE FROM sessions WHERE token_hash=?", (th,))
+                return None
+            # A session for another user name (renamed account) no longer counts.
+            if row[0] != (load_config().get("username") or ""):
+                return None
+            if now - _last_seen_written.get(th, 0) > 300:
+                _last_seen_written[th] = now
+                if len(_last_seen_written) > 1000:
+                    _last_seen_written.clear()
+                c.execute("UPDATE sessions SET last_seen=? WHERE token_hash=?", (now, th))
+            with _lock:
+                if len(_session_memo) > 2000:
+                    _session_memo.clear()
+                _session_memo[th] = (row[0], float(row[1]), now)
+            return row[0]
+    except sqlite3.Error as e:
+        logger.error("[AUTH] Session store error: %s", e)
+        return None
+
+
+def end_session(token: Optional[str]) -> None:
+    _forget_sessions()
+    if not token:
+        return
+    with _conn() as c:
+        c.execute("DELETE FROM sessions WHERE token_hash=?", (_token_hash(token),))
+
+
+def end_all_sessions(keep_token: Optional[str] = None) -> int:
+    _forget_sessions()
+    with _conn() as c:
+        if keep_token:
+            cur = c.execute("DELETE FROM sessions WHERE token_hash<>?", (_token_hash(keep_token),))
+        else:
+            cur = c.execute("DELETE FROM sessions")
+        return cur.rowcount or 0
+
+
+def list_sessions() -> List[Dict[str, Any]]:
+    now = time.time()
+    with _conn() as c:
+        rows = c.execute("SELECT username, created, last_seen, expires, ip, user_agent FROM sessions "
+                         "WHERE expires >= ? ORDER BY last_seen DESC LIMIT 50", (now,)).fetchall()
+    return [{"username": r[0], "created": r[1], "last_seen": r[2], "expires": r[3], "ip": r[4], "user_agent": r[5]}
+            for r in rows]
+
+
+# ---------------------------------------------------------------- API key
+
+def new_api_key() -> str:
+    key = "sk_" + secrets.token_urlsafe(32)
+    cfg = dict(load_config())
+    cfg["api_key_hash"] = hashlib.sha256(key.encode()).hexdigest()
+    cfg["api_key_hint"] = key[:6] + "…" + key[-4:]
+    save_config(cfg)
+    return key
+
+
+def api_key_ok(supplied: Optional[str]) -> bool:
+    stored = load_config().get("api_key_hash") or ""
+    if not stored or not supplied or len(supplied) > 200:
+        return False
+    return hmac.compare_digest(hashlib.sha256(supplied.encode("utf-8")).hexdigest(), stored)
+
+
+# ---------------------------------------------------------------- login attempts
+
+IP_FAIL_LIMIT = 30  # any names, one address
+
+
+def _prune(now: float) -> None:
+    for ip in [ip for ip, ts in _fail_by_ip.items() if not ts or ts[-1] < now - FAIL_WINDOW]:
+        _fail_by_ip.pop(ip, None)
+    for ip in [ip for ip, t in _locked_until.items() if t < now]:
+        _locked_until.pop(ip, None)
+
+
+def locked_for(ip: Optional[str]) -> int:
+    with _lock:
+        t = _locked_until.get(ip or "", 0)
+    return max(0, int(t - time.time()))
+
+
+def _attempt(keys: List[str], now: float) -> Optional[str]:
+    """Count an attempt for each key before the slow password check (so parallel
+    guesses are counted too). A message when one of the keys is locked."""
+    with _lock:
+        _prune(now)
+        for k in keys:
+            if _locked_until.get(k, 0) > now:
+                return "Too many failed logins. Try again in %d minutes." % max(1, int((_locked_until[k] - now) / 60) + 1)
+        for k, limit in zip(keys, (FAIL_LIMIT, IP_FAIL_LIMIT)):
+            ts = _fail_by_ip.setdefault(k, [])
+            ts[:] = [t for t in ts if t > now - FAIL_WINDOW]
+            ts.append(now)
+            if len(ts) > limit:
+                _locked_until[k] = now + LOCK_SECONDS
+                logger.warning("[AUTH] Too many failed logins for %s; it waits %d minutes", k, LOCK_SECONDS // 60)
+                return "Too many failed logins. Try again in %d minutes." % (LOCK_SECONDS // 60)
+        if len(_fail_by_ip) > 10000:
+            _fail_by_ip.clear()
+    return None
+
+
+def _ip_key(ip: Optional[str]) -> str:
+    """IPv6 addresses are counted per /64, the block one home or server gets."""
+    a = _ip(ip)
+    if a is not None and a.version == 6 and not getattr(a, "ipv4_mapped", None):
+        return str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return ip or ""
+
+
+def _forget_attempts(keys: List[str]) -> None:
+    with _lock:
+        for k in keys:
+            _fail_by_ip.pop(k, None)
+
+
+def check_login(username: str, password: str, ip: Optional[str]) -> Tuple[bool, Optional[str]]:
+    """(ok, message). An address gets FAIL_LIMIT tries per user name and IP_FAIL_LIMIT
+    in all within FAIL_WINDOW, then waits LOCK_SECONDS. Any user name tried and
+    failed gets a short, growing delay, the same for real and made-up names."""
+    now = time.time()
+    name = (username or "").strip().lower()[:64]
+    ipk = _ip_key(ip)
+    keys = [f"{ipk}|{name}", ipk]
+    locked = _attempt(keys, now)
+    if locked:
+        return False, locked
+    with _lock:
+        delay = min(5.0, 0.25 * (2 ** min(_name_failures.get(name, 0), 5)) - 0.25)
+    if delay > 0:
+        time.sleep(delay)
+    cfg = load_config()
+    stored_user = cfg.get("username") or ""
+    stored_hash = cfg.get("password_hash") or ""
+    name_ok = bool(stored_user) and hmac.compare_digest(name.encode(), stored_user.strip().lower().encode())
+    pw_ok = verify_password(password, stored_hash if (name_ok and stored_hash) else _dummy_hash())
+    if name_ok and pw_ok and stored_hash:
+        _forget_attempts([keys[0]])
+        with _lock:
+            _name_failures.pop(name, None)
+        return True, None
+    with _lock:
+        if len(_name_failures) > 10000:
+            _name_failures.clear()
+        _name_failures[name] = _name_failures.get(name, 0) + 1
+    logger.warning("[AUTH] Failed login for %r from %s", username[:64], ip or "(unknown)")
+    return False, "Wrong user name or password."
+
+
+def check_current_password(password: Optional[str], ip: Optional[str]) -> Tuple[bool, Optional[str]]:
+    """The saved password, for changing Security settings; counted like a login."""
+    cfg = load_config()
+    stored = cfg.get("password_hash") or ""
+    if not stored:
+        return True, None
+    return check_login(cfg.get("username") or "", password or "", ip)
+
+
+# ---------------------------------------------------------------- request check
+
+def request_identity(peer: Optional[str], headers: Dict[str, str], cookies: Dict[str, str]) -> Optional[str]:
+    """Who this request is from, or None when it needs a login. Only called while the login is on."""
+    cfg = load_config()
+    supplied_key = headers.get(API_KEY_HEADER)
+    if supplied_key and api_key_ok(supplied_key):
+        return "api-key"
+    method = cfg.get("method") or "form"
+    if method == "proxy":
+        header = (cfg.get("proxy_header") or "Remote-User").strip().lower()
+        if header and peer_is_trusted_proxy(peer):
+            user = (headers.get(header) or "").strip()
+            if user and len(user) <= 256:
+                return user
+    user = session_user(cookies.get(COOKIE_NAME))
+    if user:
+        return user
+    if cfg.get("local_bypass") and local_bypass_applies(peer, headers):
+        return "local-network"
+    return None
+
+
+_FORWARD_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded", "x-forwarded-host", "x-forwarded-proto")
+
+
+def local_bypass_applies(peer: Optional[str], headers: Dict[str, str]) -> bool:
+    """The local-network pass is only for a browser that connects straight to
+    Simposter from a private address (v2.2.0 review): never for a request that
+    came through any proxy, listed or not, because a proxy's own address is
+    private and what it says about the client can be forged."""
+    if any(headers.get(h) for h in _FORWARD_HEADERS):
+        return False
+    if peer_is_trusted_proxy(peer):
+        return False
+    return _is_private(peer)

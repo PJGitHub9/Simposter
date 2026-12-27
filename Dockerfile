@@ -2,8 +2,9 @@
 FROM node:20-alpine AS frontend-builder
 WORKDIR /frontend
 
-# Copy frontend dependencies and sources
+# Dependencies first, so a source change doesn't reinstall them (v2.2.0)
 COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
 COPY frontend ./
 
 # Extract version from version.ts and save for runtime stage
@@ -14,7 +15,7 @@ RUN VERSION=$(grep "APP_VERSION" src/version.ts | sed "s/.*'\(.*\)'.*/\1/") \
 # Build with API pointing at container backend (same port)
 ARG VITE_API_URL=http://localhost:8003
 ENV VITE_API_URL=${VITE_API_URL}
-RUN npm ci && npm run build
+RUN npm run build
 
 # ---------- Backend/runtime stage ----------
 FROM python:3.12-slim
@@ -48,7 +49,7 @@ ARG GIT_BRANCH=unknown
 # Install fonts+gosu (runtime deps, kept) in a single apt-get pass — fewer network round-trips
 # means fewer chances to hit a transient DNS/connection blip mid-build, and Acquire::Retries
 # rides out blips that do happen.
-# Copy .ttf files into /app/config/fonts so the /api/fonts endpoint and _load_font() can find
+# Hard-link .ttf files into /app/config/fonts (one copy on disk, v2.2.0) so the /api/fonts endpoint and _load_font() can find
 # them without scanning /usr/share.
 RUN apt-get update -o Acquire::Retries=5 \
     && apt-get install -y -o Acquire::Retries=5 --no-install-recommends \
@@ -59,7 +60,7 @@ RUN apt-get update -o Acquire::Retries=5 \
     && echo "{\"git_branch\": \"${GIT_BRANCH}\", \"app_version\": \"${APP_VERSION}\", \"docker_tag\": \"${DOCKER_TAG}\"}" > /app/build-info.json \
     && rm -f /tmp/version-info.json \
     && mkdir -p /app/config/fonts \
-    && find /usr/share/fonts -name "*.ttf" -exec cp {} /app/config/fonts/ \; \
+    && find /usr/share/fonts -name "*.ttf" -exec cp -l {} /app/config/fonts/ \; \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
@@ -83,4 +84,7 @@ VOLUME ["/config"]
 EXPOSE 8003
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8003"]
+# --no-proxy-headers: Simposter reads X-Forwarded-For itself, only from the proxies
+# you list (v2.2.0). Uvicorn's own handling would rewrite the client address before
+# the login and rate limits see it.
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8003", "--no-proxy-headers"]

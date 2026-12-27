@@ -1,0 +1,26 @@
+# v2.2.0: keep the build context small and secrets out of it.
+.git
+.github
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.venv
+venv
+env
+node_modules
+frontend/node_modules
+frontend/dist
+config
+unraid
+site
+docs
+tests
+scripts
+*.log
+.env
+.env.*
+!.env.example
+CHANGELOG.md
+.claude
+CLAUDE.md

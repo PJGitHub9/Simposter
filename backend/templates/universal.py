@@ -1,7 +1,7 @@
 # backend/templates/universal.py
 # Universal template with full creative controls for cinematic posters
 
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageOps, ImageEnhance, ImageFilter, ImageChops, ImageFont
 import random
 import numpy as np
@@ -109,10 +109,16 @@ def _add_vignette(img: Image.Image, strength: float) -> Image.Image:
 
     img = img.convert("RGB")
     w, h = img.size
+    steps = 60
+    if strength <= 1:
+        # v2.2.0: the loop below always ends with an ellipse wider than the whole
+        # picture, so its mask is one flat value and the 90 px blur of it changes
+        # nothing. Same picture, about 140 ms faster per render.
+        a = int(255 * strength * ((steps - 1) / steps))
+        return Image.composite(Image.new("RGB", (w, h), 0), img, Image.new("L", (w, h), a))
     vig = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(vig)
 
-    steps = 60
     max_r = max(w, h)
 
     for i in range(steps):
@@ -628,6 +634,45 @@ def prefetch_fonts(names) -> List[str]:
     return fetched
 
 
+_FONT_LIST_CACHE: Dict[str, Tuple[float, List[Path]]] = {}
+_FONT_LIST_TTL = 60.0
+
+
+def _font_files(base_dir: Path) -> List[Path]:
+    """The font files under a folder, listed at most once a minute (v2.2.0: every
+    text layer walked the font folders about 8 times while fitting its size)."""
+    key = str(base_dir)
+    now = time.monotonic()
+    hit = _FONT_LIST_CACHE.get(key)
+    if hit and now - hit[0] < _FONT_LIST_TTL:
+        return hit[1]
+    files = [f for f in base_dir.rglob('*') if f.suffix.lower() in ('.ttf', '.otf', '.ttc')]
+    _FONT_LIST_CACHE[key] = (now, files)
+    return files
+
+
+_FONT_TOP_CACHE: Dict[str, Tuple[float, set]] = {}
+
+
+def _font_top_names(base_dir: Path) -> Optional[set]:
+    """File names directly in a font folder (cached like _font_files), or None where
+    file names aren't case-sensitive (Windows, macOS), so a real check is made."""
+    import sys
+    if os.name == "nt" or sys.platform == "darwin":
+        return None
+    key = str(base_dir)
+    now = time.monotonic()
+    hit = _FONT_TOP_CACHE.get(key)
+    if hit and now - hit[0] < _FONT_LIST_TTL:
+        return hit[1]
+    try:
+        names = {f.name for f in base_dir.iterdir()}
+    except OSError:
+        return None
+    _FONT_TOP_CACHE[key] = (now, names)
+    return names
+
+
 def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
     """
     Load a font by name. Searches in this order:
@@ -650,11 +695,16 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
         """Scan directory for matching fonts with fuzzy matching."""
         if not base_dir.exists():
             return None
+        top_names = _font_top_names(base_dir)
+
+        def _there(fp: Path) -> bool:
+            # The cached listing on case-sensitive systems; a real check elsewhere.
+            return (fp.name in top_names) if top_names is not None else fp.exists()
 
         # Try exact match first
         for ext in font_extensions:
             font_path = base_dir / f"{font_family}{ext}"
-            if font_path.exists():
+            if _there(font_path):
                 try:
                     logger.debug("[FONT] Loaded '%s' from %s", font_family, font_path)
                     return ImageFont.truetype(str(font_path), font_size)
@@ -665,7 +715,7 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
             if boldish:
                 for suffix in ['-Bold', '-bold', 'Bold', 'bold', '-B', 'B', '-Heavy', 'Heavy']:
                     font_path = base_dir / f"{font_family}{suffix}{ext}"
-                    if font_path.exists():
+                    if _there(font_path):
                         try:
                             logger.debug("[FONT] Loaded '%s' (bold) from %s", font_family, font_path)
                             return ImageFont.truetype(str(font_path), font_size)
@@ -678,7 +728,7 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
             matched_fonts = []
 
             # First pass: collect all matching fonts with metadata
-            for font_file in base_dir.rglob('*'):
+            for font_file in _font_files(base_dir):
                 if font_file.suffix.lower() not in ['.ttf', '.otf', '.ttc']:
                     continue
 

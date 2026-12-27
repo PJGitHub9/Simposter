@@ -11,6 +11,10 @@ from .api import router as api_router
 from .config import FRONTEND_DIR
 from .middleware.rate_limit import RateLimitMiddleware
 from .middleware.origin_guard import OriginGuardMiddleware, allowed_origins_from_env
+from .middleware.auth_guard import AuthGuardMiddleware
+from .middleware.host_guard import HostGuardMiddleware
+from .middleware.security_headers import SecurityHeadersMiddleware
+from .middleware.gzip_json import GZipTextMiddleware
 from .scheduler import init_scheduler, shutdown_scheduler
 
 
@@ -68,6 +72,10 @@ app.add_middleware(
     window_seconds=60
 )
 
+# Optional login (Settings -> Security, off by default; backend/auth.py). Inside the
+# cross-site guard below, so a refused cross-site change never reaches it.
+app.add_middleware(AuthGuardMiddleware)
+
 # Cross-site guard: refuses POST/PUT/PATCH/DELETE that a browser marks as coming from
 # another website (see middleware/origin_guard.py). Without it, any page the user opens
 # could send form/multipart/text-plain requests here with no CORS preflight.
@@ -88,7 +96,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# DNS rebinding guard: only answer to home-network names unless ALLOWED_HOSTS says
+# otherwise or the login is on (middleware/host_guard.py).
+app.add_middleware(HostGuardMiddleware)
+
+# gzip for JSON, text, JS and CSS (not images, which are already compressed).
+app.add_middleware(GZipTextMiddleware)
+
+# nosniff, Referrer-Policy, a sandbox for SVG, optional FRAME_ANCESTORS (outermost).
+app.add_middleware(SecurityHeadersMiddleware)
+
 app.include_router(api_router, prefix="/api")
+
+
+@app.get("/login")
+def login_page():
+    from fastapi.responses import HTMLResponse
+    from .login_page import LOGIN_HTML
+    return HTMLResponse(LOGIN_HTML, headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
 # Root alias for the public Poster API. Registered BEFORE the SPA catch-all below so

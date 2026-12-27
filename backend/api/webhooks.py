@@ -100,7 +100,8 @@ def verify_webhook_secret(request: Request) -> None:
     if not secret:
         return
     supplied = request.headers.get("X-Webhook-Secret") or request.query_params.get("secret") or ""
-    if not hmac.compare_digest(supplied, secret):
+    # Bytes, so a non-ASCII value is a plain mismatch rather than an error (v2.2.0).
+    if not hmac.compare_digest(supplied.encode("utf-8"), str(secret).encode("utf-8")):
         logger.warning("[WEBHOOK] Rejected request to %s: missing or invalid webhook secret", request.url.path)
         raise HTTPException(status_code=401, detail="Invalid or missing webhook secret")
 

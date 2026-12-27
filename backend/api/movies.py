@@ -952,13 +952,8 @@ def api_tmdb_images(tmdb_id: int):
                 logger.debug("[TVDB] TVDB_API_KEY not configured")
 
         # Get API order from settings
-        from ..api.ui_settings import _read_settings
-        try:
-            ui_settings = _read_settings(include_env=False)
-            api_order = ui_settings.apiOrder or ["tmdb", "fanart", "tvdb"]
-        except (AttributeError, ImportError, sqlite3.Error) as e:
-            logger.debug("Failed to load API order from settings: %s", e)
-            api_order = ["tmdb", "fanart", "tvdb"]
+        from ..api.ui_settings import api_order as _api_order
+        api_order = _api_order() or ["tmdb", "fanart", "tvdb"]
 
         # Build image sources dictionary
         image_sources = {

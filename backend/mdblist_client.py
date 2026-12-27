@@ -351,6 +351,8 @@ def prefetch_ratings(media_type: str, tmdb_ids: Iterable[Any], force: bool = Fal
             logger.info("[MDBLIST] Batch ratings stopped: %s", e)
             break
         seen = set()
+        rows = []
+        now = time.time()
         for item in payload if isinstance(payload, list) else []:
             if not isinstance(item, dict):
                 continue
@@ -358,11 +360,13 @@ def prefetch_ratings(media_type: str, tmdb_ids: Iterable[Any], force: bool = Fal
             if tid is None:
                 continue
             seen.add(str(tid))
-            db.save_item_ratings(_item_key(media_type, "tmdb", tid), normalize(item, batch=True), time.time())
+            rows.append((_item_key(media_type, "tmdb", tid), normalize(item, batch=True), now))
             fetched += 1
         for tid in batch:  # remember misses so they aren't requested again until the cache expires
             if str(tid) not in seen:
-                db.save_item_ratings(_item_key(media_type, "tmdb", tid), {}, time.time())
+                rows.append((_item_key(media_type, "tmdb", tid), {}, now))
+        # One transaction per batch, not one per title (v2.2.0).
+        db.save_item_ratings_many(rows)
     return fetched
 
 

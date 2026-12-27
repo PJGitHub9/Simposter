@@ -52,6 +52,7 @@ from . import (
     first_run,
     mediux_follow,
 )
+from . import auth as auth_api
 
 router = APIRouter()
 
@@ -105,3 +106,4 @@ router.include_router(mediux_follow.router)
 router.include_router(activity.router)
 router.include_router(subject_cutout.router)
 router.include_router(awards_season.router)
+router.include_router(auth_api.router)

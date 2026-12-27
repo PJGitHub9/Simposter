@@ -45,6 +45,9 @@ def _configure_conn(conn: sqlite3.Connection):
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.execute("PRAGMA busy_timeout=30000;")  # 30s wait if locked
+    # v2.2.0: the -wal file shrinks back to at most 64 MB after a checkpoint, instead
+    # of staying at its biggest size after a large scan or refresh.
+    conn.execute("PRAGMA journal_size_limit=67108864;")
     conn.row_factory = sqlite3.Row
 
 
@@ -1905,6 +1908,37 @@ def init_database():
 
     # Check and update database version
     check_and_update_version()
+    _add_lookup_indexes()
+
+
+# v2.2.0: indexes for lookups that read a whole table (found with EXPLAIN QUERY PLAN).
+# Some of these tables are made the first time they are used, so a table that isn't
+# there yet gets its index at the next start.
+_LOOKUP_INDEXES = [
+    ("season_media_info", "idx_smi_show", ["show_rating_key"]),
+    ("overlay_state", "idx_overlay_state_tmdb", ["media_type", "tmdb_id", "season_index"]),
+    ("overlay_state", "idx_overlay_state_rk", ["rating_key"]),
+    ("title_card_sent", "idx_title_card_sent_tmdb", ["tmdb_id"]),
+    ("title_card_overlays", "idx_title_card_overlays_tmdb", ["tmdb_id"]),
+    ("poster_api_cache", "idx_poster_api_cache_path", ["file_path"]),
+    ("poster_retry_queue", "idx_poster_retry_library", ["library_id"]),
+    ("mediux_follows", "idx_mediux_follows_item", ["media_type", "piece", "item_key"]),
+]
+
+
+def _add_lookup_indexes() -> None:
+    try:
+        with get_db() as conn:
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for table, name, cols in _LOOKUP_INDEXES:
+                if table not in tables:
+                    continue
+                have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+                if not all(c in have for c in cols):
+                    continue
+                conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {table}({', '.join(cols)})")
+    except Exception as e:
+        logger.warning("[DB] Couldn't add lookup indexes: %s", e)
 
 
 @contextmanager
@@ -3284,6 +3318,27 @@ def touch_tmdb_last_seen(media_type: str, tmdb_id: Optional[int], season_index: 
             ON CONFLICT(media_type, tmdb_id, season_index) DO UPDATE SET
                 last_seen_at = CURRENT_TIMESTAMP
         """, (media_type, tmdb_id, season_key))
+
+
+def touch_tmdb_last_seen_many(media_type: str, tmdb_ids) -> None:
+    """touch_tmdb_last_seen() for many series-level titles in one transaction (v2.2.0:
+    a scan used to open one connection per title, about 0.5 ms each)."""
+    ids = []
+    seen = set()
+    for t in tmdb_ids or []:
+        if t and t not in seen:
+            seen.add(t)
+            ids.append(t)
+    rows = [(media_type, t, -1) for t in ids]
+    if not rows:
+        return
+    with get_db() as conn:
+        conn.executemany("""
+            INSERT INTO tmdb_last_seen (media_type, tmdb_id, season_index, last_seen_at)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(media_type, tmdb_id, season_index) DO UPDATE SET
+                last_seen_at = CURRENT_TIMESTAMP
+        """, rows)
 
 
 def get_tmdb_days_since_last_seen(media_type: str, tmdb_id: Optional[int], season_index: Optional[int] = None) -> Optional[float]:
@@ -5461,7 +5516,7 @@ def get_poster_history(
     if clauses:
         query += " WHERE " + " AND ".join(clauses)
 
-    query += " ORDER BY datetime(created_at) DESC LIMIT ?"
+    query += " ORDER BY created_at DESC LIMIT ?"
     params.append(limit)
 
     with get_db() as conn:
@@ -5731,7 +5786,7 @@ def get_poster_status(
         SELECT rating_key, action, template_id, preset_id, created_at, server_id
         FROM poster_history
         {where_clause}
-        ORDER BY datetime(created_at) DESC
+        ORDER BY created_at DESC
     """
 
     result: Dict[str, Dict[str, Any]] = {}
@@ -6314,6 +6369,19 @@ def save_item_ratings(cache_key: str, data: Dict[str, Any], fetched_at: float) -
             (cache_key, json.dumps(data), fetched_at),
         )
         conn.commit()
+
+
+def save_item_ratings_many(rows) -> None:
+    """save_item_ratings() for many (cache_key, data, fetched_at) rows in one transaction (v2.2.0)."""
+    rows = [(k, json.dumps(d), t) for k, d, t in rows]
+    if not rows:
+        return
+    with get_db() as conn:
+        conn.executemany(
+            "INSERT INTO item_ratings (cache_key, data_json, fetched_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(cache_key) DO UPDATE SET data_json = excluded.data_json, fetched_at = excluded.fetched_at",
+            rows,
+        )
 
 
 def get_list_cache(list_url: str) -> Optional[Dict[str, Any]]:

@@ -100,6 +100,9 @@ const picAlt = (s: Starter) => (canTry(s) ? `${s.name} on ${tryTitle.value!.titl
 const tryNote = computed(() => (tryTitle.value && tryTitle.value.kind !== 'show' && shapeFilter.value === 'card'
   ? 'Title cards are drawn on a show, so these use the sample pictures. Pick a show to see them on it.' : ''))
 const authorOf = (s: Starter) => s.credit.author || s.community_author || ''
+// Only http(s) links from a starter's credit are used: a shared file could carry
+// a javascript: link (v2.2.0).
+const safeLink = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : '')
 const initials = (name: string) => name.replace(/\s*-\s*.*$/, '').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase()
 
 const load = async (refresh = false) => {
@@ -253,7 +256,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 <div class="so-card-foot">
                   <span class="so-meta">
                     <template v-if="authorOf(s)">by
-                      <a v-if="s.credit.url" :href="s.credit.url" target="_blank" rel="noopener noreferrer">{{ authorOf(s) }}</a>
+                      <a v-if="safeLink(s.credit.url)" :href="safeLink(s.credit.url)" target="_blank" rel="noopener noreferrer">{{ authorOf(s) }}</a>
                       <template v-else>{{ authorOf(s) }}</template>
                     </template>
                   </span>
@@ -286,7 +289,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <p class="so-meta">
                 {{ open.layers }} layer{{ open.layers === 1 ? '' : 's' }}
                 <template v-if="authorOf(open)"> · by
-                  <a v-if="open.credit.url" :href="open.credit.url" target="_blank" rel="noopener noreferrer">{{ authorOf(open) }}</a>
+                  <a v-if="safeLink(open.credit.url)" :href="safeLink(open.credit.url)" target="_blank" rel="noopener noreferrer">{{ authorOf(open) }}</a>
                   <template v-else>{{ authorOf(open) }}</template>
                 </template>
               </p>

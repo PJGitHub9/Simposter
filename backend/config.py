@@ -17,6 +17,14 @@ from urllib3.util.retry import Retry
 from pydantic_settings import BaseSettings
 from . import cache
 
+# Image bombs (v2.2.0): a small file that decodes to a huge picture. Pillow warns above
+# this many pixels and refuses above twice as many. 40 MP is about 5x an 8K backdrop.
+try:
+    from PIL import Image as _PILImage
+    _PILImage.MAX_IMAGE_PIXELS = 40_000_000
+except Exception:  # pragma: no cover
+    pass
+
 # Project base dir (repo root)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -535,6 +543,10 @@ class APILogDowngradeFilter(logging.Filter):
                 msg = ""
             if any(p in msg for p in _NOISY_POLL_PATHS):
                 return False
+            # v2.2.0: relabelled as DEBUG, the request lines still reached the log
+            # file at INFO (one line per poster tile of a grid page). Only kept at DEBUG.
+            if logging.getLogger("simposter").getEffectiveLevel() > logging.DEBUG:
+                return False
         return True
 
 logger = logging.getLogger("simposter")
@@ -584,7 +596,23 @@ if not logger.handlers:
     # Read maxBackups from database settings (user's UI setting)
     _max_backups = _get_log_max_backups()
 
-    fh = TimedRotatingFileHandler(
+    class _DailyLogHandler(TimedRotatingFileHandler):
+        """v2.2.0: the rotated files are named simposter-YYYYMMDD.log (see the namer),
+        which the standard clean-up never matched, so backupCount did nothing and old
+        logs were only trimmed at the next start. This keeps the newest backupCount."""
+
+        def getFilesToDelete(self):
+            if self.backupCount <= 0:
+                return []
+            log_path = Path(self.baseFilename)
+            base = Path(settings.LOG_FILE).stem
+            pat = re.compile(rf"^{re.escape(base)}-\d{{8}}\.log$")
+            files = sorted(
+                (f for f in log_path.parent.glob(f"{base}-*.log") if pat.match(f.name)),
+                key=lambda f: f.name, reverse=True)
+            return [str(f) for f in files[self.backupCount:]]
+
+    fh = _DailyLogHandler(
         settings.LOG_FILE,
         when="midnight",
         interval=1,
@@ -1707,13 +1735,72 @@ def _render_cache_path(rating_key: str) -> Path:
     return Path(settings.CONFIG_DIR) / "cache" / "poster_renders" / f"{rating_key}.jpg"
 
 
+# v2.2.0: every send saves the same poster twice (by rating key and by TMDb id).
+# The JPEG is now made once, and the second file is a hard link to the first, so
+# it takes no extra space. Both files are always replaced, never written into,
+# so changing one never changes the other.
+import hashlib as _hashlib
+import threading as _threading
+from collections import OrderedDict as _OrderedDict
+
+_RENDER_LOCK = _threading.Lock()
+_SHRUNK: "_OrderedDict[str, bytes]" = _OrderedDict()   # sha256 of a render -> its JPEG
+_WRITTEN: "_OrderedDict[str, Path]" = _OrderedDict()   # sha256 of a JPEG -> a file that holds it
+
+
+def _shrunk_render(img_bytes: bytes) -> bytes:
+    from .cache_images import shrink_render  # PNG -> full-size JPEG 95
+    key = _hashlib.sha256(img_bytes).hexdigest()
+    with _RENDER_LOCK:
+        hit = _SHRUNK.get(key)
+        if hit is not None:
+            _SHRUNK.move_to_end(key)
+            return hit
+    out = shrink_render(img_bytes)
+    with _RENDER_LOCK:
+        _SHRUNK[key] = out
+        while len(_SHRUNK) > 4:
+            _SHRUNK.popitem(last=False)
+    return out
+
+
+def _write_render_file(p: Path, data: bytes) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    digest = _hashlib.sha256(data).hexdigest()
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{_threading.get_ident()}.tmp")
+    with _RENDER_LOCK:
+        other = _WRITTEN.get(digest)
+    linked = False
+    if other is not None and other != p:
+        try:
+            if other.stat().st_size == len(data):
+                if tmp.exists():
+                    tmp.unlink()
+                os.link(other, tmp)
+                linked = True
+        except OSError:
+            linked = False
+    try:
+        if not linked:
+            tmp.write_bytes(data)
+        os.replace(tmp, p)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+    with _RENDER_LOCK:
+        _WRITTEN[digest] = p
+        while len(_WRITTEN) > 16:
+            _WRITTEN.popitem(last=False)
+
+
 def save_render_cache(rating_key: str, img_bytes: bytes) -> None:
     """Persist rendered poster bytes so they can be resent later."""
     try:
-        from .cache_images import shrink_render  # PNG -> full-size JPEG 95
         p = _render_cache_path(rating_key)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(shrink_render(img_bytes))
+        _write_render_file(p, _shrunk_render(img_bytes))
     except Exception as e:
         logger.debug("[RENDER_CACHE] Failed to save for %s: %s", rating_key, e)
 
@@ -1767,10 +1854,8 @@ def save_render_cache_by_tmdb(media_type: str, tmdb_id: Optional[int], img_bytes
     if not tmdb_id:
         return
     try:
-        from .cache_images import shrink_render  # PNG -> full-size JPEG 95
         p = _render_cache_path_by_tmdb(media_type, tmdb_id, season_index)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(shrink_render(img_bytes))
+        _write_render_file(p, _shrunk_render(img_bytes))
         # What the poster was made with (template/preset, fallback, source), read
         # by the "reuse cached poster" shortcut to decide whether the new item
         # still needs a retry. Removed when not given, so it never describes an

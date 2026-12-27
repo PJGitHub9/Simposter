@@ -109,6 +109,10 @@ def _resolve_log_path(date: Optional[str]) -> Path:
     """
     if not date:
         return Path(settings.LOG_FILE)
+    # Only YYYYMMDD (v2.2.0): on Windows "..\\x" in the date reached files outside the log folder.
+    import re
+    if not re.fullmatch(r"\d{8}", str(date)):
+        raise FileNotFoundError(f"Log file for {date} not found")
     log_dir = Path(settings.LOG_DIR)
     candidate = log_dir / f"{Path(settings.LOG_FILE).stem}-{date}.log"
     if candidate.exists():

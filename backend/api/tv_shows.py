@@ -655,12 +655,8 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
                     logger.warning("[FANART] Failed to fetch season %d fanart for tvdb_id=%s: %s", season, tvdb_id, fanart_err)
 
             # Get API order from settings
-            from ..api.ui_settings import _read_settings
-            try:
-                ui_settings = _read_settings(include_env=False)
-                api_order = ui_settings.apiOrder or ["tmdb", "fanart", "tvdb"]
-            except Exception:
-                api_order = ["tmdb", "fanart", "tvdb"]
+            from ..api.ui_settings import api_order as _api_order
+            api_order = _api_order() or ["tmdb", "fanart", "tvdb"]
 
             image_sources = {
                 "tmdb": {"logos": tv_imgs.get("logos") or [], "posters": season_imgs.get("posters") or [], "backdrops": tv_imgs.get("backdrops") or []},
@@ -767,12 +763,8 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
             tv_imgs = f_tmdb.result()
 
             # Get API order from settings
-            from ..api.ui_settings import _read_settings
-            try:
-                ui_settings = _read_settings(include_env=False)
-                api_order = ui_settings.apiOrder or ["tmdb", "fanart", "tvdb"]
-            except Exception:
-                api_order = ["tmdb", "fanart", "tvdb"]
+            from ..api.ui_settings import api_order as _api_order
+            api_order = _api_order() or ["tmdb", "fanart", "tvdb"]
 
             # Build image sources dictionary
             image_sources = {

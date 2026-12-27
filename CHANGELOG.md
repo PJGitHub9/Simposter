@@ -1,5 +1,41 @@
 # Changelog
 
+## v2.2.0-beta.1 (2026-12-27)
+
+A security, speed and disk space pass, and an optional login. Test build on the v2.2-test branch.
+
+### Added
+- **Optional login** (Settings → **Security**, off by default). Simposter's own login page (one account; the password is stored as a salted scrypt hash), or your reverse proxy's login (Authelia, Authentik, oauth2-proxy...) passed in a header that is only believed from the proxy addresses you list. An **API key** for scripts (`X-Api-Key`). A list of logged-in browsers. Webhooks and the Poster API keep working with their own secret or key. Failed logins lock the address for 15 minutes (5 tries per user name, 30 in all), and any change to the Security settings asks for the current password, also while the login is off. "Don't ask on my local network" (off by default) only covers direct connections, never anything through a proxy. Uvicorn now runs with `--no-proxy-headers` so only Simposter reads `X-Forwarded-For`. Locked out: start with `SIMPOSTER_AUTH=off`. The login lives in `settings/auth.json` and `settings/auth.db`, never in database downloads or backups.
+- Your own uploaded backgrounds and logos are read from the upload folder when a poster is drawn, also when the editor sends their full address.
+- Docs: **Security and login** page.
+
+### Security
+- **Shared overlay files can't carry a script any more.** An image in an overlay file (overlay share, preset share, settings backup) is only kept when it is a real PNG, JPEG or WebP, and its type comes from the file, not from what the file says. Before, a file that said `svg+xml` was served as an SVG page of Simposter, and its script could read your keys.
+- **DNS rebinding blocked.** With the login off, Simposter only answers to IP addresses, names with no dot and home-network names (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.ts.net`...). Your own domain goes in the new `ALLOWED_HOSTS` environment variable. Webhook and Poster API addresses are always answered.
+- The fetch check for Simposter's own paths could be passed with `%2e%2e` in the address; it now decodes the path first.
+- Logo colour matching uses the same fetch check as every other image download.
+- SVGs refused by the cleaner are no longer drawn by the older fallback renderers, and **CairoSVG is removed** (it couldn't load in the Docker image and fetched external references itself).
+- Pictures over 40 megapixels are refused before they are decoded (small files that unpack to huge images).
+- Every response has `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`; SVG responses get a sandboxing policy. `FRAME_ANCESTORS` can limit who frames Simposter.
+- Starter credit links only open `http(s)` addresses. The Logs page only takes YYYYMMDD dates. A non-ASCII webhook secret is a plain mismatch, not a server error. The Fanart key's first characters are no longer logged.
+
+### Faster
+- **TV List view**: one preset look-up per preset instead of one per episode (200 shows × 60 episodes: 7.5 s → under 0.1 s).
+- **Vignette** draws the same picture about 3× faster (140 ms → 45 ms on a 2000×3000 poster).
+- Fonts: the font folders are listed once a minute instead of on every text size try (about 3× faster font loading).
+- New database indexes for title card, overlay state, season media info, Poster API and MediUX follow look-ups; History sorts by its index (200k rows: 238 ms → 1 ms).
+- Library scans mark titles as seen in one write, and MDBList batch ratings are saved in one write per batch.
+- JSON, HTML, JS and CSS responses are gzipped (`/api/movies` for 10,000 titles: about 5 MB → 0.2 MB); the app's hashed files are cached by the browser.
+- The first page loads half the JavaScript (1.08 MB → 0.55 MB, 304 KB → 148 KB gzipped): the editor windows for logos, backdrops and square art, the setup and tour windows and the release notes load when first opened.
+- Opening a title no longer reads the full settings (which could ask Plex for library names) just to get the source order.
+- Fanart responses are kept in a bounded cache (it grew until restart).
+
+### Less disk space
+- **Resend copies**: every send saved the same full-size poster twice (by rating key and by TMDb id), and made the JPEG twice. It is now made once and the second file is a hard link: about half the space of `cache/poster_renders*`.
+- **Old logs are trimmed every day** to the number of days set on the Logs page. Before, they were only trimmed at a restart. Web request lines only go to the log at DEBUG.
+- The database's `-wal` file shrinks back to at most 64 MB after a big scan.
+- Docker: a `.dockerignore` keeps `.git`, docs, tests and local config out of the build; fonts are stored once; the container's start only fixes the owner of files that need it, instead of walking every cache file; package installs are cached between builds.
+
 ## v2.1.8 (2026-12-27)
 
 ### Changed

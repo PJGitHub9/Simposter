@@ -10,6 +10,34 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.1',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Optional login in Settings → Security (off by default): Simposter\'s own login page, or your reverse proxy\'s login, plus an API key for scripts. Webhooks and the Poster API keep working.',
+        ],
+      },
+      {
+        title: 'Security',
+        items: [
+          'Images in shared overlay files must be real PNG, JPEG or WebP images, so a shared file can\'t carry a script.',
+          'With the login off, Simposter only answers to home-network addresses. Add your own domain to ALLOWED_HOSTS.',
+          'Safer image fetching and SVG drawing, and security headers on every response.',
+        ],
+      },
+      {
+        title: 'Faster and smaller',
+        items: [
+          'TV List view, vignette, font loading, History and library scans are faster, and replies are gzipped.',
+          'The first page loads half the JavaScript.',
+          'Resend copies of sent posters take about half the disk space, and old logs are trimmed every day.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.8',
     date: '2026-12-27',
     sections: [

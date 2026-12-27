@@ -14,9 +14,9 @@ This is a solo-maintained hobby project, not a funded security team — please e
 
 ## Scope
 
-Simposter is a **self-hosted, single-user-oriented app with no built-in authentication** — this is a deliberate design choice for a self-hosted homelab tool, not an oversight. Anyone who can reach the configured port has full read/write access to the API. If you're exposing Simposter beyond your local network, put it behind a reverse proxy with your own authentication layer (e.g. Authelia, Tailscale, basic auth) — Simposter is not designed to be safely exposed without one.
+Simposter is a **self-hosted, single-user-oriented app**. Out of the box it has **no login** — a deliberate default for a self-hosted homelab tool. Anyone who can reach the configured port has full read/write access to the API. Since v2.2.0 there is an **optional login** (Settings → Security): Simposter's own login page, or your reverse proxy's login passed in a header from a listed proxy address, plus an API key for scripts. Turn it on, or put Simposter behind a reverse proxy with its own authentication (Authelia, Authentik, Tailscale, basic auth), before exposing it beyond your local network. See the [Security and login](https://pjgithub9.github.io/Simposter/reference/security/) page.
 
-Given that, **"there's no login screen" isn't a vulnerability report** — it's a known tradeoff. What is genuinely in scope:
+Given that, **"there's no login screen when the login is off" isn't a vulnerability report** — it's a known tradeoff. Getting past the login while it is on is in scope. What is genuinely in scope:
 
 - Anything that goes *beyond* what the trusted-network model already assumes — e.g. reading/writing files outside the app's own directories, making the server issue requests to arbitrary internal or external hosts (SSRF), database injection, or bypassing the webhook secret check when one is configured
 - Secrets (API keys, Plex tokens) being exposed in logs, API responses, or database exports when they shouldn't be

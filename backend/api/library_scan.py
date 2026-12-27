@@ -462,9 +462,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             # resolved/preserved via COALESCE during the refresh above, not necessarily
             # present on the dicts we built during this scan.
             try:
-                for m in db.get_cached_movies(lib_id):
-                    if m.get("tmdb_id"):
-                        db.touch_tmdb_last_seen("movie", m["tmdb_id"])
+                db.touch_tmdb_last_seen_many("movie", [m.get("tmdb_id") for m in db.get_cached_movies(lib_id)])
             except Exception as e:
                 logger.debug(f"[SCAN] Failed to update tmdb_last_seen for library {lib_id}: {e}")
 
@@ -679,9 +677,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
             # falls back to a fresh render if we've never recorded that specific season
             # as seen, which is the safe default (see load_render_cache_by_tmdb).
             try:
-                for s in db.get_cached_tv_shows(lib_id):
-                    if s.get("tmdb_id"):
-                        db.touch_tmdb_last_seen("tv-show", s["tmdb_id"])
+                db.touch_tmdb_last_seen_many("tv-show", [s.get("tmdb_id") for s in db.get_cached_tv_shows(lib_id)])
             except Exception as e:
                 logger.debug(f"[SCAN] Failed to update tmdb_last_seen for TV library {lib_id}: {e}")
 

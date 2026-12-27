@@ -146,6 +146,24 @@ def _write_asset_file(file_name: str, data: bytes, overwrite: bool) -> str:
     return f"assets/{target.name}"
 
 
+_IMAGE_FORMATS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
+
+
+def _image_kind(data: bytes) -> Optional[Tuple[str, int, int]]:
+    """(extension, width, height) when data is a PNG, JPEG or WebP image, else None."""
+    import io
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            fmt = img.format
+            width, height = img.size
+            img.verify()
+    except Exception:
+        return None
+    ext = _IMAGE_FORMATS.get(fmt or "")
+    return (ext, width, height) if ext else None
+
+
 def restore_assets(assets: list, replace: bool = False) -> Dict[str, int]:
     """Save bundle assets into config/assets and the overlay_assets table.
     Without replace, an asset whose id exists (with its file) is reused.
@@ -171,14 +189,24 @@ def restore_assets(assets: list, replace: bool = False) -> Dict[str, int]:
             logger.warning("[OVERLAY_BUNDLE] Asset %s has invalid file data; skipped", aid)
             counts["missing"] += 1
             continue
-        rel = _write_asset_file(_safe_file_name(a.get("file_name") or a.get("name") or aid, a.get("file_type")), data, overwrite=replace)
+        # Only a real PNG, JPEG or WebP is saved, and its type comes from the
+        # bytes, never from the file's own file_type (v2.2.0: a bundle could
+        # say "svg+xml" and have a script served as Simposter's own page).
+        kind = _image_kind(data)
+        if not kind:
+            logger.warning("[OVERLAY_BUNDLE] Asset %s is not a PNG, JPEG or WebP image; skipped", aid)
+            counts["missing"] += 1
+            continue
+        ext, width, height = kind
+        name_for_file = Path(str(a.get("file_name") or a.get("name") or aid)).stem + ext
+        rel = _write_asset_file(_safe_file_name(name_for_file, ext.lstrip(".")), data, overwrite=replace)
         db.save_overlay_asset(
             aid,
             a.get("name") or Path(rel).stem,
             rel,
-            (a.get("file_type") or Path(rel).suffix.lstrip(".")),
-            a.get("width"),
-            a.get("height"),
+            Path(rel).suffix.lstrip("."),
+            width,
+            height,
         )
         counts["saved"] += 1
     return counts

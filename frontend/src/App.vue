@@ -1,25 +1,27 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, defineAsyncComponent } from 'vue'
+// v2.2.0: windows that only open now and then (and the 300 KB of release notes the
+// changelog carries) load when first opened, not with the first page.
 import { useRoute, useRouter } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
 import { thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
-import KometaCreatorPane from './components/editor/KometaCreatorPane.vue'
+const KometaCreatorPane = defineAsyncComponent(() => import('./components/editor/KometaCreatorPane.vue'))
 import ActivityTray from './components/layout/ActivityTray.vue'
 import NotificationContainer from './components/NotificationContainer.vue'
-import UpdateAnnouncementModal from './components/UpdateAnnouncementModal.vue'
+const UpdateAnnouncementModal = defineAsyncComponent(() => import('./components/UpdateAnnouncementModal.vue'))
 import { markVersionSeen } from '@/services/lastSeenVersion'
-import ChangelogModal from './components/ChangelogModal.vue'
-import OnboardingModal from './components/OnboardingModal.vue'
-import PosterSetupGuide from './components/settings/PosterSetupGuide.vue'
-import QuickStartGuide from './components/QuickStartGuide.vue'
+const ChangelogModal = defineAsyncComponent(() => import('./components/ChangelogModal.vue'))
+const OnboardingModal = defineAsyncComponent(() => import('./components/OnboardingModal.vue'))
+const PosterSetupGuide = defineAsyncComponent(() => import('./components/settings/PosterSetupGuide.vue'))
+const QuickStartGuide = defineAsyncComponent(() => import('./components/QuickStartGuide.vue'))
 import SectionTabs, { type SectionTab } from './components/layout/SectionTabs.vue'
 import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
-import LogoEditorModal from './components/LogoEditorModal.vue'
-import BackdropEditorModal from './components/BackdropEditorModal.vue'
-import SquareArtModal from './components/SquareArtModal.vue'
+const LogoEditorModal = defineAsyncComponent(() => import('./components/LogoEditorModal.vue'))
+const BackdropEditorModal = defineAsyncComponent(() => import('./components/BackdropEditorModal.vue'))
+const SquareArtModal = defineAsyncComponent(() => import('./components/SquareArtModal.vue'))
 import { useUiStore, type TabKey } from './stores/ui'
 import { useMovies } from './composables/useMovies'
 import { useTvShows } from './composables/useTvShows'
@@ -32,7 +34,7 @@ import { useOperationStatus } from './stores/operationStatus'
 import { getApiBase } from '@/services/apiBase'
 import { libraryInfo } from '@/services/libraryLabel'
 import { onboardingLaunchRequested, notifyOnboardingSaved, v2TourLaunchRequested } from '@/composables/useOnboardingLauncher'
-import V2TourModal from './components/V2TourModal.vue'
+const V2TourModal = defineAsyncComponent(() => import('./components/V2TourModal.vue'))
 import { apiEditorRequest } from '@/composables/useApiEditorLauncher'
 import { APP_VERSION } from '@/version'
 
@@ -186,6 +188,9 @@ const searchQuery = ref('')
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem('sidebarCollapsed') === 'true')
 const showChangelog = ref(false)
+// Mounted the first time it opens, then kept (so closing still animates).
+const changelogMounted = ref(false)
+watch(showChangelog, (v) => { if (v) changelogMounted.value = true })
 const showOnboarding = ref(false)
 const settingsLoadFailed = ref(false)
 
@@ -1262,7 +1267,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     <!-- Mobile sidebar overlay -->
     <div v-if="sidebarOpen" class="sidebar-overlay" @click="closeSidebar"></div>
 
-    <ChangelogModal :visible="showChangelog" @close="showChangelog = false" />
+    <ChangelogModal v-if="changelogMounted" :visible="showChangelog" @close="showChangelog = false" />
 
     <SearchEditChoiceModal
       v-if="pendingSearchItem"

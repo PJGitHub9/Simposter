@@ -6,6 +6,7 @@ import colorsys
 import threading
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from ..middleware.validation import safe_get
 
 
 # ---------------------------
@@ -79,7 +80,8 @@ def analyze_logo_color(url: str) -> dict:
 def _analyze_logo_color(url: str) -> dict:
     try:
         thumb = _tmdb_thumb(url)
-        r = requests.get(thumb, timeout=8)
+        # Same SSRF check as every other image fetch, redirects included (v2.2.0).
+        r = safe_get(thumb, timeout=8)
         r.raise_for_status()
         data = r.content
         from .. import svg_render

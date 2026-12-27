@@ -17,6 +17,10 @@
 | `JELLYFIN_API_KEY` | API key for that Jellyfin server | `0123abcd` |
 | `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → Automation (see [Webhooks](../automation/webhooks.md#shared-setup)) | `a-long-random-string` |
 | `ALLOWED_ORIGINS` | Other web addresses allowed to call Simposter's API from a browser, comma-separated. Simposter refuses changes a browser sends from any other site (localhost is always allowed) | `https://dash.example.com` |
+| `ALLOWED_HOSTS` | Your own domain names for Simposter, comma-separated (`*.example.com` allows every name under it). With the login off, Simposter only answers to IP addresses, names with no dot and home-network names such as `.local`, `.lan` and `.ts.net`; see [Security and login](security.md#addresses) | `simposter.example.com` |
+| `SIMPOSTER_HOST_CHECK` | `off` stops Simposter checking the address it was called by (not recommended without the login) | `off` |
+| `SIMPOSTER_AUTH` | `off` ignores the login for as long as it is set: the way back in if you're locked out | `off` |
+| `FRAME_ANCESTORS` | Which pages may show Simposter in a frame. Unset: any page (dashboards like Homarr rely on this) | `'self' https://homarr.lan` |
 | `DISABLE_UPDATE_CHECK` | Set to `1` to stop Simposter checking GitHub for a newer version of your branch | `1` |
 | `CONFIG_DIR` | Config directory path (Docker default: `/config`) | `/config` |
 

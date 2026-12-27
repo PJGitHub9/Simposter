@@ -374,6 +374,20 @@ def _env_overrides() -> dict:
     return out
 
 
+def api_order() -> "list[str]":
+    """The saved source order (Settings -> Advanced), read straight from the database
+    (v2.2.0). Opening a title used _read_settings() for this, which can also look up
+    Plex library names over HTTP."""
+    try:
+        data = db.get_ui_settings() or {}
+        order = data.get("apiOrder")
+        if isinstance(order, list) and order:
+            return [str(x) for x in order]
+        return list(_default_ui_settings().apiOrder or [])
+    except Exception:
+        return []
+
+
 def _read_settings(include_env: bool = True) -> UISettings:
     """
     Read settings from database, creating defaults if missing.

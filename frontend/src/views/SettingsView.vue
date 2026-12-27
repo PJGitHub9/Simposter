@@ -27,6 +27,7 @@ import AdvancedTab from './settings/AdvancedTab.vue'
 import NotificationsTab from './settings/NotificationsTab.vue'
 import CleanupTab from './settings/CleanupTab.vue'
 import MediaServersTab from './settings/MediaServersTab.vue'
+import SecurityTab from './settings/SecurityTab.vue'
 
 interface LibraryMapping {
   id: string
@@ -60,7 +61,7 @@ const route = useRoute()
 const router = useRouter()
 
 // Active tab state - initialize from URL or default to 'general'
-const activeTab = ref<'general' | 'ratings' | 'libraries' | 'media-servers' | 'output' | 'performance' | 'automation' | 'notifications' | 'advanced' | 'cleanup'>(
+const activeTab = ref<'general' | 'ratings' | 'libraries' | 'media-servers' | 'output' | 'performance' | 'automation' | 'notifications' | 'advanced' | 'cleanup' | 'security'>(
   (route.query.tab as any) || 'general'
 )
 
@@ -1671,6 +1672,7 @@ const PAGE_INFO: Record<string, { title: string; what: string }> = {
   performance: { title: 'Performance', what: 'Rendering speed, UI animations, rate limits and caches.' },
   advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
   cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
+  security: { title: 'Security', what: 'An optional login, an API key for scripts, and which addresses Simposter answers to.' },
 }
 const pageInfo = computed(() => PAGE_INFO[activeTab.value] || { title: 'Settings', what: '' })
 const tabWrapRef = ref<HTMLElement | null>(null)
@@ -1859,6 +1861,12 @@ onMounted(() => {
           @click="activeTab = 'cleanup'"
         >
           Cleanup
+        </button>
+        <button
+          :class="['tab', { active: activeTab === 'security' }]"
+          @click="activeTab = 'security'"
+        >
+          Security
         </button>
       </div>
     </nav>
@@ -2146,6 +2154,7 @@ onMounted(() => {
         @import-db="handleDbImport"
         @save="saveSettings"
       />
+      <SecurityTab v-if="activeTab === 'security'" />
       <CleanupTab
         :changed="sectionsWithChanges"
         v-if="activeTab === 'cleanup'"

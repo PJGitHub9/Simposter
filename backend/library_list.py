@@ -332,6 +332,7 @@ def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, 
             conn.execute(tco._TABLE)
     except Exception:
         pass
+    preset_names: Dict[str, str] = {}
     for r in _in_rows("SELECT tmdb_id, season, episode, preset_id FROM title_card_overlays WHERE preset_id IS NOT NULL",
                       "tmdb_id", ids):
         if r["tmdb_id"] is None:
@@ -339,7 +340,12 @@ def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, 
         c = get(int(r["tmdb_id"]))
         if r["season"] is not None and r["episode"] is not None:
             c["overlaid"].add((int(r["season"]), int(r["episode"])))
-        n = tco._preset_name(str(r["preset_id"]))
+        # One lookup per preset, not per episode (v2.2.0: 12,000 episodes opened
+        # 12,000 database connections and took about 7 s).
+        pid = str(r["preset_id"])
+        n = preset_names.get(pid)
+        if n is None:
+            n = preset_names[pid] = tco._preset_name(pid)
         if n not in c["overlay_presets"]:
             c["overlay_presets"].append(n)
     if gid:

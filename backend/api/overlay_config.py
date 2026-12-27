@@ -256,6 +256,9 @@ async def api_upload_overlay_asset(
         raise HTTPException(500, "Couldn't upload the image. The log has the details.")
 
 
+_ASSET_MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
 @router.get("/overlay-assets/{asset_id}/file")
 def api_get_overlay_asset_file(asset_id: str):
     """Serve an overlay asset image file."""
@@ -268,7 +271,14 @@ def api_get_overlay_asset_file(asset_id: str):
         if not file_path.exists():
             raise HTTPException(404, "Asset file not found on disk")
 
-        return FileResponse(file_path, media_type=f"image/{asset['file_type']}")
+        # The type comes from the file's own extension and only images are served:
+        # an imported file could once claim "svg+xml" and run a script here.
+        media_type = _ASSET_MEDIA_TYPES.get(file_path.suffix.lower())
+        if not media_type:
+            raise HTTPException(404, "Asset file not found on disk")
+        return FileResponse(file_path, media_type=media_type,
+                            headers={"X-Content-Type-Options": "nosniff",
+                                     "Content-Security-Policy": "default-src 'none'; sandbox"})
     except HTTPException:
         raise
     except Exception as e:
