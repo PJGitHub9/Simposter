@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.11',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Network and streaming logo layers have a Same size for every logo option: a long wordmark and a square logo get the same area, so no logo looks much bigger than another. The starter logo overlays use it.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'A streaming service sold as another service\'s channel, such as HBO Max Amazon Channel, now shows the service\'s own logo instead of a stacked channel logo.',
+          'The starter overlays that ship with Simposter (Ratings & info pills, Awards season, Spoiler blur) use the new, slimmer sizes from simposter-assets.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.10',
     date: '2026-12-27',
     sections: [

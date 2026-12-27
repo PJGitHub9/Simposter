@@ -2130,6 +2130,7 @@ const loadTitleLogo = async (el: OverlayElement, sceneCtx: Record<string, unknow
   if (!network && !streaming) return null
   for (const k of ['logo_width', 'logo_height', 'logo_gap'] as const) if (el[k]) params.set(k, String(el[k]))
   if (el.logo_shadow) params.set('logo_shadow', 'true')
+  if (el.logo_fit === 'even') params.set('logo_fit', 'even')
   const url = `${apiBase}/api/title-logo?${params}`
   if (url in titleLogoCache) return titleLogoCache[url] ?? null
   const img = await new Promise<HTMLImageElement | null>(resolve => {
@@ -4136,6 +4137,10 @@ onMounted(() => {
                           <input type="checkbox" :checked="!!element.logo_shadow" @change="element.logo_shadow = ($event.target as HTMLInputElement).checked" />
                           <span>Soft shadow under the logos (easier to read on a light poster)</span>
                         </label>
+                        <label class="field-full checkbox-inline">
+                          <input type="checkbox" :checked="element.logo_fit === 'even'" @change="element.logo_fit = ($event.target as HTMLInputElement).checked ? 'even' : undefined" />
+                          <span>Same size for every logo (a long wordmark and a square logo look alike; the width and height are the most it can take)</span>
+                        </label>
                       </template>
                       <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">
                         <input type="checkbox" :checked="element.avatar_round !== false" @change="element.avatar_round = ($event.target as HTMLInputElement).checked" />
@@ -4285,6 +4290,10 @@ onMounted(() => {
                         <label class="field-full checkbox-inline">
                           <input type="checkbox" :checked="!!element.logo_shadow" @change="element.logo_shadow = ($event.target as HTMLInputElement).checked" />
                           <span>Soft shadow under the logos (easier to read on a light poster)</span>
+                        </label>
+                        <label class="field-full checkbox-inline">
+                          <input type="checkbox" :checked="element.logo_fit === 'even'" @change="element.logo_fit = ($event.target as HTMLInputElement).checked ? 'even' : undefined" />
+                          <span>Same size for every logo (a long wordmark and a square logo look alike; the width and height are the most it can take)</span>
                         </label>
                       </template>
                       <label v-if="element.image_source === 'seerr_avatar'" class="field-full checkbox-inline">

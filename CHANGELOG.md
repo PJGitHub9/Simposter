@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.11 (2026-12-27)
+
+### Added
+- **Same size for every logo**: network and streaming logo layers have a new option, *Same size for every logo*. Each logo gets the same area inside the logo box, so a long wordmark like Netflix and a square or stacked logo look alike in size; the logo width and height are now the most a logo can take. Saved as `logo_fit: "even"`; layers without it are drawn as before. The Streaming & network logos and Backdrop logos starters in simposter-assets use it.
+
+### Fixed
+- **Channel logos**: a streaming service TMDb lists as another service's channel ("HBO Max Amazon Channel", "AMC+ Roku Premium Channel", "... Apple TV Channel") now shows the service's own logo, not the channel's stacked logo.
+- **Bundled starters match simposter-assets**: the copies of the Ratings & info pills, Awards season and Spoiler blur starters that ship with Simposter (used when simposter-assets can't be reached) have the slimmer TV sizes: pills and flags about 54 px text in boxes about 1.4x the text, the award pill on its own along the bottom, and Awards season pills stacked up from the bottom left.
+
 ## v2.1.10 (2026-12-27)
 
 ### Fixed

@@ -195,7 +195,8 @@ def test_starter_overlay_installs_with_its_own_icons():
     for el in starter["elements"]:
         assert el.get("builtin_image"), el["name"]
         assert overlay_starters._builtin_image(el["builtin_image"]), el["builtin_image"]
-        assert el["queue"] in ("ratings", "info") and el["conditions"]
+        # v2.1.11: the award pill sits on its own along the bottom; the rest queue in two columns.
+        assert (el.get("queue") in ("ratings", "info") or el["name"] == "Awards") and el["conditions"]
     assert overlay_starters._builtin_image("../info_pack.json") is None
     assert overlay_starters._builtin_image("../../main.py") is None
     undo = _bundled_starters_only()
@@ -225,7 +226,7 @@ def test_pills_render_and_queue_without_gaps():
     assert names == ["IMDb (low)", "Rotten Tomatoes (fresh)", "RT audience (spilled)", "Runtime"], names
     queued = overlay_engine.queue_placements(selected)
     offsets = sorted(queued[id(e)]["vertical_offset"] for e in selected if e["queue"] == "ratings")
-    assert offsets == [30, 116, 202], offsets
+    assert offsets == [30, 121, 212], offsets  # v2.1.11: slimmer pills, one pill plus a small gap apart
     canvas = Image.new("RGBA", (1000, 1500), (40, 40, 40, 255))
     for e in selected:
         canvas = overlay_engine.render_kometa_element(canvas, {**e, **queued[id(e)]}, ctx)
