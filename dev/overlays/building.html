@@ -2913,7 +2913,7 @@
 </tbody>
 </table>
 <p>Imported Kometa files can also create <strong>background box</strong> layers (a coloured box with no image or text).</p>
-<p>For the badge layers, each value gets its own setting: <strong>None</strong> (draw nothing), <strong>Text</strong>, <strong>Image</strong> (one of your images), <strong>URL</strong> (an image link), or <strong>TMDb logo</strong> (TMDb's logo for the studio, network or streaming service; v2.1.7, before that a logo from the Simposter assets repo).</p>
+<p>For the badge layers, each value gets its own setting: <strong>None</strong> (draw nothing), <strong>Text</strong>, <strong>Image</strong> (one of your images), <strong>URL</strong> (an image link), or <strong>Simposter Asset</strong> (a logo from the Simposter assets repo, e.g. studio and streaming logos).</p>
 <h3 id="each-layers-tabs">Each layer's tabs<a class="headerlink" href="#each-layers-tabs" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Look</strong>: the layer's own settings (image, text, font, colours), plus an optional <strong>background box</strong> and <strong>outline</strong> (text).</li>
@@ -3105,7 +3105,7 @@
 <li><strong>Where it streams (logo)</strong>: TMDb's first subscription service for the title in the <strong>Streaming country</strong> (US to start).</li>
 <li><strong>Where it streams and its network (logos side by side)</strong>: both, streaming on the left. When they're the same (a Netflix original on Netflix) the logo shows once; a movie shows only where it streams.</li>
 </ul>
-<p>The logos are TMDb's own (v2.1.6; before, they came from simposter-assets' <code>logos</code> folder): the network's logo and the streaming service's logo as TMDb lists them for the title. In the editor's preview with example values they're looked up by name. <strong>Logo width</strong> and <strong>Logo height</strong> (Kometa px) are the box each logo is fitted into, after trimming its empty edges; <strong>Gap between logos</strong> spaces the pair. <strong>Soft shadow</strong> helps on a light poster. A title with no logo gets no layer. With <strong>Box color</strong> set to <code>auto</code>, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The <strong>Streaming &amp; network logos</strong> starter overlay is a ready-made bottom-center pair.</p>
+<p>The logos come from simposter-assets' <code>logos</code> folder (v2.1.6 and v2.1.7 used TMDb's logos instead): lynxstrike's "Studio Icons - Coloured - Modded" pack, licensed CC BY-SA 3.0 US. <strong>Logo width</strong> and <strong>Logo height</strong> (Kometa px) are the box each logo is fitted into, after trimming its empty edges; <strong>Gap between logos</strong> spaces the pair. <strong>Soft shadow</strong> helps on a light poster. A title with no logo gets no layer. With <strong>Box color</strong> set to <code>auto</code>, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The <strong>Streaming &amp; network logos</strong> starter overlay is a ready-made bottom-center pair.</p>
 <h2 id="badge-sets-and-hide-rules">Badge sets and hide rules<a class="headerlink" href="#badge-sets-and-hide-rules" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Badge sets</strong> (left tab 2): put layers in a set and order them; only the first one whose rules match is drawn. For example, a set of "Ultra HD Dolby Vision", "Ultra HD HDR", "Ultra HD", "1080p" badges shows only the best match. Sets work across all the overlays a preset uses.</li>
