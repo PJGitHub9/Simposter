@@ -81,6 +81,17 @@ const posterApiEnabled = computed(() => !!settingsStore.posterApi.value.enabled)
 function togglePosterApi(enabled: boolean) {
   settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
 }
+// v2.2.0-beta.10: with the login on, the Poster API is refused until it has a key.
+const posterApiNeedsKey = ref(false)
+async function loadPosterApiKeyState() {
+  try {
+    const r = await fetch(`${getApiBase()}/api/poster-api/status`)
+    if (!r.ok) return
+    const s = await r.json()
+    posterApiNeedsKey.value = !!s.login_requires_key && !s.key_set
+  } catch { /* only a hint */ }
+}
+onMounted(loadPosterApiKeyState)
 const { serverless } = useServerless()
 // Audience/critic rating sources: the media server's own rating (read during
 // scans, no key needed), TMDb's user score (audience only, uses the TMDb key
@@ -953,6 +964,7 @@ const timezones = computed(() => {
       </label>
       <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
         <p class="help-text">Turning it on adds its page to the sidebar, where you set the key and default presets.</p>
+        <p v-if="posterApiEnabled && posterApiNeedsKey" class="help-text poster-api-warn">The login is on, so the Poster API refuses every request until you set a key on its page.</p>
       </div>
     </details>
     </template>
@@ -1382,6 +1394,7 @@ button:disabled {
   width: 64px;
 }
 
+.poster-api-warn { color: var(--warning, #f59e0b); }
 .poster-api-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 4px 0 0; }
 .poster-api-link { display: inline-block; margin-top: 8px; color: var(--accent); }
 .poster-api-fold { margin-bottom: 12px; }

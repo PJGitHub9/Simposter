@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.10',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Security',
+        items: [
+          'While the login is on, the Poster API needs its key: with none set, its requests are refused. Set a key on the Poster API page and add it to the address in the apps that use it.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.9',
     date: '2026-12-27',
     sections: [

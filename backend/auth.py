@@ -329,7 +329,18 @@ def settings_view() -> Dict[str, Any]:
         "public_hosts": sorted(public_hosts(cfg)),
         "min_password_length": MIN_PASSWORD_LENGTH,
         "webhook_secret_set": _webhook_secret_set(),
+        "poster_api_open": _poster_api_open(),
     }
+
+
+def _poster_api_open() -> bool:
+    """The Poster API is on with no key: refused while the login is on."""
+    try:
+        from . import poster_api_store
+        cfg = poster_api_store.get_settings()
+        return bool(cfg.enabled and not cfg.key)
+    except Exception:
+        return False
 
 
 def _webhook_secret_set() -> bool:

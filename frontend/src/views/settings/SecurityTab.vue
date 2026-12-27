@@ -19,6 +19,7 @@ interface AuthSettings {
   public_hosts: string[]
   min_password_length: number
   webhook_secret_set: boolean
+  poster_api_open?: boolean
 }
 interface SessionRow { username: string; created: number; last_seen: number; expires: number; ip: string; user_agent: string }
 
@@ -173,10 +174,14 @@ onMounted(load)
           <input type="checkbox" v-model="enabled" />
           <span>Ask for a login</span>
         </label>
-        <span class="help-text checkbox-help">Webhooks (Radarr, Sonarr, Tautulli, Jellyfin) and the Poster API don't log in: webhooks need the webhook secret from Settings → Automation, and the Poster API uses its own key.</span>
+        <span class="help-text checkbox-help">Webhooks (Radarr, Sonarr, Tautulli, Jellyfin) and the Poster API don't log in: webhooks need the webhook secret from Settings → Automation, and the Poster API needs its own key from the Poster API page.</span>
         <div v-if="enabled && saved && !saved.webhook_secret_set" class="warn-box">
           No webhook secret is set. While the login is on, Simposter refuses webhooks without one, so Radarr, Sonarr,
           Tautulli and Jellyfin calls stop working. Set a secret in Settings → Automation and add it to those webhooks.
+        </div>
+        <div v-if="enabled && saved?.poster_api_open" class="warn-box">
+          The Poster API is on but has no key. While the login is on, Simposter refuses Poster API requests without one.
+          Set a key on the Poster API page and add it to the address in the apps that use it.
         </div>
 
         <!-- v2.2.0-beta.5: the login's own settings only show once "Ask for a login" is ticked. -->

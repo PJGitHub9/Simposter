@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.10 (2026-12-27)
+
+### Security
+- **While the login is on, the Poster API needs its key.** With no key set, every Poster API request (`/poster`, `/api/poster`, `/api/poster/movie/...`) is refused with a message saying so, whether the Poster API was already on when you turned the login on or you turn it on later. Before, a Poster API with no key stayed open to anyone who could reach Simposter. Settings → Security, Settings → General and the Poster API page warn when it's on without a key. With the login off nothing changes.
+
 ## v2.2.0-beta.9 (2026-12-27)
 
 ### Changed

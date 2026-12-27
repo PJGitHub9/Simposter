@@ -29,7 +29,7 @@ When you turn it on, the browser you're using stays logged in, so you can't lock
 ```mermaid
 flowchart TD
     R[Request] --> W{Webhook or Poster API address?}
-    W -- yes --> S[Checked by its own secret or key<br>webhooks: a secret is required while the login is on]
+    W -- yes --> S[Checked by its own secret or key<br>both are required while the login is on]
     W -- no --> P{Proxy method and the request<br>comes straight from a listed proxy<br>with the user header?}
     P -- yes --> OK[Let in]
     P -- no --> C{Valid session cookie?}
@@ -42,7 +42,7 @@ flowchart TD
 ### What still works without logging in
 
 - **Webhooks** (`/api/webhook/radarr`, `sonarr`, `tautulli`, `jellyfin`): they check the webhook secret from Settings → Automation. **While the login is on, a webhook secret is required**: with none set, webhooks are refused, so set one and add it to Radarr, Sonarr and your other webhooks before (or right after) turning the login on.
-- **The Poster API** (`/poster`, `/api/poster/...`): it checks its own key when one is set. **With no key set, anyone who can reach Simposter can load its posters**, also while the login is on. It is off until you turn it on; set a key on the Poster API page before you open Simposter to the internet.
+- **The Poster API** (`/poster`, `/api/poster/...`): it checks its own key. **While the login is on, a key is required**: with none set, every Poster API request is refused (also if you turn the Poster API on later), and Settings → Security, Settings → General and the Poster API page say so. Set a key on the Poster API page and add `&key=...` to the address in the apps that use it. With the login off and no key, anyone who can reach Simposter can load its posters.
 - The login page itself and the app's static files.
 
 ### Other protections while the login is on
