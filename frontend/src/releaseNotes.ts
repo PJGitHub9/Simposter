@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.2',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'This test build now includes the newest dev changes (docs visual guides, starter tests).',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.1',
     date: '2026-12-27',
     sections: [
@@ -33,6 +45,11 @@ export const releaseNotes: ReleaseNote[] = [
           'TV List view, vignette, font loading, History and library scans are faster, and replies are gzipped.',
           'The first page loads half the JavaScript.',
           'Resend copies of sent posters take about half the disk space, and old logs are trimmed every day.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.10',
     date: '2026-12-27',
     sections: [

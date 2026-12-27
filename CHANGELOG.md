@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.2 (2026-12-27)
+
+### Fixed
+- The test build includes dev's v2.1.9 (docs visual guides) and v2.1.10 (starter tests), and the release notes file merged with them builds again.
+
 ## v2.2.0-beta.1 (2026-12-27)
 
 A security, speed and disk space pass, and an optional login. Test build on the v2.2-test branch.
@@ -35,6 +40,7 @@ A security, speed and disk space pass, and an optional login. Test build on the 
 - **Old logs are trimmed every day** to the number of days set on the Logs page. Before, they were only trimmed at a restart. Web request lines only go to the log at DEBUG.
 - The database's `-wal` file shrinks back to at most 64 MB after a big scan.
 - Docker: a `.dockerignore` keeps `.git`, docs, tests and local config out of the build; fonts are stored once; the container's start only fixes the owner of files that need it, instead of walking every cache file; package installs are cached between builds.
+
 ## v2.1.10 (2026-12-27)
 
 ### Fixed
