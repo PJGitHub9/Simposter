@@ -131,6 +131,20 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
             raise HTTPException(429 if "Too many" in (msg or "") else 403,
                                 msg if "Too many" in (msg or "") else "Enter your current password to change these settings.")
 
+    if not body.enabled:
+        # v2.2.0-beta.5: with "Ask for a login" off, only the switch itself changes;
+        # the account and the proxy settings can't be set until the login is turned on.
+        if body.new_password not in (None, ""):
+            raise HTTPException(400, "Turn on \"Ask for a login\" to set a password.")
+        method = cfg.get("method") or "form"
+        username = cfg.get("username") or ""
+        trusted = list(cfg.get("trusted_proxies") or [])
+        body = body.model_copy(update={
+            "local_bypass": bool(cfg.get("local_bypass")),
+            "proxy_header": cfg.get("proxy_header") or "Remote-User",
+            "session_days": int(cfg.get("session_days") or auth.DEFAULT_SESSION_DAYS),
+        })
+
     if username and not all(ch.isalnum() or ch in "._-@" for ch in username):
         raise HTTPException(400, "Use letters, numbers and . _ - @ in the user name.")
 
@@ -197,6 +211,8 @@ def _require_password(body: Optional[PasswordBody], request: Request) -> None:
 
 @router.post("/auth/api-key")
 def api_auth_new_api_key(request: Request, body: Optional[PasswordBody] = None):
+    if not auth.load_config().get("enabled"):
+        raise HTTPException(400, "Turn on \"Ask for a login\" first: the API key is only for scripts while the login is on.")
     _require_password(body, request)
     key = auth.new_api_key()
     logger.info("[AUTH] A new API key was made; the old one no longer works")

@@ -6,7 +6,7 @@ If you open Simposter to the internet, turn on the login first, or put it behind
 
 ## The login (optional)
 
-**Settings → Security → Ask for a login.** Pick how people log in:
+**Settings → Security → Ask for a login.** The user name, password, proxy and local-network settings appear once it's ticked. Pick how people log in:
 
 | Method | Use it when | How it works |
 |---|---|---|
@@ -48,7 +48,13 @@ flowchart TD
 
 ### API key for scripts
 
-**Settings → Security → API key → Make a key.** Send it in an `X-Api-Key` header. Simposter only keeps a fingerprint, so the key is shown once; make a new one if you lose it.
+Optional, and only shown while the login is on: **Settings → Security → API key → Make a key.** It's for your own scripts and tools (curl, Home Assistant…) that call Simposter's settings and library API. Webhooks don't need it (they use the webhook secret), and neither does the Poster API (it has its own key). Send it in an `X-Api-Key` header. Simposter only keeps a fingerprint, so the key is shown once; make a new one if you lose it.
+
+| Key | Where | What it opens |
+|---|---|---|
+| Webhook secret | Settings → Automation | The webhook addresses only |
+| Poster API key | Poster API page | The `/poster` image addresses only |
+| API key | Settings → Security | The whole API, like a logged-in browser |
 
 ```bash
 curl -H "X-Api-Key: sk_..." http://simposter:8003/api/version-info

@@ -235,15 +235,23 @@ def test_no_takeover_while_login_is_off():
     owner.post("/api/auth/settings", json={"enabled": False, "username": "pj", "current_password": "correct horse battery"},
                headers={"Origin": "http://testserver"})
     stranger = TestClient(app)
-    assert stranger.post("/api/auth/api-key").status_code == 403
+    assert stranger.post("/api/auth/api-key").status_code in (400, 403)
     assert stranger.post("/api/auth/settings", json={"enabled": True, "username": "pj"}).status_code == 403
     assert stranger.post("/api/auth/settings", json={"enabled": False, "username": "pj", "session_days": 365}).status_code == 403
-    # Made while off...
-    key = owner.post("/api/auth/api-key", json={"current_password": "correct horse battery"}).json()["api_key"]
+    # No API key while the login is off, even with the password (beta.5).
+    assert owner.post("/api/auth/api-key", json={"current_password": "correct horse battery"}).status_code == 400
+    # With the login off only the switch changes: no new password, user name or proxy settings.
+    r = owner.post("/api/auth/settings", json={"enabled": False, "username": "other", "new_password": "another long password",
+                                               "current_password": "correct horse battery"})
+    assert r.status_code == 400
+    r = owner.post("/api/auth/settings", json={"enabled": False, "username": "other", "method": "proxy",
+                                               "trusted_proxies": ["10.1.1.1"], "local_bypass": True,
+                                               "current_password": "correct horse battery"})
+    assert r.status_code == 200
+    v = auth.settings_view()
+    assert v["username"] == "pj" and v["method"] == "form" and v["trusted_proxies"] == [] and not v["local_bypass"]
     r = owner.post("/api/auth/settings", json={"enabled": True, "username": "pj", "current_password": "correct horse battery"})
     assert r.status_code == 200
-    # ...gone once it's on.
-    assert TestClient(app).get("/api/ui-settings", headers={"X-Api-Key": key}).status_code == 401
     assert owner.get("/api/ui-settings").status_code == 200
     _reset_auth()
 

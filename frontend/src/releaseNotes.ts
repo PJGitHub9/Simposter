@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.5',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings → Security: the login\'s user name, password and proxy settings only appear once Ask for a login is ticked.',
+          'The API key for scripts only appears while the login is on.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.4',
     date: '2026-12-27',
     sections: [

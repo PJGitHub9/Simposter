@@ -49,11 +49,12 @@ const proxyList = computed(() => trustedProxies.value.split(/[\s,]+/).map(s => s
 const dirty = computed(() => {
   const s = saved.value
   if (!s) return false
+  if (!enabled.value) return enabled.value !== s.enabled
   return enabled.value !== s.enabled || method.value !== s.method || username.value !== s.username
     || !!newPassword.value || sessionDays.value !== s.session_days || localBypass.value !== s.local_bypass
     || proxyHeader.value !== s.proxy_header || proxyList.value.join(',') !== s.trusted_proxies.join(',')
 })
-const canSave = computed(() => dirty.value && !mismatch.value && !tooShort.value && !saving.value
+const canSave = computed(() => dirty.value && (!enabled.value || (!mismatch.value && !tooShort.value)) && !saving.value
   && (!needsCurrent.value || !!currentPassword.value)
   && (!enabled.value || (!!username.value.trim() && (saved.value?.has_password || !!newPassword.value)))
   && (!enabled.value || method.value !== 'proxy' || proxyList.value.length > 0))
@@ -95,8 +96,9 @@ async function save() {
     const r = await fetch(`${getApiBase()}/api/auth/settings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        enabled: enabled.value,
+      // With the login unticked, only the switch changes; the rest stays as saved.
+      body: JSON.stringify(enabled.value ? {
+        enabled: true,
         method: method.value,
         username: username.value.trim(),
         new_password: newPassword.value || null,
@@ -105,6 +107,16 @@ async function save() {
         local_bypass: localBypass.value,
         proxy_header: proxyHeader.value,
         trusted_proxies: proxyList.value,
+      } : {
+        enabled: false,
+        method: saved.value?.method || 'form',
+        username: saved.value?.username || '',
+        new_password: null,
+        current_password: currentPassword.value || null,
+        session_days: saved.value?.session_days || 30,
+        local_bypass: !!saved.value?.local_bypass,
+        proxy_header: saved.value?.proxy_header || 'Remote-User',
+        trusted_proxies: saved.value?.trusted_proxies || [],
       }),
     })
     const data = await r.json().catch(() => ({}))
@@ -189,6 +201,8 @@ onMounted(load)
           Tautulli and Jellyfin calls stop working. Set a secret in Settings → Automation and add it to those webhooks.
         </div>
 
+        <!-- v2.2.0-beta.5: the login's own settings only show once "Ask for a login" is ticked. -->
+        <template v-if="enabled">
         <div class="method-row" role="radiogroup" aria-label="How people log in">
           <label class="radio-label">
             <input type="radio" value="form" v-model="method" />
@@ -245,6 +259,7 @@ onMounted(load)
           Anything that comes through a reverse proxy always needs one. With this on, web pages you visit can again reach Simposter
           through your browser, as with the login off.
         </span>
+        </template>
 
         <label v-if="needsCurrent" class="current">
           <span class="label-text">Current password (needed to save)</span>
@@ -258,9 +273,9 @@ onMounted(load)
         <p class="help-text">Locked out? Start the container with <code>SIMPOSTER_AUTH=off</code>, or delete <code>settings/auth.json</code> in your config folder.</p>
       </div>
 
-      <div class="section">
+      <div v-if="saved?.enabled" class="section">
         <h3>API key</h3>
-        <p class="section-description">For your own scripts while the login is on: send it in an <code>X-Api-Key</code> header. Simposter only keeps a fingerprint of it, so it is shown once. Making or removing a key asks for your current password (in the Login box above). Turning the login on removes any key made while it was off.</p>
+        <p class="section-description">Optional. Only for your own scripts or tools (curl, Home Assistant…) that call Simposter's settings and library API while the login is on: send it in an <code>X-Api-Key</code> header. Webhooks use the webhook secret and the Poster API uses its own key, so they don't need this. Simposter only keeps a fingerprint of it, so it is shown once. Making or removing a key asks for your current password (in the Login box above).</p>
         <p v-if="saved?.has_api_key && !newApiKey" class="help-text">A key is set ({{ saved?.api_key_hint }}).</p>
         <div v-if="newApiKey" class="key-box">
           <code>{{ newApiKey }}</code>

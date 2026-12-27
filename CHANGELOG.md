@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2.0-beta.5 (2026-12-27)
+
+### Changed
+- **Settings → Security:** the user name, password, login method, reverse proxy and local-network settings only appear once **Ask for a login** is ticked, and can't be changed while it's off (the server refuses them too). Turning the login off keeps them for next time.
+- The **API key** box only appears while the login is on, and says what it's for: your own scripts calling Simposter's API. Webhooks keep using the webhook secret and the Poster API its own key.
+
 ## v2.2.0-beta.4 (2026-12-27)
 
 ### Added
