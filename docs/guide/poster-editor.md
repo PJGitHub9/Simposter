@@ -1,6 +1,32 @@
 # Poster editor
 
-![Poster editor](../images/editor-movie.png)
+<div class="sp-tour">
+<img src="../images/editor-movie.png" alt="The poster editor, with numbered points to select">
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:35.5%;--y:20.6%">1<span class="sp-tip"><strong>Preset</strong>The saved look this poster starts from: reload it, save your changes into it, or Save As a new one. <a href="presets.html">Presets</a></span></span>
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:39.4%;--y:34.4%">2<span class="sp-tip"><strong>Image, Logo, Text, Extras</strong>Background art and effects, the logo box, your text, and the border and overlays.</span></span>
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:30.5%;--y:45.7%">3<span class="sp-tip"><strong>Art to pick from</strong>Tick the sources (TMDb, Fanart.tv, TVDB, MediUX) and pick a thumbnail. View all shows every poster; Upload takes a file or a link.</span></span>
+<span class="sp-pin sp-tip-right" role="button" tabindex="0" aria-expanded="false" style="--x:14.8%;--y:65.8%">4<span class="sp-tip"><strong>Position and effects</strong>Position and zoom, top and bottom fade, vignette and grain, each folded into its own card. <a href="poster-looks.html">Poster looks</a></span></span>
+<span class="sp-pin  sp-tip-up" role="button" tabindex="0" aria-expanded="false" style="--x:30.5%;--y:83.6%">5<span class="sp-tip"><strong>Before you send</strong>Plex labels to remove when the poster is sent (like Kometa's Overlay label), and Preview.</span></span>
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:54.3%;--y:13.2%">6<span class="sp-tip"><strong>On the server now</strong>The current poster and logo; ‹ › switches between servers when the title is on more than one.</span></span>
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:54.3%;--y:52.5%">7<span class="sp-tip"><strong>Poster plan</strong>What Simposter does with this title from now on, and where that plan came from: a rule, the library default or you. <a href="poster-plans.html#poster-plans">Poster plans</a></span></span>
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:60%;--y:6.5%">8<span class="sp-tip"><strong>Preview status</strong>Rendering..., Not up to date or Up to date. The preview also redraws a moment after each change.</span></span>
+<span class="sp-pin sp-tip-left" role="button" tabindex="0" aria-expanded="false" style="--x:92%;--y:6.5%">9<span class="sp-tip"><strong>Send</strong>Send to Media Server renders and uploads it (you pick the servers). Also Save to Disk, Send Logo Only and the retry queue.</span></span>
+<span class="sp-pin sp-tip-left" role="button" tabindex="0" aria-expanded="false" style="--x:90.6%;--y:15.5%">10<span class="sp-tip"><strong>Boxes and Guides</strong>Boxes draws the logo box and the text box: drag one to move it, or its corner to resize. Guides shows centre lines and a safe area.</span></span>
+</div>
+<p class="sp-tour-hint">Select a numbered dot to see what that part does. The same notes are listed under the picture.</p>
+
+??? note "The numbered points"
+    1. **Preset.** The saved look this poster starts from: reload it, save your changes into it, or Save As a new one. [Presets](presets.md)
+    2. **Image, Logo, Text, Extras.** Background art and effects, the logo box, your text, and the border and overlays.
+    3. **Art to pick from.** Tick the sources (TMDb, Fanart.tv, TVDB, MediUX) and pick a thumbnail. View all shows every poster; Upload takes a file or a link.
+    4. **Position and effects.** Position and zoom, top and bottom fade, vignette and grain, each folded into its own card. [Poster looks](poster-looks.md)
+    5. **Before you send.** Plex labels to remove when the poster is sent (like Kometa's Overlay label), and Preview.
+    6. **On the server now.** The current poster and logo; ‹ › switches between servers when the title is on more than one.
+    7. **Poster plan.** What Simposter does with this title from now on, and where that plan came from: a rule, the library default or you. [Poster plans](poster-plans.md#poster-plans)
+    8. **Preview status.** Rendering..., Not up to date or Up to date. The preview also redraws a moment after each change.
+    9. **Send.** Send to Media Server renders and uploads it (you pick the servers). Also Save to Disk, Send Logo Only and the retry queue.
+    10. **Boxes and Guides.** Boxes draws the logo box and the text box: drag one to move it, or its corner to resize. Guides shows centre lines and a safe area.
+
 
 The editor has three columns.
 

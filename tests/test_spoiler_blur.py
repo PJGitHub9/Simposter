@@ -113,7 +113,13 @@ def test_spoiler_starters():
     data = json.loads((Path(overlay_starters._STARTER_DIR) / "spoiler_blur.json").read_text(encoding="utf-8"))
     ids = {o["id"] for o in data["overlays"]}
     assert ids == {"starter-spoiler-blur-user", "starter-spoiler-blur-label"}
-    out = overlay_starters.api_install_starter("starter-spoiler-blur-user")
+    # The starters that ship with Simposter, not the live copies in simposter-assets (v2.1.10).
+    real = overlay_starters._remote_starters
+    overlay_starters._remote_starters = lambda refresh=False: []
+    try:
+        out = overlay_starters.api_install_starter("starter-spoiler-blur-user")
+    finally:
+        overlay_starters._remote_starters = real
     cfg = db.get_overlay_config("starter-spoiler-blur-user")
     assert cfg.get("shape") == "card", cfg.get("shape")
     assert cfg["conditions"][0]["field"] == "watched_by" and cfg["elements"][0]["type"] == "blur"

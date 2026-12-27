@@ -17,6 +17,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "scripts/mkdocs_visual_links.py"
       - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - "SECURITY.md"
@@ -26,6 +27,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "scripts/mkdocs_visual_links.py"
       - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - "SECURITY.md"

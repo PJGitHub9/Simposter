@@ -11,7 +11,17 @@ flowchart LR
   G -- Simposter design --> P["3. Make the poster<br/>preset, art, fallbacks"]
   P --> S["4. Send to every server<br/>in the library group"]
   S --> A["5. Afterwards<br/>labels, extras, History,<br/>retry queue"]
+  click T "triggers.html" "Triggers"
+  click G "poster-plan.html" "The poster plan gate"
+  click O "../overlays/other-artwork.html#how-server-poster--overlays-works" "How Server poster + overlays works"
+  click M "mediux.html" "MediUX paths"
+  click P "simposter-design.html" "Making a Simposter design"
+  click S "simposter-design.html#sending-and-afterwards" "Sending and afterwards"
+  click A "retries-and-upgrades.html" "Retries, upgrades and changes"
+  click L "skipped.html" "What's never touched"
 ```
+
+Each box is a link to its page. **⤢ Enlarge** opens the diagram full screen.
 
 | Page | Answers |
 |---|---|

@@ -33,6 +33,26 @@ export const releaseNotes: ReleaseNote[] = [
           'TV List view, vignette, font loading, History and library scans are faster, and replies are gzipped.',
           'The first page loads half the JavaScript.',
           'Resend copies of sent posters take about half the disk space, and old logs are trimmed every day.',
+    version: 'v2.1.10',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Tests for the Ratings & info pills and Spoiler blur starters use the copies that ship with Simposter, so a change in simposter-assets can no longer break the build.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.9',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Docs',
+        items: [
+          'The docs site has visual guides: The big picture (diagrams you can click), What should I use? (question-by-question guides), a Poster doctor in Troubleshooting, clickable tours of the main screen and the poster editor, and a Starter overlay gallery.',
+          'Every diagram in the docs can be opened full screen, and the How it works diagrams link to their pages.',
         ],
       },
     ],
