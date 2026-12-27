@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.9',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings → Security: the proxy field is now "Reverse proxy IP (NPM, Traefik…)", with a note that it\'s the proxy\'s IP, not your domain. Your domain goes in Public address.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.8',
     date: '2026-12-27',
     sections: [

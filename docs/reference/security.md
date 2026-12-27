@@ -11,7 +11,7 @@ If you open Simposter to the internet, turn on the login first, or put it behind
 | Method | Use it when | How it works |
 |---|---|---|
 | **Simposter's login page** | You expose Simposter directly, or your proxy has no login of its own | A user name and password. The password is stored as a salted scrypt hash, never as text. Logging in gives the browser an `HttpOnly`, `SameSite=Lax` session cookie (marked `Secure` over HTTPS, also behind a proxy). If you use a reverse proxy, list its address so failed logins count per visitor. |
-| **My reverse proxy logs people in** | Authelia, Authentik, oauth2-proxy, Tailscale Serve, Cloudflare Access and similar | The proxy signs people in and passes the user name in a header (`Remote-User` by default). Simposter only believes that header from the proxy addresses you list. From any other address it's ignored and the login page is shown. |
+| **My reverse proxy logs people in** | Authelia, Authentik, oauth2-proxy, Tailscale Serve, Cloudflare Access and similar | The proxy signs people in and passes the user name in a header (`Remote-User` by default). Simposter only believes that header from the IPs you list under **Reverse proxy IP**. From any other address it's ignored and the login page is shown. |
 
 While no password is saved, whoever opens Settings → Security first can set one, so turn the login on before you open Simposter to the internet.
 
@@ -47,7 +47,7 @@ flowchart TD
 
 ### Other protections while the login is on
 
-- **Failed logins:** after 5 wrong tries for one user name from one address in 15 minutes, or 30 wrong tries for any names, that address waits 15 minutes. Every failed name also gets a short, growing delay. Behind a reverse proxy, list the proxy's address (with either method) so the lock applies to the real visitor's address and not the proxy's: otherwise a stranger's wrong passwords lock you out too.
+- **Failed logins:** after 5 wrong tries for one user name from one address in 15 minutes, or 30 wrong tries for any names, that address waits 15 minutes. Every failed name also gets a short, growing delay. Behind a reverse proxy, fill in **Reverse proxy IP** (with either method) so the lock applies to the real visitor's address and not the proxy's: otherwise a stranger's wrong passwords lock you out too.
 - **Changes need the page's own origin:** a change made with the session cookie (save, send, delete) must carry the browser's `Origin` or `Sec-Fetch-Site` header from Simposter's own address. A form on another site can't fake that, on top of the cookie's `SameSite=Lax` and the cross-site guard.
 - **Any change to the Security settings** asks for the current password once one is saved, also while the login is off. Wrong passwords there count as failed logins.
 - **New password, new user name, or turning the login on:** every other browser is logged out.
@@ -94,6 +94,10 @@ environment:
 ```
 
 Webhook and Poster API addresses are always answered, whatever name they're called by. With the login on (and "Don't ask on my local network" off) the check isn't needed and is skipped.
+
+### Reverse proxy IP
+
+**Settings → Security → Reverse proxy IP (NPM, Traefik…)** is the IP address of your proxy as Simposter sees it, not your domain. On Unraid and other Docker setups that's usually the proxy container's IP on its Docker network (like `172.18.0.5`), or the server's LAN IP if the proxy uses host networking. Simposter only trusts forwarded addresses (`X-Forwarded-For`, `X-Real-IP`) and the proxy login header from these IPs, so nobody else can fake them. Your domain goes in **Public address** below.
 
 ### Public address
 

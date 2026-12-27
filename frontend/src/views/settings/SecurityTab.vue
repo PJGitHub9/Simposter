@@ -220,15 +220,17 @@ onMounted(load)
             <input type="text" v-model="proxyHeader" placeholder="Remote-User" />
           </label>
           <label>
-            <span class="label-text">Your reverse proxy's address{{ method === 'proxy' ? '' : ' (if you use one)' }}</span>
+            <span class="label-text">Reverse proxy IP (NPM, Traefik…){{ method === 'proxy' ? '' : ' (if you use one)' }}</span>
             <textarea v-model="trustedProxies" rows="2" class="ta" placeholder="172.18.0.5"></textarea>
+            <span class="help-text">Your proxy's IP address as Simposter sees it: usually its Docker network IP (like 172.18.0.5), or the
+              server's LAN IP if the proxy uses host networking. Not your domain: that goes in Public address.</span>
             <span v-if="method === 'proxy'" class="help-text">The header is only believed from these addresses. List the proxy's own address as Simposter sees it, not
               a whole network: anything else at a listed address can log in as anyone. Set the proxy to remove this header from what visitors send.</span>
             <span v-else class="help-text">With it, wrong passwords lock out the visitor who typed them. Without it, every visitor who comes through the proxy
               counts as one address, so a stranger's wrong passwords lock you out too.</span>
           </label>
           <label>
-            <span class="label-text">Public address (if you use one)</span>
+            <span class="label-text">Public address (your domain, if you use one)</span>
             <input type="text" v-model="publicHosts" placeholder="simposter.example.com" autocomplete="off" spellcheck="false" />
             <span class="help-text">The name people use to reach Simposter through your proxy. Simposter answers to it while the login is on,
               so you don't need the ALLOWED_HOSTS container variable. Just the name: no https:// or path. Separate more than one with commas.</span>

@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.9 (2026-12-27)
+
+### Changed
+- **Settings → Security:** "Your reverse proxy's address" is now **Reverse proxy IP (NPM, Traefik…)**, with a note that it's the proxy's IP as Simposter sees it (usually its Docker network IP), not your domain. The domain goes in **Public address (your domain, if you use one)**. Nothing else changed; saved settings stay as they were.
+
 ## v2.2.0-beta.8 (2026-12-27)
 
 ### Added
