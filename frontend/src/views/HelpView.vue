@@ -176,7 +176,8 @@ const MORE_TIPS: Tip[] = [
 
     <section class="help-card">
       <h2>Credits</h2>
-      <p class="help-note">This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork, network and streaming logos and title details come from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, with more art from Fanart.tv, TVDB and MediUX, and ratings from the services you connect.</p>
+      <p class="help-note">This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork and title details come from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, with more art from Fanart.tv, TVDB and MediUX, and ratings from the services you connect.</p>
+      <p class="help-note">Studio, network and streaming logos are from the "Studio Icons - Coloured - Modded" pack by <a href="https://github.com/lynxstrike/lynxstrike.repo" target="_blank" rel="noopener">lynxstrike</a>, based on Kodi's studio icons, licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/us/" target="_blank" rel="noopener">CC BY-SA 3.0 US</a> and kept in simposter-assets. The logos themselves are their owners' trademarks.</p>
     </section>
 
     <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />

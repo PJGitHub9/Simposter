@@ -2130,12 +2130,6 @@ const loadTitleLogo = async (el: OverlayElement, sceneCtx: Record<string, unknow
   if (!network && !streaming) return null
   for (const k of ['logo_width', 'logo_height', 'logo_gap'] as const) if (el[k]) params.set(k, String(el[k]))
   if (el.logo_shadow) params.set('logo_shadow', 'true')
-  // v2.1.6: on a real title, its own TMDb logos (TMDb's ids are numbers).
-  const tmdb = String(sceneCtx.tmdb_id ?? '')
-  if (/^\d+$/.test(tmdb)) {
-    params.set('tmdb_id', tmdb)
-    params.set('media_type', /^(tv|show|episode|season)$/i.test(String(sceneCtx.media_type || '')) ? 'tv' : 'movie')
-  }
   const url = `${apiBase}/api/title-logo?${params}`
   if (url in titleLogoCache) return titleLogoCache[url] ?? null
   const img = await new Promise<HTMLImageElement | null>(resolve => {
@@ -2628,12 +2622,11 @@ const renderPreviewElement = async (
           const resolvedSlug = el.slug_aliases?.[value] ?? value
           // Backend does full resolution: company_id → logos.json → overrides → heuristic
           let assetUrl = `${apiBase}/api/asset-image?slug=${encodeURIComponent(resolvedSlug)}`
-          // v2.1.7: TMDb's own logo for the title's studio or streaming service
-          // (a real title's values); otherwise the backend looks the slug up on TMDb.
-          const own = el.type === 'studio_badge' && resolvedSlug === String(scene.meta['studio'] || '').toLowerCase() ? scene.meta['studio_logo_path']
-            : el.type === 'streaming_platform_badge' && resolvedSlug === String(scene.meta['streaming_platform'] || '').toLowerCase() ? scene.meta['streaming_platform_logo_path'] : ''
-          if (own) assetUrl += `&logo_path=${encodeURIComponent(String(own))}`
-          if (el.type === 'streaming_platform_badge' && el.streaming_region) assetUrl += `&region=${encodeURIComponent(String(el.streaming_region))}`
+          // Pass TMDb company_id for studio_badge so ID-based lookup takes priority
+          if (el.type === 'studio_badge') {
+            const cid = scene.meta['studio_company_id']
+            if (cid) assetUrl += `&company_id=${encodeURIComponent(cid)}`
+          }
           const img = await loadDirectImage(assetUrl)
           if (isStale(scene, ver)) return  // stale render
           const effectiveEl = {
@@ -3619,7 +3612,7 @@ onMounted(() => {
                                 <option value="text">Text</option>
                                 <option value="image">Image</option>
                                 <option value="url">URL</option>
-                                <option value="asset">TMDb logo</option>
+                                <option value="asset">Simposter Asset</option>
                               </select>
                               <input
                                 v-if="getBadgeMode(element, val) === 'text'"
@@ -3740,7 +3733,7 @@ onMounted(() => {
                                 <option value="text">Text</option>
                                 <option value="image">Image</option>
                                 <option value="url">URL</option>
-                                <option value="asset">TMDb logo</option>
+                                <option value="asset">Simposter Asset</option>
                               </select>
                               <input
                                 v-if="getBadgeMode(element, val) === 'text'"
@@ -3851,7 +3844,7 @@ onMounted(() => {
                                 <option value="text">Text</option>
                                 <option value="image">Image</option>
                                 <option value="url">URL</option>
-                                <option value="asset">TMDb logo</option>
+                                <option value="asset">Simposter Asset</option>
                               </select>
                               <input
                                 v-if="getBadgeMode(element, val) === 'text'"
@@ -3955,7 +3948,7 @@ onMounted(() => {
                           <div class="badge-compact-row">
                             <span class="badge-compact-label badge-default-label">All platforms</span>
                             <select :value="getBadgeMode(element, '__other__')" @change="setBadgeMode(element, '__other__', ($event.target as HTMLSelectElement).value)" class="badge-compact-mode">
-                              <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">TMDb logo</option>
+                              <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                             </select>
                             <template v-if="['image','url','asset'].includes(getBadgeMode(element,'__other__'))">
                               <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
@@ -3977,7 +3970,7 @@ onMounted(() => {
                             <div v-for="val in getExplicitOverrides(element, STREAMING_PLATFORM_VALUES)" :key="val" class="badge-compact-row">
                               <span class="badge-compact-label">{{ badgeValueLabel(val, STREAMING_PLATFORM_LABELS) }}</span>
                               <select :value="getBadgeMode(element, val)" @change="setBadgeMode(element, val, ($event.target as HTMLSelectElement).value)" class="badge-compact-mode">
-                                <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">TMDb logo</option>
+                                <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                               </select>
                               <template v-if="['image','url','asset'].includes(getBadgeMode(element,val))">
                                 <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
@@ -4037,7 +4030,7 @@ onMounted(() => {
                           <div class="badge-compact-row">
                             <span class="badge-compact-label badge-default-label">All studios</span>
                             <select :value="getBadgeMode(element, '__other__')" @change="setBadgeMode(element, '__other__', ($event.target as HTMLSelectElement).value)" class="badge-compact-mode">
-                              <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">TMDb logo</option>
+                              <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                             </select>
                             <template v-if="['image','url','asset'].includes(getBadgeMode(element,'__other__'))">
                               <select v-if="getBadgeMode(element,'__other__')==='image'" :value="getBadgeAsset(element,'__other__')||''" @change="setBadgeAsset(element,'__other__',($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>
@@ -4059,7 +4052,7 @@ onMounted(() => {
                             <div v-for="val in getExplicitOverrides(element, STUDIO_VALUES)" :key="val" class="badge-compact-row">
                               <span class="badge-compact-label">{{ badgeValueLabel(val, STUDIO_LABELS) }}</span>
                               <select :value="getBadgeMode(element, val)" @change="setBadgeMode(element, val, ($event.target as HTMLSelectElement).value)" class="badge-compact-mode">
-                                <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">TMDb logo</option>
+                                <option value="none">None</option><option value="text">Text</option><option value="image">Image</option><option value="url">URL</option><option value="asset">Simposter Asset</option>
                               </select>
                               <template v-if="['image','url','asset'].includes(getBadgeMode(element,val))">
                                 <select v-if="getBadgeMode(element,val)==='image'" :value="getBadgeAsset(element,val)||''" @change="setBadgeAsset(element,val,($event.target as HTMLSelectElement).value||undefined)" class="badge-compact-flex"><option value="">Pick an image...</option><option v-for="a in assets" :key="a.id" :value="a.id">{{a.name}}</option></select>

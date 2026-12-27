@@ -211,34 +211,49 @@ def _default_url(slug: str) -> str:
     return ASSET_BASE + urllib.parse.quote(f"{name}.png")
 
 
-def get_asset_url(slug: str, company_id: Optional[int] = None, logo_path: Optional[str] = None,
-                  region: str = "US") -> Optional[str]:
-    """The logo URL for a badge in "Simposter Asset" mode, or None.
+def get_asset_url(slug: str, company_id: Optional[int] = None) -> Optional[str]:
+    """Return the logo URL for *slug* (or *company_id*), or None if both are empty.
 
-    v2.1.7: TMDb's own logos, no longer the logos/ collection in
-    simposter-assets (it has no license):
-      1. logo_path: TMDb's path for the title's own studio or streaming service
-      2. company_id: a TMDb production company's logo (movies)
-      3. slug: a streaming service, TV network or company with that name
+    Resolution order:
+      0. TMDb company ID (most reliable — stable across name variations)
+      1. logos.json slug lookup (authoritative, covers all uploaded files)
+      2. _OVERRIDES dict          (hardcoded fallback, no network required)
+      3. Heuristic title-case URL (may 404 if the file doesn't exist)
     """
-    from . import tmdb_logos
-    from .overlay_engine import tmdb_logo_url
-    path = str(logo_path or "")
-    if not path and company_id is not None:
-        path = tmdb_logos.company_logo_path(company_id)
-    if not path and slug:
-        path = tmdb_logos.logo_path_for_slug(slug, region)
-    return tmdb_logo_url(path) or None
+    if not slug and company_id is None:
+        return None
+
+    # 0. TMDb company ID — check _logos_id_cache populated from logos.json tmdb_id column
+    if company_id is not None:
+        _fetch_logos()  # ensure cache is populated (no-op if fresh)
+        import logging as _logging
+        _log = _logging.getLogger(__name__)
+        _log.info("[ASSETS] ID lookup: company_id=%s, id_cache_size=%d, slug_cache_size=%d, hit=%s",
+                  company_id, len(_logos_id_cache), len(_logos_cache), company_id in _logos_id_cache)
+        if company_id in _logos_id_cache:
+            return _logos_id_cache[company_id]
+
+    if not slug:
+        return None
+    slug = slug.lower()
+
+    # 1. logos.json (slug derived by normalising the "asset name" field)
+    logos = _fetch_logos()
+    if slug in logos:
+        return logos[slug]
+
+    # 2. Hardcoded overrides (exact slug match)
+    if slug in _OVERRIDES:
+        return ASSET_BASE + urllib.parse.quote(_OVERRIDES[slug])
+
+    # 3. Heuristic
+    return _default_url(slug)
 
 
 def get_full_map() -> dict[str, str]:
-    """v2.1.7: badges use TMDb's logos, looked up per slug, so there's no fixed
-    list any more: {} (kept for the /api/simposter-assets-map endpoint)."""
-    return {}
-
-
-def _old_full_map() -> dict[str, str]:
-    """Return {slug: url} for every known slug (logos.json + overrides merged)."""
+    """Return {slug: url} for every known slug (logos.json + overrides merged).
+    Used by the /api/simposter-assets-map endpoint.
+    """
     # Overrides as base, logos.json entries take precedence
     merged: dict[str, str] = {
         slug: ASSET_BASE + urllib.parse.quote(fn)

@@ -129,9 +129,8 @@ SEERR_AVATAR_SOURCE = "seerr_avatar"
 # A Kometa-placed image layer can show the title's own logo (v2.1.1-beta.8):
 # its TV network (TMDb's first network), where it streams (TMDb's first
 # subscription service in the layer's streaming_region), or both side by side
-# (streaming first; once when they're the same, like a Netflix original).
-# v2.1.6: the logos are TMDb's own (the network's and the watch provider's
-# logo_path), no longer simposter-assets' copies. No logo, no layer.
+# (streaming first; once when they're the same, like a Netflix original),
+# drawn from simposter-assets' logos. No logo, no layer.
 LOGO_SOURCES = ("network_logo", "streaming_logo", "streaming_network_logos")
 
 
@@ -1329,76 +1328,24 @@ def _first_name(value: Any, skip_ids: bool = False) -> Optional[str]:
     return None
 
 
-TMDB_LOGO_BASE = "https://image.tmdb.org/t/p/w500"
-
-
-def tmdb_logo_url(logo_path: Any) -> str:
-    """TMDb's picture of a logo_path, as a PNG (TMDb serves its SVG logos as PNG too)."""
-    path = str(logo_path or "").strip()
-    if not path.startswith("/") or "/" in path[1:] or ".." in path:
-        return ""
-    if path.lower().endswith(".svg"):
-        path = path[:-4] + ".png"
-    return TMDB_LOGO_BASE + path
-
-
-def _streaming_logo_path(ctx: Dict[str, Any], region: str) -> str:
-    """logo_path of the title's first streaming service in the region (TMDb, cached)."""
-    tmdb_id, _tvdb, media_type = _item_ids(ctx)
-    if not tmdb_id:
-        return ""
-    try:
-        from .tmdb_client import get_watch_providers
-        providers = get_watch_providers(int(tmdb_id), "tv" if media_type == "show" else "movie", region) or []
-    except Exception:
-        return ""
-    first = next((p for p in providers if isinstance(p, dict) and p.get("logo_path")), None)
-    return str(first["logo_path"]) if first else ""
-
-
-def _network_logo_path(ctx: Dict[str, Any], name: str) -> str:
-    """logo_path of the show's network called ``name`` (TMDb's show details, cached)."""
-    tmdb_id, _tvdb, media_type = _item_ids(ctx)
-    if not tmdb_id or media_type != "show":
-        return ""
-    try:
-        from . import tmdb_client
-        details = tmdb_client._cached_tmdb_get(f"/tv/{int(tmdb_id)}", {})
-    except Exception:
-        return ""
-    nets = [n for n in (details.get("networks") or []) if isinstance(n, dict) and n.get("logo_path")]
-    match = next((n for n in nets if str(n.get("name") or "").strip().lower() == name.strip().lower()), None)
-    return str((match or (nets[0] if nets else {})).get("logo_path") or "")
-
-
-def _by_name(kind: str, name: str, region: str) -> str:
-    """With no title to ask (a preview's example values): TMDb's logo by name."""
-    try:
-        from . import tmdb_logos
-        return tmdb_logos.network_logo_path(name) if kind == "network" else tmdb_logos.streaming_logo_path(name, region)
-    except Exception:
-        return ""
-
-
 def title_logo_urls(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> List[str]:
-    """TMDb's logo URLs the layer shows for the title: its streaming service,
-    its network, or both (streaming first, once if the same logo). A service
-    or network TMDb has no logo for is left out. A preview's made-up values
-    (ctx "_logo_urls", by name) win."""
+    """simposter-assets' logo URLs the layer shows for the title: its
+    streaming service, its network, or both (streaming first, once if the
+    same logo). Logos missing from simposter-assets are left out."""
+    from .simposter_assets import get_asset_url
+    from .tmdb_client import normalize_provider_name, normalize_studio_name
     source = str(element.get("image_source") or "")
     ctx = ctx or {}
     region = str(element.get("streaming_region") or "US").upper()
-    given = ctx.get("_logo_urls") if isinstance(ctx.get("_logo_urls"), dict) else {}
     urls: List[str] = []
     if source in ("streaming_logo", "streaming_network_logos"):
         name = _first_name(ctx.get(regional_key("streaming", region)), skip_ids=True)
         if name:
-            urls.append(given.get(name) or tmdb_logo_url(_streaming_logo_path(ctx, region)
-                                                         or _by_name("streaming", name, region)))
+            urls.append(get_asset_url(normalize_provider_name(name)) or "")
     if source in ("network_logo", "streaming_network_logos"):
         name = _first_name(ctx.get("network"))
         if name:
-            urls.append(given.get(name) or tmdb_logo_url(_network_logo_path(ctx, name) or _by_name("network", name, region)))
+            urls.append(get_asset_url(normalize_studio_name(name)) or "")
     out: List[str] = []
     for u in urls:
         if u.startswith("http") and u not in out:

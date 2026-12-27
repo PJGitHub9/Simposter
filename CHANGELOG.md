@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.8 (2026-12-27)
+
+### Changed
+- **Logos are back to simposter-assets' set**: network and streaming logo layers and studio, network and streaming badges use the transparent, poster-ready logos again, as in v2.1.5 and before. TMDb's logos (v2.1.6 and v2.1.7) often have a background and don't sit well on a poster. The badge mode is called **Simposter Asset** again.
+- The set is lynxstrike's "Studio Icons - Coloured - Modded" pack, based on Kodi's studio icons and licensed CC BY-SA 3.0 US. Help → Credits and the README now say so.
+
 ## v2.1.7 (2026-12-26)
 
 ### Changed

@@ -25,7 +25,7 @@ Open **📐 Overlays** and create an overlay. The editor has a preview on the ri
 
 Imported Kometa files can also create **background box** layers (a coloured box with no image or text).
 
-For the badge layers, each value gets its own setting: **None** (draw nothing), **Text**, **Image** (one of your images), **URL** (an image link), or **TMDb logo** (TMDb's logo for the studio, network or streaming service; v2.1.7, before that a logo from the Simposter assets repo).
+For the badge layers, each value gets its own setting: **None** (draw nothing), **Text**, **Image** (one of your images), **URL** (an image link), or **Simposter Asset** (a logo from the Simposter assets repo, e.g. studio and streaming logos).
 
 ### Each layer's tabs
 
@@ -170,7 +170,7 @@ An **Image** layer placed Kometa-style (or the image next to a Text layer) can s
 - **Where it streams (logo)**: TMDb's first subscription service for the title in the **Streaming country** (US to start).
 - **Where it streams and its network (logos side by side)**: both, streaming on the left. When they're the same (a Netflix original on Netflix) the logo shows once; a movie shows only where it streams.
 
-The logos are TMDb's own (v2.1.6; before, they came from simposter-assets' `logos` folder): the network's logo and the streaming service's logo as TMDb lists them for the title. In the editor's preview with example values they're looked up by name. **Logo width** and **Logo height** (Kometa px) are the box each logo is fitted into, after trimming its empty edges; **Gap between logos** spaces the pair. **Soft shadow** helps on a light poster. A title with no logo gets no layer. With **Box color** set to `auto`, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The **Streaming & network logos** starter overlay is a ready-made bottom-center pair.
+The logos come from simposter-assets' `logos` folder (v2.1.6 and v2.1.7 used TMDb's logos instead): lynxstrike's "Studio Icons - Coloured - Modded" pack, licensed CC BY-SA 3.0 US. **Logo width** and **Logo height** (Kometa px) are the box each logo is fitted into, after trimming its empty edges; **Gap between logos** spaces the pair. **Soft shadow** helps on a light poster. A title with no logo gets no layer. With **Box color** set to `auto`, a dark logo (HBO, Paramount+) gets a light box and the rest a dark one. The **Streaming & network logos** starter overlay is a ready-made bottom-center pair.
 
 ## Badge sets and hide rules
 

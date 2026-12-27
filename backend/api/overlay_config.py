@@ -4,7 +4,7 @@ import os
 import re
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 import io
 from fastapi import APIRouter, Form, HTTPException, UploadFile, File
@@ -594,20 +594,15 @@ def api_overlay_preview_metadata(
                             slug = normalize_provider_name(providers[0].get("provider_name", ""))
                             if slug:
                                 info["streaming_platform"] = slug
-                                if providers[0].get("logo_path"):  # v2.1.7: TMDb's logo for asset mode
-                                    info["streaming_platform_logo_path"] = str(providers[0]["logo_path"])
                     except Exception as sp_err:
                         logger.debug(f"[OVERLAY] Preview streaming platform error: {sp_err}")
 
                 if tmdb_id and "studio_badge" in element_types:
                     try:
-                        from ..tmdb_client import get_studio_name, get_studio_company_id, get_studio_logo_path
+                        from ..tmdb_client import get_studio_name, get_studio_company_id
                         slug = get_studio_name(tmdb_id, media_type)
                         if slug:
                             info["studio"] = slug
-                            logo = get_studio_logo_path(tmdb_id, media_type)
-                            if logo:  # v2.1.7: TMDb's logo for asset mode
-                                info["studio_logo_path"] = logo
                         cid = get_studio_company_id(tmdb_id, media_type)
                         if cid is not None:
                             info["studio_company_id"] = str(cid)
@@ -748,19 +743,18 @@ def api_simposter_assets_map():
 
 
 @router.get("/asset-image")
-def api_asset_image(slug: str = "", company_id: Optional[int] = None, logo_path: str = "", region: str = "US"):
+def api_asset_image(slug: str = "", company_id: Optional[int] = None):
     """Resolve a simposter-assets slug (and/or TMDb company ID) and proxy the image.
 
     Does full resolution: company_id (ID cache) → logos.json slug → overrides → heuristic.
     Returns 404 when no image can be found so the canvas can fall back gracefully.
     """
-    if not slug and company_id is None and not logo_path:
-        raise HTTPException(status_code=400, detail="Missing slug, company_id or logo_path")
+    if not slug and company_id is None:
+        raise HTTPException(status_code=400, detail="Missing slug or company_id")
     try:
         from ..simposter_assets import get_asset_url
         from ..templates.universal import _fetch_url_badge_image
-        region = region.upper() if re.fullmatch(r"[A-Za-z]{2}", region or "") else "US"
-        url = get_asset_url(slug, company_id=company_id, logo_path=logo_path or None, region=region)
+        url = get_asset_url(slug, company_id=company_id)
         if not url:
             raise HTTPException(status_code=404, detail="No asset URL for slug")
         img = _fetch_url_badge_image(url)
@@ -807,13 +801,11 @@ def api_proxy_image(url: str):
 
 @router.get("/title-logo")
 def api_title_logo(source: str, network: str = "", streaming: str = "", region: str = "US",
-                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False,
-                   tmdb_id: int = 0, media_type: str = ""):
+                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False):
     """v2.1.1-beta.8: the logo(s) a "Title's network / streaming logo" layer
     draws, as a PNG in Kometa units, for the Overlay Manager preview. network
     and streaming are names (streaming may list several, comma-separated, the
-    first name is used), as the preview's values give them. v2.1.6: TMDb's
-    logos; with tmdb_id (a real title) through that title, else by name."""
+    first name is used), as the preview's values give them."""
     from .. import overlay_engine as oe
     if source not in oe.LOGO_SOURCES:
         raise HTTPException(400, "Unknown logo source")
@@ -824,10 +816,7 @@ def api_title_logo(source: str, network: str = "", streaming: str = "", region: 
     for k, v in (("logo_width", logo_width), ("logo_height", logo_height), ("logo_gap", logo_gap)):
         if v and 0 < v <= 1000:
             element[k] = v
-    ctx: Dict[str, Any] = {}
-    if tmdb_id > 0:
-        ctx["tmdb_id"] = tmdb_id
-        ctx["media_type"] = "tv" if media_type in ("tv", "show") else "movie"
+    ctx = {}
     if network.strip():
         ctx["network"] = [network.strip()[:120]]
     if streaming.strip():

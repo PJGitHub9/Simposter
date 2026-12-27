@@ -616,9 +616,8 @@ def get_studio_name(tmdb_id: int, media_type: str = "movie") -> str:
         cached = db.get_cached_providers(tmdb_id, media_type, _STUDIO_CACHE_KEY)
         if cached is not None:
             if cached:
-                # If provider_id is missing the cache pre-dates company ID tracking, and
-                # without "logo_path" it pre-dates TMDb logos (v2.1.7) — re-fetch
-                if cached[0].get("provider_id") is not None and "logo_path" in cached[0]:
+                # If provider_id is missing the cache pre-dates company ID tracking — re-fetch
+                if cached[0].get("provider_id") is not None:
                     return normalize_studio_name(cached[0].get("provider_name", ""))
             elif cached == []:
                 return ""  # Previously cached "no studio" result
@@ -628,7 +627,6 @@ def get_studio_name(tmdb_id: int, media_type: str = "movie") -> str:
     # 2. Fetch from TMDb
     studio_name = ""
     company_id: Optional[int] = None
-    logo_path = ""
     try:
         data = _tmdb_get(f"/{media_type}/{tmdb_id}", {})
         if media_type == "tv":
@@ -638,13 +636,12 @@ def get_studio_name(tmdb_id: int, media_type: str = "movie") -> str:
         if companies:
             studio_name = companies[0].get("name", "")
             company_id = companies[0].get("id")
-            logo_path = companies[0].get("logo_path") or ""
         logger.debug("[TMDB] Studio for %s/%s: '%s' (company_id=%s)", media_type, tmdb_id, studio_name, company_id)
     except Exception as e:
         logger.debug("[TMDB] Studio fetch failed for %s/%s: %s", media_type, tmdb_id, e)
 
     # 3. Cache result — store company_id alongside name so callers can use it for asset lookup
-    entry = [{"provider_name": studio_name, "provider_id": company_id, "logo_path": logo_path}] if studio_name else []
+    entry = [{"provider_name": studio_name, "provider_id": company_id}] if studio_name else []
     try:
         db.upsert_cached_providers(tmdb_id, media_type, _STUDIO_CACHE_KEY, entry)
     except Exception:
@@ -667,18 +664,6 @@ def get_studio_company_id(tmdb_id: int, media_type: str = "movie") -> Optional[i
     except Exception:
         pass
     return None
-
-
-def get_studio_logo_path(tmdb_id: int, media_type: str = "movie") -> str:
-    """v2.1.7: TMDb's logo_path for the item's primary studio/network (from the
-    same cache as get_studio_name(), call that first). "" when none."""
-    try:
-        cached = db.get_cached_providers(tmdb_id, media_type, _STUDIO_CACHE_KEY)
-        if cached:
-            return str(cached[0].get("logo_path") or "")
-    except Exception:
-        pass
-    return ""
 
 
 def get_watch_providers(tmdb_id: int, media_type: str = "movie", region: str = "US") -> list:

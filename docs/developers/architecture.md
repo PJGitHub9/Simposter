@@ -70,10 +70,13 @@ This document explains how Simposter starts, how the backend and frontend intera
 - **`check_and_update_version()`**: Compares database/app versions, triggers backup, then writes new version
 - **`init_database()`**: Creates tables, migrates legacy `ui_settings`, seeds indexes, then calls `check_and_update_version()`
 
-### Logos (`backend/simposter_assets.py`, `backend/tmdb_logos.py`)
-- Since v2.1.7, badges in "TMDb logo" mode (the `asset` badge mode) and title logo layers use TMDb's own logos; the `logos/` collection in simposter-assets is no longer read.
-- **`get_asset_url(slug, company_id=None, logo_path=None, region="US")`**: the title's own TMDb `logo_path` (studio or streaming service, from the overlay pre-pass) first, then a company's logo by id, then `tmdb_logos.logo_path_for_slug()` (a streaming service in the region, a TV network from TMDb's daily network export, a company search), returning an `image.tmdb.org` URL or `None`.
-- `asset_url(path)` still links simposter-assets files (starter and preset previews).
+### Simposter Assets (`backend/simposter_assets.py`)
+- Fetches `logos.json` from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) GitHub repo (refreshed hourly)
+- Builds two in-memory lookup caches:
+  - `_logos_slug_cache: dict[str, str]` — studio slug → raw asset URL
+  - `_logos_id_cache: dict[int, str]` — TMDb company ID → raw asset URL (keyed on `tmdb_production_company_id` column)
+- **`get_asset_url(slug, company_id=None)`**: Checks ID cache first (more reliable), then slug cache; returns `None` if not found
+- Thread-safe cache prewarm with double-checked locking (`_fetch_lock`)
 
 ### Key API Routers (`backend/api/`)
 

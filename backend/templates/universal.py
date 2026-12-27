@@ -1622,7 +1622,6 @@ def _prepare_overlays(
                             logo_path = provider.get("logo_path", "")
                             if logo_path:
                                 meta["streaming_platform_logo_url"] = f"https://image.tmdb.org/t/p/w200{logo_path}"
-                                meta["streaming_platform_logo_path"] = logo_path  # v2.1.7: asset mode
                             logger.debug("[OVERLAY] Resolved streaming platform: %s (region=%s)", slug, region)
                     except Exception as sp_err:
                         logger.debug("[OVERLAY] Streaming platform pre-pass error: %s", sp_err)
@@ -1640,10 +1639,6 @@ def _prepare_overlays(
                         if company_id is not None:
                             meta["studio_company_id"] = company_id
                             logger.debug("[OVERLAY] Resolved studio company_id: %s", company_id)
-                        from ..tmdb_client import get_studio_logo_path
-                        studio_logo = get_studio_logo_path(int(tmdb_id), media_type)
-                        if studio_logo:
-                            meta["studio_logo_path"] = studio_logo  # v2.1.7: TMDb's logo for asset mode
                     except Exception as st_err:
                         logger.debug("[OVERLAY] Studio pre-pass error: %s", st_err)
                     needs_studio = False
@@ -2262,16 +2257,16 @@ def _apply_metadata_badge(
         from ..simposter_assets import get_asset_url
         slug_aliases = element.get("slug_aliases") or {}
         effective_slug = slug_aliases.get(value.lower(), value.lower())
-        # v2.1.7: TMDb's own logo for the title's studio or streaming service
-        # when this badge shows the title's own value; else by slug.
-        logo_path = ""
-        if metadata and element.get("type") == "studio_badge" and effective_slug == str(metadata.get("studio") or "").lower():
-            logo_path = str(metadata.get("studio_logo_path") or "")
-        elif (metadata and element.get("type") == "streaming_platform_badge"
-              and effective_slug == str(metadata.get("streaming_platform") or "").lower()):
-            logo_path = str(metadata.get("streaming_platform_logo_path") or "")
-        asset_url = get_asset_url(effective_slug, logo_path=logo_path,
-                                  region=str((metadata or {}).get("streaming_region") or "US"))
+        # Pass TMDb company ID for studio badges — more reliable than slug matching
+        company_id: Optional[int] = None
+        if metadata and element.get("type") == "studio_badge":
+            try:
+                raw_cid = metadata.get("studio_company_id")
+                if raw_cid is not None:
+                    company_id = int(raw_cid)
+            except (TypeError, ValueError):
+                pass
+        asset_url = get_asset_url(effective_slug, company_id=company_id)
         if asset_url:
             img = _fetch_url_badge_image(asset_url)
             if img is not None:

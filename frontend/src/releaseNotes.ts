@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.8',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Logos are back to the transparent set in simposter-assets, for network and streaming logo layers and for studio, network and streaming badges. TMDb\'s logos often had a background.',
+          'Help → Credits names where the logos come from and their licence (CC BY-SA 3.0 US).',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.7',
     date: '2026-12-26',
     sections: [
