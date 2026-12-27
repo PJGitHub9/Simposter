@@ -28,6 +28,28 @@
 
 </div>
 
+## See how it fits together
+
+<div class="grid cards" markdown>
+
+-   :material-sitemap: **[The big picture](getting-started/big-picture.md)**
+
+    Simposter on one page, as diagrams you can click: servers, libraries, rules, presets and what happens when a new movie arrives.
+
+-   :material-compass: **[What should I use?](getting-started/choose.md)**
+
+    Answer a question or two and get the setting to use: poster plans, how titles get posters, which artwork is which, where overlays go.
+
+-   :material-view-gallery: **[Starter overlay gallery](overlays/gallery.md)**
+
+    Every ready-made overlay with its picture, straight from simposter-assets.
+
+-   :material-stethoscope: **[Poster doctor](reference/troubleshooting.md#poster-doctor)**
+
+    A poster didn't arrive, or came out wrong? Find the cause step by step.
+
+</div>
+
 ## What it does
 
 <div class="grid cards" markdown>
@@ -70,7 +92,7 @@
 
 - **Using Simposter** is a tour of every page, in the order you'll likely meet them.
 - **Overlays** covers building badges, rules, ratings and lists, and keeping posters current.
-- **How it works** draws, as flowcharts, what Simposter does when a webhook, a scan, Batch Edit or a retry runs: poster plans, MediUX, fallbacks, the retry queue and upgrades.
+- **How it works** draws, as flowcharts you can click, what Simposter does when a webhook, a scan, Batch Edit or a retry runs: poster plans, MediUX, fallbacks, the retry queue and upgrades.
 - **Servers and automation** covers connecting servers, Radarr, Sonarr, Tautulli webhooks and the Poster API.
 - **Reference** has every Settings tab, environment variables, fonts, files on disk, troubleshooting and the full changelog.
 

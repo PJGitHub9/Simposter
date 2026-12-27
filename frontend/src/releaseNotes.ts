@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.9',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Docs',
+        items: [
+          'The docs site has visual guides: The big picture (diagrams you can click), What should I use? (question-by-question guides), a Poster doctor in Troubleshooting, clickable tours of the main screen and the poster editor, and a Starter overlay gallery.',
+          'Every diagram in the docs can be opened full screen, and the How it works diagrams link to their pages.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.8',
     date: '2026-12-27',
     sections: [

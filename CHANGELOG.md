@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.1.9 (2026-12-27)
+
+Visual guides for the docs site. Nothing in the app changed.
+
+### Docs
+- **The big picture** (Getting started): Simposter on one page, as diagrams where every box is a link: how servers, library groups, the artwork plan, rules, presets and overlays fit together, what starts a poster, and a new movie's trip from Radarr to your server, step by step.
+- **What should I use?** (Getting started): four question-by-question guides that end on the setting to use and where to read more: where posters come from, how titles get posters, which artwork is which, and where overlays go. Each one's answers are also listed in a table on the page.
+- **Poster doctor** at the top of Troubleshooting: the same kind of guide for "no poster arrived", fallback looks, double posters and more.
+- **Clickable screenshots**: numbered points on the main screen (The interface) and the poster editor explain each part, with links.
+- **Starter overlay gallery** (Overlays): every starter overlay with its picture, read live from simposter-assets, with the app's tabs and groups.
+- **Enlarge** under every diagram opens it full screen, with + and − to zoom. The How it works overview links each box to its page.
+- The docs build checks the links in the guides, in diagram boxes and in screenshot notes, so a broken one fails the build.
+
 ## v2.1.8 (2026-12-27)
 
 ### Changed
