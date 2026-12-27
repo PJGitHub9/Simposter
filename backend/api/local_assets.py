@@ -10,11 +10,14 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from .. import auth
 from ..config import logger
 from ..save_paths import resolve_save_root
 from .asset_cache import _image_metadata_cache, _read_image_metadata
 
 router = APIRouter()
+
+_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def _get_unique_asset_roots() -> List[Path]:
@@ -36,13 +39,17 @@ def _find_asset_under_roots(path: str) -> Path:
     """Resolve a relative asset path against each candidate output root, returning
     the first that both stays within its root (blocks traversal) and exists on disk.
     Raises 403 if `path` escapes every candidate root, or 404 if it's contained but
-    doesn't exist anywhere."""
+    doesn't exist anywhere. Only images, like the list: with a save location of
+    "/config/..." this reached the database and the login's own file, and could
+    delete them (v2.2.0-beta.7)."""
     roots = _get_unique_asset_roots()
     any_contained = False
     for root in roots:
         candidate = (root / path).resolve()
         if candidate.is_relative_to(root):
             any_contained = True
+            if candidate.suffix.lower() not in _IMAGE_EXTENSIONS or auth.is_login_file(candidate):
+                continue
             if candidate.exists() and candidate.is_file():
                 return candidate
     if not any_contained:
@@ -58,7 +65,7 @@ def api_local_assets():
 
         assets = []
         # Supported image extensions
-        image_extensions = {'.jpg', '.jpeg', '.png', '.webp'}
+        image_extensions = _IMAGE_EXTENSIONS
 
         for output_root in output_roots:
             if not output_root.exists():
@@ -221,7 +228,7 @@ def api_local_asset_rename(req: LocalAssetRenameRequest):
     if any(ord(c) < 32 for c in new_name):
         raise HTTPException(400, "File name contains invalid characters")
     # Keep the original extension unless the user typed an image extension of their own.
-    image_exts = {".jpg", ".jpeg", ".png", ".webp"}
+    image_exts = _IMAGE_EXTENSIONS
     if Path(new_name).suffix.lower() not in image_exts:
         new_name = f"{new_name}{file_path.suffix}"
 

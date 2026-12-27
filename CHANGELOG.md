@@ -1,5 +1,32 @@
 # Changelog
 
+## v2.2.0-beta.7 (2026-12-27)
+
+Fixes from an independent audit of the login and reverse proxy code. **If you use the login, update.**
+
+### Security
+- **The login's password could be removed while the login was off.** Anyone on the network could set the save location to `/config`, then read or delete `settings/auth.json` through Local Assets and set a password of their own. Local Assets, History and overlay images now only open and delete images, and nothing that takes a file path from a page or the database touches the login's files.
+- **The login page could send you to another site** after logging in, through a crafted link to it (`/login?next=/.//other.site`).
+- **Login turned off by a read error.** If `auth.json` couldn't be read (permissions, or a config share that went away), Simposter treated the login as off. It now stays on.
+- **Proxy method:** headers that every request has (`Host`, `User-Agent`, `X-Forwarded-For`...) are refused as the user name header; with one of those, everyone coming through the proxy was logged in. A login header sent twice is ignored.
+- The session cookie is now marked `Secure` behind an https proxy that isn't listed.
+- Logging in ends the session that browser had before. A shorter "Stay logged in for" also counts for existing sessions. A session ended at the same moment as another request could keep working for up to 30 seconds.
+- Pages and images that need the login are marked `private`, so a proxy or CDN cache doesn't hand them to others.
+- Passwords are hashed with a stronger scrypt setting; a saved password is upgraded at the next login.
+- What was typed as a user name is no longer logged on a failed login (people type their password there), and passwords in addresses (`http://user:password@host`) and Plex sign-in codes are hidden in the log.
+- The wait after failed logins no longer holds a server thread, so many wrong tries at once can't stall every page. The wait ends 15 minutes after the last wrong try.
+- The list of logged-in browsers can't be read or cleared while the login is off.
+- "Don't ask on my local network" recognises more proxy headers (`Via`, Cloudflare's).
+- Websockets would need the login too, should one ever be added.
+
+### Fixed
+- Another app's unusual cookie on the same host name could keep you from staying logged in.
+- Correct logins no longer count towards the failed login limit.
+
+### Changed
+- **Settings → Security:** your reverse proxy's address can be set with Simposter's own login page too, so failed logins lock out the visitor who made them and not everyone behind the proxy.
+- Docs: what to watch for with the proxy method and the local network option, the Poster API without a key, and what to do about a forgotten password.
+
 ## v2.2.0-beta.6 (2026-12-27)
 
 ### Removed

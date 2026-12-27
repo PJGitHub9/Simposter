@@ -81,8 +81,8 @@ app.add_middleware(AuthGuardMiddleware)
 # could send form/multipart/text-plain requests here with no CORS preflight.
 app.add_middleware(OriginGuardMiddleware)
 
-# allow_credentials=False: this API does not use cookies/session auth, so there is no
-# credential for another origin to ride along with.
+# allow_credentials=False: a page on another origin never gets to use the login's
+# session cookie.
 app.add_middleware(
     CORSMiddleware,
     # Only localhost (the Vite dev server calls http://localhost:8003 directly) and

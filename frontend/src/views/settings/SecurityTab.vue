@@ -207,19 +207,20 @@ onMounted(load)
         </div>
         <span v-if="method === 'proxy'" class="help-text">With the proxy option the password is still used if someone reaches Simposter without the proxy.</span>
 
-        <template v-if="method === 'proxy'">
-          <div class="grid">
-            <label>
-              <span class="label-text">Header with the user name</span>
-              <input type="text" v-model="proxyHeader" placeholder="Remote-User" />
-            </label>
-            <label>
-              <span class="label-text">Your reverse proxy's address</span>
-              <textarea v-model="trustedProxies" rows="2" class="ta" placeholder="172.18.0.5&#10;172.18.0.0/16"></textarea>
-              <span class="help-text">The header is only believed from these addresses (the proxy as Simposter sees it, often its Docker network address).</span>
-            </label>
-          </div>
-        </template>
+        <div class="grid">
+          <label v-if="method === 'proxy'">
+            <span class="label-text">Header with the user name</span>
+            <input type="text" v-model="proxyHeader" placeholder="Remote-User" />
+          </label>
+          <label>
+            <span class="label-text">Your reverse proxy's address{{ method === 'proxy' ? '' : ' (if you use one)' }}</span>
+            <textarea v-model="trustedProxies" rows="2" class="ta" placeholder="172.18.0.5"></textarea>
+            <span v-if="method === 'proxy'" class="help-text">The header is only believed from these addresses. List the proxy's own address as Simposter sees it, not
+              a whole network: anything else at a listed address can log in as anyone. Set the proxy to remove this header from what visitors send.</span>
+            <span v-else class="help-text">With it, wrong passwords lock out the visitor who typed them. Without it, every visitor who comes through the proxy
+              counts as one address, so a stranger's wrong passwords lock you out too.</span>
+          </label>
+        </div>
 
         <label class="checkbox-label">
           <input type="checkbox" v-model="localBypass" />
@@ -241,7 +242,7 @@ onMounted(load)
           <button class="primary" :disabled="!canSave" @click="save">{{ saving ? 'Saving…' : 'Save security settings' }}</button>
           <button v-if="saved?.active" class="secondary" @click="logout">Log out</button>
         </div>
-        <p class="help-text">Locked out? Start the container with <code>SIMPOSTER_AUTH=off</code>, or delete <code>settings/auth.json</code> in your config folder.</p>
+        <p class="help-text">Locked out? Start the container with <code>SIMPOSTER_AUTH=off</code>. Forgot the password? Delete <code>settings/auth.json</code> in your config folder and restart.</p>
       </div>
 
       <div v-if="saved?.active" class="section">

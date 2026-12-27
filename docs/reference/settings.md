@@ -108,7 +108,7 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 
 ## Security
 
-The optional login, an API key for scripts and which addresses Simposter answers to. See [Security and login](security.md).
+The optional login and which addresses Simposter answers to. See [Security and login](security.md).
 
 ## Performance
 

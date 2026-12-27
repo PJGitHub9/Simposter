@@ -1677,7 +1677,7 @@ const PAGE_INFO: Record<string, { title: string; what: string }> = {
   performance: { title: 'Performance', what: 'Rendering speed, UI animations, rate limits and caches.' },
   advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
   cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
-  security: { title: 'Security', what: 'An optional login, an API key for scripts, and which addresses Simposter answers to.' },
+  security: { title: 'Security', what: 'An optional login and which addresses Simposter answers to.' },
 }
 const pageInfo = computed(() => PAGE_INFO[activeTab.value] || { title: 'Settings', what: '' })
 const tabWrapRef = ref<HTMLElement | null>(null)

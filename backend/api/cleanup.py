@@ -25,6 +25,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import database as db
+from ..auth import is_login_file
 from ..config import (
     settings,
     plex_headers,
@@ -411,7 +412,7 @@ def _clean_locked(req: CleanRequest):
                     if not tp or Path(tp).name in still_used:
                         continue
                     src = Path(tp)
-                    if src.exists():
+                    if src.exists() and not is_login_file(src):
                         thumb_dir.mkdir(exist_ok=True)
                         dest = thumb_dir / src.name
                         shutil.move(str(src), str(dest))
@@ -433,7 +434,7 @@ def _clean_locked(req: CleanRequest):
                     if not asset:
                         continue
                     src = OVERLAY_ASSETS_DIR / asset["file_path"]
-                    if src.exists():
+                    if src.exists() and not is_login_file(src):
                         dest = cat_dir / src.name
                         shutil.move(str(src), str(dest))
                     exported.append(asset)
@@ -459,7 +460,7 @@ def _clean_locked(req: CleanRequest):
                                                "file_path", "title", "preset_hash", "created_at",
                                                "last_served_at", "hits")}
                     src = Path(r["file_path"])
-                    if src.exists():
+                    if src.exists() and not is_login_file(src):
                         dest = cat_dir / f"{r['id']}_{src.name}"
                         shutil.move(str(src), str(dest))
                         entry["trashed_path"] = str(dest)

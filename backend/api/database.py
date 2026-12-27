@@ -14,6 +14,7 @@ from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import database as db
+from ..auth import is_login_file
 from ..config import logger, settings, SECRET_FIELD_PATHS, SECRET_LIST_FIELD_PATHS, same_origin
 
 router = APIRouter()
@@ -151,6 +152,8 @@ def _export_pinned_posters() -> list:
         return out
     for r in rows:
         try:
+            if is_login_file(r["file_path"]):
+                continue
             data = Path(r["file_path"]).read_bytes()
         except OSError:
             continue

@@ -99,6 +99,12 @@ def file_name_for(key: CacheKey, source: str) -> str:
     return f"{key.media_type}_{key.tmdb_id}{season}__{suffix}.jpg"
 
 
+def _usable(file_path: str) -> bool:
+    """There, and not one of the login's own files (a restored database could name one)."""
+    from . import auth
+    return Path(file_path).is_file() and not auth.is_login_file(file_path)
+
+
 def _inside_cache_dir(path: Path) -> bool:
     try:
         Path(os.path.realpath(path)).relative_to(os.path.realpath(cache_dir()))
@@ -118,7 +124,7 @@ def get_entry(key: CacheKey, source: str) -> Optional[Dict[str, Any]]:
     row = db.poster_api_cache_get(key.media_type, key.tmdb_id, _season(key), _dbkey(key), source)
     if not row:
         return None
-    if not Path(row["file_path"]).is_file():
+    if not _usable(row["file_path"]):
         db.poster_api_cache_delete(key.media_type, key.tmdb_id, _season(key), _dbkey(key), source)
         return None
     return _row_to_entry(row)
@@ -170,7 +176,7 @@ def list_entries(search: str, media_type: Optional[str], source: Optional[str],
     rows, total = db.poster_api_cache_list(search, media_type, source, offset, limit)
     out = []
     for r in rows:
-        if Path(r["file_path"]).is_file():
+        if _usable(r["file_path"]):
             out.append(_row_to_entry(r))
         else:
             db.poster_api_cache_delete(r["media_type"], r["tmdb_id"], r["season_index"], r["preset_key"], r["source"])

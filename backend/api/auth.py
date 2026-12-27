@@ -1,6 +1,7 @@
 """Login, logout and the Security settings for the optional login (v2.2.0).
 See backend/auth.py."""
 
+import asyncio
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
@@ -9,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from .. import auth
 from ..config import logger
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter()
 
@@ -31,7 +33,7 @@ class AuthSettingsBody(BaseModel):
 
 
 def _headers(request: Request) -> dict:
-    return {k.lower(): v for k, v in request.headers.items()}
+    return auth.header_map(request.headers.raw)
 
 
 def _peer(request: Request) -> Optional[str]:
@@ -39,11 +41,15 @@ def _peer(request: Request) -> Optional[str]:
 
 
 def _is_https(request: Request) -> bool:
+    """Whether the browser is on https, for the cookie's Secure mark. The browser's own
+    Origin says it best; X-Forwarded-Proto is read from any proxy, listed or not
+    (v2.2.0-beta.7), because someone who forges it only changes their own cookie."""
     if request.url.scheme == "https":
         return True
-    if auth.peer_is_trusted_proxy(_peer(request)):
-        return (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower() == "https"
-    return False
+    origin = (request.headers.get("origin") or "").lower()
+    if origin.startswith(("https://", "http://")):
+        return origin.startswith("https://")
+    return (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower() == "https"
 
 
 def _set_session_cookie(response, request: Request, token: str, max_age: int) -> None:
@@ -58,23 +64,36 @@ def _client(request: Request) -> Optional[str]:
 @router.get("/auth/status")
 def api_auth_status(request: Request):
     status = auth.public_status()
-    who = None
+    who, via = None, ""
     if status["enabled"]:
-        who = auth.request_identity(_peer(request), _headers(request), dict(request.cookies))
+        who, via = auth.identify(_peer(request), _headers(request), dict(request.cookies))
     status["authenticated"] = bool(who) or not status["enabled"]
-    status["user"] = who if who != "local-network" else None
-    status["via"] = "local-network" if who == "local-network" else ("session" if who else None)
+    status["user"] = who if via != "local-network" else None
+    status["via"] = via or None
     return status
 
 
 @router.post("/auth/login")
-def api_auth_login(body: LoginBody, request: Request):
+async def api_auth_login(body: LoginBody, request: Request):
+    # async, so the wait after wrong tries doesn't hold one of the server's few worker
+    # threads: many slow guesses at once could stop every page (v2.2.0-beta.7).
     if not auth.is_enabled():
         return {"status": "ok", "enabled": False}
     ip = _client(request)
-    ok, msg = auth.check_login(body.username, body.password, ip)
+    delay, msg = auth.begin_login(body.username, ip)
+    if msg:
+        return JSONResponse({"detail": msg}, status_code=429)
+    if delay > 0:
+        await asyncio.sleep(delay)
+    return await run_in_threadpool(_finish_login, body, request, ip)
+
+
+def _finish_login(body: LoginBody, request: Request, ip: Optional[str]):
+    ok, msg = auth.finish_login(body.username, body.password, ip)
     if not ok:
-        return JSONResponse({"detail": msg}, status_code=429 if "Too many" in (msg or "") else 401)
+        return JSONResponse({"detail": msg}, status_code=401)
+    # The session this browser had before ends here; the new one gets its own token.
+    auth.end_session(request.cookies.get(auth.COOKIE_NAME))
     user = auth.load_config().get("username") or body.username
     token, max_age = auth.create_session(user, ip, request.headers.get("user-agent", ""))
     logger.info("[AUTH] %s logged in from %s", user, ip or "(unknown)")
@@ -87,7 +106,7 @@ def api_auth_login(body: LoginBody, request: Request):
 def api_auth_logout(request: Request):
     auth.end_session(request.cookies.get(auth.COOKIE_NAME))
     response = JSONResponse({"status": "ok"})
-    response.delete_cookie(auth.COOKIE_NAME, path="/")
+    response.delete_cookie(auth.COOKIE_NAME, path="/", httponly=True, samesite="lax", secure=_is_https(request))
     return response
 
 
@@ -158,6 +177,9 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
             raise HTTPException(400, "Choose a user name first.")
         if not cfg.get("password_hash"):
             raise HTTPException(400, "Choose a password first.")
+        problem = auth.proxy_header_problem(body.proxy_header.strip() or "Remote-User") if method == "proxy" else None
+        if problem:
+            raise HTTPException(400, problem)
         if method == "proxy" and not trusted:
             raise HTTPException(400, "List your reverse proxy's address first. The login header is only "
                                      "believed from that address.")
@@ -194,10 +216,15 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
 
 @router.get("/auth/sessions")
 def api_auth_sessions():
+    if not auth.is_enabled():
+        # Addresses and browsers of the people who log in: not for everyone on the network.
+        return {"sessions": []}
     return {"sessions": auth.list_sessions()}
 
 
 @router.post("/auth/sessions/end-others")
 def api_auth_end_other_sessions(request: Request):
+    if not auth.is_enabled():
+        raise HTTPException(409, "The login is off.")
     n = auth.end_all_sessions(keep_token=request.cookies.get(auth.COOKIE_NAME))
     return {"status": "ok", "ended": n}

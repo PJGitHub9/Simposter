@@ -10,6 +10,28 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.7',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Security',
+        items: [
+          'Fixes from an audit of the login and reverse proxy code. If you use the login, update.',
+          'While the login was off, anyone on your network could remove its saved password through Local Assets. Fixed.',
+          'A crafted login link could send you to another site after logging in. Fixed.',
+          'The login stays on when its settings file can\'t be read, and the proxy method refuses headers that every request has.',
+          'Stronger password hashing, a Secure cookie behind any https proxy, and no typed user names in the log.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Settings → Security: list your reverse proxy with Simposter\'s own login page too, so failed logins only lock out the visitor who made them.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.6',
     date: '2026-12-27',
     sections: [

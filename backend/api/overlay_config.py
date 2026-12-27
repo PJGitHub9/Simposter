@@ -22,6 +22,15 @@ from ..schemas import (
 router = APIRouter()
 
 
+def _asset_file(asset: dict) -> Path:
+    """An overlay asset's file. 404 unless it is an image inside the assets folder: the
+    path is a database value, and a restored database could name any file (v2.2.0-beta.7)."""
+    path = (Path(settings.CONFIG_DIR) / str(asset["file_path"])).resolve()
+    if not path.is_relative_to(_get_overlay_assets_dir().resolve()) or path.suffix.lower() not in _ASSET_MEDIA_TYPES:
+        raise HTTPException(404, "Asset file not found on disk")
+    return path
+
+
 def _get_overlay_assets_dir() -> Path:
     """Get the overlay assets directory path."""
     assets_dir = Path(settings.CONFIG_DIR) / "assets"
@@ -267,7 +276,7 @@ def api_get_overlay_asset_file(asset_id: str):
         if not asset:
             raise HTTPException(404, f"Overlay asset {asset_id} not found")
 
-        file_path = Path(settings.CONFIG_DIR) / asset["file_path"]
+        file_path = _asset_file(asset)
         if not file_path.exists():
             raise HTTPException(404, "Asset file not found on disk")
 
@@ -300,7 +309,7 @@ def api_delete_overlay_asset(asset_id: str):
 
         # Delete file from disk
         try:
-            file_path = Path(settings.CONFIG_DIR) / asset["file_path"]
+            file_path = _asset_file(asset)
             if file_path.exists():
                 os.remove(file_path)
         except Exception as file_err:

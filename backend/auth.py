@@ -6,7 +6,7 @@ Turned on in Settings -> Security, with one of two methods:
 
 - ``form``: Simposter's own login page. One account (user name and password).
   The password is stored as a salted scrypt hash. A successful login gets a
-  random session token in an HttpOnly, SameSite=Lax cookie; only the token's
+  random session token in an HttpOnly, SameSite=Lax cookie (a new one every time); only the token's
   SHA-256 is stored.
 - ``proxy``: a reverse proxy (Authelia, Authentik, oauth2-proxy, Tailscale
   Serve...) has already signed the person in and passes their name in a header
@@ -34,6 +34,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -55,7 +56,9 @@ FAIL_LIMIT = 5
 FAIL_WINDOW = 15 * 60
 LOCK_SECONDS = 15 * 60
 
-_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 1
+# OWASP's 16 MB setting (N=2^14, r=8, p=5). A hash made with other numbers still works
+# and is made again with these at the next login (v2.2.0-beta.7).
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 5
 
 _lock = threading.RLock()
 _config_cache: Optional[Dict[str, Any]] = None
@@ -63,7 +66,7 @@ _config_mtime: float = -1.0
 _config_checked_at: float = 0.0
 _fail_by_ip: Dict[str, List[float]] = {}
 _locked_until: Dict[str, float] = {}
-_name_failures: Dict[str, int] = {}
+_name_failures: Dict[str, Tuple[int, float]] = {}  # name -> (failures in a row, last one)
 
 
 # ---------------------------------------------------------------- storage
@@ -79,6 +82,18 @@ def _config_path() -> Path:
 
 def _db_path() -> Path:
     return _settings_dir() / "auth.db"
+
+
+def is_login_file(path) -> bool:
+    """True for the login's own files (auth.json, auth.db and their temporary files).
+    No page or API that opens, moves or deletes files by path may touch them: with the
+    login off, deleting auth.json would drop the saved password (v2.2.0-beta.7)."""
+    try:
+        p = Path(os.path.realpath(path))
+        return p.name.lower().startswith(("auth.json", "auth.db")) \
+            and p.parent == Path(os.path.realpath(_settings_dir()))
+    except (OSError, ValueError, TypeError):
+        return True
 
 
 def env_override_off() -> bool:
@@ -107,10 +122,22 @@ def load_config(force: bool = False) -> Dict[str, Any]:
             return _config_cache
         _config_checked_at = now
         p = _config_path()
+        unreadable: Optional[Exception] = None
         try:
             mtime = p.stat().st_mtime
-        except OSError:
+        except OSError as e:
             mtime = 0.0
+            # Only a file that isn't there, in a folder that is, means "no login". A
+            # permission or disk error, or a config mount that went away, must not turn
+            # a login that is on into one that is off (v2.2.0-beta.7).
+            if not isinstance(e, FileNotFoundError) or not p.parent.is_dir():
+                unreadable = e
+        if unreadable is not None:
+            if _config_cache is not None:
+                logger.error("[AUTH] Couldn't read %s (%s); the login stays as it was", p, unreadable)
+                return _config_cache
+            logger.error("[AUTH] Couldn't read %s (%s); nobody can log in until it can be read", p, unreadable)
+            return {**_defaults(), "enabled": True}
         if _config_cache is not None and not force and mtime == _config_mtime:
             return _config_cache
         cfg = _defaults()
@@ -248,7 +275,11 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-# Used for a wrong user name, so a guess takes as long either way.
+def needs_rehash(stored: str) -> bool:
+    return not stored.startswith("scrypt$%d$%d$%d$" % (_SCRYPT_N, _SCRYPT_R, _SCRYPT_P))
+
+
+# Checked when no password is saved, so an attempt takes as long either way.
 _DUMMY_HASH = None
 
 
@@ -326,6 +357,29 @@ def client_ip(peer: Optional[str], headers: Dict[str, str]) -> Tuple[Optional[st
     return None, False
 
 
+# Headers a browser or any proxy sends anyway: with one of these as the "user name"
+# header, everyone who comes through the proxy would count as logged in.
+_NOT_A_LOGIN_HEADER = {
+    "host", "user-agent", "cookie", "origin", "referer", "connection", "authorization", "via", "forwarded",
+    "x-real-ip", "x-client-ip", "true-client-ip", "cf-connecting-ip", "cf-ray", "cf-visitor", "cf-ipcountry",
+    "cdn-loop", "cache-control", "pragma", "priority", "dnt", "te", "range", "upgrade", "upgrade-insecure-requests",
+    "transfer-encoding", "keep-alive", "expect", "x-requested-with", "x-request-id", "x-scheme", "x-original-uri",
+    "x-original-url", "x-original-method", "x-webhook-secret",
+    "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port", "x-forwarded-server",
+    "x-forwarded-uri", "x-forwarded-method", "x-forwarded-ssl", "x-forwarded-scheme", "x-forwarded-prefix",
+}
+
+
+def proxy_header_problem(name: str) -> Optional[str]:
+    n = (name or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9_-]{1,64}", n):
+        return "The header name can only have letters, numbers, - and _."
+    if n in _NOT_A_LOGIN_HEADER or n.startswith(("accept", "content-", "sec-", "if-")):
+        return (f"{name.strip()} is sent with every request, logged in or not, so it can't show who logged in. "
+                "Use the header your proxy sets after its login, like Remote-User.")
+    return None
+
+
 def _is_private(ip_str: Optional[str]) -> bool:
     ip = _ip(ip_str)
     if ip is None:
@@ -356,11 +410,16 @@ _last_seen_written: Dict[str, float] = {}
 # token hash -> (user name, session expiry, when checked). A grid page loads hundreds
 # of images at once; each would otherwise open the session store.
 _session_memo: Dict[str, Tuple[str, float, float]] = {}
+# Goes up whenever sessions end, so a check that was already reading the store can't
+# put an ended session back in the memo.
+_session_gen = 0
 _SESSION_MEMO_SECONDS = 30.0
 
 
 def _forget_sessions() -> None:
+    global _session_gen
     with _lock:
+        _session_gen += 1
         _session_memo.clear()
 
 
@@ -371,15 +430,19 @@ def session_user(token: Optional[str]) -> Optional[str]:
     now = time.time()
     with _lock:
         hit = _session_memo.get(th)
+        gen = _session_gen
     if hit and hit[1] > now and now - hit[2] < _SESSION_MEMO_SECONDS \
             and hit[0] == (load_config().get("username") or ""):
         return hit[0]
     try:
         with _conn() as c:
-            row = c.execute("SELECT username, expires FROM sessions WHERE token_hash=?", (th,)).fetchone()
+            row = c.execute("SELECT username, expires, created FROM sessions WHERE token_hash=?", (th,)).fetchone()
             if not row:
                 return None
-            if row[1] < now:
+            # A shorter "Stay logged in for" also counts for sessions made before it.
+            days = max(1, min(MAX_SESSION_DAYS, int(load_config().get("session_days") or DEFAULT_SESSION_DAYS)))
+            expires = min(float(row[1]), float(row[2]) + days * 86400)
+            if expires < now:
                 c.execute("DELETE FROM sessions WHERE token_hash=?", (th,))
                 return None
             # A session for another user name (renamed account) no longer counts.
@@ -393,7 +456,8 @@ def session_user(token: Optional[str]) -> Optional[str]:
             with _lock:
                 if len(_session_memo) > 2000:
                     _session_memo.clear()
-                _session_memo[th] = (row[0], float(row[1]), now)
+                if gen == _session_gen:
+                    _session_memo[th] = (row[0], expires, now)
             return row[0]
     except sqlite3.Error as e:
         logger.error("[AUTH] Session store error: %s", e)
@@ -401,21 +465,22 @@ def session_user(token: Optional[str]) -> Optional[str]:
 
 
 def end_session(token: Optional[str]) -> None:
-    _forget_sessions()
     if not token:
         return
     with _conn() as c:
         c.execute("DELETE FROM sessions WHERE token_hash=?", (_token_hash(token),))
+    _forget_sessions()  # after the delete is saved
 
 
 def end_all_sessions(keep_token: Optional[str] = None) -> int:
-    _forget_sessions()
     with _conn() as c:
         if keep_token:
             cur = c.execute("DELETE FROM sessions WHERE token_hash<>?", (_token_hash(keep_token),))
         else:
             cur = c.execute("DELETE FROM sessions")
-        return cur.rowcount or 0
+        n = cur.rowcount or 0
+    _forget_sessions()  # after the delete is saved
+    return n
 
 
 def list_sessions() -> List[Dict[str, Any]]:
@@ -459,7 +524,8 @@ def _attempt(keys: List[str], now: float) -> Optional[str]:
             ts.append(now)
             if len(ts) > limit:
                 _locked_until[k] = now + LOCK_SECONDS
-                logger.warning("[AUTH] Too many failed logins for %s; it waits %d minutes", k, LOCK_SECONDS // 60)
+                logger.warning("[AUTH] Too many failed logins from %s; it waits %d minutes",
+                               k.split("|", 1)[0] or "(unknown)", LOCK_SECONDS // 60)
                 return "Too many failed logins. Try again in %d minutes." % (LOCK_SECONDS // 60)
         if len(_fail_by_ip) > 10000:
             _fail_by_ip.clear()
@@ -474,43 +540,72 @@ def _ip_key(ip: Optional[str]) -> str:
     return ip or ""
 
 
-def _forget_attempts(keys: List[str]) -> None:
+def _login_keys(username: str, ip: Optional[str]) -> Tuple[str, List[str]]:
+    name = (username or "").strip().lower()[:64]
+    ipk = _ip_key(ip)
+    return name, [f"{ipk}|{name}", ipk]
+
+
+def begin_login(username: str, ip: Optional[str]) -> Tuple[float, Optional[str]]:
+    """Count an attempt. (seconds to wait before finish_login, message when locked)."""
+    now = time.time()
+    name, keys = _login_keys(username, ip)
+    locked = _attempt(keys, now)
+    if locked:
+        return 0.0, locked
     with _lock:
-        for k in keys:
-            _fail_by_ip.pop(k, None)
+        fails, last = _name_failures.get(name, (0, 0.0))
+    if now - last > FAIL_WINDOW:
+        fails = 0
+    return min(5.0, 0.25 * (2 ** min(fails, 5)) - 0.25), None
+
+
+def finish_login(username: str, password: str, ip: Optional[str]) -> Tuple[bool, Optional[str]]:
+    """The password check itself, after begin_login() let the attempt through."""
+    name, keys = _login_keys(username, ip)
+    cfg = load_config()
+    stored_user = cfg.get("username") or ""
+    stored_hash = cfg.get("password_hash") or ""
+    name_ok = bool(stored_user) and hmac.compare_digest(name.encode(), stored_user.strip().lower().encode())
+    # The saved hash is worked out for a wrong user name too, so both take the same time.
+    pw_ok = verify_password(password, stored_hash or _dummy_hash())
+    if name_ok and pw_ok and stored_hash:
+        with _lock:
+            _fail_by_ip.pop(keys[0], None)
+            # A good login isn't a failure: take it off the address's count again.
+            if _fail_by_ip.get(keys[1]):
+                _fail_by_ip[keys[1]].pop()
+            _name_failures.pop(name, None)
+        if needs_rehash(stored_hash):
+            try:
+                with _lock:
+                    fresh = load_config(force=True)
+                    if fresh.get("password_hash") == stored_hash:
+                        save_config({**fresh, "password_hash": hash_password(password)})
+            except OSError as e:
+                logger.warning("[AUTH] Couldn't save the stronger password hash: %s", e)
+        return True, None
+    with _lock:
+        if len(_name_failures) > 10000:
+            _name_failures.clear()
+        _name_failures[name] = (_name_failures.get(name, (0, 0.0))[0] + 1, time.time())
+    # What was typed is only logged when it is the account's name: people do type
+    # their password into the user name box (v2.2.0-beta.7).
+    logger.warning("[AUTH] Failed login for %s from %s",
+                   repr(stored_user) if name_ok else "an unknown user name", ip or "(unknown)")
+    return False, "Wrong user name or password."
 
 
 def check_login(username: str, password: str, ip: Optional[str]) -> Tuple[bool, Optional[str]]:
     """(ok, message). An address gets FAIL_LIMIT tries per user name and IP_FAIL_LIMIT
     in all within FAIL_WINDOW, then waits LOCK_SECONDS. Any user name tried and
     failed gets a short, growing delay, the same for real and made-up names."""
-    now = time.time()
-    name = (username or "").strip().lower()[:64]
-    ipk = _ip_key(ip)
-    keys = [f"{ipk}|{name}", ipk]
-    locked = _attempt(keys, now)
+    delay, locked = begin_login(username, ip)
     if locked:
         return False, locked
-    with _lock:
-        delay = min(5.0, 0.25 * (2 ** min(_name_failures.get(name, 0), 5)) - 0.25)
     if delay > 0:
         time.sleep(delay)
-    cfg = load_config()
-    stored_user = cfg.get("username") or ""
-    stored_hash = cfg.get("password_hash") or ""
-    name_ok = bool(stored_user) and hmac.compare_digest(name.encode(), stored_user.strip().lower().encode())
-    pw_ok = verify_password(password, stored_hash if (name_ok and stored_hash) else _dummy_hash())
-    if name_ok and pw_ok and stored_hash:
-        _forget_attempts([keys[0]])
-        with _lock:
-            _name_failures.pop(name, None)
-        return True, None
-    with _lock:
-        if len(_name_failures) > 10000:
-            _name_failures.clear()
-        _name_failures[name] = _name_failures.get(name, 0) + 1
-    logger.warning("[AUTH] Failed login for %r from %s", username[:64], ip or "(unknown)")
-    return False, "Wrong user name or password."
+    return finish_login(username, password, ip)
 
 
 def check_current_password(password: Optional[str], ip: Optional[str]) -> Tuple[bool, Optional[str]]:
@@ -524,25 +619,49 @@ def check_current_password(password: Optional[str], ip: Optional[str]) -> Tuple[
 
 # ---------------------------------------------------------------- request check
 
-def request_identity(peer: Optional[str], headers: Dict[str, str], cookies: Dict[str, str]) -> Optional[str]:
-    """Who this request is from, or None when it needs a login. Only called while the login is on."""
+DUPLICATE = "\x00"
+
+
+def header_map(raw) -> Dict[str, str]:
+    """Lower-case header names -> value, from ASGI's (name, value) byte pairs. A header
+    sent twice isn't quietly cut down to one of them: address lists are joined in order,
+    anything else is marked, so it never passes for a real value."""
+    out: Dict[str, str] = {}
+    for k, v in raw or []:
+        name, value = k.decode("latin-1").lower(), v.decode("latin-1")
+        if name in out:
+            sep = "; " if name == "cookie" else ", " if name in ("x-forwarded-for", "forwarded") else DUPLICATE
+            value = out[name] + sep + value
+        out[name] = value
+    return out
+
+
+def identify(peer: Optional[str], headers: Dict[str, str], cookies: Dict[str, str]) -> Tuple[Optional[str], str]:
+    """(who this request is from, how: "proxy", "session" or "local-network").
+    (None, "") when it needs a login. Only called while the login is on."""
     cfg = load_config()
-    method = cfg.get("method") or "form"
-    if method == "proxy":
+    if (cfg.get("method") or "form") == "proxy":
         header = (cfg.get("proxy_header") or "Remote-User").strip().lower()
-        if header and peer_is_trusted_proxy(peer):
+        if not proxy_header_problem(header) and peer_is_trusted_proxy(peer):
             user = (headers.get(header) or "").strip()
-            if user and len(user) <= 256:
-                return user
+            if user and len(user) <= 256 and DUPLICATE not in user:
+                return user, "proxy"
     user = session_user(cookies.get(COOKIE_NAME))
     if user:
-        return user
+        return user, "session"
     if cfg.get("local_bypass") and local_bypass_applies(peer, headers):
-        return "local-network"
-    return None
+        return "local-network", "local-network"
+    return None, ""
 
 
-_FORWARD_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded", "x-forwarded-host", "x-forwarded-proto")
+def request_identity(peer: Optional[str], headers: Dict[str, str], cookies: Dict[str, str]) -> Optional[str]:
+    return identify(peer, headers, cookies)[0]
+
+
+# Any of these, even empty, means the request came through a proxy or tunnel.
+_FORWARD_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded", "x-forwarded-host", "x-forwarded-proto",
+                    "x-forwarded-port", "x-forwarded-server", "x-client-ip", "true-client-ip", "cf-connecting-ip",
+                    "cf-ray", "cdn-loop", "via")
 
 
 def local_bypass_applies(peer: Optional[str], headers: Dict[str, str]) -> bool:
@@ -550,7 +669,7 @@ def local_bypass_applies(peer: Optional[str], headers: Dict[str, str]) -> bool:
     Simposter from a private address (v2.2.0 review): never for a request that
     came through any proxy, listed or not, because a proxy's own address is
     private and what it says about the client can be forged."""
-    if any(headers.get(h) for h in _FORWARD_HEADERS):
+    if any(h in headers for h in _FORWARD_HEADERS):
         return False
     if peer_is_trusted_proxy(peer):
         return False

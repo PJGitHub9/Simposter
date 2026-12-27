@@ -87,9 +87,9 @@ def api_poster_history_preview(history_id: int):
     try:
         resolved_path = file_to_serve.resolve()
         is_allowed = any(
-            str(resolved_path).startswith(str(root))
+            resolved_path.is_relative_to(root)
             for root in allowed_roots
-        )
+        ) and resolved_path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
         if not is_allowed:
             logger.warning(f"[HISTORY] Attempted to access file outside allowed directories: {file_to_serve}")
             raise HTTPException(status_code=403, detail="Access denied")

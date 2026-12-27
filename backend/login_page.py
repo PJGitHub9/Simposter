@@ -50,7 +50,7 @@ LOGIN_HTML = """<!doctype html>
     try {
       var u = new URL(n, location.origin);
       if (u.origin !== location.origin || n.charAt(0) !== '/') return '/';
-      return u.pathname + u.search + u.hash;
+      return u.href;  // the whole address: a path like //other.site alone would leave this site
     } catch (err) { return '/'; }
   }
   fetch('/api/auth/status', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (s) {

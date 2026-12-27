@@ -19,10 +19,10 @@ Pure ASGI middleware.
 """
 
 import logging
-from http.cookies import SimpleCookie
 from typing import Dict
 from urllib.parse import quote
 
+from starlette.requests import cookie_parser
 from starlette.responses import JSONResponse, RedirectResponse
 
 from .. import auth
@@ -45,12 +45,31 @@ def _cookies(headers: Dict[str, str]) -> Dict[str, str]:
     raw = headers.get("cookie")
     if not raw:
         return {}
-    c = SimpleCookie()
-    try:
-        c.load(raw)
-    except Exception:
-        return {}
-    return {k: m.value for k, m in c.items()}
+    # Not http.cookies: that gives up at the first odd cookie of another app on the same
+    # host name, and then nobody could stay logged in.
+    return cookie_parser(raw)
+
+
+def _private_only(send):
+    """Pages and images that needed a login may be kept by that browser, never by a
+    shared cache in between (a proxy or CDN), which would hand them to anyone."""
+    async def wrapped(message):
+        if message["type"] == "http.response.start":
+            headers, seen = [], False
+            for k, v in message.get("headers") or []:
+                if k.lower() == b"cache-control":
+                    seen = True
+                    parts = [p.strip() for p in v.decode("latin-1").split(",")]
+                    parts = [p for p in parts if p.lower() != "public" and not p.lower().startswith("s-maxage")]
+                    if not {"private", "no-store"} & {p.lower() for p in parts}:
+                        parts.insert(0, "private")
+                    v = ", ".join(parts).encode("latin-1")
+                headers.append((k, v))
+            if not seen:
+                headers.append((b"cache-control", b"private"))
+            message = {**message, "headers": headers}
+        await send(message)
+    return wrapped
 
 
 class AuthGuardMiddleware:
@@ -58,23 +77,30 @@ class AuthGuardMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not auth.is_enabled():
+        if scope["type"] not in ("http", "websocket") or not auth.is_enabled():
             await self.app(scope, receive, send)
             return
         path = scope.get("path") or "/"
-        if is_public_path(path):
+        if scope["type"] == "http" and is_public_path(path):
             await self.app(scope, receive, send)
             return
-        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        headers = auth.header_map(scope.get("headers"))
         peer = (scope.get("client") or (None, None))[0]
         cookies = _cookies(headers)
         from starlette.concurrency import run_in_threadpool
-        who = await run_in_threadpool(auth.request_identity, peer, headers, cookies)
+        who, via = await run_in_threadpool(auth.identify, peer, headers, cookies)
+        if scope["type"] == "websocket":
+            # Simposter has no websockets today; one added later is behind the login too.
+            # Browsers don't apply the same-origin rule to them, so the cookie isn't enough.
+            from .origin_guard import is_cross_site
+            if who and not is_cross_site("POST", headers, ()):
+                await self.app(scope, receive, send)
+            else:
+                await send({"type": "websocket.close", "code": 1008})
+            return
         if who:
             method = scope.get("method", "GET").upper()
-            via_cookie = who != "local-network" and auth.COOKIE_NAME in cookies \
-                and auth.load_config().get("method") != "proxy"
-            if via_cookie and method in _UNSAFE:
+            if via == "session" and method in _UNSAFE:
                 site = (headers.get("sec-fetch-site") or "").lower()
                 if not headers.get("origin") and site not in ("same-origin", "none"):
                     response = JSONResponse({"detail": "This change has to come from Simposter's own page."},
@@ -83,7 +109,7 @@ class AuthGuardMiddleware:
                     return
             scope.setdefault("state", {})
             scope["state"]["auth_user"] = who
-            await self.app(scope, receive, send)
+            await self.app(scope, receive, _private_only(send))
             return
         if path.startswith("/api/"):
             response = JSONResponse({"detail": "Log in to Simposter first.", "auth_required": True},
