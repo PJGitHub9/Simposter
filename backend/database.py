@@ -201,7 +201,41 @@ def _backup_before_upgrade() -> None:
     if stored == current:
         return
     logger.info("[DB] Upgrading from %s to %s, backing up the database first", stored or "an unknown version", current)
-    _backup_database(stored or "pre-upgrade")
+    if _backup_database(stored or "pre-upgrade"):
+        prune_upgrade_backups()
+
+
+UPGRADE_BACKUPS_KEPT = 5
+
+
+def prune_upgrade_backups(keep: int = UPGRADE_BACKUPS_KEPT) -> List[Path]:
+    """v2.2.0: keep the newest `keep` copies made before an upgrade and delete the
+    older ones (each is a full, uncompressed copy of the database, and a test build
+    upgrades several times a day). Copies made before a restore
+    (simposter_before-restore-*.db.bak) are never deleted here. Returns what was deleted."""
+    import re as _re
+    folder = Path(DB_PATH).parent
+    pat = _re.compile(r"^simposter_[A-Za-z0-9._-]+\.db\.bak(\.\d+)?$")
+    copies = []
+    for f in folder.glob("simposter_*.db.bak*"):
+        if not pat.match(f.name) or f.name.startswith("simposter_before-restore-"):
+            continue
+        try:
+            copies.append((f.stat().st_mtime, f))
+        except OSError:
+            continue
+    copies.sort(key=lambda t: t[0], reverse=True)
+    removed = []
+    for _, f in copies[max(0, keep):]:
+        try:
+            size = f.stat().st_size
+            f.unlink()
+            removed.append(f)
+            logger.info("[DB] Deleted an old upgrade backup %s (%.0f MB); the newest %d are kept",
+                        f.name, size / 1e6, keep)
+        except OSError as e:
+            logger.warning("[DB] Couldn't delete old upgrade backup %s: %s", f.name, e)
+    return removed
 
 
 def check_and_update_version() -> None:

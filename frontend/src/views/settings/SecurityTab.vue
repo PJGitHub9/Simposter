@@ -183,10 +183,10 @@ onMounted(load)
           <input type="checkbox" v-model="enabled" />
           <span>Ask for a login</span>
         </label>
-        <span class="help-text checkbox-help">Webhooks (Radarr, Sonarr, Tautulli, Jellyfin) and the Poster API keep working without it: they use their own secret or key.</span>
+        <span class="help-text checkbox-help">Webhooks (Radarr, Sonarr, Tautulli, Jellyfin) and the Poster API don't log in: webhooks need the webhook secret from Settings → Automation, and the Poster API uses its own key.</span>
         <div v-if="enabled && saved && !saved.webhook_secret_set" class="warn-box">
-          No webhook secret is set, so anyone who can reach Simposter can still call its webhook addresses.
-          Set one in Settings → Automation and add it to Radarr, Sonarr and your other webhooks.
+          No webhook secret is set. While the login is on, Simposter refuses webhooks without one, so Radarr, Sonarr,
+          Tautulli and Jellyfin calls stop working. Set a secret in Settings → Automation and add it to those webhooks.
         </div>
 
         <div class="method-row" role="radiogroup" aria-label="How people log in">

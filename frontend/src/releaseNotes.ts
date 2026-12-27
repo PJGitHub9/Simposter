@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.3',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'While the login is on, webhooks need a webhook secret (Settings → Automation). Without one they are refused.',
+          'Only the newest 5 database copies made before upgrades are kept. Copies made before a restore stay.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.2',
     date: '2026-12-27',
     sections: [

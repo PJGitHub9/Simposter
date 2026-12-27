@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2.0-beta.3 (2026-12-27)
+
+### Changed
+- **While the login is on, webhooks need a webhook secret.** With none set, Radarr, Sonarr, Tautulli and Jellyfin webhooks are refused (and the log says why), so nobody can start renders or sends through them without the login. Set one in Settings → Automation and add it to the webhooks. With the login off nothing changes. Settings → Security warns when no secret is set.
+- **Only the newest 5 upgrade backups are kept.** Simposter saves a full copy of the database before each upgrade (`settings/simposter_<version>.db.bak`); older ones are now deleted after each new one. Copies made before a restore are never deleted.
+
 ## v2.2.0-beta.2 (2026-12-27)
 
 ### Fixed

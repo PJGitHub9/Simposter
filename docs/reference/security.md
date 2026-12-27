@@ -21,7 +21,7 @@ When you turn it on, the browser you're using stays logged in, so you can't lock
 ```mermaid
 flowchart TD
     R[Request] --> W{Webhook or Poster API address?}
-    W -- yes --> S[Checked by its own secret or key]
+    W -- yes --> S[Checked by its own secret or key<br>webhooks: a secret is required while the login is on]
     W -- no --> K{X-Api-Key matches?}
     K -- yes --> OK[Let in]
     K -- no --> P{Proxy method and the request<br>comes straight from a listed proxy<br>with the user header?}
@@ -35,7 +35,7 @@ flowchart TD
 
 ### What still works without logging in
 
-- **Webhooks** (`/api/webhook/radarr`, `sonarr`, `tautulli`, `jellyfin`): they check the webhook secret from Settings → Automation. Set one when the login is on.
+- **Webhooks** (`/api/webhook/radarr`, `sonarr`, `tautulli`, `jellyfin`): they check the webhook secret from Settings → Automation. **While the login is on, a webhook secret is required**: with none set, webhooks are refused, so set one and add it to Radarr, Sonarr and your other webhooks before (or right after) turning the login on.
 - **The Poster API** (`/poster`, `/api/poster/...`): it checks its own key when one is set.
 - The login page itself and the app's static files.
 

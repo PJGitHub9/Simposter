@@ -98,6 +98,15 @@ def verify_webhook_secret(request: Request) -> None:
             arr_client.note_incoming_call(app)
     secret = settings.WEBHOOK_SECRET
     if not secret:
+        # v2.2.0: with the login on, a webhook needs the secret too; otherwise anyone
+        # who can reach Simposter could still start renders and sends through it.
+        from .. import auth
+        if auth.is_enabled():
+            logger.warning("[WEBHOOK] Refused %s: the login is on and no webhook secret is set. "
+                           "Set one in Settings -> Automation and add it to the webhook.", request.url.path)
+            raise HTTPException(status_code=401, detail=(
+                "The login is on, so webhooks need a webhook secret. Set one in Simposter's "
+                "Settings -> Automation and add it to this webhook."))
         return
     supplied = request.headers.get("X-Webhook-Secret") or request.query_params.get("secret") or ""
     # Bytes, so a non-ASCII value is a plain mismatch rather than an error (v2.2.0).

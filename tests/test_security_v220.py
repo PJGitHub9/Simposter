@@ -274,6 +274,54 @@ def test_own_uploads_are_read_from_disk():
     assert rendering._read_own_cached_poster("http://x/api/uploaded/missing.png") is None
 
 
+def test_webhooks_need_a_secret_while_login_is_on():
+    _reset_auth()
+    from backend.api import webhooks
+    from backend.config import settings
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    def req():
+        return Request({"type": "http", "method": "POST", "path": "/api/webhook/radarr", "query_string": b"",
+                        "headers": [], "server": ("testserver", 80), "scheme": "http", "root_path": ""})
+    old = settings.WEBHOOK_SECRET
+    try:
+        object.__setattr__(settings, "WEBHOOK_SECRET", "")
+        webhooks.verify_webhook_secret(req())  # login off, no secret: accepted as before
+        owner = TestClient(app)
+        _turn_on(owner)
+        try:
+            webhooks.verify_webhook_secret(req())
+            raise AssertionError("accepted a webhook with no secret while the login is on")
+        except HTTPException as e:
+            assert e.status_code == 401 and "webhook secret" in e.detail
+        object.__setattr__(settings, "WEBHOOK_SECRET", "s3cret")
+        r = TestClient(app).post("/api/webhook/radarr?secret=wrong", json={})
+        assert r.status_code == 401
+    finally:
+        object.__setattr__(settings, "WEBHOOK_SECRET", old)
+        _reset_auth()
+
+
+def test_old_upgrade_backups_are_pruned():
+    import time as _t
+    folder = db.DB_PATH.parent
+    for f in folder.glob("simposter_*.db.bak*"):
+        f.unlink()
+    names = [f"simposter_v2.1.{i}.db.bak" for i in range(8)] + ["simposter_v2.1.7.db.bak.1",
+                                                                "simposter_before-restore-20261227-010000.db.bak"]
+    for i, n in enumerate(names):
+        f = folder / n
+        f.write_bytes(b"x")
+        os.utime(f, (_t.time() - 1000 + i, _t.time() - 1000 + i))
+    removed = db.prune_upgrade_backups(5)
+    left = sorted(f.name for f in folder.glob("simposter_*.db.bak*"))
+    assert "simposter_before-restore-20261227-010000.db.bak" in left
+    upgrade_left = [n for n in left if "before-restore" not in n]
+    assert len(upgrade_left) == 5 and len(removed) == 4, (left, removed)
+    assert "simposter_v2.1.7.db.bak.1" in upgrade_left and "simposter_v2.1.0.db.bak" not in left
+
+
 def test_gzip_and_headers():
     c = TestClient(app)
     r = c.get("/api/auth/settings")
@@ -302,4 +350,5 @@ if __name__ == "__main__":
                   test_host_check, test_login_off_by_default, test_login_on,
                   test_failed_logins_lock_the_address, test_proxy_header_only_from_listed_proxy,
                   test_no_takeover_while_login_is_off, test_parallel_guesses_are_counted, test_own_uploads_are_read_from_disk,
+                  test_webhooks_need_a_secret_while_login_is_on, test_old_upgrade_backups_are_pruned,
                   test_gzip_and_headers])
