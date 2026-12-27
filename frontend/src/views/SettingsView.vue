@@ -175,6 +175,7 @@ const draggingSource = ref<string | null>(null)
 // Image Quality
 const localOutputFormat = ref('jpg')
 const localJpgQuality = ref(95)
+const localServerUploadFormat = ref<'png' | 'jpeg'>('png')
 const localPngCompression = ref(6)
 const localWebpQuality = ref(90)
 // Performance
@@ -349,6 +350,7 @@ const loadLocalSettings = async () => {
   localFanartApiKey.value = settings.fanart.value.apiKey
   localOutputFormat.value = settings.imageQuality.value.outputFormat
   localJpgQuality.value = settings.imageQuality.value.jpgQuality
+  localServerUploadFormat.value = settings.imageQuality.value.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png'
   localPngCompression.value = settings.imageQuality.value.pngCompression
   localWebpQuality.value = settings.imageQuality.value.webpQuality
   localConcurrentRenders.value = settings.performance.value.concurrentRenders
@@ -432,6 +434,7 @@ const captureSettingsSnapshot = () => {
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
+    serverUploadFormat: localServerUploadFormat.value,
     concurrentRenders: localConcurrentRenders.value,
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
@@ -582,6 +585,7 @@ const checkForChanges = () => {
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
+    serverUploadFormat: localServerUploadFormat.value,
     concurrentRenders: localConcurrentRenders.value,
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
@@ -734,7 +738,7 @@ const checkForChanges = () => {
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
   sectionsWithChanges.value.ratings = differs(['mdblist', 'omdb', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
-  sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality'])
+  sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality', 'serverUploadFormat'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
   sectionsWithChanges.value.rateLimits = differs(['tmdbRateLimit', 'tvdbRateLimit', 'trustedProxies'])
   sectionsWithChanges.value.automation = differs([
@@ -843,7 +847,8 @@ const saveSettings = async () => {
     outputFormat: localOutputFormat.value,
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
-    webpQuality: localWebpQuality.value
+    webpQuality: localWebpQuality.value,
+    serverUploadFormat: localServerUploadFormat.value
   }
   settings.performance.value = {
     concurrentRenders: localConcurrentRenders.value,
@@ -2013,6 +2018,7 @@ onMounted(() => {
         :jpgQuality="localJpgQuality"
         :pngCompression="localPngCompression"
         :webpQuality="localWebpQuality"
+        :serverUploadFormat="localServerUploadFormat"
         :imageQualityChanged="sectionsWithChanges.imageQuality"
         :unsavedChanges="hasUnsavedChanges"
         @update:movieSaveLocation="localMovieSaveLocation = $event"
@@ -2025,6 +2031,7 @@ onMounted(() => {
         @update:jpgQuality="localJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:pngCompression="localPngCompression = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:webpQuality="localWebpQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
+        @update:serverUploadFormat="localServerUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
 

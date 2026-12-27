@@ -262,6 +262,8 @@ export type ImageQualitySettings = {
   jpgQuality: number
   pngCompression: number
   webpQuality: number
+  // v2.2.0: posters sent to media servers as PNG (default) or JPEG
+  serverUploadFormat?: 'png' | 'jpeg'
 }
 
 export type PerformanceSettings = {
@@ -453,7 +455,7 @@ const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
 const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
 const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
-const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
+const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90, serverUploadFormat: 'png' })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
 // that one-time DB seed, this is only the in-memory value before settings.load() resolves.
@@ -624,7 +626,8 @@ async function doLoadSettings() {
       outputFormat: data.imageQuality?.outputFormat ?? 'jpg',
       jpgQuality: data.imageQuality?.jpgQuality ?? 95,
       pngCompression: data.imageQuality?.pngCompression ?? 6,
-      webpQuality: data.imageQuality?.webpQuality ?? 90
+      webpQuality: data.imageQuality?.webpQuality ?? 90,
+      serverUploadFormat: data.imageQuality?.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png'
     }
     performance.value = {
       concurrentRenders: data.performance?.concurrentRenders ?? 2,

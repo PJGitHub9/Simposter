@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.4 (2026-12-27)
+
+### Added
+- **Send posters to media servers as JPEG** (Settings → Output → Image quality, off by default). Off: lossless PNG as before. On: JPEG at the JPEG quality setting (90 at the least) with full colour detail. About 6 times smaller on the media server's disk (Plex keeps every uploaded poster as it is) and quicker to make. Very sharp overlay text and thin edges can show faint smudging up close. Applies to every send: the editor, Batch Edit, webhooks, Overlay Refresh, resends and Media Mirror.
+
 ## v2.2.0-beta.3 (2026-12-27)
 
 ### Changed

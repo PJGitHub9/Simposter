@@ -322,6 +322,28 @@ def test_old_upgrade_backups_are_pruned():
     assert "simposter_v2.1.7.db.bak.1" in upgrade_left and "simposter_v2.1.0.db.bak" not in left
 
 
+def test_jpeg_uploads_option():
+    """v2.2.0-beta.4: posters go to media servers as PNG unless Settings -> Output's
+    "Send posters to media servers as JPEG" is on."""
+    from backend.api.save import encode_poster_for_plex
+    img = Image.new("RGB", (200, 300), (120, 30, 200))
+    data, ctype = encode_poster_for_plex(img)
+    assert ctype == "image/png" and data.startswith(b"\x89PNG")
+    c = TestClient(app)
+    ui = c.get("/api/ui-settings").json()
+    assert ui["imageQuality"]["serverUploadFormat"] == "png"
+    ui["imageQuality"]["serverUploadFormat"] = "jpeg"
+    ui["imageQuality"]["jpgQuality"] = 40
+    assert c.post("/api/ui-settings", json=ui).status_code == 200
+    assert c.get("/api/ui-settings").json()["imageQuality"]["serverUploadFormat"] == "jpeg"
+    data, ctype = encode_poster_for_plex(img)
+    assert ctype == "image/jpeg" and data[:2] == b"\xff\xd8"
+    from PIL import Image as _I
+    import io as _io
+    back = _I.open(_io.BytesIO(data))
+    assert back.size == (200, 300)
+
+
 def test_gzip_and_headers():
     c = TestClient(app)
     r = c.get("/api/auth/settings")
@@ -350,5 +372,5 @@ if __name__ == "__main__":
                   test_host_check, test_login_off_by_default, test_login_on,
                   test_failed_logins_lock_the_address, test_proxy_header_only_from_listed_proxy,
                   test_no_takeover_while_login_is_off, test_parallel_guesses_are_counted, test_own_uploads_are_read_from_disk,
-                  test_webhooks_need_a_secret_while_login_is_on, test_old_upgrade_backups_are_pruned,
+                  test_webhooks_need_a_secret_while_login_is_on, test_old_upgrade_backups_are_pruned, test_jpeg_uploads_option,
                   test_gzip_and_headers])

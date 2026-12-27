@@ -75,14 +75,30 @@ def encode_poster_for_plex(img: Image.Image, for_plex: bool = True) -> Tuple[byt
     from .. import database as db
 
     jpg_quality = 95
+    upload_format = "png"
     try:
         settings_data = db.get_ui_settings()
         if settings_data and "imageQuality" in settings_data:
             jpg_quality = settings_data["imageQuality"].get("jpgQuality", 95)
+            upload_format = str(settings_data["imageQuality"].get("serverUploadFormat") or "png").lower()
     except Exception:
         pass
 
     rgb = img.convert("RGB")
+
+    # v2.2.0: Settings -> Output -> "Upload to media servers as JPEG" (off by default).
+    # Full colour detail (no chroma subsampling) at the JPEG quality setting, never
+    # below 90. About 6x smaller on the media server and much faster to make than PNG.
+    if upload_format == "jpeg":
+        try:
+            q = int(jpg_quality)
+        except (TypeError, ValueError):
+            q = 95
+        buf_j = BytesIO()
+        rgb.save(buf_j, "JPEG", quality=max(90, min(100, q)), subsampling=0, optimize=True)
+        data = buf_j.getvalue()
+        if len(data) <= _PLEX_UPLOAD_SIZE_LIMIT:
+            return data, "image/jpeg"
 
     buf = BytesIO()
     rgb.save(buf, "PNG", compress_level=6)

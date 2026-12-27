@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.4',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Settings → Output: Send posters to media servers as JPEG (off by default). About 6 times smaller on the server; very sharp text can show faint smudging up close.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.3',
     date: '2026-12-27',
     sections: [

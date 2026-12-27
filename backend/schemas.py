@@ -218,6 +218,9 @@ class ImageQualitySettings(BaseModel):
     jpgQuality: int = 95
     pngCompression: int = 6
     webpQuality: int = 90
+    # v2.2.0: what posters are uploaded to media servers as. "png" (default): lossless,
+    # larger, slower to make. "jpeg": jpgQuality above, about 6x smaller on the server.
+    serverUploadFormat: str = "png"
 
 
 class PerformanceSettings(BaseModel):

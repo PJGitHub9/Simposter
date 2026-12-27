@@ -92,7 +92,8 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 
 - **Save-location path templates** for movies, TV shows and collections, with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names.
 - **Batch subfolder**: put each batch run in its own folder.
-- **Image format and quality**.
+- **Image format and quality** for Preview and Save to Disk.
+- **Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
 
 ## Automation
 
@@ -104,6 +105,10 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 | **Items that already have a poster** | Regenerate or resend. **Reuse a recent poster for (days)** protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID |
 | **Retry queue** | See [the retry queue](../guide/history.md#retry-queue) |
 | **When sending** | Send logos with posters by default, and an optional Plex label added after a poster is sent |
+
+## Security
+
+The optional login, an API key for scripts and which addresses Simposter answers to. See [Security and login](security.md).
 
 ## Performance
 

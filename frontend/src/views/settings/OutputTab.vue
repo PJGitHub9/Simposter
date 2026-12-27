@@ -12,6 +12,7 @@ const props = defineProps<{
   jpgQuality: number
   pngCompression: number
   webpQuality: number
+  serverUploadFormat?: 'png' | 'jpeg'
   unsavedChanges: boolean
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   'update:jpgQuality': [value: number]
   'update:pngCompression': [value: number]
   'update:webpQuality': [value: number]
+  'update:serverUploadFormat': [value: 'png' | 'jpeg']
   'save': []
 }>()
 
@@ -80,6 +82,12 @@ const localPngCompression = computed({
 const localWebpQuality = computed({
   get: () => props.webpQuality,
   set: (val) => emit('update:webpQuality', val)
+})
+
+// v2.2.0: posters sent to media servers as JPEG instead of PNG (off by default)
+const localJpegUploads = computed({
+  get: () => props.serverUploadFormat === 'jpeg',
+  set: (val: boolean) => emit('update:serverUploadFormat', val ? 'jpeg' : 'png')
 })
 
 interface SavePreset {
@@ -294,7 +302,7 @@ function insertVar(key: FieldKey, token: string) {
     <div class="section" :class="{ 'unsaved-changes': imageQualityChanged }">
       <h3>Image quality</h3>
       <p class="section-description">
-        For Preview and Save to Disk. Sends always use the best quality that fits.
+        For Preview and Save to Disk. Sends use lossless PNG when it fits, unless you pick JPEG below.
         <span
           class="info-dot"
           title="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality."
@@ -324,6 +332,16 @@ function insertVar(key: FieldKey, token: string) {
           <input type="range" v-model.number="localWebpQuality" min="1" max="100" step="1" />
         </label>
       </div>
+
+      <label class="checkbox-label jpeg-uploads" style="margin-top: 14px">
+        <input type="checkbox" v-model="localJpegUploads" />
+        <span>Send posters to media servers as JPEG</span>
+      </label>
+      <span class="help-text checkbox-help">
+        Off: lossless PNG, as before. On: JPEG at the quality above (90 at the least), with full colour detail.
+        About 6 times smaller on your media server's disk and faster to send. Very sharp overlay text and thin
+        edges can show faint smudging up close.
+      </span>
     </div>
 
     <!-- Saving -->
