@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.10',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Tests for the Ratings & info pills and Spoiler blur starters use the copies that ship with Simposter, so a change in simposter-assets can no longer break the build.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.9',
     date: '2026-12-27',
     sections: [

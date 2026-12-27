@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.10 (2026-12-27)
+
+### Fixed
+- **Tests no longer depend on simposter-assets**: the tests for the Ratings & info pills and Spoiler blur starters installed the live copies from simposter-assets, so the bigger pills pushed there on Dec 27 broke the pills' spacing test on dev. They now use the copies that ship with Simposter, with no network. Nothing in the app changed.
+
 ## v2.1.9 (2026-12-27)
 
 Visual guides for the docs site. Nothing in the app changed.

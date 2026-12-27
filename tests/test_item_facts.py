@@ -177,6 +177,15 @@ def test_post_credits_from_tmdb_keywords():
         tc._cached_tmdb_get = real
 
 
+def _bundled_starters_only():
+    """Install from the starters that ship with Simposter, not the live copies in
+    simposter-assets, which can change at any time (v2.1.10). Returns the undo."""
+    from backend.api import overlay_starters
+    real = overlay_starters._remote_starters
+    overlay_starters._remote_starters = lambda refresh=False: []
+    return lambda: setattr(overlay_starters, "_remote_starters", real)
+
+
 def test_starter_overlay_installs_with_its_own_icons():
     from backend.api import overlay_starters
     path = Path(overlay_starters._STARTER_DIR) / "info_pack.json"
@@ -189,7 +198,11 @@ def test_starter_overlay_installs_with_its_own_icons():
         assert el["queue"] in ("ratings", "info") and el["conditions"]
     assert overlay_starters._builtin_image("../info_pack.json") is None
     assert overlay_starters._builtin_image("../../main.py") is None
-    out = overlay_starters.api_install_starter("starter-info-pills")
+    undo = _bundled_starters_only()
+    try:
+        out = overlay_starters.api_install_starter("starter-info-pills")
+    finally:
+        undo()
     assert out["missing"] == [], out
     saved = db.get_overlay_config("starter-info-pills")
     assert all(e.get("asset_id") and "builtin_image" not in e for e in saved["elements"])
@@ -198,7 +211,11 @@ def test_starter_overlay_installs_with_its_own_icons():
 def test_pills_render_and_queue_without_gaps():
     from backend.api import overlay_starters
     from backend.templates import universal
-    overlay_starters.api_install_starter("starter-info-pills")
+    undo = _bundled_starters_only()
+    try:
+        overlay_starters.api_install_starter("starter-info-pills")
+    finally:
+        undo()
     cfg = db.get_overlay_config("starter-info-pills")
     elements = cfg["elements"]
     ctx = overlay_engine.build_context({"media_type": "movie", "rt_critic": 92, "rt_audience": 40, "runtime": 130,
