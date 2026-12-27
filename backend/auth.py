@@ -16,7 +16,6 @@ Turned on in Settings -> Security, with one of two methods:
 
 Either way:
 
-- scripts can use an API key in the ``X-Api-Key`` header (only its SHA-256 is kept),
 - webhook and Poster API addresses keep working with their own secret or key,
 - "Don't ask on my local network" (off by default) lets private addresses in
   without a login. It never applies to a request that came through a proxy
@@ -45,7 +44,6 @@ from typing import Any, Dict, List, Optional, Tuple
 logger = logging.getLogger("simposter")
 
 COOKIE_NAME = "simposter_session"
-API_KEY_HEADER = "x-api-key"
 MIN_PASSWORD_LENGTH = 10
 DEFAULT_SESSION_DAYS = 30
 MAX_SESSION_DAYS = 365
@@ -97,8 +95,6 @@ def _defaults() -> Dict[str, Any]:
         "local_bypass": False,
         "proxy_header": "Remote-User",
         "trusted_proxies": [],
-        "api_key_hash": "",
-        "api_key_hint": "",
     }
 
 
@@ -216,8 +212,6 @@ def settings_view() -> Dict[str, Any]:
         "local_bypass": bool(cfg.get("local_bypass")),
         "proxy_header": cfg.get("proxy_header") or "Remote-User",
         "trusted_proxies": list(cfg.get("trusted_proxies") or []),
-        "has_api_key": bool(cfg.get("api_key_hash")),
-        "api_key_hint": cfg.get("api_key_hint") or "",
         "min_password_length": MIN_PASSWORD_LENGTH,
         "webhook_secret_set": _webhook_secret_set(),
     }
@@ -433,24 +427,6 @@ def list_sessions() -> List[Dict[str, Any]]:
             for r in rows]
 
 
-# ---------------------------------------------------------------- API key
-
-def new_api_key() -> str:
-    key = "sk_" + secrets.token_urlsafe(32)
-    cfg = dict(load_config())
-    cfg["api_key_hash"] = hashlib.sha256(key.encode()).hexdigest()
-    cfg["api_key_hint"] = key[:6] + "…" + key[-4:]
-    save_config(cfg)
-    return key
-
-
-def api_key_ok(supplied: Optional[str]) -> bool:
-    stored = load_config().get("api_key_hash") or ""
-    if not stored or not supplied or len(supplied) > 200:
-        return False
-    return hmac.compare_digest(hashlib.sha256(supplied.encode("utf-8")).hexdigest(), stored)
-
-
 # ---------------------------------------------------------------- login attempts
 
 IP_FAIL_LIMIT = 30  # any names, one address
@@ -551,9 +527,6 @@ def check_current_password(password: Optional[str], ip: Optional[str]) -> Tuple[
 def request_identity(peer: Optional[str], headers: Dict[str, str], cookies: Dict[str, str]) -> Optional[str]:
     """Who this request is from, or None when it needs a login. Only called while the login is on."""
     cfg = load_config()
-    supplied_key = headers.get(API_KEY_HEADER)
-    if supplied_key and api_key_ok(supplied_key):
-        return "api-key"
     method = cfg.get("method") or "form"
     if method == "proxy":
         header = (cfg.get("proxy_header") or "Remote-User").strip().lower()

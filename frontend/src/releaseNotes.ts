@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.6',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Removed',
+        items: [
+          'The API key for scripts in Settings → Security. The webhook secret and the Poster API key are unchanged.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.5',
     date: '2026-12-27',
     sections: [

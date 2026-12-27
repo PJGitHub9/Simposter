@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.6 (2026-12-27)
+
+### Removed
+- **The API key for scripts** (Settings → Security) is gone, along with its `X-Api-Key` check: nothing in Simposter used it, and every key you don't need is one more that could leak. With the login on, the API needs a logged-in browser or your proxy's login. The webhook secret and the Poster API key are unchanged. A key made with beta.4 or beta.5 no longer works.
+
 ## v2.2.0-beta.5 (2026-12-27)
 
 ### Changed

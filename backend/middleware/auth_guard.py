@@ -72,7 +72,7 @@ class AuthGuardMiddleware:
         who = await run_in_threadpool(auth.request_identity, peer, headers, cookies)
         if who:
             method = scope.get("method", "GET").upper()
-            via_cookie = who not in ("api-key", "local-network") and auth.COOKIE_NAME in cookies \
+            via_cookie = who != "local-network" and auth.COOKIE_NAME in cookies \
                 and auth.load_config().get("method") != "proxy"
             if via_cookie and method in _UNSAFE:
                 site = (headers.get("sec-fetch-site") or "").lower()

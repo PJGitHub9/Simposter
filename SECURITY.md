@@ -14,7 +14,7 @@ This is a solo-maintained hobby project, not a funded security team — please e
 
 ## Scope
 
-Simposter is a **self-hosted, single-user-oriented app**. Out of the box it has **no login** — a deliberate default for a self-hosted homelab tool. Anyone who can reach the configured port has full read/write access to the API. Since v2.2.0 there is an **optional login** (Settings → Security): Simposter's own login page, or your reverse proxy's login passed in a header from a listed proxy address, plus an API key for scripts. Turn it on, or put Simposter behind a reverse proxy with its own authentication (Authelia, Authentik, Tailscale, basic auth), before exposing it beyond your local network. See the [Security and login](https://pjgithub9.github.io/Simposter/reference/security/) page.
+Simposter is a **self-hosted, single-user-oriented app**. Out of the box it has **no login** — a deliberate default for a self-hosted homelab tool. Anyone who can reach the configured port has full read/write access to the API. Since v2.2.0 there is an **optional login** (Settings → Security): Simposter's own login page, or your reverse proxy's login passed in a header from a listed proxy address. Turn it on, or put Simposter behind a reverse proxy with its own authentication (Authelia, Authentik, Tailscale, basic auth), before exposing it beyond your local network. See the [Security and login](https://pjgithub9.github.io/Simposter/reference/security/) page.
 
 Given that, **"there's no login screen when the login is off" isn't a vulnerability report** — it's a known tradeoff. Getting past the login while it is on is in scope. What is genuinely in scope:
 

@@ -62,9 +62,8 @@ def api_auth_status(request: Request):
     if status["enabled"]:
         who = auth.request_identity(_peer(request), _headers(request), dict(request.cookies))
     status["authenticated"] = bool(who) or not status["enabled"]
-    status["user"] = who if who not in ("api-key", "local-network") else None
-    status["via"] = ("local-network" if who == "local-network" else "api-key" if who == "api-key"
-                     else "session" if who else None)
+    status["user"] = who if who != "local-network" else None
+    status["via"] = "local-network" if who == "local-network" else ("session" if who else None)
     return status
 
 
@@ -165,11 +164,8 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
 
     old_user = cfg.get("username") or ""
     turning_on = bool(body.enabled) and not bool(cfg.get("enabled"))
-    if turning_on:
-        # Whatever was handed out while the login was off (sessions, an API key)
-        # doesn't carry over: only this browser stays in.
-        cfg["api_key_hash"] = ""
-        cfg["api_key_hint"] = ""
+    # Sessions handed out while the login was off don't carry over: only this browser
+    # stays in (below).
     cfg.update({
         "enabled": bool(body.enabled),
         "method": method,
@@ -194,39 +190,6 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
         _set_session_cookie(response, request, token, max_age)
     logger.info("[AUTH] Security settings saved: login %s (%s)", "on" if cfg["enabled"] else "off", method)
     return response
-
-
-class PasswordBody(BaseModel):
-    current_password: Optional[str] = Field(None, max_length=1024)
-
-
-def _require_password(body: Optional[PasswordBody], request: Request) -> None:
-    if not auth.load_config().get("password_hash"):
-        return
-    ok, msg = auth.check_current_password(body.current_password if body else None, _client(request))
-    if not ok:
-        raise HTTPException(429 if "Too many" in (msg or "") else 403,
-                            msg if "Too many" in (msg or "") else "Enter your current password first.")
-
-
-@router.post("/auth/api-key")
-def api_auth_new_api_key(request: Request, body: Optional[PasswordBody] = None):
-    if not auth.load_config().get("enabled"):
-        raise HTTPException(400, "Turn on \"Ask for a login\" first: the API key is only for scripts while the login is on.")
-    _require_password(body, request)
-    key = auth.new_api_key()
-    logger.info("[AUTH] A new API key was made; the old one no longer works")
-    return {"api_key": key, "hint": auth.load_config().get("api_key_hint")}
-
-
-@router.post("/auth/api-key/remove")
-def api_auth_delete_api_key(request: Request, body: Optional[PasswordBody] = None):
-    _require_password(body, request)
-    cfg = dict(auth.load_config())
-    cfg["api_key_hash"] = ""
-    cfg["api_key_hint"] = ""
-    auth.save_config(cfg)
-    return {"status": "ok"}
 
 
 @router.get("/auth/sessions")

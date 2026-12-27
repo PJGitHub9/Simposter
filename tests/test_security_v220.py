@@ -7,7 +7,7 @@
 - The Host check refuses names that aren't home-network names, so a DNS
   rebinding page can't read the API.
 - The optional login: off by default; once on, every API call and page needs a
-  session, an API key or the proxy header from a listed proxy; webhooks and
+  session or the proxy header from a listed proxy; webhooks and
   the Poster API still work; changes made with the cookie need an Origin;
   SIMPOSTER_AUTH=off turns it off; failed logins lock the address.
 - Text responses are gzipped, images aren't, and every response has nosniff.
@@ -150,15 +150,9 @@ def test_login_on():
     r = owner.post("/api/auth/settings", json={"enabled": False, "username": "pj"},
                    headers={"Origin": "http://testserver"})
     assert r.status_code == 403
-    # API key for scripts.
-    assert owner.post("/api/auth/api-key", headers={"Origin": "http://testserver"}).status_code == 403
-    key = owner.post("/api/auth/api-key", headers={"Origin": "http://testserver"},
-                     json={"current_password": "correct horse battery"}).json()["api_key"]
-    assert "api_key" not in auth._config_path().read_text().replace("api_key_hash", "").replace("api_key_hint", "")
-    assert key not in auth._config_path().read_text()
-    script = TestClient(app)
-    assert script.get("/api/ui-settings", headers={"X-Api-Key": key}).status_code == 200
-    assert script.get("/api/ui-settings", headers={"X-Api-Key": key + "x"}).status_code == 401
+    # There is no API key (removed in beta.6): an X-Api-Key header lets nothing in.
+    assert owner.post("/api/auth/api-key", headers={"Origin": "http://testserver"}).status_code in (401, 404, 405)
+    assert TestClient(app).get("/api/ui-settings", headers={"X-Api-Key": "sk_anything"}).status_code == 401
 
     # Logout ends the session.
     stranger.post("/api/auth/logout")
@@ -227,7 +221,7 @@ def test_proxy_header_only_from_listed_proxy():
 
 def test_no_takeover_while_login_is_off():
     """A password saved but the login off: someone else on the network can't make an
-    API key, turn the login on or change anything without that password, and
+    turn the login on or change anything without that password, and
     whatever was handed out while it was off stops working when it goes on."""
     _reset_auth()
     owner = TestClient(app)
@@ -235,11 +229,8 @@ def test_no_takeover_while_login_is_off():
     owner.post("/api/auth/settings", json={"enabled": False, "username": "pj", "current_password": "correct horse battery"},
                headers={"Origin": "http://testserver"})
     stranger = TestClient(app)
-    assert stranger.post("/api/auth/api-key").status_code in (400, 403)
     assert stranger.post("/api/auth/settings", json={"enabled": True, "username": "pj"}).status_code == 403
     assert stranger.post("/api/auth/settings", json={"enabled": False, "username": "pj", "session_days": 365}).status_code == 403
-    # No API key while the login is off, even with the password (beta.5).
-    assert owner.post("/api/auth/api-key", json={"current_password": "correct horse battery"}).status_code == 400
     # With the login off only the switch changes: no new password, user name or proxy settings.
     r = owner.post("/api/auth/settings", json={"enabled": False, "username": "other", "new_password": "another long password",
                                                "current_password": "correct horse battery"})

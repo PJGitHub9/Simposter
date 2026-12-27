@@ -16,8 +16,6 @@ interface AuthSettings {
   local_bypass: boolean
   proxy_header: string
   trusted_proxies: string[]
-  has_api_key: boolean
-  api_key_hint: string
   min_password_length: number
   webhook_secret_set: boolean
 }
@@ -38,7 +36,6 @@ const sessionDays = ref(30)
 const localBypass = ref(false)
 const proxyHeader = ref('Remote-User')
 const trustedProxies = ref('')
-const newApiKey = ref('')
 const sessions = ref<SessionRow[]>([])
 
 const minLen = computed(() => saved.value?.min_password_length || 10)
@@ -134,28 +131,6 @@ async function save() {
   }
 }
 
-function passwordBody() {
-  return { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ current_password: currentPassword.value || null }) }
-}
-
-async function makeApiKey() {
-  if (needsCurrent.value && !currentPassword.value) { error('Enter your current password above first.'); return }
-  if (saved.value?.has_api_key && !confirm('Make a new API key? The old one stops working.')) return
-  const r = await fetch(`${getApiBase()}/api/auth/api-key`, passwordBody())
-  const data = await r.json().catch(() => ({}))
-  if (!r.ok) { error(data.detail || 'Couldn\'t make an API key.'); return }
-  newApiKey.value = data.api_key
-  if (saved.value) { saved.value.has_api_key = true; saved.value.api_key_hint = data.hint }
-}
-
-async function removeApiKey() {
-  if (needsCurrent.value && !currentPassword.value) { error('Enter your current password above first.'); return }
-  if (!confirm('Remove the API key? Scripts that use it stop working.')) return
-  const r = await fetch(`${getApiBase()}/api/auth/api-key/remove`, passwordBody())
-  if (r.ok && saved.value) { saved.value.has_api_key = false; saved.value.api_key_hint = ''; newApiKey.value = '' }
-}
-
 async function endOthers() {
   const r = await fetch(`${getApiBase()}/api/auth/sessions/end-others`, { method: 'POST' })
   if (r.ok) { success('Every other browser has to log in again.'); await loadSessions() }
@@ -164,10 +139,6 @@ async function endOthers() {
 async function logout() {
   await fetch(`${getApiBase()}/api/auth/logout`, { method: 'POST' })
   window.location.assign('/login')
-}
-
-async function copyKey() {
-  try { await navigator.clipboard.writeText(newApiKey.value); success('Copied.') } catch { /* select it by hand */ }
 }
 
 const when = (t: number) => new Date(t * 1000).toLocaleString()
@@ -273,20 +244,6 @@ onMounted(load)
         <p class="help-text">Locked out? Start the container with <code>SIMPOSTER_AUTH=off</code>, or delete <code>settings/auth.json</code> in your config folder.</p>
       </div>
 
-      <div v-if="saved?.enabled" class="section">
-        <h3>API key</h3>
-        <p class="section-description">Optional. Only for your own scripts or tools (curl, Home Assistant…) that call Simposter's settings and library API while the login is on: send it in an <code>X-Api-Key</code> header. Webhooks use the webhook secret and the Poster API uses its own key, so they don't need this. Simposter only keeps a fingerprint of it, so it is shown once. Making or removing a key asks for your current password (in the Login box above).</p>
-        <p v-if="saved?.has_api_key && !newApiKey" class="help-text">A key is set ({{ saved?.api_key_hint }}).</p>
-        <div v-if="newApiKey" class="key-box">
-          <code>{{ newApiKey }}</code>
-          <button class="secondary" @click="copyKey">Copy</button>
-        </div>
-        <div class="actions">
-          <button class="secondary" @click="makeApiKey">{{ saved?.has_api_key ? 'Make a new key' : 'Make a key' }}</button>
-          <button v-if="saved?.has_api_key" class="danger" @click="removeApiKey">Remove</button>
-        </div>
-      </div>
-
       <div v-if="saved?.active" class="section">
         <h3>Logged-in browsers</h3>
         <table v-if="sessions.length" class="sessions">
@@ -341,8 +298,6 @@ input:focus, .ta:focus { outline: none; border-color: var(--accent); background:
 .current { margin-top: 12px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
 .warn-box { border: 1px solid rgba(255, 176, 0, 0.5); background: rgba(255, 176, 0, 0.1); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; color: var(--text-primary); }
-.key-box { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-.key-box code { padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); user-select: all; word-break: break-all; }
 .sessions { width: 100%; border-collapse: collapse; font-size: var(--fs-small); margin-bottom: 12px; }
 .sessions th, .sessions td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .sessions .ua { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

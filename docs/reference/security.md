@@ -22,10 +22,8 @@ When you turn it on, the browser you're using stays logged in, so you can't lock
 flowchart TD
     R[Request] --> W{Webhook or Poster API address?}
     W -- yes --> S[Checked by its own secret or key<br>webhooks: a secret is required while the login is on]
-    W -- no --> K{X-Api-Key matches?}
-    K -- yes --> OK[Let in]
-    K -- no --> P{Proxy method and the request<br>comes straight from a listed proxy<br>with the user header?}
-    P -- yes --> OK
+    W -- no --> P{Proxy method and the request<br>comes straight from a listed proxy<br>with the user header?}
+    P -- yes --> OK[Let in]
     P -- no --> C{Valid session cookie?}
     C -- yes --> OK
     C -- no --> L{"Don't ask on my local network"<br>on, and a direct connection<br>from a private address?}
@@ -43,22 +41,17 @@ flowchart TD
 
 - **Failed logins:** after 5 wrong tries for one user name from one address in 15 minutes, or 30 wrong tries for any names, that address waits 15 minutes. Every failed name also gets a short, growing delay. Behind a reverse proxy, list the proxy (proxy method) so the lock applies to the real visitor's address and not the proxy's.
 - **Changes need the page's own origin:** a change made with the session cookie (save, send, delete) must carry the browser's `Origin` or `Sec-Fetch-Site` header from Simposter's own address. A form on another site can't fake that, on top of the cookie's `SameSite=Lax` and the cross-site guard.
-- **Any change to the Security settings, and making or removing an API key,** asks for the current password once one is saved, also while the login is off. Wrong passwords there count as failed logins.
-- **New password, new user name, or turning the login on:** every other browser is logged out. Turning it on also removes an API key made while it was off.
+- **Any change to the Security settings** asks for the current password once one is saved, also while the login is off. Wrong passwords there count as failed logins.
+- **New password, new user name, or turning the login on:** every other browser is logged out.
 
-### API key for scripts
-
-Optional, and only shown while the login is on: **Settings → Security → API key → Make a key.** It's for your own scripts and tools (curl, Home Assistant…) that call Simposter's settings and library API. Webhooks don't need it (they use the webhook secret), and neither does the Poster API (it has its own key). Send it in an `X-Api-Key` header. Simposter only keeps a fingerprint, so the key is shown once; make a new one if you lose it.
+### Keys
 
 | Key | Where | What it opens |
 |---|---|---|
 | Webhook secret | Settings → Automation | The webhook addresses only |
 | Poster API key | Poster API page | The `/poster` image addresses only |
-| API key | Settings → Security | The whole API, like a logged-in browser |
 
-```bash
-curl -H "X-Api-Key: sk_..." http://simposter:8003/api/version-info
-```
+There's no key that opens the whole API: with the login on, everything else needs a logged-in browser or your proxy's login.
 
 ### "Don't ask on my local network"
 
