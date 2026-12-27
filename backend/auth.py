@@ -110,6 +110,7 @@ def _defaults() -> Dict[str, Any]:
         "local_bypass": False,
         "proxy_header": "Remote-User",
         "trusted_proxies": [],
+        "public_hosts": [],
     }
 
 
@@ -215,6 +216,92 @@ def blocks_rebinding() -> bool:
     return is_enabled() and not load_config().get("local_bypass")
 
 
+MAX_PUBLIC_HOSTS = 5
+_HOST_LABEL_OK = set("abcdefghijklmnopqrstuvwxyz0123456789-")
+
+
+def clean_public_host(value: str) -> str:
+    """A "Public address" from Settings -> Security as a bare host name (v2.2.0-beta.8).
+
+    Takes "simposter.example.com", or the same with http(s)://, a port or a trailing
+    slash, and returns "simposter.example.com". Anything else (a path, a user name,
+    a query, an IP address, a wildcard, odd characters) raises ValueError with a
+    message for the user."""
+    from urllib.parse import urlsplit
+    raw = str(value or "").strip()
+    v = raw.lower()
+    if not v:
+        raise ValueError("Enter a host name like simposter.example.com.")
+    if any(ch.isspace() or ch in "\\@?#*%" for ch in v) or len(v) > 300:
+        raise ValueError(f"{raw!r} isn't a plain address. Enter just the name, like simposter.example.com.")
+    if "://" in v:
+        scheme, _, rest = v.partition("://")
+        if scheme not in ("http", "https"):
+            raise ValueError(f"{raw!r} isn't a web address. Enter just the name, like simposter.example.com.")
+        if rest.endswith("/"):
+            rest = rest[:-1]
+        if "/" in rest:
+            raise ValueError(f"{raw!r} has a path. Enter just the name, like simposter.example.com.")
+        v = rest
+    elif v.endswith("/"):
+        v = v[:-1]
+    if "/" in v or "[" in v or "]" in v:
+        raise ValueError(f"{raw!r} isn't a plain address. Enter just the name, like simposter.example.com.")
+    if ":" in v:
+        v, _, port = v.partition(":")
+        if not port.isdigit() or not (0 < int(port) < 65536):
+            raise ValueError(f"{raw!r} has a port that isn't valid. Enter just the name, like simposter.example.com.")
+    v = v.rstrip(".")
+    try:
+        ipaddress.ip_address(v)
+        is_ip = True
+    except ValueError:
+        is_ip = False
+    if is_ip:
+        raise ValueError("IP addresses are always answered; enter a host name like simposter.example.com.")
+    try:
+        check = urlsplit("//" + v)
+        if check.hostname != v or check.port is not None:
+            raise ValueError
+    except ValueError:
+        raise ValueError(f"{raw!r} isn't a valid host name. Enter just the name, like simposter.example.com.")
+    labels = v.split(".")
+    if len(v) > 253 or len(labels) < 2 or not all(
+            0 < len(lb) <= 63 and set(lb) <= _HOST_LABEL_OK and not lb.startswith("-") and not lb.endswith("-")
+            for lb in labels) or labels[-1].isdigit():
+        raise ValueError(f"{raw!r} isn't a valid host name. Use letters, numbers, dots and dashes, like "
+                         "simposter.example.com (a name with no dot is already answered).")
+    return v
+
+
+def public_hosts(cfg: Optional[Dict[str, Any]] = None) -> set:
+    """The Public addresses saved in Settings -> Security, re-checked on read so a
+    hand-edited auth.json can't add anything odd."""
+    cfg = cfg if cfg is not None else load_config()
+    out = set()
+    entries = cfg.get("public_hosts")
+    if not isinstance(entries, list):
+        return out
+    for e in entries[:MAX_PUBLIC_HOSTS]:
+        if isinstance(e, str):
+            try:
+                out.add(clean_public_host(e))
+            except ValueError:
+                continue
+    return out
+
+
+def active_public_hosts() -> set:
+    """Public addresses that count right now: only while the login is on, like the
+    other reverse proxy settings. ALLOWED_HOSTS covers Simposter without a login."""
+    try:
+        if not is_enabled():
+            return set()
+        return public_hosts()
+    except Exception:
+        return set()
+
+
 def public_status() -> Dict[str, Any]:
     cfg = load_config()
     return {
@@ -239,6 +326,7 @@ def settings_view() -> Dict[str, Any]:
         "local_bypass": bool(cfg.get("local_bypass")),
         "proxy_header": cfg.get("proxy_header") or "Remote-User",
         "trusted_proxies": list(cfg.get("trusted_proxies") or []),
+        "public_hosts": sorted(public_hosts(cfg)),
         "min_password_length": MIN_PASSWORD_LENGTH,
         "webhook_secret_set": _webhook_secret_set(),
     }

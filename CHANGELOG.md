@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.8 (2026-12-27)
+
+### Added
+- **Public address** (Settings → Security, with the login on): the name people use to reach Simposter through your reverse proxy, like `simposter.example.com`. Simposter answers to it without the `ALLOWED_HOSTS` container variable, and accepts changes from a page at that address even if the proxy doesn't pass the name on. Only a plain host name is accepted (a pasted `https://` address is cut down to its name); up to 5. It only counts while the login is on; `ALLOWED_HOSTS` works as before.
+
 ## v2.2.0-beta.7 (2026-12-27)
 
 Fixes from an independent audit of the login and reverse proxy code. **If you use the login, update.**

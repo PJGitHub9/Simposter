@@ -16,6 +16,7 @@ interface AuthSettings {
   local_bypass: boolean
   proxy_header: string
   trusted_proxies: string[]
+  public_hosts: string[]
   min_password_length: number
   webhook_secret_set: boolean
 }
@@ -36,6 +37,7 @@ const sessionDays = ref(30)
 const localBypass = ref(false)
 const proxyHeader = ref('Remote-User')
 const trustedProxies = ref('')
+const publicHosts = ref('')
 const sessions = ref<SessionRow[]>([])
 
 const minLen = computed(() => saved.value?.min_password_length || 10)
@@ -43,6 +45,7 @@ const mismatch = computed(() => !!newPassword.value && newPassword.value !== new
 const tooShort = computed(() => !!newPassword.value && newPassword.value.length < minLen.value)
 const needsCurrent = computed(() => !!saved.value?.has_password)
 const proxyList = computed(() => trustedProxies.value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean))
+const publicList = computed(() => publicHosts.value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean))
 const dirty = computed(() => {
   const s = saved.value
   if (!s) return false
@@ -50,6 +53,7 @@ const dirty = computed(() => {
   return enabled.value !== s.enabled || method.value !== s.method || username.value !== s.username
     || !!newPassword.value || sessionDays.value !== s.session_days || localBypass.value !== s.local_bypass
     || proxyHeader.value !== s.proxy_header || proxyList.value.join(',') !== s.trusted_proxies.join(',')
+    || publicList.value.join(',') !== (s.public_hosts || []).join(',')
 })
 const canSave = computed(() => dirty.value && (!enabled.value || (!mismatch.value && !tooShort.value)) && !saving.value
   && (!needsCurrent.value || !!currentPassword.value)
@@ -65,6 +69,7 @@ function apply(s: AuthSettings) {
   localBypass.value = s.local_bypass
   proxyHeader.value = s.proxy_header
   trustedProxies.value = s.trusted_proxies.join('\n')
+  publicHosts.value = (s.public_hosts || []).join(', ')
   newPassword.value = ''
   newPassword2.value = ''
   currentPassword.value = ''
@@ -104,6 +109,7 @@ async function save() {
         local_bypass: localBypass.value,
         proxy_header: proxyHeader.value,
         trusted_proxies: proxyList.value,
+        public_hosts: publicList.value,
       } : {
         enabled: false,
         method: saved.value?.method || 'form',
@@ -114,6 +120,7 @@ async function save() {
         local_bypass: !!saved.value?.local_bypass,
         proxy_header: saved.value?.proxy_header || 'Remote-User',
         trusted_proxies: saved.value?.trusted_proxies || [],
+        public_hosts: saved.value?.public_hosts || [],
       }),
     })
     const data = await r.json().catch(() => ({}))
@@ -219,6 +226,12 @@ onMounted(load)
               a whole network: anything else at a listed address can log in as anyone. Set the proxy to remove this header from what visitors send.</span>
             <span v-else class="help-text">With it, wrong passwords lock out the visitor who typed them. Without it, every visitor who comes through the proxy
               counts as one address, so a stranger's wrong passwords lock you out too.</span>
+          </label>
+          <label>
+            <span class="label-text">Public address (if you use one)</span>
+            <input type="text" v-model="publicHosts" placeholder="simposter.example.com" autocomplete="off" spellcheck="false" />
+            <span class="help-text">The name people use to reach Simposter through your proxy. Simposter answers to it while the login is on,
+              so you don't need the ALLOWED_HOSTS container variable. Just the name: no https:// or path. Separate more than one with commas.</span>
           </label>
         </div>
 

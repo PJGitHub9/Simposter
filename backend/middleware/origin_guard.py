@@ -50,9 +50,12 @@ def _hostname(host_header: Optional[str]) -> Optional[str]:
         return None
 
 
-def is_cross_site(method: str, headers, allowed: Iterable[str]) -> bool:
+def is_cross_site(method: str, headers, allowed: Iterable[str], allowed_hosts: Iterable[str] = ()) -> bool:
+    """allowed: full origins (ALLOWED_ORIGINS). allowed_hosts: Simposter's own public
+    names (Settings -> Security -> Public address), accepted on any scheme or port."""
     if method.upper() not in _UNSAFE_METHODS:
         return False
+    allowed_hosts = set(allowed_hosts or ())
     if (headers.get("sec-fetch-site") or "").lower() == "cross-site":
         origin = (headers.get("origin") or "").rstrip("/").lower()
         if origin in allowed:
@@ -65,7 +68,7 @@ def is_cross_site(method: str, headers, allowed: Iterable[str]) -> bool:
             origin_host = urlsplit(origin).hostname if origin else None
         except ValueError:
             origin_host = None
-        return origin_host not in _LOCAL_HOSTS
+        return origin_host not in _LOCAL_HOSTS and origin_host not in allowed_hosts
     origin = headers.get("origin")
     if not origin:
         return False
@@ -80,11 +83,20 @@ def is_cross_site(method: str, headers, allowed: Iterable[str]) -> bool:
         return True
     if not origin_host:
         return True
-    if origin_host in _LOCAL_HOSTS:
+    if origin_host in _LOCAL_HOSTS or origin_host in allowed_hosts:
         return False
     request_hosts = {_hostname(headers.get("host")), _hostname(headers.get("x-forwarded-host"))}
     request_hosts.discard(None)
     return origin_host not in request_hosts
+
+
+def _public_hosts() -> Set[str]:
+    """Public addresses from Settings -> Security (only while the login is on)."""
+    try:
+        from .. import auth
+        return auth.active_public_hosts()
+    except Exception:
+        return set()
 
 
 class OriginGuardMiddleware:
@@ -97,7 +109,9 @@ class OriginGuardMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
-            if is_cross_site(scope.get("method", "GET"), headers, self.allowed):
+            method = scope.get("method", "GET")
+            own = _public_hosts() if method.upper() in _UNSAFE_METHODS else ()
+            if is_cross_site(method, headers, self.allowed, own):
                 logger.warning(
                     "[SECURITY] Blocked cross-site %s %s from origin %s. "
                     "If this is your own dashboard or proxy, add it to ALLOWED_ORIGINS.",

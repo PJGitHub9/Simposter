@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.8',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Public address in Settings → Security: enter the name you reach Simposter by through your reverse proxy, and you no longer need the ALLOWED_HOSTS container variable while the login is on.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.7',
     date: '2026-12-27',
     sections: [

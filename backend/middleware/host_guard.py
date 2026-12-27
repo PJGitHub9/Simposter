@@ -17,7 +17,9 @@ So requests are only answered when ``Host`` is a name a home network uses:
   ``.home.arpa``, ``.internal``, ``.intranet``, ``.localdomain``, ``.corp``,
   ``.private``, ``.test`` or Tailscale's ``.ts.net``,
 - a host listed in ``ALLOWED_HOSTS`` (comma separated; ``*.example.com``
-  allows every name under it) or in ``ALLOWED_ORIGINS``.
+  allows every name under it) or in ``ALLOWED_ORIGINS``,
+- while the login is on, a Public address saved in Settings -> Security
+  (v2.2.0-beta.8), so nobody has to edit the container for it.
 
 Not checked:
 
@@ -105,6 +107,14 @@ def host_is_allowed(hostname: Optional[str], extra: Set[str]) -> bool:
     return False
 
 
+def _public_hosts() -> Set[str]:
+    try:
+        from .. import auth
+        return auth.active_public_hosts()
+    except Exception:
+        return set()
+
+
 def _login_on() -> bool:
     try:
         from .. import auth
@@ -134,7 +144,7 @@ class HostGuardMiddleware:
                 host = v.decode("latin-1")
                 break
         hostname = host_name(host)
-        if host_is_allowed(hostname, self.extra) or _login_on():
+        if host_is_allowed(hostname, self.extra) or _login_on() or (hostname and hostname in _public_hosts()):
             await self.app(scope, receive, send)
             return
         if hostname not in self._warned and len(self._warned) < 50:
@@ -142,10 +152,11 @@ class HostGuardMiddleware:
             logger.warning(
                 "[SECURITY] Refused a request for host %r. If that is your own address for Simposter, "
                 "add it to the ALLOWED_HOSTS environment variable, or turn on the login in "
-                "Settings -> Security.", hostname)
+                "Settings -> Security and enter it as the Public address.", hostname)
         msg = ("Simposter doesn't answer to the address %s. If this is your own address for it, "
                "add it to the ALLOWED_HOSTS environment variable (for example ALLOWED_HOSTS=%s) "
-               "and restart, or turn on the login in Settings -> Security." % (hostname, hostname))
+               "and restart, or turn on the login in Settings -> Security and enter it as the "
+               "Public address there." % (hostname, hostname))
         if path.startswith("/api/"):
             response = JSONResponse({"detail": msg}, status_code=403)
         else:

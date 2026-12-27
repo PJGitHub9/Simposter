@@ -30,6 +30,7 @@ class AuthSettingsBody(BaseModel):
     local_bypass: bool = False
     proxy_header: str = Field("Remote-User", max_length=64)
     trusted_proxies: List[str] = Field(default_factory=list)
+    public_hosts: List[str] = Field(default_factory=list, max_length=20)
 
 
 def _headers(request: Request) -> dict:
@@ -132,12 +133,29 @@ def _clean_proxies(entries: List[str]) -> List[str]:
     return out[:50]
 
 
+def _clean_public_hosts(entries: List[str]) -> List[str]:
+    out: List[str] = []
+    for e in entries or []:
+        if not str(e or "").strip():
+            continue
+        try:
+            host = auth.clean_public_host(str(e))
+        except ValueError as err:
+            raise HTTPException(400, str(err))
+        if host not in out:
+            out.append(host)
+    if len(out) > auth.MAX_PUBLIC_HOSTS:
+        raise HTTPException(400, f"List at most {auth.MAX_PUBLIC_HOSTS} public addresses.")
+    return out
+
+
 @router.post("/auth/settings")
 def api_auth_save_settings(body: AuthSettingsBody, request: Request):
     cfg = dict(auth.load_config())
     method = body.method if body.method in ("form", "proxy") else "form"
     username = body.username.strip()
     trusted = _clean_proxies(body.trusted_proxies)
+    public = _clean_public_hosts(body.public_hosts) if body.enabled else None
     has_password = bool(cfg.get("password_hash"))
 
     # Anyone who can reach Simposter while the login is off could otherwise set their
@@ -157,6 +175,7 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
         method = cfg.get("method") or "form"
         username = cfg.get("username") or ""
         trusted = list(cfg.get("trusted_proxies") or [])
+        public = sorted(auth.public_hosts(cfg))
         body = body.model_copy(update={
             "local_bypass": bool(cfg.get("local_bypass")),
             "proxy_header": cfg.get("proxy_header") or "Remote-User",
@@ -196,6 +215,7 @@ def api_auth_save_settings(body: AuthSettingsBody, request: Request):
         "local_bypass": bool(body.local_bypass),
         "proxy_header": (body.proxy_header.strip() or "Remote-User"),
         "trusted_proxies": trusted,
+        "public_hosts": public,
     })
     password_changed = body.new_password not in (None, "")
     auth.save_config(cfg)

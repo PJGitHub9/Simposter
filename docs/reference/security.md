@@ -83,7 +83,8 @@ With the login off, a web page could try a trick called DNS rebinding: it points
 
 - an IP address, `localhost`, or a name with no dot (`unraid`, `simposter`, a Docker service name),
 - names ending in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.intranet`, `.localdomain`, `.corp`, `.private`, `.test` or `.ts.net`,
-- names you list in `ALLOWED_HOSTS` (or `ALLOWED_ORIGINS`).
+- names you list in `ALLOWED_HOSTS` (or `ALLOWED_ORIGINS`),
+- while the login is on, the **Public address** you enter in Settings → Security.
 
 Using your own domain (like `simposter.example.com`) without the login? Add it:
 
@@ -93,6 +94,14 @@ environment:
 ```
 
 Webhook and Poster API addresses are always answered, whatever name they're called by. With the login on (and "Don't ask on my local network" off) the check isn't needed and is skipped.
+
+### Public address
+
+With the login on, enter the name people use to reach Simposter through your proxy (like `simposter.example.com`) under **Settings → Security → Public address**, and you don't need `ALLOWED_HOSTS` for it. You can paste a full address: `https://`, a port and a trailing `/` are dropped. A path, a user name, a wildcard, an IP address or anything that isn't a plain host name is refused. Up to 5 names, separated by commas.
+
+- It only counts while the login is on. With the login off, use `ALLOWED_HOSTS` as above.
+- Simposter answers to exactly that name, not to other names under the same domain.
+- Changes sent from a page at that address are accepted even if your proxy doesn't pass the name on in `Host`, so you don't need `ALLOWED_ORIGINS` for it either.
 
 ## Headers on every response
 
