@@ -2953,7 +2953,7 @@
 <li><strong>Image layer</strong>: set its <strong>Source</strong> to <em>Seerr: avatar of whoever requested it</em>.</li>
 <li><strong>Next to text</strong>: a Kometa-placed <strong>Text</strong> layer can put it beside the text the same way (<em>Image next to the text</em> → Source), e.g. a round avatar beside <code>Requested by {requested_by}</code>.</li>
 <li><strong>Round</strong> cuts it to a circle; at scale 1 it's 150 px square.</li>
-<li>Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar), and are kept for a week.</li>
+<li>Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar). Each Overlay Refresh run downloads them again, so a changed picture is drawn on the next refresh (v2.1.15); between runs they're kept for up to a week.</li>
 <li>
 <p>In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.</p>
 </li>
