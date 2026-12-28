@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.2.0-beta.16 (2026-12-28)
+
+### Added
+- **Change the poster plan from the List view**: click a title's plan to pick another, or **Back to rules** to forget a plan set by hand. Tick titles (the heading's box ticks every title shown) and use **Set poster plan…** in the bar at the bottom to change many at once (2,000 per request, sent in parts beyond that). The page's Filter menu and the Posters view pick up the new plans.
+- **Will be replaced / Can be replaced badges** on posters sent by hand that the plan replaces. Will be replaced: the plan is MediUX and the poster isn't held back (a rule or a plan moved the title into MediUX after you sent it). Can be replaced: the plan is Simposter design, the library or the rule has a design preset, and you sent a different one, so the next automatic send puts the design back. **Keep mine** keeps your poster: on MediUX it marks the poster kept by hand (MediUX still does seasons and title cards; Resume plan undoes it), on Simposter design it sets the plan by hand to Keep server poster (Back to rules undoes it). POST `/api/library-list/keep-mine`.
+- **Overlays column**: one line per piece (Poster, and for TV Seasons and Title cards) with the overlay preset drawn on it and how many seasons or episodes, or "none". "none yet" marks a plan that adds overlays to the poster with none drawn yet.
+- **Overlays menu and Needs a look** above the list: filter by overlay preset, no overlays on any piece, or overlays not drawn yet; Needs a look (with a count) shows the badged and "none yet" titles.
+
+### Changed
+- **Rules column shows the rule that decides**, such as "3 Plan: Aura-poster", instead of every matching rule. **+N** opens them all with what each decides for the title (Season posters, Title cards, Backdrop… or "nothing here (another rule wins)"), worked out the same way rule stacking picks.
+- The plan cell says "rule 3" instead of repeating the rule's label; the Overlays lines under the poster and title card chips moved to the Overlays column.
+- With no library picked (the TV page's default), the list uses the one library all the titles come from, so plans, rules and title cards show for a Jellyfin, Emby or Silo library too.
+
 ## v2.2.0-beta.15 (2026-12-28)
 
 ### Fixed

@@ -194,3 +194,14 @@ def api_library_list(req: LibraryListRequest):
     if len(req.items) > library_list.MAX_ITEMS:
         raise HTTPException(status_code=400, detail=f"At most {library_list.MAX_ITEMS} titles per request")
     return library_list.rows_for(req.server_id, req.library_id, media_type, req.items)
+
+
+@router.post("/library-list/keep-mine")
+def api_library_list_keep_mine(req: LibraryListRequest):
+    """The List view's "Keep mine": keep the posters sent by hand on these
+    titles instead of letting the plan replace them (library_list.keep_mine)."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    return library_list.keep_mine(req.server_id, req.library_id, media_type, req.items)

@@ -198,6 +198,102 @@ def test_endpoint():
     assert client.post("/api/library-list", json=dict(body, media_type="music")).status_code == 400
 
 
+def auto_generate(preset="pj"):
+    ui = db.get_ui_settings()
+    ui.setdefault("plex", {})["tvShowLibraryMappings"] = [
+        {"id": "2", "autoGenerateEnabled": True, "autoGenerateTemplateId": "uniformlogo", "autoGeneratePresetId": preset}]
+    db.save_ui_settings(ui)
+
+
+def test_conflicts_and_keep_mine():
+    # v2.2.0-beta.16: a poster sent by hand that the plan replaces.
+    setup()
+    auto_generate("pj")                # the library's design preset
+    history("4", "manual", preset="ovp")   # library default: Simposter design
+    history("3", "manual")             # already MediUX: the hand send is kept (mediux_first MANUAL)
+    history("1", "manual")             # rule 1: Keep server poster + overlays keeps it
+    history("5", "manual")             # sent by hand, then a label moves it into MediUX
+    with db.get_db() as c:
+        c.execute("UPDATE tv_cache SET labels_json=? WHERE rating_key='5'", ('["mx"]',))
+        c.commit()
+    poster_mode.evaluate_group(G)
+    res = library_list.rows_for("plex-1", "2", "tv", items())
+    assert res["group_id"] == G
+    rows = res["rows"]
+    assert rows["4"]["conflict"]["kind"] == "can" and rows["4"]["conflict"]["label"] == "Can be replaced"
+    assert rows["3"]["kept_by_hand"] is True and rows["3"]["conflict"] is None
+    assert rows["5"]["plan"]["mode"] == "mediux_overlay" and rows["5"]["kept_by_hand"] is False
+    assert rows["5"]["conflict"]["kind"] == "will" and rows["5"]["conflict"]["label"] == "Will be replaced"
+    assert rows["1"]["conflict"] is None and rows["6"]["conflict"] is None
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    client = TestClient(app)
+    body = {"server_id": "plex-1", "library_id": "2", "media_type": "tv",
+            "items": [it for it in items() if it["key"] in ("1", "4", "5")]}
+    r = client.post("/api/library-list/keep-mine", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"kept": 1, "plan_set": 1, "skipped": 1}
+    rows = library_list.rows_for("plex-1", "2", "tv", items())["rows"]
+    # MediUX keeps the plan and holds the hand-sent poster back.
+    assert rows["5"]["plan"]["mode"] == "mediux_overlay" and rows["5"]["kept_by_hand"] is True
+    assert rows["5"]["conflict"] is None and rows["5"]["poster"]["source"] == "by_hand"
+    # Simposter design: the plan is set by hand to Keep server poster.
+    assert rows["4"]["plan"]["mode"] == "leave_alone" and rows["4"]["plan"]["manual"] is True
+    assert rows["4"]["conflict"] is None
+    # Back to rules brings the conflict back.
+    poster_mode.set_manual(G, "tv", [{"tmdb_id": 104}], None)
+    assert library_list.rows_for("plex-1", "2", "tv", items())["rows"]["4"]["conflict"]["kind"] == "can"
+    assert client.post("/api/library-list/keep-mine", json=dict(body, media_type="x")).status_code == 400
+
+
+def test_hand_send_with_the_design_preset_is_no_conflict():
+    setup()
+    history("4", "batch", preset="ovp")
+    # No design preset for the library: nothing automatic sends a design.
+    assert library_list.rows_for("plex-1", "2", "tv", items())["rows"]["4"]["conflict"] is None
+    auto_generate("pj")
+    history("5", "batch", preset="pj")     # the very preset the library sends
+    rows = library_list.rows_for("plex-1", "2", "tv", items())["rows"]
+    assert rows["4"]["conflict"]["kind"] == "can"
+    assert rows["5"]["conflict"] is None
+    assert library_list._same_preset(("uniformlogo", "uniformlogo:pj"), ("uniformlogo", "pj"))
+    assert not library_list._same_preset(("uniformlogo", "pj"), None)
+
+
+def test_rule_that_decides_and_overlays_per_piece():
+    setup()
+    # A fourth rule on show 1 that loses its piece to rule 2 (not sending wins).
+    ui = db.get_ui_settings()
+    ui["libraryGroups"][0]["posterModeRules"] = RULES + [rule("Aura-extra", titlecard={"send": True})]
+    db.save_ui_settings(ui)
+    with db.get_db() as c:
+        c.execute("UPDATE tv_cache SET labels_json=? WHERE rating_key='1'",
+                  ('["Aura-poster", "Aura-titlecard", "Aura-extra"]',))
+        c.commit()
+    poster_mode.evaluate_group(G)
+    # Season overlays on show 1 (two seasons, own rating keys), an empty list on a third.
+    for idx, rk, ids in ((1, "1s1", ["o1"]), (2, "1s2", ["o1"]), (3, "1s3", [])):
+        db.upsert_overlay_state({"server_id": "plex-1", "rating_key": rk, "season_index": idx, "media_type": "tv",
+                                 "library_id": "2", "tmdb_id": 101, "template_id": "uniformlogo",
+                                 "preset_id": "ovp", "options": {"overlay_config_ids": ids}, "summary": [],
+                                 "signature": "s"})
+    rows = library_list.rows_for("plex-1", "2", "tv", items())["rows"]
+    r1 = rows["1"]
+    assert r1["rules"] == [1, 2, 4]
+    assert [(d["piece"], d["rule"]) for d in r1["decides"]] == [("plan", 1), ("titlecard", 2)]
+    assert r1["idle"] == [4]
+    ov = r1["overlays"]
+    assert ov["seasons"] == {"names": ["Ratings overlays"], "count": 2}
+    # Keep server poster + overlays with nothing drawn on the poster yet.
+    assert ov["expected"] is True and ov["poster"] is None and ov["missing"] is True
+    overlay_state("1", ["o1"])
+    ov = library_list.rows_for("plex-1", "2", "tv", items())["rows"]["1"]["overlays"]
+    assert ov["poster"] == "Ratings overlays" and ov["missing"] is False
+    # No rules at all: nothing decides.
+    assert rows["6"]["decides"] == [] and rows["6"]["idle"] == [] and rows["6"]["overlays"]["seasons"] is None
+    assert rows["6"]["overlays"]["missing"] is False and rows["6"]["overlays"]["cards"] is None
+
+
 if __name__ == "__main__":
     _harness.run([test_poster_sources_overlays_and_rules, test_imported_set_with_keep_server_poster, test_title_cards, test_movies_and_missing_tables,
-                  test_endpoint])
+                  test_endpoint, test_conflicts_and_keep_mine, test_hand_send_with_the_design_preset_is_no_conflict, test_rule_that_decides_and_overlays_per_piece])

@@ -6,6 +6,9 @@ export type Item = {
   tmdb_id?: number | null
   tvdb_id?: number | null
   poster?: string | null
+  // Where the library list says the title lives (used when the page has no library picked).
+  server_id?: string | null
+  library_id?: string | number | null
 }
 
 // The List view's extra filters. In List view they sit in the toolbar's

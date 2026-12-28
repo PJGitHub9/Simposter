@@ -60,16 +60,30 @@ Every library group opens on a grid of its posters (the screenshot above).
 
 | Column | What it shows |
 |---|---|
-| **Poster from** | MediUX set or MediUX with the creator, Simposter design with its preset, sent by hand, or the server's own |
-| **Overlays** | The overlays on the poster |
-| **Poster plan** | The plan, with the rule that set it, "set by hand" or "library default". A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Keep server poster so the poster stays put then.) |
-| **MediUX** | Whether it follows a set (whole set, posters only or title cards only, with the creator) |
-| **Rules** | Every rule the title matches, by its number and what it looks for (for example **1 Sonarr tag "testtag1"**) |
-| **Title cards** (TV) | Where they came from, how many episodes have one Simposter sent or overlays on, and the card overlays' preset |
+| **Poster** | MediUX set or MediUX with the creator, Simposter design with its preset, sent by hand, or the server's own. A poster sent by hand that the plan will replace shows a badge (see below) |
+| **Poster plan** | The plan, with where it comes from: **rule 3**, **set by hand** or **library default**. Click it to change the plan right there (see below). A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Keep server poster so the poster stays put then.) |
+| **Title cards** (TV) | Where they came from and how many episodes have one Simposter sent |
+| **Overlays** | One line per piece: **Poster**, and for TV **Seasons** and **Title cards**, each with the overlay preset drawn on it (and how many seasons or episodes), or **none**. **none yet** in amber means the plan adds overlays to the poster but none are drawn on it yet |
+| **Rules** | The rule that decides the plan, such as **3 Plan: Aura-poster** (or, when no rule sets the plan, the first rule that sets a piece). **+N** opens every rule the title matches with what each one decides here, for example **Season posters** or **nothing here (another rule wins)**. The same list shows when you point at the cell |
 
 - **Chip colours** show where each poster or title card came from: purple MediUX, your accent colour for a Simposter design, amber sent by hand, grey the server's own (the key is above the table). A dash means nothing on record.
 - **Sort** by clicking a column heading (the header stays at the top as you scroll).
 - **Filter** (the Posters view's **Mode** menu, which in List view also has the list's own choices) lists titles by poster plan or by what Simposter last sent, for example only MediUX + overlays, server posters with overlays, posters sent by hand or shows with no title cards sent. Label and search still apply.
+- **Overlays menu** (above the table): titles with a given overlay preset on any piece, titles with no overlays at all, or titles whose plan adds overlays that aren't drawn yet.
+- **Needs a look** (above the table, with a count) shows only the titles with a badge or **none yet**.
 - **Click a row** to open the title window.
-- The list only reads; it never sends anything. A poster changed on the server outside Simposter still shows what Simposter last sent (the **Changed** badge in the Posters view tells you).
+
+#### Changing plans from the list
+
+- **One title**: click its plan and pick another. **Back to rules** forgets a plan set by hand, so the library rules and default decide again. The change is made at once.
+- **Many titles**: tick their boxes (the box in the heading ticks every title shown), then use **Set poster plan…** in the bar at the bottom. **Clear** unticks them.
+- Picking a MediUX plan starts MediUX on those titles, as it does in Batch Edit and the editor: posters you sent by hand earlier are replaced.
+
+#### Posters sent by hand that the plan replaces
+
+- **Will be replaced** (red): the plan is MediUX, so MediUX's poster goes out over the one you sent. This happens when a rule (a label or tag) or a plan you pick moves a title into MediUX after you sent its poster by hand. A poster you send by hand while the title is already on MediUX is kept, and shows **Kept by hand**.
+- **Can be replaced** (amber): the plan is Simposter design, so the next automatic send (a new download, an upgrade or a label change) puts the design back. It only shows when the library or the rule has a design preset to send and you sent a different one.
+- **Keep mine** keeps your poster. On a MediUX plan it marks the poster as kept by hand, and MediUX still does the seasons and title cards (**Resume plan** in the editor undoes it). On a Simposter design plan it sets the title's plan by hand to **Keep server poster**, so automatic sends skip it (**Back to rules** undoes it). With titles ticked, **Keep mine (N)** in the bottom bar does the same for each ticked title with a badge.
+
+A poster changed on the server outside Simposter still shows what Simposter last sent (the **Changed** badge in the Posters view tells you).
 

@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.16',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'List view: click a title\'s poster plan to change it, or tick titles and set the plan for all of them from the bar at the bottom.',
+          'A poster you sent by hand that the plan will replace shows "Will be replaced" (MediUX) or "Can be replaced" (Simposter design), with a Keep mine button.',
+          'An Overlays column names the overlay preset on the poster, the seasons and the title cards, and says "none yet" when the plan adds overlays that aren\'t drawn.',
+          'Filter the list by overlay preset, and use Needs a look to see only the titles that need you.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The Rules column shows the rule that decides the plan. +N opens every matching rule with what it decides for that title.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.15',
     date: '2026-12-28',
     sections: [

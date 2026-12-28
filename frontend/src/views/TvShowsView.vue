@@ -374,6 +374,17 @@ const listFilter = computed({
 })
 watch(viewMode, (v) => { if (v === 'grid') listShow.value = '' })
 
+// A plan changed in the List view: the page's Filter menu and the grid go by it too.
+const onPlansChanged = (plans: Record<string, { mode: string; reason: string }>) => {
+  for (const s of tvShows.value) {
+    const p = plans[s.key]
+    if (!p || (s.poster_mode === p.mode && s.poster_mode_reason === p.reason)) continue
+    s.poster_mode = p.mode
+    s.poster_mode_reason = p.reason
+    if (p.reason === 'manual') s.poster_mode_warning = ''
+  }
+}
+
 const listItems = computed(() => filtered.value.map((s) => ({ ...s, poster: posterCache.value[s.key] ?? s.poster ?? null })))
 
 const paged = computed(() => {
@@ -715,7 +726,7 @@ onMounted(async () => {
       <LoadingTiles />
     </div>
     <MovieGrid v-else-if="viewMode === 'grid'" heading="TV Shows" :items="paged" :total="sorted.length" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
-    <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="true" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
+    <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="true" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" @plans-changed="onPlansChanged" />
     <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
     <div v-if="viewMode === 'grid'" class="toolbar pagination">
       <div class="pager">
