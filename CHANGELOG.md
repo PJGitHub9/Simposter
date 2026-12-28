@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.12 (2026-12-28)
+
+### Fixed
+- **Batch Edit for shows with only a TVDB id**: a show its media server knows only by TVDB id (common on Jellyfin for a new show) failed Batch Edit with "No TMDB ID found for TV show", though its preview worked. Batch Edit, the poster picker and the preview now ask TMDb which show matches the TVDB id. When TMDb has no match, the show poster, season posters and logo come from TVDB and Fanart, and the poster is still sent to linked servers (they match shows by TVDB id). The poster picker no longer answers 404 for such a show.
+- **Make posters stayed greyed out after a run**: every Batch Edit run (movies and TV) cleared the template, which only opening the page sets, so the button stayed off until you left the page and came back. The template now stays, and titles that failed stay ticked with their preset so you can run them again.
+- **Plex box on a server with no Plex**: Batch Edit's Send to showed a ticked Plex box on a Jellyfin or Emby library with no Plex server. It now shows only when the library's group has a Plex library.
+
 ## v2.1.11 (2026-12-27)
 
 ### Added

@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.12',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Batch Edit no longer fails a show that has only a TVDB id (common on Jellyfin for a new show). It finds the show on TMDb by its TVDB id, or uses TVDB and Fanart art when TMDb has no match.',
+          'Make posters is no longer greyed out after a Batch Edit run until you leave the page. Titles that failed stay ticked with their preset, so you can run them again.',
+          'Batch Edit shows the Plex box only when the library has a Plex server.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.11',
     date: '2026-12-27',
     sections: [

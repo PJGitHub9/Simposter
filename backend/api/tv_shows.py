@@ -15,6 +15,40 @@ from .. import cache, database as db, tvdb_client
 router = APIRouter()
 
 
+def tmdb_id_from_tvdb(tmdb_id, tvdb_id, log_label: str = "", title: str = ""):
+    """v2.1.12: a show whose media server knows only its TVDB id (common on
+    Jellyfin for a brand-new show) used to fail Batch Edit with "No TMDB ID
+    found for TV show". Ask TMDb which show it links to that TVDB id and use
+    that. Returns ``tmdb_id`` unchanged when it's already known or there is no
+    TVDB id; None when TMDb has no match (or no key)."""
+    if tmdb_id or not tvdb_id:
+        return tmdb_id
+    from .. import tmdb_client
+    found = tmdb_client.find_tmdb_tv_id_by_tvdb(tvdb_id)
+    if found:
+        logger.info("%s No TMDb id stored for %s; TMDb matches TVDB %s to TMDb %s",
+                    log_label, title or "this show", tvdb_id, found)
+    return found
+
+
+def tvdb_only_show_details(rating_key: str, title_hint: str = "") -> dict:
+    """Show details for a show TMDb doesn't know (TVDB id only): the title and
+    year from the last library scan, in the fields the batch render reads from
+    TMDb's details (name, first_air_date, original_language)."""
+    title, year = None, None
+    try:
+        title, year = db.get_title_for_rating_key(rating_key)
+    except Exception:
+        pass
+    name = title or (title_hint if title_hint and title_hint != rating_key else "")
+    return {
+        "name": name,
+        "first_air_date": f"{year}-01-01" if year else "",
+        "original_language": None,
+        "tvdb_only": True,
+    }
+
+
 def _get_plex_tv_shows(lib_ids: Optional[List[str]] = None) -> List[dict]:
     """Fetch TV shows from Plex server."""
     # Use TV show library IDs from settings if not specified
@@ -373,12 +407,14 @@ def api_tv_show_select_poster(
         except Exception:
             pass
 
-    if not tmdb_id:
-        raise HTTPException(status_code=404, detail="No TMDB ID found for TV show")
+    # v2.1.12: only a TVDB id -- ask TMDb for the show, else use TVDB/Fanart art
+    # only, the same as a batch render, instead of a 404 the preview can't use.
+    tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[SELECT POSTER]")
+    if not tmdb_id and not tvdb_id:
+        raise HTTPException(status_code=404, detail="No TMDb or TVDB id for this show")
 
     # Get show details
-    show_details = get_tv_show_details(tmdb_id)
-    original_lang = show_details.get("original_language")
+    show_details = get_tv_show_details(tmdb_id) if tmdb_id else tvdb_only_show_details(rating_key)
 
     # Same candidate lists and picks as a batch render (backend/tmdb_render.py):
     # every source in the user's order, later sources only when earlier ones have

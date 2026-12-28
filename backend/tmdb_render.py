@@ -715,7 +715,12 @@ def fetch_tv_series_images(
     ``"<log_label> TVDB/Fanart series fetch failed: ..."`` (the series-poster
     caller's behaviour), with ``None`` it is swallowed silently (the seasons
     caller's behaviour)."""
-    show_imgs = get_images_for_tv_show(tmdb_id, show_details.get("original_language"))
+    # v2.1.12: a show TMDb doesn't know (TVDB id only) skips TMDb and MediUX and
+    # gets its art from TVDB and Fanart.
+    if tmdb_id:
+        show_imgs = get_images_for_tv_show(tmdb_id, show_details.get("original_language"))
+    else:
+        show_imgs = {"posters": [], "logos": [], "backdrops": []}
     tmdb_only = {"posters": list(show_imgs.get("posters") or [])}
     logos = show_imgs.setdefault("logos", [])
     # Images already fetched here (for logos) are handed to the poster list so

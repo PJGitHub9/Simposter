@@ -803,7 +803,8 @@ def sync_render_to_linked_servers(
                     (outcome, reason) if logo_bytes else None)
 
     known_item_ids = {k: str(v) for k, v in (known_item_ids or {}).items() if k and v}
-    if not target_ids or (not tmdb_id and not known_item_ids):
+    # v2.1.12: a show is matched by its TVDB id, so a TVDB-only show still syncs.
+    if not target_ids or (not tmdb_id and not known_item_ids and not (media_type == "tv" and tvdb_id)):
         for t in target_ids or []:
             if t:
                 _note(t, "not_sent", "no TMDb id for this title")
