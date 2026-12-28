@@ -1153,6 +1153,8 @@ onMounted(async () => {
 .server-toggle { display: inline-flex; gap: 2px; margin-left: auto; }
 @media (max-width: 640px) {
   .slider-pair { grid-template-columns: 1fr; }
+  .controls-row { flex-wrap: wrap; }
+  .control.control-save { flex: 1 1 100%; justify-content: flex-start; }
 }
 </style>
 

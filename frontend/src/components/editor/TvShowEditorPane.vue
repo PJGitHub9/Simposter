@@ -1686,7 +1686,7 @@ const applyPosterFilter = () => {
   }
 }
 
-const fetchTmdbAssets = async () => {
+const clearAssets = () => {
   posters.value = []
   logos.value = []
   selectedPoster.value = null
@@ -1694,6 +1694,11 @@ const fetchTmdbAssets = async () => {
   bgAdjust.value = {}
   seasonAssetsCache.value = {}
   showLevelAssets.value = { posters: [], logos: [], backdrops: [] }
+  logoByHand.value = false
+  logoPickSeq++
+}
+const fetchTmdbAssets = async () => {
+  clearAssets()
   try {
     // Detect media type (movie or TV show)
     const mediaType = props.movie.mediaType || 'movie'
@@ -3627,11 +3632,10 @@ watch([
 watch(
   () => props.movie.key,
   async () => {
-    // Another show: drop the last one's picks now, or the first previews of this
-    // show are drawn with them while its own artwork loads.
-    selectedPoster.value = null
-    chooseLogo(null)
-    logoByHand.value = false
+    // Another show: drop the last one's artwork now, or the first previews of
+    // this show are drawn with it while its own loads.
+    clearAssets()
+    tmdbId.value = null
     // Seasons first (the current poster depends on them); the rest don't depend
     // on each other, so they load at the same time.
     await fetchSeasons()
