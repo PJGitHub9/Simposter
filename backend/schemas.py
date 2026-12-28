@@ -221,6 +221,10 @@ class ImageQualitySettings(BaseModel):
     # v2.2.0: what posters are uploaded to media servers as. "png" (default): lossless,
     # larger, slower to make. "jpeg": jpgQuality above, about 6x smaller on the server.
     serverUploadFormat: str = "png"
+    # v2.2.0-beta.18: title cards have their own: "jpeg" (default) at titleCardJpgQuality,
+    # or "png". A 16:9 photo-like card is about a fifth of the PNG size as JPEG.
+    titleCardUploadFormat: str = "jpeg"
+    titleCardJpgQuality: int = 85
 
 
 class PerformanceSettings(BaseModel):

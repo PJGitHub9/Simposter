@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.18',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Title card uploads: Settings > Output now has a format for title cards on their own, JPEG (default) or PNG, with its own quality (85 by default; TitleCardMaker uses about 70). Posters keep their own setting, PNG by default.',
+          'A 1920x1080 title card goes up as a JPEG of about 350 KB instead of a PNG of about 2 MB, so cards upload faster and take less room on your server.',
+          'It covers every title card send: Batch Edit, MediUX, cards sent by hand, webhooks and Overlay Refresh. A card that is already a smaller JPEG goes as it is.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Title cards now go as JPEG at 85 on existing installs too. Pick PNG under Title card uploads to keep them lossless.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.17',
     date: '2026-12-28',
     sections: [

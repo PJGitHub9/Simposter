@@ -17,6 +17,7 @@ GROUP = {"id": "g-tv", "name": "TV", "mediaType": "tv", "members": [{"serverId":
 EPS = {}          # server -> [episode]
 ON_SERVER = {}    # episode key -> image bytes on the server
 UPLOADS = []      # (key, bytes)
+KEPT = []         # keys sent with keep_original (v2.2.0-beta.18: the server's own card, as it is)
 DOWNLOADS = []    # keys
 
 
@@ -46,7 +47,7 @@ def save_overlay(elements):
 
 
 def setup(group=None, eps=None):
-    EPS.clear(); ON_SERVER.clear(); UPLOADS.clear(); DOWNLOADS.clear()
+    EPS.clear(); ON_SERVER.clear(); UPLOADS.clear(); DOWNLOADS.clear(); KEPT.clear()
     tco._timers.clear()
     ui = db.get_ui_settings() or {}
     ui["libraryGroups"] = [dict(group or GROUP)]
@@ -75,8 +76,10 @@ def setup(group=None, eps=None):
         DOWNLOADS.append(key)
         return ON_SERVER.get(key)
 
-    def upload(typ, sid, key, data):
+    def upload(typ, sid, key, data, keep_original=False):
         UPLOADS.append((key, data))
+        if keep_original:
+            KEPT.append(key)
         ON_SERVER[key] = data
         for e in EPS[sid]:   # the server's stamp moves on every upload
             if e["key"] == key:
@@ -185,6 +188,7 @@ def test_remove_puts_the_server_image_back():
     UPLOADS.clear()
     counts, _ = run("remove")
     assert counts["removed"] == 2 and dict(UPLOADS) == {"e11": original["e11"], "e12": original["e12"]}
+    assert sorted(KEPT) == ["e11", "e12"], KEPT  # put back as it is, never re-encoded
     assert not tco._rows("jellyfin-1")
 
 

@@ -176,6 +176,8 @@ const draggingSource = ref<string | null>(null)
 const localOutputFormat = ref('jpg')
 const localJpgQuality = ref(95)
 const localServerUploadFormat = ref<'png' | 'jpeg'>('png')
+const localTitleCardUploadFormat = ref<'png' | 'jpeg'>('jpeg')
+const localTitleCardJpgQuality = ref(85)
 const localPngCompression = ref(6)
 const localWebpQuality = ref(90)
 // Performance
@@ -351,6 +353,8 @@ const loadLocalSettings = async () => {
   localOutputFormat.value = settings.imageQuality.value.outputFormat
   localJpgQuality.value = settings.imageQuality.value.jpgQuality
   localServerUploadFormat.value = settings.imageQuality.value.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png'
+  localTitleCardUploadFormat.value = settings.imageQuality.value.titleCardUploadFormat === 'png' ? 'png' : 'jpeg'
+  localTitleCardJpgQuality.value = settings.imageQuality.value.titleCardJpgQuality ?? 85
   localPngCompression.value = settings.imageQuality.value.pngCompression
   localWebpQuality.value = settings.imageQuality.value.webpQuality
   localConcurrentRenders.value = settings.performance.value.concurrentRenders
@@ -435,6 +439,8 @@ const captureSettingsSnapshot = () => {
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
     serverUploadFormat: localServerUploadFormat.value,
+    titleCardUploadFormat: localTitleCardUploadFormat.value,
+    titleCardJpgQuality: localTitleCardJpgQuality.value,
     concurrentRenders: localConcurrentRenders.value,
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
@@ -586,6 +592,8 @@ const checkForChanges = () => {
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
     serverUploadFormat: localServerUploadFormat.value,
+    titleCardUploadFormat: localTitleCardUploadFormat.value,
+    titleCardJpgQuality: localTitleCardJpgQuality.value,
     concurrentRenders: localConcurrentRenders.value,
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
@@ -738,7 +746,7 @@ const checkForChanges = () => {
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
   sectionsWithChanges.value.ratings = differs(['mdblist', 'omdb', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
-  sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality', 'serverUploadFormat'])
+  sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality', 'serverUploadFormat', 'titleCardUploadFormat', 'titleCardJpgQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
   sectionsWithChanges.value.rateLimits = differs(['tmdbRateLimit', 'tvdbRateLimit', 'trustedProxies'])
   sectionsWithChanges.value.automation = differs([
@@ -848,7 +856,9 @@ const saveSettings = async () => {
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
-    serverUploadFormat: localServerUploadFormat.value
+    serverUploadFormat: localServerUploadFormat.value,
+    titleCardUploadFormat: localTitleCardUploadFormat.value,
+    titleCardJpgQuality: localTitleCardJpgQuality.value
   }
   settings.performance.value = {
     concurrentRenders: localConcurrentRenders.value,
@@ -2019,6 +2029,8 @@ onMounted(() => {
         :pngCompression="localPngCompression"
         :webpQuality="localWebpQuality"
         :serverUploadFormat="localServerUploadFormat"
+        :titleCardUploadFormat="localTitleCardUploadFormat"
+        :titleCardJpgQuality="localTitleCardJpgQuality"
         :imageQualityChanged="sectionsWithChanges.imageQuality"
         :unsavedChanges="hasUnsavedChanges"
         @update:movieSaveLocation="localMovieSaveLocation = $event"
@@ -2032,6 +2044,8 @@ onMounted(() => {
         @update:pngCompression="localPngCompression = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:webpQuality="localWebpQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:serverUploadFormat="localServerUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
+        @update:titleCardUploadFormat="localTitleCardUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
+        @update:titleCardJpgQuality="localTitleCardJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
 

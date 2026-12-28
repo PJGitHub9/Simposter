@@ -135,8 +135,9 @@ def test_upload_file_is_made_once_per_card():
     assert out == [(b"png:same card", "image/png")] * 2, out
     tc._encoded(b"other card", True, encode)
     assert made == [b"same card", b"other card"], made
-    # A changed upload setting makes the file again.
-    db.save_ui_settings({**(db.get_ui_settings() or {}), "imageQuality": {"serverUploadFormat": "jpeg", "jpgQuality": 95}})
+    # A changed title card upload setting makes the file again (v2.2.0-beta.18:
+    # title cards have their own, apart from posters' serverUploadFormat).
+    db.save_ui_settings({**(db.get_ui_settings() or {}), "imageQuality": {"titleCardUploadFormat": "png", "jpgQuality": 95}})
     tc._encoded(b"same card", True, encode)
     assert made[-1] == b"same card" and len(made) == 3, made
 

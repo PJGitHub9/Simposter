@@ -47,7 +47,8 @@ def get_output_format_settings() -> dict:
 _PLEX_UPLOAD_SIZE_LIMIT = 9_500_000
 
 
-def encode_poster_for_plex(img: Image.Image, for_plex: bool = True) -> Tuple[bytes, str]:
+def encode_poster_for_plex(img: Image.Image, for_plex: bool = True,
+                           upload_format: Optional[str] = None) -> Tuple[bytes, str]:
     """Encode a freshly-rendered poster for upload to Plex's /posters endpoint.
 
     PNG (lossless) by default, regardless of the user's local save format
@@ -72,10 +73,14 @@ def encode_poster_for_plex(img: Image.Image, for_plex: bool = True) -> Tuple[byt
 
     `for_plex=False` (a Jellyfin/Emby-only upload) only changes the log line
     below: the size cap is Plex's, so the JPEG fallback is logged quietly
-    there. The encoded bytes are identical either way."""
+    there. The encoded bytes are identical either way.
+
+    `upload_format` ("png" | "jpeg", v2.2.0-beta.18) overrides the poster
+    setting serverUploadFormat; title cards pass their own setting."""
     from .. import database as db
 
     jpg_quality = 95
+    wanted_format = upload_format
     upload_format = "png"
     try:
         settings_data = db.get_ui_settings()
@@ -84,6 +89,8 @@ def encode_poster_for_plex(img: Image.Image, for_plex: bool = True) -> Tuple[byt
             upload_format = str(settings_data["imageQuality"].get("serverUploadFormat") or "png").lower()
     except Exception:
         pass
+    if wanted_format:
+        upload_format = str(wanted_format).lower()
 
     rgb = img.convert("RGB")
 
@@ -124,6 +131,72 @@ def encode_poster_for_plex(img: Image.Image, for_plex: bool = True) -> Tuple[byt
     buf2 = BytesIO()
     rgb.save(buf2, "JPEG", quality=max(jpg_quality, 98), subsampling=0)
     return buf2.getvalue(), "image/jpeg"
+
+
+# v2.2.0-beta.18: title cards have their own upload format, apart from posters.
+# A title card is a photo-like 16:9 picture, so JPEG (the default) is about a fifth
+# of a PNG's size with no visible difference. TitleCardMaker uses about 70.
+TITLE_CARD_UPLOAD_FORMAT = "jpeg"
+TITLE_CARD_JPG_QUALITY = 85
+_TITLE_CARD_QUALITY_FLOOR = 50
+_JPEG_MAGIC = b"\xff\xd8\xff"
+
+
+def title_card_upload_settings() -> Tuple[str, int]:
+    """("jpeg" | "png", JPEG quality) for title cards sent to media servers:
+    Settings -> Output -> "Title card uploads". Installs from before the setting
+    get the default (JPEG at 85); posters keep serverUploadFormat."""
+    from .. import database as db
+    fmt, q = TITLE_CARD_UPLOAD_FORMAT, TITLE_CARD_JPG_QUALITY
+    try:
+        iq = (db.get_ui_settings() or {}).get("imageQuality") or {}
+        raw = str(iq.get("titleCardUploadFormat") or TITLE_CARD_UPLOAD_FORMAT).lower()
+        fmt = "png" if raw == "png" else "jpeg"
+        q = int(iq.get("titleCardJpgQuality", TITLE_CARD_JPG_QUALITY))
+    except (TypeError, ValueError):
+        q = TITLE_CARD_JPG_QUALITY
+    except Exception:
+        pass
+    return fmt, max(_TITLE_CARD_QUALITY_FLOOR, min(100, q))
+
+
+def encode_title_card_for_upload(data: bytes, for_plex: bool = True, keep_original: bool = False) -> Tuple[bytes, str]:
+    """The file a title card goes to a media server as, by the title card upload
+    setting (not serverUploadFormat, which is for posters).
+
+    PNG: as before (encode_poster_for_plex, PNG with its JPEG fallback over
+    Plex's size limit). JPEG: the card at the title card quality, full colour
+    detail. A card that is already a JPEG goes as it is when that file is the
+    smaller one (re-encoding can't add detail back), or always when
+    keep_original (the server's own card put back, a copy from another server).
+    Over Plex's size limit the quality steps down until it fits."""
+    fmt, q = title_card_upload_settings()
+    try:
+        img = Image.open(BytesIO(data))
+        img.load()
+    except Exception as e:
+        logger.warning("[PLEX] Couldn't read a title card, uploading it as it is: %s", e)
+        return data, "image/jpeg"
+    if fmt == "png":
+        return encode_poster_for_plex(img.convert("RGB"), for_plex=for_plex, upload_format="png")
+
+    original_ok = (data[:3] == _JPEG_MAGIC and img.mode in ("RGB", "L")
+                   and len(data) <= _PLEX_UPLOAD_SIZE_LIMIT)
+    if original_ok and keep_original:
+        return data, "image/jpeg"
+    rgb = img.convert("RGB")
+    out = b""
+    for quality in sorted({q, *[x for x in (80, 70, 60, _TITLE_CARD_QUALITY_FLOOR) if x < q]}, reverse=True):
+        buf = BytesIO()
+        rgb.save(buf, "JPEG", quality=quality, subsampling=0, optimize=True)
+        out = buf.getvalue()
+        if len(out) <= _PLEX_UPLOAD_SIZE_LIMIT:
+            if quality != q:
+                logger.info("[PLEX] Title card at JPEG quality %d was over the upload size limit, sent at %d", q, quality)
+            break
+    if original_ok and len(data) <= len(out):
+        return data, "image/jpeg"
+    return out, "image/jpeg"
 
 
 def normalize_logo_for_plex(logo_bytes: bytes, fallback_content_type: str = "image/png") -> Tuple[bytes, str]:

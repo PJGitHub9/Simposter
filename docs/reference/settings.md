@@ -93,7 +93,8 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 - **Save-location path templates** for movies, TV shows and collections, with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names.
 - **Batch subfolder**: put each batch run in its own folder.
 - **Image format and quality** for Preview and Save to Disk.
-- **Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
+- **Poster uploads: Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
+- **Title card uploads** (v2.2.0-beta.18): **JPEG** (default) or **PNG**, with its own JPEG quality (85 by default, 50 to 100; TitleCardMaker uses about 70). A 1920x1080 card is about 350 KB at 85 instead of about 2 MB as PNG. A card that's already a smaller JPEG (from MediUX, for example) goes as it is. Over Plex's upload size limit the quality steps down until it fits.
 
 ## Automation
 

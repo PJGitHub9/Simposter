@@ -635,7 +635,7 @@ def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Opt
 # --- Sending one card to every server at once (v2.2.0-beta.14) -----------------
 #
 # A show's cards used to be made and sent one by one: draw the card, make the
-# upload file (PNG by default) for Plex, send it, make the same file again for
+# upload file (then PNG) for Plex, send it, make the same file again for
 # Jellyfin, send it, then the next card. render_cards now keeps a few cards in
 # flight: the next ones are drawn while earlier ones upload, each card goes to
 # every server at the same time, and the upload file is made once per card.
@@ -662,23 +662,27 @@ def _server_slot(server_id: str) -> threading.BoundedSemaphore:
 
 
 def _upload_format() -> str:
-    """The Settings that change the upload file (format and JPEG quality), so a
-    file made before they changed is never reused."""
+    """The Settings that change the upload file, so a file made before they
+    changed is never reused: the title card upload format and its JPEG quality
+    (v2.2.0-beta.18, apart from posters' serverUploadFormat), and jpgQuality,
+    which PNG's over-the-size-limit JPEG fallback uses."""
     from . import database as db
+    from .api.save import title_card_upload_settings
     try:
+        fmt, quality = title_card_upload_settings()
         q = (db.get_ui_settings() or {}).get("imageQuality") or {}
-        return f"{q.get('serverUploadFormat') or 'png'}:{q.get('jpgQuality', 95)}"
+        return f"tc-{fmt}:{quality}:{q.get('jpgQuality', 95)}"
     except Exception:
         return "?"
 
 
-def _encoded(data: bytes, for_plex: bool, encode) -> Tuple[bytes, str]:
+def _encoded(data: bytes, for_plex: bool, encode, tag: str = "") -> Tuple[bytes, str]:
     """encode(data, for_plex=...) once for the same card bytes: the Plex and
     Jellyfin copies of a card get the same upload file (the bytes don't depend
     on the server, see api/save.encode_poster_for_plex), so the second server
     reuses the first one's instead of making the PNG again. Servers sending
     the same card at the same moment wait for one encode."""
-    key = (hashlib.sha1(data).digest(), _upload_format())
+    key = (hashlib.sha1(data).digest(), _upload_format() + tag)
     now = time.monotonic()
     with _encode_lock:
         entry = _encode_memo.get(key)
@@ -765,16 +769,21 @@ def _in_order(items: List[Any], work, keep, in_flight: int) -> None:
             keep(result)
 
 
-def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
+def upload(copy_type: str, server_id: str, item_id: str, data: bytes, keep_original: bool = False) -> None:
     """Put `data` on the episode as its title card, without remembering it as
     a card Simposter made (title_card_overlays.py uploads the server's own
-    image with overlays this way)."""
+    image with overlays this way). Sent in the title card upload format
+    (v2.2.0-beta.18: JPEG by default, posters keep their own setting).
+    keep_original: a JPEG goes as it is (the server's own card put back, a
+    card copied from another server)."""
+    from functools import partial
     from .media_server.base import ImageType
-    from .api.save import normalize_backdrop_for_plex
+    from .api.save import encode_title_card_for_upload
     client = _client(server_id)
     if client is None:
         raise ValueError(f"server {server_id} isn't configured")
-    payload, ctype = _encoded(data, copy_type == "plex", normalize_backdrop_for_plex)
+    encode = partial(encode_title_card_for_upload, keep_original=keep_original)
+    payload, ctype = _encoded(data, copy_type == "plex", encode, ":keep" if keep_original else "")
     if copy_type == "silo":
         client.upload_episode_still(str(item_id), payload, ctype)
     else:

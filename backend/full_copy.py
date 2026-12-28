@@ -653,7 +653,7 @@ def _upload(e: Dict[str, Any], key: str, data: bytes) -> None:
     sid = e["server_id"]
     art = e["asset_type"]
     if art == "title_card":
-        tc.upload(_server_kind(sid), sid, key, data)
+        tc.upload(_server_kind(sid), sid, key, data, keep_original=True)
         return
     client = get_client(sid)
     if client is None:

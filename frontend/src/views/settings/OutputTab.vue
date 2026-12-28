@@ -13,6 +13,8 @@ const props = defineProps<{
   pngCompression: number
   webpQuality: number
   serverUploadFormat?: 'png' | 'jpeg'
+  titleCardUploadFormat?: 'png' | 'jpeg'
+  titleCardJpgQuality?: number
   unsavedChanges: boolean
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
@@ -31,6 +33,8 @@ const emit = defineEmits<{
   'update:pngCompression': [value: number]
   'update:webpQuality': [value: number]
   'update:serverUploadFormat': [value: 'png' | 'jpeg']
+  'update:titleCardUploadFormat': [value: 'png' | 'jpeg']
+  'update:titleCardJpgQuality': [value: number]
   'save': []
 }>()
 
@@ -88,6 +92,17 @@ const localWebpQuality = computed({
 const localJpegUploads = computed({
   get: () => props.serverUploadFormat === 'jpeg',
   set: (val: boolean) => emit('update:serverUploadFormat', val ? 'jpeg' : 'png')
+})
+
+// v2.2.0-beta.18: title cards have their own upload format (JPEG by default)
+const localTitleCardFormat = computed({
+  get: () => (props.titleCardUploadFormat === 'png' ? 'png' : 'jpeg'),
+  set: (val: 'png' | 'jpeg') => emit('update:titleCardUploadFormat', val)
+})
+
+const localTitleCardQuality = computed({
+  get: () => props.titleCardJpgQuality ?? 85,
+  set: (val: number) => emit('update:titleCardJpgQuality', val)
 })
 
 interface SavePreset {
@@ -302,7 +317,7 @@ function insertVar(key: FieldKey, token: string) {
     <div class="section" :class="{ 'unsaved-changes': imageQualityChanged }">
       <h3>Image quality</h3>
       <p class="section-description">
-        For Preview and Save to Disk. Sends use lossless PNG when it fits, unless you pick JPEG below.
+        For Preview and Save to Disk. Posters are sent as lossless PNG when it fits, unless you pick JPEG below. Title cards have their own setting below.
         <span
           class="info-dot"
           title="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality."
@@ -333,7 +348,8 @@ function insertVar(key: FieldKey, token: string) {
         </label>
       </div>
 
-      <label class="checkbox-label jpeg-uploads" style="margin-top: 14px">
+      <h4 class="upload-heading">Poster uploads</h4>
+      <label class="checkbox-label jpeg-uploads">
         <input type="checkbox" v-model="localJpegUploads" />
         <span>Send posters to media servers as JPEG</span>
       </label>
@@ -341,6 +357,26 @@ function insertVar(key: FieldKey, token: string) {
         Off: lossless PNG, as before. On: JPEG at the quality above (90 at the least), with full colour detail.
         About 6 times smaller on your media server's disk and faster to send. Very sharp overlay text and thin
         edges can show faint smudging up close.
+      </span>
+
+      <h4 class="upload-heading">Title card uploads</h4>
+      <div class="quality-row">
+        <label class="inline-field">
+          <span class="label-text">Format</span>
+          <select v-model="localTitleCardFormat">
+            <option value="jpeg">JPEG</option>
+            <option value="png">PNG</option>
+          </select>
+        </label>
+        <label v-if="localTitleCardFormat === 'jpeg'" class="inline-field grow">
+          <span class="label-text">Quality: {{ localTitleCardQuality }}</span>
+          <input type="range" v-model.number="localTitleCardQuality" min="50" max="100" step="1" />
+        </label>
+      </div>
+      <span class="help-text checkbox-help">
+        Title cards are photo-like 16:9 pictures, so JPEG looks the same as PNG at a fraction of the size.
+        At 85 a 1920x1080 card is usually a sixth of the PNG's size or less. A card that's already a smaller JPEG (from MediUX or
+        your server) goes as it is. TitleCardMaker uses about 70. PNG sends them lossless, like posters.
       </span>
     </div>
 
@@ -533,6 +569,12 @@ label {
 .checkbox-label span {
   font-weight: 500;
   color: var(--text-primary);
+}
+
+.upload-heading {
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .checkbox-help {

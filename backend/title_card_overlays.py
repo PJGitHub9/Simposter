@@ -793,7 +793,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                         counts["failed"] += 1
                         emit(_entry(show, key, label, "failed", "the server's own image wasn't kept"))
                         continue
-                    tc.upload(typ, server_id, key, base)
+                    tc.upload(typ, server_id, key, base, keep_original=True)
                     counts["removed"] += 1
                     emit(_entry(show, key, label, "removed", "overlays removed"))
                 if row:
@@ -854,7 +854,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                       "stamp": stamp}
             if not want:
                 if ours:
-                    tc.upload(typ, server_id, key, base)  # put the server's own image back
+                    tc.upload(typ, server_id, key, base, keep_original=True)  # put the server's own image back
                     record.update(fingerprint=None, stamp=None)
                     uploaded.append(key)
                     counts["updated"] += 1
@@ -926,7 +926,7 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
         if mode == "remove":
             base = _read_clean(server_id, key)
             if row.get("fingerprint") and base is not None:
-                tc.upload(typ, server_id, key, base)
+                tc.upload(typ, server_id, key, base, keep_original=True)
                 tc._remember_sent(server_id, key, base, sent.get("origin") or "made")  # drops the record
                 counts["removed"] += 1
                 emit(_entry(show, key, label, "removed", "overlays removed"))
@@ -945,7 +945,7 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
                     counts["failed"] += 1
                     emit(_entry(show, key, label, "failed", "the card as MediUX made it wasn't kept"))
                     return
-                tc.upload(typ, server_id, key, base)
+                tc.upload(typ, server_id, key, base, keep_original=True)
                 tc._remember_sent(server_id, key, base, sent.get("origin") or "set")  # drops the record
                 counts["updated"] += 1
                 emit(_entry(show, key, label, "updated", "overlays turned off"))
@@ -1053,7 +1053,7 @@ def _restore_group(group_id: str, mode: str, report: Optional[Callable[[Dict[str
         try:
             if typ is None or base is None:
                 raise ValueError("the server's own image wasn't kept" if base is None else "server not available")
-            tc.upload(typ, server_id, key, base)
+            tc.upload(typ, server_id, key, base, keep_original=True)
             _delete(server_id, key)
             counts["removed"] += 1
             if report:

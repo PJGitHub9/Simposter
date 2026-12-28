@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.2.0-beta.18 (2026-12-28)
+
+### Added
+- **Title card uploads** in Settings > Output, next to **Poster uploads**: title cards now have their own upload format, **JPEG** (default) or **PNG**, with their own JPEG quality (**85** by default, 50 to 100). TitleCardMaker uses about 70. Posters keep "Send posters to media servers as JPEG" (PNG by default), unchanged.
+- A 1920x1080 card that went up as a PNG of about 2 MB now goes as a JPEG of about 350 KB at 85 (about 130 KB at 70), so each card uploads faster and takes less room on the media server.
+- Every title card send uses it: Batch Edit title cards, MediUX title cards, cards sent by hand, webhooks and automatic sends, Overlay Refresh on title cards, and Full Copy.
+- A card that's already a JPEG (a MediUX card, a card Simposter drew) goes as it is when that file is smaller than the re-encoded one, so it never grows. When overlays come off and the server's own card is put back, or a card is copied from another server, the JPEG goes as it is.
+- Over Plex's upload size limit, a JPEG card steps its quality down until it fits. A PNG card keeps its JPEG fallback, as before.
+
+### Changed
+- Existing installs: title cards switch to JPEG at 85. Pick PNG under Title card uploads to keep them lossless. The poster setting no longer changes title cards.
 ## v2.2.0-beta.17 (2026-12-28)
 
 ### Added

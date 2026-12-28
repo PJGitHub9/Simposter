@@ -264,6 +264,9 @@ export type ImageQualitySettings = {
   webpQuality: number
   // v2.2.0: posters sent to media servers as PNG (default) or JPEG
   serverUploadFormat?: 'png' | 'jpeg'
+  // v2.2.0-beta.18: title cards on their own, JPEG (default) or PNG, with their own JPEG quality
+  titleCardUploadFormat?: 'png' | 'jpeg'
+  titleCardJpgQuality?: number
 }
 
 export type PerformanceSettings = {
@@ -455,7 +458,7 @@ const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
 const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
 const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
-const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90, serverUploadFormat: 'png' })
+const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90, serverUploadFormat: 'png', titleCardUploadFormat: 'jpeg', titleCardJpgQuality: 85 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
 // that one-time DB seed, this is only the in-memory value before settings.load() resolves.
@@ -627,7 +630,9 @@ async function doLoadSettings() {
       jpgQuality: data.imageQuality?.jpgQuality ?? 95,
       pngCompression: data.imageQuality?.pngCompression ?? 6,
       webpQuality: data.imageQuality?.webpQuality ?? 90,
-      serverUploadFormat: data.imageQuality?.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png'
+      serverUploadFormat: data.imageQuality?.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png',
+      titleCardUploadFormat: data.imageQuality?.titleCardUploadFormat === 'png' ? 'png' : 'jpeg',
+      titleCardJpgQuality: Number(data.imageQuality?.titleCardJpgQuality ?? 85) || 85
     }
     performance.value = {
       concurrentRenders: data.performance?.concurrentRenders ?? 2,
