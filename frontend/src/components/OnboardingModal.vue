@@ -496,10 +496,16 @@ const pickedCandidates = (): LibCandidate[] => {
   return out
 }
 
+// The libraries the draft was made for. Back and Next again with the same ones
+// keeps what was arranged by hand; a saved draft is rebuilt from what was saved.
+let groupDraftFor = ''
 const buildGroupDraft = () => {
   const saved = settings.libraryGroups.value.filter(g => !wizardGroupIds.has(g.id))
   const candidates = pickedCandidates()
   const picked = new Set(candidates.map(memberKey))
+  const madeFor = [...picked].sort().join('|')
+  if (groupDraft.value.length && groupDraftFor === madeFor) return
+  groupDraftFor = madeFor
   // Saved groups shown: those holding a picked library (all on a re-run: so new
   // libraries can join them). Their own members can't be moved here.
   const shown = saved.filter(g => isRerun || g.members.some(m => picked.has(memberKey(m))))
@@ -518,6 +524,7 @@ const buildGroupDraft = () => {
 }
 
 const saveGroups = async () => {
+  groupDraftFor = ''
   const all = settings.libraryGroups.value
   const before = all.filter(g => wizardGroupIds.has(g.id))
   const saved = all.filter(g => !wizardGroupIds.has(g.id))

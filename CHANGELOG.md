@@ -11,6 +11,7 @@
 - **Opening another show in the editor could first draw it with the last show's poster**, and leave that picture under Rendered Posters. The editor now starts clean and draws once the new show's artwork is in.
 - **Back from an editor opened through search shows the title's own library**, and reloading the page keeps the right copy when a title is in both a 4K and a regular library.
 - **Opening a season drew the same preview up to three times.** It's drawn once.
+- **Setup wizard: groups arranged by hand were lost** when going back to Select libraries and on again. They stay as long as the picked libraries are the same.
 - **Batch Edit changed a title's stored logo without sending one**: after saving to disk (or a poster-only send) Logos could list it under Missing logo, or show TMDb's logo as the current one. Only a logo that was sent changes it now.
 - **The white logo pick could change from one time to the next** when two logos scored the same.
 - **Save to disk with an image that no longer exists** failed with a server error; it now says to pick another image.
