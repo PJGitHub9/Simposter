@@ -478,6 +478,9 @@ def _notify(source: str, server_id: str, library_id: Optional[str], title: str, 
         logger.debug("[OVERLAY_ONLY] Notification failed: %s", e)
 
 
+NO_OVERLAYS = "preset has no overlays"
+
+
 def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
                    template_id: str, preset_id: Optional[str], source: str,
                    season_index: Optional[int] = None,
@@ -496,7 +499,7 @@ def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], i
     template_id = template_id or "uniformlogo"
     ids, below = _overlay_lists(template_id, preset_id, season_index, overlay_lists)
     if not ids and not _legacy_overlay(template_id, preset_id):
-        return {"status": "skipped", "reason": "preset has no overlays"}
+        return {"status": "skipped", "reason": NO_OVERLAYS}
 
     log_title = _title_for_log(rating_key, season_index)
     if preview:
@@ -651,7 +654,7 @@ def apply_for_title(server_id: str, rating_key: str, library_id: Optional[str], 
             return out
         if not is_tv or include_series:
             r = apply_for_item(sid, rk, lib, is_tv, template_id, preset_id, source, upload=up, notify=False, **hints)
-            out.append({**r, "server_id": sid, "season_index": None})
+            out.append({**r, "server_id": sid, "season_index": None, "copy_rating_key": rk})
         if is_tv and include_seasons:
             try:
                 from .api.batch import _list_show_seasons
@@ -666,7 +669,7 @@ def apply_for_title(server_id: str, rating_key: str, library_id: Optional[str], 
                     continue
                 r = apply_for_item(sid, s["key"], lib, True, template_id, preset_id, source,
                                    season_index=s["index"], upload=up, notify=False, **hints)
-                out.append({**r, "server_id": sid, "season_index": s["index"]})
+                out.append({**r, "server_id": sid, "season_index": s["index"], "copy_rating_key": rk})
         return out
 
     # Each server copy is rendered, uploaded and checked on its own, so they run

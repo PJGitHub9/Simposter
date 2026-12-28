@@ -527,10 +527,12 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                 set_id, creator or "?", title or item_key, sent or "nothing",
                 [x["piece"] for x in skipped] or "nothing", len(errors))
     # v1.9.150: say what went wrong, not just how many (Widow's Bay: "3 error(s)").
+    # v2.2.0-beta.15: the reason first and the show last, so the Logs page's
+    # Problems list groups the same reason on different shows as one kind.
     for err in errors[:5]:
-        logger.warning("[MEDIUX_FOLLOW]   %s: %s", title or item_key, str(err)[:300])
+        logger.warning("[MEDIUX_FOLLOW] Import problem: %s (for %s)", str(err)[:300], title or item_key)
     if len(errors) > 5:
-        logger.warning("[MEDIUX_FOLLOW]   ... and %d more", len(errors) - 5)
+        logger.info("[MEDIUX_FOLLOW] Import problems: %d more for %s", len(errors) - 5, title or item_key)
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors, "waiting": waiting,
             "filled": gaps["filled"], "kept": gaps["kept"], "replaced": gaps["replaced"], "reset": gaps["reset"],
             "others": from_others}
@@ -764,6 +766,58 @@ def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator
     return ok
 
 
+def _send_bare(copies, bare, images, is_tv, title, year, errors) -> bool:
+    """v2.2.0-beta.15: a poster the overlay preset draws nothing on (often the
+    season posters, when the preset only has show overlays) goes out as the
+    set made it. Before, it was skipped and logged as an error ("preset has
+    no overlays") on every server, so those posters never arrived.
+    Returns True when at least one went out; real failures go to `errors`."""
+    from . import custom_posters
+    want: Dict[Tuple[str, str], List[int]] = {}
+    for r in bare:
+        idx = -1 if r.get("season_index") is None else int(r["season_index"])
+        if idx in images:
+            want.setdefault((str(r.get("server_id")), str(r.get("copy_rating_key") or "")), []).append(idx)
+    known = {(str(c.get("server_id")), str(c.get("rating_key"))) for c in copies}
+    for sid, rk in want:
+        if (sid, rk) not in known:
+            errors.append(f"poster on {sid}: couldn't send it without overlays (not one of this title's copies)")
+    n_sent = 0
+    lock = threading.Lock()
+
+    def one(c):
+        nonlocal n_sent
+        sid = str(c.get("server_id"))
+        idxs = want.get((sid, str(c.get("rating_key")))) or []
+        if not idxs:
+            return
+        season_keys: Dict[int, str] = {}
+        if any(i >= 0 for i in idxs):
+            try:
+                season_keys = custom_posters._season_keys(c)
+            except Exception as ex:
+                errors.append(f"seasons on {sid}: {ex}")
+        for idx in idxs:
+            try:
+                if idx < 0:
+                    custom_posters._upload_as_is(c, is_tv, None, images[idx], title, year, source=SOURCE)
+                elif idx in season_keys:
+                    custom_posters._upload_as_is({**c, "rating_key": season_keys[idx]}, True, idx, images[idx],
+                                                 title, year, source=SOURCE)
+                else:
+                    continue
+                with lock:
+                    n_sent += 1
+            except Exception as ex:
+                errors.append(f"{'poster' if idx < 0 else f'season {idx}'} on {sid}: {getattr(ex, 'detail', ex)}")
+
+    _each_copy(copies, one)
+    if n_sent:
+        logger.info("[MEDIUX_FOLLOW] %s: the overlay preset has nothing to draw on %d poster(s), "
+                    "so they went out as the set made them", title or "?", n_sent)
+    return n_sent > 0
+
+
 def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
                     with_overlays, title, year, sent, errors, set_mode: bool = True,
                     overlay_preset: Optional[Dict[str, str]] = None, done_out: Optional[Set[int]] = None) -> None:
@@ -811,11 +865,16 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
             affected_seasons=[k for k in images if k >= 0] or None,
             tmdb_id=tmdb_id, tvdb_id=tvdb_id, title_hint=title, year_hint=year)
         ok = False
+        bare: List[Dict[str, Any]] = []
         for r in res.get("results", []):
             if r.get("status") == "ok":
                 ok = True
+            elif r.get("reason") == overlay_only.NO_OVERLAYS:
+                bare.append(r)
             elif r.get("reason"):
                 errors.append(f"poster on {r.get('server_id')}: {r.get('reason')}")
+        if bare and _send_bare(copies, bare, images, is_tv, title, year, errors):
+            ok = True
         if ok:
             done = set(images)
     else:

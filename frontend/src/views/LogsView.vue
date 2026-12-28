@@ -52,7 +52,13 @@ const fetchLogFiles = async () => {
 type ProblemGroup = { key: string; title: string; help: string; level: 'error' | 'warning'; count: number; first: string; last: string; samples: string[] }
 const problems = ref<ProblemGroup[]>([])
 const problemsTotal = ref(0)
-const problemsOpen = ref(true)
+// v2.2.0-beta.15: closed by default (the log is right below); the choice is kept in this browser.
+const PROBLEMS_OPEN_KEY = 'simposter-logs-problems-open'
+const problemsOpen = ref((() => { try { return localStorage.getItem(PROBLEMS_OPEN_KEY) === '1' } catch { return false } })())
+const toggleProblems = () => {
+  problemsOpen.value = !problemsOpen.value
+  try { localStorage.setItem(PROBLEMS_OPEN_KEY, problemsOpen.value ? '1' : '0') } catch { /* private mode */ }
+}
 const openProblem = ref<string | null>(null)
 const fetchProblems = async (date?: string | null) => {
   try {
@@ -365,7 +371,7 @@ const clearLogs = async () => {
 
       <!-- Problems in this log: warnings and errors grouped by kind -->
       <div v-if="!error" class="problems" :class="{ clean: !problems.length }">
-        <button type="button" class="problems-head" @click="problemsOpen = !problemsOpen">
+        <button type="button" class="problems-head" @click="toggleProblems">
           <span class="problems-caret" :class="{ open: problemsOpen }">▸</span>
           <strong>Problems</strong>
           <span v-if="problems.length" class="problems-count">{{ problemsTotal }} in {{ problems.length }} kind{{ problems.length === 1 ? '' : 's' }}</span>

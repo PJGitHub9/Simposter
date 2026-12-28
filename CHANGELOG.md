@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.2.0-beta.15 (2026-12-28)
+
+### Fixed
+- **MediUX imports with overlays skipped posters the preset draws nothing on**: when the overlay preset has show overlays but no season overlays (or none at all), those season posters weren't sent anywhere. Each one was logged as an error, "preset has no overlays", once per server, and the import counted it as an error. Those posters now go out as the set made them, and the import no longer counts them as errors.
+
+### Changed
+- **Logs page: Problems starts closed**, since the log is right below it. Opening or closing it is remembered in this browser.
+- **Problems groups the same kind of line on different shows** into one row with a count: a MediUX import problem is logged with the reason first ("Import problem: season 2 on plex-1: timed out (for Bait)"), server ids like plex-1 or silo-… count as the same, older "preset has no overlays" lines are one row, and "No background URL available" for previews is one row.
+- **TMDb not having a season** (a 404 for a season or its episodes, common for new seasons and specials) is logged as a note instead of a warning, so it no longer fills Problems as "TMDb request failed". Other TMDb failures are still warnings.
+- "... and N more" after a MediUX import's problems is a note now, not a warning.
+
 ## v2.2.0-beta.14 (2026-12-28)
 
 ### Changed

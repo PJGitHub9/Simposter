@@ -157,7 +157,14 @@ def _tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
         text = ""
         if hasattr(e, "response") and e.response is not None:
             text = str(e.response.text)[:200]
-        logger.warning("[TMDB] Request failed url=%s status=%s err=%s body=%s", url, getattr(e, "response", None), e, text)
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status == 404 and "/season/" in path:
+            # v2.2.0-beta.15: TMDb doesn't have this season (or episode) yet. That's
+            # expected for new seasons and specials, and the callers handle it, so
+            # it isn't a problem for the Logs page (224 of these in one import).
+            logger.info("[TMDB] TMDb has no %s (404)", path)
+        else:
+            logger.warning("[TMDB] Request failed url=%s status=%s err=%s body=%s", url, getattr(e, "response", None), e, text)
         err = TMDBError(f"TMDb request failed: {redact_secrets(e)}")
         # Lets callers tell "TMDb has no such item" (404) from a failed request.
         err.status_code = getattr(getattr(e, "response", None), "status_code", None)

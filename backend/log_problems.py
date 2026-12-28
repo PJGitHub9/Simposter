@@ -15,6 +15,15 @@ _LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:,\d+)?\s+(?:\[API\
 
 # (key, regex on the message, title, what it means / what to do)
 _KNOWN = [
+    # Logged by versions before 2.2.0-beta.15, one line per server and poster.
+    ("mediux_no_overlays", r"\[MEDIUX_FOLLOW\].*preset has no overlays",
+     "MediUX import: the overlay preset had nothing to draw on a poster",
+     "Logged by Simposter before 2.2.0-beta.15, once per server, when the import's overlay preset draws "
+     "nothing on that poster (often season posters). Those versions left that poster as it was; "
+     "newer ones send the set's poster without overlays."),
+    ("preview_no_background", r"\[PREVIEW\] No background URL available",
+     "No background image found for a preview",
+     "TMDb and Fanart have no backdrop for this title yet. The preview is drawn without one."),
     ("image_tmdb", r"download image.*image\.tmdb\.org|image\.tmdb\.org.*(timed out|failed|error)",
      "Couldn't download an image from TMDb",
      "Usually a temporary TMDb or network problem. The next render, scan or Overlay Refresh tries again."),
@@ -63,6 +72,12 @@ _KNOWN = [
 ]
 _KNOWN_RE = [(k, re.compile(rx, re.I), t, h) for k, rx, t, h in _KNOWN]
 
+# v2.2.0-beta.15: a MediUX import's per-show line is "Import problem: <reason> (for <show>)";
+# the reason is the kind, so the same reason on many shows is one row.
+_MEDIUX = re.compile(r"^\[MEDIUX_FOLLOW\] Import problem: (.*) \(for .*\)$")
+# Older per-show lines ("[MEDIUX_FOLLOW]   <show>: <reason>") can't be split reliably.
+_MEDIUX_OLD = re.compile(r"^\[MEDIUX_FOLLOW\]\s{2,}")
+_SERVER = re.compile(r"\b(plex|jellyfin|emby|silo)-[0-9a-z]+\b", re.I)
 _URL = re.compile(r"https?://\S+")
 _HEX = re.compile(r"\b[0-9a-f]{12,}\b", re.I)
 _NUM = re.compile(r"\d+(?:\.\d+)?")
@@ -71,6 +86,7 @@ _MAX_SAMPLES = 5
 
 def _generic_key(message: str) -> str:
     text = _URL.sub("<url>", message)
+    text = _SERVER.sub("<server>", text)
     text = _HEX.sub("<id>", text)
     text = _NUM.sub("#", text)
     return text[:140]
@@ -89,8 +105,16 @@ def summarize(path: Path) -> Dict[str, Any]:
             level = "error" if level in ("ERROR", "CRITICAL") else "warning"
             total += 1
             known = next(((k, t, h) for k, rx, t, h in _KNOWN_RE if rx.search(message)), None)
+            mx = None if known else _MEDIUX.match(message)
             if known:
                 key, title, help_text = known
+            elif mx:
+                reason = _generic_key(mx.group(1))
+                key, title = "mediux:" + reason, "MediUX import: " + reason
+                help_text = "A piece of a MediUX set didn't go out. The lines below say which shows."
+            elif _MEDIUX_OLD.match(message):
+                key, title = "mediux_old", "MediUX import couldn't send a piece"
+                help_text = "The lines below say which show and what went wrong."
             else:
                 key, title, help_text = "other:" + _generic_key(message), _generic_key(message), ""
             g = groups.get(key)

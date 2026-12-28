@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.15',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'MediUX imports with overlays now send season posters the overlay preset draws nothing on, as the set made them. Before, they weren\'t sent and each one showed as a "preset has no overlays" error on every server.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Logs page: Problems starts closed, and your open or closed choice is remembered in this browser.',
+          'Problems groups the same kind of line on different shows and servers into one row with a count.',
+          'TMDb not having a season yet is logged as a note, not a "TMDb request failed" warning.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.14',
     date: '2026-12-28',
     sections: [
