@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.17 (2026-12-28)
+
+### Fixed
+- **No Plex calls for Jellyfin/Emby titles on the library page**: the label lookup Batch Edit (movies and TV) makes for the titles on screen sent every title to Plex, even a Jellyfin or Emby one. On a setup with no Plex each failed in the log with "Invalid URL '/library/metadata/...': No scheme supplied". Jellyfin, Emby and Silo titles now get no Plex call (labels are read from Plex only, as the single-title lookup already did), and with no Plex set up a Plex title gets the labels its last scan stored.
+- **"Plex isn't set up"**: any other Plex call made while no Plex address is set now stops at once with that message instead of the "Invalid URL" error.
+
+### Changed
+- **The overlay log says what Seerr matched**: when an overlay uses Seerr (requester text or picture), the Data line now ends with "Seerr: requested by …", "(no picture in Seerr)" when the requester has none, or why nothing matched and which ids were tried (TMDb, IMDb, the title's id on its server). A missing requester picture now shows its cause in the log.
+
 ## v2.1.16 (2026-12-28)
 
 ### Fixed

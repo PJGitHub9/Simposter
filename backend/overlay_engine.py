@@ -207,6 +207,12 @@ def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
         return
     if not match:
         why = "no Seerr request for this title" if _season_of(ctx) is None else "no Seerr request for this season"
+        # v2.1.17: which ids were tried, so a mismatch with Seerr's id shows in the log.
+        tried = [f"{label} {val}" for label, val in (("TMDb", tmdb_id), ("TVDB", tvdb_id),
+                                                       ("IMDb", ctx.get("imdb_id")), ("item", ctx.get("rating_key")))
+                 if val not in (None, "")]
+        if tried:
+            why += " (looked up by " + ", ".join(tried) + ")"
         err = sd.status().get("last_error")
         if err:
             why += f" (Seerr not reachable: {err})"
@@ -2040,6 +2046,16 @@ def data_summary(ctx: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
     if any(isinstance(c, dict) and str(c.get("field") or "").lower() == "today"
            for e in elements for c in (e.get("conditions") or [])):
         parts.append(f"today {ctx.get('today')}")
+    if needs.get("seerr"):
+        # v2.1.17: say whether Seerr matched, so a missing requester picture
+        # shows why in the log.
+        who = ctx.get("requested_by")
+        if who:
+            names = who if isinstance(who, list) else [who]
+            parts.append("Seerr: requested by " + _short([str(n) for n in names], 3)
+                         + ("" if ctx.get("_requester_avatar") else " (no picture in Seerr)"))
+        else:
+            parts.append("Seerr: " + (notes.get("requested_by") or "no request found"))
     if needs.get("release"):
         parts.append("released " + str(ctx.get("release_date") or notes.get("release_date") or "unknown"))
     if needs.get("status"):

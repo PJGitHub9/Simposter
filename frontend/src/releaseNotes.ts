@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.17',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'On a setup without Plex, the movie and TV pages no longer try to read labels from Plex for every title, which filled the log with "Invalid URL" lines.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The overlay log now says who Seerr matched as the requester, or why no request was found, so a missing requester picture is easy to trace.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.16',
     date: '2026-12-28',
     sections: [

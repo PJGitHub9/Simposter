@@ -662,12 +662,33 @@ if _running_in_container():
         )
 
 
+class PlexNotSetUpError(requests.exceptions.InvalidURL):
+    """A Plex call made while no Plex server is set up (v2.1.17)."""
+
+
+class _PlexSession(requests.Session):
+    """requests.Session that, with no Plex address set, fails a Plex call at
+    once with "Plex isn't set up" (v2.1.17). Before, a Jellyfin-only setup
+    still sent these calls to "/library/metadata/..." and each failed with
+    "Invalid URL ... No scheme supplied", which read like a bug in the logs.
+    Same exception family as before (InvalidURL), so callers behave the same."""
+
+    def request(self, method, url, *args, **kwargs):  # type: ignore[override]
+        if isinstance(url, str) and url.startswith("/"):
+            raise PlexNotSetUpError("Plex isn't set up (no Plex server address in Settings)")
+        return super().request(method, url, *args, **kwargs)
+
+
+def plex_is_set_up() -> bool:
+    return bool((settings.PLEX_URL or "").strip())
+
+
 def _build_plex_session() -> requests.Session:
     """
     Shared requests session for Plex calls with connection pooling and light retries.
     This keeps sockets open so we can handle many concurrent label/poster lookups faster.
     """
-    session = requests.Session()
+    session = _PlexSession()
     adapter = HTTPAdapter(
         pool_connections=32,
         pool_maxsize=64,
