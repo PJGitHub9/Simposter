@@ -1,0 +1,38 @@
+// v2.1.12: what Batch Edit keeps after a run. The run used to clear the
+// template too, and the template is only set when the page loads (there is
+// no template picker), so Make posters stayed greyed out until you left the
+// page and came back. The template now stays, and titles that failed stay
+// ticked with their preset so you can run them again straight away.
+
+export interface BatchRunResult {
+  rating_key?: string | number | null
+  status?: string
+}
+
+/** Keys of the selected titles whose run failed, in selection order. */
+export function failedKeysToKeep(results: BatchRunResult[] | null | undefined, selected: Iterable<string>): string[] {
+  const failed = new Set(
+    (results || [])
+      .filter((r) => r && r.status === 'error' && r.rating_key != null && r.rating_key !== '')
+      .map((r) => String(r.rating_key)),
+  )
+  return Array.from(selected).filter((key) => failed.has(String(key)))
+}
+
+/** The selection and preset to leave on the page after a run. */
+export function afterBatchRun(
+  results: BatchRunResult[] | null | undefined,
+  selected: Iterable<string>,
+  preset: string,
+): { keep: string[]; preset: string } {
+  const keep = failedKeysToKeep(results, selected)
+  return { keep, preset: keep.length ? preset : '' }
+}
+
+// v2.1.12: Batch Edit showed a ticked Plex box on a Jellyfin-only server.
+// Plex is a place to send only when this library's group has a Plex library,
+// or, with no group, when the page is browsing Plex itself.
+export function plexIsSendTarget(groupServerIds: string[] | null | undefined, currentServer: string): boolean {
+  if (groupServerIds && groupServerIds.length) return groupServerIds.includes('plex-1')
+  return (currentServer || 'plex-1') === 'plex-1'
+}

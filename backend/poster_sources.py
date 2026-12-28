@@ -126,8 +126,9 @@ def series_posters(tmdb_id: int, tvdb_id: Optional[int], details: dict,
     for src in source_order():
         if src == "tmdb":
             if tmdb_imgs is None:
-                tmdb_imgs = tmdb_client.get_images_for_tv_show(
-                    tmdb_id, details.get("original_language")) or {}
+                # v2.1.12: no TMDb id (a TVDB-only show) skips TMDb.
+                tmdb_imgs = (tmdb_client.get_images_for_tv_show(
+                    tmdb_id, details.get("original_language")) or {}) if tmdb_id else {}
             result += _posters(tmdb_imgs)
         elif src == "tvdb":
             if settings.TVDB_API_KEY and tvdb_id:
@@ -140,7 +141,7 @@ def series_posters(tmdb_id: int, tvdb_id: Optional[int], details: dict,
                 result += _posters(imgs if have else
                                    _safe("Fanart", fanart_client.get_images_for_tv_show, int(tvdb_id)))
         elif src == "mediux":
-            sets = _safe("MediUX", mediux_client.get_show_sets, tmdb_id)
+            sets = _safe("MediUX", mediux_client.get_show_sets, tmdb_id) if tmdb_id else None
             result += mediux_ranking.ranked_entries(sets, "poster", details, language_pref)
         if _enough(result, stop_when):
             break
@@ -160,7 +161,7 @@ def season_posters(tmdb_id: int, tvdb_id: Optional[int], season: int, details: d
     for src in source_order():
         if src == "tmdb":
             have, imgs = _prefetched(prefetched, "tmdb")
-            if not have:
+            if not have and tmdb_id:
                 imgs = _safe("TMDb season", tmdb_client.get_tv_season_images,
                              tmdb_id, season, details.get("original_language"))
             result += _posters(imgs)
@@ -171,7 +172,7 @@ def season_posters(tmdb_id: int, tvdb_id: Optional[int], season: int, details: d
                                    _safe("TVDB season", tvdb_client.get_season_images,
                                          int(tvdb_id), season))
         elif src == "mediux":
-            sets = _safe("MediUX", mediux_client.get_show_sets, tmdb_id) or []
+            sets = (_safe("MediUX", mediux_client.get_show_sets, tmdb_id) or []) if tmdb_id else []
             others = []
             for s in sets:
                 p = (s.get("season_posters") or {}).get(season)

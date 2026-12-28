@@ -1,5 +1,31 @@
 # Changelog
 
+## v2.2.0-beta.11 (2026-12-28)
+
+### Changed
+- The test build includes dev's v2.1.11 to v2.1.13 (listed below): same size for every logo, channel logos, slimmer bundled starters, Batch Edit for TVDB-only shows, the Make posters button after a run, the Plex box, and TMDb ids for shows known only by TVDB id.
+
+## v2.1.13 (2026-12-28)
+
+### Fixed
+- **Shows with only a TVDB id get their TMDb id**: when a library scan (Jellyfin, Emby or Plex), a media server webhook, Batch Edit, the preview or the poster picker meets a show its media server knows only by TVDB id, Simposter now asks TMDb which show that is and keeps the TMDb id in its library cache. Title cards, MediUX import, follow and MediUX first, and copying a sent poster to the same show on another server all look a show up by its TMDb id, so they skipped such shows before. A later scan that again reports no TMDb id keeps the stored one. Needs a TMDb API key; shows TMDb doesn't know stay as they were. Existing shows get the id on their next scan or the next time Batch Edit or the preview opens them.
+
+## v2.1.12 (2026-12-28)
+
+### Fixed
+- **Batch Edit for shows with only a TVDB id**: a show its media server knows only by TVDB id (common on Jellyfin for a new show) failed Batch Edit with "No TMDB ID found for TV show", though its preview worked. Batch Edit, the poster picker and the preview now ask TMDb which show matches the TVDB id. When TMDb has no match, the show poster, season posters and logo come from TVDB and Fanart, and the poster is still sent to linked servers (they match shows by TVDB id). The poster picker no longer answers 404 for such a show.
+- **Make posters stayed greyed out after a run**: every Batch Edit run (movies and TV) cleared the template, which only opening the page sets, so the button stayed off until you left the page and came back. The template now stays, and titles that failed stay ticked with their preset so you can run them again.
+- **Plex box on a server with no Plex**: Batch Edit's Send to showed a ticked Plex box on a Jellyfin or Emby library with no Plex server. It now shows only when the library's group has a Plex library.
+
+## v2.1.11 (2026-12-27)
+
+### Added
+- **Same size for every logo**: network and streaming logo layers have a new option, *Same size for every logo*. Each logo gets the same area inside the logo box, so a long wordmark like Netflix and a square or stacked logo look alike in size; the logo width and height are now the most a logo can take. Saved as `logo_fit: "even"`; layers without it are drawn as before. The Streaming & network logos and Backdrop logos starters in simposter-assets use it.
+
+### Fixed
+- **Channel logos**: a streaming service TMDb lists as another service's channel ("HBO Max Amazon Channel", "AMC+ Roku Premium Channel", "... Apple TV Channel") now shows the service's own logo, not the channel's stacked logo.
+- **Bundled starters match simposter-assets**: the copies of the Ratings & info pills, Awards season and Spoiler blur starters that ship with Simposter (used when simposter-assets can't be reached) have the slimmer TV sizes: pills and flags about 54 px text in boxes about 1.4x the text, the award pill on its own along the bottom, and Awards season pills stacked up from the bottom left.
+
 ## v2.2.0-beta.10 (2026-12-27)
 
 ### Security

@@ -10,7 +10,8 @@ from ..tmdb_render import (
     NoPosterAvailableError, PresetContext, select_tv_series_assets, select_tv_season_assets,
 )
 from dataclasses import replace as _dc_replace
-from .tv_shows import plex_session, plex_headers, extract_tmdb_id_from_metadata, extract_tvdb_id_from_metadata
+from .tv_shows import (plex_session, plex_headers, extract_tmdb_id_from_metadata, extract_tvdb_id_from_metadata,
+                       tmdb_id_from_tvdb, tvdb_only_show_details)
 from .. import database as db
 from typing import Optional, List, Dict, Any, Union
 from .batch_shared import _is_batch_cancel_requested, _update_batch_status
@@ -139,13 +140,23 @@ def _process_single_tv_show(
             except Exception:
                 pass
 
-        if not tmdb_id:
-            raise Exception("No TMDB ID found for TV show")
+        # v2.1.12: only a TVDB id (a new show on Jellyfin, say). Ask TMDb which
+        # show that is; when TMDb has none, carry on with TVDB/Fanart art only,
+        # as the preview already does, instead of failing the show.
+        tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[BATCH TV]", title_hint, rating_key=rating_key)
+        if not tmdb_id and not tvdb_id:
+            raise Exception("No TMDb or TVDB id for this show. Refresh its metadata on the "
+                            "media server, then scan the library.")
 
         logger.debug("[BATCH TV] rating_key=%s [%s] tmdb_id=%s tvdb_id=%s", rating_key, title_hint, tmdb_id, tvdb_id)
 
         # Fetch TV show details
-        show_details = get_tv_show_details(tmdb_id)
+        if tmdb_id:
+            show_details = get_tv_show_details(tmdb_id)
+        else:
+            logger.info("[BATCH TV] TMDb has no match for %s (TVDB %s); using TVDB and Fanart art only",
+                        title_hint, tvdb_id)
+            show_details = tvdb_only_show_details(rating_key, title_hint)
         show_title = show_details.get("name") or title_hint
         title_hint = show_title
 

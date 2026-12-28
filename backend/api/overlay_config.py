@@ -820,7 +820,8 @@ def api_proxy_image(url: str):
 
 @router.get("/title-logo")
 def api_title_logo(source: str, network: str = "", streaming: str = "", region: str = "US",
-                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False):
+                   logo_width: float = 0, logo_height: float = 0, logo_gap: float = 0, logo_shadow: bool = False,
+                   logo_fit: str = ""):
     """v2.1.1-beta.8: the logo(s) a "Title's network / streaming logo" layer
     draws, as a PNG in Kometa units, for the Overlay Manager preview. network
     and streaming are names (streaming may list several, comma-separated, the
@@ -832,6 +833,8 @@ def api_title_logo(source: str, network: str = "", streaming: str = "", region: 
     if not re.fullmatch(r"[A-Z]{2}", region):
         region = "US"
     element = {"image_source": source, "streaming_region": region, "logo_shadow": logo_shadow}
+    if logo_fit == "even":
+        element["logo_fit"] = "even"
     for k, v in (("logo_width", logo_width), ("logo_height", logo_height), ("logo_gap", logo_gap)):
         if v and 0 < v <= 1000:
             element[k] = v

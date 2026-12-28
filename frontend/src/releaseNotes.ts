@@ -10,6 +10,63 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.11',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Includes dev\'s v2.1.11 to v2.1.13: same size for every logo, Batch Edit for shows with only a TVDB id, and TMDb ids for those shows.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.13',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A show your media server knows only by its TVDB id now gets its TMDb id from TMDb when a scan, a webhook or Batch Edit sees it, so title cards, MediUX and sending a poster to the same show on your other servers work for it. Existing shows pick it up on the next scan.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.12',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Batch Edit no longer fails a show that has only a TVDB id (common on Jellyfin for a new show). It finds the show on TMDb by its TVDB id, or uses TVDB and Fanart art when TMDb has no match.',
+          'Make posters is no longer greyed out after a Batch Edit run until you leave the page. Titles that failed stay ticked with their preset, so you can run them again.',
+          'Batch Edit shows the Plex box only when the library has a Plex server.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.1.11',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Network and streaming logo layers have a Same size for every logo option: a long wordmark and a square logo get the same area, so no logo looks much bigger than another. The starter logo overlays use it.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'A streaming service sold as another service\'s channel, such as HBO Max Amazon Channel, now shows the service\'s own logo instead of a stacked channel logo.',
+          'The starter overlays that ship with Simposter (Ratings & info pills, Awards season, Spoiler blur) use the new, slimmer sizes from simposter-assets.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.10',
     date: '2026-12-27',
     sections: [

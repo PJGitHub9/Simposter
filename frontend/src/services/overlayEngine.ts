@@ -58,6 +58,8 @@ export interface OverlayRuleFields {
   logo_height?: number
   logo_gap?: number
   logo_shadow?: boolean
+  /** 'even': every logo gets the same area whatever its shape (v2.1.11). */
+  logo_fit?: string
   /** Seerr avatar cut to a circle (default true). */
   avatar_round?: boolean
   blur_amount?: number

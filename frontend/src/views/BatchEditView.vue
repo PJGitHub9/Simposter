@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { afterBatchRun, plexIsSendTarget } from '@/services/batchEdit'
 import { loadBackdropPresets } from '@/services/thumbPresets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -182,6 +183,11 @@ async function onModeChanged(_mode: PosterMode | null, updated: number) {
 // off (Quirk #121); it's a display-filter choice, never a real, sendable
 // server, so it must never leak into this send-target checkbox list.
 const otherServerOptions = computed(() => libraryGroupPref.options.value.filter(o => o.id !== 'plex-1' && o.id !== ''))
+// v2.1.12: no Plex box (and nothing sent to Plex) when this library has no Plex server.
+const plexAvailable = computed(() => plexIsSendTarget(
+  libraryGroupPref.group.value ? libraryGroupPref.group.value.members.map(m => m.serverId) : null,
+  currentServer.value))
+watch(plexAvailable, (ok) => { if (!ok) sendToPlex.value = false })
 const hasAnySendTarget = computed(() => sendToPlex.value || selectedTargets.value.size > 0)
 // Which server's poster/identity the grid displays (Quirk #85's exact pattern,
 // reused from MoviesView.vue) -- re-fetches so merged items resolve under the
@@ -209,7 +215,7 @@ async function onPreferredServerChange(serverId: string) {
 // "Send to: Plex" a harmless per-item skip, and sync_render_to_linked_servers()
 // already only syncs to a server an item's tmdb_id actually resolves on.
 function applySendDefaultsFromPreference() {
-  sendToPlex.value = true
+  sendToPlex.value = plexAvailable.value
   selectedTargets.value = new Set(otherServerOptions.value.map(o => o.id))
 }
 const toggleTarget = (serverId: string) => {
@@ -620,12 +626,15 @@ const processBatch = async () => {
     // Refetch posters to show the new Simposter posters
     await fetchPosters()
 
-    // Reset
+    // Reset (v2.1.12): the template stays (only the page load sets it, so
+    // clearing it left Make posters greyed out), and failed titles stay ticked
+    // with their preset so they can be run again straight away.
+    const after = afterBatchRun(results, selectedMovies.value, selectedPreset.value)
     setTimeout(() => {
       processing.value = false
       selectedMovies.value.clear()
-      selectedTemplate.value = ''
-      selectedPreset.value = ''
+      after.keep.forEach((key) => selectedMovies.value.add(key))
+      selectedPreset.value = after.preset
     }, 1500)
   } catch (err) {
     showError(`Batch processing failed: ${err}`)
@@ -921,7 +930,7 @@ onMounted(async () => {
         <!-- Plex and any linked Jellyfin/Emby server are peer checkboxes; non-Plex
              options show once this library is linked via a Library Group (Quirk #62/#64). -->
         <div class="bt-row">
-          <label class="bt-check">
+          <label v-if="plexAvailable" class="bt-check">
             <input type="checkbox" v-model="sendToPlex" />
             Plex
           </label>

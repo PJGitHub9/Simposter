@@ -1328,6 +1328,9 @@ def _first_name(value: Any, skip_ids: bool = False) -> Optional[str]:
     return None
 
 
+_CHANNEL_SUFFIX = re.compile(r"\s+(?:amazon channel|apple tv channel|roku premium channel|roku channel)$", re.IGNORECASE)
+
+
 def title_logo_urls(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> List[str]:
     """simposter-assets' logo URLs the layer shows for the title: its
     streaming service, its network, or both (streaming first, once if the
@@ -1341,6 +1344,8 @@ def title_logo_urls(element: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> L
     if source in ("streaming_logo", "streaming_network_logos"):
         name = _first_name(ctx.get(regional_key("streaming", region)), skip_ids=True)
         if name:
+            # v2.1.11: "HBO Max Amazon Channel" is HBO Max sold through Amazon; show the service's own logo.
+            name = _CHANNEL_SUFFIX.sub("", name).strip() or name
             urls.append(get_asset_url(normalize_provider_name(name)) or "")
     if source in ("network_logo", "streaming_network_logos"):
         name = _first_name(ctx.get("network"))
@@ -1397,6 +1402,7 @@ def _with_shadow(img: Image.Image) -> Image.Image:
 
 
 LOGO_BOX = (190, 64)   # default logo size in Kometa units (width, height)
+LOGO_EVEN_SHARE = 0.5  # "even" fit: share of the logo box each logo covers
 LIGHT_BACK = "#F1F3F7EB"
 
 
@@ -1410,6 +1416,10 @@ def _fit_logo(img: Image.Image, element: Dict[str, Any]) -> Image.Image:
     bw = _as_number(element.get("logo_width")) or LOGO_BOX[0]
     bh = _as_number(element.get("logo_height")) or LOGO_BOX[1]
     k = min(bw / max(1, img.width), bh / max(1, img.height))
+    if str(element.get("logo_fit") or "").lower() == "even":
+        # v2.1.11: every logo covers the same area whatever its shape, so a long
+        # wordmark and a square logo look the same size; still within the box.
+        k = min(k, (bw * bh * LOGO_EVEN_SHARE / max(1, img.width * img.height)) ** 0.5)
     img = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
     small = img.resize((max(1, img.width // 4), max(1, img.height // 4)))
     total = n = 0.0
