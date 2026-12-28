@@ -2960,7 +2960,7 @@
 <li>
 <p>Declined requests are ignored; pending, approved and available ones count.</p>
 </li>
-<li>Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season poster uses the requests for that season (see above).</li>
+<li>Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A title your server knows by no TMDb ID (for example a Jellyfin movie with only an IMDb ID) is matched by its item ID on the server, which Jellyseerr and Overseerr keep, or by its IMDb ID (v2.1.16); Simposter then keeps Seerr's TMDb ID for it, so no TMDb key is needed. A season poster uses the requests for that season (see above).</li>
 <li>Requests are fetched at most once an hour (Overlay Refresh fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an <a href="refresh.html">Overlay Refresh</a>.</li>
 </ul>
 <p>Example: a text layer <code>Requested by {requested_by}</code>. Titles nobody requested (added by hand) get no layer.</p>
