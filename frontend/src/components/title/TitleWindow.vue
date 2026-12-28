@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useBottomBar } from '@/composables/useBottomBar'
+import { extraArtFor } from '@/services/thumbTargets'
 // Title window (Simposter v2 Phases 2 and 4): every piece of a movie's or TV show's artwork in
 // one place. Each piece shows what's on the server now, whether it follows a
 // MediUX set, and a tick box; the ticked pieces can be imported from a MediUX
@@ -84,6 +86,8 @@ const title = computed<FollowTitle | null>(() => {
 })
 
 const copies = computed<TitleCopy[]>(() => info.value?.copies || [])
+const importBar = ref<HTMLElement | null>(null)
+useBottomBar(importBar)
 const ownServer = computed(() => props.movie.server_id || 'plex-1')
 const plexCopy = computed(() => copies.value.find(c => c.type === 'plex') || null)
 const thumbCopy = computed(() => copies.value.find(c => c.type === 'jellyfin' || c.type === 'emby') || null)
@@ -139,8 +143,25 @@ async function followAgain(piece: FollowPiece, r: FollowRow) {
   }
 }
 
+// v2.2.0-beta.12: square art needs Plex and thumb art a server that takes it.
+// With no such server set up their tiles are left out.
+const setUpServers = computed(() => [
+  ...(settings.plexActive.value ? ['plex-1'] : []),
+  ...(settings.mediaServers.value || []).filter(s => s.enabled && s.type !== 'plex').map(s => s.id),
+])
+const shownPieces = computed(() => {
+  if (!setUpServers.value.length) return PIECES  // settings not loaded yet
+  const art = extraArtFor(setUpServers.value, settings.mediaServers.value)
+  return PIECES.filter(p => p === 'square_art' ? art.squareArt : p === 'thumb' ? art.thumbArt : true)
+})
+
 function canTake(piece: FollowPiece): boolean {
-  if (!info.value) return true
+  if (!info.value) {
+    // No TMDb id (or not loaded yet): what this title's own servers take.
+    const ids = [ownServer.value, ...(props.movie.other_servers || []).map(s => s.server_id)]
+    const art = extraArtFor(ids, settings.mediaServers.value)
+    return piece === 'square_art' ? art.squareArt : piece === 'thumb' ? art.thumbArt : true
+  }
   return (info.value.can_take[piece] || []).length > 0
 }
 
@@ -566,6 +587,10 @@ const artItem = computed(() => ({
   server_id: ownServer.value,
   library_id: props.movie.library_id ?? null,
   other_servers: otherServers.value,
+  // What's on the server now (v2.2.0-beta.12): the editors said nothing was
+  // cached because these were left out. The tile's own picture stands in.
+  logo_url: props.movie.logo_url || images.value.logo || null,
+  art_url: props.movie.art_url || images.value.backdrop || null,
 }))
 const squareItem = computed(() => {
   const c = plexCopy.value
@@ -686,8 +711,8 @@ watch(() => props.movie.key, async () => {
               Importing a set by hand switches the {{ isTv ? 'show' : 'movie' }} to that set instead.
             </p>
             <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
-            <div class="tw-pieces">
-              <div v-for="p in PIECES" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
+            <div class="tw-pieces" :class="{ 'tw-no-square': !shownPieces.includes('square_art') }">
+              <div v-for="p in shownPieces" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
                 <div class="tw-piece-head">
                   <label class="tw-piece-pick">
                     <input type="checkbox" :checked="isChecked(p)" :disabled="!canTake(p)" @change="onCheck(p)" />
@@ -845,7 +870,7 @@ watch(() => props.movie.key, async () => {
               </div>
             </div>
 
-            <div v-if="sets.length" class="tw-import-bar" :class="{ 'tw-import-idle': !chosen }">
+            <div v-if="sets.length" ref="importBar" class="tw-import-bar" :class="{ 'tw-import-idle': !chosen }">
               <div class="tw-import-text">
                 <strong v-if="chosen">{{ chosen.creator || 'Unknown creator' }} · {{ chosen.title || 'Set ' + chosen.set_id }}</strong>
                 <span>{{ importHint }}</span>
@@ -966,6 +991,12 @@ watch(() => props.movie.key, async () => {
     "poster poster backdrop backdrop backdrop backdrop"
     "poster poster logo logo logo logo"
     "square square thumb thumb thumb thumb";
+}
+.tw-pieces.tw-no-square {
+  grid-template-areas:
+    "poster poster backdrop backdrop backdrop backdrop"
+    "poster poster logo logo logo logo"
+    "thumb thumb thumb thumb . .";
 }
 .tw-piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tw-piece-poster { grid-area: poster; }

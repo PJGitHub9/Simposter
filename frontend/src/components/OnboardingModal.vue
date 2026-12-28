@@ -817,6 +817,16 @@ const TEMPLATE_KIND: Record<string, string> = {
 const KIND_ORDER = ['poster', 'title card', 'thumb art', 'backdrop', 'collection', 'other']
 const finishPresetGroups = ref<{ kind: string; names: string[] }[]>([])
 const defaultPresetName = ref('')
+// v2.2.0-beta.12: whether new titles get a poster by themselves, from what was saved.
+const autoSends = computed<'all' | 'some' | 'none'>(() => {
+  const mappings = [...(settings.plex.value.libraryMappings || []), ...(settings.plex.value.tvShowLibraryMappings || [])]
+  const on = settings.libraryGroups.value.filter(g => (g.members || []).length).map(g => {
+    if (g.artPlan) return !!g.artPlan.poster?.auto
+    const plex = (g.members || []).find(m => m.serverId === 'plex-1')
+    return plex ? !!mappings.find(m => String(m.id) === String(plex.libraryId))?.autoGenerateEnabled : !!g.autoGenerateEnabled
+  })
+  return on.length && on.every(Boolean) ? 'all' : on.some(Boolean) ? 'some' : 'none'
+})
 const loadFinishPresets = async () => {
   try {
     const d = await (await fetch(`${apiBase}/api/presets?include_thumb=1`)).json()
@@ -1005,6 +1015,13 @@ const goNext = async () => {
 
 const goNextInner = async () => {
   if (step.value === 'apikeys') {
+    if (librariesPicked && !isRerun) {
+      settings.tmdb.value = { apiKey: tmdbApiKey.value.trim() }
+      settings.tvdb.value = { ...settings.tvdb.value, apiKey: tvdbApiKey.value.trim() }
+      settings.fanart.value = { apiKey: fanartApiKey.value.trim() }
+      try { await settings.save() } catch { /* the save at Finish sends it too */ }
+      startInitialScans()
+    }
     // Import the starter presets now (not at the end) so the look step can list them.
     if (!presetImported.value) await importDefaultPreset()
     if (noServer.value) await loadPosterApiStep()
@@ -1088,17 +1105,9 @@ const goNextInner = async () => {
     // First-time onboarding only: scan everything picked, in the background
     // while the user finishes setup. A re-run doesn't (its normal Settings ->
     // Libraries save scans just what changed, Quirk #33).
-    if (!isRerun && !initialScansStarted) {
-      initialScansStarted = true
-      // Queued on the server (v1.9.54), so closing the tab doesn't stop the later scans.
-      const libraries = nonPlexDiscovered.value
-        .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
-        .map(d => ({ server_id: d.serverId, library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }))
-      void fetch(`${apiBase}/api/media-server/initial-scans`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plex: wantsPlex.value, libraries }),
-      }).catch(() => { /* the scheduled scan picks them up */ })
-    }
+    // v2.2.0-beta.12: started after the API keys step: a scan without the TMDb
+    // key can't tell which TMDb id is right when Plex lists two.
+    librariesPicked = true
   }
   if (step.value === 'libraries') buildGroupDraft()
   if (step.value === 'groups') await saveGroups()
@@ -1127,6 +1136,19 @@ const goNextInner = async () => {
 // after another. Starting them all at once left every library but one
 // unscanned. A 409 (another scan is running) waits and tries again.
 let initialScansStarted = false  // once per wizard, even if the user steps back
+let librariesPicked = false      // the Libraries step was passed
+const startInitialScans = () => {
+  if (isRerun || initialScansStarted || !librariesPicked) return
+  initialScansStarted = true
+  // Queued on the server (v1.9.54), so closing the tab doesn't stop the later scans.
+  const libraries = nonPlexDiscovered.value
+    .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
+    .map(d => ({ server_id: d.serverId, library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }))
+  void fetch(`${apiBase}/api/media-server/initial-scans`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plex: wantsPlex.value, libraries }),
+  }).catch(() => { /* the scheduled scan picks them up */ })
+}
 
 const goBack = () => {
   let idx = STEPS.indexOf(step.value) - 1
@@ -1253,6 +1275,7 @@ const skip = async () => {
   // v1.9.139: Skip setup still gets the starter presets (kept if you edited them).
   if (!presetImported.value && !importingPreset.value) await importDefaultPreset()
   await markOnboardingDone(false)
+  startInitialScans()
   await settings.load()
   emit('done')
 }
@@ -2013,7 +2036,9 @@ onMounted(() => {
             <div v-if="installedOverlayConfigIds.length">
               Overlays added to it: {{ installedOverlayConfigIds.length }} (movies and shows, not season posters)
             </div>
-            <div v-if="!noServer">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
+            <div v-if="!noServer && autoSends === 'all'">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
+            <div v-else-if="!noServer && autoSends === 'some'">New movies and shows get their poster automatically in the libraries with Auto-send on.</div>
+            <div v-else-if="!noServer">Auto-send is off, so new movies and shows keep their server's poster until you make one. Turn it on in Settings → Libraries.</div>
           </div>
 
           <div v-if="!noServer && arrSyncErrors.length" class="ob-error">

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { extraArtFor } from '@/services/thumbTargets'
 // The library map (v1.9.106): one row per rule plus "every other title", one
 // column per piece, each cell saying what those titles get and where that
 // comes from (the rule, or the Library default). Reads the unsaved edits too.
 import { computed } from 'vue'
-import type { ArtPlan, LibraryGroup, PosterModeRule } from '@/stores/settings'
+import { useSettingsStore, type ArtPlan, type LibraryGroup, type PosterModeRule } from '@/stores/settings'
 import { buildMap, type Cell, type Ref } from '@/services/libraryMap'
 
 const props = defineProps<{
@@ -17,6 +18,7 @@ const props = defineProps<{
   counts?: (number | null)[]
 }>()
 
+const settings = useSettingsStore()
 const rows = computed(() => buildMap(props.group, props.plan, props.rules, props.isTv,
   props.posterPresets, props.thumbPresets, props.cardPresets, props.counts || []))
 const showUntil = computed(() => rows.value.some(r => r.until))
@@ -25,7 +27,7 @@ const cols = computed(() => [
   ...(showUntil.value ? [{ key: 'until', label: 'Until then' }] : []),
   ...(props.isTv ? [{ key: 'season', label: 'Season posters' }] : []),
   { key: 'backdrop', label: 'Backdrop' },
-  { key: 'thumb', label: 'Thumb art' },
+  ...(extraArtFor(props.group.members.map(m => m.serverId), settings.mediaServers.value).thumbArt ? [{ key: 'thumb', label: 'Thumb art' }] : []),
   ...(props.isTv ? [{ key: 'cards', label: 'Title cards' }] : []),
 ] as { key: 'poster' | 'until' | 'season' | 'backdrop' | 'thumb' | 'cards'; label: string }[])
 function cell(r: (typeof rows.value)[number], key: string): Cell | null {

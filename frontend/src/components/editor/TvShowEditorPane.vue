@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pickLogo } from '@/services/logoPick'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { candidateThumb, mediuxDisplayUrl } from '@/services/mediuxImage'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
@@ -480,7 +481,10 @@ const saveSeasonsCache = () => {
 
 const posterUrlForRatingKey = (ratingKey?: string | null) => {
   if (!ratingKey || isApiMode.value) return undefined
-  return `${apiBase}/api/movie/${ratingKey}/poster?raw=1`
+  // Seasons aren't in the title cache, so a Jellyfin, Emby or Silo season needs
+  // its server named: without it the poster was looked up on Plex.
+  const server = isNonPlexItem.value ? `&server_id=${encodeURIComponent(props.movie.server_id as string)}` : ''
+  return `${apiBase}/api/movie/${ratingKey}/poster?raw=1${server}`
 }
 const toPlexPosterUrl = (path?: string | null) => {
   if (!path) return undefined
@@ -688,7 +692,7 @@ const getCurrentSettings = () => ({
 const applySettings = (s: any) => {
   if (!s) return
   if (s.selectedPoster !== undefined) selectedPoster.value = s.selectedPoster
-  if (s.selectedLogo !== undefined) selectedLogo.value = s.selectedLogo
+  if (s.selectedLogo !== undefined) chooseLogo(s.selectedLogo)
   if (s.posterFilter !== undefined) posterFilter.value = s.posterFilter
   if (s.posterLanguageFilter !== undefined) posterLanguageFilter.value = s.posterLanguageFilter
   if (s.logoPreference !== undefined) logoPreference.value = s.logoPreference
@@ -1599,7 +1603,27 @@ const applyLogoPreference = () => {
   if (logoMode.value === 'none') return
   const ordered = filteredLogos.value
   if (!ordered.length) return
-  selectedLogo.value = ordered[0]?.url || null
+  const shown = ordered[0]?.url || null
+  selectedLogo.value = shown
+  void matchBatchLogo(shown)
+}
+
+// v2.2.0-beta.12: the order above guesses which logos are white from their
+// file names. Ask for the pick Batch Edit, webhooks and title cards make (it
+// looks at the logos), so the editor starts on the same one. A logo picked
+// here meanwhile, another title or a filtered-out logo keeps what is shown.
+let logoPickSeq = 0
+const matchBatchLogo = async (shown: string | null) => {
+  const seq = ++logoPickSeq
+  const id = tmdbId.value
+  if (!id) return
+  const url = await pickLogo(id, true, { logo_preference: logoPreference.value, logo_mode: logoMode.value })
+  if (seq !== logoPickSeq || id !== tmdbId.value || selectedLogo.value !== shown || url === undefined) return
+  if (url === null || filteredLogos.value.some((l) => l.url === url)) selectedLogo.value = url
+}
+const chooseLogo = (url: string | null) => {
+  logoPickSeq++
+  selectedLogo.value = url
 }
 
 const applyPosterFilter = () => {
@@ -4263,7 +4287,7 @@ watch(tmdbId, () => {
                 class="thumb logo-thumb"
                 :class="{ active: selectedLogo === uploadedLogoUrl }"
                 title="Your uploaded logo"
-                @click="selectedLogo = uploadedLogoUrl"
+                @click="chooseLogo(uploadedLogoUrl)"
               >
                 <img :src="uploadedLogoUrl" alt="" referrerpolicy="no-referrer" />
                 <div class="source-badge">UPLOAD</div>
@@ -4274,7 +4298,7 @@ watch(tmdbId, () => {
                 :key="l.url"
                 class="thumb logo-thumb"
                 :class="{ active: selectedLogo === l.url }"
-                @click="selectedLogo = l.url"
+                @click="chooseLogo(l.url)"
               >
                 <img :src="logoThumbSrc(l)" alt="" @error="onLogoThumbError(l)" />
                 <div class="source-badge">{{ (l.source || 'tmdb').toUpperCase() }}</div>
@@ -4565,7 +4589,7 @@ watch(tmdbId, () => {
 
         <!-- Actions -->
         <div class="acc-actions">
-          <div v-if="!isApiMode" class="pinned-labels">
+          <div v-if="!isApiMode && linkedServers.some(s => s.server_id === 'plex-1')" class="pinned-labels">
             <div class="pinned-labels-title">
               Labels to remove on send
               <span v-if="selectedLabels.size" class="pinned-labels-count">{{ selectedLabels.size }} selected</span>

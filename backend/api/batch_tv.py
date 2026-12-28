@@ -231,6 +231,7 @@ def _process_single_tv_show(
                 template_id=req.template_id,
                 preset_id=req.preset_id,
                 action="failed",
+                server_id=db.get_server_id_for_rating_key(rating_key) or "plex-1",
                 source=source,
                 status="failed",
                 error_message=str(e),
@@ -692,10 +693,20 @@ def _render_all_tv_seasons(
     logger.info("[BATCH TV] '%s' done in %.1fs (rating_key=%s, %d season(s))",
                 show_title, time.time() - _seasons_start, rating_key, len(results))
 
-    return {
+    out = {
         "rating_key": rating_key,
         "show_title": show_title,
         "status": "ok",
         "seasons_processed": len(results),
         "results": results
     }
+    # v2.2.0-beta.12: the show was "ok" even when every poster failed. All
+    # failed: the show failed. Some made: still "ok" (so its extras and retry
+    # queue entry go ahead), with the failures counted.
+    failed = [r for r in results if r.get("status") == "error"]
+    if failed:
+        out["seasons_failed"] = len(failed)
+        if not any(r.get("status") == "ok" for r in results):
+            out["status"] = "error"
+            out["error"] = failed[0].get("error") or "Every poster failed"
+    return out

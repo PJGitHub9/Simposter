@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { extraArtFor, libraryServerIds } from '@/services/thumbTargets'
 // Batch Edit's "Import from MediUX" mode: apply MediUX sets to the selected
 // titles and follow them (Simposter v2 Phase 5b; own mode since v1.9.20).
 // Runs on the server in the background.
@@ -26,7 +27,10 @@ const PIECES_ALL: ApplyPiece[] = ['poster', 'logo', 'backdrop', 'square_art', 't
 const settings = useSettingsStore()
 const ranking = computed(() => settings.mediux.value?.creatorRanking || [])
 // Title cards are for shows (v1.9.24).
-const PIECES = computed<ApplyPiece[]>(() => PIECES_ALL.filter(p => p !== 'title_card' || props.mediaType === 'tv'))
+// v2.2.0-beta.12: and square art and thumb art only when a server of this library takes them.
+const art = computed(() => extraArtFor(libraryServerIds(settings.libraryGroups.value, props.serverId, props.libraryId), settings.mediaServers.value))
+const PIECES = computed<ApplyPiece[]>(() => PIECES_ALL.filter(p =>
+  p === 'title_card' ? props.mediaType === 'tv' : p === 'square_art' ? art.value.squareArt : p === 'thumb' ? art.value.thumbArt : true))
 // v1.9.131: the form starts on pj's defaults (services/batchGuide.ts).
 const START = defaultChoices(PIECES_ALL.filter(p => p !== 'title_card' || props.mediaType === 'tv'), ranking.value.length > 0)
 const pieces = ref<Set<ApplyPiece>>(new Set(START.pieces))
@@ -117,13 +121,13 @@ const switchWarn = computed(() => source.value === 'creator' && !!settings.mediu
 const replaceOn = computed(() => source.value === 'ranking' && replaceUnranked.value && !replaceBlocked.value
   && !startOverOn.value)
 const hasOverlays = computed(() => pieces.value.has('poster') || (props.mediaType === 'tv' && pieces.value.has('title_card')))
-const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop') || pieces.value.has('thumb')
+const showChoices = computed(() => pieces.value.has('poster') || pieces.value.has('backdrop') || (pieces.value.has('thumb') && art.value.thumbArt)
   || (props.mediaType === 'tv' && pieces.value.has('title_card')))
 function fillGaps(): Record<string, string> {
   const out: Record<string, string> = {}
   if (pieces.value.has('poster')) out.poster = fillPoster.value
   if (pieces.value.has('backdrop')) out.backdrop = fillBackdrop.value
-  if (pieces.value.has('thumb')) out.thumb = fillThumb.value
+  if (pieces.value.has('thumb') && art.value.thumbArt) out.thumb = fillThumb.value
   if (props.mediaType === 'tv' && pieces.value.has('title_card')) out.title_card = fillCards.value
   return out
 }
@@ -202,7 +206,7 @@ const nowLine = ref('')
 let timer: number | undefined
 
 const withId = computed(() => props.titles.filter(t => t.tmdb_id))
-const canRun = computed(() => !running.value && withId.value.length > 0 && pieces.value.size > 0 && !!props.libraryId
+const canRun = computed(() => !running.value && withId.value.length > 0 && PIECES.value.some(p => pieces.value.has(p)) && !!props.libraryId
   && (source.value !== 'creator' || !!creator.value.trim()) && (source.value !== 'ranking' || ranking.value.length > 0))
 
 function togglePiece(p: ApplyPiece) {
@@ -324,6 +328,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
       :poster-presets="posterPresets"
       :card-presets="cardPresets"
       :thumb-presets="thumbPresets"
+      :available-pieces="PIECES"
       @close="showGuide = false"
       @apply="applyGuide"
     />
@@ -369,7 +374,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         </label>
       </div>
       <p class="bt-sub">Each title gets the pieces its set has.{{ mediaType === 'tv' ? ' Poster includes the season posters.' : '' }}</p>
-      <p class="bt-sub">Backdrop: the wide background, on every server. Thumb art: the wide tile Jellyfin and Emby show in rows (Plex has none).</p>
+      <p class="bt-sub">Backdrop: the wide background, on every server.<template v-if="art.thumbArt"> Thumb art: the wide tile Jellyfin and Emby show in rows (Plex has none).</template></p>
     </fieldset>
 
     <fieldset class="bt-group" :disabled="running">
@@ -410,7 +415,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
     <fieldset class="bt-group" :disabled="running || !fillOn">
       <legend>5. Fill with</legend>
       <p v-if="!fillOn" class="bt-sub">Not used: nothing is filled (3 and 4 above).</p>
-      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop, Thumb art{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Logo and square art keep the server's.</p>
+      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop{{ art.thumbArt ? ', Thumb art' : '' }}{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Logo and square art keep the server's.</p>
       <label v-if="pieces.has('poster')" class="bt-field mba-row">
         <span>{{ mediaType === 'tv' ? 'Posters and season posters' : 'Poster' }}</span>
         <select v-model="fillPoster" class="bt-select" aria-label="Fill missing posters with">
@@ -427,7 +432,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
           <option value="tmdb">TMDb (textless)</option>
         </select>
       </label>
-      <label v-if="pieces.has('thumb')" class="bt-field mba-row">
+      <label v-if="pieces.has('thumb') && art.thumbArt" class="bt-field mba-row">
         <span>Thumb art</span>
         <select v-model="fillThumb" class="bt-select" aria-label="Fill missing thumb art with">
           <option value="server">Keep the server's</option>

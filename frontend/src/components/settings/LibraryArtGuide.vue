@@ -8,7 +8,7 @@ import { useSettingsStore, type ArtPlan } from '@/stores/settings'
 import { joinPreset, splitPreset, withCardSource, withPiece, withPosterSource } from '@/services/artPlanEdit'
 
 type Ref = { id: string; name?: string }
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: ArtPlan
   isTv: boolean
   libraryName: string
@@ -17,7 +17,8 @@ const props = defineProps<{
   cardPresets: Ref[]
   backdropPresets?: Ref[]  // v1.9.163
   ruleCount: number
-}>()
+  hasThumb?: boolean  // v2.2.0-beta.12: false when no server here takes it
+}>(), { hasThumb: true, backdropPresets: undefined })
 const emit = defineEmits<{ (e: 'close'): void; (e: 'apply', plan: ArtPlan): void }>()
 
 const settings = useSettingsStore()
@@ -126,7 +127,7 @@ const lines = computed<string[]>(() => {
       : bd.source === 'design' ? `Backdrop: made with ${nameOf(props.backdropPresets || [], bd.presetId) || 'a backdrop preset (pick one)'}.`
       : 'Backdrop: TMDb\'s first textless one.')
   const th = p.value.thumb
-  out.push(th.source === 'server' || !th.auto ? `Thumb art: the server keeps its own${th.source === 'server' && th.overlays ? `, with ${nameOf(props.thumbPresets, th.overlayPresetId)}'s overlays (Jellyfin, Emby)` : ''}.`
+  if (props.hasThumb) out.push(th.source === 'server' || !th.auto ? `Thumb art: the server keeps its own${th.source === 'server' && th.overlays ? `, with ${nameOf(props.thumbPresets, th.overlayPresetId)}'s overlays (Jellyfin, Emby)` : ''}.`
     : `Thumb art (Jellyfin, Emby): made with ${nameOf(props.thumbPresets, th.presetId) || 'the poster preset at 16:9'}.`)
   out.push(p.value.scan ? `New ${k} get their artwork as soon as ${arr.value} adds them, and when a library scan finds them.`
     : `New ${k} get their artwork as soon as ${arr.value} adds them (library scans don't look for new ${k}).`)
@@ -141,7 +142,7 @@ const lines = computed<string[]>(() => {
               finish-label="Use these choices" @close="emit('close')" @back="back" @next="next" @finish="emit('apply', plan)">
     <template v-if="step === 'intro'">
       <h3>What should {{ libraryName || 'this library' }} get on its own?</h3>
-      <p>A few questions about this library's artwork: the poster, {{ isTv ? 'season posters, title cards, ' : '' }}the backdrop and thumb art. Each answer fills in the Artwork box, so you can check it before you save.</p>
+      <p>A few questions about this library's artwork: the poster, {{ isTv ? 'season posters, title cards, ' : '' }}{{ hasThumb ? 'the backdrop and thumb art' : 'and the backdrop' }}. Each answer fills in the Artwork box, so you can check it before you save.</p>
       <p class="g-note">Nothing changes until you press Save Changes. A label or tag rule, or a plan set by hand in a title's window, still wins over this.</p>
     </template>
 
@@ -256,8 +257,8 @@ const lines = computed<string[]>(() => {
     </template>
 
     <template v-else-if="step === 'extras'">
-      <h3>Backdrop and thumb art</h3>
-      <p class="g-note">Backdrop: the wide background, on every server. Thumb art: the wide tile Jellyfin and Emby show in rows. Plex has none, and Silo shows its backdrop.</p>
+      <h3>{{ hasThumb ? 'Backdrop and thumb art' : 'Backdrop' }}</h3>
+      <p class="g-note">Backdrop: the wide background, on every server.<template v-if="hasThumb"> Thumb art: the wide tile Jellyfin and Emby show in rows. Plex has none, and Silo shows its backdrop.</template></p>
       <div class="g-block">
         <strong>Backdrop</strong>
         <label class="g-opt"><input type="checkbox" :checked="!!p.backdrop.auto && p.backdrop.source !== 'server'" @change="plan = withPiece(plan, 'backdrop', chk($event) ? { auto: true, source: p.backdrop.source === 'server' ? 'tmdb' : p.backdrop.source } : { auto: false })" />
@@ -286,7 +287,7 @@ const lines = computed<string[]>(() => {
           </select>
         </div>
       </div>
-      <div class="g-block">
+      <div v-if="hasThumb" class="g-block">
         <strong>Thumb art <span class="g-sub">Jellyfin and Emby</span></strong>
         <label class="g-opt"><input type="checkbox" :checked="!!p.thumb.auto && p.thumb.source !== 'server'" @change="plan = withPiece(plan, 'thumb', chk($event) ? { auto: true, source: 'design' } : { auto: false })" />
           <span>Make thumb art for new {{ kind }}</span></label>

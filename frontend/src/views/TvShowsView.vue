@@ -711,7 +711,7 @@ onMounted(async () => {
       <div class="callout">Loading TV shows…</div>
       <LoadingTiles />
     </div>
-    <MovieGrid v-else-if="viewMode === 'grid'" heading="TV Shows" :items="paged" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <MovieGrid v-else-if="viewMode === 'grid'" heading="TV Shows" :items="paged" :total="sorted.length" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
     <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="true" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
     <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
     <div v-if="viewMode === 'grid'" class="toolbar pagination">

@@ -168,6 +168,7 @@
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
               :backdrop-presets="backdropPresets"
+              :has-thumb="hasThumb"
               @update:model-value="onArtPlan"
             />
             <LibraryArtGuide
@@ -179,6 +180,7 @@
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
               :backdrop-presets="backdropPresets"
+              :has-thumb="hasThumb"
               :rule-count="ruleCount"
               @close="showArtGuide = false"
               @apply="(p: ArtPlan) => { onArtPlan(p); showArtGuide = false }"
@@ -359,6 +361,7 @@
 </template>
 
 <script setup lang="ts">
+import { extraArtFor } from '@/services/thumbTargets'
 // Replaces LinkedServerLibraries.vue + StandaloneServerLibraries.vue with one
 // unified card -- a LibraryGroup is just a LibraryGroup now, regardless of
 // whether it happens to have a Plex member, matching the user's own direct
@@ -636,6 +639,8 @@ const whenText = (iso: string | null): string => {
   return mins >= 0 ? `${span} ago` : `in ${span}`
 }
 
+// v2.2.0-beta.12: thumb art choices only when a server here takes it.
+const hasThumb = computed(() => extraArtFor(props.group.members.map(m => m.serverId), settingsStore.mediaServers.value).thumbArt)
 const serverName = (id: string | null) => (id ? mediaServerLabel(id, settingsStore.mediaServers.value) : '?')
 
 const mirrorSummary = computed(() => {

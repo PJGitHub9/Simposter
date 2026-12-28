@@ -7,7 +7,7 @@ import type { ArtPiece, ArtPlan } from '@/stores/settings'
 import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
 
 type Ref = { id: string; name?: string }
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: ArtPlan
   isTv: boolean
   // Poster presets, ids "template:preset".
@@ -16,7 +16,9 @@ const props = defineProps<{
   cardPresets: Ref[]
   // v1.9.161: backdrop presets, for drawing the TMDb backdrop through one.
   backdropPresets?: Ref[]
-}>()
+  // v2.2.0-beta.12: false when no server of this library takes thumb art.
+  hasThumb?: boolean
+}>(), { hasThumb: true, backdropPresets: undefined })
 const emit = defineEmits<{ (e: 'update:modelValue', plan: ArtPlan): void }>()
 
 const plan = computed(() => props.modelValue)
@@ -236,7 +238,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Thumb art -->
-      <section class="ap-piece">
+      <section v-if="hasThumb" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title" title="The wide tile Jellyfin and Emby show in rows. Plex has none. Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">

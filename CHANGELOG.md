@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.2.0-beta.12 (2026-12-28)
+
+### Fixed
+- **Opening a show in the editor lost its TMDb id**: for a show Plex knows only by TVDB id, `GET /api/tv-show/{key}/tmdb` wrote Plex's missing TMDb id over the one a scan had stored, so the editor had no artwork and MediUX and title cards lost the show. It now keeps the stored id, or asks TMDb. If Plex can't be reached, the stored ids are used.
+- **Wrong TMDb id after the first scan**: when Plex lists two TMDb ids for a title, TMDb decides which is right. The wizard's first scan ran before the TMDb key was entered, so it guessed, and the guess was kept until a restart. The wizard now starts that scan after the API keys step, and a guess made without TMDb isn't remembered: the next scan checks again.
+- **A show whose posters all failed counted as done**: Batch Edit with season posters returned `ok` even when every poster failed. Such a show is now `error`; one with only some failures stays `ok` with `seasons_failed`. Both count as failed in the message and stay ticked. A run where everything failed shows a red message and a red activity pill, and one with some failures no longer shows a green one.
+- **Save to disk in the movie editor used the "default" folder**: `{library}` in the save path is now the title's library, also for API calls without a `library_id`. Editor saves are listed in History, and local saves and failures are listed under the title's own server instead of Plex.
+- **Season thumbnails in the show editor** were broken for Jellyfin, Emby and Silo shows.
+- **Choices for servers you don't have** are gone: square art without Plex; thumb art without Jellyfin, Emby or a Silo that takes it (title window, Batch Edit, MediUX import, the artwork plan, its walkthrough and map); the Plex label setting, labels to remove and History's Plex filters. Search can open the thumb art editor. Backup / Restore, Logos and Backdrops no longer say Plex on other servers.
+- **The editor and Batch Edit picked different logos**: the editor went by file names to find white logos. It now asks for the pick Batch Edit, webhooks and title cards make. A logo you pick yourself stays.
+- **Logo and backdrop editors said nothing was cached** when opened from a title's window.
+- **Activity pill**: it moves up when a bar with buttons is at the bottom of the page, instead of covering them.
+- Smaller ones: disk-only runs say "saved" in Batch Results; the wizard's last page says when Auto-send is off; its "Walk me through it" and "Edit" buttons are styled; the library header counts all titles, not the page; the show page of Batch Edit follows Default Sort Order and says "shows"; the selected count uses all titles while filtering; "Import for 1 TV show"; no failed request for collections when no Plex library is picked.
+
 ## v2.2.0-beta.11 (2026-12-28)
 
 ### Changed

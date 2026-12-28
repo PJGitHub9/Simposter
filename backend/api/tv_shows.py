@@ -537,10 +537,20 @@ def api_tv_show_tmdb(rating_key: str):
         logger.debug("[PLEX] GET %s -> %s", url, r.status_code)
     except Exception as e:
         logger.warning("[PLEX] Failed to fetch metadata for TV show %s: %s", rating_key, e)
-        return {"tmdb_id": None, "tvdb_id": None}
+        # The ids from the last scan are better than none.
+        tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
+        return {"tmdb_id": tmdb_id, "tvdb_id": tvdb_id}
 
     tmdb_id = extract_tmdb_id_from_metadata(r.text)
     tvdb_id = extract_tvdb_id_from_metadata(r.text)
+
+    # v2.2.0-beta.12: Plex knows some shows only by TVDB id. Keep the TMDb id a
+    # scan already found (this used to overwrite it with nothing, so the editor
+    # had no artwork and MediUX/title cards lost the show), else ask TMDb.
+    if not tmdb_id:
+        stored_tmdb, stored_tvdb = db.get_ids_for_rating_key(rating_key)
+        tvdb_id = tvdb_id or stored_tvdb
+        tmdb_id = stored_tmdb or tmdb_id_from_tvdb(None, tvdb_id, "[TV]", "", rating_key)
 
     if tmdb_id and not tvdb_id:
         try:
@@ -549,7 +559,8 @@ def api_tv_show_tmdb(rating_key: str):
         except Exception:
             tvdb_id = tvdb_id
 
-    cache.update_tv_tmdb(rating_key, tmdb_id)
+    if tmdb_id:
+        cache.update_tv_tmdb(rating_key, tmdb_id)
     if tvdb_id:
         cache.update_tv_tvdb(rating_key, tvdb_id)
 

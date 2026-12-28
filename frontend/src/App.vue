@@ -4,7 +4,7 @@ import { ref, computed, onMounted, onUnmounted, watch, defineAsyncComponent } fr
 // changelog carries) load when first opened, not with the first page.
 import { useRoute, useRouter } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
-import { thumbSlot } from '@/services/thumbTargets'
+import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
@@ -21,6 +21,7 @@ import SectionTabs, { type SectionTab } from './components/layout/SectionTabs.vu
 import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
 const LogoEditorModal = defineAsyncComponent(() => import('./components/LogoEditorModal.vue'))
 const BackdropEditorModal = defineAsyncComponent(() => import('./components/BackdropEditorModal.vue'))
+const ThumbArtModal = defineAsyncComponent(() => import('./components/ThumbArtModal.vue'))
 const SquareArtModal = defineAsyncComponent(() => import('./components/SquareArtModal.vue'))
 import { useUiStore, type TabKey } from './stores/ui'
 import { useMovies } from './composables/useMovies'
@@ -1132,6 +1133,8 @@ type SearchResultItem = {
   tmdb_id?: string | number
   tvdb_id?: string | number
   library_id?: string | number | null
+  server_id?: string
+  other_servers?: { server_id: string; rating_key: string; library_id?: string | number | null }[]
 }
 
 // Search results already carry logo_url/art_url/square_art_url (GET /api/movies|tv-shows
@@ -1145,6 +1148,12 @@ const pendingSearchItem = ref<SearchResultItem | null>(null)
 const activeSearchLogoItem = ref<any>(null)
 const activeSearchBackdropItem = ref<any>(null)
 const activeSearchSquareArtItem = ref<any>(null)
+const activeSearchThumbArtItem = ref<any>(null)
+// Square art and thumb art only for a title on a server that takes them.
+const searchItemArt = computed(() => {
+  const i = pendingSearchItem.value
+  return extraArtFor([i?.server_id || 'plex-1', ...(i?.other_servers || []).map(s => s.server_id)], settings.mediaServers.value)
+})
 
 const openPosterEditorFor = (item: SearchResultItem) => {
   const mediaType = item.mediaType || 'movie'
@@ -1176,7 +1185,16 @@ const handleSearchChoice = (choice: SearchEditChoice) => {
   } else if (choice === 'backdrop') {
     activeSearchBackdropItem.value = { ...item, is_tv: isTv }
   } else if (choice === 'square-art') {
-    activeSearchSquareArtItem.value = { ...item, mediaType: item.mediaType || 'movie' }
+    // Square art goes to the Plex copy, whichever server's copy the search shows.
+    const plex = (item.server_id || 'plex-1') === 'plex-1' ? null : (item.other_servers || []).find(s => s.server_id === 'plex-1')
+    activeSearchSquareArtItem.value = {
+      ...item, mediaType: item.mediaType || 'movie',
+      ...(plex ? { key: plex.rating_key, server_id: 'plex-1', library_id: plex.library_id ?? null } : {}),
+    }
+  } else if (choice === 'thumb-art') {
+    activeSearchThumbArtItem.value = {
+      ...item, mediaType: item.mediaType || 'movie', server_id: item.server_id || 'plex-1', other_servers: item.other_servers || [],
+    }
   }
 }
 
@@ -1272,6 +1290,8 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     <SearchEditChoiceModal
       v-if="pendingSearchItem"
       :item="pendingSearchItem"
+      :square-art="searchItemArt.squareArt"
+      :thumb-art="searchItemArt.thumbArt"
       @close="pendingSearchItem = null"
       @choose="handleSearchChoice"
     />
@@ -1284,6 +1304,11 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
       v-if="activeSearchBackdropItem"
       :item="activeSearchBackdropItem"
       @close="activeSearchBackdropItem = null"
+    />
+    <ThumbArtModal
+      v-if="activeSearchThumbArtItem"
+      :item="activeSearchThumbArtItem"
+      @close="activeSearchThumbArtItem = null"
     />
     <SquareArtModal
       v-if="activeSearchSquareArtItem"

@@ -56,7 +56,7 @@ Libraries with the same name on different servers are put in one **library group
 
 <img src="../images/wizard-api-keys.png" alt="API keys" width="420">
 
-**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](../guide/collections.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets.
+**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](../guide/collections.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets and starts the first scan of your libraries.
 
 ## 6. Your poster look
 

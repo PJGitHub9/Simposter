@@ -265,6 +265,7 @@ defineExpose({ apply, changed, planGroupIds })
           :poster-presets="posterPresets"
           :thumb-presets="thumbPresets"
           :card-presets="cardPresets"
+          :has-thumb="hasThumbServer(g)"
           @update:model-value="onPlan(g.id, $event)"
         />
         <div v-if="hasArrKind(g.mediaType)" class="ob-key-row">
@@ -310,6 +311,7 @@ defineExpose({ apply, changed, planGroupIds })
       :poster-presets="posterPresets"
       :thumb-presets="thumbPresets"
       :card-presets="cardPresets"
+      :has-thumb="hasThumbServer(guideGroup)"
       :rule-count="local[guideGroup.id]!.rules.length"
       @close="guideFor = null"
       @apply="onGuide"

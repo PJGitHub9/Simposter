@@ -477,7 +477,7 @@ def _run_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], 
                 # _is_batch_cancel_requested()) is neither a success nor a
                 # real failure, so it's counted separately rather than
                 # inflating failed_count for something the user asked for.
-                if result.get("status") == "ok":
+                if result.get("status") == "ok" and not result.get("seasons_failed"):
                     success_count += 1
                 elif result.get("status") == "cancelled":
                     cancelled_count += 1
@@ -574,6 +574,8 @@ def _run_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], 
         "state": "cancelled" if was_cancelled else "done",
         "finished_at": datetime.now(timezone.utc).isoformat(),
         "current_step": "Stopped" if was_cancelled else "Finished",
+        # Nothing worked: the activity tray shows it as failed, not done.
+        "error": f"{failed_count} failed. See Batch Results." if failed_count and not success_count and not was_cancelled else None,
         "cancel_requested": False,
     })
 

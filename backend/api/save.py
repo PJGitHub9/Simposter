@@ -3,6 +3,7 @@ from typing import Optional, Tuple
 from io import BytesIO
 from PIL import Image, PngImagePlugin
 
+from .. import database as db
 from ..config import logger, get_media_folder_name
 from ..rendering import render_poster_image
 from ..schemas import SaveRequest
@@ -216,7 +217,6 @@ def api_save(req: SaveRequest):
 
     # Load preset season_options if rendering a season (same logic as preview endpoint)
     if req.preset_id:
-        from .. import database as db
         preset = db.get_preset(req.template_id or "uniformlogo", req.preset_id)
         if preset:
             # Check if this is a season render based on season_text presence
@@ -266,7 +266,12 @@ def api_save(req: SaveRequest):
     )
 
     # Resolve library label for template substitution (prefer display name/title over id)
-    library_label = resolve_library_label(req.library_id)
+    # A request without a library (older pages, API calls) uses the library the
+    # title was scanned from, instead of the "default" folder.
+    library_id = req.library_id
+    if not library_id and req.rating_key and not req.is_collection:
+        library_id = db.get_library_id_for_rating_key(req.rating_key)
+    library_label = resolve_library_label(library_id)
 
     fmt_settings = get_output_format_settings()
 
@@ -298,7 +303,7 @@ def api_save(req: SaveRequest):
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Embed library metadata into the image
-    img = embed_library_metadata(img, req.library_id, library_label, req.movie_title, str(req.movie_year) if req.movie_year else None)
+    img = embed_library_metadata(img, library_id, library_label, req.movie_title, str(req.movie_year) if req.movie_year else None)
 
     # Save using the correct format based on user's output format setting
     pil_format = fmt_settings["pil_format"]
@@ -307,7 +312,7 @@ def api_save(req: SaveRequest):
     if pil_format == "PNG" or file_ext == '.png':
         # For PNG, properly embed metadata in PNG chunks
         pnginfo = PngImagePlugin.PngInfo()
-        pnginfo.add_text("simposter_library_id", str(req.library_id or ""))
+        pnginfo.add_text("simposter_library_id", str(library_id or ""))
         pnginfo.add_text("simposter_library_name", str(library_label or ""))
         pnginfo.add_text("simposter_movie_title", str(req.movie_title or ""))
         pnginfo.add_text("simposter_movie_year", str(req.movie_year or ""))
@@ -331,7 +336,7 @@ def api_save(req: SaveRequest):
         # EXIF UserComment tag (0x9286) - store as JSON for easy parsing
         import json
         metadata_json = json.dumps({
-            "simposter_library_id": str(req.library_id or ""),
+            "simposter_library_id": str(library_id or ""),
             "simposter_library_name": str(library_label or ""),
             "simposter_movie_title": str(req.movie_title or ""),
             "simposter_movie_year": str(req.movie_year or ""),
@@ -343,4 +348,19 @@ def api_save(req: SaveRequest):
         img_rgb.save(out_path, "JPEG", quality=fmt_settings["quality"], exif=exif_bytes, subsampling=0)
 
     logger.info("Saved poster to %s (library: %s)", out_path, library_label)
+    # v2.2.0-beta.12: listed in History like a Batch Edit save. Square art saves
+    # here too, under its own file name: not a poster, so not listed.
+    if req.rating_key and (req.filename or "poster.jpg") == "poster.jpg":
+        try:
+            season = "" if not req.is_tv or req.season_index is None else (
+                " - Specials" if req.season_index == 0 else f" - Season {req.season_index}")
+            db.record_poster_history(
+                rating_key=req.rating_key, library_id=str(library_id or ""),
+                title=f"{req.movie_title}{season}", year=req.movie_year,
+                template_id=req.template_id, preset_id=req.preset_id,
+                action="saved_local", save_path=str(out_path), source="manual",
+                server_id=db.get_server_id_for_rating_key(req.rating_key) or "plex-1",
+            )
+        except Exception as e:
+            logger.debug("[SAVE] Couldn't record history for %s: %s", req.rating_key, e)
     return {"status": "ok", "saved_path": out_path}

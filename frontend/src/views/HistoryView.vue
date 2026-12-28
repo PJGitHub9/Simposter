@@ -780,10 +780,10 @@ onMounted(async () => {
           <span>Action</span>
           <select v-model="selectedAction" @change="fetchHistory">
             <option value="all">All Actions</option>
-            <option value="sent_to_plex">Sent to Plex</option>
-            <option value="resent_to_plex">Resent to Plex</option>
-            <option value="sent_to_media_server">Synced to Linked Server</option>
-            <option value="resent_to_media_server">Resent to Linked Server</option>
+            <option v-if="settings.plexActive.value" value="sent_to_plex">Sent to Plex</option>
+            <option v-if="settings.plexActive.value" value="resent_to_plex">Resent to Plex</option>
+            <option value="sent_to_media_server">{{ settings.plexActive.value ? 'Synced to Linked Server' : 'Sent to Server' }}</option>
+            <option value="resent_to_media_server">{{ settings.plexActive.value ? 'Resent to Linked Server' : 'Resent to Server' }}</option>
             <option value="overlay_refresh">Overlay Refreshed</option>
             <option value="overlay_removed">Overlays Removed</option>
             <option value="overlay_only_sent">Overlays Applied</option>

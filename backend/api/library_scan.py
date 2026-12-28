@@ -35,6 +35,8 @@ def _get_plex_collections(lib_ids: Optional[List[str]] = None) -> List[dict]:
 
     items: List[dict] = []
     for lib_id in lib_ids:
+        if not lib_id:
+            continue  # no Plex library picked
         try:
             url = f"{settings.PLEX_URL}/library/sections/{lib_id}/all?type=18"
             r = plex_session.get(url, headers=plex_headers(), timeout=10)

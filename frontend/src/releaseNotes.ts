@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.12',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Shows Plex knows only by TVDB id keep their artwork, MediUX sets and title cards after you open them in the editor.',
+          'The first scan no longer picks the wrong movie when Plex lists two TMDb ids. If a title has the wrong artwork, scan its library again.',
+          'Batch Edit says so when a show\'s posters fail, and keeps that show ticked so you can run it again.',
+          'Save to disk in the movie editor uses the library\'s folder, and shows up in History.',
+          'Season thumbnails show in the editor for Jellyfin, Emby and Silo.',
+          'The editor starts on the same logo Batch Edit uses.',
+          'The logo and backdrop editors show the current artwork when opened from a title.',
+          'Square art, thumb art and Plex label choices are hidden when you have no server that uses them.',
+          'The activity pill no longer covers buttons at the bottom of the page.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.11',
     date: '2026-12-28',
     sections: [

@@ -309,7 +309,7 @@ onMounted(() => {
     <div class="page-header">
       <div>
         <h1 class="page-title">Backup / Restore</h1>
-        <p class="page-subtitle">Back up your current Plex posters, logos, backdrops, and square art, and restore them later</p>
+        <p class="page-subtitle">Back up this library's current artwork on your media server, and restore it later</p>
       </div>
       <button class="btn-refresh" @click="fetchStatus" :disabled="loading || actionInProgress">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -406,7 +406,7 @@ onMounted(() => {
         </div>
 
         <p class="section-desc">
-          Choose what to restore, then place files in the backup folder below. Restore will auto-match filenames to your Plex library, or you can manually assign them.
+          Choose what to restore, then place files in the backup folder below. Restore will auto-match filenames to this library, or you can manually assign them.
         </p>
 
         <!-- Asset type selector -->
@@ -488,7 +488,7 @@ onMounted(() => {
 
         <div v-if="previewLoading" class="preview-loading">
           <div class="spinner"></div>
-          <p>Matching backup files to Plex library...</p>
+          <p>Matching backup files to this library...</p>
         </div>
 
         <template v-else>
@@ -534,7 +534,7 @@ onMounted(() => {
                    item.match_type === 'name_match' ? 'Name' :
                    item.match_type === 'manual' ? 'Manual' : 'No Match' }}
               </span>
-              <button class="btn-assign" @click="openAssign(item)" :title="item.rating_key ? 'Change match' : 'Assign to Plex item'">
+              <button class="btn-assign" @click="openAssign(item)" :title="item.rating_key ? 'Change match' : 'Assign to a title'">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -560,7 +560,7 @@ onMounted(() => {
     <div v-if="assigningItem" class="modal-overlay assign-overlay" @click.self="assigningItem = null">
       <div class="assign-modal">
         <div class="assign-header">
-          <h3>Assign to Plex Item</h3>
+          <h3>Assign to a title</h3>
           <p class="assign-file">{{ assigningItem.filename }}</p>
           <button class="btn-close" @click="assigningItem = null">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

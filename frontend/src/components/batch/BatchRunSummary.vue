@@ -182,7 +182,8 @@ function runLabel(r: RunSummary): string {
   else if (r.state === 'interrupted') parts.push('interrupted')
   else if (r.failed) parts.push(`${r.failed} failed`)
   else if (r.not_sent) parts.push(`${r.not_sent} not sent`)
-  else parts.push(`${r.ok} sent`)
+  // Save to disk only: nothing was sent.
+  else parts.push(`${r.ok} ${!r.targets?.servers?.length && r.targets?.save_locally ? 'saved' : 'sent'}`)
   return parts.filter(Boolean).join(' — ')
 }
 

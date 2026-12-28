@@ -347,6 +347,7 @@ def _render_and_save_poster(
                     action="saved_local",
                     save_path=str(save_path),
                     source=source,
+                    server_id=item_server_id or "plex-1",
                     poster_fallback_used=poster_fallback_used,
                     poster_fallback_template=poster_fallback_template,
                     poster_fallback_preset=poster_fallback_preset,

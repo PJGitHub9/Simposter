@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useBottomBar } from '@/composables/useBottomBar'
 // v1.9.110: a bar that stays at the bottom of Batch Edit once titles are
 // picked: the count, the preset, and Process, so the settings at the top
 // never need scrolling back to.
-defineProps<{
+const props = defineProps<{
   count: number
   total: number
   noun: string
@@ -23,10 +25,14 @@ const emit = defineEmits<{
   (e: 'settings'): void
   (e: 'guide'): void
 }>()
+// "1 TV show", not "1 TV shows".
+const countNoun = computed(() => props.count === 1 ? props.noun.replace(/s$/, '') : props.noun)
+const bar = ref<HTMLElement | null>(null)
+useBottomBar(bar)
 </script>
 
 <template>
-  <div v-if="count > 0 || processing" class="batch-bar" role="region" aria-label="Selected titles">
+  <div v-if="count > 0 || processing" ref="bar" class="batch-bar" role="region" aria-label="Selected titles">
     <strong class="bb-count" v-flash:pop="count">{{ count }} selected</strong>
     <button v-if="count < total" type="button" class="bb-link" @click="emit('select-all')">Select all {{ total }}</button>
     <button type="button" class="bb-link muted" @click="emit('clear')">Clear</button>
@@ -35,7 +41,7 @@ const emit = defineEmits<{
       <span class="bb-preset">Preset: <b>{{ presetName || 'none picked' }}</b></span>
       <button type="button" class="bb-ghost" @click="emit('settings')">Change settings</button>
       <button type="button" class="bb-primary" :class="{ busy: processing }" :disabled="!canProcess" :title="processing ? progress : undefined" @click="emit('process')">
-        {{ processing ? (progress || 'Processing…') : `Process ${count} ${noun}` }}
+        {{ processing ? (progress || 'Processing…') : `Process ${count} ${countNoun}` }}
       </button>
     </template>
     <template v-else-if="mode === 'cards'">
@@ -47,7 +53,7 @@ const emit = defineEmits<{
       <button type="button" class="bb-ghost" :disabled="processing" @click="emit('guide')">Walk me through it</button>
       <button v-if="hasResults && !processing" type="button" class="bb-ghost" @click="emit('settings')">See results</button>
       <button type="button" class="bb-primary" :class="{ busy: processing }" :disabled="!canImport || processing" :title="processing ? progress : undefined" @click="emit('process')">
-        {{ processing ? (progress || 'Importing…') : `Import for ${count} ${noun}` }}
+        {{ processing ? (progress || 'Importing…') : `Import for ${count} ${countNoun}` }}
       </button>
     </template>
   </div>

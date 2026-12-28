@@ -923,6 +923,11 @@ def _pick_tmdb_id(tmdb_ids: List[int], imdb_id: Optional[str]) -> int:
         return _TMDB_PICKS[key]
     chosen = tmdb_ids[0]
     if imdb_id:
+        # v2.2.0-beta.12: a choice made without TMDb (no API key yet, as in the
+        # first scan of the setup wizard, or TMDb unreachable) is only a guess:
+        # don't remember it, so the next scan checks again.
+        if not settings.TMDB_API_KEY:
+            return chosen
         try:
             from .tmdb_client import find_tmdb_ids_by_imdb
             matches = [i for i in find_tmdb_ids_by_imdb(imdb_id) if i in tmdb_ids]
@@ -930,6 +935,7 @@ def _pick_tmdb_id(tmdb_ids: List[int], imdb_id: Optional[str]) -> int:
                 chosen = matches[0]
         except Exception as e:
             logger.debug("[TMDB] Couldn't check IMDb %s against TMDb ids %s: %s", imdb_id, tmdb_ids, e)
+            return chosen
     logger.info("[TMDB] Plex lists several TMDb ids %s (IMDb %s); using %s", tmdb_ids, imdb_id or "none", chosen)
     _TMDB_PICKS[key] = chosen
     return chosen

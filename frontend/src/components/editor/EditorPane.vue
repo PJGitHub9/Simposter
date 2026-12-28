@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pickLogo } from '@/services/logoPick'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { candidateThumb, mediuxDisplayUrl } from '@/services/mediuxImage'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
@@ -1311,7 +1312,27 @@ const applyLogoPreference = () => {
   if (logoMode.value === 'none') return
   const ordered = filteredLogos.value
   if (!ordered.length) return
-  selectedLogo.value = ordered[0]?.url || null
+  const shown = ordered[0]?.url || null
+  selectedLogo.value = shown
+  void matchBatchLogo(shown)
+}
+
+// v2.2.0-beta.12: the order above guesses which logos are white from their
+// file names. Ask for the pick Batch Edit, webhooks and title cards make (it
+// looks at the logos), so the editor starts on the same one. A logo picked
+// here meanwhile, another title or a filtered-out logo keeps what is shown.
+let logoPickSeq = 0
+const matchBatchLogo = async (shown: string | null) => {
+  const seq = ++logoPickSeq
+  const id = tmdbId.value
+  if (!id) return
+  const url = await pickLogo(id, (props.movie.mediaType || 'movie') === 'tv-show', { logo_preference: logoPreference.value, logo_mode: logoMode.value })
+  if (seq !== logoPickSeq || id !== tmdbId.value || selectedLogo.value !== shown || url === undefined) return
+  if (url === null || filteredLogos.value.some((l) => l.url === url)) selectedLogo.value = url
+}
+const chooseLogo = (url: string | null) => {
+  logoPickSeq++
+  selectedLogo.value = url
 }
 
 const applyPosterFilter = () => {
@@ -1612,7 +1633,10 @@ const doPreview = async () => {
 
 const doSave = async () => {
   if (isApiMode.value || !bgUrl.value) return
-  const res = await render.save(props.movie, bgUrl.value, logoUrl.value, optionsPayload.value, selectedTemplate.value, selectedPreset.value)
+  // v2.2.0-beta.12: with the title's library, so {library} in the save path is
+  // its name and not "default".
+  const libraryId = props.movie.library_id != null ? String(props.movie.library_id) : null
+  const res = await render.save(props.movie, bgUrl.value, logoUrl.value, optionsPayload.value, selectedTemplate.value, selectedPreset.value, libraryId)
   if (!res) {
     notifyError(render.error.value || 'Save failed')
   } else if (typeof res.saved_path === 'string') {
@@ -2511,7 +2535,7 @@ watch(
                 class="thumb logo-thumb"
                 :class="{ active: selectedLogo === uploadedLogoUrl }"
                 title="Your uploaded logo"
-                @click="selectedLogo = uploadedLogoUrl"
+                @click="chooseLogo(uploadedLogoUrl)"
               >
                 <img :src="uploadedLogoUrl" alt="" referrerpolicy="no-referrer" />
                 <div class="source-badge">UPLOAD</div>
@@ -2522,7 +2546,7 @@ watch(
                 :key="l.url"
                 class="thumb logo-thumb"
                 :class="{ active: selectedLogo === l.url }"
-                @click="selectedLogo = l.url"
+                @click="chooseLogo(l.url)"
               >
                 <img :src="logoThumbSrc(l)" alt="" @error="onLogoThumbError(l)" />
                 <div class="source-badge">{{ (l.source || 'tmdb').toUpperCase() }}</div>
@@ -2813,7 +2837,7 @@ watch(
 
         <!-- Actions -->
         <div class="acc-actions">
-          <div v-if="!isApiMode" class="pinned-labels">
+          <div v-if="!isApiMode && linkedServers.some(s => s.server_id === 'plex-1')" class="pinned-labels">
             <div class="pinned-labels-title">
               Labels to remove on send
               <span v-if="selectedLabels.size" class="pinned-labels-count">{{ selectedLabels.size }} selected</span>

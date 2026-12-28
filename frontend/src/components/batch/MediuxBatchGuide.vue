@@ -17,6 +17,8 @@ const props = defineProps<{
   posterPresets: PosterPreset[]
   cardPresets: { id: string; name: string; overlays: boolean }[]
   thumbPresets?: ThumbPresetRef[]
+  // v2.2.0-beta.12: the pieces this library's servers take.
+  availablePieces?: ApplyPiece[]
 }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'apply', c: BatchChoices): void }>()
 
@@ -24,7 +26,8 @@ const c = reactive<BatchChoices>(JSON.parse(JSON.stringify(props.start)))
 const isTv = computed(() => props.mediaType === 'tv')
 const kind = computed(() => (isTv.value ? 'shows' : 'movies'))
 const allPieces = computed<ApplyPiece[]>(() => (['poster', 'logo', 'backdrop', 'square_art', 'thumb', 'title_card'] as ApplyPiece[])
-  .filter(p => p !== 'title_card' || isTv.value))
+  .filter(p => p !== 'title_card' || isTv.value)
+  .filter(p => !props.availablePieces || props.availablePieces.includes(p)))
 function toggle(p: ApplyPiece) {
   c.pieces = c.pieces.includes(p) ? c.pieces.filter(x => x !== p) : [...c.pieces, p]
 }

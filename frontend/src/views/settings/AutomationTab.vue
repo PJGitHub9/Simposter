@@ -487,7 +487,7 @@ const webhookInstructions = computed(() => {
         <span>Send the logo with each poster</span>
       </label>
       <p class="help-text" style="margin: -8px 0 12px 0;">From the editor and Batch Edit (which has its own box starting from this).</p>
-      <label>
+      <label v-if="settingsStore.plexActive.value">
         <span class="label-text">Plex label to add <span class="plex-only-tag">Plex only</span></span>
         <input
           type="text"

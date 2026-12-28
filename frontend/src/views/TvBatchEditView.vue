@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { afterBatchRun, plexIsSendTarget } from '@/services/batchEdit'
+import { afterBatchRun, batchOutcome, plexIsSendTarget } from '@/services/batchEdit'
+import { thumbSlot } from '@/services/thumbTargets'
 import { loadBackdropPresets } from '@/services/thumbPresets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -55,7 +56,7 @@ type Season = {
 }
 
 
-const { success, error: showError } = useNotification()
+const { success, info, error: showError } = useNotification()
 const { tvShows: tvShowsCache, tvShowsLoaded: tvShowsLoadedFlag } = useTvShows()
 const settings = useSettingsStore()
 const runSummary = ref<InstanceType<typeof BatchRunSummary> | null>(null)
@@ -69,8 +70,10 @@ const selectedShows = ref<Set<string>>(new Set())
 const searchQuery = ref('')
 const filterLabel = ref<string>('')
 const filterMode = ref<string>('')
-const sortBy = ref<'title' | 'year' | 'addedAt'>('title')
-const sortOrder = ref<'asc' | 'desc'>('asc')
+// Default Sort Order (Settings), as on the movie page.
+const [defaultField, defaultOrder] = (settings.defaultSort?.value || 'title-asc').split('-')
+const sortBy = ref<'title' | 'year' | 'addedAt'>((defaultField === 'added' ? 'addedAt' : defaultField) as 'title' | 'year' | 'addedAt')
+const sortOrder = ref<'asc' | 'desc'>(defaultOrder as 'asc' | 'desc')
 const sortKey = computed({
   get: () => `${sortBy.value}-${sortOrder.value}`,
   set: (val: string) => {
@@ -190,6 +193,8 @@ const plexAvailable = computed(() => plexIsSendTarget(
   libraryGroupPref.group.value ? libraryGroupPref.group.value.members.map(m => m.serverId) : null,
   currentServer.value))
 watch(plexAvailable, (ok) => { if (!ok) sendToPlex.value = false })
+// v2.2.0-beta.12: Thumb art shows only when a linked server takes it.
+const thumbAvailable = computed(() => otherServerOptions.value.some(o => thumbSlot(o.id, settings.mediaServers.value) !== null))
 const hasAnySendTarget = computed(() => sendToPlex.value || selectedTargets.value.size > 0)
 // Which server's poster/identity the grid displays (Quirk #85's exact pattern,
 // reused from MoviesView.vue/BatchEditView.vue) -- re-fetches so merged items
@@ -607,7 +612,7 @@ const processBatch = async () => {
       source_server_id: currentServer.value || undefined,
       include_leave_alone: includeLeaveAlone.value,
       send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
-      send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
+      send_thumb_art: thumbAvailable.value && selectedTargets.value.size > 0 && sendThumbArt.value,
       thumb_preset_id: thumbPresetId.value || null,
       backdrop_preset_id: (sendBackdrops.value && backdropPresetId.value) || null,
       include_series: includeSeries.value,
@@ -639,11 +644,10 @@ const processBatch = async () => {
     await runSummary.value?.refresh(data.run_id)
 
     const results: any[] = data.results || []
-    const failedCount = results.filter(r => r.status === 'error').length
-    const succeededCount = results.filter(r => r.status === 'ok').length
-    let message = `Batch complete: ${succeededCount} succeeded`
-    if (failedCount > 0) message += `, ${failedCount} failed — see Batch Results`
-    success(message)
+    const outcome = batchOutcome(results)
+    if (outcome.kind === 'error') showError(outcome.message)
+    else if (outcome.kind === 'info') info(outcome.message)
+    else success(outcome.message)
 
     // Refresh status for sent/saved indicators
     await fetchPosterStatus()
@@ -900,7 +904,7 @@ const previewImage = ref<string | null>(null)
 // Thumb art preview under the poster while "Send thumb art" is ticked (v1.9.76)
 const thumbPreview = useBatchThumbPreview({
   apiBase,
-  enabled: computed(() => sendThumbArt.value && selectedTargets.value.size > 0),
+  enabled: computed(() => thumbAvailable.value && sendThumbArt.value && selectedTargets.value.size > 0),
   ratingKey: computed(() => currentPreviewMovie.value?.key),
   templateId: selectedTemplate,
   presetId: selectedPreset,
@@ -1466,7 +1470,7 @@ onMounted(async () => {
             <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
             Backdrops
           </label>
-          <label class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
+          <label v-if="thumbAvailable" class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
             title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
             <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
             Thumb art
@@ -1477,12 +1481,12 @@ onMounted(async () => {
           <option value="">Backdrop: TMDb, as it is</option>
           <option v-for="p in backdropPresetList" :key="p.id" :value="p.id">Backdrop: {{ p.name || p.id }}</option>
         </select>
-        <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
+        <select v-if="thumbAvailable && sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
           aria-label="Thumb art preset" title="Which look the thumb art uses">
           <option value="">Thumb art: this poster preset, fitted to 16:9</option>
           <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
         </select>
-        <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to. Thumb art is for Jellyfin and Emby.</p>
+        <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to.<template v-if="thumbAvailable"> Thumb art is for Jellyfin and Emby.</template></p>
       </fieldset>
 
       <fieldset v-if="sendToPlex && allLabels.length > 0" class="bt-group" :disabled="processing">
@@ -1604,9 +1608,9 @@ onMounted(async () => {
 
       <div class="selection-row">
         <div class="selection-summary">
-          <h3>{{ selectedShows.size }} of {{ moviesWithPosters.length }} selected</h3>
+          <h3>{{ selectedShows.size }} of {{ tvShows.length }} selected</h3>
           <span v-if="filteredMovies.length > posterLimit" class="limit-notice">
-            Showing {{ posterLimit }} of {{ filteredMovies.length }} movies
+            Showing {{ posterLimit }} of {{ filteredMovies.length }} shows
           </span>
         </div>
         <div class="selection-actions">
@@ -1728,7 +1732,7 @@ onMounted(async () => {
         </div>
 
         <!-- Thumb art preview (Send thumb art ticked) -->
-        <div v-if="sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
+        <div v-if="thumbAvailable && sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
           <p class="preview-thumb-label">Thumb art</p>
           <div class="preview-thumb">
             <div v-if="thumbPreviewLoading" class="preview-loading">Rendering...</div>

@@ -25,6 +25,8 @@ const props = defineProps<{
   items: Entry[]
   cachedKeys?: Set<string>
   isTV?: boolean
+  // All titles, when `items` is one page of them.
+  total?: number
 }>()
 
 // A card's own `.key` is whichever server currently "wins" the merged-grid
@@ -70,7 +72,7 @@ const emit = defineEmits<{
   <section class="grid-block">
     <div class="heading-row">
       <h2>{{ heading }}</h2>
-      <p class="count">{{ items.length }} items</p>
+      <p class="count">{{ total ?? items.length }} items</p>
     </div>
     <div class="grid">
       <MovieCard

@@ -7,13 +7,31 @@
 export interface BatchRunResult {
   rating_key?: string | number | null
   status?: string
+  // A show's own posters (series and seasons).
+  results?: { status?: string }[] | null
+}
+
+/** v2.2.0-beta.12: a show counts as failed when any of its posters failed,
+ *  like Batch Results counts it, not only when the whole show did. */
+export function runFailed(r: BatchRunResult | null | undefined): boolean {
+  return !!r && (r.status === 'error' || (r.results || []).some((s) => s?.status === 'error'))
+}
+
+/** The message after a run: green only when nothing failed. */
+export function batchOutcome(results: BatchRunResult[] | null | undefined): { kind: 'success' | 'info' | 'error'; message: string } {
+  const list = results || []
+  const failed = list.filter(runFailed).length
+  const ok = list.filter((r) => r.status === 'ok' && !runFailed(r)).length
+  if (!failed) return { kind: ok ? 'success' : 'info', message: `Batch complete: ${ok} succeeded` }
+  if (!ok) return { kind: 'error', message: `Batch failed: ${failed} failed. See Batch Results.` }
+  return { kind: 'info', message: `Batch complete: ${ok} succeeded, ${failed} failed. See Batch Results.` }
 }
 
 /** Keys of the selected titles whose run failed, in selection order. */
 export function failedKeysToKeep(results: BatchRunResult[] | null | undefined, selected: Iterable<string>): string[] {
   const failed = new Set(
     (results || [])
-      .filter((r) => r && r.status === 'error' && r.rating_key != null && r.rating_key !== '')
+      .filter((r) => runFailed(r) && r.rating_key != null && r.rating_key !== '')
       .map((r) => String(r.rating_key)),
   )
   return Array.from(selected).filter((key) => failed.has(String(key)))
