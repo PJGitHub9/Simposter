@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.2.0-beta.19 (2026-12-28)
+
+Brings over v2.1.15 and v2.1.16 from dev.
+
+### Fixed
+- **Movies with no TMDb id on Jellyfin/Emby get a poster**: a movie the media server knows only by IMDb id, on a setup with no TMDb key, failed Batch Edit and webhooks with "No TMDb ID found.", while its preview worked. With no TMDb id, or no TMDb key, batch now draws the preset on the media server's own poster, never on one that already has Simposter's overlays (it uses the clean copy, or the art Simposter last drew on). No logo is added, and designs built from TMDb art get the server's poster as it is, with the preset's overlays and effects.
+- **The TMDb id is found another way**: with no TMDb id in the library cache, Batch Edit and the preview ask the Jellyfin/Emby server again (a movie identified after the last scan). A requested title gets Seerr's TMDb id (no key needed), and with a TMDb key an IMDb-only movie is matched on TMDb, in scans too. ProviderIds are read in any case ("tmdb", "TMDb").
+- **No TMDb key is no longer an error**: it's said once at info level, instead of an ERROR per lookup that the Logs page listed as "TMDb request failed"; the preview and batch say why they used the server's poster.
+- **Overlay Refresh draws a changed Seerr requester picture**: pictures were kept a week by their link, which Seerr keeps when a picture changes. Each run now downloads them again, a new picture counts as a change, and a second refresh of the same title no longer reuses the first render. Posters with a requester picture are redrawn once on the first refresh after updating.
+- **Seerr requester on a title with no TMDb id**: requests are also matched by the title's item id on the media server (Jellyseerr's Jellyfin/Emby id, Overseerr's Plex key, kept apart) and its IMDb id.
+
 ## v2.2.0-beta.18 (2026-12-28)
 
 ### Added

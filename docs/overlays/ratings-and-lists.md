@@ -106,11 +106,11 @@ A season nobody requested has no Seerr values, so `Requested by` layers aren't d
 - **Image layer**: set its **Source** to *Seerr: avatar of whoever requested it*.
 - **Next to text**: a Kometa-placed **Text** layer can put it beside the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`.
 - **Round** cuts it to a circle; at scale 1 it's 150 px square.
-- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar), and are kept for a week.
+- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar). Each Overlay Refresh run downloads them again, so a changed picture is drawn on the next refresh (v2.1.15, v2.2.0-beta.19); between runs they're kept for up to a week.
 - In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
 
 - Declined requests are ignored; pending, approved and available ones count.
-- Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A season poster uses the requests for that season (see above).
+- Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A title your server knows by no TMDb ID (for example a Jellyfin movie with only an IMDb ID) is matched by its item ID on the server, which Jellyseerr and Overseerr keep, or by its IMDb ID (v2.1.16); Simposter then keeps Seerr's TMDb ID for it, so no TMDb key is needed. A season poster uses the requests for that season (see above).
 - Requests are fetched at most once an hour (Overlay Refresh fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an [Overlay Refresh](refresh.md).
 
 Example: a text layer `Requested by {requested_by}`. Titles nobody requested (added by hand) get no layer.
