@@ -102,6 +102,13 @@ const serverRatingSources = [
   { value: 'jellyfin', label: 'Jellyfin / Emby' },
 ]
 // v2.2.0-beta.12: only the servers you have, plus whatever is picked now.
+const ratingNote = computed(() => {
+  const kinds = (settingsStore.mediaServers.value || []).filter(s => s.enabled).map(s => s.type)
+  const out: string[] = []
+  if (settingsStore.plexActive.value) out.push("Plex uses the library's audience rating (as Kometa does).")
+  if (kinds.includes('jellyfin') || kinds.includes('emby')) out.push('Jellyfin/Emby use the community rating.')
+  return out.join(' ')
+})
 function shownServerSources(picked: string) {
   const kinds = (settingsStore.mediaServers.value || []).filter(s => s.enabled).map(s => s.type)
   return serverRatingSources.filter(s => s.value === picked || s.value === 'server'
@@ -721,7 +728,7 @@ const timezones = computed(() => {
             </optgroup>
           </select>
           <span v-if="serverless" class="help-text">TMDb needs no extra key. MDBList sources fall back to TMDb without the MDBList key.</span>
-          <span v-else class="help-text" title="Plex uses the library's audience rating (as Kometa does); Jellyfin/Emby use the community rating. An MDBList source without the MDBList key falls back to your servers, then TMDb.">Default: the first media server (in Media Servers order) with a rating, else TMDb.</span>
+          <span v-else class="help-text" :title="`${ratingNote} An MDBList source without the MDBList key falls back to your servers, then TMDb.`">Default: the first media server (in Media Servers order) with a rating, else TMDb.</span>
         </label>
         <label>
           <span class="label-text">Critic rating</span>

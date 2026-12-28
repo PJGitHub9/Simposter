@@ -7,8 +7,10 @@ import GuideShell from '@/components/common/GuideShell.vue'
 import { APPLY_LABELS, type ApplyPiece, type PosterPreset } from '@/services/titleWindow'
 import type { ThumbPresetRef } from '@/services/thumbPresets'
 import { describeChoices, type BatchChoices } from '@/services/batchGuide'
+import { useServerKinds } from '@/composables/useServerKinds'
 
 
+const { thumbElsewhere } = useServerKinds()
 const props = defineProps<{
   start: BatchChoices
   mediaType: 'movie' | 'tv'
@@ -103,7 +105,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
     <template v-else-if="step === 'pieces'">
       <h3>Which pieces?</h3>
       <label v-for="pc in allPieces" :key="pc" class="g-opt"><input type="checkbox" :checked="has(pc)" @change="toggle(pc)" />
-        <span>{{ APPLY_LABELS[pc] }}<span v-if="pc === 'poster' && isTv" class="g-sub">Includes the season posters.</span><span v-if="pc === 'backdrop'" class="g-sub">The wide background, on every server.</span><span v-if="pc === 'thumb'" class="g-sub">The wide tile Jellyfin and Emby show in rows. Plex has none.</span><span v-if="pc === 'square_art'" class="g-sub">Plex.</span></span></label>
+        <span>{{ APPLY_LABELS[pc] }}<span v-if="pc === 'poster' && isTv" class="g-sub">Includes the season posters.</span><span v-if="pc === 'backdrop'" class="g-sub">The wide background, on every server.</span><span v-if="pc === 'thumb'" class="g-sub">The wide tile Jellyfin and Emby show in rows.{{ thumbElsewhere }}</span><span v-if="pc === 'square_art'" class="g-sub">Plex.</span></span></label>
       <p class="g-note">Each title gets the ticked pieces its set has. The next questions say what happens to the rest.</p>
     </template>
 

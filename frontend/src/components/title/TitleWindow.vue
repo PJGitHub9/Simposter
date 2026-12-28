@@ -864,7 +864,7 @@ watch(() => props.movie.key, async () => {
                     <strong>{{ s.creator || 'Unknown creator' }}</strong>
                     <span class="tw-set-title">{{ s.title || 'Set ' + s.set_id }}</span>
                     <span v-if="setBoxset.get(s.set_id)" class="tw-set-box" :title="`Part of ${setBoxset.get(s.set_id)?.title || 'a boxset'}`">In {{ setBoxset.get(s.set_id)?.title || 'a boxset' }}</span>
-                    <span class="tw-set-has">{{ PIECES.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template><template v-if="isTv && titleCardCount(s)"> · {{ titleCardCount(s) }} title card{{ titleCardCount(s) === 1 ? '' : 's' }}</template></span>
+                    <span class="tw-set-has">{{ shownPieces.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template><template v-if="isTv && titleCardCount(s)"> · {{ titleCardCount(s) }} title card{{ titleCardCount(s) === 1 ? '' : 's' }}</template></span>
                   </div>
                 </button>
               </div>

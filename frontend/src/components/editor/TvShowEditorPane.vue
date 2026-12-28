@@ -1699,6 +1699,7 @@ const clearAssets = () => {
 }
 const fetchTmdbAssets = async () => {
   clearAssets()
+  const forKey = props.movie.key // another show may be opened while these load
   try {
     // Detect media type (movie or TV show)
     const mediaType = props.movie.mediaType || 'movie'
@@ -1717,6 +1718,7 @@ const fetchTmdbAssets = async () => {
 
     const tmdbRes = await fetch(tmdbEndpoint)
     const tmdb = await tmdbRes.json()
+    if (props.movie.key !== forKey) return
     tmdbId.value = tmdb.tmdb_id || null
     tvdbId.value = tmdb.tvdb_id || null
   }
@@ -1730,6 +1732,7 @@ const fetchTmdbAssets = async () => {
 
     const imgRes = await fetch(imagesEndpoint)
     const imgs = await imgRes.json()
+    if (props.movie.key !== forKey) return
     posters.value = imgs.posters || []
     logos.value = imgs.logos || []
     showLevelAssets.value = {
@@ -1974,7 +1977,13 @@ const toggleLabel = (label: string) => {
   selectedLabels.value = set
 }
 
+// True from a show change until the new show's seasons and artwork are in: a
+// preview before that would be drawn with the last show's poster or a guess.
+let showLoading = false
+// The preview being drawn now: asking for the very same one again doesn't draw it twice.
+let drawing: { key: string; seq: number; changeSeq: number } | null = null
 const doPreview = async (skipBackgroundRender = false) => {
+  if (showLoading) return
   if (overlayOnly.value) return doOverlayOnlyPreview()
   if (mediuxFirst.value && !mxOwn.value) {
     // The MediUX poster doesn't change with the editor's settings: fetched once per piece.
@@ -2096,8 +2105,18 @@ const doPreview = async (skipBackgroundRender = false) => {
   // globally-watched lastPreview ref would get attributed to whichever season is current by the time
   // it resolves, not the season it was actually rendered for. Instead, attribute the result to the
   // captured season explicitly below, and only update the visible preview if that season is still current.
+  if (cacheKey && drawing?.key === cacheKey && drawing.seq === previewRequestSeq) {
+    drawing.changeSeq = capturedChangeSeq
+    return
+  }
   const requestSeq = ++previewRequestSeq
-  const result = await render.preview(props.movie, capturedBgUrl, capturedLogoUrl, capturedOptionsPayload, capturedTemplate, capturedPreset, false, true)
+  const mine = drawing = { key: cacheKey, seq: requestSeq, changeSeq: capturedChangeSeq }
+  let result
+  try {
+    result = await render.preview(props.movie, capturedBgUrl, capturedLogoUrl, capturedOptionsPayload, capturedTemplate, capturedPreset, false, true)
+  } finally {
+    if (drawing === mine) drawing = null
+  }
 
   if (result?.image_base64) {
     const imageUrl = `data:image/jpeg;base64,${result.image_base64}`
@@ -2107,7 +2126,8 @@ const doPreview = async (skipBackgroundRender = false) => {
       renderedPreviewCache.value[cacheKey] = imageUrl
     }
 
-    if (season) {
+    // Not a poster of a show that isn't open any more.
+    if (season && seasons.value.some(s => s.key === season.key)) {
       const existingIndex = renderedPreviews.value.findIndex(p => p.seasonKey === season.key)
       if (existingIndex >= 0) {
         const existing = renderedPreviews.value[existingIndex]
@@ -2125,7 +2145,7 @@ const doPreview = async (skipBackgroundRender = false) => {
         const idx = renderedPreviews.value.findIndex(p => p.seasonKey === season.key)
         activePreviewIndex.value = idx >= 0 ? idx : renderedPreviews.value.length - 1
         lastPreview.value = imageUrl
-        if (previewChangeSeq === capturedChangeSeq) previewDirty.value = false
+        if (previewChangeSeq === mine.changeSeq) previewDirty.value = false
       }
     }
   }
@@ -3300,6 +3320,7 @@ const pinToPosterApi = async () => {
 // Fetch TV show seasons
 async function fetchSeasons() {
   if (!props.movie?.key) return
+  const forKey = props.movie.key
 
   if (isApiMode.value) {
     // No media-server season list: seasons come from TMDb. Synthetic, never-sent keys.
@@ -3311,6 +3332,7 @@ async function fetchSeasons() {
       const res = await fetch(`${apiBase}/api/tmdb/tv/${Number(props.movie.tmdb_id)}/seasons`)
       if (!res.ok) throw new Error('Failed to fetch seasons')
       const data: { index: number; name?: string; poster_path?: string | null }[] = await res.json()
+      if (props.movie.key !== forKey) return
       const mapped: Season[] = (Array.isArray(data) ? data : []).map(s => ({
         key: `${props.movie.key}-s${s.index}`,
         title: s.name || `Season ${s.index}`,
@@ -3341,6 +3363,7 @@ async function fetchSeasons() {
     const response = await fetch(`${apiBase}/api/tv-show/${props.movie.key}/seasons`)
     if (!response.ok) throw new Error('Failed to fetch seasons')
     const data = await response.json()
+    if (props.movie.key !== forKey) return
 
     // Convert Plex thumb URLs to full URLs and prepend a series-level entry
     const mappedSeasons = (data.seasons || []).map((s: Season) => ({
@@ -3631,21 +3654,36 @@ watch([
 
 watch(
   () => props.movie.key,
-  async () => {
-    // Another show: drop the last one's artwork now, or the first previews of
-    // this show are drawn with it while its own loads.
+  async (key) => {
+    // Another show: drop the last one's artwork, seasons and drawn posters now,
+    // or the first previews of this show are drawn with them while its own loads.
+    showLoading = true
     clearAssets()
     tmdbId.value = null
+    existingPoster.value = null
+    renderedPreviews.value = []
+    const own = buildSeriesEntry()
+    seasons.value = [own]
+    selectedSeasons.value = new Set([own.key])
+    currentSeasonIndex.value = 0
     // Seasons first (the current poster depends on them); the rest don't depend
     // on each other, so they load at the same time.
     await fetchSeasons()
+    if (props.movie.key !== key) return
     await Promise.all([
-      (async () => { await fetchTmdbAssets(); await fetchImagesForCurrentSeason() })(),
+      (async () => {
+        await fetchTmdbAssets()
+        await fetchImagesForCurrentSeason()
+        if (props.movie.key !== key) return
+        showLoading = false
+        doPreview()
+      })(),
       fetchLabels(),
       fetchExistingPoster(),
       fetchExistingLogo(),
       presetService.load(),
     ])
+    if (props.movie.key !== key) return
     ensurePosterSelected() // Ensure series poster is selected after existing poster loads
     applyPresetOptions(selectedPreset.value)
   },

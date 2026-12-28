@@ -47,6 +47,14 @@ const isTv = computed(() => props.item.mediaType === 'tv-show')
 // The item's Jellyfin/Emby copies, and a Silo copy when Silo takes thumb art
 // as its backdrop (v1.9.98) -- the only places Thumb Art can go.
 const slotOf = (serverId: string) => thumbSlot(serverId, settings.mediaServers.value)
+// What sending does here: a Thumb image on Jellyfin/Emby, the backdrop on Silo.
+const thumbNote = computed(() => {
+  const on = (settings.mediaServers.value || []).filter(x => x.enabled)
+  const thumb = on.some(x => slotOf(x.id) === 'thumb'), back = on.some(x => slotOf(x.id) === 'backdrop')
+  if (back && !thumb) return "sends it as Silo's backdrop. The poster stays as it is."
+  const names = [on.some(x => x.type === 'jellyfin') ? 'Jellyfin' : '', on.some(x => x.type === 'emby') ? 'Emby' : ''].filter(Boolean).join(' or ') || 'Jellyfin or Emby'
+  return back ? `sends it to ${names}'s Thumb slot and as Silo's backdrop. The poster stays as it is.` : `sends it to ${names}'s Thumb slot. The poster and backdrop stay as they are.`
+})
 const targets = computed<LinkedServer[]>(() => {
   const list: LinkedServer[] = []
   const own = props.item.server_id || 'plex-1'
@@ -673,7 +681,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Makes a 16:9 image from the backdrop and logo you pick and sends it to Jellyfin or Emby's Thumb slot. The poster and backdrop stay as they are.
+            Makes a 16:9 image from the backdrop and logo you pick and {{ thumbNote }}
           </div>
         </template>
 

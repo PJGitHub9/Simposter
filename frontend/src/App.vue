@@ -853,10 +853,11 @@ const tryOpenEditItem = () => {
   // TMDb/TVDB id.
   const item = allItems.find((m: any) => String(m.key) === id
       || (m.other_servers || []).some((o: any) => String(o.rating_key) === id))
-    || allItems.find((m: any) => {
-      const itemId = mediaType === 'tv-show' ? (m.tvdb_id || m.key) : (m.tmdb_id || m.key)
-      return String(itemId) === id
-    })
+    || (() => {
+      // The same title can be in two libraries (4K and regular): the open one's first.
+      const same = allItems.filter((m: any) => String((mediaType === 'tv-show' ? m.tvdb_id : m.tmdb_id) || m.key) === id)
+      return same.find((m: any) => inLibrary(m, String(route.query.library || ''))) || same[0]
+    })()
   if (item) {
     ui.setSelectedMovie({ ...item, mediaType })
   }
@@ -1155,6 +1156,21 @@ const searchItemArt = computed(() => {
   return extraArtFor([i?.server_id || 'plex-1', ...(i?.other_servers || []).map(s => s.server_id)], settings.mediaServers.value)
 })
 
+/** Is this title (or a copy of it on another server) in that library? */
+const inLibrary = (item: { library_id?: string | number | null; other_servers?: { library_id?: string | number | null }[] }, library: string) =>
+  !!library && [item.library_id, ...(item.other_servers || []).map(o => o.library_id)].some(l => l != null && String(l) === library)
+
+/** The library page of a title, the way the menu opens it: a group by its Plex library, else its first one. */
+const titleLibraryQuery = (item: SearchResultItem): Record<string, string> => {
+  const library = String(item.library_id ?? '')
+  if (!library) return {}
+  const server = item.server_id || 'plex-1'
+  const group = (settings.savedLibraryGroups.value || []).find(g =>
+    (g.members || []).some(m => m.serverId === server && String(m.libraryId) === library))
+  const m = group?.members?.find(x => x.serverId === 'plex-1') || group?.members?.[0] || { serverId: server, libraryId: library }
+  return { library: String(m.libraryId), ...(m.serverId === 'plex-1' ? {} : { server: m.serverId }) }
+}
+
 const openPosterEditorFor = (item: SearchResultItem) => {
   const mediaType = item.mediaType || 'movie'
   const routeName = mediaType === 'tv-show' ? 'tv-shows' : 'movies'
@@ -1163,8 +1179,10 @@ const openPosterEditorFor = (item: SearchResultItem) => {
   // Must carry the same `edit` query param handleSelect() sets — the route.query.edit
   // watcher below treats a missing edit param as "user closed the editor" and clears
   // the selection, which is what caused search-select to bounce back to the library grid.
-  // Another page's library or sort isn't carried over (v2.2.0-beta.12).
-  router.push({ name: routeName, query: { ...(route.name === routeName ? route.query : {}), edit: String(itemId) } })
+  // On the title's own library page that page's sort and filters stay; from any
+  // other page, closing the editor shows the title's library (v2.2.0-beta.12).
+  const here = route.name === routeName && inLibrary(item, String(route.query.library || ''))
+  router.push({ name: routeName, query: { ...(here ? route.query : titleLibraryQuery(item)), edit: String(itemId) } })
 }
 
 // Search used to jump straight to the poster editor -- now it asks what to edit first

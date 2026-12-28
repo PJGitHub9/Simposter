@@ -180,7 +180,7 @@ function runLabel(r: RunSummary): string {
   const parts = [time, r.preset_id || r.template_id || '']
   if (r.state === 'running') parts.push('running')
   else if (r.state === 'interrupted') parts.push('interrupted')
-  else if (r.failed) parts.push(`${r.failed} failed`)
+  else if (r.failed) parts.push(r.ok ? `${r.ok} done, ${r.failed} failed` : `${r.failed} failed`)
   else if (r.not_sent) parts.push(`${r.not_sent} not sent`)
   // Save to disk only: nothing was sent.
   else parts.push(`${r.ok} ${!r.targets?.servers?.length && r.targets?.save_locally ? 'saved' : 'sent'}`)

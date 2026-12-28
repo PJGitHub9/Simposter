@@ -11,7 +11,9 @@ import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import MediuxBatchGuide from './MediuxBatchGuide.vue'
 import { defaultChoices, describeChoices, shortChoices, type BatchChoices } from '@/services/batchGuide'
 import { loadThumbPresets, type ThumbPresetRef } from '@/services/thumbPresets'
+import { useServerKinds } from '@/composables/useServerKinds'
 
+const { hasPlex } = useServerKinds()
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
 
 const props = defineProps<{
@@ -374,7 +376,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         </label>
       </div>
       <p class="bt-sub">Each title gets the pieces its set has.{{ mediaType === 'tv' ? ' Poster includes the season posters.' : '' }}</p>
-      <p class="bt-sub">Backdrop: the wide background, on every server.<template v-if="art.thumbArt"> Thumb art: the wide tile Jellyfin and Emby show in rows (Plex has none).</template></p>
+      <p class="bt-sub">Backdrop: the wide background, on every server.<template v-if="art.thumbArt"> Thumb art: the wide tile Jellyfin and Emby show in rows{{ hasPlex ? ' (Plex has none)' : '' }}.</template></p>
     </fieldset>
 
     <fieldset class="bt-group" :disabled="running">

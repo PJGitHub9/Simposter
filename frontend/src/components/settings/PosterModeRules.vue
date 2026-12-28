@@ -28,6 +28,8 @@ const props = defineProps<{
   // What each piece gets from the Library default, shown after "Library default".
   libraryDefaults?: Partial<Record<StackPiece, string>>
 }>()
+// Without Plex there are no Plex labels, only tags.
+const labelOrTag = computed(() => (props.hasPlex ? `A Plex label or a ${props.arrLabel} tag` : `A ${props.arrLabel} tag`))
 const designLabel = computed(() => props.designPresetName ? ` (${props.designPresetName})` : ' (none set)')
 
 const emit = defineEmits<{
@@ -234,7 +236,7 @@ function inactiveNote(rule: PosterModeRule): string {
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
     <span class="rules-title">Poster plan rules</span>
-<p class="rules-help">A Plex label or a {{ arrLabel }} tag changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
+<p class="rules-help">{{ labelOrTag }} changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
     <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
       <span class="how-title">How rules work together</span>
       <ol class="how-steps">
@@ -247,7 +249,7 @@ function inactiveNote(rule: PosterModeRule): string {
     </div>
     <details class="rules-help">
       <summary>Learn more</summary>
-      The label is a Plex label, or a tag in the linked {{ arrLabel }}.
+      {{ hasPlex ? `The label is a Plex label, or a tag in the linked ${arrLabel}.` : `The tag is one in the linked ${arrLabel}.` }}
       For the poster, "Keep server poster" beats "Server poster + overlays" and MediUX, and those beat "Simposter design".
       A MediUX rule's "Until then" is what the title gets while none of your ranked creators has the poster.
       "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.

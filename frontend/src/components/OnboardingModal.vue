@@ -2063,7 +2063,7 @@ onMounted(() => {
             <ul class="ob-finish-list">
               <li>Title cards for episodes: Batch Edit → Title cards, or a show's window.</li>
               <li>Whole sets from MediUX creators: Batch Edit → Import from MediUX.</li>
-              <li>Thumb art and backdrops, and per-library rules by Plex label or Radarr/Sonarr tag: Settings → Libraries.</li>
+              <li>{{ wantsJellyfinServer || wantsEmbyServer ? 'Thumb art and backdrops' : 'Backdrops' }}, and per-library rules by {{ wantsPlex ? 'Plex label or ' : '' }}Radarr/Sonarr tag: Settings → Libraries.</li>
             </ul>
           </div>
 

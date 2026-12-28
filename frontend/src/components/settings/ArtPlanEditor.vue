@@ -5,7 +5,9 @@
 import { computed } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
 import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
+import { useServerKinds } from '@/composables/useServerKinds'
 
+const { hasPlex, hasSilo } = useServerKinds()
 type Ref = { id: string; name?: string }
 const props = withDefaults(defineProps<{
   modelValue: ArtPlan
@@ -240,7 +242,7 @@ function onCardWaiting(v: string) {
       <!-- Thumb art -->
       <section v-if="hasThumb" class="ap-piece">
         <header class="ap-head">
-          <span class="ap-title" title="The wide tile Jellyfin and Emby show in rows. Plex has none. Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
+          <span class="ap-title" :title="'The wide tile Jellyfin and Emby show in rows.' + (hasPlex ? ' Plex has none.' : '') + (hasSilo ? ' Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).' : '')">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">
             <input type="checkbox" :checked="!!plan.thumb.auto" :disabled="plan.thumb.source === 'server'" @change="setPiece('thumb', { auto: chk($event) })" /> Auto-send
           </label>

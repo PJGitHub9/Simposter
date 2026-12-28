@@ -794,7 +794,7 @@ defineExpose({ dirty })
                     :min="f.min"
                     :max="f.max"
                     :step="sliderStep(f)"
-                    :value="values[f.key]"
+                    :value="values[f.key] ?? sliderValue(f)"
                     @input="setValue(f, ($event.target as HTMLInputElement).value)"
                   />
                 </span>

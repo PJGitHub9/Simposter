@@ -8,6 +8,9 @@
 - **A show whose posters all failed counted as done**: Batch Edit with season posters returned `ok` even when every poster failed. Such a show is now `error`; one with only some failures stays `ok` with `seasons_failed`. Both count as failed in the message and stay ticked. A run where everything failed shows a red message and a red activity pill, and one with some failures no longer shows a green one.
 - **Save to disk in the movie editor used the "default" folder**: `{library}` in the save path is now the title's library, also for API calls without a `library_id`. Editor saves are listed in History, and local saves and failures are listed under the title's own server instead of Plex.
 - **Saving square art or thumb art to disk replaced the saved poster**: with a save path that names the file (the default), all three got the same name. They are now saved next to it as `<name>-square-art` and `<name>-thumb`.
+- **Opening another show in the editor could first draw it with the last show's poster**, and leave that picture under Rendered Posters. The editor now starts clean and draws once the new show's artwork is in.
+- **Back from an editor opened through search shows the title's own library**, and reloading the page keeps the right copy when a title is in both a 4K and a regular library.
+- **Opening a season drew the same preview up to three times.** It's drawn once.
 - **Batch Edit changed a title's stored logo without sending one**: after saving to disk (or a poster-only send) Logos could list it under Missing logo, or show TMDb's logo as the current one. Only a logo that was sent changes it now.
 - **The white logo pick could change from one time to the next** when two logos scored the same.
 - **Save to disk with an image that no longer exists** failed with a server error; it now says to pick another image.

@@ -6,7 +6,9 @@ import { computed, ref } from 'vue'
 import GuideShell from '@/components/common/GuideShell.vue'
 import { useSettingsStore, type ArtPlan } from '@/stores/settings'
 import { joinPreset, splitPreset, withCardSource, withPiece, withPosterSource } from '@/services/artPlanEdit'
+import { useServerKinds } from '@/composables/useServerKinds'
 
+const { hasPlex, thumbElsewhere } = useServerKinds()
 type Ref = { id: string; name?: string }
 const props = withDefaults(defineProps<{
   modelValue: ArtPlan
@@ -258,7 +260,7 @@ const lines = computed<string[]>(() => {
 
     <template v-else-if="step === 'extras'">
       <h3>{{ hasThumb ? 'Backdrop and thumb art' : 'Backdrop' }}</h3>
-      <p class="g-note">Backdrop: the wide background, on every server.<template v-if="hasThumb"> Thumb art: the wide tile Jellyfin and Emby show in rows. Plex has none, and Silo shows its backdrop.</template></p>
+      <p class="g-note">Backdrop: the wide background, on every server.<template v-if="hasThumb"> Thumb art: the wide tile Jellyfin and Emby show in rows.{{ thumbElsewhere }}</template></p>
       <div class="g-block">
         <strong>Backdrop</strong>
         <label class="g-opt"><input type="checkbox" :checked="!!p.backdrop.auto && p.backdrop.source !== 'server'" @change="plan = withPiece(plan, 'backdrop', chk($event) ? { auto: true, source: p.backdrop.source === 'server' ? 'tmdb' : p.backdrop.source } : { auto: false })" />
@@ -322,7 +324,7 @@ const lines = computed<string[]>(() => {
 
     <template v-else-if="step === 'rules'">
       <h3>Some {{ kind }} need something different?</h3>
-      <p>A rule gives the {{ kind }} with a Plex label or a Radarr/Sonarr tag their own plan, for example Keep the server's poster for {{ kind }} another app looks after. Rules are in this window's Rules section, after Artwork.</p>
+      <p>A rule gives the {{ kind }} with a {{ hasPlex ? 'Plex label or a ' : '' }}Radarr/Sonarr tag their own plan, for example Keep the server's poster for {{ kind }} another app looks after. Rules are in this window's Rules section, after Artwork.</p>
       <p class="g-note">{{ ruleCount ? `This library has ${ruleCount} rule${ruleCount === 1 ? '' : 's'}. ` : '' }}A rule wins over the library for the pieces it sets, and a plan set by hand in a title's window wins over both.</p>
     </template>
 
