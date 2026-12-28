@@ -1880,7 +1880,16 @@ def _element_value(element: Dict[str, Any], meta: Dict[str, Any], ctx: Dict[str,
         return ",".join(sorted(str(l) for l in (meta.get("labels") or [])))
     # A Seerr avatar (image layer, or next to text) is the requester's: another
     # requester, or a new avatar, is another picture.
-    avatar = f"avatar:{ctx.get('_requester_avatar') or ''}" if overlay_engine._uses_seerr_avatar(element) else ""
+    avatar = ""
+    if overlay_engine._uses_seerr_avatar(element):
+        link = ctx.get('_requester_avatar') or ''
+        avatar = f"avatar:{link}"
+        if link:
+            # v2.1.15: and the picture itself, which can change behind the same link.
+            from .. import seerr_client
+            digest = seerr_client.avatar_digest(str(link))
+            if digest:
+                avatar += f"#{digest}"
     text = element.get("text")
     if isinstance(text, str) and "{" in text:
         filled = overlay_engine.fill_text(text, ctx, element) or ""

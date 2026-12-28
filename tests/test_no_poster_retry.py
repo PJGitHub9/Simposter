@@ -17,7 +17,10 @@ def _row(rk):
 
 def _no_poster_result():
     """What _process_single_movie returns when no art exists (the real code path)."""
+    from backend import tmdb_client
     old = (db.get_server_id_for_rating_key, db.get_ids_for_rating_key, batch_movie.get_movie_details)
+    old_has_key = tmdb_client.has_key
+    tmdb_client.has_key = lambda: True  # v2.1.15: without a key, batch draws on the server's poster
 
     def no_art(_tmdb):
         raise NoPosterAvailableError("No valid poster found (even after fallback).")
@@ -31,6 +34,7 @@ def _no_poster_result():
                                                  source="webhook")
     finally:
         db.get_server_id_for_rating_key, db.get_ids_for_rating_key, batch_movie.get_movie_details = old
+        tmdb_client.has_key = old_has_key
 
 
 def test_no_poster_result_asks_for_a_retry():

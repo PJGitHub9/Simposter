@@ -106,7 +106,7 @@ A season nobody requested has no Seerr values, so `Requested by` layers aren't d
 - **Image layer**: set its **Source** to *Seerr: avatar of whoever requested it*.
 - **Next to text**: a Kometa-placed **Text** layer can put it beside the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`.
 - **Round** cuts it to a circle; at scale 1 it's 150 px square.
-- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar), and are kept for a week.
+- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar). Each Overlay Refresh run downloads them again, so a changed picture is drawn on the next refresh (v2.1.15); between runs they're kept for up to a week.
 - In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
 
 - Declined requests are ignored; pending, approved and available ones count.

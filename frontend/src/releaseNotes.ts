@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.15',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A movie your Jellyfin or Emby server knows only by IMDb id now gets a poster when no TMDb key is set. Batch Edit and webhooks draw the preset on the server\'s own poster, as the preview does, instead of failing with "No TMDb ID found". With a TMDb key set, such movies are matched to TMDb instead.',
+          'A movie identified after the last scan no longer needs a new scan before Batch Edit can make its poster.',
+          'No TMDb key set is no longer listed as "TMDb request failed" on the Logs page. The log now says once that TMDb is skipped, and says why a title used the server\'s poster.',
+          'Overlay Refresh now draws a changed Seerr requester picture. Each run downloads the pictures again, and posters with a requester picture are redrawn once on the first refresh after this update.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.14',
     date: '2026-12-28',
     sections: [

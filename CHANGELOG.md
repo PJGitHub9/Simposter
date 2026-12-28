@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.15 (2026-12-28)
+
+### Fixed
+- **Movies with no TMDb id on Jellyfin/Emby get a poster**: a movie the media server knows only by IMDb id (no TMDb id), on a setup with no TMDb key, failed Batch Edit and webhooks with "No TMDb ID found.", while its preview worked from the server's poster. Batch now does what the preview does: with no TMDb id, or no TMDb key, it draws the preset on the media server's own poster. It never draws on a poster that already has Simposter's overlays (it uses the clean copy, or the art Simposter last drew on). No logo is added, since the server's poster already shows the title, and designs built from TMDb art (a textless poster with a logo, a backdrop, TMDb text) get the server's poster as it is, with the preset's overlays and effects.
+- **IMDb-only movies are matched on TMDb**: with a TMDb key set, a scan, Batch Edit and the preview look up the TMDb id for a movie the server knows only by IMDb id, and keep it in the library cache.
+- **A movie identified after the last scan**: when the library cache has no TMDb id for a Jellyfin or Emby movie, Batch Edit and the preview ask its server again, instead of waiting for the next scan.
+- **ProviderIds in any case**: Jellyfin/Emby ids written as "tmdb" or "TMDb" by other metadata plugins were missed; they're now read without regard to case.
+- **No TMDb key is no longer an error**: with no key set, each TMDb lookup logged an ERROR, which the Logs page listed as "TMDb request failed", and every preview warned "TMDB lookup failed". It's now said once at info level, and the preview and batch say plainly why they used the server's poster (e.g. "no TMDb id in Jellyfin, only IMDb id tt…, and no TMDb key is set to look it up").
+- **Overlay Refresh draws a changed Seerr requester picture**: the picture was kept for a week by its link, and Seerr gives a local or Jellyfin user's picture the same link after it changes, so a refresh drew the old one and saw no change. Each Overlay Refresh run now downloads the pictures again (once per run), and a new picture counts as a change ("new requester picture"). A second refresh of the same title no longer reuses the first refresh's render either. Posters with a requester picture are redrawn once on the first refresh after updating.
+
 ## v2.1.14 (2026-12-28)
 
 ### Fixed

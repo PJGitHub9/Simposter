@@ -266,10 +266,17 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
 
     items = client.list_items(library_id, media_type)
     rows = [
-        {"rating_key": i.id, "title": i.title, "year": i.year, "added_at": i.added_at, "tmdb_id": i.tmdb_id, "tvdb_id": i.tvdb_id}
+        {"rating_key": i.id, "title": i.title, "year": i.year, "added_at": i.added_at, "tmdb_id": i.tmdb_id, "tvdb_id": i.tvdb_id,
+         "imdb_id": getattr(i, "imdb_id", None)}
         for i in items
     ]
     if media_type == "movie":
+        # v2.1.15: a movie with only an IMDb id gets its TMDb id from TMDb.
+        from ..item_ids import fill_movie_tmdb_from_imdb
+        fill_movie_tmdb_from_imdb(rows, f"[MEDIA_SERVER_SCAN:{server_id}]")
+        for _item, _row in zip(items, rows):
+            if not _item.tmdb_id and _row.get("tmdb_id"):
+                _item.tmdb_id = _row["tmdb_id"]
         counts = db.upsert_media_server_movies(server_id, library_id, rows)
     else:
         # v2.1.13: a show with only a TVDB id gets its TMDb id from TMDb.

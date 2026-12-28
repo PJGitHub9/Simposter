@@ -359,23 +359,19 @@ def _render_preview(req: PreviewRequest):
                 # Simposter-managed item is already-composited output, not raw
                 # source art (the exact class of bug Quirk #43 already fixed for
                 # Square Art, recurring here via a different code path).
-                if db.get_server_id_for_rating_key(rating_key) != "plex-1":
-                    tmdb_id, _ = db.get_ids_for_rating_key(rating_key)
-                    if tmdb_id:
-                        logger.debug("[PREVIEW] Resolved tmdb_id=%s for non-Plex rating_key=%s%s from DB cache", tmdb_id, rating_key, _dt)
-                else:
-                    # Also prefer the cached tmdb_id over a live fetch for a
-                    # genuine Plex item, same as batch.py's own fix -- the
-                    # scan already resolves and caches tmdb_id for Plex items
-                    # too (Quirk #120), so re-fetching it live on every single
-                    # preview is both slow (a real Plex round-trip/timeout per
-                    # click) and, when Plex happens to be unreachable, fails
-                    # outright -- even for a preview that has nothing to do
-                    # with Plex being reachable right now. Only falls through
-                    # to the live fetch when nothing's cached yet.
-                    cached_tmdb_id, _ = db.get_ids_for_rating_key(rating_key)
-                    tmdb_id = cached_tmdb_id or get_movie_tmdb_id(rating_key)
-                if tmdb_id:
+                # The cached id (Quirk #90/#120), else Plex live for a Plex item,
+                # else the item's own server and an IMDb-only match (v2.1.15).
+                from ..item_ids import resolve_movie_tmdb_id, why_no_tmdb_id
+                from .. import tmdb_client as _tmdb_client
+                tmdb_id = resolve_movie_tmdb_id(rating_key, "[PREVIEW]")
+                _no_tmdb_why = None
+                if not tmdb_id:
+                    _no_tmdb_why = why_no_tmdb_id(rating_key)
+                elif not _tmdb_client.has_key():
+                    # v2.1.15: no key means no TMDb lookups, so don't try one (it
+                    # failed and logged "TMDB lookup failed" on every preview).
+                    _no_tmdb_why = "no TMDb key set"
+                if tmdb_id and not _no_tmdb_why:
                     logger.debug("[PREVIEW] Found tmdb_id=%s for rating_key=%s%s", tmdb_id, rating_key, _dt)
 
                     # Fetch TMDB images (respect language preference with original language fallback)
@@ -517,8 +513,11 @@ def _render_preview(req: PreviewRequest):
                 else:
                     # Collections (the Kometa creator) have no TMDb id of their own,
                     # so that's expected there, not worth a warning on every preview.
-                    (logger.debug if (template_id == "kometa" or getattr(req, "is_collection", False)) else logger.warning)(
-                        "[PREVIEW] Could not find TMDB ID for rating_key=%s%s, trying the media server's poster", rating_key, _dt)
+                    # v2.1.15: an expected outcome on a setup without TMDb (or for a
+                    # title the server knows only by IMDb id), so info, not a warning.
+                    (logger.debug if (template_id == "kometa" or getattr(req, "is_collection", False)) else logger.info)(
+                        "[PREVIEW] Using the media server's poster for rating_key=%s%s (%s)", rating_key, _dt,
+                        _no_tmdb_why or "no TMDb id")
                     # Fallback: the media server's own poster. Also treated as
                     # "not yet resolved" when background_url is still the
                     # frontend's own internal marker URL (/api/movie/.../poster)

@@ -19,6 +19,21 @@ from ..config import logger
 from .base import ImageType, Library, MediaItem, MediaItemMetadata, MediaServerClient
 
 
+def provider_id(provider_ids: Optional[dict], name: str) -> Optional[str]:
+    """One id from an item's ProviderIds, matched without regard to case
+    (v2.1.15). Jellyfin's own TMDb plugin writes "Tmdb", but other metadata
+    plugins and older servers write "tmdb" or "TMDb"; the exact-case lookup
+    missed those, so an identified movie was cached with no TMDb id. Blank
+    values count as missing."""
+    if not provider_ids:
+        return None
+    want = name.lower()
+    for key, value in provider_ids.items():
+        if str(key).lower() == want and value not in (None, "") and str(value).strip():
+            return str(value).strip()
+    return None
+
+
 def _parse_jellyfin_datetime(value: Optional[str]) -> Optional[int]:
     """Jellyfin's `DateCreated` is an ISO 8601 string with .NET-style
     variable-precision fractional seconds and a trailing 'Z'
@@ -160,8 +175,9 @@ class JellyfinClient(MediaServerClient):
                 id=item_id,
                 title=item.get("Name") or "",
                 year=item.get("ProductionYear"),
-                tmdb_id=provider_ids.get("Tmdb"),
-                tvdb_id=provider_ids.get("Tvdb"),
+                tmdb_id=provider_id(provider_ids, "Tmdb"),
+                tvdb_id=provider_id(provider_ids, "Tvdb"),
+                imdb_id=provider_id(provider_ids, "Imdb"),
                 added_at=_parse_jellyfin_datetime(item.get("DateCreated")),
                 library_id=library_id,
                 file_path=item.get("Path"),
@@ -311,8 +327,9 @@ class JellyfinClient(MediaServerClient):
                 audio_language = self._normalize_language(stream.get("Language"))
 
         return MediaItemMetadata(
-            tmdb_id=provider_ids.get("Tmdb"),
-            tvdb_id=provider_ids.get("Tvdb"),
+            tmdb_id=provider_id(provider_ids, "Tmdb"),
+            tvdb_id=provider_id(provider_ids, "Tvdb"),
+            imdb_id=provider_id(provider_ids, "Imdb"),
             video_resolution=video_resolution,
             video_codec=video_codec,
             audio_codec=audio_codec,
@@ -542,7 +559,7 @@ class JellyfinClient(MediaServerClient):
             items = r.json().get("Items", [])
             for target_key, target_val in checks:
                 for item in items:
-                    if str((item.get("ProviderIds") or {}).get(target_key, "")) == target_val:
+                    if str(provider_id(item.get("ProviderIds"), target_key) or "") == target_val:
                         return item.get("Id")
             return None
         except Exception as e:

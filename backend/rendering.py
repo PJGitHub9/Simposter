@@ -57,12 +57,42 @@ _OWN_POSTER_PATH = re.compile(r"^/api/(movie|tv-show)/([A-Za-z0-9_-]+)/poster(?:
 # v1.9.135: a title's backdrop or logo from the media server, as the thumb art
 # and title card designers use them when TMDb has none (or no TMDb key is set).
 _OWN_ART_PATH = re.compile(r"^/api/(backdrop|logo)/([A-Za-z0-9_-]+)(?:\?[^#]*)?$")
+# v2.1.15: the media server's own poster a batch drew on when there was no
+# TMDb art (no TMDb id or no TMDb key), kept by content so Overlay Refresh can
+# draw on the same picture later (store_render_source()).
+_RENDER_SOURCE_PATH = re.compile(r"^/api/render-source/([0-9a-f]{40}\.(?:jpg|png|webp))$")
+
+
+def _render_source_dir() -> Path:
+    from .config import settings as _settings
+    return Path(_settings.CONFIG_DIR) / "cache" / "render_sources"
+
+
+def store_render_source(data: bytes) -> str:
+    """Keep a base image Simposter drew on and return the path the renderer
+    reads it from (/api/render-source/<sha1>.<ext>). Same bytes, same file."""
+    import hashlib
+    try:
+        fmt = (Image.open(BytesIO(data)).format or "").upper()
+    except Exception:
+        fmt = ""
+    ext = {"PNG": "png", "WEBP": "webp"}.get(fmt, "jpg")
+    name = f"{hashlib.sha1(data).hexdigest()}.{ext}"
+    d = _render_source_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / name
+    if not path.is_file():
+        tmp = path.with_name(name + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    return f"/api/render-source/{name}"
 
 
 def is_own_image_path(url: Optional[str]) -> bool:
     """True for Simposter's own cached poster, backdrop or logo path, which
     _download_image() reads from disk and never fetches over HTTP."""
-    return bool(url and (_OWN_POSTER_PATH.match(url) or _OWN_ART_PATH.match(url)))
+    return bool(url and (_OWN_POSTER_PATH.match(url) or _OWN_ART_PATH.match(url)
+                         or _RENDER_SOURCE_PATH.match(url)))
 
 
 def _read_own_cached_poster(url: str) -> Optional[bytes]:
@@ -71,6 +101,13 @@ def _read_own_cached_poster(url: str) -> Optional[bytes]:
     /api/preview falls back to for a Jellyfin/Emby title with no TMDb poster).
     Read from disk, never fetched over HTTP. None for any other URL, or when the
     poster isn't cached."""
+    src = _RENDER_SOURCE_PATH.match(url or "")
+    if src:
+        candidate = _render_source_dir() / src.group(1)
+        try:
+            return candidate.read_bytes() if candidate.is_file() else None
+        except OSError:
+            return None
     art = _OWN_ART_PATH.match(url or "")
     if art:
         from .api import asset_cache

@@ -13,6 +13,8 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
+import threading
+
 import requests
 
 from .config import SECRET_MASK, redact_secrets, same_origin
@@ -202,9 +204,33 @@ def shape_avatar(img, round_: bool = True):
     return img
 
 
-def load_avatar(avatar: str, round_: bool = True):
-    """The requester's avatar as a square RGBA image (cached on disk for a
-    week), or None when there's none or it can't be read (SVGs can't)."""
+# v2.1.15: Overlay Refresh calls refresh_avatars() once per run, so each
+# avatar is downloaded again (once) in that run. Before, an avatar was kept for
+# a week by its link; Seerr gives a local or Jellyfin user's avatar the same
+# link after it changes, so a refresh drew the old picture, and its record
+# (which only had the link) said nothing had changed.
+_avatars_fresh_after = 0.0
+# A link whose download just failed isn't tried again for a while (the cached
+# copy is used, if there is one), so an unreachable Seerr doesn't add a
+# 10-second wait to every poster.
+_AVATAR_RETRY_SECONDS = 600
+_avatar_failed_at: Dict[str, float] = {}
+_avatar_lock = threading.Lock()
+
+
+def refresh_avatars() -> None:
+    """Have each requester avatar downloaded again the next time it's used."""
+    global _avatars_fresh_after
+    import time as _time
+    with _avatar_lock:
+        _avatars_fresh_after = _time.time()
+        _avatar_failed_at.clear()
+
+
+def _avatar_file(avatar: str):
+    """The cached copy of a requester's avatar (a PNG), downloaded when it's
+    missing, older than a week or older than the last refresh_avatars().
+    A failed download keeps the old copy. None when there's no usable one."""
     import hashlib
     import io
     import time as _time
@@ -216,23 +242,65 @@ def load_avatar(avatar: str, round_: bool = True):
         return None
     cache_dir = Path(settings.CONFIG_DIR) / "seerr_avatar_cache"
     cache_path = cache_dir / f"{hashlib.md5(url.encode()).hexdigest()}.png"
+    now = _time.time()
+    try:
+        mtime = cache_path.stat().st_mtime if cache_path.exists() else None
+    except OSError:
+        mtime = None
+    with _avatar_lock:
+        fresh_after = _avatars_fresh_after
+        failed_at = _avatar_failed_at.get(url)
+    if mtime is not None and now - mtime < AVATAR_CACHE_SECONDS and mtime >= fresh_after:
+        return cache_path
+    if failed_at is not None and now - failed_at < _AVATAR_RETRY_SECONDS:
+        return cache_path if mtime is not None else None
+    data = _download_avatar(url)
     img = None
-    if cache_path.exists() and _time.time() - cache_path.stat().st_mtime < AVATAR_CACHE_SECONDS:
-        try:
-            img = Image.open(cache_path).convert("RGBA")
-        except Exception:
-            cache_path.unlink(missing_ok=True)
-    if img is None:
-        data = _download_avatar(url)
-        if not data:
-            return None
+    if data:
         try:
             img = Image.open(io.BytesIO(data)).convert("RGBA")
         except Exception:
-            return None
+            img = None
+    if img is None:
+        with _avatar_lock:
+            _avatar_failed_at[url] = now
+        return cache_path if mtime is not None else None
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        tmp = cache_path.with_name(f"{cache_path.stem}.{threading.get_ident()}.tmp")
+        img.save(tmp, "PNG")
+        tmp.replace(cache_path)
+    except Exception:
+        return None
+    return cache_path
+
+
+def avatar_digest(avatar: str) -> str:
+    """A short hash of the avatar picture itself, so a new picture behind the
+    same link counts as an overlay change. "" when there's no picture."""
+    import hashlib
+    path = _avatar_file(avatar)
+    if path is None:
+        return ""
+    try:
+        return hashlib.sha1(path.read_bytes()).hexdigest()[:10]
+    except OSError:
+        return ""
+
+
+def load_avatar(avatar: str, round_: bool = True):
+    """The requester's avatar as a square RGBA image (cached on disk, see
+    _avatar_file()), or None when there's none or it can't be read (SVGs can't)."""
+    from PIL import Image
+    path = _avatar_file(avatar)
+    if path is None:
+        return None
+    try:
+        img = Image.open(path).convert("RGBA")
+    except Exception:
         try:
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            img.save(cache_path, "PNG")
-        except Exception:
+            path.unlink(missing_ok=True)
+        except OSError:
             pass
+        return None
     return shape_avatar(img, round_)
