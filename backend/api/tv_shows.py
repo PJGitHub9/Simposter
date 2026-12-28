@@ -15,7 +15,7 @@ from .. import cache, database as db, tvdb_client
 router = APIRouter()
 
 
-def tmdb_id_from_tvdb(tmdb_id, tvdb_id, log_label: str = "", title: str = ""):
+def tmdb_id_from_tvdb(tmdb_id, tvdb_id, log_label: str = "", title: str = "", rating_key: str = ""):
     """v2.1.12: a show whose media server knows only its TVDB id (common on
     Jellyfin for a brand-new show) used to fail Batch Edit with "No TMDB ID
     found for TV show". Ask TMDb which show it links to that TVDB id and use
@@ -28,6 +28,13 @@ def tmdb_id_from_tvdb(tmdb_id, tvdb_id, log_label: str = "", title: str = ""):
     if found:
         logger.info("%s No TMDb id stored for %s; TMDb matches TVDB %s to TMDb %s",
                     log_label, title or "this show", tvdb_id, found)
+        # v2.1.13: keep it, so title cards, MediUX and server copies find the show
+        # before the next scan stores it too.
+        if rating_key:
+            try:
+                db.update_tv_tmdb(rating_key, int(found))
+            except Exception as e:
+                logger.debug("%s Couldn't store TMDb %s for %s: %s", log_label, found, rating_key, e)
     return found
 
 
@@ -409,7 +416,7 @@ def api_tv_show_select_poster(
 
     # v2.1.12: only a TVDB id -- ask TMDb for the show, else use TVDB/Fanart art
     # only, the same as a batch render, instead of a 404 the preview can't use.
-    tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[SELECT POSTER]")
+    tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[SELECT POSTER]", rating_key=rating_key)
     if not tmdb_id and not tvdb_id:
         raise HTTPException(status_code=404, detail="No TMDb or TVDB id for this show")
 

@@ -143,7 +143,7 @@ def _process_single_tv_show(
         # v2.1.12: only a TVDB id (a new show on Jellyfin, say). Ask TMDb which
         # show that is; when TMDb has none, carry on with TVDB/Fanart art only,
         # as the preview already does, instead of failing the show.
-        tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[BATCH TV]", title_hint)
+        tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[BATCH TV]", title_hint, rating_key=rating_key)
         if not tmdb_id and not tvdb_id:
             raise Exception("No TMDb or TVDB id for this show. Refresh its metadata on the "
                             "media server, then scan the library.")

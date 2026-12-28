@@ -272,6 +272,9 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
     if media_type == "movie":
         counts = db.upsert_media_server_movies(server_id, library_id, rows)
     else:
+        # v2.1.13: a show with only a TVDB id gets its TMDb id from TMDb.
+        from ..tvdb_match import fill_tmdb_from_tvdb
+        fill_tmdb_from_tvdb(rows, f"[MEDIA_SERVER_SCAN:{server_id}]")
         counts = db.upsert_media_server_tv_shows(server_id, library_id, rows)
 
     # Media file path (a show's folder for TV), for overlay file-name conditions.

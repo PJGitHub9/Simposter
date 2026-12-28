@@ -431,6 +431,10 @@ def process_media_server_webhook_with_retry(
     try:
         seed = {"rating_key": item_id, "title": title, "year": year, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id}
         if media_type == "tv":
+            # v2.1.13: a new show with only a TVDB id gets its TMDb id from TMDb.
+            from ..tvdb_match import fill_tmdb_from_tvdb
+            if fill_tmdb_from_tvdb([seed], f"[MEDIA_SERVER_WEBHOOK:{server_id}]"):
+                tmdb_id = seed["tmdb_id"]
             db.upsert_media_server_tv_show_single(server_id, library_id, seed)
         else:
             db.upsert_media_server_movie_single(server_id, library_id, seed)

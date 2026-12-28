@@ -584,7 +584,7 @@ def _render_preview(req: PreviewRequest):
                 # the preview shows the same art a batch render picks.
                 if not tmdb_id and tvdb_id:
                     from .tv_shows import tmdb_id_from_tvdb
-                    tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[PREVIEW]", _dt.strip(" []"))
+                    tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[PREVIEW]", _dt.strip(" []"), rating_key=rating_key)
 
                 if tmdb_id:
                     logger.debug("[PREVIEW] Found TV show tmdb_id=%s for rating_key=%s%s", tmdb_id, rating_key, _dt)

@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.13',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A show your media server knows only by its TVDB id now gets its TMDb id from TMDb when a scan, a webhook or Batch Edit sees it, so title cards, MediUX and sending a poster to the same show on your other servers work for it. Existing shows pick it up on the next scan.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.12',
     date: '2026-12-28',
     sections: [

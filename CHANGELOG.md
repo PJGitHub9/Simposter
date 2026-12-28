@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.13 (2026-12-28)
+
+### Fixed
+- **Shows with only a TVDB id get their TMDb id**: when a library scan (Jellyfin, Emby or Plex), a media server webhook, Batch Edit, the preview or the poster picker meets a show its media server knows only by TVDB id, Simposter now asks TMDb which show that is and keeps the TMDb id in its library cache. Title cards, MediUX import, follow and MediUX first, and copying a sent poster to the same show on another server all look a show up by its TMDb id, so they skipped such shows before. A later scan that again reports no TMDb id keeps the stored one. Needs a TMDb API key; shows TMDb doesn't know stay as they were. Existing shows get the id on their next scan or the next time Batch Edit or the preview opens them.
+
 ## v2.1.12 (2026-12-28)
 
 ### Fixed
