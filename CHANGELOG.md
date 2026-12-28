@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.0-beta.14 (2026-12-28)
+
+### Changed
+- **Title cards for a whole show are much faster** (Batch Edit's Title cards mode, a new show's cards, set fallbacks): cards were drawn and sent one at a time, to one server after another, about 2 seconds a card. Now up to 3 cards are in flight: the next ones are drawn while earlier ones upload, and each card goes to every server at the same time (at most 2 uploads per server at once). The upload file (PNG by default) is made once per card instead of once per server. TMDb season data, season names and the preset's overlay list are read once per show instead of once per card. Counts, errors, History and the notification picture come out in episode order, as before. A log line says how long the show took per card.
+- **MediUX title card imports and a card made by hand** also send to every server at the same time.
+- **Batch Edit's Title cards mode** shows the card it's on ("card 120 of 278") under the show's name, and the progress bar moves during a big show instead of only between shows.
+
 ## v2.2.0-beta.13 (2026-12-28)
 
 ### Added

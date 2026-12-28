@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.14',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Faster',
+        items: [
+          'Title cards for a whole show go out several times faster: the next cards are drawn while earlier ones upload, and each card goes to all your servers at the same time.',
+          'Batch Edit\'s Title cards mode shows which card it is on ("card 120 of 278"), and the bar moves during a big show.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.13',
     date: '2026-12-28',
     sections: [

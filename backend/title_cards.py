@@ -15,11 +15,14 @@ row per poster. Each import writes one log line.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import logging
 import sqlite3
 import threading
 import time
+from collections import OrderedDict, deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -566,12 +569,16 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Opt
 
 def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: Dict[str, Any],
                    preset_id: Optional[str], gid: Optional[str], tmdb_id, tvdb_id,
-                   seasons: Dict[Any, Dict[str, Any]]) -> None:
+                   seasons: Dict[Any, Dict[str, Any]],
+                   saved_lists: Optional[Tuple[List[str], List[str]]] = None) -> None:
     """Send a designed card to one copy's episode, with the preset's
-    overlays drawn for that episode (pr-116 edits). Raises like _send."""
+    overlays drawn for that episode (pr-116 edits). Raises like _send.
+    saved_lists (v2.2.0-beta.14): the preset's saved overlay lists, read once
+    per run by render_cards instead of once per card and server."""
     from . import title_card_overlays as tco
     ids, below = tco.option_lists(options)
-    if preset_id and (ids, below) != tco.preset_lists(preset_id):
+    saved = saved_lists if saved_lists is not None else (tco.preset_lists(preset_id) if preset_id else ([], []))
+    if preset_id and (ids, below) != tuple(saved):
         # Sent with overlays the preset doesn't have saved (the designer's
         # unsaved edits): kept as sent, not redrawn from the preset later.
         preset_id = None
@@ -625,6 +632,139 @@ def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Opt
     tco.keep_designed(record, base)
 
 
+# --- Sending one card to every server at once (v2.2.0-beta.14) -----------------
+#
+# A show's cards used to be made and sent one by one: draw the card, make the
+# upload file (PNG by default) for Plex, send it, make the same file again for
+# Jellyfin, send it, then the next card. render_cards now keeps a few cards in
+# flight: the next ones are drawn while earlier ones upload, each card goes to
+# every server at the same time, and the upload file is made once per card.
+# Counts, errors and History come out in episode order, as before.
+
+_CARDS_IN_FLIGHT = 3    # episodes being drawn or sent at the same time (one show)
+_DRAWS_AT_ONCE = 2      # of those, cards being drawn at the same time (CPU)
+_SENDS_PER_SERVER = 2   # uploads to one server at the same time (every run together)
+_send_slots: Dict[str, threading.BoundedSemaphore] = {}
+_send_slots_lock = threading.Lock()
+
+_ENCODE_KEEP = 6        # upload files kept for the other servers of the same card
+_ENCODE_SECONDS = 120.0
+_encode_memo: "OrderedDict[Tuple[bytes, str], list]" = OrderedDict()
+_encode_lock = threading.Lock()
+
+
+def _server_slot(server_id: str) -> threading.BoundedSemaphore:
+    with _send_slots_lock:
+        slot = _send_slots.get(server_id)
+        if slot is None:
+            slot = _send_slots[server_id] = threading.BoundedSemaphore(_SENDS_PER_SERVER)
+        return slot
+
+
+def _upload_format() -> str:
+    """The Settings that change the upload file (format and JPEG quality), so a
+    file made before they changed is never reused."""
+    from . import database as db
+    try:
+        q = (db.get_ui_settings() or {}).get("imageQuality") or {}
+        return f"{q.get('serverUploadFormat') or 'png'}:{q.get('jpgQuality', 95)}"
+    except Exception:
+        return "?"
+
+
+def _encoded(data: bytes, for_plex: bool, encode) -> Tuple[bytes, str]:
+    """encode(data, for_plex=...) once for the same card bytes: the Plex and
+    Jellyfin copies of a card get the same upload file (the bytes don't depend
+    on the server, see api/save.encode_poster_for_plex), so the second server
+    reuses the first one's instead of making the PNG again. Servers sending
+    the same card at the same moment wait for one encode."""
+    key = (hashlib.sha1(data).digest(), _upload_format())
+    now = time.monotonic()
+    with _encode_lock:
+        entry = _encode_memo.get(key)
+        if entry is not None and (entry[1].is_set() and entry[2] is None or now - entry[0] > _ENCODE_SECONDS):
+            _encode_memo.pop(key, None)
+            entry = None
+        mine = entry is None
+        if mine:
+            entry = [now, threading.Event(), None]
+            _encode_memo[key] = entry
+            while len(_encode_memo) > _ENCODE_KEEP:
+                _encode_memo.popitem(last=False)
+        else:
+            _encode_memo.move_to_end(key)
+    if mine:
+        try:
+            entry[2] = encode(data, for_plex=for_plex)
+        finally:
+            entry[1].set()
+        return entry[2]
+    entry[1].wait(60)
+    return entry[2] if entry[2] is not None else encode(data, for_plex=for_plex)
+
+
+def _send_to_all(targets: List[Tuple[Dict[str, Any], Dict[str, Any]]], send, label: str) -> Tuple[List[str], List[str]]:
+    """send(copy, episode) for every target at the same time, at most
+    _SENDS_PER_SERVER uploads per server. One server failing doesn't stop the
+    others. Returns (server ids it went to, errors), both in targets' order."""
+    def one(c, ep):
+        with _server_slot(c["server_id"]):
+            send(c, ep)
+
+    results: List[Optional[BaseException]] = []
+    if len(targets) <= 1:
+        for c, ep in targets:
+            try:
+                one(c, ep)
+                results.append(None)
+            except Exception as e:
+                results.append(e)
+    else:
+        with ThreadPoolExecutor(max_workers=len(targets), thread_name_prefix="title-card-send") as pool:
+            futures = [pool.submit(one, c, ep) for c, ep in targets]
+            for f in futures:
+                try:
+                    f.result()
+                    results.append(None)
+                except Exception as e:
+                    results.append(e)
+    sent, errors = [], []
+    for (c, _ep), err in zip(targets, results):
+        if err is None:
+            sent.append(c["server_id"])
+        else:
+            errors.append(f"{label} on {c['server_id']}: {getattr(err, 'detail', err)}")
+    return sent, errors
+
+
+_DONE = object()
+
+
+def _in_order(items: List[Any], work, keep, in_flight: int) -> None:
+    """work(item) for every item, up to `in_flight` at the same time, and
+    keep(result) on this thread in the items' order (so counts, errors and the
+    first card sent come out as if they ran one by one). work must not raise."""
+    if in_flight <= 1 or len(items) <= 1:
+        for item in items:
+            keep(work(item))
+        return
+    queued = iter(items)
+    window: deque = deque()
+    with ThreadPoolExecutor(max_workers=in_flight, thread_name_prefix="title-card") as pool:
+        def top_up():
+            # Two more than the workers: one starts the moment a worker frees up.
+            while len(window) < in_flight + 2:
+                item = next(queued, _DONE)
+                if item is _DONE:
+                    return
+                window.append(pool.submit(work, item))
+        top_up()
+        while window:
+            result = window.popleft().result()
+            top_up()
+            keep(result)
+
+
 def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     """Put `data` on the episode as its title card, without remembering it as
     a card Simposter made (title_card_overlays.py uploads the server's own
@@ -634,7 +774,7 @@ def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
     client = _client(server_id)
     if client is None:
         raise ValueError(f"server {server_id} isn't configured")
-    payload, ctype = normalize_backdrop_for_plex(data, for_plex=copy_type == "plex")
+    payload, ctype = _encoded(data, copy_type == "plex", normalize_backdrop_for_plex)
     if copy_type == "silo":
         client.upload_episode_still(str(item_id), payload, ctype)
     else:
@@ -755,14 +895,15 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                 out["errors"].append(f"{label}: {e}")
                 data = None
             ok = False
-            for c, ep in targets if data else []:
-                try:
-                    _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
-                              season_meta.setdefault(c["server_id"], {}))
-                    ok = True
-                    per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
-                except Exception as e:
-                    out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
+            if data:
+                # Every server at the same time (v2.2.0-beta.14).
+                went, errs = _send_to_all(
+                    targets, lambda c, ep: _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
+                                                     season_meta.setdefault(c["server_id"], {})), label)
+                out["errors"].extend(errs)
+                for sid in went:
+                    per_server[sid] = per_server.get(sid, 0) + 1
+                ok = bool(went)
             if ok:
                 out["sent"] += 1
                 sent_pairs.append((sn, en))
@@ -940,13 +1081,11 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
         out["errors"].append(f"{label}: {e}")
         return out
     seasons: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
-    for c, ep in targets:
-        try:
-            _send_designed(c, ep, data, options, preset_id or None, gid, tmdb_id, tvdb_id,
-                           seasons.setdefault(c["server_id"], {}))
-            out["servers"].append(c["server_id"])
-        except Exception as e:
-            out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
+    went, errs = _send_to_all(targets, lambda c, ep: _send_designed(c, ep, data, options, preset_id or None, gid,
+                                                                     tmdb_id, tvdb_id,
+                                                                     seasons.setdefault(c["server_id"], {})), label)
+    out["servers"].extend(went)
+    out["errors"].extend(errs)
     if not out["servers"]:
         return out
     out["sent"] = 1
@@ -1084,48 +1223,73 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     fallback_bg = batch_art._pick(images.get("backdrops") or [])
     logo = batch_art.pick_logo_url(images, preset_opts)  # the preset's logo choice, like posters
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
-    tmdb_eps: Dict[int, Dict[int, Dict[str, Any]]] = {}
-    season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
+    # Once per season and once per run (v2.2.0-beta.14), not once per card.
+    seasons_used = sorted({sn for sn, _en in pairs})
+    tmdb_eps = {sn: _season_episodes(int(tmdb_id), sn) for sn in seasons_used}
+    season_names = {sn: season_name_of(tmdb_id, sn) for sn in seasons_used}
+    from . import title_card_overlays as tco
+    saved_lists = tco.preset_lists(preset_id)
+    season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {c["server_id"]: {} for c, _k in keys}  # overlay values per season
     per_server: Dict[str, int] = {}
+    draw_slots = threading.BoundedSemaphore(_DRAWS_AT_ONCE)
     done = 0
-    for sn, en in pairs:
+
+    def make(pair: Tuple[int, int]) -> Dict[str, Any]:
+        """Draw one episode's card and send it to every server (a worker
+        thread). Never raises: problems go in "errors"."""
+        sn, en = pair
         label = f"S{sn:02d}E{en:02d}"
-        if sn not in tmdb_eps:
-            tmdb_eps[sn] = _season_episodes(int(tmdb_id), sn)
-        info = tmdb_eps[sn].get(en) or {}
-        targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
-        ep_title = info.get("name") or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {en}"
-        bg = info.get("still") or fallback_bg
-        data = None
-        if not bg:
-            out["errors"].append(f"{label}: no episode still on TMDb and no backdrop on TMDb or your media server")
-        else:
+        r: Dict[str, Any] = {"pair": pair, "label": label, "data": None, "servers": [], "errors": []}
+        try:
+            info = tmdb_eps.get(sn, {}).get(en) or {}
+            targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
+            ep_title = info.get("name") or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {en}"
+            bg = info.get("still") or fallback_bg
+            if not bg:
+                r["errors"].append(f"{label}: no episode still on TMDb and no backdrop on TMDb or your media server")
+                return r
             try:
-                data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title,
-                                   season_name_of(tmdb_id, sn))
+                with draw_slots:
+                    data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title,
+                                       season_names.get(sn, ""))
             except Exception as e:
-                out["errors"].append(f"{label}: {e}")
-        ok = False
-        for c, ep in targets if data else []:
-            try:
-                _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id, tvdb_id,
-                               season_meta.setdefault(c["server_id"], {}))
-                ok = True
-                per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
-            except Exception as e:
-                out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
-        if ok:
+                r["errors"].append(f"{label}: {e}")
+                return r
+            r["data"] = data
+            r["servers"], errs = _send_to_all(
+                targets, lambda c, ep: _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id, tvdb_id,
+                                                      season_meta.setdefault(c["server_id"], {}),
+                                                      saved_lists=saved_lists), label)
+            r["errors"].extend(errs)
+        except Exception as e:  # belt and braces: one card never stops the show
+            r["errors"].append(f"{label}: {e}")
+        return r
+
+    def keep(r: Dict[str, Any]) -> None:
+        nonlocal done
+        out["errors"].extend(r["errors"])
+        for sid in r["servers"]:
+            per_server[sid] = per_server.get(sid, 0) + 1
+        if r["servers"]:
+            sn, en = r["pair"]
             out["sent"] += 1
             out["pairs"].append((sn, en))
             if out["preview"] is None:
-                out["preview"] = data
+                out["preview"] = r["data"]
             try:
                 mf.drop(gid, "tv", item_key, TITLE_CARD, follow_index(sn, en), reason="Replaced by a Simposter title card")
             except Exception as e:
-                logger.debug("[TITLE_CARDS] Follow drop for %s: %s", label, e)
+                logger.debug("[TITLE_CARDS] Follow drop for %s: %s", r["label"], e)
         done += 1
         if progress:
             progress(done, len(pairs))
+
+    started = time.monotonic()
+    _in_order(pairs, make, keep, _CARDS_IN_FLIGHT)
+    if len(pairs) > 1:
+        logger.info("[TITLE_CARDS] %s: %d cards drawn and sent in %.0fs (%.1fs per card, up to %d at a time)",
+                    title or item_key, len(pairs), time.monotonic() - started,
+                    (time.monotonic() - started) / len(pairs), _CARDS_IN_FLIGHT)
     out["servers"] = list(per_server)
     if out["sent"]:
         _record_stamps([c for c, _k in keys])
