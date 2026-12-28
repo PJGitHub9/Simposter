@@ -198,7 +198,10 @@ def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
         tmdb_id, tvdb_id, media_type = _item_ids(ctx)
         if tvdb_id in (None, "") and ctx.get("tvdb_id"):
             tvdb_id = ctx.get("tvdb_id")
-        match = sd.lookup(tmdb_id, tvdb_id, media_type, season=_season_of(ctx))
+        # v2.1.16: with no TMDb/TVDB match, the item's own id on its server
+        # (Jellyseerr/Overseerr keep it) or its IMDb id.
+        match = sd.lookup(tmdb_id, tvdb_id, media_type, season=_season_of(ctx),
+                          imdb_id=ctx.get("imdb_id"), item_id=ctx.get("rating_key"))
     except Exception as e:
         notes["requested_by"] = f"Seerr lookup failed: {e}"
         return

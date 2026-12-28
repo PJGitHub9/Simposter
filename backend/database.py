@@ -1561,7 +1561,9 @@ def init_database():
         """)
         # v1.9.115: requested seasons ("1,2,3") and each season's Seerr status ({"1": 5}).
         _srr_cols = {r[1] for r in cursor.execute("PRAGMA table_info(seerr_requests)").fetchall()}
-        for _col in ("seasons", "season_status"):
+        # v2.1.16: the title's IMDb id and its item ids on the media servers
+        # (",<id>,<id>,"), to match a title the library knows by no TMDb id.
+        for _col in ("seasons", "season_status", "imdb_id", "item_ids"):
             if _col not in _srr_cols:
                 cursor.execute(f"ALTER TABLE seerr_requests ADD COLUMN {_col} TEXT")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tmdb ON seerr_requests(tmdb_id)")

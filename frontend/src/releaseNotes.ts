@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.16',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Seerr requester names and pictures now show on a movie your server knows by no TMDb id, such as a Jellyfin movie with only an IMDb id. Simposter matches it by its id on your server or its IMDb id, and takes its TMDb id from Seerr, so no TMDb key is needed.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.15',
     date: '2026-12-28',
     sections: [

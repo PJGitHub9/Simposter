@@ -105,10 +105,22 @@ def fill_movie_tmdb_from_imdb(rows, log_label: str = "[SCAN]") -> int:
     todo = [r for r in rows if not r.get("tmdb_id") and r.get("imdb_id")]
     if not todo:
         return 0
+    # v2.1.16: a title someone requested in Seerr gets Seerr's TMDb id, key or not.
+    from_seerr = 0
+    for r in todo:
+        found = _from_seerr(str(r.get("rating_key") or ""), r.get("imdb_id"), log_label)
+        if found:
+            r["tmdb_id"] = found
+            from_seerr += 1
+    if from_seerr:
+        logger.info("%s Got the TMDb id of %d movie(s) with only an IMDb id from Seerr", log_label, from_seerr)
+    todo = [r for r in todo if not r.get("tmdb_id")]
+    if not todo:
+        return from_seerr
     if not tmdb_client.has_key():
         logger.info("%s %d movie(s) have only an IMDb id and no TMDb id on the server, and no TMDb key is set "
                     "to look them up; they use the server's own poster", log_label, len(todo))
-        return 0
+        return from_seerr
     filled = 0
     for r in todo:
         try:
@@ -121,7 +133,20 @@ def fill_movie_tmdb_from_imdb(rows, log_label: str = "[SCAN]") -> int:
             filled += 1
     if filled:
         logger.info("%s Matched %d movie(s) with only an IMDb id to their TMDb id", log_label, filled)
-    return filled
+    return from_seerr + filled
+
+
+def _from_seerr(rating_key: str, imdb_id: Optional[str], log_prefix: str) -> Optional[str]:
+    try:
+        from . import seerr_client, seerr_data
+        if not seerr_client.is_configured():
+            return None
+        seerr_data.ensure_fresh()
+        found = seerr_data.tmdb_for("movie", imdb_id=imdb_id, item_id=rating_key)
+    except Exception as e:
+        logger.debug("%s Seerr lookup of the TMDb id of %s failed: %s", log_prefix, rating_key, e)
+        return None
+    return str(found) if found else None
 
 
 def resolve_movie_tmdb_id(rating_key: str, log_prefix: str = "") -> Optional[str]:
@@ -145,6 +170,14 @@ def resolve_movie_tmdb_id(rating_key: str, log_prefix: str = "") -> Optional[str
         return None
     tmdb_id, imdb_id = _from_media_server(server_id, rating_key, log_prefix)
     how = "the media server has it now"
+    if not tmdb_id:
+        # v2.1.16: Seerr keys every request by TMDb id, so a requested title's
+        # id is known there even with no TMDb key (matched by the item's id on
+        # its server, which Jellyseerr/Overseerr keep, or its IMDb id).
+        found = _from_seerr(rating_key, imdb_id, log_prefix)
+        if found:
+            tmdb_id = found
+            how = "Seerr has it"
     if not tmdb_id and imdb_id:
         from . import tmdb_client
         if tmdb_client.has_key():

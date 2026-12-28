@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.16 (2026-12-28)
+
+### Fixed
+- **Seerr requester on a title with no TMDb id**: a Jellyfin movie with only an IMDb id (no TMDb id, no TMDb key) got its poster and Maintainerr overlay, but no Seerr requester name or picture, because Seerr requests were matched by TMDb id only. Seerr keeps each title's item id on your media server (Jellyseerr's Jellyfin/Emby id, Overseerr's Plex rating key) and its IMDb id, so a title is now also matched by those. Plex keys and Jellyfin/Emby ids are kept apart, so a Plex key never matches an Emby item with the same number.
+- **TMDb id from Seerr**: since Seerr keys every request by TMDb id, a requested movie with no TMDb id in the library now gets Seerr's id, in a scan, Batch Edit or the preview, with no TMDb key. Rules and overlays that use the TMDb id then work for it too. The Seerr list picks up the new ids at its next update (hourly, or at the start of an Overlay Refresh run).
+
 ## v2.1.15 (2026-12-28)
 
 ### Fixed
