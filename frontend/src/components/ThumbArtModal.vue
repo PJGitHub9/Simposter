@@ -807,6 +807,14 @@ onMounted(async () => {
   gap: 6px;
   justify-content: flex-end;
 }
+.control.control-save { flex-wrap: wrap; }
+.control-save .secondary {
+  padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04); color: var(--text-primary);
+  font: inherit; font-size: var(--fs-small); cursor: pointer;
+}
+.control-save .secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.control-save .secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .control label {
   font-size: var(--fs-caption);

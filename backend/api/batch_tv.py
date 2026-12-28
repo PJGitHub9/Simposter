@@ -402,6 +402,22 @@ def _list_show_seasons(rating_key: str, server_id: str) -> List[Dict[str, Any]]:
     return seasons
 
 
+def _record_failed(rating_key: str, show_title: str, year, req, source: str, error: Exception,
+                   season_title: Optional[str] = None) -> None:
+    """A History row for one show or season poster that couldn't be made
+    (v2.2.0-beta.12: only movies and whole shows had one)."""
+    try:
+        db.record_poster_history(
+            rating_key=rating_key, library_id=str(req.library_id or ""),
+            title=f"{show_title} - {season_title}" if season_title else show_title,
+            year=year, template_id=req.template_id, preset_id=req.preset_id, action="failed",
+            server_id=db.get_server_id_for_rating_key(rating_key) or "plex-1",
+            source=source, status="failed", error_message=str(error),
+        )
+    except Exception as e:
+        logger.debug("[BATCH TV] Failed to record history for %s: %s", show_title, e)
+
+
 def _render_all_tv_seasons(
     rating_key: str,
     tmdb_id: int,
@@ -551,6 +567,7 @@ def _render_all_tv_seasons(
                 logger.warning("[BATCH TV] No series poster found for %s", show_title)
         except Exception as e:
             logger.error("[BATCH TV] Failed to render series poster for %s: %s", show_title, e)
+            _record_failed(rating_key, show_title, (show_details.get("first_air_date") or "")[:4] or None, req, source, e)
             if series_set_id is None:
                 # No series pick to follow: the seasons use the set the series pick would choose.
                 try:
@@ -679,6 +696,7 @@ def _render_all_tv_seasons(
             results.append(result)
         except Exception as season_err:
             logger.error("[BATCH TV] Failed to render %s - %s: %s", show_title, season_title, season_err)
+            _record_failed(rating_key, show_title, (show_details.get("first_air_date") or "")[:4] or None, req, source, season_err, season_title)
             results.append({
                 "rating_key": season_key,
                 "season": season_title,

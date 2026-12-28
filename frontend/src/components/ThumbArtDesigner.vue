@@ -890,7 +890,7 @@ defineExpose({ dirty })
 .tad-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .tad-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
 @media (max-width: 900px) {
-  .tad-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .tad-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .tad-left { border-right: none; overflow: visible; }
   .tad-right { min-height: auto; }
 }

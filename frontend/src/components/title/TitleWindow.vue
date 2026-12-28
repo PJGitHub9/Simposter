@@ -321,7 +321,7 @@ function rankOf(s: MediuxSetSummary): number {
   return r === undefined ? -1 : r
 }
 // Pieces any set has, for the filter chips.
-const setPieces = computed(() => PIECES.filter(p => sets.value.some(s => s.pieces[p])))
+const setPieces = computed(() => shownPieces.value.filter(p => sets.value.some(s => s.pieces[p])))
 // Followed sets first, then your ranked creators in rank order, then MediUX's
 // own order (most popular first). Only the order changes, not what's listed.
 const shownSets = computed(() => {

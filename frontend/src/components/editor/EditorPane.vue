@@ -1318,7 +1318,7 @@ const applyLogoPreference = () => {
 }
 
 // v2.2.0-beta.12: the order above guesses which logos are white from their
-// file names. Ask for the pick Batch Edit, webhooks and title cards make (it
+// file names. Ask for the pick Batch Edit and webhooks make (it
 // looks at the logos), so the editor starts on the same one. A logo picked
 // here meanwhile, another title or a filtered-out logo keeps what is shown.
 let logoPickSeq = 0
@@ -1326,7 +1326,8 @@ const matchBatchLogo = async (shown: string | null) => {
   const seq = ++logoPickSeq
   const id = tmdbId.value
   if (!id) return
-  const url = await pickLogo(id, (props.movie.mediaType || 'movie') === 'tv-show', { logo_preference: logoPreference.value, logo_mode: logoMode.value })
+  const url = await pickLogo(id, (props.movie.mediaType || 'movie') === 'tv-show', { logo_preference: logoPreference.value, logo_mode: logoMode.value },
+    { template_id: selectedTemplate.value, preset_id: selectedPreset.value })
   if (seq !== logoPickSeq || id !== tmdbId.value || selectedLogo.value !== shown || url === undefined) return
   if (url === null || filteredLogos.value.some((l) => l.url === url)) selectedLogo.value = url
 }

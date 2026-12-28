@@ -71,7 +71,8 @@ def _jobs() -> List[Dict[str, Any]]:
             s = dict(batch_status)
         running = s.get("state") == "running"
         return _job("batch", "batch", "Batch Edit", running, s.get("processed"), s.get("total"),
-                    s.get("current_movie") or "", "Stopped" if s.get("state") == "cancelled" else "",
+                    s.get("current_movie") or "",
+                    "Stopped" if s.get("state") == "cancelled" else (s.get("summary") or ""),
                     s.get("error") or ("" if s.get("state") != "error" else "failed"))
 
     def mediux_batch():

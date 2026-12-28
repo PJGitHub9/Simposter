@@ -1163,7 +1163,8 @@ const openPosterEditorFor = (item: SearchResultItem) => {
   // Must carry the same `edit` query param handleSelect() sets — the route.query.edit
   // watcher below treats a missing edit param as "user closed the editor" and clears
   // the selection, which is what caused search-select to bounce back to the library grid.
-  router.push({ name: routeName, query: { ...route.query, edit: String(itemId) } })
+  // Another page's library or sort isn't carried over (v2.2.0-beta.12).
+  router.push({ name: routeName, query: { ...(route.name === routeName ? route.query : {}), edit: String(itemId) } })
 }
 
 // Search used to jump straight to the poster editor -- now it asks what to edit first

@@ -298,6 +298,36 @@ def _first_logo(images: Dict[str, Any]) -> Optional[str]:
     return logos[0]["url"] if logos else None
 
 
+def poster_logo_url(tmdb_id: int, is_tv: bool, options: Optional[Dict[str, Any]],
+                    template_id: Optional[str] = None, preset_id: Optional[str] = None) -> Optional[str]:
+    """The logo Batch Edit and webhooks put on a title's POSTER (v2.2.0-beta.12),
+    from the sources they use: no MediUX logos, unlike title cards and thumb art,
+    and a movie preset's own Logo source. The editors start on it."""
+    from .assets.selection import pick_logo, map_logo_mode_to_preference
+    opts = options or {}
+    mode = str(opts.get("logo_mode") or "first").lower()
+    if mode == "none":
+        return None
+    if is_tv:
+        from .tmdb_client import get_tv_show_details, get_tv_external_ids
+        from .tmdb_render import fetch_tv_series_images
+        try:
+            tvdb_id = (get_tv_external_ids(int(tmdb_id)) or {}).get("tvdb_id")
+        except Exception:
+            tvdb_id = None
+        logos = fetch_tv_series_images(int(tmdb_id), tvdb_id, get_tv_show_details(int(tmdb_id))).get("logos")
+    else:
+        from .logo_sources import get_logos_merged
+        from .tmdb_client import get_movie_details
+        saved = ((db.get_preset(template_id, preset_id) or {}).get("options") or {}) if template_id and preset_id else {}
+        logos = get_logos_merged(int(tmdb_id), saved.get("logoSource") or saved.get("logo_source"),
+                                 get_movie_details(int(tmdb_id)).get("original_language"))
+    logo = pick_logo(logos or [], map_logo_mode_to_preference(opts.get("logo_preference") or mode),
+                     db.get_setting("fallback.white_logo_fallback") or "use_next",
+                     db.get_setting("pref.language") or "en")
+    return logo.get("url") if logo else None
+
+
 def pick_logo_url(images: Dict[str, Any], options: Optional[Dict[str, Any]]) -> Optional[str]:
     """The logo for thumb art and title cards, picked the way posters pick
     theirs (pr-116 edits): the preset's logo choice (logo_preference, else

@@ -49,7 +49,7 @@ const sourceNote = (id: string) => plans[id]?.source === 'mediux'
 const typeLabel = (t: string) => (t === 'tv' ? 'shows' : 'movies')
 
 const OPTIONS: { mode: FirstRunMode; title: string; desc: string }[] = [
-  { mode: 'new_only', title: 'New titles only', desc: "Nothing that's already there is touched. Posters are made for titles added later." },
+  { mode: 'new_only', title: 'New titles only', desc: "Nothing that's already there is touched. Titles added later get posters in the libraries with Auto-send on." },
   { mode: 'full', title: 'Make posters for everything', desc: "Makes a poster for every title with this library's preset, on every server in the group." },
   { mode: 'overlay_only', title: 'Overlays on the current posters', desc: "Keeps each title's own poster (from Kometa, Aura or anything else) and draws only the preset's overlays on it. Sets these titles to Overlay only." },
 ]

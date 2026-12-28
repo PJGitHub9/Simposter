@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSettingsStore } from '@/stores/settings'
+import { thumbSlot } from '@/services/thumbTargets'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
@@ -69,9 +71,10 @@ const isTv = computed(() => mediaType.value === 'tv-show')
 // Square Art exists only on Plex, Thumb Art only on Jellyfin/Emby (Quirk #153):
 // offer the one that fits this library's server.
 const serverId = computed(() => String(route.query.server || 'plex-1'))
+const settings = useSettingsStore()
 const shownAssetTypes = computed(() => {
   const plex = serverId.value.startsWith('plex')
-  return ASSET_TYPES.filter(t => (t.value === 'square_art' ? plex : t.value === 'thumb_art' ? !plex : true))
+  return ASSET_TYPES.filter(t => (t.value === 'square_art' ? plex : t.value === 'thumb_art' ? thumbSlot(serverId.value, settings.mediaServers.value) !== null : true))
 })
 
 const toggleSelectAll = () => {
@@ -448,7 +451,7 @@ onMounted(() => {
           </div>
           <div class="format-note">
             Files that don't match this pattern can still be manually assigned
-            <template v-if="restoreAssetType !== 'poster'">&mdash; logos, backdrops, and square art have no per-season backup, only one file per title</template>
+            <template v-if="restoreAssetType !== 'poster'">&mdash; logos, backdrops and other art have no per-season backup, only one file per title</template>
           </div>
         </div>
 

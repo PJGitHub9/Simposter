@@ -46,7 +46,7 @@ def _fanart_get(base_url: str, lookup_id: int) -> Dict[str, Any]:
     Returns raw API response with all artwork types.
     """
     if not settings.FANART_API_KEY:
-        logger.warning("[FANART] FANART_API_KEY not set - please save your API key in Settings")
+        logger.debug("[FANART] No Fanart.tv API key set, so no artwork from there")
         return {}
 
     cache_key = (base_url, lookup_id)

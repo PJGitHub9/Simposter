@@ -37,6 +37,7 @@ const pillText = computed(() => {
   const l = lead.value
   if (!l) return ''
   if (l.state === 'running') return l.label
+  if (l.state === 'done' && / failed$/.test(l.summary || '')) return `${l.label}: ${l.summary}`
   return l.state === 'error' ? `${l.label}: failed` : `${l.label}: done`
 })
 

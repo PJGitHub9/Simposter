@@ -20,6 +20,7 @@ export const releaseNotes: ReleaseNote[] = [
           'The first scan no longer picks the wrong movie when Plex lists two TMDb ids. If a title has the wrong artwork, scan its library again.',
           'Batch Edit says so when a show\'s posters fail, and keeps that show ticked so you can run it again.',
           'Save to disk in the movie editor uses the library\'s folder, and shows up in History.',
+          'Saving square art or thumb art to disk no longer replaces the saved poster.',
           'Season thumbnails show in the editor for Jellyfin, Emby and Silo.',
           'The editor starts on the same logo Batch Edit uses.',
           'The logo and backdrop editors show the current artwork when opened from a title.',

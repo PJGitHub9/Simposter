@@ -415,7 +415,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
     <fieldset class="bt-group" :disabled="running || !fillOn">
       <legend>5. Fill with</legend>
       <p v-if="!fillOn" class="bt-sub">Not used: nothing is filled (3 and 4 above).</p>
-      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop{{ art.thumbArt ? ', Thumb art' : '' }}{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. Logo and square art keep the server's.</p>
+      <p v-else-if="!showChoices" class="bt-sub">Tick Poster, Backdrop{{ art.thumbArt ? ', Thumb art' : '' }}{{ mediaType === 'tv' ? ' or Title cards' : '' }} above to pick what fills them. {{ art.squareArt ? 'Logo and square art keep' : 'The logo keeps' }} the server's.</p>
       <label v-if="pieces.has('poster')" class="bt-field mba-row">
         <span>{{ mediaType === 'tv' ? 'Posters and season posters' : 'Poster' }}</span>
         <select v-model="fillPoster" class="bt-select" aria-label="Fill missing posters with">

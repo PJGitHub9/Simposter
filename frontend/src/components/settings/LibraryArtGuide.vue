@@ -305,7 +305,7 @@ const lines = computed<string[]>(() => {
       <h3>What happens when a new {{ one }} is added?</h3>
       <p>When {{ arr }} adds a {{ one }}, its webhook tells Simposter straight away, and Simposter sends the artwork you picked on the earlier steps: the poster, and any other pieces set to go out automatically.</p>
       <label v-if="p.poster.source === 'design'" class="g-opt"><input type="checkbox" :checked="p.poster.auto !== false" @change="plan = withPiece(plan, 'poster', { auto: chk($event) })" />
-        <span>Make the poster for each new {{ one }} automatically<span class="g-sub">Made with {{ nameOf(posterPresets, posterPreset) || 'your preset' }}{{ isTv ? ', season posters included' : '' }}. Off: new {{ kind }} keep the server's poster until you make one in the editor or Batch Edit. Backdrops, thumb art{{ isTv ? ' and title cards' : '' }} have their own switches on the earlier steps.</span></span></label>
+        <span>Make the poster for each new {{ one }} automatically<span class="g-sub">Made with {{ nameOf(posterPresets, posterPreset) || 'your preset' }}{{ isTv ? ', season posters included' : '' }}. Off: new {{ kind }} keep the server's poster until you make one in the editor or Batch Edit. {{ hasThumb ? (isTv ? 'Backdrops, thumb art and title cards' : 'Backdrops and thumb art') : isTv ? 'Backdrops and title cards' : 'Backdrops' }} have their own switches on the earlier steps.</span></span></label>
       <p v-else class="g-note">{{ p.poster.source === 'mediux' ? `New ${kind} get a MediUX poster automatically, from your best-ranked creator that has one.` : p.poster.overlays ? `New ${kind} keep the server's poster, and your overlays are drawn on it automatically.` : `New ${kind} keep the server's poster.` }}</p>
       <label class="g-opt"><input type="checkbox" :checked="p.scan" @change="plan = { ...plan, scan: chk($event) }" />
         <span>Also check for new {{ kind }} when a library scan runs<span class="g-sub">For a library {{ arr }} doesn't manage, or as a backup if a webhook is missed. A new {{ one }} found by a scan gets the same artwork.</span></span></label>
@@ -331,7 +331,7 @@ const lines = computed<string[]>(() => {
       <ul class="g-summary">
         <li v-for="(l, i) in lines" :key="i">{{ l }}</li>
       </ul>
-      <p class="g-note">"Use these choices" fills in the Artwork box. Press Save Changes to keep them. For {{ kind }} you already have, Batch Edit sends backdrops, thumb art and title cards in one go.</p>
+      <p class="g-note">"Use these choices" fills in the Artwork box. Press Save Changes to keep them. For {{ kind }} you already have, Batch Edit sends backdrops{{ hasThumb ? (isTv ? ', thumb art and title cards' : ' and thumb art') : isTv ? ' and title cards' : '' }} in one go.</p>
     </template>
   </GuideShell>
 </template>

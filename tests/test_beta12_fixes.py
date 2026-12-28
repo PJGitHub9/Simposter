@@ -190,6 +190,44 @@ def test_wizard_scans_once_the_tmdb_key_is_saved():
     assert "startInitialScans()" in skip[:500], "Skip setup after picking libraries still scans them"
 
 
+def test_failed_show_and_season_posters_are_in_history():
+    _seasons_run(["ok", "no disk"])
+    with db.get_db() as conn:
+        rows = conn.execute("SELECT title, status, error_message FROM poster_history").fetchall()
+    assert [tuple(r) for r in rows] == [("A Show - Season 1", "failed", "no disk")]
+
+
+def test_square_art_does_not_replace_the_saved_poster():
+    from backend.save_paths import SaveContext, resolve_save_path
+    names = {}
+    with mock.patch("backend.save_paths.get_save_template", return_value="/output/{library}/{title} ({year}).jpg"):
+        for f in ("poster.jpg", None, "square-art.jpg", "thumb.jpg"):
+            ctx = SaveContext(media_type="movie", title="A Movie", year=2020, library_label="Movies", filename_override=f)
+            names[f] = resolve_save_path(ctx, ".jpg").name
+    assert names == {"poster.jpg": "A Movie (2020).jpg", None: "A Movie (2020).jpg",
+                     "square-art.jpg": "A Movie (2020)-square-art.jpg", "thumb.jpg": "A Movie (2020)-thumb.jpg"}, names
+
+
+def test_the_editors_logo_pick_uses_the_posters_sources():
+    from fastapi.testclient import TestClient
+    from backend import batch_art, logo_sources, tmdb_client, tmdb_render
+    from backend.main import app
+    tmdb = [{"url": "tmdb.png", "language": "en"}]
+    with mock.patch.object(tmdb_client, "get_movie_details", return_value={"original_language": "en"}), \
+            mock.patch.object(tmdb_client, "get_tv_show_details", return_value={"name": "S"}), \
+            mock.patch.object(tmdb_client, "get_tv_external_ids", return_value={"tvdb_id": 5}), \
+            mock.patch.object(logo_sources, "get_logos_merged", return_value=tmdb), \
+            mock.patch.object(tmdb_render, "fetch_tv_series_images", return_value={"logos": tmdb}), \
+            mock.patch.object(batch_art, "_images", return_value={"logos": [{"url": "mediux.png"}] + tmdb}):
+        c = TestClient(app)
+        for tv in (False, True):
+            body = {"tmdb_id": 1, "is_tv": tv, "options": {"logo_mode": "first"}}
+            assert c.post("/api/logo-pick", json={**body, "poster": True}).json() == {"url": "tmdb.png"}
+            assert c.post("/api/logo-pick", json=body).json() == {"url": "mediux.png"}, "title cards keep theirs"
+            body["options"]["logo_mode"] = "none"
+            assert c.post("/api/logo-pick", json={**body, "poster": True}).json() == {"url": None}
+
+
 if __name__ == "__main__":
     _harness.run([
         test_opening_a_tvdb_only_plex_show_keeps_its_tmdb_id,
@@ -201,4 +239,7 @@ if __name__ == "__main__":
         test_extra_art_follows_the_servers,
         test_editors_name_the_server_library_and_batch_logo,
         test_wizard_scans_once_the_tmdb_key_is_saved,
+        test_failed_show_and_season_posters_are_in_history,
+        test_square_art_does_not_replace_the_saved_poster,
+        test_the_editors_logo_pick_uses_the_posters_sources,
     ])

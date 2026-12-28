@@ -1720,7 +1720,7 @@ onMounted(() => {
               <strong>Back up the artwork your servers have now</strong>
             </label>
             <div class="ob-backup-text">
-              Saves every library's posters, season posters, logos, backdrops, square art and thumb art before
+              Saves every library's posters, season posters, logos, backdrops and other artwork before
               Simposter changes anything. It runs in the background after Finish, and the existing titles above
               wait for it. A title whose artwork couldn't be saved is left as it is. You can put any of it back from Backup &amp; Restore: one title, one library or everything.
             </div>

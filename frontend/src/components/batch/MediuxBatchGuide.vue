@@ -81,7 +81,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
   <GuideShell title="Import from MediUX" :index="idx" :count="steps.length" :can-next="canNext"
               finish-label="Use these choices" @close="emit('close')" @back="back" @next="next" @finish="emit('apply', { ...c, creator: c.creator.trim() })">
     <template v-if="step === 'intro'">
-      <h3>Give {{ titleCount }} {{ kind }} a MediUX set</h3>
+      <h3>Give {{ titleCount }} {{ titleCount === 1 ? kind.replace(/s$/, '') : kind }} a MediUX set</h3>
       <p v-if="!titleCount" class="g-warn">No {{ kind }} are selected yet. Close this, tick the {{ kind }} in the list, then walk through it again.</p>
       <p>Each selected title gets a creator's set and follows it, so their changes come in on their own. A few questions set up the import; you can check the form before pressing Import.</p>
       <p class="g-note">Following keeps one set per title. If you'd rather have each piece from whichever of your ranked creators has it, and move up when a better one posts it, use Set poster plan… → MediUX (auto pick) instead. Nothing to import then.</p>
@@ -162,7 +162,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
           <option v-for="cp in cardPresets" :key="cp.id" :value="`preset:${cp.id}`">{{ cp.name }}</option>
         </select>
       </div>
-      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule. Thumb art goes to Jellyfin and Emby only. Logo and square art keep the server's.</p>
+      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule.<template v-if="allPieces.includes('thumb')"> Thumb art goes to Jellyfin and Emby only.</template> {{ allPieces.includes('square_art') ? 'Logo and square art keep' : 'The logo keeps' }} the server's.</p>
     </template>
 
     <template v-else-if="step === 'before'">

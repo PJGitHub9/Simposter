@@ -101,6 +101,12 @@ const serverRatingSources = [
   { value: 'plex', label: 'Plex' },
   { value: 'jellyfin', label: 'Jellyfin / Emby' },
 ]
+// v2.2.0-beta.12: only the servers you have, plus whatever is picked now.
+function shownServerSources(picked: string) {
+  const kinds = (settingsStore.mediaServers.value || []).filter(s => s.enabled).map(s => s.type)
+  return serverRatingSources.filter(s => s.value === picked || s.value === 'server'
+    || (s.value === 'plex' ? settingsStore.plexActive.value : kinds.includes('jellyfin') || kinds.includes('emby')))
+}
 const SERVER_SOURCE_VALUES = new Set(serverRatingSources.map(s => s.value))
 // With no media server the server choices can't produce anything. The backend
 // then uses MDBList when there's a key (IMDb for audience, Rotten Tomatoes for
@@ -706,7 +712,7 @@ const timezones = computed(() => {
           <select v-model="audienceSource">
             <optgroup label="No extra key needed">
               <template v-if="!serverless">
-                <option v-for="s in serverRatingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
+                <option v-for="s in shownServerSources(audienceSource)" :key="s.value" :value="s.value">{{ s.label }}</option>
               </template>
               <option value="tmdb">TMDb (user score)</option>
             </optgroup>
@@ -721,7 +727,7 @@ const timezones = computed(() => {
           <span class="label-text">Critic rating</span>
           <select v-model="criticSource">
             <optgroup v-if="!serverless" label="Your media server (no key needed)">
-              <option v-for="s in serverRatingSources" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
+              <option v-for="s in shownServerSources(criticSource)" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
             </optgroup>
             <option v-if="criticIsServerless" :value="settingsStore.mdblist.value.criticRatingSource" disabled>None (needs a media server or MDBList)</option>
             <optgroup label="MDBList (needs the key below)">

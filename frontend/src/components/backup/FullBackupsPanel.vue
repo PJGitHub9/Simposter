@@ -210,7 +210,7 @@ onMounted(async () => {
         <h2>Full backups</h2>
         <p class="fb-desc">
           A copy of every library's artwork on its media server: posters, season posters, logos, backdrops,
-          square art, thumb art and title cards. Each copy is kept as it was made; later backups never change it.
+          title cards and any other artwork it has. Each copy is kept as it was made; later backups never change it.
         </p>
       </div>
       <div class="fb-make">

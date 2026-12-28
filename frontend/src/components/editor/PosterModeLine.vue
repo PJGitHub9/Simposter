@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
+import { useSettingsStore } from '@/stores/settings'
+import { thumbSlot } from '@/services/thumbTargets'
 import type { MovieInput } from '@/services/types'
 import { stopFollowing } from '@/services/mediuxFollow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
@@ -23,6 +25,13 @@ let loadSeq = 0
 
 const mediaType = computed<'movie' | 'tv'>(() => (props.movie.mediaType === 'tv-show' ? 'tv' : 'movie'))
 const serverId = computed(() => props.movie.server_id || 'plex-1')
+const settingsStore = useSettingsStore()
+// v2.2.0-beta.12: no Thumb art line when no server here takes it.
+const planPieces = computed(() => {
+  const servers = settingsStore.mediaServers.value || []
+  const thumb = servers.some(s => s.enabled && thumbSlot(s.id, servers) !== null)
+  return (plan.value?.pieces_plan?.pieces || []).filter(p => p.piece !== 'thumb' || thumb)
+})
 const libraryId = computed(() => (props.movie.library_id != null ? String(props.movie.library_id) : ''))
 // Collections and Poster API items have no poster mode.
 const applicable = computed(() => !props.movie.apiMode && props.movie.mediaType !== 'collection' && !!libraryId.value)
@@ -418,7 +427,7 @@ watch(() => props.movie.key, () => {
         ? `Rules this title has: ${plan.pieces_plan.rules.join(', ')}`
         : 'No rule matches this title, so the Library default applies.' }}</p>
       <ul class="pp-piece-list">
-        <li v-for="pc in plan.pieces_plan.pieces" :key="pc.piece" class="pp-piece" :class="{ lib: pc.from === 'Library' }">
+        <li v-for="pc in planPieces" :key="pc.piece" class="pp-piece" :class="{ lib: pc.from === 'Library' }">
           <span class="pp-piece-name">{{ pc.label }}</span>
           <span class="pp-piece-text">{{ pc.text }}</span>
           <span class="pp-piece-from">{{ pc.from === 'Library' ? 'Library default' : pc.from }}</span>

@@ -174,7 +174,7 @@ const uploadLogoFile = async (file: File) => {
     if (!res.ok) throw new Error('Upload failed')
     const data = await res.json()
     uploadedLogoUrl.value = `${apiBase}${data.url}`
-    selectedLogo.value = uploadedLogoUrl.value
+    chooseLogo(uploadedLogoUrl.value)
   } catch (e) {
     console.error('[TvShowEditorPane] Logo upload failed:', e)
   } finally {
@@ -191,7 +191,7 @@ const onLogoDrop = (e: DragEvent) => {
 const clearUploadedLogo = () => {
   const wasSelected = selectedLogo.value === uploadedLogoUrl.value
   uploadedLogoUrl.value = null
-  if (wasSelected) selectedLogo.value = filteredLogos.value[0]?.url || null
+  if (wasSelected) applyLogoPreference()
 }
 
 // Upload-choice modal (local file or remote URL) for both poster and logo —
@@ -207,7 +207,7 @@ const onPosterUploaded = (url: string) => {
 }
 const onLogoUploaded = (url: string) => {
   uploadedLogoUrl.value = url
-  selectedLogo.value = url
+  chooseLogo(url)
   showLogoUploadModal.value = false
 }
 
@@ -650,6 +650,7 @@ const lastPreview = render.lastPreview
 const getCurrentSettings = () => ({
   selectedPoster: selectedPoster.value,
   selectedLogo: selectedLogo.value,
+  logoByHand: logoByHand.value,
   posterFilter: posterFilter.value,
   posterLanguageFilter: posterLanguageFilter.value,
   logoPreference: logoPreference.value,
@@ -689,13 +690,16 @@ const getCurrentSettings = () => ({
   textBox: { ...textBox.value },
 })
 
+let restoringLogo = false
 const applySettings = (s: any) => {
   if (!s) return
   if (s.selectedPoster !== undefined) selectedPoster.value = s.selectedPoster
-  if (s.selectedLogo !== undefined) chooseLogo(s.selectedLogo)
   if (s.posterFilter !== undefined) posterFilter.value = s.posterFilter
   if (s.posterLanguageFilter !== undefined) posterLanguageFilter.value = s.posterLanguageFilter
-  if (s.logoPreference !== undefined) logoPreference.value = s.logoPreference
+  if (s.logoPreference !== undefined && s.logoPreference !== logoPreference.value) {
+    restoringLogo = true  // the watcher must not pick over a restored logo
+    logoPreference.value = s.logoPreference
+  }
   if (s.logoLanguageFilter !== undefined) logoLanguageFilter.value = s.logoLanguageFilter
   if (s.showTmdbPosters !== undefined) showTmdbPosters.value = s.showTmdbPosters
   if (s.showFanartPosters !== undefined) showFanartPosters.value = s.showFanartPosters
@@ -729,6 +733,8 @@ const applySettings = (s: any) => {
   if (s.strokeWidth !== undefined) strokeWidth.value = s.strokeWidth
   if (s.strokeColor !== undefined) strokeColor.value = s.strokeColor
   if (s.textBox !== undefined) textBox.value = { ...defaultTextBox(), ...s.textBox }
+  if (s.logoByHand) chooseLogo(s.selectedLogo ?? null)
+  else if (s.selectedLogo !== undefined) applyLogoPreference()
 }
 
 const currentTargetKey = computed(() => currentSeason.value?.key || props.movie.key)
@@ -1599,31 +1605,53 @@ const saveAsNewPreset = async () => {
 }
 
 const applyLogoPreference = () => {
+  logoByHand.value = false
   if (!logos.value.length) return
   if (logoMode.value === 'none') return
   const ordered = filteredLogos.value
   if (!ordered.length) return
+  const known = settledLogos.get(logoPickKey(logoPreference.value, logoMode.value))
+  if (known !== undefined && (known === null || ordered.some((l) => l.url === known))) {
+    logoPickSeq++
+    selectedLogo.value = known
+    return
+  }
   const shown = ordered[0]?.url || null
   selectedLogo.value = shown
   void matchBatchLogo(shown)
 }
 
 // v2.2.0-beta.12: the order above guesses which logos are white from their
-// file names. Ask for the pick Batch Edit, webhooks and title cards make (it
-// looks at the logos), so the editor starts on the same one. A logo picked
-// here meanwhile, another title or a filtered-out logo keeps what is shown.
+// file names. Ask for the pick Batch Edit and webhooks make (it looks at the
+// logos), so the editor starts on the same one. A logo picked here meanwhile,
+// another title or a filtered-out logo keeps what is shown. Picks are kept, so
+// going from season to season starts on the right one.
 let logoPickSeq = 0
+const logoByHand = ref(false)
+const settledLogos = new Map<string, string | null>()
+const logoPickKey = (preference: string, mode: string) =>
+  [tmdbId.value, preference, mode, selectedTemplate.value, selectedPreset.value].join('|')
 const matchBatchLogo = async (shown: string | null) => {
   const seq = ++logoPickSeq
   const id = tmdbId.value
   if (!id) return
-  const url = await pickLogo(id, true, { logo_preference: logoPreference.value, logo_mode: logoMode.value })
+  const key = logoPickKey(logoPreference.value, logoMode.value)
+  const url = await pickLogo(id, true, { logo_preference: logoPreference.value, logo_mode: logoMode.value },
+    { template_id: selectedTemplate.value, preset_id: selectedPreset.value })
+  if (url !== undefined) settledLogos.set(key, url)
   if (seq !== logoPickSeq || id !== tmdbId.value || selectedLogo.value !== shown || url === undefined) return
   if (url === null || filteredLogos.value.some((l) => l.url === url)) selectedLogo.value = url
 }
 const chooseLogo = (url: string | null) => {
   logoPickSeq++
+  logoByHand.value = true
   selectedLogo.value = url
+}
+// The logo a season or series was left with: the one picked by hand, else the
+// automatic pick (which may have settled after its settings were kept).
+const cachedLogo = (c: any): string | null | undefined => {
+  if (!c || c.logoByHand) return c?.selectedLogo
+  return settledLogos.get(logoPickKey(c.logoPreference ?? logoPreference.value, c.logoMode ?? logoMode.value)) ?? c.selectedLogo
 }
 
 const applyPosterFilter = () => {
@@ -2182,7 +2210,7 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
     applyCachedPresetFields(seasonOptions, cachedSettings)
   }
 
-  const seasonLogoUrl = cachedSettings?.selectedLogo || currentLogoUrl
+  const seasonLogoUrl = cachedLogo(cachedSettings) || currentLogoUrl
 
   seasonOptions = withBgAdjust(seasonOptions, seasonBgUrl)
 
@@ -2391,11 +2419,11 @@ const doSave = async () => {
 
     // Get logo for this season
     // If no user modifications, check if preset uses logo_mode=none
-    let seasonLogoUrl: string | null = cachedSettings?.selectedLogo || logoUrl.value
+    let seasonLogoUrl: string | null = cachedLogo(cachedSettings) || logoUrl.value
     if (!hasUserModifications) {
       // When relying on preset season_options, let the backend decide logo mode
       // Only pass logo URL if user explicitly selected one for this season
-      seasonLogoUrl = cachedSettings?.selectedLogo || null
+      seasonLogoUrl = cachedLogo(cachedSettings) || null
     } else if (cachedSettings?.logoMode === 'none') {
       // User explicitly set this season's Logo Mode to "No Logo". Without this,
       // falling back to logoUrl.value below sends whatever logo the *currently
@@ -3599,6 +3627,11 @@ watch([
 watch(
   () => props.movie.key,
   async () => {
+    // Another show: drop the last one's picks now, or the first previews of this
+    // show are drawn with them while its own artwork loads.
+    selectedPoster.value = null
+    chooseLogo(null)
+    logoByHand.value = false
     // Seasons first (the current poster depends on them); the rest don't depend
     // on each other, so they load at the same time.
     await fetchSeasons()
@@ -3620,6 +3653,7 @@ watch(posterFilter, () => {
 })
 
 watch(logoPreference, () => {
+  if (restoringLogo) { restoringLogo = false; return }
   applyLogoPreference()
 })
 

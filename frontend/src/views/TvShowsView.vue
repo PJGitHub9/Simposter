@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useReloadAfterScan } from '@/composables/useReloadAfterScan'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
@@ -587,6 +588,8 @@ watch(() => route.query, (newQuery) => {
   sortOrder.value = (newQuery.sortOrder as any) || defaults.sortOrder
   filterLabel.value = (newQuery.label as string) || ''
 }, { deep: true })
+
+useReloadAfterScan(() => !tvShows.value.length && !loading.value, () => fetchTvShows())
 
 onMounted(async () => {
   // Load caches AFTER route is fully ready (prevents loading wrong library)

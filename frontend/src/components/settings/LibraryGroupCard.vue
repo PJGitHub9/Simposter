@@ -192,7 +192,7 @@
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
               <h3>Rules<span v-if="secDirty['lp-rules']" class="lp-sec-chip">Not saved yet</span></h3>
-              <p>A Plex label or a {{ arrLabel }} tag gives a title a different plan.</p>
+              <p>{{ plexMember ? `A Plex label or a ${arrLabel} tag` : `A ${arrLabel} tag` }} gives a title a different plan.</p>
             </div>
           </header>
           <div class="lp-panel">
@@ -228,7 +228,7 @@
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
               <h3>Server changes<span v-if="secDirty['lp-server']" class="lp-sec-chip">Not saved yet</span></h3>
-              <p>What happens when a poster changes on the server, and labels removed on send.</p>
+              <p>What happens when a poster changes on the server{{ plexMember ? ', and labels removed on send' : '' }}.</p>
             </div>
           </header>
           <div class="lp-panel">
@@ -336,7 +336,7 @@
     </div>
     <p v-if="scanError" class="scan-error">{{ scanError }}</p>
     </template>
-    <div v-if="expanded" class="lib-pop-footer">
+    <div v-if="expanded" ref="popFooter" class="lib-pop-footer">
       <span class="lib-pop-note" :class="{ 'lib-pop-note-warn': anyDirty || canSave }">{{ footerNote }}</span>
       <button type="button" class="edit-toggle" @click="requestClose">Done</button>
       <button type="button" class="primary lib-pop-save" :disabled="!(canSave || anyDirty)" @click="saveNow">
@@ -361,6 +361,7 @@
 </template>
 
 <script setup lang="ts">
+import { useBottomBar } from '@/composables/useBottomBar'
 import { extraArtFor } from '@/services/thumbTargets'
 // Replaces LinkedServerLibraries.vue + StandaloneServerLibraries.vue with one
 // unified card -- a LibraryGroup is just a LibraryGroup now, regardless of
@@ -719,6 +720,8 @@ function serverExists(serverId: string): boolean {
 
 // Plex is in use (URL + token, and its main server isn't switched off).
 const plexConfigured = computed(() => settingsStore.plexActive.value)
+const popFooter = ref<HTMLElement | null>(null)
+useBottomBar(popFooter)
 const plexMember = computed<LibraryGroupMember | undefined>(() =>
   props.group.members.find(m => m.serverId === 'plex-1')
 )
