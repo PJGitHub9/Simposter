@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.17',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Download logs: a Download button on the Logs page saves the day you\'re viewing as a .log file, or every kept day as one .zip, so you can send a log from your phone or any device without opening the log folder.',
+          'Keys, tokens and passwords are hidden in the downloaded copy, so it\'s safe to attach to a bug report.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.16',
     date: '2026-12-28',
     sections: [

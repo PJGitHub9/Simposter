@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.0-beta.17 (2026-12-28)
+
+### Added
+- **Download logs** on the Logs page (Activity > Logs): a **Download** button next to Refresh saves the day you're viewing as `simposter-YYYY-MM-DD.log`, or every kept day as one `simposter-logs-YYYY-MM-DD.zip`, so a log can be sent from a phone or any other device without going to the log folder. It's a plain file download, so it works in phone browsers.
+- API keys, tokens, passwords, webhook secrets and the login cookie are hidden in the downloaded copy. Besides the usual log redaction, the download also hides keys written as JSON or dict text (`"api_key": "..."`), header lines (`X-Plex-Token: ...`, `Authorization: Basic ...`), tokens inside encoded addresses (`X-Plex-Token%3D...`), and keys you saved after the line was written. A short note by the button says so.
+- `GET /api/logs/download` (`?date=YYYYMMDD` for one day, `?all=true` for the zip) is behind the login like the rest of the API, and only serves Simposter's own log files (`simposter.log` and `simposter-YYYYMMDD.log` in the log folder).
+
 ## v2.2.0-beta.16 (2026-12-28)
 
 ### Added

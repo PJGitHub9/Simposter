@@ -260,6 +260,20 @@ const selectLog = (file: LogFile) => {
   fetchLogs(selectedDate.value)
 }
 
+// v2.2.0-beta.17: Download logs. Plain links, so they work on a phone too;
+// the backend hides keys, tokens and passwords in the downloaded copy.
+const downloadMenu = ref<HTMLDetailsElement | null>(null)
+const downloadDayUrl = computed(() =>
+  `${apiBase}/api/logs/download${selectedDate.value ? `?date=${selectedDate.value}` : ''}`)
+const downloadAllUrl = `${apiBase}/api/logs/download?all=true`
+const downloadDayLabel = computed(() => {
+  const d = selectedDate.value
+  return d ? `This day (${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)})` : 'Today'
+})
+const closeDownloadMenu = () => {
+  if (downloadMenu.value) downloadMenu.value.open = false
+}
+
 const clearLogs = async () => {
   if (!window.confirm('⚠️ Clear all backend log files?')) return
   try {
@@ -363,6 +377,21 @@ const clearLogs = async () => {
             </svg>
             Refresh
           </button>
+          <details ref="downloadMenu" class="download-menu">
+            <summary class="ghost" aria-label="Download logs">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download
+            </summary>
+            <div class="download-pop">
+              <a :href="downloadDayUrl" download @click="closeDownloadMenu">{{ downloadDayLabel }} <span>.log</span></a>
+              <a :href="downloadAllUrl" download @click="closeDownloadMenu">All days <span>.zip</span></a>
+              <p class="download-note">Keys, tokens and passwords are hidden in the download, so it's safe to send.</p>
+            </div>
+          </details>
           <button class="ghost danger" @click="clearLogs">
             Clear Logs
           </button>
@@ -719,6 +748,66 @@ const clearLogs = async () => {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
+.download-menu {
+  position: relative;
+}
+
+.download-menu > summary {
+  list-style: none;
+}
+
+.download-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.download-menu[open] > summary {
+  border-color: rgba(61, 214, 183, 0.4);
+}
+
+.download-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 220px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface, #141a28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.download-pop a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--fs-small);
+}
+
+.download-pop a span {
+  opacity: 0.6;
+}
+
+.download-pop a:hover,
+.download-pop a:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.download-note {
+  margin: 4px 2px 0;
+  font-size: var(--fs-caption);
+  opacity: 0.7;
+  line-height: 1.35;
+}
+
 .ghost.danger {
   color: #ff6b6b;
   border-color: rgba(255, 107, 107, 0.4);
@@ -1072,6 +1161,15 @@ const clearLogs = async () => {
     font-size: var(--fs-caption);
   }
 
+  .download-menu {
+    flex: 1;
+    display: flex;
+  }
+
+  .download-menu > summary {
+    flex: 1;
+  }
+
   .log-output {
     max-height: 45vh;
     font-size: var(--fs-caption);
@@ -1132,6 +1230,7 @@ const clearLogs = async () => {
 :root[data-theme='light'] .problems-ok { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .problem.error .problem-level { color: color-mix(in srgb, #f87171 55%, black); }
 :root[data-theme='light'] .problem.warning .problem-level { color: color-mix(in srgb, #fbbf24 55%, black); }
+:root[data-theme='light'] .download-pop { background: var(--surface, #fff); color: var(--text-primary); }
 :root[data-theme='light'] .ghost.danger { color: color-mix(in srgb, #ff6b6b 55%, black); }
 :root[data-theme='light'] .log-category-badge { color: var(--text-secondary); }
 :root[data-theme='light'] .log-line.debug .log-level-badge { color: var(--text-secondary); }
