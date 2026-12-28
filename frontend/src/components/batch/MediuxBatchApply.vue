@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
+import { newRequestId } from '@/services/batchEdit'
 import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
 import MediuxBatchGuide from './MediuxBatchGuide.vue'
@@ -263,6 +264,8 @@ async function run() {
     reset: startOverOn.value,
     include_auto_pick: includeAutoPick.value,
     fill_others: fillOthersOn.value,
+    // v2.1.14: one id per press, so a request the browser sends again runs once.
+    request_id: newRequestId(),
   }
   try {
     const res = await fetch(`${apiBase}/api/mediux-follow/batch`, {

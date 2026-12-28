@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { afterBatchRun, plexIsSendTarget } from '@/services/batchEdit'
+import { afterBatchRun, newRequestId, plexIsSendTarget, repeatState } from '@/services/batchEdit'
 import { loadBackdropPresets } from '@/services/thumbPresets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -610,6 +610,8 @@ const processBatch = async () => {
       send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
       thumb_preset_id: thumbPresetId.value || null,
       backdrop_preset_id: (sendBackdrops.value && backdropPresetId.value) || null,
+      // v2.1.14: one id per press, so a request the browser sends again runs once.
+      request_id: newRequestId(),
       include_series: includeSeries.value,
       include_seasons: includeSeasons.value,
       // Include fallback settings so batch endpoint can handle template fallbacks
@@ -636,6 +638,14 @@ const processBatch = async () => {
     }
 
     const data = await response.json()
+    // v2.1.14: the browser sent this press again (it slept through the run)
+    // while the first run is still going: nothing new was started.
+    if (repeatState(data) === 'still_running') {
+      await runSummary.value?.refresh(data.run_id)
+      success('This batch is still running. Batch Results shows it when it is done.')
+      processing.value = false
+      return
+    }
     await runSummary.value?.refresh(data.run_id)
 
     const results: any[] = data.results || []

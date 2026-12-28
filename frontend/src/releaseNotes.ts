@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.14',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A Batch Edit no longer runs again on its own. If your computer slept while a batch ran, the browser could send the same request again when it woke, and the whole batch ran again. Each press of Make posters, Import or Title cards now runs once.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.13',
     date: '2026-12-28',
     sections: [

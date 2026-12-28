@@ -724,6 +724,7 @@ class MovieBatchRequest(BaseModel):
     # RETRY_REASON_MANUAL_TEXTLESS retry item (database.py), since the ordinary needs_retry check
     # doesn't catch a missing textless poster when fallbackPosterAction is "continue" (the default).
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    request_id: Optional[str] = Field(None, max_length=100)  # v2.1.14: one-time id per press (backend/request_once.py)
     send_backdrops: bool = False  # v1.9.71: also send a backdrop (backend/batch_art.py)
     send_thumb_art: bool = False  # v1.9.71: also send Thumb Art (Jellyfin/Emby)
     thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
@@ -773,6 +774,7 @@ class TVShowBatchRequest(BaseModel):
     mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    request_id: Optional[str] = Field(None, max_length=100)  # v2.1.14: one-time id per press (backend/request_once.py)
     send_backdrops: bool = False  # v1.9.71: see MovieBatchRequest
     send_thumb_art: bool = False
     thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
@@ -787,6 +789,7 @@ class TVShowBatchRequest(BaseModel):
 # Legacy batch request - kept for backward compatibility
 class BatchRequest(BaseModel):
     rating_keys: List[str]
+    request_id: Optional[str] = Field(None, max_length=100)  # v2.1.14: one-time id per press (backend/request_once.py)
     template_id: str
     preset_id: Optional[str] = None
     background_url: Optional[str] = None

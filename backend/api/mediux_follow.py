@@ -306,6 +306,8 @@ class BatchRequest(BaseModel):
     # pr-116 edits, Your creator order: pieces the picked set lacks come from
     # your other ranked creators' sets first; only what none has gets a fill.
     fill_others: bool = False
+    # v2.1.14: one-time id per Import press (backend/request_once.py).
+    request_id: Optional[str] = Field(None, max_length=100)
 
 
 def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
@@ -336,7 +338,14 @@ _batch_state: dict = {"running": False, "done": 0, "total": 0, "results": [], "s
 @router.post("/mediux-follow/batch")
 def api_batch(req: BatchRequest):
     """Batch Edit: apply a creator's set (or the most popular set) to many
-    titles in the background. Poll GET /mediux-follow/batch."""
+    titles in the background. Poll GET /mediux-follow/batch. v2.1.14: the same
+    press (request_id) starts it once; a repeat gets the first answer."""
+    from .. import request_once
+    return request_once.run_once("mediux-follow-batch", req.request_id, lambda: _api_batch(req),
+                                 lambda: {"started": True, "repeat": True}, label="MediUX import")
+
+
+def _api_batch(req: "BatchRequest"):
     if req.media_type not in ("movie", "tv"):
         raise HTTPException(400, "media_type must be movie or tv")
     bad = [p for p in req.pieces if p not in mf.ALL_PIECES]
@@ -960,6 +969,8 @@ class TitleCardBatchRequest(BaseModel):
     action: str  # design
     preset_id: Optional[str] = Field(None, max_length=256)
     skip_followed: bool = True
+    # v2.1.14: one-time id per press (backend/request_once.py).
+    request_id: Optional[str] = Field(None, max_length=100)
 
 
 @router.get("/title-cards/batch-presets")
@@ -985,6 +996,13 @@ def api_title_card_batch(req: TitleCardBatchRequest):
     MediUX set alone; unticked, those cards are replaced and stop following.
     The "overlays" action (Check overlays) was removed in v1.9.137: each
     library's Overlay refresh does it."""
+    from .. import request_once
+    return request_once.run_once("title-card-batch", req.request_id, lambda: _title_card_batch(req),
+                                 lambda: {"started": True, "queued": 0, "skipped": [], "repeat": True},
+                                 label="Title cards")
+
+
+def _title_card_batch(req: "TitleCardBatchRequest"):
     from .. import title_cards, database as db
     shows = [s for s in req.shows if s.tmdb_id]
     skipped = [{"title": s.title or "", "reason": "No TMDb id"} for s in req.shows if not s.tmdb_id]
