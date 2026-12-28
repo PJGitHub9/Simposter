@@ -258,12 +258,19 @@ def api_save(req: SaveRequest):
         except Exception as e:
             logger.debug("[SAVE] Failed to inject media info: %s", e)
 
-    img = render_poster_image(
-        req.template_id,
-        req.background_url,
-        req.logo_url,
-        render_options,
-    )
+    try:
+        img = render_poster_image(
+            req.template_id,
+            req.background_url,
+            req.logo_url,
+            render_options,
+        )
+    except ValueError as e:
+        # The picture can't be fetched, e.g. a season with no poster anywhere.
+        if "download image" not in str(e):
+            raise
+        logger.warning("[SAVE] %s: %s", req.movie_title, e)
+        raise HTTPException(status_code=422, detail="The picked image couldn't be loaded. Pick another one and try again.")
 
     # Resolve library label for template substitution (prefer display name/title over id)
     # A request without a library (older pages, API calls) uses the library the

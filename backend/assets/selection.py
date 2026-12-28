@@ -5,7 +5,7 @@ import numpy as np
 import colorsys
 import threading
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from ..middleware.validation import safe_get
 
 
@@ -237,11 +237,9 @@ def pick_logo(logos: list, preference: str, white_fallback: str = "use_next", la
 
     # Analyze concurrently for speed
     with ThreadPoolExecutor(max_workers=min(TOP_N, 6)) as ex:
-        futures = [ex.submit(work, l) for l in candidates]
-        for f in as_completed(futures):
-            res = f.result()
-            if res:
-                analyzed.append(res)
+        # In list order, not the order they finish: two logos that score the same
+        # would otherwise swap from one pick to the next (v2.2.0-beta.12).
+        analyzed = [res for res in ex.map(work, candidates) if res]
 
     if not analyzed:
         if preference == "white":

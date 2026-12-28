@@ -477,12 +477,9 @@ def _process_single_movie(
         # Upload to Plex (if requested)
         # ---------------------------
         payload = None
-        # Defaults to the raw source URL (today's existing behavior for the DB's cached
-        # logo_url); upgraded to a locally-cached URL further below if a logo actually
-        # gets uploaded to Plex this run. Must be set unconditionally here since it's
-        # read unconditionally at the bottom of this function, regardless of whether
-        # a Plex send even happens this run.
-        logo_url_for_cache = logo_url
+        # The title's stored logo is the one on its server: only a logo actually
+        # uploaded this run changes it, not the one drawn on the poster (v2.2.0-beta.12).
+        logo_url_for_cache = None
         # Non-Plex targets this batch item should ALSO sync to, on top of (or
         # instead of) send_to_plex -- purely additive, see schemas.py's
         # MovieBatchRequest.targets docstring for the full design. An explicit
@@ -755,7 +752,8 @@ def _process_single_movie(
             logger.debug("[BATCH] Failed to refresh poster cache for %s [%s]: %s", rating_key, title_hint, cache_err)
 
         try:
-            db.update_movie_logo_url(rating_key, logo_url_for_cache)
+            if logo_url_for_cache:
+                db.update_movie_logo_url(rating_key, logo_url_for_cache)
         except Exception as logo_cache_err:
             logger.debug("[BATCH] Failed to cache logo_url for %s [%s]: %s", rating_key, title_hint, logo_cache_err)
 

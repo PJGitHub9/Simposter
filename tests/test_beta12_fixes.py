@@ -228,6 +228,38 @@ def test_the_editors_logo_pick_uses_the_posters_sources():
             assert c.post("/api/logo-pick", json={**body, "poster": True}).json() == {"url": None}
 
 
+def test_the_white_logo_pick_does_not_change_between_calls():
+    import time
+    from backend.assets import selection
+    logos = [{"url": f"{n}.png", "language": "en", "width": 500} for n in "abc"]
+    for slow in "abc":  # whichever finishes last, equal scores keep the list's order
+        def look(url):
+            time.sleep(0.03 if url[0] == slow else 0)
+            return {"valid": True, "saturation": 0.0, "brightness": 250.0}
+        with mock.patch.object(selection, "analyze_logo_color", side_effect=look):
+            assert selection.pick_logo(logos, "white")["url"] == "a.png", slow
+
+
+def test_a_batch_only_changes_the_stored_logo_when_it_sends_one():
+    for f in ("batch_movie.py", "batch_render.py"):
+        src = (ROOT / "backend" / "api" / f).read_text()
+        assert "logo_url_for_cache = logo_url\n" not in src and "logo_url_for_cache = None\n" in src, f
+
+
+def test_saving_with_a_picture_that_is_gone_says_so():
+    from fastapi import HTTPException
+    from backend.api import save
+    from backend.schemas import SaveRequest
+    req = SaveRequest(template_id="uniformlogo", background_url="http://x/gone.jpg", options={}, movie_title="A Show")
+    with mock.patch.object(save, "render_poster_image", side_effect=ValueError("Failed to download image: http://x/gone.jpg")):
+        try:
+            save.api_save(req)
+        except HTTPException as e:
+            assert e.status_code == 422 and "Pick another" in e.detail
+        else:
+            raise AssertionError("no error")
+
+
 if __name__ == "__main__":
     _harness.run([
         test_opening_a_tvdb_only_plex_show_keeps_its_tmdb_id,
@@ -242,4 +274,7 @@ if __name__ == "__main__":
         test_failed_show_and_season_posters_are_in_history,
         test_square_art_does_not_replace_the_saved_poster,
         test_the_editors_logo_pick_uses_the_posters_sources,
+        test_the_white_logo_pick_does_not_change_between_calls,
+        test_a_batch_only_changes_the_stored_logo_when_it_sends_one,
+        test_saving_with_a_picture_that_is_gone_says_so,
     ])

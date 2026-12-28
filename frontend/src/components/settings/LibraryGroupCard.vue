@@ -1093,7 +1093,8 @@ function removeGroup() {
 :root[data-theme='light'] .lib-pop-note-warn,
 :root[data-theme='light'] .lp-nav-unsaved,
 :root[data-theme='light'] .lp-sec-chip { color: color-mix(in srgb, #fbbf24 55%, black); }
-.lib-pop-save { padding: 6px 16px; }
+.lib-pop-save { padding: 6px 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #04130f; font-size: var(--fs-small); font-weight: 600; cursor: pointer; }
+.lib-pop-save:disabled { opacity: 0.45; cursor: not-allowed; }
 .group-card-placeholder { border-style: dashed; }
 .editing-chip { padding: 1px 8px; border-radius: 10px; background: rgba(61, 214, 183, 0.14); color: var(--accent); font-size: var(--fs-caption); }
 @media (max-width: 600px) {
