@@ -1213,12 +1213,13 @@ const fetchPreview = async (isPreload = false) => {
     // IMPORTANT: Only add season_text when we're actually rendering a season poster
     // This ensures the preview API doesn't mistakenly use season_options for series posters
     if (shouldRenderSeason) {
-      if (!isShowLevel && movie.title) {
-        // Viewing a specific season item - use its title
-        options.season_text = movie.title
-      } else if (currentSeason.value && currentSeason.value.index !== -1) {
-        // Viewing show with current season selected (but not the series entry)
-        options.season_text = currentSeason.value.title
+      const cur = currentSeason.value
+      if (cur && cur.index !== -1) {
+        // The same texts Batch Edit draws: {season} is "Season 1", {season name} its own name.
+        options.season_text = cur.index === 0 ? 'Specials' : `Season ${cur.index}`
+        options.season_number = String(cur.index)
+        options.season_name = cur.title
+        options.season_show_tmdb_id = movie.tmdb_id || null
       }
       // else: Series entry (index -1) - don't add season_text
     }

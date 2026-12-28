@@ -432,6 +432,7 @@ const episodeVars = computed<Record<string, string>>(() => {
     episode_code: `S${String(s).padStart(2, '0')}E${String(n).padStart(2, '0')}`,
     season_number: String(s),
     season_text: s === 0 ? 'Specials' : `Season ${s}`,
+    season_name: seasons.value.find(x => x.season === s)?.name || '',
   }
 })
 

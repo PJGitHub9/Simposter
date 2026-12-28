@@ -1352,6 +1352,8 @@ const optionsPayload = computed(() => {
   if (seasonText) {
     payload.season_text = seasonText
     payload.season_number = seasonNumber
+    payload.season_name = currentSeason.value?.title || ''
+    payload.season_show_tmdb_id = tmdbId.value
   }
 
   return payload
@@ -2086,6 +2088,8 @@ const doPreview = async (skipBackgroundRender = false) => {
   if (capturedSeasonText) {
     capturedOptionsPayload.season_text = capturedSeasonText
     capturedOptionsPayload.season_number = capturedSeasonNumber
+    capturedOptionsPayload.season_name = season?.title || ''
+    capturedOptionsPayload.season_show_tmdb_id = tmdbId.value
   }
 
   // Generate cache key based on captured settings
@@ -2192,10 +2196,12 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
   let thisSeasonText = ''
   let thisSeasonNumber = ''
   if (!seasonIsSeries) {
-    thisSeasonText = seasonTitle.includes('Special') ? 'Specials' : `Season ${seasonIndex}`
+    thisSeasonText = seasonIndex === 0 ? 'Specials' : `Season ${seasonIndex}`
     thisSeasonNumber = String(seasonIndex)
     seasonOptions.season_text = thisSeasonText
     seasonOptions.season_number = thisSeasonNumber
+    seasonOptions.season_name = seasonTitle
+    seasonOptions.season_show_tmdb_id = tmdbId.value
   }
 
   // For background renders, don't send text overlay, logo mode, or custom text
@@ -2228,6 +2234,8 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
     if (thisSeasonText) {
       seasonOptions.season_text = thisSeasonText
       seasonOptions.season_number = thisSeasonNumber
+      seasonOptions.season_name = seasonTitle
+      seasonOptions.season_show_tmdb_id = tmdbId.value
     }
   } else {
     // User has modified this season - apply all of their season-specific customizations,
@@ -2262,6 +2270,7 @@ const renderAllSelectedSeasons = async () => {
   delete (baseOptions as any).custom_text
   delete (baseOptions as any).season_text
   delete (baseOptions as any).season_number
+  delete (baseOptions as any).season_name
 
   // Build array of seasons to render (excluding current which is already rendered)
   const seasonsToRender = selectedKeys
@@ -2376,6 +2385,7 @@ const doSave = async () => {
   delete (baseOptions as any).custom_text
   delete (baseOptions as any).season_text
   delete (baseOptions as any).season_number
+  delete (baseOptions as any).season_name
 
   // Save for each selected season
   for (const seasonKey of selectedSeasonKeys) {
@@ -2400,10 +2410,12 @@ const doSave = async () => {
     let thisSeasonText = ''
     let thisSeasonNumber = ''
     if (!season.isSeries) {
-      thisSeasonText = season.title.includes('Special') ? 'Specials' : `Season ${season.index}`
+      thisSeasonText = season.index === 0 ? 'Specials' : `Season ${season.index}`
       thisSeasonNumber = String(season.index)
       seasonOptions.season_text = thisSeasonText
       seasonOptions.season_number = thisSeasonNumber
+      seasonOptions.season_name = season.title
+      seasonOptions.season_show_tmdb_id = tmdbId.value
     }
 
     // Apply cached settings if user modified this season. markFieldModified() only ever
@@ -2439,6 +2451,8 @@ const doSave = async () => {
       if (thisSeasonText) {
         seasonOptions.season_text = thisSeasonText
         seasonOptions.season_number = thisSeasonNumber
+        seasonOptions.season_name = season.title
+        seasonOptions.season_show_tmdb_id = tmdbId.value
       }
     }
 
@@ -2527,6 +2541,7 @@ function sendBaseOptions(): Record<string, any> {
   delete base.custom_text
   delete base.season_text
   delete base.season_number
+  delete base.season_name
   return base
 }
 

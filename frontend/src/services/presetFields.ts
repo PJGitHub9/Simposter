@@ -88,7 +88,7 @@ const outlineOn = (v: ValueOf) => textOn(v) && !!v('stroke_enabled')
 // Text and border settings shared by both templates.
 const TEXT_COMMON: PresetField[] = [
   { key: 'text_overlay_enabled', label: 'Custom text on', group: 'text', section: 'Text', type: 'bool' },
-  { key: 'custom_text', label: 'Text', group: 'text', section: 'Text', type: 'text', showIf: textOn, help: 'Values like {title}, {year}, {season}, {season number}' },
+  { key: 'custom_text', label: 'Text', group: 'text', section: 'Text', type: 'text', showIf: textOn, help: 'Values like {title}, {year}, {season} (Season 1), {season number}, {season name}' },
   { key: 'font_family', label: 'Font', group: 'text', section: 'Text', type: 'font', showIf: textOn },
   { key: 'font_size', label: 'Font size', group: 'text', section: 'Text', type: 'number', min: 20, max: 400, showIf: textOn },
   { key: 'text_color', label: 'Text color', group: 'text', section: 'Text', type: 'color', showIf: textOn },
@@ -303,7 +303,7 @@ export function prefillFor(key: string, value: unknown, shown: Record<string, un
 // the second text box (v1.9.169) after the main text's own settings.
 const TITLECARD_FIELDS: PresetField[] = THUMB_BASE.flatMap(f => {
   if (f.key === 'poster_shift_y') return [{ ...f, label: 'Still position %', section: 'Episode still' }]
-  if (f.key === 'custom_text') return [{ ...f, help: 'Values like {episode_title}, {episode_code} (S01E05), {episode}, {season number}, {title}. A new line starts a second line.' }]
+  if (f.key === 'custom_text') return [{ ...f, help: 'Values like {episode_title}, {episode_code} (S01E05), {episode}, {season number}, {season name}, {title}. A new line starts a second line.' }]
   if (f.key === 'text_box_v_align') return [f, ...TEXT2_FIELDS]
   return [f]
 })

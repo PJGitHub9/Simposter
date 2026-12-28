@@ -88,7 +88,7 @@ const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize']
           />
         </label>
         <div class="field-hint">
-          Use placeholders: {title}, {year}, {season}, {season number}
+          Use placeholders: {title}, {year}, {season} (Season 1), {season number}, {season name} (the season's own name)
         </div>
       </div>
 

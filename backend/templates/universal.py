@@ -3,6 +3,7 @@
 
 from typing import Dict, Any, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageOps, ImageEnhance, ImageFilter, ImageChops, ImageFont
+import re
 import random
 import numpy as np
 import os
@@ -914,6 +915,30 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
     return ImageFont.load_default()
 
 
+# "Season 2", "Series 2", "Staffel 2"...: a number, not a name.
+_PLAIN_SEASON = re.compile(r"(season|series|saison|staffel|temporada|stagione|seizoen|sezon|сезон)\s*\d+|specials", re.I)
+
+
+def season_name_text(options: Dict[str, Any]) -> str:
+    """The {season name} text (v2.2.0-beta.13): the name the server has for the
+    season, else TMDb's (Plex and Jellyfin often only say "Season 1"), else the
+    {season} text."""
+    plain = str(options.get("season_text") or "")
+    name = str(options.get("season_name") or "").strip()
+    if name and not _PLAIN_SEASON.fullmatch(name):
+        return name
+    show, number = options.get("season_show_tmdb_id"), str(options.get("season_number") or "")
+    if show and number.isdigit():
+        from ..tmdb_client import get_tv_seasons
+        try:
+            name = next((str(s["name"] or "").strip() for s in get_tv_seasons(int(show)) if s["index"] == int(number)), "")
+            if name and not _PLAIN_SEASON.fullmatch(name):
+                return name
+        except Exception as e:
+            logger.debug("[TEXT] TMDb season names of %s: %s", show, e)
+    return plain
+
+
 def _render_text_overlay(
     canvas: Image.Image,
     text: str,
@@ -980,6 +1005,9 @@ def _render_text_overlay(
     text = text.replace("{year}", movie_year)
     text = text.replace("{season}", season_text)
     text = text.replace("{season number}", season_number)
+    if "{season name}" in text or "{season_name}" in text:
+        season_name = season_name_text(options)
+        text = text.replace("{season name}", season_name).replace("{season_name}", season_name)
     # Title cards (v1.9.86): the episode's values. Only text that names them changes.
     if "{episode" in text:
         ep_title = str(options.get("episode_title", ""))

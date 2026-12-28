@@ -46,6 +46,8 @@ The text can use these values, filled in for each episode:
 | `{episode_code}` | The season and episode code, like S01E05 |
 | `{episode}` | The episode number |
 | `{season number}` | The season number |
+| `{season}` | "Season 1", or "Specials" |
+| `{season name}` | The season's own name on TMDb |
 | `{title}` | The show's name |
 
 ### Second text box

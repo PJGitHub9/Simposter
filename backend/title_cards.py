@@ -855,11 +855,22 @@ def history_text(creator: str, kinds: Dict[str, int], replaced_from: List[str],
 TITLECARD_TEMPLATE = "titlecard"
 
 
-def episode_text(season: int, episode: int, title: str) -> Dict[str, str]:
+def episode_text(season: int, episode: int, title: str, season_name: str = "") -> Dict[str, str]:
     """The {episode...} values a title card preset's text can use."""
     return {"episode_title": title or "", "episode_number": str(episode),
             "episode_code": f"S{int(season):02d}E{int(episode):02d}",
-            "season_number": str(season), "season_text": "Specials" if int(season) == 0 else f"Season {season}"}
+            "season_number": str(season), "season_text": "Specials" if int(season) == 0 else f"Season {season}",
+            "season_name": season_name or ""}
+
+
+def season_name_of(tmdb_id: int, season: int) -> str:
+    """TMDb's name for a season ({season name}); "" when it can't be read."""
+    from .tmdb_client import get_tv_seasons
+    try:
+        return next((s["name"] for s in get_tv_seasons(int(tmdb_id)) if s["index"] == int(season)), "")
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] TMDb season names of %s: %s", tmdb_id, e)
+        return ""
 
 
 def _season_episodes(tmdb_id: int, season: int) -> Dict[int, Dict[str, Any]]:
@@ -872,7 +883,7 @@ def _season_episodes(tmdb_id: int, season: int) -> Dict[int, Dict[str, Any]]:
 
 
 def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[str], show_title: str,
-                year, season: int, episode: int, episode_title: str) -> bytes:
+                year, season: int, episode: int, episode_title: str, season_name: str = "") -> bytes:
     """One title card as JPEG bytes: the title card preset over `background`
     (the episode's still) with the show's logo. Overlays are left off here:
     _send_designed draws them per episode copy, with that episode's values."""
@@ -880,7 +891,7 @@ def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[
     opts = dict(preset_options or {})
     for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
         opts.pop(k, None)
-    opts.update(episode_text(season, episode, episode_title),
+    opts.update(episode_text(season, episode, episode_title, season_name),
                 movie_title=show_title or "", movie_year=str(year) if year else "")
     use_logo = None if str(opts.get("logo_mode") or "").lower() == "none" else logo
     img = render_poster_image(TITLECARD_TEMPLATE, background, use_logo, opts)
@@ -923,7 +934,8 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
     year = copies[0].get("year")
     ep_title = episode_title or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {episode}"
     try:
-        data = design_card(options, background, logo, title, year, int(season), int(episode), ep_title)
+        data = design_card(options, background, logo, title, year, int(season), int(episode), ep_title,
+                           season_name_of(tmdb_id, season))
     except Exception as e:
         out["errors"].append(f"{label}: {e}")
         return out
@@ -998,7 +1010,7 @@ def preview_card(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         return {"error": "No episode still on TMDb and no backdrop on TMDb or your media server"}
     ep_title = info.get("name") or ep.get("title") or f"Episode {en}"
     data = design_card(preset_opts, bg, batch_art.pick_logo_url(images, preset_opts), title, copies[0].get("year"),
-                       sn, en, ep_title)
+                       sn, en, ep_title, season_name_of(tmdb_id, sn))
     from . import title_card_overlays as tco
     ids, below = tco.option_lists(preset_opts)
     if ids:
@@ -1089,7 +1101,8 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             out["errors"].append(f"{label}: no episode still on TMDb and no backdrop on TMDb or your media server")
         else:
             try:
-                data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)
+                data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title,
+                                   season_name_of(tmdb_id, sn))
             except Exception as e:
                 out["errors"].append(f"{label}: {e}")
         ok = False

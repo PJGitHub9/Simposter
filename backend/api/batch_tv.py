@@ -6,6 +6,7 @@ import time
 from ..tmdb_client import get_tv_show_details, get_tv_external_ids
 from backend.assets.selection import map_logo_mode_to_preference
 from ..tmdb_render import (
+    season_label,
     fetch_tv_series_images, series_set_id_for_seasons,
     NoPosterAvailableError, PresetContext, select_tv_series_assets, select_tv_season_assets,
 )
@@ -665,8 +666,11 @@ def _render_all_tv_seasons(
         poster_url = season_choice.poster_url
         logo_url = season_choice.logo_url
 
-        # Add season_text/season_number to season-specific options
-        season_render_options["season_text"] = season_title
+        # {season} is always "Season 1" / "Specials", like the editor; the name the
+        # server has for the season is {season name} (v2.2.0-beta.13).
+        season_render_options["season_text"] = season_label(season_index)
+        season_render_options["season_name"] = season_title
+        season_render_options["season_show_tmdb_id"] = tmdb_id
         season_render_options["season_number"] = str(season_index) if season_index is not None else ""
 
         # Render the poster with potentially updated template/preset from fallback.

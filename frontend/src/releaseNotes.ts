@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.13',
+    date: '2026-12-28',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Custom text can use {season name}: the season\'s own name, such as "Murder House". A season without one gets "Season 1".',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          '{season} is now always "Season 1" (or "Specials"), in Batch Edit and webhooks as well as the editor. Use {season name} if you want the name on your posters.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.12',
     date: '2026-12-28',
     sections: [

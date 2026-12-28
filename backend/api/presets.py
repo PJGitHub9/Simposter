@@ -1195,7 +1195,8 @@ def api_delete_preset(req: PresetDeleteRequest):
 # ---------------------------------------------------------------------------
 # Title card presets (v1.9.86): episode title cards on the 16:9 canvas, drawn
 # like thumb art. The episode's still is the background; the text can use
-# {episode_title}, {episode}, {episode_code} (S01E05) and {season number}.
+# {episode_title}, {episode}, {episode_code} (S01E05), {season number} and
+# {season name}.
 # ---------------------------------------------------------------------------
 
 TITLECARD_DEFAULTS = {

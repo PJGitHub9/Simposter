@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.2.0-beta.13 (2026-12-28)
+
+### Added
+- **`{season name}` in custom text**: the season's own name, such as "Murder House", on season posters and title cards. It's the name your server has, or TMDb's when the server only says "Season 1", as Plex and Jellyfin often do. A season without one gets "Season 1". `{season_name}` works too. Listed under the Text field and in the poster editor docs.
+
+### Changed
+- **`{season}` is always "Season 1" (or "Specials")**: Batch Edit, its preview, webhooks and new titles used the name the server has for the season, while the editor wrote "Season 1". To keep the name on your posters, put `{season name}` in the preset's text instead.
+
+### Fixed
+- **A season with "Special" in its name was labelled "Specials"** in the editor's rendered posters, saves and sends. Only season 0 is now.
+
 ## v2.2.0-beta.12 (2026-12-28)
 
 ### Fixed

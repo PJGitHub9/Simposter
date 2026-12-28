@@ -814,8 +814,9 @@ def fetch_tmdb_poster_path(media_type: str, tmdb_id: int) -> Optional[str]:
     return data.get("poster_path") or None
 
 
-def _season_title(season: int) -> str:
-    """Plex's default season label -- what batch passes as ``season_text``."""
+def season_label(season: int) -> str:
+    """The {season} text on every poster: "Season 1" or "Specials". The season's
+    own name is {season name} (``season_name``)."""
     return "Specials" if season == 0 else f"Season {season}"
 
 
@@ -950,7 +951,7 @@ def _render_tv(tmdb_id: int, season: Optional[int], ctx: PresetContext, raw: dic
             logger.info("%s No poster art for tv tmdb_id=%s yet", _API_LOG, tmdb_id)
             return None
     else:
-        season_title = _season_title(season)
+        season_title = season_label(season)
         choice = select_tv_season_assets(
             tmdb_id, season, show_details,
             show_imgs.get("posters", []), show_imgs.get("logos", []),
@@ -968,6 +969,8 @@ def _render_tv(tmdb_id: int, season: Optional[int], ctx: PresetContext, raw: dic
         # _render_all_tv_seasons sets these on the season's options.
         render_options["season_text"] = season_title
         render_options["season_number"] = str(season)
+        render_options["season_name"] = next(
+            (str(s.get("name") or "") for s in raw.get("seasons") or [] if s.get("season_number") == season), "")
     # _render_and_save_poster's order: inject, preset_id, then {title}/{year}.
     _inject_library_metadata(render_options, "tv", tmdb_id, members)
     if choice.preset_id:

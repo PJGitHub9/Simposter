@@ -36,8 +36,18 @@ The editor has three columns.
 |-----|--------------|
 | **Image** | Posters or backdrops as the background, a text filter (textless only, with text, any), which sources to use (TMDb, Fanart.tv, TVDB, and MediUX once it's switched on, with the creator's name on each poster), the thumbnails to choose from, **View all**, and **Upload** (a file or a link). Cards below set position and zoom, top fade, bottom fade, vignette and grain, and a [look](poster-looks.md) (duotone, halftone). |
 | **Logo** | Logo mode (none, first available, white, color...), style, source, the logo to use, the logo box (size and position), a drop shadow, and [behind the subject](title-behind-subject.md). |
-| **Text** | Custom text, such as `{title}` or `{season}`, with font, size, color, alignment, shadow and outline. The text sits in its own box, and can go [behind the subject](title-behind-subject.md). |
+| **Text** | Custom text, such as `{title}` or `{season}`, with font, size, color, alignment, shadow and outline. The text sits in its own box, and can go [behind the subject](title-behind-subject.md). See [text values](#text-values). |
 | **Extras** | Border and the overlays to draw on this poster. |
+
+#### Text values
+
+| Value | Becomes |
+|-------|---------|
+| `{title}` | The title |
+| `{year}` | The year |
+| `{season}` | On a season poster: "Season 1", or "Specials" |
+| `{season number}` | The season number, such as 1 |
+| `{season name}` | The season's own name, such as "Murder House": the one your server has, or TMDb's when the server only says "Season 1". A season without a name becomes "Season 1". |
 
 ![Logo tab](../images/editor-movie-logo.png)
 
