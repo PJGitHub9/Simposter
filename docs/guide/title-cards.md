@@ -118,7 +118,7 @@ Each card says where it came from:
 - **Made in Simposter**: made with a title card preset or the designer. **Made in Simposter · pending set upgrade** means the creator you follow has no card for that episode yet.
 - **Server's own**: anything else.
 
-History has one line per import and server (not one per card), for example **Title cards on Plex: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**. Its Source says Manual, MediUX first or MediUX follow.
+History has one line per import and server (not one per card), for example **Title cards on Plex: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**. Its Source says Manual, MediUX first or MediUX follow. Its picture is the first card; click it to see up to ten of the cards sent. A run of more than ten shows the first ten, and **Open the show** shows every card.
 
 Batch Edit's **Import from MediUX** and the boxset window (TV libraries) have a **Title cards** piece that does the same for many shows, with a **Title card overlays** choice to draw a preset's overlays on the creator's cards. See [MediUX](mediux.md).
 

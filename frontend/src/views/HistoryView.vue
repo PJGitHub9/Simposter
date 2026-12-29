@@ -33,6 +33,8 @@ interface HistoryRecord {
   server_id: string | null
   /** A line of detail, e.g. "10 title cards from tallinex" (v1.9.64). */
   detail?: string | null
+  /** Title card runs (v2.2.0-beta.28): up to ten of the cards sent, and how many there were. */
+  card_previews?: { total: number; codes: string[] } | null
 }
 
 const apiBase = getApiBase()
@@ -536,6 +538,7 @@ const clearFilters = () => {
 
 // Check if a record can be previewed
 const canPreview = (record: HistoryRecord): boolean => {
+  if (hasCards(record)) return true
   // Can preview if we have a save_path (local file) or if it was sent to Plex (rating_key)
   return !!(record.save_path || ((record.action === 'sent_to_plex' || record.action === 'resent_to_plex' || record.action === 'sent_to_media_server' || record.action === 'resent_to_media_server' || record.action === 'overlay_refresh' || record.action === 'overlay_removed' || record.action === 'overlay_only_sent') && record.rating_key))
 }
@@ -546,6 +549,27 @@ const getPreviewUrl = (record: HistoryRecord): string | null => {
   // The backend saves thumbnails for sent_to_plex records now
   return `${apiBase}/api/poster-history/${record.id}/preview`
 }
+
+// Title card runs (v2.2.0-beta.28): a pop-out with up to ten of the cards sent.
+const hasCards = (record: HistoryRecord): boolean => !!record.card_previews?.codes?.length
+const cardUrl = (record: HistoryRecord, index: number) => `${apiBase}/api/poster-history/${record.id}/card/${index}`
+const cardsRecord = ref<HistoryRow | null>(null)
+const openCards = (record: HistoryRow) => {
+  hidePreview()
+  cardsRecord.value = record
+}
+const closeCards = () => { cardsRecord.value = null }
+const cardsHidden = computed(() => {
+  const p = cardsRecord.value?.card_previews
+  return p ? Math.max(0, p.total - p.codes.length) : 0
+})
+const openCardsShow = () => {
+  const r = cardsRecord.value
+  if (!r) return
+  closeCards()
+  openItem(r.rating_key, r.library_id, 'tv')
+}
+const onCardsKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && cardsRecord.value) closeCards() }
 
 // v1.9.110: thumbnails whose file is gone fall back to an empty slot.
 const brokenThumbs = ref(new Set<number>())
@@ -693,6 +717,7 @@ onUnmounted(() => {
     clearTimeout(hoverTimeout)
   }
   window.removeEventListener('resize', checkMobile)
+  window.removeEventListener('keydown', onCardsKey)
 })
 
 onMounted(async () => {
@@ -700,6 +725,7 @@ onMounted(async () => {
   // Check if mobile on mount
   checkMobile()
   window.addEventListener('resize', checkMobile)
+  window.addEventListener('keydown', onCardsKey)
 
   // Ensure settings are loaded before fetching history (for timezone)
   if (!settings.loaded.value) {
@@ -860,7 +886,17 @@ onMounted(async () => {
           <tr v-for="(record, i) in displayRows" :key="record.id" :class="{ 'row-failed': record.action === 'failed' }" :style="{ '--row-i': Math.min(i, 14) }">
             <td class="preview-cell">
               <button
-                v-if="canPreview(record) && !brokenThumbs.has(record.id)"
+                v-if="hasCards(record) && !brokenThumbs.has(record.id)"
+                class="thumb-btn thumb-btn-card"
+                :aria-label="`See the title cards of ${record.title || 'this show'}`"
+                :title="`${record.card_previews!.total} title card${record.card_previews!.total !== 1 ? 's' : ''}: click to see them`"
+                @click="openCards(record)"
+              >
+                <img :src="cardUrl(record, 0)" alt="" loading="lazy" decoding="async" @error="markBrokenThumb(record.id)" />
+                <span v-if="record.card_previews!.total > 1" class="thumb-count">{{ record.card_previews!.total }}</span>
+              </button>
+              <button
+                v-else-if="canPreview(record) && !brokenThumbs.has(record.id)"
                 class="thumb-btn"
                 :aria-label="`Preview ${record.title || 'poster'}`"
                 @click="togglePreview(record, $event)"
@@ -1161,6 +1197,32 @@ onMounted(async () => {
           />
         </div>
         <div class="preview-title">{{ previewRecord?.title ?? previewTitle }}</div>
+      </div>
+
+      <!-- Title card run (v2.2.0-beta.28): up to ten of the cards sent. -->
+      <div v-if="cardsRecord && cardsRecord.card_previews" class="cards-backdrop" @click.self="closeCards">
+        <div class="cards-popout" role="dialog" aria-modal="true" :aria-label="`Title cards of ${cardsRecord.title || 'this show'}`">
+          <div class="cards-head">
+            <div>
+              <div class="cards-title">{{ cardsRecord.title || 'Unknown' }}</div>
+              <div class="cards-sub">{{ rowActionLabel(cardsRecord) }}</div>
+            </div>
+            <button class="cards-close" aria-label="Close" @click="closeCards">✕</button>
+          </div>
+          <div class="cards-grid">
+            <figure v-for="(code, i) in cardsRecord.card_previews.codes" :key="i" class="cards-card">
+              <img :src="cardUrl(cardsRecord, i)" :alt="code" loading="lazy" decoding="async" />
+              <figcaption>{{ code }}</figcaption>
+            </figure>
+          </div>
+          <div class="cards-foot">
+            <span v-if="cardsHidden > 0">
+              Showing {{ cardsRecord.card_previews.codes.length }} of {{ cardsRecord.card_previews.total }} title cards. Open the show to see every card.
+            </span>
+            <span v-else></span>
+            <button v-if="cardsRecord.rating_key && cardsRecord.library_id" class="cards-open" @click="openCardsShow">Open the show</button>
+          </div>
+        </div>
       </div>
     </Teleport>
   </div>
@@ -2154,6 +2216,22 @@ onMounted(async () => {
 .thumb-btn { display: block; width: 32px; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.04); cursor: zoom-in; }
 .thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb-btn:hover { border-color: var(--accent); }
+.thumb-btn-card { position: relative; width: 48px; height: 27px; margin-top: 10px; cursor: pointer; }
+.thumb-count { position: absolute; right: 1px; bottom: 1px; padding: 0 3px; border-radius: 3px; font-size: 10px; line-height: 13px; background: rgba(0, 0, 0, 0.75); color: #fff; }
+.cards-backdrop { position: fixed; inset: 0; z-index: 10002; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cards-popout { width: min(980px, 100%); max-height: 90vh; overflow: auto; background: var(--bg-secondary, #1a1a2e); border: 1px solid var(--border, #333); border-radius: 10px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); padding: 16px; }
+.cards-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.cards-title { font-weight: 600; }
+.cards-sub { font-size: var(--fs-meta); color: var(--text-secondary); margin-top: 2px; }
+.cards-close { background: none; border: none; color: var(--text-secondary); font-size: 18px; cursor: pointer; padding: 2px 6px; }
+.cards-close:hover { color: var(--text-primary); }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.cards-card { margin: 0; }
+.cards-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 4px; background: rgba(255, 255, 255, 0.04); }
+.cards-card figcaption { font-size: var(--fs-meta); color: var(--text-secondary); margin-top: 3px; text-align: center; }
+.cards-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; font-size: var(--fs-meta); color: var(--text-secondary); }
+.cards-open { padding: 6px 12px; border: 1px solid var(--accent); border-radius: 6px; background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
+.cards-open:hover { background: rgba(61, 214, 183, 0.1); }
 .no-thumb { display: block; width: 32px; height: 48px; border: 1px dashed var(--border); border-radius: 4px; }
 .cell-sub { display: block; margin-top: 3px; font-size: var(--fs-meta); color: var(--text-secondary); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-main-table .action-cell .cell-sub.error-message-text { color: #f87171; }

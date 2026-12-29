@@ -570,7 +570,7 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Opt
 def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: Dict[str, Any],
                    preset_id: Optional[str], gid: Optional[str], tmdb_id, tvdb_id,
                    seasons: Dict[Any, Dict[str, Any]],
-                   saved_lists: Optional[Tuple[List[str], List[str]]] = None) -> None:
+                   saved_lists: Optional[Tuple[List[str], List[str]]] = None) -> bytes:
     """Send a designed card to one copy's episode, with the preset's
     overlays drawn for that episode (pr-116 edits). Raises like _send.
     saved_lists (v2.2.0-beta.14): the preset's saved overlay lists, read once
@@ -593,6 +593,7 @@ def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: 
                            int(ep["season"]), int(ep["episode"]), e)
     _send(c["type"], c["server_id"], ep["key"], payload, "made")
     tco.keep_designed(record, base)
+    return payload
 
 
 def _set_card_preset(server_id: str, library_id: Optional[str], rating_key: str, tmdb_id, tvdb_id,
@@ -613,7 +614,7 @@ def _set_card_preset(server_id: str, library_id: Optional[str], rating_key: str,
 
 
 def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Optional[str], gid: Optional[str],
-              tmdb_id, tvdb_id, seasons: Dict[Any, Dict[str, Any]]) -> None:
+              tmdb_id, tvdb_id, seasons: Dict[Any, Dict[str, Any]]) -> bytes:
     """Send a MediUX set's card to one copy's episode, with the overlays of
     title card preset `preset_id` drawn on it when given (pr-116 edits; kept
     current by Overlay Refresh like a designed card). Raises like _send."""
@@ -630,6 +631,7 @@ def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Opt
                            int(ep["season"]), int(ep["episode"]), e)
     _send(c["type"], c["server_id"], ep["key"], payload, "set")
     tco.keep_designed(record, base)
+    return payload
 
 
 # --- Sending one card to every server at once (v2.2.0-beta.14) -----------------
@@ -891,6 +893,8 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     replaced_from: List[str] = []
     per_server: Dict[str, int] = {}
     sent_pairs: List[Tuple[int, int]] = []
+    from . import history_cards
+    previews = history_cards.Collector()  # History's pop-out (v2.2.0-beta.28)
     done = 0
     for (sn, en), entry in sorted(cards.items()):
         targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
@@ -905,14 +909,20 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                 data = None
             ok = False
             if data:
+                sent_cards: Dict[str, bytes] = {}
+
+                def send(c, ep):
+                    sent_cards[c["server_id"]] = _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
+                                                           season_meta.setdefault(c["server_id"], {}))
+
                 # Every server at the same time (v2.2.0-beta.14).
-                went, errs = _send_to_all(
-                    targets, lambda c, ep: _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
-                                                     season_meta.setdefault(c["server_id"], {})), label)
+                went, errs = _send_to_all(targets, send, label)
                 out["errors"].extend(errs)
                 for sid in went:
                     per_server[sid] = per_server.get(sid, 0) + 1
                 ok = bool(went)
+                if went:
+                    previews.add(label, sent_cards.get(went[0]) or data)
             if ok:
                 out["sent"] += 1
                 sent_pairs.append((sn, en))
@@ -942,16 +952,19 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                     len(out["errors"]))
     if out["sent"]:
         _history(copies, able, per_server, title, creator, kinds, replaced_from,
-                 source or ("manual" if by_hand else mf.SOURCE), sent_pairs, reason)
+                 source or ("manual" if by_hand else mf.SOURCE), sent_pairs, reason,
+                 previews.previews(out["sent"]))
         mf.schedule_check()
     return out
 
 
 def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
              kinds: Dict[str, int], replaced_from: List[str], source: str,
-             pairs: Optional[List[Tuple[int, int]]] = None, reason: Optional[str] = None) -> None:
+             pairs: Optional[List[Tuple[int, int]]] = None, reason: Optional[str] = None,
+             card_previews: Optional[Dict[str, Any]] = None) -> None:
     """One History line per server the cards went to, e.g. "10 title cards
-    from tallinex (4 replaced willtong93's)". Never raises."""
+    from tallinex (4 replaced willtong93's)", with up to ten of the cards
+    (history_cards). Never raises."""
     from . import database as db
     text = history_text(creator, kinds, replaced_from, pairs, reason)
     year = copies[0].get("year") if copies else None
@@ -961,7 +974,7 @@ def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
         try:
             db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
                                      None, None, "title_cards_sent", source=source, server_id=c["server_id"],
-                                     piece=TITLE_CARD, detail=text)
+                                     piece=TITLE_CARD, detail=text, card_previews=card_previews)
         except Exception as e:
             logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
 
@@ -1090,9 +1103,13 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
         out["errors"].append(f"{label}: {e}")
         return out
     seasons: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
-    went, errs = _send_to_all(targets, lambda c, ep: _send_designed(c, ep, data, options, preset_id or None, gid,
-                                                                     tmdb_id, tvdb_id,
-                                                                     seasons.setdefault(c["server_id"], {})), label)
+    sent_cards: Dict[str, bytes] = {}
+
+    def send(c, ep):
+        sent_cards[c["server_id"]] = _send_designed(c, ep, data, options, preset_id or None, gid, tmdb_id, tvdb_id,
+                                                    seasons.setdefault(c["server_id"], {}))
+
+    went, errs = _send_to_all(targets, send, label)
     out["servers"].extend(went)
     out["errors"].extend(errs)
     if not out["servers"]:
@@ -1112,13 +1129,18 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
         except Exception:
             name = preset_id
     text = f"{label} title card made by hand" + (f" from {name}" if name else "")
+    from . import history_cards
+    shown = history_cards.Collector()  # History's pop-out (v2.2.0-beta.28)
+    shown.add(label, sent_cards.get(out["servers"][0]) if out["servers"] else data)
+    previews = shown.previews(1)
     for c, _e in targets:
         if c["server_id"] not in out["servers"]:
             continue
         try:
             db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
                                      TITLECARD_TEMPLATE, preset_id or None, "title_cards_sent", source="manual",
-                                     server_id=c["server_id"], piece=TITLE_CARD, detail=text)
+                                     server_id=c["server_id"], piece=TITLE_CARD, detail=text,
+                                     card_previews=previews)
         except Exception as e:
             logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
     logger.info("[TITLE_CARDS] %s %s: sent a hand-made title card to %s", title, label, ", ".join(out["servers"]))
@@ -1241,6 +1263,8 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {c["server_id"]: {} for c, _k in keys}  # overlay values per season
     per_server: Dict[str, int] = {}
     draw_slots = threading.BoundedSemaphore(_DRAWS_AT_ONCE)
+    from . import history_cards
+    previews = history_cards.Collector()  # History's pop-out (v2.2.0-beta.28)
     done = 0
 
     def make(pair: Tuple[int, int]) -> Dict[str, Any]:
@@ -1265,10 +1289,16 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                 r["errors"].append(f"{label}: {e}")
                 return r
             r["data"] = data
-            r["servers"], errs = _send_to_all(
-                targets, lambda c, ep: _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id, tvdb_id,
-                                                      season_meta.setdefault(c["server_id"], {}),
-                                                      saved_lists=saved_lists), label)
+            sent_cards: Dict[str, bytes] = {}
+
+            def send(c, ep):
+                sent_cards[c["server_id"]] = _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id,
+                                                            tvdb_id, season_meta.setdefault(c["server_id"], {}),
+                                                            saved_lists=saved_lists)
+
+            r["servers"], errs = _send_to_all(targets, send, label)
+            if r["servers"]:
+                r["sent_card"] = sent_cards.get(r["servers"][0])
             r["errors"].extend(errs)
         except Exception as e:  # belt and braces: one card never stops the show
             r["errors"].append(f"{label}: {e}")
@@ -1285,6 +1315,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             out["pairs"].append((sn, en))
             if out["preview"] is None:
                 out["preview"] = r["data"]
+            previews.add(r["label"], r.get("sent_card") or r["data"])
             try:
                 mf.drop(gid, "tv", item_key, TITLE_CARD, follow_index(sn, en), reason="Replaced by a Simposter title card")
             except Exception as e:
@@ -1315,7 +1346,8 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             try:
                 db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
                                          TITLECARD_TEMPLATE, preset_id, "title_cards_sent", source=source,
-                                         server_id=c["server_id"], piece=TITLE_CARD, detail=text)
+                                         server_id=c["server_id"], piece=TITLE_CARD, detail=text,
+                                         card_previews=previews.previews(out["sent"]))
             except Exception as e:
                 logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
     logger.info("[TITLE_CARDS] %s: made %d of %d title cards with preset %s (%d error(s))",

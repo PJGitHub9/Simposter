@@ -917,6 +917,10 @@ def init_database():
         if "thumbnail_path" not in history_cols:
             cursor.execute("ALTER TABLE poster_history ADD COLUMN thumbnail_path TEXT")
             logger.info("[DB] Added 'thumbnail_path' column to poster_history table")
+        if "card_previews" not in history_cols:
+            # v2.2.0-beta.28: {"total": N, "cards": [{"code": "S01E01", "file": "card_….jpg"}]}
+            cursor.execute("ALTER TABLE poster_history ADD COLUMN card_previews TEXT")
+            logger.info("[DB] Added 'card_previews' column to poster_history table")
         if "status" not in history_cols:
             cursor.execute("ALTER TABLE poster_history ADD COLUMN status TEXT DEFAULT 'success'")
             logger.info("[DB] Added 'status' column to poster_history table")
@@ -5432,6 +5436,11 @@ def set_media_server_etag(server_id: str, rating_key: str, etag: Optional[str]) 
                          (server_id, str(rating_key)))
 
 
+# History thumbnails (v2.2.0-beta.28: 300px wide, quality 75; was 400px, 80).
+HISTORY_THUMB_WIDTH = 300
+HISTORY_THUMB_QUALITY = 75
+
+
 def record_poster_history(
     rating_key: str,
     library_id: Optional[str],
@@ -5454,6 +5463,7 @@ def record_poster_history(
     server_id: str = 'plex-1',
     piece: str = 'poster',
     detail: Optional[str] = None,
+    card_previews: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Record a poster-related action for tracking, including fallback information.
     `piece` (poster, logo, backdrop, square_art, thumb) says what was sent, so
@@ -5472,20 +5482,31 @@ def record_poster_history(
             thumb_filename = f"{rating_key}_{uuid.uuid4().hex[:8]}.jpg"
             thumb_path = Path(HISTORY_THUMBNAIL_DIR) / thumb_filename
 
-            # Create a smaller thumbnail (max 400px wide) to save space
+            # A small thumbnail (300px wide, quality 75 since v2.2.0-beta.28; was 400px, 80)
             img = Image.open(BytesIO(poster_data))
-            max_width = 400
+            max_width = HISTORY_THUMB_WIDTH
             if img.width > max_width:
                 ratio = max_width / img.width
                 new_size = (max_width, int(img.height * ratio))
                 img = img.resize(new_size, Image.Resampling.LANCZOS)
-
-            # Save as JPEG with moderate quality
-            img.convert("RGB").save(str(thumb_path), "JPEG", quality=80)
+            img.convert("RGB").save(str(thumb_path), "JPEG", quality=HISTORY_THUMB_QUALITY)
             thumbnail_path = str(thumb_path)
             logger.debug(f"[HISTORY] Saved thumbnail: {thumbnail_path}")
         except Exception as e:
             logger.warning(f"[HISTORY] Failed to save thumbnail for {rating_key}: {e}")
+
+    # Title card previews (v2.2.0-beta.28): up to ten small cards for the row's pop-out.
+    card_json = None
+    if card_previews and card_previews.get("cards"):
+        try:
+            from . import history_cards
+            saved = history_cards.save(card_previews["cards"])
+            if saved:
+                card_json = json.dumps({"total": int(card_previews.get("total") or len(saved)), "cards": saved})
+                if not thumbnail_path:
+                    thumbnail_path = str(Path(HISTORY_THUMBNAIL_DIR) / saved[0]["file"])
+        except Exception as e:
+            logger.warning(f"[HISTORY] Failed to save title card previews for {rating_key}: {e}")
 
     # Remember what was sent, for poster drift detection (backend/poster_drift.py).
     if poster_data and status == 'success' and action in (
@@ -5510,8 +5531,8 @@ def record_poster_history(
             (rating_key, library_id, title, year, template_id, preset_id, action, save_path, source,
              poster_fallback_used, poster_fallback_template, poster_fallback_preset,
              logo_fallback_used, logo_fallback_template, logo_fallback_preset, thumbnail_path,
-             status, error_message, server_id, detail, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+             status, error_message, server_id, detail, card_previews, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             """,
             (
                 rating_key,
@@ -5534,6 +5555,7 @@ def record_poster_history(
                 error_message,
                 server_id,
                 detail,
+                card_json,
             ),
         )
 
@@ -5619,9 +5641,21 @@ def get_poster_history(
             "server_id": row["server_id"] if "server_id" in row_keys else "plex-1",
             # v1.9.66: written since v1.9.64 but never read back, so History said "sent".
             "detail": row["detail"] if "detail" in row_keys else None,
+            "card_previews": _card_previews_out(row["card_previews"] if "card_previews" in row_keys else None),
             "created_at": row["created_at"],
         })
     return out
+
+
+def _card_previews_out(raw: Optional[str]) -> Optional[Dict[str, Any]]:
+    """{"total": N, "codes": ["S01E01", …]} for History (the files stay server-side)."""
+    try:
+        data = json.loads(raw) if raw else None
+    except (TypeError, ValueError):
+        return None
+    if not data or not data.get("cards"):
+        return None
+    return {"total": int(data.get("total") or 0), "codes": [str(c.get("code") or "") for c in data["cards"]]}
 
 
 def get_poster_history_by_id(history_id: int) -> Optional[Dict[str, Any]]:
@@ -5656,6 +5690,7 @@ def get_poster_history_by_id(history_id: int) -> Optional[Dict[str, Any]]:
         "status": row["status"] if "status" in row_keys else "success",
         "error_message": row["error_message"] if "error_message" in row_keys else None,
         "server_id": row["server_id"] if "server_id" in row_keys else "plex-1",
+        "card_previews_raw": row["card_previews"] if "card_previews" in row_keys else None,
         "created_at": row["created_at"],
     }
 
@@ -6253,7 +6288,21 @@ def get_referenced_history_thumbnails() -> set:
     with get_db() as conn:
         for (p,) in conn.execute("SELECT thumbnail_path FROM poster_history WHERE thumbnail_path IS NOT NULL AND thumbnail_path != ''").fetchall():
             names.add(Path(p).name)
+        try:  # title card previews (v2.2.0-beta.28)
+            for (raw,) in conn.execute("SELECT card_previews FROM poster_history WHERE card_previews IS NOT NULL").fetchall():
+                names.update(card_preview_files(raw))
+        except Exception:
+            pass
     return names
+
+
+def card_preview_files(raw: Any) -> List[str]:
+    """File names of a History row's title card previews (its card_previews column)."""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) and raw else (raw or {})
+        return [Path(str(c["file"])).name for c in data.get("cards") or [] if c.get("file")]
+    except Exception:
+        return []
 
 
 def get_all_preset_reference_blob() -> str:

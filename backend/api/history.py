@@ -112,6 +112,19 @@ def api_poster_history_preview(history_id: int):
     )
 
 
+@router.get("/poster-history/{history_id}/card/{index}")
+def api_poster_history_card(history_id: int, index: int):
+    """One of a title card History line's previews (v2.2.0-beta.28), 0 = first."""
+    from .. import history_cards
+    record = db.get_poster_history_by_id(history_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="History record not found")
+    path = history_cards.card_path(record.get("card_previews_raw"), index)
+    if path is None:
+        raise HTTPException(status_code=404, detail="No preview for this card")
+    return FileResponse(path=str(path), media_type="image/jpeg", filename=path.name)
+
+
 # ============================================================================
 # Poster Retry Queue endpoints
 # ============================================================================

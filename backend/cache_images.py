@@ -459,11 +459,53 @@ def share_title_card_bases(force: bool = False) -> dict:
     return {"files": total_n, "freed": total_freed}
 
 
+_HISTORY_MARKER = "history_thumbnails_300_v1"
+
+
+def shrink_history_thumbnails(force: bool = False) -> dict:
+    """Once (v2.2.0-beta.28): History thumbnails wider than 300px become 300px
+    JPEG quality 75, under the same name (the rows point at it)."""
+    if not force and _done(_HISTORY_MARKER):
+        return {"skipped": True}
+    from PIL import Image
+    from . import database as db
+    folder = _cache_root() / "history_thumbnails"
+    width, quality = db.HISTORY_THUMB_WIDTH, db.HISTORY_THUMB_QUALITY
+    changed = before = after = 0
+    if folder.is_dir():
+        for path in list(folder.iterdir()):
+            try:
+                if not path.is_file() or path.suffix.lower() not in _IMAGE_EXTS or path.name.startswith("card_"):
+                    continue
+                st = path.stat()
+                content = path.read_bytes()
+                img = _open(content)
+                if img.width <= width:
+                    continue
+                img = img.resize((width, max(1, round(img.height * width / img.width))), Image.LANCZOS)
+                buf = io.BytesIO()
+                img.convert("RGB").save(buf, "JPEG", quality=quality)
+                data = buf.getvalue()
+                if len(data) >= len(content):
+                    continue
+                if _replace_checked(path, st, lambda tmp, data=data: tmp.write_bytes(data)):
+                    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+                    changed += 1
+                    before += len(content)
+                    after += len(data)
+            except Exception as e:
+                logger.debug("[CACHE] Could not shrink %s: %s", path, e)
+    _mark(_HISTORY_MARKER)
+    if changed:
+        logger.info("[CACHE] Shrank %d History thumbnail(s): %.0f MB -> %.0f MB", changed, before / 1e6, after / 1e6)
+    return {"files": changed, "before": before, "after": after}
+
+
 def start_shrink_existing() -> None:
     def _run():
         shrink_existing()
         shrink_sent_copies()
-        for step in (shrink_and_link_renders, share_title_card_bases):
+        for step in (shrink_and_link_renders, share_title_card_bases, shrink_history_thumbnails):
             try:
                 step()
             except Exception as e:

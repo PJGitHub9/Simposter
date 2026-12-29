@@ -422,9 +422,15 @@ def _clean_locked(req: CleanRequest):
                 still_used = db.get_referenced_history_thumbnails()
                 thumb_dir = batch_dir / "history_thumbs"
                 moved_thumbs = []
+                from ..config import HISTORY_THUMBNAIL_DIR
+                wanted = []
                 for r in rows:
-                    tp = r.get("thumbnail_path")
-                    if not tp or Path(tp).name in still_used:
+                    if r.get("thumbnail_path"):
+                        wanted.append(r["thumbnail_path"])
+                    # Title card previews (v2.2.0-beta.28) go with their row too.
+                    wanted.extend(str(Path(HISTORY_THUMBNAIL_DIR) / n) for n in db.card_preview_files(r.get("card_previews")))
+                for tp in dict.fromkeys(wanted):
+                    if Path(tp).name in still_used:
                         continue
                     src = Path(tp)
                     if src.exists() and not is_login_file(src):

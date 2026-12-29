@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.2.0-beta.28 (2026-12-29)
+
+### Added
+- **Title cards in History**: a title card line (one per run and server) keeps up to ten of the cards it sent as small pictures (360px JPEG, about 15 KB, backend/history_cards.py). The line's picture is the first card with the count on it; clicking it opens a pop-out with the cards and their episode codes. A run of more than ten shows the first ten and says to open the show to see every card (**Open the show**). The Plex and Jellyfin lines of one run share the same files. Lines from before this version have no cards.
+
+### Less disk space
+- **History thumbnails are 300px wide at JPEG quality 75** (were 400px at 80), about half the size. On the first start, older ones are shrunk once under the same names. Trimming old History entries in Cleanup also moves their card pictures to the trash.
+
 ## v2.2.0-beta.27 (2026-12-29)
 
 Smaller cache: about a third of `config/cache` was copies of the same pictures.

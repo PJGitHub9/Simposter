@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.28',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'History shows title cards: a title card line\'s picture is its first card, and clicking it opens up to ten of the cards it sent. For a run of more than ten, Open the show shows every card. Lines from before this version have no cards.',
+        ],
+      },
+      {
+        title: 'Less disk space',
+        items: [
+          'History thumbnails are smaller (300px wide instead of 400px). The ones you have are shrunk once on the first start.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.27',
     date: '2026-12-29',
     sections: [
