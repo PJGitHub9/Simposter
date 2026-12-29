@@ -49,6 +49,8 @@ _TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_pieces (group_id TEXT NOT NUL
           "PRIMARY KEY (group_id, media_type, item_key, season_index))")
 
 _timers: Dict[Tuple[str, str, int], threading.Timer] = {}
+# v2.2.0: whether a waiting run is a library-wide sweep; a targeted call for the same title wins.
+_sweeps: Dict[Tuple[str, str, int], bool] = {}
 _timers_lock = threading.Lock()
 _run_lock = threading.Lock()
 _RETRY_SECONDS = 15 * 60
@@ -335,21 +337,26 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
 # --- Running --------------------------------------------------------------------
 
 def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: float = 60.0,
-          ask_mediux: bool = False, retry: bool = False, resend: bool = False, applied: bool = False) -> None:
+          ask_mediux: bool = False, retry: bool = False, resend: bool = False, applied: bool = False,
+          sweep: bool = False) -> None:
     """refresh() in the background after `delay` seconds; calls for the same
     title while one waits are merged. `retry`: once more 15 minutes later (a
-    server can take a while to show a new season)."""
+    server can take a while to show a new season). `sweep`: part of a
+    library-wide pass (see refresh); merged with a targeted call, it isn't."""
     k = (group_id, media_type, int(tmdb_id))
     with _timers_lock:
         if k in _timers:
+            _sweeps[k] = _sweeps.get(k, True) and sweep
             return
+        _sweeps[k] = sweep
 
         def run():
             with _timers_lock:
                 _timers.pop(k, None)
+                was_sweep = _sweeps.pop(k, sweep)
             with _run_lock:
                 refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux, resend=resend,
-                        applied=applied)
+                        applied=applied, sweep=was_sweep)
             if retry:
                 queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False)
 
@@ -382,7 +389,7 @@ def after_scan() -> None:
     for group_id, media_type, id_type, item_id in titles():
         tmdb = _tmdb_for(media_type, id_type, item_id)
         if tmdb:
-            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=10.0)
+            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=10.0, sweep=True)
     if card_titles():
         t = threading.Timer(15.0, _cards_after_scan)
         t.daemon = True
@@ -477,7 +484,8 @@ def check_all(full: bool = False) -> Dict[str, int]:
             stopped = True
             break
         with _run_lock:
-            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=ask)
+            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=ask,
+                          sweep=True)
         if res.get("skipped") in ("MediUX can't be read", MEDIUX_OFF):
             stopped = True
             break
@@ -650,13 +658,17 @@ def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict
 
 
 def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False,
-            resend: bool = False, applied: bool = False) -> Dict[str, Any]:
+            resend: bool = False, applied: bool = False, sweep: bool = False) -> Dict[str, Any]:
     """Fill and upgrade one MediUX first title. Never raises.
+    `sweep` (v2.2.0): a library-wide pass (the daily or weekly check, the pass
+    after a scan). It keeps the older fallbacks, so titles that got nothing
+    before this update wait for their own trigger (a webhook, a plan change,
+    Fix) instead of all being sent at once.
     Returns {sent: [...], template: [...], errors: [...], skipped: reason}."""
     global current_title
     out: Dict[str, Any] = {"sent": [], "template": [], "errors": [], "skipped": ""}
     try:
-        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend, applied)
+        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend, applied, sweep)
     except Exception as e:
         logger.warning("[MEDIUX_FIRST] %s tmdb %s failed: %s", media_type, tmdb_id, e)
         out["errors"].append(str(e))
@@ -666,7 +678,7 @@ def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_medi
 
 
 def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bool = False,
-             applied: bool = False) -> None:
+             applied: bool = False, sweep: bool = False) -> None:
     from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, overlay_only
     is_tv = media_type == "tv"
     if is_tv and not tvdb_id:
@@ -713,7 +725,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     from . import piece_plan, poster_mode as _pm, design_preset as _dp
     _title_rule = piece_plan._rule_for_key(group_id, media_type, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
     season_pick = (piece_plan.season_for_key(group_id, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)),
-                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type, _title_rule))
+                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type, _title_rule,
+                                                                                         legacy_unset=sweep))
                    if is_tv else {"source": "series"})
     design_seasons: List[int] = []
     wanted = [-1]
@@ -761,7 +774,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
 
     with_overlays = mode == "mediux_overlay"
     from . import design_preset
-    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule)
+    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule, legacy_unset=sweep)
     ov = None
     if with_overlays and send:
         ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),

@@ -1,7 +1,7 @@
 """v1.9.30: MediUX first poster mode. Each piece from the best-ranked creator
 that has it, else the template; upgraded when a better-ranked creator posts."""
 import _harness
-from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only
+from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only, design_preset
 from backend import mediux_follow as mf, mediux_ranking as mr, mediux_first as mx, title_cards as tc
 
 GID = "group-tv-2"
@@ -58,6 +58,8 @@ def setup(sets, seasons=(1, 2, 3, 4, 5), ranking=("willtong93", "pejamas"), mode
     custom_posters._season_keys = lambda c: dict(SEASONS)
     mr.ranking = lambda: list(ranking)
     overlay_only._group_auto_generate = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
+    # v2.2.0: an unset "If missing" is the library's design preset, scans on or off.
+    design_preset.library_preset = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
     mx._render_template = lambda copy, mt, preset, idxs: RENDERED.extend(sorted(idxs))
     mx.queue = lambda *a, **k: QUEUED.append(a)
     tc._able_copies = lambda *a: (GID, [], [{"server_id": "plex-1", "rating_key": "tv-p", "type": "plex"}])
