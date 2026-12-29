@@ -91,6 +91,31 @@ def _check_scoped_cooldown(prefix: str, scope: str, suffix: str, media_type: str
     return ""
 
 
+def release_scoped_cooldown(cooldown: Optional[tuple]) -> None:
+    """Take back the cooldown a Radarr/Sonarr webhook set when its job then
+    didn't find the title (v2.1.23). `cooldown` is the (prefix, scope, suffix,
+    media_type) given to _check_scoped_cooldown(). Without this, a job that
+    gave up still blocked the same title's next events for 5 minutes: a new
+    show's later episode imports were all skipped as duplicates, so its poster
+    was never made."""
+    if not cooldown:
+        return
+    try:
+        prefix, scope, suffix, media_type = cooldown
+        if scope:
+            keys = [f"{prefix}:{scope}:{suffix}"]
+        else:
+            groups = [g for g in ((db.get_ui_settings() or {}).get("libraryGroups") or [])
+                      if isinstance(g, dict) and g.get("mediaType") == media_type]
+            keys = [f"{prefix}::{suffix}"] + [f"{prefix}:{g.get('id')}:{suffix}" for g in groups]
+        with _webhook_cooldown_lock:
+            for k in keys:
+                _webhook_cooldowns.pop(k, None)
+        logger.info("[WEBHOOK] Cooldown cleared for %s, so its next event can try again", keys[0])
+    except Exception as e:
+        logger.debug("[WEBHOOK] Couldn't clear the cooldown %s: %s", cooldown, e)
+
+
 # Older webhooks (no library) skipped because a per-library webhook took the
 # title (v1.9.142). If every library webhook that took it turns out not to
 # hold it (one Radarr, the title went to a library whose webhook is in another

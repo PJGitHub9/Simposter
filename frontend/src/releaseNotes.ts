@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.23',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'A new show on Jellyfin or Emby now gets its poster from Sonarr\'s webhook. Simposter also looks for it by its TMDb and IMDb ids and by its name and year, keeps looking for about 10 minutes, and a lookup that gives up no longer blocks the show\'s next episode events.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.22',
     date: '2026-12-29',
     sections: [
