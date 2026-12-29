@@ -3158,7 +3158,8 @@
 <p>Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a preset, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Leave alone shows keep these cards current too.</p>
 <h3 id="other-details">Other details<a class="headerlink" href="#other-details" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Left alone</strong>: title cards from a MediUX set without card overlays, the server's own cards in a Leave alone or MediUX show, and a card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.</li>
+<li><strong>Left alone</strong>: title cards from a MediUX set without card overlays, the server's own cards in a Leave alone or MediUX show, and a MediUX card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.</li>
+<li><strong>A card made with a title card preset, replaced on the server since</strong> (for example by a metadata refresh in Jellyfin): when the show keeps the server's title cards with overlays, <strong>Refresh changed title cards</strong> and scheduled runs take the server's new image and draw the overlays on that. <strong>Re-send all</strong> doesn't look at the server: it sends Simposter's card again.</li>
 <li>
 <p><strong>Refresh button</strong>: in a show's <strong>Title cards</strong> (title window), each card has a refresh button in its corner.</p>
 <table>
