@@ -866,11 +866,16 @@ def annotate(items: List[Dict[str, Any]], server_id: str, library_id: Optional[s
     for it in items:
         key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
         m = modes.get(key) if key else None
+        stored = m
         if default and (m is None or (m["mode"] == "full" and not m["reason"])):
             m = default_m
         it["poster_mode"] = m["mode"] if m else "full"
         it["poster_mode_reason"] = m["reason"] if m else ""
         it["poster_mode_warning"] = m["warning"] if m else ""
+        # v2.2.0 (overlay_check): who set a hand-set plan, and the plan without it.
+        it["poster_mode_set_by"] = (stored or {}).get("set_by")
+        it["poster_rule_plan"] = ((stored or {}).get("rule_plan")
+                                  or ((default, DEFAULT_REASON) if default else ("full", "")))
         # A poster that follows a MediUX set shows as that set (v1.9.42), as
         # the editor's Poster plan does; MediUX first keeps its own label.
         tmdb, tvdb = _s(it.get("tmdb_id")), _s(it.get("tvdb_id"))

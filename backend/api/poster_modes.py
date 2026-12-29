@@ -205,6 +205,27 @@ def api_library_list(req: LibraryListRequest):
     return library_list.rows_for(req.server_id, req.library_id, media_type, req.items)
 
 
+@router.post("/library-list/overlays-fine")
+def api_library_list_overlays_fine(req: LibraryListRequest):
+    """"This is fine" (v2.2.0): stop flagging these titles for missing overlays
+    while their plan stays the same."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    return library_list.overlays_fine(req.server_id, req.library_id, media_type, req.items)
+
+
+@router.post("/library-list/fix-overlays")
+def api_library_list_fix_overlays(req: LibraryListRequest):
+    """Fix (v2.2.0): give these flagged titles the overlays their plan wants."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    return library_list.fix_overlays(req.server_id, req.library_id, media_type, req.items)
+
+
 @router.post("/library-list/keep-mine")
 def api_library_list_keep_mine(req: LibraryListRequest):
     """The List view's "Keep mine": keep the posters sent by hand on these

@@ -84,8 +84,63 @@ def test_title_if_missing_wins():
     assert overlay_check.if_missing("gm", "movie", "tmdb:7") is None
 
 
+def _rows(code, mode="mediux_overlay", reason="library default"):
+    return {"rules": [], "group_id": GID, "rows": {"k1": {
+        "plan": {"mode": mode, "reason": reason},
+        "overlays": {"missing": True, "reason": {"code": code, "text": overlay_check.TEXTS[code]}}}}}
+
+
+def _fix(code, **kw):
+    from backend import library_list, mediux_first, mediux_follow, overlay_only
+    calls = []
+    real = (library_list.rows_for, mediux_first.queue, mediux_follow.add_overlays, overlay_only.queue_first_draw,
+            poster_mode.group_id_for, poster_mode._member_copies)
+    library_list.rows_for = lambda *a, **k: _rows(code, **kw)
+    mediux_first.queue = lambda *a, **k: calls.append(("mediux", k.get("resend"), k.get("sweep", False)))
+    mediux_follow.add_overlays = lambda *a, **k: calls.append(("follow",)) or {"status": "ok", "errors": []}
+    overlay_only.queue_first_draw = lambda copies, delay=0: calls.append(("draw", tuple(copies))) or len(copies)
+    poster_mode.group_id_for = lambda s, l, m: GID
+    poster_mode._member_copies = lambda g, mt, it, iid: [("plex-1", "r1", 1, "2")]
+    try:
+        out = library_list.fix_overlays("plex-1", "2", "tv", [{"key": "k1", "tmdb_id": 1, "tvdb_id": 10}])
+    finally:
+        (library_list.rows_for, mediux_first.queue, mediux_follow.add_overlays, overlay_only.queue_first_draw,
+         poster_mode.group_id_for, poster_mode._member_copies) = real
+    return out, calls
+
+
+def test_fix_imported_turns_overlays_on():
+    out, calls = _fix("imported", mode="leave_alone", reason="manual")
+    assert calls == [("follow",)] and out["fixed"] == 1, (out, calls)
+
+
+def test_fix_mediux_resends_targeted():
+    out, calls = _fix("no_overlays")
+    assert calls == [("mediux", True, False)] and out["fixed"] == 1, (out, calls)
+
+
+def test_fix_not_drawn_draws():
+    out, calls = _fix("not_drawn", mode="overlay_only", reason="plex label X")
+    assert calls == [("draw", (("plex-1", "r1"),))] and out["fixed"] == 1, (out, calls)
+
+
+def test_fine_dismisses_flagged_rows():
+    from backend import library_list
+    real = (library_list.rows_for, poster_mode.group_id_for)
+    library_list.rows_for = lambda *a, **k: _rows("not_drawn", mode="overlay_only", reason="plex label X")
+    poster_mode.group_id_for = lambda s, l, m: GID
+    try:
+        out = library_list.overlays_fine("plex-1", "2", "tv", [{"key": "k1", "tmdb_id": 1, "tvdb_id": 10}])
+    finally:
+        library_list.rows_for, poster_mode.group_id_for = real
+    assert out == {"dismissed": 1}
+    assert overlay_check.dismissed(GID, "tv")["tmdb:1"] == ("overlay_only", "plex label X")
+
+
 TESTS = [test_set_by_is_stored_and_cleared, test_hand_set_no_overlays_not_flagged, test_old_import_flagged_new_import_not,
-         test_reasons, test_dismiss_until_plan_changes, test_title_if_missing_wins]
+         test_reasons, test_dismiss_until_plan_changes, test_title_if_missing_wins,
+         test_fix_imported_turns_overlays_on, test_fix_mediux_resends_targeted, test_fix_not_drawn_draws,
+         test_fine_dismisses_flagged_rows]
 
 if __name__ == "__main__":
     _harness.run(TESTS)

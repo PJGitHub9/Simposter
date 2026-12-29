@@ -723,6 +723,64 @@ def refollow(server_id: str, library_id: str, media_type: str, tmdb_id: Optional
     return out
 
 
+def add_overlays(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
+                 tvdb_id: Optional[int]) -> Dict[str, Any]:
+    """The List view's Fix (v2.2.0) for a set imported without overlays: send
+    the followed posters (show/movie and seasons) again from their sets with
+    the library's overlays, and keep following them, now with overlays. The
+    plan becomes "Server's poster + overlays", set by "fix". Returns
+    {status: ok|error, sent, errors}. Never raises."""
+    from . import custom_posters
+    out: Dict[str, Any] = {"status": "error", "sent": [], "errors": []}
+    try:
+        gid, copies = _copies(server_id, library_id, media_type, tmdb_id, tvdb_id)
+        if not copies:
+            out["errors"].append("Title not found in this library group")
+            return out
+        item_key = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        rows = [r for r in list_for_item(gid, media_type, item_key)
+                if r["piece"] == "poster" and r["status"] == "following" and not r.get("with_overlays")
+                and r.get("set_id")]
+        if not rows:
+            out["errors"].append("No followed poster without overlays")
+            return out
+        title, year = copies[0].get("title") or "", copies[0].get("year")
+        by_set: Dict[str, List[Dict[str, Any]]] = {}
+        for r in rows:
+            by_set.setdefault(str(r["set_id"]), []).append(r)
+        for set_id, set_rows in by_set.items():
+            try:
+                s = _find_set(media_type, tmdb_id, set_id)
+            except Exception as e:
+                out["errors"].append(f"MediUX: {e}")
+                continue
+            if not s:
+                out["errors"].append(f"{set_rows[0].get('creator') or 'The creator'}'s set isn't on MediUX any more")
+                continue
+            entries: Dict[int, Dict[str, Any]] = {}
+            for r in set_rows:
+                idx = int(r["season_index"])
+                if idx < 0:
+                    e = s.get("poster")
+                else:
+                    sp = s.get("season_posters") or {}
+                    e = sp.get(idx) or sp.get(str(idx))
+                if e:
+                    entries[idx] = e
+            if not entries:
+                continue
+            _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id,
+                            s.get("creator") or set_rows[0].get("creator") or "", True, title, year,
+                            out["sent"], out["errors"], set_mode=True, set_by="fix")
+        out["status"] = "ok" if out["sent"] else "error"
+        if out["sent"]:
+            logger.info("[MEDIUX_FOLLOW] %s: overlays added to its followed set's posters", title or item_key)
+    except Exception as e:
+        logger.warning("[MEDIUX_FOLLOW] Adding overlays failed: %s", e)
+        out["errors"].append(str(e))
+    return out
+
+
 def _each_copy(copies, fn) -> List[Any]:
     """fn(copy) for every copy, one server at a time per server but the
     servers side by side (v1.9.42: a set's 9 MB backdrop to three servers

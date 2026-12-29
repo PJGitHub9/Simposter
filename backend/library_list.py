@@ -371,6 +371,9 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         except Exception as e:
             logger.debug("[LIST] Library design preset unavailable: %s", e)
 
+    from . import overlay_check
+    overlay_check.backfill()
+    fine = overlay_check.dismissed(gid, media_type) if gid else {}
     out: Dict[str, Dict[str, Any]] = {}
     for it in items:
         key = str(it["key"])
@@ -420,12 +423,21 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
             ([{"piece": "plan", "label": PIECE_LABELS["plan"], "rule": plan_rule}] if plan_rule else []),
             [n for n in matched if n != plan_rule])
         expects = mode in OVERLAY_MODES or bool(poster_follow is not None and poster_follow["with_overlays"])
+        # v2.2.0 release 2: should have overlays but has none (overlay_check),
+        # with a reason; "This is fine" holds while the plan stays the same.
+        check = overlay_check.status(
+            mode, reason, it.get("poster_mode_set_by"), tuple(it.get("poster_rule_plan") or ("full", "")),
+            ({"overlays": bool(poster_follow["with_overlays"])} if poster_follow is not None
+             and mode not in poster_mode.MEDIUX_MODES else None),
+            src, poster_ov, mxs)
+        dismissed = bool(check) and overlay_check.is_dismissed(fine, ikey, mode, reason)
         ov_row: Dict[str, Any] = {
             "poster": poster_ov,
-            # The plan adds overlays to the poster but none are on record yet
-            # (a MediUX fallback or a design draws its own, a hand send is yours).
-            "missing": bool(expects and not poster_ov and src in ("server", "mediux", "mediux_set")),
-            "expected": expects,
+            "missing": bool(check) and not dismissed,
+            "expected": expects or bool(check),
+            "reason": check,
+            "dismissed": dismissed,
+            "set_by": it.get("poster_mode_set_by"),
         }
         if is_tv:
             so = season_ov.get(int(it["tmdb_id"])) if str(it.get("tmdb_id") or "").isdigit() else None
@@ -504,6 +516,74 @@ def keep_mine(server_id: str, library_id: Optional[str], media_type: str,
     logger.info("[LIST] Keep mine: %d kept in MediUX, %d set to Keep server poster, %d skipped",
                 kept, plan_set, skipped)
     return {"kept": kept, "plan_set": plan_set, "skipped": skipped}
+
+
+def _flagged(server_id: str, library_id: Optional[str], media_type: str, items: List[Dict[str, Any]]):
+    """(group id, [(item, row)]) for the given titles the overlay check flags."""
+    from . import poster_mode
+    server_id = server_id or "plex-1"
+    if not library_id:
+        return None, []
+    gid = poster_mode.group_id_for(server_id, str(library_id), media_type)
+    res = rows_for(server_id, library_id, media_type, items)
+    out = []
+    for it in items or []:
+        row = res["rows"].get(str(it.get("key") or ""))
+        if row and (row.get("overlays") or {}).get("missing"):
+            out.append((it, row))
+    return gid, out
+
+
+def overlays_fine(server_id: str, library_id: Optional[str], media_type: str,
+                  items: List[Dict[str, Any]]) -> Dict[str, int]:
+    """"This is fine" (v2.2.0): stop flagging these titles while their plan stays the same."""
+    from . import overlay_check
+    gid, flagged = _flagged(server_id, library_id, media_type, items)
+    plans = {}
+    for it, row in flagged:
+        k = _ikey(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
+        if k:
+            plans[k] = (row["plan"]["mode"], row["plan"]["reason"])
+    n = overlay_check.dismiss(gid, media_type, list(plans), plans) if gid else 0
+    logger.info("[LIST] This is fine: %d title(s) no longer flagged for missing overlays", n)
+    return {"dismissed": n}
+
+
+def fix_overlays(server_id: str, library_id: Optional[str], media_type: str,
+                 items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Fix (v2.2.0): give these flagged titles the overlays their plan wants.
+      imported         keep following the MediUX set, now with overlays
+      MediUX plans     MediUX first sends the title again (targeted)
+      not_drawn        overlays drawn on the current poster of each copy
+    Only the titles asked for; never a whole library. Returns {fixed, errors}."""
+    from . import poster_mode, mediux_first, mediux_follow, overlay_only
+    server_id = server_id or "plex-1"
+    gid, flagged = _flagged(server_id, library_id, media_type, items)
+    fixed, errors = 0, []
+    for it, row in flagged:
+        code = ((row.get("overlays") or {}).get("reason") or {}).get("code")
+        tmdb, tvdb = it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None
+        try:
+            if code == "imported":
+                r = mediux_follow.add_overlays(server_id, str(library_id), media_type, tmdb, tvdb)
+                if r.get("status") == "ok":
+                    fixed += 1
+                errors.extend(r.get("errors") or [])
+            elif row["plan"]["mode"] in poster_mode.MEDIUX_MODES and tmdb:
+                ikey = poster_mode.item_key(media_type, tmdb, tvdb)
+                mediux_first.queue(gid, media_type, int(tmdb), tvdb, delay=1.0, ask_mediux=True, resend=True,
+                                   applied=True)
+                fixed += 1 if ikey else 0
+            else:
+                key = poster_mode.item_key(media_type, tmdb, tvdb)
+                copies = [(c[0], c[1]) for c in poster_mode._member_copies(gid, media_type, key[0], key[1])] if key else []
+                if overlay_only.queue_first_draw(copies, delay=1.0):
+                    fixed += 1
+        except Exception as e:
+            logger.warning("[LIST] Fix overlays failed for %s: %s", it.get("key"), e)
+            errors.append(str(e))
+    logger.info("[LIST] Fix overlays: %d of %d flagged title(s) started", fixed, len(flagged))
+    return {"fixed": fixed, "errors": errors[:20]}
 
 
 def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, Any]]:
