@@ -10,6 +10,23 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.24',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Title cards made without a TMDb key now use each episode\'s own still from your media server instead of the show\'s backdrop. If a card already replaced the still, Jellyfin or Emby looks it up again.',
+          'Overlay Refresh draws your overlays on a title card again after a metadata refresh on the server replaced its image.',
+          'Batch Edit now works for shows without a TMDb key: it uses the posters your media server has.',
+          'Maintainerr leaving dates no longer go missing on title cards and season posters when a show\'s TMDb or TVDB ids differ.',
+          'The predicted size of a full backup now comes from your last backup, so it\'s much closer.',
+          'A preset with its logo turned off now says No logo instead of Any.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.23',
     date: '2026-12-29',
     sections: [

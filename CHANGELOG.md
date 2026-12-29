@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.24 (2026-12-29)
+
+### Fixed
+- **Title cards without a TMDb key use the episode stills**: with no TMDb key (or no still on TMDb), Batch Edit and the title window drew every card on the show's backdrop and so replaced the stills the server had. A card is now drawn on the episode's own image on the media server, else the picture its last card was drawn on (kept in the new `title_card_sent.still` column), else the one Jellyfin or Emby finds online (`/Items/{id}/RemoteImages`), and only then on the backdrop. A card Simposter made is never taken for a still, and overlays Simposter drew on the server's image aren't drawn over again. The log says what a show's cards were drawn on.
+- **Overlay Refresh uses a title card image replaced on the server**: after a metadata refresh put the server's own still back, a card made with a preset was still counted as Simposter's, so no overlay was drawn on the new image. It's now compared with what was sent, and a replaced image gets the overlays when the show's plan draws them on the server's cards. Re-send all still sends Simposter's own card again.
+- **Batch Edit works for shows without a TMDb key**: the poster pick, preview and render failed with "TMDB_API_KEY not set". A show and each of its seasons now draw on the media server's own poster, as movies have since v2.1.15. A season's preview no longer takes its Jellyfin id for a Plex one.
+- **Maintainerr on title cards and season posters**: the show is also found by its own id on the media server, so its leaving date no longer goes missing when the TMDb/TVDB ids differ.
+- **Full backup size estimate**: it comes from the real file sizes in the last backup, per title, season and title card, instead of a fixed guess.
+- **Presets**: the Logo tag says "No logo" when a preset's logo is off, instead of "Any".
+
 ## v2.1.23 (2026-12-29)
 
 ### Fixed

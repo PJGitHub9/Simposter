@@ -41,7 +41,7 @@ class _Setup:
         custom_posters._tables_ready = False   # each test has a new database
         custom_posters.ensure_tables()
         db.upsert_media_server_tv_shows(SERVER, "tv1", [
-            {"rating_key": RK, "title": "Fool Night", "year": 2026, "added_at": None, "tmdb_id": 5, "tvdb_id": 6}])
+            {"rating_key": RK, "title": "Example Show", "year": 2026, "added_at": None, "tmdb_id": 5, "tvdb_id": 6}])
         self.set(media_server, "get_client", lambda sid: _Client())
         for k in ("TMDB_API_KEY", "TVDB_API_KEY", "FANART_API_KEY"):
             self.set(settings, k, "")
@@ -90,7 +90,7 @@ def test_batch_draws_the_show_and_every_season_on_the_servers_posters():
     with _Setup() as st:
         r, drawn = _batch(st, False)
         assert r["status"] == "ok", r
-        assert drawn == [(RK, POSTERS[RK], None, False, "Fool Night")], drawn
+        assert drawn == [(RK, POSTERS[RK], None, False, "Example Show")], drawn
         r, drawn = _batch(st, True)
     assert r["status"] == "ok", r
     assert [(d[0], d[1]) for d in drawn] == [(RK, POSTERS[RK]), ("s1", POSTERS["s1"]), ("s2", POSTERS[RK])], r
