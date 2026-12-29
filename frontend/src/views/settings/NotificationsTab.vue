@@ -340,7 +340,7 @@ const testWebhook = async () => {
         </div>
       </label>
 
-      <div v-if="localDiscordEnabled" class="discord-settings">
+      <div v-if="localDiscordEnabled" class="discord-settings settings-sub">
         <label>
           <span class="label-text">Webhook URL</span>
           <div class="input-with-button">
@@ -483,7 +483,7 @@ const testWebhook = async () => {
         </div>
       </label>
 
-      <div v-if="localAppriseEnabled" class="apprise-settings">
+      <div v-if="localAppriseEnabled" class="apprise-settings settings-sub">
 
         <!-- URL list -->
         <div class="subsection">
@@ -746,12 +746,6 @@ label {
   line-height: 1.4;
 }
 
-.discord-settings,
-.apprise-settings {
-  padding-left: 8px;
-  border-left: 3px solid var(--accent);
-  margin-left: 8px;
-}
 
 input[type="text"],
 input[type="password"] {

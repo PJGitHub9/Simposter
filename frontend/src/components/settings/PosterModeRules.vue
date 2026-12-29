@@ -249,7 +249,7 @@ function inactiveNote(rule: PosterModeRule): string {
       <summary>Learn more</summary>
       The label is a Plex label, or a tag in the linked {{ arrLabel }}.
       For the poster, "Keep server poster" beats "Server poster + overlays" and MediUX, and those beat "Simposter design".
-      A MediUX rule's "Until then" is what the title gets while none of your ranked creators has the poster.
+      A MediUX rule's "While MediUX has none" choice is what the title gets while none of your ranked creators has the poster.
       "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.
     </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
@@ -296,14 +296,14 @@ function inactiveNote(rule: PosterModeRule): string {
         v-if="isMediux(rule)"
         :value="waitingValue(rule)"
         class="rule-select"
-        aria-label="Until a ranked creator has it"
+        aria-label="While MediUX has none"
         title="What these titles get while none of your ranked creators has the piece"
         @change="onWaiting(i, sel($event))"
       >
-        <option value="">Until then: the library's choice</option>
-        <option value="server">Until then: keep the server's</option>
-        <option value="design">Until then: the library design preset{{ designLabel }}</option>
-        <option v-for="p in presets || []" :key="p.id" :value="p.id">Until then: make it with {{ p.name }}</option>
+        <option value="">While MediUX has none: the library's choice</option>
+        <option value="server">While MediUX has none: keep the server's</option>
+        <option value="design">While MediUX has none: the library design preset{{ designLabel }}</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">While MediUX has none: make it with {{ p.name }}</option>
       </select>
       <select
         v-if="rule.mode === 'mediux_overlay'"

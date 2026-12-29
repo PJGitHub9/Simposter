@@ -849,7 +849,7 @@ function onPosterGuideClose(saved: boolean) {
 
         <div v-if="localSchedulerEnabled" class="cron-input-inline">
           <label>
-            <span class="label-text">Cron Expression</span>
+            <span class="label-text">Cron expression</span>
             <input
               v-model="localSchedulerCronExpression"
               type="text"
@@ -862,7 +862,7 @@ function onPosterGuideClose(saved: boolean) {
         </div>
       </div>
 
-      <div v-if="localSchedulerEnabled" class="scheduler-config">
+      <div v-if="localSchedulerEnabled" class="scheduler-config settings-sub">
         <div class="library-selection">
           <span class="label-text">Libraries to Scan</span>
           <span class="help-text">

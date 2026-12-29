@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.18',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings → Libraries, Artwork: rows that depend on a piece\'s From choice now sit indented under it, so it\'s clear which choice they belong to.',
+          '"Until then" now reads "While MediUX has none", here, in the setup guide and in rules.',
+          'The Poster box\'s Design preset now sits under its own heading, "Titles set to Simposter design", since it\'s for titles you or a rule switch to Simposter design, not for the MediUX rows above it. What it does is the same.',
+          'Settings that only apply when a box is ticked (retry queue, scheduled cleanup, scheduled scans, Discord, Apprise, Radarr/Sonarr tag buttons) are indented under that box.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.17',
     date: '2026-12-28',
     sections: [

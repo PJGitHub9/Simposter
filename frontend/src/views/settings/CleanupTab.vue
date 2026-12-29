@@ -597,10 +597,10 @@ async function runDbVacuum() {
         <span>Enable scheduled cleanup</span>
       </label>
 
-      <div v-if="localScheduleEnabled" class="schedule-config">
+      <div v-if="localScheduleEnabled" class="schedule-config settings-sub">
         <div class="cron-input-inline">
           <label>
-            <span class="label-text">Cron Expression</span>
+            <span class="label-text">Cron expression</span>
             <input v-model="localScheduleCronExpression" type="text" placeholder="0 3 * * 0" />
             <span class="help-text">"0 3 * * 0" is Sundays at 3 AM.</span>
           </label>
