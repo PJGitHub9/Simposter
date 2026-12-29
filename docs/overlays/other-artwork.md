@@ -49,7 +49,7 @@ Good to know:
 - Its card shows an amber warning icon, the editor shows the reason, and the **Mode** filter has **Lost its rule** to list them.
 - The warning goes away when the label or tag comes back, you set a plan by hand, you click Dismiss in the editor, or Simposter sends a full poster for the title.
 
-### How Keep the server's poster, add overlays works
+### How "Keep the server's poster, add overlays" works {#how-server-poster--overlays-works}
 
 **The clean copy.** To draw overlays without stacking them, Simposter keeps the other app's poster, without overlays, in `config/cache/clean_base/` (one per server and title, at full size). Every render starts from that copy, so a refresh never draws overlays on a poster that already has them.
 

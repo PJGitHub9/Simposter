@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.20 (2026-12-29)
+
+### Fixed
+- **Docs and checks for v2.1.19**: the help page link to "How Keep the server's poster, add overlays works" works again after the plan names changed, and the overlay preset tooltip names "this library's MediUX overlay preset" as the rest of the app does. Nothing else changed.
+
 ## v2.1.19 (2026-12-29)
 
 ### Fixed

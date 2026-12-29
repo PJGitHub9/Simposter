@@ -1,2 +1,2 @@
 // Global app version badge
-export const APP_VERSION = 'v2.1.19'
+export const APP_VERSION = 'v2.1.20'
