@@ -137,10 +137,31 @@ def test_fine_dismisses_flagged_rows():
     assert overlay_check.dismissed(GID, "tv")["tmdb:1"] == ("overlay_only", "plex label X")
 
 
+def test_if_missing_api():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    from backend import mediux_first
+    real = (mediux_first.is_on, mediux_first.queue)
+    queued = []
+    mediux_first.is_on = lambda *a, **k: True
+    mediux_first.queue = lambda *a, **k: queued.append(a[2])
+    try:
+        c = TestClient(app)
+        r = c.post("/api/poster-plan/if-missing", json={"group_id": "gm", "media_type": "movie",
+                                                         "items": [{"tmdb_id": 7}], "value": "server"})
+        assert r.status_code == 200 and r.json()["updated"] == 1, r.text
+        assert overlay_check.if_missing("gm", "movie", "tmdb:7") == "server" and queued == [7]
+        r = c.post("/api/poster-plan/if-missing", json={"group_id": "gm", "media_type": "movie",
+                                                         "items": [{"tmdb_id": 7}], "value": "bogus"})
+        assert r.status_code == 400
+    finally:
+        mediux_first.is_on, mediux_first.queue = real
+
+
 TESTS = [test_set_by_is_stored_and_cleared, test_hand_set_no_overlays_not_flagged, test_old_import_flagged_new_import_not,
          test_reasons, test_dismiss_until_plan_changes, test_title_if_missing_wins,
          test_fix_imported_turns_overlays_on, test_fix_mediux_resends_targeted, test_fix_not_drawn_draws,
-         test_fine_dismisses_flagged_rows]
+         test_fine_dismisses_flagged_rows, test_if_missing_api]
 
 if __name__ == "__main__":
     _harness.run(TESTS)

@@ -76,6 +76,34 @@ def api_set_poster_modes(req: PosterModeSetRequest):
     return {"updated": updated, "queued": queued}
 
 
+class IfMissingRequest(BaseModel):
+    group_id: str
+    media_type: str = "movie"
+    items: List[Dict[str, Any]] = Field(default_factory=list)  # [{tmdb_id?, tvdb_id?}]
+    value: Optional[str] = None  # "server", "preset:<template>:<preset>", or None (rule's / library's)
+
+
+@router.post("/poster-plan/if-missing")
+def api_poster_plan_if_missing(req: IfMissingRequest):
+    """A title's own MediUX "If missing" (v2.2.0). MediUX titles are looked at
+    again now, so a new backup is sent where no ranked creator has the poster."""
+    from .. import custom_posters, mediux_first, overlay_check
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    keys = [custom_posters._item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id")) for it in req.items]
+    try:
+        n = overlay_check.set_if_missing(req.group_id, media_type, [k for k in keys if k], req.value)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    for it in req.items:
+        if it.get("tmdb_id") and mediux_first.is_on(req.group_id, media_type, it.get("tmdb_id"), it.get("tvdb_id")):
+            mediux_first.queue(req.group_id, media_type, int(it["tmdb_id"]), it.get("tvdb_id"), delay=2.0,
+                               ask_mediux=True, applied=True)
+    logger.info("[MODE] %s: If missing set to %s on %d title(s)", req.group_id, req.value or "the rule's", n)
+    return {"updated": n}
+
+
 @router.post("/poster-modes/dismiss-warning")
 def api_dismiss_mode_warning(req: PosterModeDismissRequest):
     """Dismiss the "lost its rule" heads-up on these titles."""
