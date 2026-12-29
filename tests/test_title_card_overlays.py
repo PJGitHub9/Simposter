@@ -600,6 +600,77 @@ def test_a_designed_card_follows_its_episodes_maintainerr_collection():
     assert any(p["group_id"] == "g-tv" for p in tco.by_preset("cardp"))   # offered on a preset save
 
 
+def _replace_on_server(key, data):
+    """Another image on the server, as after a metadata refresh."""
+    ON_SERVER[key] = data
+    for e in EPS["jellyfin-1"]:
+        if e["key"] == key:
+            e["stamp"] += "new"
+
+
+def test_a_designed_card_replaced_on_the_server_is_the_servers_again():
+    setup()
+    _designed()
+    still = img((200, 200, 40))
+    _replace_on_server("e11", still)
+    UPLOADS.clear()
+    counts, items = run("check")
+    assert not UPLOADS and "e11" in tc._sent_rows("jellyfin-1"), counts      # a check changes nothing
+    assert {i["title"][-6:]: i["reason"] for i in items}["S01E01"] == "the image on the server changed"
+    counts, items = run()
+    assert "e11" in [k for k, _ in UPLOADS] and counts["failed"] == 0, (counts, items)
+    assert tco._read_clean("jellyfin-1", "e11") == still                     # drawn on the new image
+    assert pixel(ON_SERVER["e11"], (1500, 900))[2] < 100        # the still, not the design
+    assert tco._rows("jellyfin-1")["e11"]["template_id"] != tco.DESIGNED
+    assert "e11" not in tc._sent_rows("jellyfin-1")
+    UPLOADS.clear()
+    counts, _ = run()
+    assert not UPLOADS and counts["unchanged"] == 2, counts
+    counts, _ = run(force=True)                                              # from now on that's the still too
+    assert tco._read_clean("jellyfin-1", "e11") == still and pixel(ON_SERVER["e11"], (1500, 900))[2] < 100
+
+
+def test_a_card_made_without_overlays_and_replaced_gets_them():
+    setup()
+    made = img((1, 2, 3))
+    tc._send("jellyfin", "jellyfin-1", "e11", made, "made")
+    counts, _ = run()
+    assert ON_SERVER["e11"] == made                                          # still Simposter's card: left alone
+    still = img((200, 200, 40))
+    _replace_on_server("e11", still)
+    run()
+    assert tco._read_clean("jellyfin-1", "e11") == still and ON_SERVER["e11"] != still
+
+
+def test_resend_all_sends_the_designed_card_again():
+    setup()
+    base = _designed()
+    _replace_on_server("e11", img((200, 200, 40)))
+    counts, _ = run(force=True)
+    assert tco._read_clean("jellyfin-1", "e11") == base and "e11" in tc._sent_rows("jellyfin-1"), counts
+    assert pixel(ON_SERVER["e11"], (1500, 900))[2] > 150        # the design again
+
+
+def test_a_reencoded_designed_card_is_still_simposters():
+    setup()
+    base = _designed()
+    _replace_on_server("e11", img_reencoded(ON_SERVER["e11"]))
+    run()
+    assert tco._read_clean("jellyfin-1", "e11") == base and "e11" in tc._sent_rows("jellyfin-1")
+    DOWNLOADS.clear()
+    run()
+    assert "e11" not in DOWNLOADS                                            # looked at once
+
+
+def test_a_replaced_designed_card_stays_as_it_is_without_server_card_overlays():
+    setup(dict(GROUP, titleCardOverlayPresetId=None))
+    _designed()
+    still = img((200, 200, 40))
+    _replace_on_server("e11", still)
+    run()
+    assert ON_SERVER["e11"] == still and "e11" in tc._sent_rows("jellyfin-1")
+
+
 def test_turning_server_card_overlays_off_keeps_designed_cards():
     setup()
     run()                                    # e11 and e12: the server's cards with overlays

@@ -295,6 +295,15 @@ def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[s
         logger.debug("[TITLE_CARDS] Couldn't remember the card sent to %s %s: %s", server_id, item_id, e)
 
 
+def forget_sent(server_id: str, item_id: str) -> None:
+    """The episode shows the server's own image again, not a card Simposter sent."""
+    from . import database as db
+    with db.get_db() as conn:
+        _ensure_sent_table(conn)
+        conn.execute("DELETE FROM title_card_sent WHERE server_id = ? AND item_id = ?", (server_id, str(item_id)))
+        conn.commit()
+
+
 def _sent_rows(server_id: str) -> Dict[str, Dict[str, Any]]:
     from . import database as db
     with db.get_db() as conn:
