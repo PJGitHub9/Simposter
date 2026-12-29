@@ -74,6 +74,9 @@ def test_switching_copies_the_preset_without_turning_scans_on():
         after = plan(g)
         assert after["scan"] is False
         after["poster"].update(templateId=before[g]["poster"]["templateId"], presetId=before[g]["poster"]["presetId"])
+        # v2.2.0: an unset MediUX "If missing" follows the design preset too.
+        assert after["poster"]["waiting"] == "design" and after["poster"]["waitingPresetId"] == "look"
+        after["poster"].update({k: before[g]["poster"][k] for k in ("waiting", "waitingTemplateId", "waitingPresetId")})
         assert after == before[g], g  # nothing else moved
 
 
