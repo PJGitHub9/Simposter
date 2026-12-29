@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.2.0-beta.23 (2026-12-29)
+
+Release 1 of the simpler-setup plan: no more quiet overlay gaps.
+
+### Fixed
+- **Unset MediUX "If missing" uses the design preset**: a MediUX title no ranked creator had yet fell back to the library's design preset only while "Make posters for new titles found by scans" was on; with scans off it got nothing. An unset "If missing" now means the library's design preset either way ("Keep the server's" is still a choice). The Settings plan box shows it the same way.
+- **MediUX + overlays never quietly sends nothing**: with no preset that has overlays, the MediUX poster went nowhere. It is now sent without overlays, the run says why, and the next run sends it again with overlays once a preset with them is set.
+- **"Keep the server's" with overlays draws them**: a MediUX + overlays title with "If missing: Keep the server's" got no overlays on the server's poster. The plan's overlays are now drawn on it, once; a ranked creator's poster still replaces it when one posts.
+- **Webhooks draw the same overlays as the first draw**: Radarr/Sonarr/Tautulli webhooks and new Jellyfin/Emby items for "Server's poster + overlays" titles used the design preset's overlays. They now go through the same choice as the first draw, drift and Overlay Refresh (preset last drawn, tag rule's overlay preset, last sent, library overlay preset); the preset the webhook came with (an older per-preset webhook address, or the design preset) is the last resort.
+- **The webhook send switch works**: Settings → Automation → "Send webhook posters to your media servers" was saved but never read. It is now; the WEBHOOK_AUTO_SEND environment variable still wins when set.
+
+### Changed
+- **No catch-up sends**: titles skipped before this update wait for their own webhook, plan change or Fix. Library-wide passes (the daily and weekly MediUX check, the pass after a library scan) keep the older rules, so the update never sends a whole library at once.
+
 ## v2.2.0-beta.22 (2026-12-29)
 
 Brings over v2.1.23 from dev.
