@@ -6,6 +6,8 @@ import { getApiBase } from '@/services/apiBase'
 import { compareTitles } from '@/services/sortTitle'
 import { posterThumbUrl } from '@/services/posterThumb'
 import type { Item } from './libraryListTypes'
+import PosterModeMenu from '@/components/PosterModeMenu.vue'
+import { groupIdFor, type PosterMode } from '@/services/posterModes'
 
 
 type Row = {
@@ -218,6 +220,44 @@ watch([itemKeys, () => props.libraryId, () => props.serverId], () => {
 watch(() => props.show, () => { limit.value = 200 })
 onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
 
+// Ticked rows and the Poster plan menu for them (v2.1.19).
+const ticked = ref<Set<string>>(new Set())
+function toggle(key: string) {
+  const next = new Set(ticked.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  ticked.value = next
+}
+const allShownTicked = computed(() => shown.value.length > 0 && shown.value.every(({ it }) => ticked.value.has(it.key)))
+function toggleAll() {
+  const next = new Set(ticked.value)
+  if (allShownTicked.value) shown.value.forEach(({ it }) => next.delete(it.key))
+  else shown.value.forEach(({ it }) => next.add(it.key))
+  ticked.value = next
+}
+const tickedItems = computed(() => props.items.filter(it => ticked.value.has(it.key))
+  .map(it => ({ tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })))
+const groupInfo = ref<{ id?: string } | null>(null)
+const groupReady = ref(false)
+async function loadGroup() {
+  groupReady.value = false
+  groupInfo.value = null
+  const lib = props.libraryId && props.libraryId !== 'default' ? props.libraryId : ''
+  if (!lib) return
+  try {
+    const res = await fetch(`${apiBase}/api/media-server/library-group?server_id=${encodeURIComponent(props.serverId || 'plex-1')}`
+      + `&library_id=${encodeURIComponent(lib)}&media_type=${props.isTv ? 'tv' : 'movie'}`)
+    if (res.ok) groupInfo.value = (await res.json()).group || null
+  } catch { groupInfo.value = null }
+  groupReady.value = true
+}
+watch([() => props.libraryId, () => props.serverId], () => { ticked.value = new Set(); loadGroup() }, { immediate: true })
+const planGroupId = computed(() => groupIdFor(groupInfo.value, props.serverId || 'plex-1', String(props.libraryId || ''),
+  props.isTv ? 'tv' : 'movie'))
+function onPlanChanged(_mode: PosterMode | null, updated: number) {
+  if (updated) { ticked.value = new Set(); load() }
+}
+
 defineExpose({ reload: load })
 </script>
 
@@ -231,11 +271,19 @@ defineExpose({ reload: load })
       </div>
       <button type="button" class="list-btn list-reload" :disabled="loading" @click="load">Reload</button>
     </div>
+    <div v-if="ticked.size" class="tick-bar">
+      <span class="list-count">{{ ticked.size }} ticked</span>
+      <PosterModeMenu :group-id="planGroupId" :media-type="isTv ? 'tv' : 'movie'" :items="tickedItems"
+        :disabled="!groupReady" send-now @changed="onPlanChanged" />
+      <button type="button" class="list-btn" @click="ticked = new Set()">Clear</button>
+    </div>
     <div v-if="error" class="callout error">{{ error }}</div>
     <div class="table-wrap">
       <table class="list-table" :class="{ tv: isTv }">
         <thead>
           <tr>
+            <th class="col-tick"><input type="checkbox" :checked="allShownTicked" :disabled="!libraryId || libraryId === 'default'"
+              aria-label="Tick every title shown" @change="toggleAll" /></th>
             <th class="col-title"><button type="button" class="sort-btn" :class="{ active: sortKey === 'title' }" @click="sortBy('title')">Title{{ arrow('title') }}</button></th>
             <th class="col-poster"><button type="button" class="sort-btn" :class="{ active: sortKey === 'poster' }" @click="sortBy('poster')">Poster{{ arrow('poster') }}</button></th>
             <th class="col-plan"><button type="button" class="sort-btn" :class="{ active: sortKey === 'plan' }" @click="sortBy('plan')">Poster plan{{ arrow('plan') }}</button></th>
@@ -244,7 +292,9 @@ defineExpose({ reload: load })
           </tr>
         </thead>
         <tbody>
-          <tr v-for="{ it, r } in shown" :key="it.key" class="list-row" tabindex="0" @click="emit('select', it)" @keydown.enter="emit('select', it)">
+          <tr v-for="{ it, r } in shown" :key="it.key" class="list-row" :class="{ ticked: ticked.has(it.key) }" tabindex="0" @click="emit('select', it)" @keydown.enter="emit('select', it)">
+            <td class="col-tick" @click.stop><input type="checkbox" :checked="ticked.has(it.key)"
+              :disabled="!libraryId || libraryId === 'default'" :aria-label="`Tick ${it.title}`" @change="toggle(it.key)" /></td>
             <td class="col-title">
               <div class="title-wrap">
                 <img v-if="it.poster" class="thumb" :src="posterThumbUrl(it.poster) || undefined" alt="" loading="lazy" decoding="async" />
@@ -297,6 +347,9 @@ defineExpose({ reload: load })
 
 <style scoped>
 .library-list { display: flex; flex-direction: column; gap: 10px; }
+.tick-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.col-tick { width: 34px; text-align: center; }
+.list-row.ticked { background: rgba(167, 139, 250, 0.08); }
 .list-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .list-count { font-size: var(--fs-small); color: var(--text-secondary); }
 .list-reload { margin-left: auto; }

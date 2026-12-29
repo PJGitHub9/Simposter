@@ -73,7 +73,8 @@ Every title has a **poster plan**: three choices that say what Simposter does wi
 
 | Where | What it sets |
 |---|---|
-| The editor's **Poster plan** card, under the current poster | One title |
+| The editor's **Poster plan** card, under the current poster | One title, sent right away |
+| The library page's **List** view: tick titles, then **Set poster plan...** | The ticked titles, sent right away after one question |
 | Batch Edit, **Set poster plan...** | The ticked titles |
 | A group's **Edit** in Settings → Libraries, **Poster plan** under **Library default** | The whole library |
 | The same window, **Poster plan rules** | Titles with a Plex label or a Radarr/Sonarr tag |
@@ -83,6 +84,12 @@ flowchart LR
   H[Set by hand on the title] -->|beats| R[Matching rules]
   R -->|beat| L[Library default]
 ```
+
+**Plans act as soon as they apply** (v2.1.19). A plan you set in the editor or the List view is sent at once; there's no separate Apply step. A title that gets **Keep the server's poster, add overlays**, by hand or because it gets a tagged label, has the overlays drawn on its current poster about a minute later, not only the next time another app changes the poster. A poster Simposter sent itself never gets them drawn twice.
+
+**Back to rules** on the card (and in the List view's menu) clears a plan set by hand, so the tag rules or the library default decide again.
+
+**Overlays always have a preset.** When a title or rule names none, the overlays come from the library's overlay preset, else its design preset, whether or not **Also check for new titles when a library scan runs** is on.
 
 ### Rules
 
@@ -133,6 +140,8 @@ So with Aura-style labels you can have one rule per piece Aura handles, and a sh
 | **MediUX: (creator)'s set** | Shown for a title whose set you imported and follow, with or without overlays as you imported it. Picking another source asks first, then stops following the set for the poster (the poster on your servers stays until the new plan sends one). If you stop following, the card shows **Keep server poster** (with overlays if you imported with them), so the imported poster stays. |
 | **Keep server poster** | The poster on the server stays (another app's, or one you uploaded). |
 
+**Why this poster** says in one line where the plan comes from (set by hand, a tag rule or the library default), what it does, and when Simposter last sent the poster or drew its overlays.
+
 **Overlays**: draw a preset's overlays on that poster. A Simposter design draws the overlays saved in its own preset. For the other sources, **Overlays from** picks the preset: picking one draws its overlays on your servers now, and later redraws (and a followed set's updates) use it.
 
 **If it changes on the server**: what happens when something else replaces the poster.
@@ -143,7 +152,7 @@ So with Aura-style labels you can have one rule per piece Aura handles, and a sh
 | Choice | When offered | What it does |
 |---|---|---|
 | **Library: ...** | Always | Follows the library's own choice |
-| **Default: ...** | Always | The Changed outside Simposter setting (or, for Server poster + overlays, redraws the overlays) |
+| **Default: ...** | Always | The Changed outside Simposter setting (or, for Keep the server's poster, add overlays, redraws the overlays) |
 | **Put our poster back** | Simposter design, or MediUX from your best creator | Sends ours again; you're told when it happens |
 | **Draw the overlays again** | The plan has overlays | Redraws them on the new poster |
 | **Leave it** | Always (the only choice for Keep server poster) | Listed in History. **Tell me when it happens** under it adds a notification; it shows whenever the title ends up on Leave it, also through the library setting, and ticking it saves the choice for this title. |
@@ -187,10 +196,10 @@ The Movies and TV Shows grids show a followed set's poster with the MediUX badge
     | Old | Now |
     |---|---|
     | Full | **Simposter design** |
-    | Overlay only | **Server poster + overlays** |
+    | Overlay only | **Keep the server's poster, add overlays** |
     | Leave alone | **Keep server poster** |
     | MediUX first (later just MediUX) | **MediUX (auto pick)** |
-    | MediUX first with overlays | **MediUX (auto pick) + overlays** |
+    | MediUX first with overlays | **MediUX, with overlays** |
 
 ## Poster setup guide
 

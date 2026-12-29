@@ -783,7 +783,8 @@ def _member_copies(group_id: str, media_type: str, id_type: str, item_id: str) -
     return [(r["server_id"] or "plex-1", str(r["rating_key"]), r["tmdb_id"], r["library_id"]) for r in rows]
 
 
-def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, new_mode: str) -> None:
+def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, new_mode: str,
+                   draw_overlays: bool = True) -> None:
     """Clean up after a title's effective mode changes. leave_alone: drop its
     retry-queue rows, Overlay Refresh tracking and drift marks on every member
     server. overlay_only and MediUX first: drop its retry-queue rows and drift
@@ -796,6 +797,12 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
         copies = _member_copies(group_id, media_type, id_type, item_id)
         if not copies:
             return
+        if new_mode == "overlay_only" and draw_overlays:
+            # v2.1.19: the plan acts as soon as it applies, not only when another
+            # app changes the poster later.
+            from . import overlay_only
+            overlay_only.queue_first_draw([(sid, rk) for sid, rk, _t, _l in copies
+                                           if not overlay_only.has_drawn(sid, rk)])
         with db.get_db() as conn:
             for server_id, rk, tmdb, lib in copies:
                 keys = [rk]
@@ -872,7 +879,12 @@ def _poster_follows(server_id: str, library_id: Optional[str], media_type: str) 
         return {}
 
 
-def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str]) -> int:
+def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str],
+               draw_overlays: bool = False) -> int:
+    """Set (mode None: clear) the plan by hand. draw_overlays (v2.1.19, the
+    Poster plan menu and the editor): a title that becomes "keep the server's
+    poster, add overlays" gets them drawn on its current poster. Imports and
+    Batch Edit leave it False because they draw the overlays themselves."""
     if mode is not None and mode not in MODES:
         raise ValueError(f"Invalid poster mode: {mode!r}")
     changes: List[Tuple[str, str, str]] = []
@@ -905,8 +917,43 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
             if after != before:
                 changes.append((key[0], key[1], after))
     for id_type, item_id, new_mode in changes:
-        on_mode_change(group_id, media_type, id_type, item_id, new_mode)
+        on_mode_change(group_id, media_type, id_type, item_id, new_mode, draw_overlays=draw_overlays)
     return count
+
+
+def send_now(group_id: str, media_type: str, items: List[Dict[str, Any]]) -> int:
+    """Carry out these titles' plans now, in the background (v2.1.19: the
+    Poster plan menu and the editor send right away). MediUX plans and "keep
+    the server's poster, add overlays" already start on a mode change
+    (on_mode_change), so this only makes the Simposter design posters.
+    Returns how many server copies were queued."""
+    from . import poster_plan
+    work: List[Tuple[str, str, str]] = []
+    for it in items:
+        key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id"))
+        if not key:
+            continue
+        with db.get_db() as conn:
+            mode = _eff_d(_row(conn, group_id, media_type, key), group_id)[0]
+        if mode != "full":
+            continue
+        for sid, rk, _tmdb, lib in _member_copies(group_id, media_type, key[0], key[1]):
+            work.append((sid, rk, lib))
+    if not work:
+        return 0
+
+    def run():
+        done = 0
+        for sid, rk, lib in work:
+            try:
+                res = poster_plan.reconcile(sid, rk, lib, media_type == "tv")
+                done += 1 if res.get("status") == "done" else 0
+            except Exception as e:
+                logger.warning("[MODE] Sending the plan for %s on %s failed: %s", rk, sid, e)
+        logger.info("[MODE] %s: sent %d of %d Simposter design poster(s) after a plan change", group_id, done, len(work))
+    import threading
+    threading.Thread(target=run, name="plan-send-now", daemon=True).start()
+    return len(work)
 
 
 _KEEP = object()  # _apply_rule(tag=_KEEP): leave the stored tag result untouched

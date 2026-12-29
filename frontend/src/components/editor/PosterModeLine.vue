@@ -31,8 +31,15 @@ const modeItems = computed(() => [{ tmdb_id: props.movie.tmdb_id, tvdb_id: props
 const hasIds = computed(() => !!(props.movie.tmdb_id || props.movie.tvdb_id))
 // Where the mode came from: set by hand, the rule that matched, or the default
 // (no stored mode and no rule match is Full).
-const sourceText = computed(() =>
-  modeReasonText(reason.value) || (mode.value === 'full' ? 'default, no rule matches' : 'set by a rule'))
+// v2.1.19: set by hand beats a tag rule, which beats the library default.
+const sourceText = computed(() => {
+  const r = modeReasonText(reason.value)
+  if (r === 'set by hand') return 'Set by hand'
+  if (r === 'library default') return 'Library default'
+  if (r) return `Tag rule: ${r}`
+  return mode.value === 'full' ? 'Library default' : 'Set by a rule'
+})
+const isManual = computed(() => reason.value === 'manual')
 
 async function loadGroup() {
   const seq = ++loadSeq
@@ -173,8 +180,8 @@ async function setMode(next: PosterMode | null) {
   saving.value = true
   saveMsg.value = ''
   try {
-    // From the editor a MediUX plan waits for Apply (v1.9.35).
-    await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, true)
+    // v2.1.19: no Apply step. The plan starts at once, and a Simposter design is sent now.
+    await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, false, true)
     await reloadMode()
     await loadPlan()
     saveMsg.value = 'Saved'
@@ -185,6 +192,23 @@ async function setMode(next: PosterMode | null) {
     setTimeout(() => { saveMsg.value = '' }, 2500)
   }
 }
+async function backToRules() {
+  if (!confirm('Go back to the tag rules or the library default for this title? Its poster is sent again by that plan.')) return
+  await setMode(null)
+}
+
+// "Why this poster" (v2.1.19): where the plan comes from, what it does, and
+// when Simposter last sent the poster (shown in your own time).
+const lastSendText = computed(() => {
+  const l = (plan.value as { last_send?: { kind: string; preset_id?: string | null; at?: string | null } | null } | null)?.last_send
+  if (!l || !l.at) return plan.value ? "Simposter hasn't sent this poster yet." : ''
+  const d = new Date(String(l.at).replace(' ', 'T') + (String(l.at).endsWith('Z') ? '' : 'Z'))
+  const when = isNaN(d.getTime()) ? String(l.at) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const what = l.kind === 'overlays' ? 'Overlays last drawn' : 'Poster last sent'
+  return `${what} ${when}${l.preset_id ? ` (${l.preset_id})` : ''}.`
+})
+const whyText = computed(() => (plan.value as { why?: string } | null)?.why || '')
+
 // "If it changes on the server", per title (v1.9.38). '' = the default.
 async function setOnChange(value: string) {
   saving.value = true
@@ -410,7 +434,10 @@ watch(() => props.movie.key, () => {
       </div>
     </div>
 
-    <p v-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
+    <p v-if="whyText && !pausedText" class="pm-note pp-now"><b>Why this poster:</b> {{ whyText }} {{ lastSendText }}</p>
+    <p v-else-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
+    <button v-if="isManual" type="button" class="pp-btn subtle pp-back" :disabled="saving || !groupLoaded"
+      title="Clear the plan set by hand, so the tag rules or the library default decide again" @click="backToRules">Back to rules</button>
 
     <div v-if="plan?.pieces_plan?.pieces?.length" class="pp-pieces">
       <span class="pp-label">Plan</span>
@@ -508,6 +535,7 @@ watch(() => props.movie.key, () => {
   background: var(--accent); color: #111; font-size: var(--fs-meta); cursor: pointer;
 }
 .pp-btn.subtle { background: transparent; color: var(--text); }
+.pp-back { align-self: flex-start; margin-top: 4px; }
 .pp-btn:disabled { opacity: 0.6; }
 .poster-mode-line {
   display: flex;

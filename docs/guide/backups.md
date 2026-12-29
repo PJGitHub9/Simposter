@@ -57,7 +57,7 @@ Unlike full backups, a per-library backup replaces its files every time you run 
 
 ## Removing overlays
 
-**Remove overlays** (in the poster editor, or per title and in bulk on [Overlay Refresh](../overlays/refresh.md)) puts back a clean copy for **Server poster + overlays** posters.
+**Remove overlays** (in the poster editor, or per title and in bulk on [Overlay Refresh](../overlays/refresh.md)) puts back a clean copy for **Keep the server's poster, add overlays** posters.
 
 A poster Simposter designed is drawn again from its source art without overlays. That's Simposter's design, not the poster the server had before: a full backup is how you get that one back. Title cards and thumb art with overlays on the server's own images get their clean copy back when you turn the overlays off.
 

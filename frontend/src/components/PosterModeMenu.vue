@@ -9,6 +9,9 @@ const props = defineProps<{
   disabled?: boolean
   // The editor: MediUX first waits for its Apply button instead of starting at once.
   waitForApply?: boolean
+  // v2.1.19 (List view): ask once, then make the Simposter design posters now too
+  // (the other plans start on their own as soon as they apply).
+  sendNow?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -24,11 +27,18 @@ async function apply() {
   if (!value) return
   const mode = value === 'rules' ? null : (value as PosterMode)
   choice.value = ''
+  if (props.sendNow) {
+    const n = props.items.length
+    const what = mode ? `"${MODE_LABELS[mode]}"` : 'their tag rules or the library default'
+    if (!confirm(`Set ${n} title${n === 1 ? '' : 's'} to ${what} and send the posters now?`)) return
+  }
   busy.value = true
   message.value = ''
   try {
-    const updated = await setPosterModes(props.groupId, props.mediaType, props.items, mode, !!props.waitForApply)
-    message.value = updated ? `${updated} title${updated === 1 ? '' : 's'} updated` : 'Nothing to change'
+    const updated = await setPosterModes(props.groupId, props.mediaType, props.items, mode, !!props.waitForApply, !!props.sendNow)
+    message.value = updated
+      ? `${updated} title${updated === 1 ? '' : 's'} updated${props.sendNow ? ', sending now' : ''}`
+      : 'Nothing to change'
     emit('changed', mode, updated)
   } catch {
     message.value = 'Could not set the plan'
@@ -43,18 +53,13 @@ async function apply() {
   <span class="mode-menu">
     <select aria-label="Set poster plan" v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length" @change="apply">
       <option value="">Set poster plan...</option>
-      <optgroup label="Simposter makes it">
-        <option value="full" :title="MODE_HELP.full">{{ MODE_LABELS.full }}</option>
-      </optgroup>
-      <optgroup label="MediUX">
-        <option value="mediux" :title="MODE_HELP.mediux">{{ MODE_LABELS.mediux }}</option>
-        <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">{{ MODE_LABELS.mediux_overlay }}</option>
-      </optgroup>
-      <optgroup label="Keep the server's poster">
-        <option value="leave_alone" :title="MODE_HELP.leave_alone">{{ MODE_LABELS.leave_alone }}</option>
-        <option value="overlay_only" :title="MODE_HELP.overlay_only">{{ MODE_LABELS.overlay_only }}</option>
-      </optgroup>
-      <option value="rules">Use library rules</option>
+      <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">{{ MODE_LABELS.mediux_overlay }}</option>
+      <option value="full" :title="MODE_HELP.full">{{ MODE_LABELS.full }}</option>
+      <option value="overlay_only" :title="MODE_HELP.overlay_only">{{ MODE_LABELS.overlay_only }}</option>
+      <option value="leave_alone" :title="MODE_HELP.leave_alone">{{ MODE_LABELS.leave_alone }}</option>
+      <option value="mediux" :title="MODE_HELP.mediux">{{ MODE_LABELS.mediux }}</option>
+      <option disabled>──────────</option>
+      <option value="rules">Back to rules (tag rule or library default)</option>
     </select>
     <span v-if="message" class="mode-msg">{{ message }}</span>
   </span>

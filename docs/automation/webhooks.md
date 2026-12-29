@@ -27,7 +27,7 @@ All three URLs are also generated for you in **Settings → Automation** — you
 | Plan | What all three webhooks do |
 |---|---|
 | **Keep server poster** | Skip the title |
-| **Server poster + overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
+| **Keep the server's poster, add overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
 
 Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Keep server poster). The old "Webhook Ignore Labels" setting became Keep server poster rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
 

@@ -713,10 +713,13 @@ def _notify_title(results: List[Dict[str, Any]], source: str, template_id: str, 
             synced_server_ids=[s for s in servers if s != primary])
 
 
-def on_external_poster(server_id: str, rating_key: str, season_index: Optional[int] = None) -> Dict[str, Any]:
+def on_external_poster(server_id: str, rating_key: str, season_index: Optional[int] = None,
+                       notify: bool = True, skip_if_ours: bool = False) -> Dict[str, Any]:
     """Drift found a new poster from the other app on an overlay-only title:
     keep it as the clean copy and put the overlays back on it, with the
-    title's last-used template/preset."""
+    title's last-used template/preset. Also the first draw on a title that
+    just became overlay-only (queue_first_draw). notify=False: no per-title
+    notification (a run over many titles)."""
     from . import media_server
     from .media_server import ImageType
     title = _title_for_log(rating_key, season_index)
@@ -730,6 +733,14 @@ def on_external_poster(server_id: str, rating_key: str, season_index: Optional[i
     if not data:
         logger.info("[OVERLAY_ONLY] %s: couldn't download the new poster from %s", title, server_id)
         return {"status": "error", "reason": "download failed"}
+    if skip_if_ours:
+        # A first draw: a poster Simposter sent itself (its own design, overlays
+        # included) is not another app's poster, so nothing is drawn on it.
+        from .poster_drift import matches_sent
+        if matches_sent(server_id, rating_key, data):
+            logger.info("[OVERLAY_ONLY] %s: the poster on %s is the one Simposter sent; no overlays drawn on it",
+                        title, server_id)
+            return {"status": "skipped", "reason": "Simposter's own poster"}
     save_clean_base(server_id, rating_key, season_index, data)
 
     state = db.get_overlay_state(server_id, rating_key, season_index) or {}
@@ -747,10 +758,156 @@ def on_external_poster(server_id: str, rating_key: str, season_index: Optional[i
     template_id, preset_id = (found or {}).get("template_id"), (found or {}).get("preset_id")
     if not preset_id:
         logger.info("[OVERLAY_ONLY] %s: new poster kept as the clean copy, but no preset is known "
-                    "for it (no earlier send, no auto-generate preset); overlays not applied", title)
+                    "for it (no earlier send, no design preset); overlays not applied", title)
         return {"status": "skipped", "reason": "no preset"}
     return apply_for_item(server_id, rating_key, library_id, is_tv, template_id or "uniformlogo", preset_id,
-                          source="auto_generate", season_index=season_index)
+                          source="auto_generate", season_index=season_index, notify=notify)
+
+
+# --- First draw (v2.1.19) --------------------------------------------------------
+# A title set to "Keep the server's poster, add overlays" used to get overlays
+# only when a scan saw another app change its poster. Now it gets them as soon
+# as the plan starts to apply (a tag rule matches, a plan set by hand), and once
+# after the upgrade for every such title that has none yet.
+
+_first_lock = threading.Lock()
+_first_queue: List[Tuple[float, str, str]] = []  # (due time, server_id, rating_key)
+_first_seen: set = set()
+_first_worker: Optional[threading.Thread] = None
+_FIRST_NOTIFY_MAX = 3  # more titles at once than this: one log line, no per-title notifications
+# A webhook or scan that made the change usually draws the overlays itself within
+# seconds; waiting a minute and checking again keeps two draws from crossing.
+FIRST_DRAW_DELAY = 60.0
+
+
+def has_drawn(server_id: str, rating_key: str) -> bool:
+    """True when Simposter has drawn overlays on this poster before (it has an overlay state)."""
+    try:
+        return bool(db.get_overlay_state(server_id, str(rating_key), None))
+    except Exception:
+        return False
+
+
+def queue_first_draw(copies: List[Tuple[str, str]], delay: float = FIRST_DRAW_DELAY) -> int:
+    """Draw overlays on each (server_id, rating_key) copy's current poster, in
+    the background after `delay` seconds, one at a time, unless Simposter has
+    drawn on it by then. Returns how many were queued."""
+    global _first_worker
+    added = 0
+    due = time.time() + max(0.0, delay)
+    with _first_lock:
+        for sid, rk in copies:
+            k = (sid or "plex-1", str(rk))
+            if k in _first_seen:
+                continue
+            _first_seen.add(k)
+            _first_queue.append((due, k[0], k[1]))
+            added += 1
+        if added and (_first_worker is None or not _first_worker.is_alive()):
+            _first_worker = threading.Thread(target=_first_run, name="overlay-first-draw", daemon=True)
+            _first_worker.start()
+    return added
+
+
+def _first_run() -> None:
+    while True:
+        with _first_lock:
+            if not _first_queue:
+                return
+            now = time.time()
+            batch = [(sid, rk) for due, sid, rk in _first_queue if due <= now]
+            if batch:
+                _first_queue[:] = [q for q in _first_queue if q[0] > now]
+            wait = 0.0 if batch else max(1.0, min(q[0] for q in _first_queue) - now)
+        if not batch:
+            time.sleep(wait)
+            continue
+        notify = len(batch) <= _FIRST_NOTIFY_MAX
+        drawn = skipped = 0
+        for sid, rk in batch:
+            try:
+                from . import poster_mode
+                if has_drawn(sid, rk):
+                    skipped += 1
+                    continue
+                if poster_mode.effective_for_item(sid, rk, None, _is_tv(rk))[0] != "overlay_only":
+                    skipped += 1  # the plan changed again meanwhile
+                    continue
+                res = on_external_poster(sid, rk, None, notify=notify, skip_if_ours=True)
+                if res.get("status") == "ok":
+                    drawn += 1
+                else:
+                    skipped += 1
+            except Exception as e:
+                skipped += 1
+                logger.warning("[OVERLAY_ONLY] First draw failed for %s on %s: %s", rk, sid, e)
+            finally:
+                with _first_lock:
+                    _first_seen.discard((sid, rk))
+        logger.info("[OVERLAY_ONLY] Overlays drawn on %d server poster(s) that had none yet; %d skipped",
+                    drawn, skipped)
+
+
+def first_draw_pass() -> int:
+    """Queue every overlay-only title (by hand or a rule) whose posters have no
+    overlays from Simposter yet. Run once after upgrading to v2.1.19."""
+    from . import poster_mode
+    copies: List[Tuple[str, str]] = []
+    try:
+        with db.get_db() as conn:
+            groups = [(r[0], r[1]) for r in conn.execute(
+                "SELECT DISTINCT group_id, media_type FROM poster_modes").fetchall()]
+    except Exception as e:
+        logger.warning("[OVERLAY_ONLY] First draw pass couldn't read poster plans: %s", e)
+        return 0
+    for gid, mt in groups:
+        try:
+            with db.get_db() as conn:
+                rows = conn.execute("SELECT * FROM poster_modes WHERE group_id=? AND media_type=?",
+                                    (gid, mt)).fetchall()
+            for r in rows:
+                if poster_mode._eff_d(r, gid)[0] != "overlay_only":
+                    continue
+                for sid, rk, _tmdb, _lib in poster_mode._member_copies(gid, mt, r["id_type"], r["item_id"]):
+                    if not has_drawn(sid, rk):
+                        copies.append((sid, rk))
+        except Exception as e:
+            logger.warning("[OVERLAY_ONLY] First draw pass failed for %s: %s", gid, e)
+    n = queue_first_draw(copies, delay=0)
+    logger.info("[OVERLAY_ONLY] First draw pass: %d poster(s) set to keep the server's poster with overlays "
+                "have none yet; drawing them now", n)
+    return n
+
+
+_UPGRADE_MARKER = "v2.1.19_plans_act_now"
+
+
+def upgrade_once(delay: float = 90.0) -> None:
+    """Once per database, a little after startup: draw overlays on the titles
+    set to keep the server's poster with overlays that have none yet, and send
+    the MediUX plans that were waiting for the editor's Apply button."""
+    time.sleep(delay)
+    try:
+        with db.get_db() as conn:
+            if conn.execute("SELECT 1 FROM applied_migrations WHERE name = ?", (_UPGRADE_MARKER,)).fetchone():
+                return
+    except Exception:
+        return
+    try:
+        first_draw_pass()
+    except Exception as e:
+        logger.warning("[OVERLAY_ONLY] First draw pass failed: %s", e)
+    try:
+        from .mediux_first import release_pending
+        release_pending()
+    except Exception as e:
+        logger.warning("[MEDIUX_FIRST] Couldn't send the titles waiting for Apply: %s", e)
+    try:
+        with db.get_db() as conn:
+            conn.execute("INSERT OR IGNORE INTO applied_migrations (name) VALUES (?)", (_UPGRADE_MARKER,))
+            conn.commit()
+    except Exception:
+        pass
 
 
 def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
@@ -770,7 +927,7 @@ def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
     lib = library_overlay(server_id, library_id, media_type)
     if lib:
         return dict(lib, source="library")
-    cfg = _group_auto_generate(server_id, library_id, media_type)
+    cfg = overlay_design_preset(server_id, library_id, media_type)
     if cfg and cfg.get("preset_id"):
         return {"template_id": cfg.get("template_id"), "preset_id": cfg.get("preset_id"), "source": "auto_generate"}
     return None
@@ -794,6 +951,27 @@ def _is_tv(rating_key: str) -> bool:
         return db.get_cached_tv_show(str(rating_key)) is not None
     except Exception:
         return False
+
+
+def library_design_preset(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, Any]]:
+    """The library's design preset ({template_id, preset_id}), whether or not
+    "Make posters for new titles found by scans" is on (v2.1.19). Overlays use
+    it as their last fallback: before, with scans off the lookup found nothing,
+    so titles set to draw overlays got none while the settings page still
+    showed the preset. None when the library has none. Never raises."""
+    try:
+        from .design_preset import library_preset
+        return library_preset(server_id, library_id, media_type)
+    except Exception as e:
+        logger.debug("[OVERLAY_ONLY] Design preset lookup failed: %s", e)
+        return None
+
+
+def overlay_design_preset(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, Any]]:
+    """The design preset overlays fall back to: the auto-generate preset when
+    scans make posters, else (v2.1.19) the library's design preset all the same."""
+    return (_group_auto_generate(server_id, library_id, media_type)
+            or library_design_preset(server_id, library_id, media_type))
 
 
 def _group_auto_generate(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, Any]]:

@@ -63,7 +63,7 @@ Batch Edit asks the same gate for each ticked title, with one difference:
 | Plan | Batch Edit does |
 |---|---|
 | Simposter design | Renders it with the preset you picked |
-| Server poster + overlays | Draws that preset's overlays on the clean copy, to the servers you ticked |
+| Keep the server's poster, add overlays | Draws that preset's overlays on the clean copy, to the servers you ticked |
 | Keep server poster, MediUX, a followed MediUX set | Skipped, unless you tick **Include titles kept as the server's poster or from MediUX** |
 | Collections | Never touched |
 

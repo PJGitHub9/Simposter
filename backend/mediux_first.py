@@ -86,6 +86,27 @@ def _set_pending(group_id: str, media_type: str, item_key: str, on: bool) -> Non
                          (group_id, media_type, item_key))
 
 
+def release_pending() -> int:
+    """v2.1.19: the editor no longer holds a MediUX plan until Apply. Titles
+    still waiting from before are sent now. Returns how many were queued."""
+    with db.get_db() as conn:
+        conn.execute(_PENDING)
+        rows = conn.execute("SELECT group_id, media_type, item_key FROM mediux_first_pending").fetchall()
+    n = 0
+    for gid, mt, ikey in rows:
+        id_type, _, item_id = str(ikey).partition(":")
+        tmdb = _tmdb_for(mt, id_type, item_id)
+        tvdb = int(item_id) if id_type == "tvdb" and item_id.isdigit() else None
+        if not tmdb:
+            _set_pending(gid, mt, ikey, False)
+            continue
+        queue(gid, mt, tmdb, tvdb, delay=5.0, ask_mediux=True, applied=True)
+        n += 1
+    if n:
+        logger.info("[MEDIUX_FIRST] %d title(s) that were waiting for Apply are being sent now", n)
+    return n
+
+
 def is_pending(group_id: str, media_type: str, item_key: str) -> bool:
     with db.get_db() as conn:
         conn.execute(_PENDING)
@@ -513,7 +534,7 @@ OVERLAY_SOURCES = {
     "chosen": "picked for this title",
     "rule": "this title's MediUX rule",
     "library": "this library's MediUX overlay preset",
-    "auto_generate": "this library's auto-generate preset",
+    "auto_generate": "this library's design preset",
     "last_drawn": "the preset last drawn on it",
     "last_sent": "the preset it was last sent with",
 }
@@ -574,7 +595,7 @@ def overlay_preset(group_id: str, media_type: str, item_key: str, server_id: str
     except Exception as e:
         logger.debug("[MEDIUX_FIRST] Rule overlay lookup failed: %s", e)
     cands.append(("library", library_overlay(server_id, library_id, media_type)))
-    cands.append(("auto_generate", overlay_only._group_auto_generate(server_id, library_id, media_type)))
+    cands.append(("auto_generate", overlay_only.overlay_design_preset(server_id, library_id, media_type)))
     if rating_key:
         try:
             st = db.get_overlay_state(server_id, str(rating_key), None) or {}
@@ -747,7 +768,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                             copies[0].get("rating_key"), tmdb_id)
         if not ov:
             out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (the auto pick "
-                                 "note) or set an auto-generate preset in Settings, Libraries")
+                                 "note) or set a design preset in Settings, Libraries")
             send = {}
     # A run takes a while (downloads, overlays, cards). If the title stops
     # being MediUX first meanwhile (Import + follow in the title window, a new

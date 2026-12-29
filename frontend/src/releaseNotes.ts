@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.19',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Shows set to keep the server\'s poster and add overlays, such as shows Aura looks after, now get their overlays even when "Also check for new titles when a library scan runs" is off. Before, Simposter found no preset to draw with, though Settings showed one.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'A poster plan now acts as soon as it applies. Titles that keep the server\'s poster with overlays get them drawn right away, and every such title with none yet gets them once after this update.',
+          'The editor\'s Poster plan card sends your change at once, with no Apply step, and says why the poster looks the way it does. Back to rules hands a title back to your tag rules and library default.',
+          'Tick titles in the List view to set their poster plan in one go.',
+          'Plainer names for the plans, and tag rules that read as a sentence.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.18',
     date: '2026-12-29',
     sections: [

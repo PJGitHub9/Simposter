@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.1.19 (2026-12-29)
+
+### Fixed
+- **Overlays with scans off**: a library with "Also check for new titles when a library scan runs" off ignored its design preset when looking for overlays. Titles set to "Keep the server's poster, add overlays" (for example shows tagged by Aura) got no overlays when another app changed the poster, and MediUX titles no ranked creator had drawn on before stopped with "no overlays to draw", while Settings still showed the preset. Overlays now fall back to the library's overlay preset, else its design preset, whether or not scans make posters.
+
+### Changed
+- **Plans act as soon as they apply**: a title that becomes "Keep the server's poster, add overlays", by hand or through a tag rule, has the overlays drawn on its current poster about a minute later, instead of waiting for another app to change the poster. Once after updating, every such title with no overlays yet gets them (one log line, no notification per title). A poster Simposter sent itself never gets them drawn twice, and imports and Batch Edit still draw their own.
+- **No Apply step in the editor**: a plan changed in the editor's Poster plan card is sent right away. MediUX plans that were waiting for "Apply MediUX now" are sent once after updating.
+- **Why this poster**: the Poster plan card says in one line where the plan comes from (set by hand, a tag rule or the library default), what it does, and when Simposter last sent the poster or drew its overlays. **Back to rules** clears a plan set by hand.
+- **Set a plan from the List view**: tick titles in the library page's List view and pick a plan from **Set poster plan...**. After one question it's sent right away; **Back to rules** hands the titles back to the tag rules and the library default.
+- **Plainer plan names**: "MediUX, with overlays", "MediUX, no overlays", "Keep the server's poster, add overlays" and "Don't touch (keep the server's poster)". Tag rules read as a sentence ("When a title has the Plex label Aura-poster, keep its poster, add overlays") and name the preset their overlays come from.
+
 ## v2.1.18 (2026-12-29)
 
 ### Changed

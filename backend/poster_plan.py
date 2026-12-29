@@ -193,7 +193,7 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
         rule = piece_plan.title_rule(server_id, rating_key, library_id, media_type == "tv", tmdb_id) if rating_key else None
         design = design_preset.mediux_fallback(server_id, library_id, media_type, rule)
     elif not design:
-        design = overlay_only._group_auto_generate(server_id, library_id, media_type)
+        design = overlay_only.overlay_design_preset(server_id, library_id, media_type)
     plan["design_preset"] = ({"template_id": design.get("template_id"), "preset_id": design.get("preset_id"),
                               "preset_name": overlay_only.preset_name(design.get("template_id") or "uniformlogo",
                                                                       design["preset_id"])}
@@ -252,6 +252,9 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
             lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
             _presets(plan, server_id, lib, media_type, group_id, ikey, str(rating_key), tmdb_id)
         plan["now"] = _now(plan, str(rating_key), group_id, media_type, ikey)
+        if with_presets:
+            plan["why"] = why(plan, server_id, str(rating_key))
+            plan["last_send"] = last_send(server_id, str(rating_key))
         if with_presets:
             # v1.9.121: each piece, what it resolves to and which rule decided it.
             from . import piece_plan
@@ -453,6 +456,79 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
     except Exception as e:
         logger.debug("[PLAN] Status lookup failed: %s", e)
     return None
+
+
+# --- Why this poster (v2.1.19) -----------------------------------------------------
+
+_SENT_ACTIONS = ("sent_to_plex", "resent_to_plex", "sent_to_media_server", "overlay_only_sent", "overlay_refresh")
+
+
+def _origin_text(plan: Dict[str, Any]) -> str:
+    reason = plan.get("reason") or ""
+    if plan.get("origin") == "following":
+        creator = (plan.get("mediux") or {}).get("creator")
+        return f"Follows {creator}'s MediUX set" if creator else "Follows a MediUX set"
+    if reason == "manual":
+        return "Set by hand"
+    if reason == "library default" or not reason:
+        return "Library default"
+    return f"Tag rule ({reason})"
+
+
+def last_send(server_id: str, rating_key: str) -> Optional[Dict[str, Any]]:
+    """What Simposter last put on this poster: {kind: "poster"|"overlays", preset_id, at (UTC)}, else None."""
+    try:
+        marks = ",".join("?" * len(_SENT_ACTIONS))
+        with db.get_db() as conn:
+            r = conn.execute(f"SELECT action, preset_id, created_at FROM poster_history WHERE rating_key=? "
+                             f"AND (server_id=? OR server_id IS NULL) AND action IN ({marks}) "
+                             f"AND (status IS NULL OR status='success') ORDER BY datetime(created_at) DESC LIMIT 1",
+                             (rating_key, server_id) + _SENT_ACTIONS).fetchone()
+        if not r:
+            return None
+        kind = "overlays" if r["action"] in ("overlay_only_sent", "overlay_refresh") else "poster"
+        return {"kind": kind, "preset_id": r["preset_id"], "at": r["created_at"]}
+    except Exception:
+        return None
+
+
+def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
+    """One plain line on why the poster looks the way it does: where the plan
+    comes from and what it does (last_send() says when Simposter last sent
+    it). Never raises."""
+    try:
+        parts = [_origin_text(plan) + ":"]
+        poster, overlays = plan.get("poster"), plan.get("overlays")
+        ov = (plan.get("overlay_preset") or {}).get("preset_name")
+        design = (plan.get("design_preset") or {}).get("preset_name")
+        if poster == "server":
+            if not overlays:
+                parts.append("keeps the server's poster and Simposter doesn't touch it.")
+            else:
+                from . import overlay_only
+                drawn = overlay_only.has_drawn(server_id, rating_key)
+                name = ov or "no preset"
+                parts.append(f"keeps the server's poster and adds overlays from {name}.")
+                if not drawn:
+                    parts.append("Overlays aren't drawn on it yet." if ov
+                                 else "No overlays can be drawn until a design preset is picked in Settings, Libraries.")
+        elif poster == "mediux":
+            if (plan.get("mediux") or {}).get("pick") == "set":
+                parts.append("the set sends its poster" + (", with overlays." if overlays else "."))
+            else:
+                parts.append("the poster comes from your highest-ranked MediUX creator who has it"
+                             + (f", else {design}" if design else "")
+                             + (f", with overlays from {ov}." if overlays and ov else
+                                (", with overlays (no preset with overlays found)." if overlays else ".")))
+                now = plan.get("now") or {}
+                if now.get("text"):
+                    parts.append(now["text"])
+        else:
+            parts.append(f"Simposter design with {design}." if design else "Simposter design.")
+        return " ".join(parts)
+    except Exception as e:
+        logger.debug("[PLAN] Why line failed for %s: %s", rating_key, e)
+        return ""
 
 
 # --- Paused by a hand send (v1.9.38) --------------------------------------------------

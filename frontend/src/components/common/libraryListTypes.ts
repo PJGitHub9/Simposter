@@ -13,10 +13,10 @@ export type Item = {
 export type ListShowOption = { value: string; label: string; group: 'poster' | 'cards' }
 export function listShowOptions(isTv: boolean): ListShowOption[] {
   const out: ListShowOption[] = [
-    { value: 'mediux_overlay', label: 'MediUX + overlays', group: 'poster' },
+    { value: 'mediux_overlay', label: 'MediUX, with overlays', group: 'poster' },
     { value: 'mediux', label: 'MediUX, no overlays', group: 'poster' },
-    { value: 'overlay_only', label: 'Server poster + overlays', group: 'poster' },
-    { value: 'server', label: 'Server poster, no overlays', group: 'poster' },
+    { value: 'overlay_only', label: "Keep the server's poster, add overlays", group: 'poster' },
+    { value: 'server', label: "Don't touch (server's poster, no overlays)", group: 'poster' },
     { value: 'design', label: 'Simposter design', group: 'poster' },
     { value: 'by_hand', label: 'Sent by hand', group: 'poster' },
     { value: 'following', label: 'Follows a MediUX set (any piece)', group: 'poster' },

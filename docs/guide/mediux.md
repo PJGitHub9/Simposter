@@ -81,7 +81,7 @@ flowchart TD
 
 | Topic | How it works |
 |---|---|
-| **+ overlays** | **MediUX (auto pick) + overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
+| **+ overlays** | **MediUX, with overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
 | **Your changes win** | A poster or season you send yourself is kept and never replaced. Choosing MediUX (auto pick) again takes the whole title back. |
 | **Automatic renders** | Webhooks, auto-generate and retries skip an auto pick title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to your preset; it tries again later. |
 | **Switching to another plan** | Stops following everything MediUX sent, so the new plan applies. |

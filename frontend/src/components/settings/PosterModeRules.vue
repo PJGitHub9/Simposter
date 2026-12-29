@@ -241,19 +241,20 @@ function inactiveNote(rule: PosterModeRule): string {
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
         <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
-        <li>If two rules set a piece differently, the hands-off choice wins: <b>Keep server poster</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>don't touch its poster</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
         <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
       </ol>
     </div>
     <details class="rules-help">
       <summary>Learn more</summary>
       The label is a Plex label, or a tag in the linked {{ arrLabel }}.
-      For the poster, "Keep server poster" beats "Server poster + overlays" and MediUX, and those beat "Simposter design".
+      For the poster, "don't touch its poster" beats "keep its poster, add overlays" and MediUX, and those beat "Simposter design".
       A MediUX rule's "While MediUX has none" choice is what the title gets while none of your ranked creators has the poster.
-      "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.
+      Overlays come from the preset picked for the title, else this library's overlay preset, else its design preset, whether or not scans make posters. They're drawn as soon as a title gets the tag.
     </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <span class="rule-num" :title="`Rule ${i + 1}: wins a tie with the rules below it`">{{ i + 1 }}</span>
+      <span class="rule-word">When a title has the</span>
       <select
         :value="sourceOf(rule)"
         class="rule-select"
@@ -275,13 +276,15 @@ function inactiveNote(rule: PosterModeRule): string {
         class="rule-select"
         @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
       >
-        <option value="library">Poster: same as library</option>
-        <option value="full">Simposter design</option>
-        <option value="mediux">MediUX (auto pick)</option>
-        <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
-        <option value="leave_alone">Keep server poster</option>
-        <option value="overlay_only">Server poster + overlays</option>
+        <option value="library">poster: same as the library</option>
+        <option value="full">make the poster: Simposter design</option>
+        <option value="mediux">take the poster from MediUX, no overlays</option>
+        <option value="mediux_overlay">take the poster from MediUX, with overlays</option>
+        <option value="leave_alone">don't touch its poster</option>
+        <option value="overlay_only">keep its poster, add overlays</option>
       </select>
+      <span v-if="rule.mode === 'overlay_only'" class="rule-word"
+        title="The preset picked for a title wins; else the library's overlay preset, else its design preset">from the library's preset{{ designLabel }}</span>
       <select
         v-if="rule.mode === 'full'"
         :value="rulePresetValue(rule)"
@@ -313,8 +316,8 @@ function inactiveNote(rule: PosterModeRule): string {
         title="Whose overlays go on the MediUX posters of these titles"
         @change="setRuleOverlay(i, sel($event))"
       >
-        <option value="">Poster overlays: the library's</option>
-        <option v-for="p in presets || []" :key="p.id" :value="p.id">Poster overlays from {{ p.name }}</option>
+        <option value="">overlays from the library's preset{{ designLabel }}</option>
+        <option v-for="p in presets || []" :key="p.id" :value="p.id">overlays from {{ p.name }}</option>
       </select>
       <select
         v-if="isMediux(rule) && isTv"
@@ -574,6 +577,7 @@ function inactiveNote(rule: PosterModeRule): string {
   .rule-pieces .rp-label:not(:first-child) { margin-top: 6px; }
 }
 
+.rule-word { color: var(--text-secondary, inherit); font-size: var(--fs-small); white-space: nowrap; }
 .rule-num {
   display: inline-flex;
   align-items: center;

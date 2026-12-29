@@ -53,6 +53,10 @@ async def startup_event():
     # Overlay Refresh no longer tracks posters sent without overlays; drop old ones.
     from .overlay_refresh import prune_without_overlays
     threading.Thread(target=prune_without_overlays, daemon=True, name="overlay-refresh-prune").start()
+    # v2.1.19, once: overlays on "keep the server's poster, add overlays" titles that have none
+    # yet, and MediUX plans that were waiting for the editor's Apply button.
+    from .overlay_only import upgrade_once
+    threading.Thread(target=upgrade_once, daemon=True, name="plans-act-now").start()
 
 # Shutdown the scheduler gracefully
 @app.on_event("shutdown")

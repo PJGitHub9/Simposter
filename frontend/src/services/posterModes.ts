@@ -7,23 +7,23 @@ import { getApiBase } from '@/services/apiBase'
 
 export type PosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'mediux_overlay'
 
-// Poster plan wording (v1.9.37): where the poster comes from, plus overlays.
-// The stored mode names (full, overlay_only, ...) are unchanged.
+// Poster plan wording (v1.9.37; plain names v2.1.19): where the poster comes
+// from, plus overlays. The stored mode names (full, overlay_only, ...) are unchanged.
 export const MODE_LABELS: Record<PosterMode, string> = {
   full: 'Simposter design',
-  overlay_only: 'Server poster + overlays',
-  leave_alone: 'Keep server poster',
-  mediux: 'MediUX (auto pick)',
-  mediux_overlay: 'MediUX (auto pick) + overlays',
+  overlay_only: "Keep the server's poster, add overlays",
+  leave_alone: "Don't touch (keep the server's poster)",
+  mediux: 'MediUX, no overlays',
+  mediux_overlay: 'MediUX, with overlays',
 }
 
 /** What each mode does, for tooltips on the mode pickers. */
 export const MODE_HELP: Record<PosterMode, string> = {
-  full: "Simposter makes the poster with the library's design preset.",
-  overlay_only: "Keeps the server's poster and adds overlays from the preset last used on the title, else the library's MediUX overlay preset, else its design preset.",
+  full: "Simposter makes the poster with the library's design preset, and its overlays.",
+  overlay_only: "Keeps the poster that's on the server (another app's, or one you uploaded) and draws overlays on it: the preset picked for the title, else the library's overlay preset, else its design preset. Drawn as soon as the plan applies.",
   leave_alone: "Keeps the server's poster. Automatic sends skip it; a poster you send from the editor still replaces it.",
-  mediux: "Uses the poster from your highest-ranked MediUX creator, and moves up when a better one posts it. While none has one, the title gets the rule's or library's Until then choice.",
-  mediux_overlay: 'Like MediUX (auto pick), with your preset\'s overlays on top.',
+  mediux: "Each piece from your highest-ranked MediUX creator who has it, moving up when a better one posts. A piece none of them has gets the library's choice for that case (usually your design).",
+  mediux_overlay: 'Like MediUX, no overlays, with your overlay preset drawn on top.',
 }
 
 export const MEDIUX_MODES: PosterMode[] = ['mediux', 'mediux_overlay']
@@ -73,7 +73,9 @@ export function modeReasonText(reason?: string | null): string {
 
 export function modeTooltip(mode?: string | null, reason?: string | null): string {
   const r = modeReasonText(reason)
-  return r ? `${modeLabel(mode)}: ${r}` : modeLabel(mode)
+  if (!r) return modeLabel(mode)
+  const from = r === 'set by hand' ? 'Set by hand' : r === 'library default' ? 'Library default' : `Tag rule (${r})`
+  return `${from}: ${modeLabel(mode)}`
 }
 
 /** Same id the backend's group_id_for() builds: the group's own id, else a pseudo id. */
@@ -98,6 +100,7 @@ export async function setPosterModes(
   items: ModeItem[],
   mode: PosterMode | null,
   waitForApply = false,
+  sendNow = false,
 ): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/poster-modes/set`, {
     method: 'POST',
@@ -108,6 +111,7 @@ export async function setPosterModes(
       items: items.map(i => ({ tmdb_id: i.tmdb_id ?? undefined, tvdb_id: i.tvdb_id ?? undefined })),
       mode,
       wait_for_apply: waitForApply,
+      send_now: sendNow,
     }),
   })
   if (!res.ok) throw new Error(await res.text())
