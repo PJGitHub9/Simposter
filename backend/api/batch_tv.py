@@ -12,7 +12,7 @@ from ..tmdb_render import (
 from dataclasses import replace as _dc_replace
 from .tv_shows import (plex_session, plex_headers, extract_tmdb_id_from_metadata, extract_tvdb_id_from_metadata,
                        tmdb_id_from_tvdb, tvdb_only_show_details)
-from .. import database as db
+from .. import database as db, server_art
 from typing import Optional, List, Dict, Any, Union
 from .batch_shared import _is_batch_cancel_requested, _update_batch_status
 from .batch_render import _render_and_save_poster
@@ -144,14 +144,16 @@ def _process_single_tv_show(
         # show that is; when TMDb has none, carry on with TVDB/Fanart art only,
         # as the preview already does, instead of failing the show.
         tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[BATCH TV]", title_hint, rating_key=rating_key)
-        if not tmdb_id and not tvdb_id:
-            raise Exception("No TMDb or TVDB id for this show. Refresh its metadata on the "
-                            "media server, then scan the library.")
+        # No TMDb key, or no ids: draw on the media server's own posters (as a
+        # movie does) instead of failing the show.
+        server_art_why = server_art.why_for_show(tmdb_id, tvdb_id)
 
         logger.debug("[BATCH TV] rating_key=%s [%s] tmdb_id=%s tvdb_id=%s", rating_key, title_hint, tmdb_id, tvdb_id)
 
         # Fetch TV show details
-        if tmdb_id:
+        if server_art_why:
+            show_details = tvdb_only_show_details(rating_key, title_hint)
+        elif tmdb_id:
             show_details = get_tv_show_details(tmdb_id)
         else:
             logger.info("[BATCH TV] TMDb has no match for %s (TVDB %s); using TVDB and Fanart art only",
@@ -179,7 +181,7 @@ def _process_single_tv_show(
                 rating_key, tmdb_id, tvdb_id, show_details, template_id, preset_id,
                 render_options_base, poster_filter, logo_preference, logo_mode,
                 white_logo_fallback, language_pref, req,
-                source=source
+                source=source, server_art_why=server_art_why,
             )
         else:
             # Season posters (and optionally series poster)
@@ -191,6 +193,7 @@ def _process_single_tv_show(
                 source=source,
                 affected_seasons=affected_seasons,
                 include_series=include_series,
+                server_art_why=server_art_why,
             )
 
     except NoPosterAvailableError as e:
@@ -278,16 +281,19 @@ def _render_tv_series_poster(
     language_pref: str,
     req: Union[BatchRequest, TVShowBatchRequest],
     source: str = "batch",
+    server_art_why: Optional[str] = None,
 ):
-    """Render series-level poster for a TV show."""
+    """Render series-level poster for a TV show. `server_art_why`: draw on the
+    media server's own poster, for this reason (server_art.why_for_show())."""
     _update_batch_status({
         "current_movie": show_details.get("name", rating_key),
         "current_step": "Fetching series images",
     })
 
     # Get series-level images, merged with TVDB/Fanart if available
-    show_imgs = fetch_tv_series_images(tmdb_id, tvdb_id, show_details, log_label="[BATCH TV]",
-                                       language_pref=language_pref, stop_when=poster_filter)
+    show_imgs = {} if server_art_why else fetch_tv_series_images(
+        tmdb_id, tvdb_id, show_details, log_label="[BATCH TV]",
+        language_pref=language_pref, stop_when=poster_filter)
     posters = show_imgs.get("posters", [])
     logos = show_imgs.get("logos", [])
 
@@ -299,7 +305,9 @@ def _render_tv_series_poster(
 
     # Select poster (template fallback logic matching preview.py) + logo.
     # Raises NoPosterAvailableError("No poster found for series") when none.
-    choice = select_tv_series_assets(
+    choice = server_art.show_choice(
+        server_art_why, rating_key, show_details.get("name") or rating_key, template_id, preset_id, render_options,
+    ) if server_art_why else select_tv_series_assets(
         tmdb_id, show_details, {"posters": posters, "logos": logos},
         PresetContext(
             template_id=template_id,
@@ -349,7 +357,7 @@ def _render_tv_series_poster(
         source=source,
         tmdb_id=tmdb_id,
         tvdb_id=tvdb_id,
-        logo_was_expected=str(logo_mode).lower() != "none",
+        logo_was_expected=str(choice.logo_mode if server_art_why else logo_mode).lower() != "none",
         series_poster=poster,
     )
 
@@ -420,6 +428,7 @@ def _render_all_tv_seasons(
     source: str = "batch",
     affected_seasons: Optional[List[int]] = None,
     include_series: bool = True,
+    server_art_why: Optional[str] = None,
 ):
     """Render all seasons for a TV show.
 
@@ -454,8 +463,8 @@ def _render_all_tv_seasons(
     # log_label=None: this caller has always swallowed TVDB/Fanart failures silently.
     # stop_when=None: the season picks fall back to these series posters with the
     # season filter, so they need every source's posters, not just the first match.
-    show_imgs = fetch_tv_series_images(tmdb_id, tvdb_id, show_details, log_label=None,
-                                       language_pref=language_pref)
+    show_imgs = {} if server_art_why else fetch_tv_series_images(
+        tmdb_id, tvdb_id, show_details, log_label=None, language_pref=language_pref)
     series_logos = show_imgs.get("logos", [])
     series_posters = show_imgs.get("posters", [])
 
@@ -487,7 +496,7 @@ def _render_all_tv_seasons(
     # The MediUX set every season follows: the series render's own pick, or (no
     # series render this run) the set the series pick would choose.
     series_set_id = None
-    if not should_render_series:
+    if not should_render_series and not server_art_why:
         series_set_id = series_set_id_for_seasons(tmdb_id, series_posters, poster_filter)
 
     if should_render_series:
@@ -502,7 +511,9 @@ def _render_all_tv_seasons(
             # Select series poster with template fallback logic (matching _render_tv_series_poster).
             # Here a skip / no poster is not an error: both just log "No series poster found".
             try:
-                series_choice = select_tv_series_assets(
+                series_choice = server_art.show_choice(
+                    server_art_why, rating_key, show_title, template_id, preset_id, render_options,
+                ) if server_art_why else select_tv_series_assets(
                     tmdb_id, show_details, {"posters": series_posters, "logos": series_logos},
                     _dc_replace(tv_ctx, options=dict(render_options)), req_fallbacks, "[BATCH TV]",
                     fallback_log_context=" for series",
@@ -537,7 +548,7 @@ def _render_all_tv_seasons(
                     source=source,
                     tmdb_id=tmdb_id,
                     tvdb_id=tvdb_id,
-                    logo_was_expected=str(logo_mode).lower() != "none",
+                    logo_was_expected=str(series_choice.logo_mode if server_art_why else logo_mode).lower() != "none",
                     series_poster=series_choice.poster,
                 )
                 results.append({
@@ -550,7 +561,7 @@ def _render_all_tv_seasons(
                 logger.warning("[BATCH TV] No series poster found for %s", show_title)
         except Exception as e:
             logger.error("[BATCH TV] Failed to render series poster for %s: %s", show_title, e)
-            if series_set_id is None:
+            if series_set_id is None and not server_art_why:
                 # No series pick to follow: the seasons use the set the series pick would choose.
                 try:
                     series_set_id = series_set_id_for_seasons(tmdb_id, series_posters, poster_filter)
@@ -617,12 +628,26 @@ def _render_all_tv_seasons(
 
         # Fetch season images (TMDb + TVDB) and select poster (template fallback logic
         # matching preview.py) + logo with the season's own logo mode.
-        season_choice = select_tv_season_assets(
-            tmdb_id, season_index, show_details, series_posters, series_logos,
-            tv_ctx, req_fallbacks, "[BATCH TV]",
-            tvdb_id=tvdb_id, season_title=season_title,
-            series_set_id=series_set_id,
-        )
+        if server_art_why:
+            try:
+                season_choice = server_art.show_choice(
+                    server_art_why, rating_key, f"{show_title} - {season_title}", template_id, preset_id,
+                    db.resolve_season_options(render_options, season_options or {}), season_index, season_key)
+            except Exception as season_err:
+                logger.error("[BATCH TV] No poster to draw on for %s - %s: %s", show_title, season_title, season_err)
+                results.append({
+                    "rating_key": season_key, "season": season_title, "season_index": season_index,
+                    "status": "error", "error": str(season_err),
+                    "poster_fallback": False, "logo_fallback": False, "servers": [],
+                })
+                continue
+        else:
+            season_choice = select_tv_season_assets(
+                tmdb_id, season_index, show_details, series_posters, series_logos,
+                tv_ctx, req_fallbacks, "[BATCH TV]",
+                tvdb_id=tvdb_id, season_title=season_title,
+                series_set_id=series_set_id,
+            )
         poster = season_choice.poster
 
         if not poster:

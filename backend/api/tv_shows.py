@@ -417,6 +417,15 @@ def api_tv_show_select_poster(
     # v2.1.12: only a TVDB id -- ask TMDb for the show, else use TVDB/Fanart art
     # only, the same as a batch render, instead of a 404 the preview can't use.
     tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[SELECT POSTER]", rating_key=rating_key)
+    # No TMDb key (or no ids): the media server's own poster, as a batch render uses.
+    from .. import server_art
+    why = server_art.why_for_show(tmdb_id, tvdb_id)
+    if why:
+        server_url, base_from = server_art.show_poster(rating_key, season_index)
+        if server_url:
+            logger.info("[SELECT POSTER] %s: %s, so using %s", rating_key, why, base_from)
+            return {"url": server_url, "has_text": True}
+        raise HTTPException(status_code=404, detail=f"The media server's poster can't be used ({base_from}); {why}")
     if not tmdb_id and not tvdb_id:
         raise HTTPException(status_code=404, detail="No TMDb or TVDB id for this show")
 
