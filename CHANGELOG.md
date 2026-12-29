@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.2.0-beta.32 (2026-12-29)
+
+### Added
+- **Debug package** (Logs page, next to Download; `POST/GET /api/logs/debug-package`, `GET /api/logs/debug-package/download`, `backend/debug_package.py`): one `simposter-debug-<date>.zip` with `simposter-cleaned.db`, today's and the day before's log (each cut to its last 10 MB), `info.json` (version, rows and bytes per table, size and file count per cache folder) and `README.txt`. Made in a background thread from a `VACUUM INTO` copy, kept for an hour in `<config>/debug-package`. Cleaning, in every text cell and log line:
+  - known values: every saved key/token/secret (settings, media servers, Radarr/Sonarr, list sign-ins, the values Simposter was started with), the hosts of every saved address, the login's username and Seerr usernames;
+  - patterns: the log download's key/token/header/cookie patterns, web addresses whose site isn't a public artwork or list site (kept ones lose their query), `host='…'`, IPv4/IPv6, home network names (`.local`, `.lan`, `plex.direct`, `duckdns.org`…), e-mail addresses, the owner in MDBList list addresses, and media/save folders (the file name stays);
+  - settings from an allow-list: a key that isn't on it keeps only true/false and numbers; inside the kept ones any field named like an address, key, token, password, PIN, user, e-mail or proxy is `[removed]` (an empty one stays empty);
+  - `list_source_auth.data_json` is `{}`, Seerr users and avatars are `[user]`, the image fingerprints and `mediux_etags.body` are emptied (a 200 MB database became a 9.8 MB zip in about 30 s). A key column that cleans to the same text as another row keeps one row.
+  - After cleaning, every known value is searched for again; a column that still has one is emptied and named in `info.json`.
+- Logs: Level → **Warnings and errors**.
+
+### Changed
+- **One category per log line** (`backend/log_categories.py`, applied by the log formatter and mirrored in `LogsView.vue` for older log days): tags with a server id (`[SILO_CLIENT:silo-…]`, `[JELLYFIN_CLIENT:…]`, `[MEDIA_SERVER_SEND:…]`, `[WEBHOOK_SYNC:…]`) are written as `[SILO] [silo-…]` etc.; tags with spaces and second names are merged (`LIVE KOMETA` → `KOMETA`, `BATCH TV` → `BATCH`, `SONARR_WEBHOOK` → `SONARR`, `PLEXSEND`/`PLEX_CLIENT` → `PLEX`, `MEDIA_SERVER_SCAN` → `SCAN`, `TITLE_CARD_OVERLAYS` → `TITLE_CARDS`…); a line without a tag gets one from its module (`DB`, …, else `APP`). The Logs page only read `[WORD]` tags, so Silo's, Jellyfin's client and the per-server lines had no category. The Problems box knows Silo too.
+- **Quieter INFO log** (in one day's log of a large library: 13,100 overlay lines, 7,000 plan lines, 4,500 TMDb lines): an overlay render is one line, `Title S01E02: drew 2 of 8 layers (…) from 'A' (2 layers), 'B' (6 layers)`; the data the rules saw and the not-drawn count are at DEBUG. A title's poster plan (`[MODE]`) is logged at INFO the first time and when it changes. TMDb's missing seasons (404) and "Fetching TV show details" are at DEBUG. The request lines of three polled pages (`/api/overlay-refresh/data-refresh`, `/api/activity`, `/api/title-cards/import`) are dropped like the other progress polls.
+- **Send lines**: Plex, Jellyfin/Emby and Silo write one line per image, `Sent poster to Silo: Dune (2021) (6.2 MB, item …, HTTP 200) in 1.3 s`. A title card names its episode (`title card for Stags S01E02`, from the title card records) instead of "untitled item", Silo's title card sends are at INFO, and a title already ending in its year doesn't get it twice ("Stags (2024) (2024)").
+
+### Fixed
+- The Level in the log settings is used: at start (unless `LOG_LEVEL` is set in the container) and as soon as it's saved. It was saved and never read, so "set the log level to DEBUG" did nothing.
+
 ## v2.2.0-beta.31 (2026-12-29)
 
 ### Changed

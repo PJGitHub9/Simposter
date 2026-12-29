@@ -180,7 +180,8 @@ def _tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
             # v2.2.0-beta.15: TMDb doesn't have this season (or episode) yet. That's
             # expected for new seasons and specials, and the callers handle it, so
             # it isn't a problem for the Logs page (224 of these in one import).
-            logger.info("[TMDB] TMDb has no %s (404)", path)
+            # v2.2.0-beta.32: DEBUG (about 900 lines a day on a large TV library).
+            logger.debug("[TMDB] TMDb has no %s (404)", path)
         else:
             logger.warning("[TMDB] Request failed url=%s status=%s err=%s body=%s", url, getattr(e, "response", None), e, text)
         err = TMDBError(f"TMDb request failed: {redact_secrets(e)}")
@@ -415,7 +416,7 @@ def get_images_for_tv_show(tmdb_id: int, original_language: Optional[str] = None
 
 def get_tv_show_details(tmdb_id: int) -> Dict[str, Any]:
     """Fetch TV show details from TMDb."""
-    logger.info("[TMDB] Fetching TV show details tmdb_id=%s", tmdb_id)
+    logger.debug("[TMDB] Fetching TV show details tmdb_id=%s", tmdb_id)
     data = _cached_tmdb_get(f"/tv/{tmdb_id}", {})
 
     name = data.get("name", "")

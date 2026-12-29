@@ -798,11 +798,33 @@ def upload(copy_type: str, server_id: str, item_id: str, data: bytes, keep_origi
         raise ValueError(f"server {server_id} isn't configured")
     encode = partial(encode_title_card_for_upload, keep_original=keep_original)
     payload, ctype = _encoded(data, copy_type == "plex", encode, ":keep" if keep_original else "")
-    if copy_type == "silo":
-        client.upload_episode_still(str(item_id), payload, ctype)
-    else:
-        client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
+    from . import log_labels
+    with log_labels.item(log_labels.current() or _episode_label(server_id, item_id)):
+        if copy_type == "silo":
+            client.upload_episode_still(str(item_id), payload, ctype)
+        else:
+            client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
     _forget_thumb(server_id, item_id)
+
+
+def _episode_label(server_id: str, item_id: str) -> Optional[str]:
+    """'Show S01E02' for the log line (v2.2.0-beta.32), from what the title card
+    records keep; "a title card" when the episode isn't in them yet."""
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            for table in ("title_card_overlays", "title_card_sent"):
+                try:
+                    row = conn.execute(f"SELECT label FROM {table} WHERE server_id = ? AND item_id = ? "
+                                       "AND label IS NOT NULL AND label != '' LIMIT 1",
+                                       (str(server_id), str(item_id))).fetchone()
+                except Exception:
+                    continue
+                if row and row[0]:
+                    return f"title card for {row[0]}"
+    except Exception:
+        pass
+    return "a title card"
 
 
 def download(copy_type: str, server_id: str, item_id: str, strict: bool = False) -> Optional[bytes]:

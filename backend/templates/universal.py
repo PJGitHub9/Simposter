@@ -1811,7 +1811,13 @@ def _item_title(meta: Dict[str, Any]) -> str:
             title = None
     if not title:
         return f"item {meta.get('rating_key')}" if meta.get("rating_key") else "this poster"
-    return f"{title} ({year})" if year else str(title)
+    name = str(title)
+    # "Stags (2024)" already carries its year (v2.2.0-beta.32: was "Stags (2024) (2024)").
+    if year and not name.rstrip().endswith(f"({year})"):
+        name = f"{name} ({year})"
+    if meta.get("episode_code"):  # a title card: say which episode
+        name = f"{name} {meta['episode_code']}"
+    return name
 
 
 def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated_reasons, selected) -> None:
@@ -1822,9 +1828,10 @@ def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated
     if not config_names:
         return
     overlays = ", ".join(f"'{n}' ({c} layer{'s' if c != 1 else ''})" for n, c in config_names)
-    logger.info("[OVERLAY] %s: overlays %s; drew %d of %d layers",
-                _item_title(meta), overlays, len(selected), len(every_element))
-    logger.info("[OVERLAY]   Data: %s", overlay_engine.data_summary(ctx, every_element))
+    # v2.2.0-beta.32: one INFO line per render, with what was drawn; the data
+    # the rules saw and why the rest wasn't drawn are at DEBUG (they were 4 lines
+    # per title card, two thirds of a day's log).
+    logger.debug("[OVERLAY]   Data: %s", overlay_engine.data_summary(ctx, every_element))
 
     selected_ids = {id(e) for e in selected}
     explained = dict((id(e), why) for e, why in overlay_engine.explain_selection(eligible, ctx))
@@ -1838,8 +1845,7 @@ def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated
             value = ctx.get(field) or meta.get(field)
             label += f" = {value}" if value else f" (no {overlay_engine.FIELD_LABELS.get(field, field)} for this item, so it shows nothing)"
         drawn.append(label)
-    if drawn:
-        logger.info("[OVERLAY]   Drew: %s", "; ".join(drawn))
+    drew_text = "; ".join(drawn) if drawn else "nothing"
 
     skipped = [(e, gated_reasons.get(id(e)) or explained.get(id(e)) or "not drawn")
                for e in every_element if id(e) not in selected_ids]
@@ -1856,7 +1862,9 @@ def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated
             kinds["rules didn't match"] += 1
     if skipped:
         parts = ", ".join(f"{n} {k}" for k, n in kinds.items() if n)
-        logger.info("[OVERLAY]   Not drawn: %d (%s); set the log level to DEBUG to see why", len(skipped), parts)
+        logger.debug("[OVERLAY]   Not drawn: %d (%s)", len(skipped), parts)
+    logger.info("[OVERLAY] %s: drew %d of %d layers (%s) from %s",
+                _item_title(meta), len(selected), len(every_element), drew_text, overlays)
 
 
 def apply_overlay_config(

@@ -18,6 +18,7 @@ independently-configured Plex server would additionally require threading
 url/token through every one of those underlying functions, which is separate,
 larger work not yet needed. See CLAUDE.md Quirk #58.
 """
+import time
 import xml.etree.ElementTree as ET
 from typing import Any, List, Optional
 
@@ -156,6 +157,7 @@ class PlexClient(MediaServerClient):
 
     def upload_image(self, item_id: str, image_type: ImageType, image_bytes: bytes,
                       content_type: str, is_collection: bool = False) -> None:
+        started = time.monotonic()
         if image_type == ImageType.LOGO:
             url = f"{settings.PLEX_URL}/library/metadata/{item_id}/clearLogos"
         else:
@@ -171,19 +173,13 @@ class PlexClient(MediaServerClient):
         # One readable line per upload, like JellyfinClient's. Overlay Refresh,
         # Media Mirror and linked-server syncs upload through here and wrote no
         # log line for Plex at all, so their Plex sends were invisible.
-        title = None
-        try:
-            from .. import database as db
-            title, year = db.get_title_for_rating_key(str(item_id))
-            if title and year:
-                title = f"{title} ({year})"
-        except Exception:
-            pass
         from .registry import get_server_label
+        from .. import log_labels
         logger.info(
-            "[PLEX] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s)",
+            "[PLEX] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s) in %s",
             image_type.value.replace("_", " "), get_server_label(self.server_id),
-            title or "untitled item", len(image_bytes) / 1048576, item_id, r.status_code,
+            log_labels.name_for(item_id), len(image_bytes) / 1048576, item_id, r.status_code,
+            log_labels.took(started),
         )
 
         _record_art_sent(self.server_id, item_id, image_type, image_bytes)

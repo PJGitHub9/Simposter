@@ -618,6 +618,7 @@ class SiloClient(MediaServerClient):
     # ---- images -------------------------------------------------------
     def upload_image(self, item_id: str, image_type: ImageType, image_bytes: bytes,
                      content_type: str = "image/jpeg", is_collection: bool = False) -> None:
+        started = time.monotonic()
         content_id, _lib = split_key(item_id)
         _url_id(content_id)
         if is_collection or content_id.startswith(COLLECTION_PREFIX):
@@ -641,10 +642,20 @@ class SiloClient(MediaServerClient):
         if r.status_code == 404:
             self._gone.add(str(item_id))
         r.raise_for_status()
-        logger.info("[SILO_CLIENT:%s] Uploaded %s for %s (%d bytes)", self.server_id, slot, item_id, len(image_bytes))
+        self._log_sent(slot, item_id, image_bytes, r.status_code, started)
         self._after_upload(item_id, image_type, image_bytes, content_type)
 
+    def _log_sent(self, what: str, item_id: str, image_bytes: bytes, status, started: float) -> None:
+        """One line per upload, worded like Plex's and Jellyfin's (v2.2.0-beta.32)."""
+        from .registry import get_server_label
+        from .. import log_labels
+        logger.info("[SILO_CLIENT:%s] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s) in %s", self.server_id,
+                    {"thumb": "thumb art"}.get(what, what), get_server_label(self.server_id),
+                    log_labels.name_for(item_id), len(image_bytes or b"") / 1048576, item_id, status,
+                    log_labels.took(started))
+
     def _upload_collection_image(self, item_id: str, image_type: ImageType, image_bytes: bytes, content_type: str) -> None:
+        started = time.monotonic()
         content_id, _lib = split_key(item_id)
         if not content_id.startswith(COLLECTION_PREFIX):
             # A TMDb box set: Silo has no upload route for those (checked 2026-11-22).
@@ -663,7 +674,7 @@ class SiloClient(MediaServerClient):
             timeout=(10, 60),
         )
         r.raise_for_status()
-        logger.info("[SILO_CLIENT:%s] Uploaded collection %s for %s (%d bytes)", self.server_id, slot, item_id, len(image_bytes))
+        self._log_sent(f"collection {slot}", item_id, image_bytes, r.status_code, started)
 
     def _after_upload(self, item_id: str, image_type: ImageType, image_bytes: bytes, content_type: str) -> None:
         """Silo has one image per title, shared by every library the title is
@@ -852,6 +863,7 @@ class SiloClient(MediaServerClient):
         return [{k: v for k, v in e.items() if k != "still_url"} for e in self._season_episodes(series_item_id)]
 
     def upload_episode_still(self, item_id: str, image_bytes: bytes, content_type: str = "image/jpeg") -> None:
+        started = time.monotonic()
         content_id, _lib = split_key(item_id)
         _url_id(content_id)
         if len(image_bytes or b"") > _MAX_UPLOAD_BYTES:
@@ -865,7 +877,8 @@ class SiloClient(MediaServerClient):
             timeout=(10, 60),
         )
         r.raise_for_status()
-        logger.debug("[SILO_CLIENT:%s] Uploaded still for %s (%d bytes)", self.server_id, item_id, len(image_bytes))
+        # v2.2.0-beta.32: at INFO like Plex's and Jellyfin's title card lines (was DEBUG).
+        self._log_sent("title card", item_id, image_bytes, r.status_code, started)
 
     def download_episode_still(self, item_id: str, strict: bool = False) -> Optional[bytes]:
         """The episode's own still (None when it shows the series' art or

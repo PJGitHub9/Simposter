@@ -164,7 +164,7 @@ def _log_title(rating_key: str) -> str:
     try:
         title, year = db.get_title_for_rating_key(str(rating_key))
         if title:
-            return f"{title} ({year})" if year else str(title)
+            return f"{title} ({year})" if year and not str(title).rstrip().endswith(f"({year})") else str(title)
     except Exception:
         pass
     return f"item {rating_key}"
@@ -208,8 +208,27 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         if box:
             mode, reason = "leave_alone", f"{_boxset_name(box)} sends its poster"
     if mode != "full":
-        logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
+        _log_mode(server_id, rating_key, mode, reason)
     return mode
+
+
+# v2.2.0-beta.32: a title's plan was logged every time it was looked up (every
+# Overlay Refresh, every title card pass: 7,000 lines a day for ~200 shows).
+# Now at INFO the first time and when it changes, at DEBUG after that.
+_MODE_LOGGED: Dict[Tuple[str, str], Tuple[str, str]] = {}
+
+
+def _log_mode(server_id, rating_key, mode, reason) -> None:
+    key = (str(server_id or ""), str(rating_key))
+    value = (str(mode), str(reason or ""))
+    line = ("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
+    if _MODE_LOGGED.get(key) == value:
+        logger.debug(*line)
+        return
+    if len(_MODE_LOGGED) > 20000:
+        _MODE_LOGGED.clear()
+    _MODE_LOGGED[key] = value
+    logger.info(*line)
 
 
 def _boxset_name(title: str) -> str:

@@ -182,12 +182,35 @@ Where to look when something didn't happen, and where to get help inside the app
 
 The application log, with filters for level and category. **Problems** at the top groups repeated warnings and errors from the whole day and explains what to do about common ones. Check here first when something didn't happen.
 
+- **Category** has one name per service and feature: `PLEX`, `JELLYFIN`, `EMBY`, `SILO`, `SONARR`, `RADARR`, `TMDB`, `OVERLAY`, `TITLE_CARDS`, `SCAN`, `DB` and so on. A line about one server also says which one, as in `[SILO] [silo-1a2b3c4d] Sent poster to Silo: …`. Log days written before 2.2.0-beta.32 get the same categories on this page.
+- **Level** → **Warnings and errors** shows only the problems.
+- **Level** in the log settings (DEBUG, INFO, WARNING, ERROR) takes effect as soon as you save it. A `LOG_LEVEL` set in the container wins over it. At INFO each poster or title card gets one line saying what was drawn and one line per server it was sent to, with how long the send took; DEBUG adds the data the overlay rules saw and why the rest wasn't drawn.
+
 **Download** (next to Refresh) saves the log so you can send it from whatever device you're on, phone included, without opening the log folder:
 
 - **Today** or **This day** saves the day you're looking at as `simposter-2026-12-28.log`.
 - **All days** saves every day Simposter keeps (Max Backups) as one `simposter-logs-<date>.zip`.
 
 API keys, tokens, passwords, webhook secrets and the login cookie are hidden in the downloaded copy, so it's safe to attach to a bug report. With the login on, the download needs the login like every other page.
+
+#### Debug package
+
+**Debug package** (next to Download) makes one `simposter-debug-<date>.zip` to attach when you ask for help. Press **Make debug package**; a large database takes about half a minute, then **Download** appears. It holds:
+
+- `simposter-cleaned.db`: a copy of the database with private details taken out,
+- `logs/`: today's and the day before's log (each cut to its last 10 MB), cleaned the same way,
+- `info.json`: Simposter's version, the size of each database table and of each cache folder,
+- `README.txt`: what's in it and what was taken out.
+
+Taken out of the database and the logs:
+
+- API keys, tokens, passwords, secrets, webhook secrets and list sign-ins,
+- server addresses (media servers, Radarr/Sonarr, Seerr, Maintainerr and any other saved address), IP addresses, home network names (`.local`, `.lan`, `plex.direct`…) and web addresses of sites that aren't public artwork or list sites,
+- e-mail addresses, the login's username, Seerr usernames and avatars, the owner part of MDBList list addresses,
+- the folders of media files and save locations (the file name stays),
+- any setting that isn't on Simposter's list of known safe settings (its true/false and number values stay), so a setting added later that holds a secret is left out by default.
+
+The image fingerprints and the saved MediUX answers are left empty to keep the file small. Titles, ids, library and server names, presets, overlays, plans and the history stay. The database opens in any SQLite viewer (for example DB Browser for SQLite) if you want to look through it first. The package is kept for an hour in the `debug-package` folder of the config folder and replaced when you make a new one.
 
 ### Help page
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, onUnmounted } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import { splitCategory } from '@/services/logCategories'
 
-type LogLevel = 'all' | 'debug' | 'info' | 'warning' | 'error'
+type LogLevel = 'all' | 'problems' | 'debug' | 'info' | 'warning' | 'error'
 
 const apiBase = getApiBase()
 const loading = ref(false)
@@ -146,11 +147,12 @@ const parsedLogs = computed(() => {
 
           message = message.substring(levelMatch[0].length).trim()
 
-          // Extract category from message if present (e.g., [PLEX], [TMDB], etc.)
-          const categoryMatch = message.match(/^\[(\w+)\]/)
-          if (categoryMatch && categoryMatch[1]) {
-            category = categoryMatch[1]
-            message = message.substring(categoryMatch[0].length).trim()
+          // Category from the tag (e.g. [PLEX], [SILO_CLIENT:silo-1], [LIVE KOMETA]); v2.2.0-beta.32
+          // gives every service one name, also for log files written by older versions.
+          const split = splitCategory(message)
+          if (split) {
+            category = split.category
+            message = split.rest.trim()
           }
         } else {
           // Fallback: detect by keywords
@@ -179,7 +181,11 @@ const uniqueCategories = computed(() => {
 })
 
 const filteredLogs = computed(() => {
-  let logs = logLevel.value === 'all' ? parsedLogs.value : parsedLogs.value.filter(log => log.level === logLevel.value)
+  let logs = logLevel.value === 'all'
+    ? parsedLogs.value
+    : logLevel.value === 'problems'
+      ? parsedLogs.value.filter(log => log.level === 'warning' || log.level === 'error')
+      : parsedLogs.value.filter(log => log.level === logLevel.value)
 
   // Apply category filter
   if (categoryFilter.value !== 'all') {
@@ -248,6 +254,7 @@ onUnmounted(() => {
   if (refreshInterval) {
     clearInterval(refreshInterval)
   }
+  if (packageTimer) clearTimeout(packageTimer)
 })
 
 const selectLog = (file: LogFile) => {
@@ -270,6 +277,35 @@ const downloadDayLabel = computed(() => {
   const d = selectedDate.value
   return d ? `This day (${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)})` : 'Today'
 })
+// v2.2.0-beta.32: Debug package. A cleaned copy of the database and the newest
+// logs in one .zip, made in the background (backend/debug_package.py).
+type PackageState = { state: 'idle' | 'working' | 'ready' | 'failed'; step?: string; size?: number; error?: string; filename?: string }
+const pkg = ref<PackageState>({ state: 'idle' })
+const packageMenu = ref<HTMLDetailsElement | null>(null)
+let packageTimer: ReturnType<typeof setTimeout> | null = null
+const packageDownloadUrl = `${apiBase}/api/logs/debug-package/download`
+const packageSize = computed(() => pkg.value.size ? `${(pkg.value.size / 1048576).toFixed(1)} MB` : '')
+const pollPackage = async () => {
+  try {
+    const res = await fetch(`${apiBase}/api/logs/debug-package`)
+    if (res.ok) pkg.value = await res.json()
+  } catch { /* try again on the next tick */ }
+  if (pkg.value.state === 'working') packageTimer = setTimeout(pollPackage, 1500)
+}
+const makePackage = async () => {
+  try {
+    const res = await fetch(`${apiBase}/api/logs/debug-package`, { method: 'POST' })
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    pkg.value = await res.json()
+  } catch (err) {
+    pkg.value = { state: 'failed', error: err instanceof Error ? err.message : String(err) }
+    return
+  }
+  if (packageTimer) clearTimeout(packageTimer)
+  pollPackage()
+}
+const openPackageMenu = () => { if (pkg.value.state === 'idle') pollPackage() }
+
 const closeDownloadMenu = () => {
   if (downloadMenu.value) downloadMenu.value.open = false
 }
@@ -355,6 +391,7 @@ const clearLogs = async () => {
             <label class="filter-label">Level:</label>
             <select v-model="logLevel" class="log-filter">
               <option value="all">All</option>
+              <option value="problems">Warnings and errors</option>
               <option value="debug">Debug</option>
               <option value="info">Info</option>
               <option value="warning">Warning</option>
@@ -390,6 +427,26 @@ const clearLogs = async () => {
               <a :href="downloadDayUrl" download @click="closeDownloadMenu">{{ downloadDayLabel }} <span>.log</span></a>
               <a :href="downloadAllUrl" download @click="closeDownloadMenu">All days <span>.zip</span></a>
               <p class="download-note">Keys, tokens and passwords are hidden in the download, so it's safe to send.</p>
+            </div>
+          </details>
+          <details ref="packageMenu" class="download-menu" @toggle="openPackageMenu">
+            <summary class="ghost" aria-label="Debug package">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 8l-9-5-9 5v8l9 5 9-5z" />
+                <polyline points="3 8 12 13 21 8" />
+                <line x1="12" y1="13" x2="12" y2="21" />
+              </svg>
+              Debug package
+            </summary>
+            <div class="download-pop package-pop">
+              <p class="download-note package-lead">One .zip to send when you ask for help: a cleaned copy of the database, the last two days of logs and the size of each cache folder.</p>
+              <p class="download-note">Taken out: API keys, tokens, passwords, server addresses, IP addresses, e-mail addresses, usernames and the folders of your files. Titles, presets and overlays stay.</p>
+              <button v-if="pkg.state !== 'working'" class="primary package-make" @click="makePackage">
+                {{ pkg.state === 'ready' ? 'Make it again' : 'Make debug package' }}
+              </button>
+              <p v-if="pkg.state === 'working'" class="download-note package-step">{{ pkg.step || 'Working' }}…</p>
+              <a v-if="pkg.state === 'ready'" :href="packageDownloadUrl" download>Download {{ pkg.filename || 'debug package' }} <span>{{ packageSize }}</span></a>
+              <p v-if="pkg.state === 'failed'" class="download-note package-error">Couldn't make it: {{ pkg.error }}</p>
             </div>
           </details>
           <button class="ghost danger" @click="clearLogs">
@@ -801,6 +858,11 @@ const clearLogs = async () => {
   background: rgba(255, 255, 255, 0.06);
 }
 
+.package-pop { width: min(320px, 86vw); }
+.package-lead { color: var(--text-primary); }
+.package-make { margin: 6px 0; width: 100%; }
+.package-step { font-style: italic; }
+.package-error { color: var(--danger, #e5484d); }
 .download-note {
   margin: 4px 2px 0;
   font-size: var(--fs-caption);

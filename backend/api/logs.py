@@ -378,9 +378,44 @@ def get_log_config():
 def save_log_config(payload: LogConfig):
     try:
         db.save_log_config(payload.model_dump())
+        # v2.2.0-beta.32: the Level takes effect at once (it used to be saved only).
+        from ..config import apply_log_level
+        if not os.environ.get("LOG_LEVEL"):
+            applied = apply_log_level(payload.level)
+            logger.info("[LOGS] Log level is now %s", applied)
         return payload.model_dump()
     except Exception as e:
         if isinstance(e, HTTPException):
             raise
         logger.exception("Failed to save log config")
         raise HTTPException(status_code=500, detail="Couldn't save the log settings.")
+
+
+# ---------------------------------------------------------------------------
+# Debug package (v2.2.0-beta.32): a cleaned copy of the database plus the
+# newest logs in one .zip (backend/debug_package.py). Made in the background;
+# the Logs page polls the state and then downloads it.
+# ---------------------------------------------------------------------------
+
+@router.post("/logs/debug-package")
+def start_debug_package():
+    from .. import debug_package
+    return debug_package.start()
+
+
+@router.get("/logs/debug-package")
+def debug_package_status():
+    from .. import debug_package
+    return debug_package.status()
+
+
+@router.get("/logs/debug-package/download")
+def download_debug_package():
+    from fastapi.responses import FileResponse
+    from .. import debug_package
+    path = debug_package.ready_file()
+    if path is None:
+        raise HTTPException(status_code=404, detail="Make the debug package first.")
+    logger.info("[LOGS] Downloaded the debug package %s", path.name)
+    return FileResponse(str(path), media_type="application/zip", filename=path.name,
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

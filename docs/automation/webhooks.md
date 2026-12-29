@@ -221,7 +221,7 @@ This is a general troubleshooting checklist — two of the steps below use test 
         ```
 
     - Copy the library's address from Settings and add `&test=true` to the end (use `?test=true` only if the address has no `?` yet).
-3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR_WEBHOOK]`/`[SONARR_WEBHOOK]`/`[TAUTULLI_WEBHOOK]` prefixes), so you can confirm it arrived even without appending `test=true`.
+3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR]`/`[SONARR]`/`[TAUTULLI]` categories), so you can confirm it arrived even without appending `test=true`.
 4. Confirm the item isn't set to Don't touch (a rule on its library group, or set by hand).
 5. Check the log line about where Simposter searched — if it says there was nowhere to look, check that your library group is saved in Settings → Libraries and the server is enabled in Settings → Media Servers.
 6. If you've set a webhook secret, double check it's actually being sent — a mismatched or missing secret is rejected with 401, not an error dialog.

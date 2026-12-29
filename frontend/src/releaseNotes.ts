@@ -10,6 +10,32 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.32',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Debug package on the Logs page: one .zip to send when you ask for help, with a cleaned copy of the database, the last two days of logs and the size of each cache folder. API keys, tokens, passwords, server addresses, IP addresses, e-mail addresses, usernames and the folders of your files are taken out.',
+          'Logs: Level has a Warnings and errors choice.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Every log line has one category, with one name per service: Silo, Jellyfin, Emby and Plex lines that named a server had none, and lines with no tag get one too. Older log days get the same categories on the Logs page.',
+          'Quieter logs: one line per overlay render (what was drawn and from which overlays), a title\'s poster plan only when it changes, TMDb\'s missing seasons and the overlay rule details at DEBUG. Each send says what it sent (a title card names its episode instead of "untitled item") and how long it took.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'The Level in the log settings now takes effect when you save it; it used to be saved and never used.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.31',
     date: '2026-12-29',
     sections: [

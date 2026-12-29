@@ -521,6 +521,14 @@ class RedactingFormatter(logging.Formatter):
 
         return redact_secrets(super().format(record))
 
+    def formatMessage(self, record):
+        # v2.2.0-beta.32: one category per line, one name per service
+        # (backend/log_categories.py). Request lines keep their [API] tag.
+        if not record.name.startswith("uvicorn"):
+            from .log_categories import format_message
+            record.message = format_message(record.message, getattr(record, "module", ""))
+        return super().formatMessage(record)
+
 # High-frequency UI progress-polling endpoints (batch/scan/backup progress bars,
 # polled every 200ms-3s while an operation runs) add zero diagnostic value to the
 # access log and drown out everything else in it -- dropped entirely below,
@@ -532,6 +540,11 @@ _NOISY_POLL_PATHS = (
     # The top bar's server status, every minute per open tab: half of a DEBUG log.
     "/api/plex-status",
     "/api/media-server/status",
+    # v2.2.0-beta.32: polled while the Logs/Overlays/title card pages are open
+    # (2,500 of 3,400 request lines in one day's DEBUG log).
+    "GET /api/overlay-refresh/data-refresh",
+    "GET /api/activity",
+    "GET /api/title-cards/import",
 )
 
 class APILogDowngradeFilter(logging.Filter):
@@ -558,6 +571,44 @@ logger = logging.getLogger("simposter")
 level_name = settings.LOG_LEVEL.upper()
 level = getattr(logging, level_name, logging.INFO)
 logger.setLevel(level)
+
+
+def apply_log_level(name) -> str:
+    """Set how much Simposter logs (DEBUG, INFO, WARNING or ERROR). v2.2.0-beta.32:
+    the Level picked on the Logs page was saved but never used, so "set the log
+    level to DEBUG" did nothing unless LOG_LEVEL was set in the container."""
+    lvl = str(name or "INFO").upper()
+    if lvl not in ("DEBUG", "INFO", "WARNING", "ERROR"):
+        lvl = "INFO"
+    logger.setLevel(getattr(logging, lvl))
+    return lvl
+
+
+def _saved_log_level() -> Optional[str]:
+    """The Level saved on the Logs page, read before the database module loads."""
+    try:
+        import sqlite3
+        db_path = Path(settings.SETTINGS_DIR) / "simposter.db"
+        if not db_path.exists():
+            return None
+        conn = sqlite3.connect(str(db_path), timeout=5)
+        try:
+            row = conn.execute("SELECT value FROM settings WHERE key = 'logs.level' LIMIT 1").fetchone()
+        finally:
+            conn.close()
+        if not row or not row[0]:
+            return None
+        value = str(row[0]).strip().strip('"')
+        return value or None
+    except Exception:
+        return None
+
+
+# A LOG_LEVEL set in the container wins over the Logs page, as before.
+if not os.environ.get("LOG_LEVEL"):
+    _saved = _saved_log_level()
+    if _saved:
+        apply_log_level(_saved)
 
 def _get_log_max_backups() -> int:
     """

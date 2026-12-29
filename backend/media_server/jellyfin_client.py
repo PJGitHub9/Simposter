@@ -8,6 +8,7 @@ never exercised something (a case this app hits that the research didn't
 cover -- see the plan doc), this file says so explicitly rather than
 presenting a guess as confirmed. See CLAUDE.md Quirk #59.
 """
+import time
 import os
 import re
 from datetime import datetime, timezone
@@ -403,6 +404,7 @@ class JellyfinClient(MediaServerClient):
 
     def upload_image(self, item_id: str, image_type: ImageType, image_bytes: bytes,
                       content_type: str, is_collection: bool = False) -> None:
+        started = time.monotonic()
         # is_collection is accepted for interface parity with PlexClient but
         # unused here -- Jellyfin BoxSet (collection) support is out of scope
         # for this phase entirely (plan doc sec9, no confirmed pattern exists).
@@ -462,20 +464,14 @@ class JellyfinClient(MediaServerClient):
         # One readable line per upload: what, which item (by title when the
         # scan cache knows it), where, and how big (the image itself, not the
         # base64 body).
-        title = None
-        try:
-            from .. import database as db
-            title, year = db.get_title_for_rating_key(str(item_id))
-            if title and year:
-                title = f"{title} ({year})"
-        except Exception:
-            pass
         from .registry import get_server_label
+        from .. import log_labels
         kind = {"Primary": "poster", "Logo": "logo", "Backdrop": "backdrop", "Thumb": "thumb art"}.get(jellyfin_image_type, jellyfin_image_type)
         logger.info(
-            "[%s] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s)",
+            "[%s] Sent %s to %s: %s (%.1f MB, item %s, HTTP %s) in %s",
             "EMBY" if self.is_emby else "JELLYFIN", kind, get_server_label(self.server_id),
-            title or "untitled item", len(image_bytes) / 1048576, item_id, r.status_code,
+            log_labels.name_for(item_id), len(image_bytes) / 1048576, item_id, r.status_code,
+            log_labels.took(started),
         )
 
         _record_art_sent(self.server_id, item_id, image_type, image_bytes)

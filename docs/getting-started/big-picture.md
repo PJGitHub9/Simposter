@@ -132,7 +132,7 @@ sequenceDiagram
 ```
 
 - **Didn't arrive?** The [Poster doctor](../reference/troubleshooting.md#poster-doctor) walks you to the cause.
-- **Every step logs a tag** you can search for on the Logs page: `[RADARR_WEBHOOK]`, `[SONARR_WEBHOOK]`, `[MODE]`, `[AUTO_GEN]`, `[RETRY]`. The [How it works](#how-simposter-decides) pages draw each step in full.
+- **Every step logs a tag** you can search for on the Logs page: `[RADARR]`, `[SONARR]`, `[MODE]`, `[AUTO_GEN]`, `[RETRY]`. The [How it works](#how-simposter-decides) pages draw each step in full.
 
 ## Where to go next
 
@@ -234,4 +234,4 @@ Each box is a link to its page. **⤢ Enlarge** opens the diagram full screen.
 | [What's never touched](../guide/poster-plans.md#whats-never-touched) | Collections, hand-made posters and other things left alone |
 
 !!! tip "Read the logs alongside"
-    Each step logs a tag you can search for on the Logs page: `[RADARR_WEBHOOK]`, `[SONARR_WEBHOOK]`, `[AUTO_GEN]`, `[BATCH]`, `[MODE]`, `[RETRY]`, `[RESEND]`.
+    Each step logs a tag you can search for on the Logs page: `[RADARR]`, `[SONARR]`, `[AUTO_GEN]`, `[BATCH]`, `[MODE]`, `[RETRY]`, `[RESEND]`.
