@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.21',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'The Overlays box beside From in Settings, Libraries and in tag rules no longer cuts off preset names. It grows to fit the name, and moves under From when there isn\'t room.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.20',
     date: '2026-12-29',
     sections: [

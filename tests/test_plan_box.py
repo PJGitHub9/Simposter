@@ -107,6 +107,9 @@ def test_one_plan_box_everywhere():
     box = (ROOT / "frontend/src/components/common/PlanBox.vue").read_text(encoding="utf-8")
     for word in (">From<", ">Overlays<", ">If missing<", "Don't touch", "Server's poster", "Simposter design"):
         assert word in box, word
+    # v2.1.22: Overlays grows to fit preset names (no two equal columns) and wraps when narrow.
+    assert "minmax(0, 1fr) auto minmax(0, 1fr)" not in box
+    assert "field-sizing: content" in box and "flex-wrap: wrap" in box and "pb-grow" in box
     for f in ("settings/ArtPlanEditor.vue", "settings/PosterModeRules.vue"):
         assert "<PlanBox" in (ROOT / "frontend/src/components" / f).read_text(encoding="utf-8"), f
     line = (ROOT / "frontend/src/components/editor/PosterModeLine.vue").read_text(encoding="utf-8")

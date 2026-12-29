@@ -54,42 +54,51 @@ function onFrom(e: Event) {
   emit('change', { ...v.value, ...patch })
 }
 const sel = (e: Event) => (e.target as HTMLSelectElement).value
+// v2.1.22: the full choice on hover, in case a long preset name still doesn't fit.
+const overlayTitle = computed(() => v.value.overlay === 'inherit' ? props.inheritOverlayLabel || ''
+  : v.value.overlay ? name(v.value.overlay) : 'None')
+const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel || ''
+  : v.value.missing === 'server' ? "Keep the server's"
+  : v.value.missing === 'design' ? `Simposter design: ${props.inheritDesignLabel || ''}`
+  : `Simposter design: ${name(v.value.missing)}`)
 </script>
 
 <template>
   <div class="plan-box" :class="{ dim: disabled }">
     <div class="pb-row">
-      <span class="pb-label">From</span>
-      <select class="pb-select" :value="value.from" :disabled="disabled" :aria-label="label('From')" @change="onFrom">
-        <option v-if="inheritFromLabel" value="">{{ inheritFromLabel }}</option>
-        <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
-        <option value="design" title="Simposter makes it with a poster preset, overlays included">Simposter design</option>
-        <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
-        <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
-      </select>
-      <template v-if="showOverlays">
-        <span class="pb-label pb-label-2">Overlays</span>
+      <label class="pb-pair">
+        <span class="pb-label">From</span>
+        <select class="pb-select" :value="value.from" :disabled="disabled" :aria-label="label('From')" @change="onFrom">
+          <option v-if="inheritFromLabel" value="">{{ inheritFromLabel }}</option>
+          <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
+          <option value="design" title="Simposter makes it with a poster preset, overlays included">Simposter design</option>
+          <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
+          <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
+        </select>
+      </label>
+      <label v-if="showOverlays" class="pb-pair pb-grow">
+        <span class="pb-label">Overlays</span>
         <select class="pb-select" :value="value.overlay" :disabled="disabled" :aria-label="label('Overlays')"
-          @change="pick({ overlay: sel($event) })">
+          :title="overlayTitle" @change="pick({ overlay: sel($event) })">
           <option v-if="value.from === 'mediux'" value="">None</option>
           <option v-if="inheritOverlayLabel" value="inherit">{{ inheritOverlayLabel }}</option>
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
-      </template>
-      <template v-else-if="value.from === 'design'">
-        <span class="pb-label pb-label-2">Preset</span>
+      </label>
+      <label v-else-if="value.from === 'design'" class="pb-pair pb-grow">
+        <span class="pb-label">Preset</span>
         <select class="pb-select" :value="value.design" :disabled="disabled" :aria-label="label('Design preset')"
-          @change="pick({ design: sel($event) })">
+          :title="value.design ? name(value.design) : inheritDesignLabel" @change="pick({ design: sel($event) })">
           <option v-if="inheritDesignLabel" value="">{{ inheritDesignLabel }}</option>
           <option v-else value="" disabled>Pick a preset</option>
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
-      </template>
+      </label>
     </div>
     <div v-if="showMissing" class="pb-row pb-sub">
-      <span class="pb-label" title="What a title gets while none of your ranked MediUX creators has the piece, and for pieces a followed set doesn't have">If missing</span>
+      <span class="pb-label pb-missing-label" title="What a title gets while none of your ranked MediUX creators has the piece, and for pieces a followed set doesn't have">If missing</span>
       <span v-if="missingReadOnly" class="pb-text">{{ missingReadOnly }}</span>
-      <select v-else class="pb-select pb-wide" :value="value.missing" :disabled="disabled" :aria-label="label('If missing')"
+      <select v-else class="pb-select pb-wide" :value="value.missing" :title="missingTitle" :disabled="disabled" :aria-label="label('If missing')"
         @change="pick({ missing: sel($event) })">
         <option v-if="inheritMissingLabel" value="">{{ inheritMissingLabel }}</option>
         <option value="server">Keep the server's</option>
@@ -105,14 +114,26 @@ const sel = (e: Event) => (e.target as HTMLSelectElement).value
 <style scoped>
 .plan-box { display: flex; flex-direction: column; gap: 6px; }
 .plan-box.dim { opacity: 0.6; }
-.pb-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px 10px; align-items: center; }
-.pb-sub { grid-template-columns: auto minmax(0, 1fr); padding-left: 14px; border-left: 2px solid var(--border); margin-left: 4px; }
+/* v2.1.22: label + box pairs that wrap, so Overlays grows to fit preset names
+   and drops under From when the row is too narrow. */
+.pb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.pb-pair { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.pb-grow { flex: 1 1 15rem; }
+.pb-grow .pb-select { flex: 1 1 auto; }
+.pb-sub { flex-wrap: nowrap; padding-left: 14px; border-left: 2px solid var(--border); margin-left: 4px; gap: 8px; }
+.pb-sub .pb-select { flex: 1 1 auto; }
 .pb-label { font-size: var(--fs-small); color: var(--text-secondary, inherit); white-space: nowrap; }
-.pb-select { min-width: 0; width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: inherit; font-size: var(--fs-small); }
+.pb-select {
+  min-width: 9rem; max-width: 100%; field-sizing: content;
+  padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04); color: inherit; font-size: var(--fs-small);
+}
 .pb-text { font-size: var(--fs-small); }
 .pb-hint { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, inherit); }
-/* Phones: Overlays (or Preset) goes under From. */
+/* Phones: each pair on its own line, Overlays (or Preset) under From. */
 @media (max-width: 640px) {
-  .pb-row { grid-template-columns: auto minmax(0, 1fr); }
+  .pb-pair, .pb-grow { flex: 1 1 100%; }
+  .pb-pair .pb-select { flex: 1 1 auto; min-width: 0; }
+  .pb-sub { flex-wrap: wrap; }
 }
 </style>
