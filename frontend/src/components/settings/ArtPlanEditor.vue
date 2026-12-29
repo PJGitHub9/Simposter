@@ -2,7 +2,7 @@
 // A library's artwork plan (v1.9.93, backend/art_plan.py): what Simposter
 // sends on its own for each piece, where it comes from and what it's drawn
 // with. Edits a copy and emits the whole plan.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
 import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
 import { useServerKinds } from '@/composables/useServerKinds'
@@ -25,6 +25,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ (e: 'update:modelValue', plan: ArtPlan): void }>()
 
 const plan = computed(() => props.modelValue)
+// v2.2.0 release 3: the followed-sets fold starts open when the option is on.
+const gapsOpen = ref(!!props.modelValue.fillFollowedGaps)
 type PieceKey = 'poster' | 'season' | 'thumb' | 'backdrop' | 'titlecard'
 
 function set(patch: Partial<ArtPlan>) {
@@ -358,18 +360,25 @@ function onCardWaiting(v: string) {
         <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: chk($event) })" />
         MediUX: keep pieces from one creator when possible
       </label>
-      <label v-if="isTv && !mediuxPoster" class="ap-check">
-        <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
-        <span>
-          Followed MediUX sets: make missing pieces with Simposter design
-          <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
-        </span>
-      </label>
+      <!-- v2.2.0 release 3: with MediUX as From, If missing sets this; otherwise it folds under Advanced. -->
+      <details v-if="isTv && !mediuxPoster" class="ap-adv" :open="gapsOpen" @toggle="gapsOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>Advanced: shows that follow a MediUX set</summary>
+        <label class="ap-check">
+          <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
+          <span>
+            Make missing pieces with Simposter design
+            <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
+          </span>
+        </label>
+      </details>
     </div>
   </div>
 </template>
 
 <style scoped>
+.ap-adv > summary { cursor: pointer; font-size: var(--fs-small); color: var(--text-secondary); padding: 2px 0; }
+.ap-adv > summary:hover { color: var(--text-primary); }
+.ap-adv[open] > summary { margin-bottom: 6px; }
 .art-plan { display: flex; flex-direction: column; gap: 12px; }
 .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
 .ap-piece { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }

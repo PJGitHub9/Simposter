@@ -142,25 +142,10 @@
             </div>
             <div class="lp-head-btns">
               <button type="button" class="map-toggle" @click="showArtGuide = true">Walk me through it</button>
-              <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
-                {{ showMap ? 'Hide the map' : 'Show the map' }}
-              </button>
             </div>
           </header>
           <div class="lp-panel">
           <div class="auto-gen-section library-default">
-            <LibraryMap
-              v-if="showMap"
-              :group="group"
-              :plan="plan"
-              :rules="group.posterModeRules || []"
-              :is-tv="isTv"
-              :poster-presets="allPresets"
-              :thumb-presets="thumbPresets"
-              :card-presets="cardPresets"
-              :counts="ruleMatchCounts[group.id] || []"
-            />
             <ArtPlanEditor
               :model-value="plan"
               :is-tv="isTv"
@@ -185,6 +170,26 @@
               @close="showArtGuide = false"
               @apply="(p: ArtPlan) => { onArtPlan(p); showArtGuide = false }"
             />
+            <!-- v2.2.0 release 3: the library map, folded under Advanced. -->
+            <details class="fold adv-fold" @toggle="showMap = ($event.target as HTMLDetailsElement).open">
+              <summary>
+                <span class="fold-name">Advanced: the library map</span>
+                <span class="fold-what">Every rule and the library default as one table: what each piece gets, and from where</span>
+              </summary>
+              <div class="fold-body">
+                <LibraryMap
+                  v-if="showMap"
+                  :group="group"
+                  :plan="plan"
+                  :rules="group.posterModeRules || []"
+                  :is-tv="isTv"
+                  :poster-presets="allPresets"
+                  :thumb-presets="thumbPresets"
+                  :card-presets="cardPresets"
+                  :counts="ruleMatchCounts[group.id] || []"
+                />
+              </div>
+            </details>
           </div>
           </div>
         </section>
@@ -1069,6 +1074,7 @@ function removeGroup() {
 </script>
 
 <style scoped>
+.adv-fold { margin-top: 12px; }
 /* v1.9.108: the pop-out editor */
 .lib-pop-off { display: contents; }
 .lib-pop-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 3vh 16px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(2px); }

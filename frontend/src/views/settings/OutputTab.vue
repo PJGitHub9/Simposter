@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, type WritableComputedRef } from 'vue'
+import { computed, nextTick, ref, watch, type WritableComputedRef } from 'vue'
 
 const props = defineProps<{
   movieSaveLocation: string
@@ -166,6 +166,9 @@ const applyPreset = (preset: SavePreset) => {
   localTvShowSaveLocation.value = preset.tv
 }
 
+// v2.2.0 release 3: the Advanced fold for custom naming starts open when it's in use.
+const customOpen = ref(isCustomActive.value)
+watch(isCustomActive, v => { if (v) customOpen.value = true })
 const unlockCustom = () => {
   customUnlocked.value = true
 }
@@ -403,24 +406,60 @@ function insertVar(key: FieldKey, token: string) {
             </span>
           </span>
         </button>
-
-        <button
-          type="button"
-          class="layout-card"
-          :class="{ active: isCustomActive }"
-          @click="unlockCustom"
-        >
-          <span class="layout-title">Custom</span>
-          <span class="layout-desc">Write your own naming with variables like {title} and {year}.</span>
-          <span v-if="isCustomActive" class="layout-example">
-            <span v-for="line in examplesFor(localMovieSaveLocation, localTvShowSaveLocation)" :key="line.label" class="example-line">
-              <span class="example-kind">{{ line.label }}</span>
-              <code>{{ line.path }}</code>
-            </span>
-          </span>
-        </button>
       </div>
       <p class="help-text root-note">Paths are shown inside <code>/config/output</code>.</p>
+
+      <!-- v2.2.0 release 3: custom naming folds under Advanced. -->
+      <details class="fold adv-fold" :open="customOpen" @toggle="customOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>
+          <span class="fold-name">Advanced: custom file names</span>
+          <span class="fold-what">{{ isCustomActive ? 'In use' : 'Write your own naming with variables like {title} and {year}' }}</span>
+        </summary>
+        <div class="fold-body">
+          <div class="layout-grid">
+            <button
+              type="button"
+              class="layout-card"
+              :class="{ active: isCustomActive }"
+              @click="unlockCustom"
+            >
+              <span class="layout-title">Custom</span>
+              <span class="layout-desc">Write your own naming with variables like {title} and {year}.</span>
+              <span v-if="isCustomActive" class="layout-example">
+                <span v-for="line in examplesFor(localMovieSaveLocation, localTvShowSaveLocation)" :key="line.label" class="example-line">
+                  <span class="example-kind">{{ line.label }}</span>
+                  <code>{{ line.path }}</code>
+                </span>
+              </span>
+            </button>
+          </div>
+          <!-- Templates: only when Custom is chosen -->
+          <div v-if="isCustomActive" class="custom-fields">
+            <div v-for="field in TEMPLATE_FIELDS" :key="field.key" class="template-field">
+              <span class="label-text">{{ field.label }}</span>
+              <input
+                :ref="el => setInputRef(field.key, el)"
+                :value="templateModel(field.key).value"
+                type="text"
+                :placeholder="field.placeholder"
+                @input="templateModel(field.key).value = ($event.target as HTMLInputElement).value"
+              />
+              <div class="var-chips">
+                <button
+                  v-for="v in field.vars"
+                  :key="v"
+                  type="button"
+                  class="var-chip"
+                  :title="VAR_HELP[v]"
+                  @click="insertVar(field.key, v)"
+                >{{ v }}</button>
+              </div>
+              <span class="help-text">e.g. <code>{{ fieldExample(field.key) }}</code></span>
+            </div>
+          </div>
+
+        </div>
+      </details>
 
       <label v-if="showTvStructureMode" class="inline-field structure-field">
         <span class="label-text">Show and season posters</span>
@@ -429,31 +468,6 @@ function insertVar(key: FieldKey, token: string) {
           <option value="nested">In a folder per show</option>
         </select>
       </label>
-
-      <!-- Templates: only when Custom is chosen -->
-      <div v-if="isCustomActive" class="custom-fields">
-        <div v-for="field in TEMPLATE_FIELDS" :key="field.key" class="template-field">
-          <span class="label-text">{{ field.label }}</span>
-          <input
-            :ref="el => setInputRef(field.key, el)"
-            :value="templateModel(field.key).value"
-            type="text"
-            :placeholder="field.placeholder"
-            @input="templateModel(field.key).value = ($event.target as HTMLInputElement).value"
-          />
-          <div class="var-chips">
-            <button
-              v-for="v in field.vars"
-              :key="v"
-              type="button"
-              class="var-chip"
-              :title="VAR_HELP[v]"
-              @click="insertVar(field.key, v)"
-            >{{ v }}</button>
-          </div>
-          <span class="help-text">e.g. <code>{{ fieldExample(field.key) }}</code></span>
-        </div>
-      </div>
 
       <div class="options">
         <label class="checkbox-label">
@@ -483,6 +497,7 @@ function insertVar(key: FieldKey, token: string) {
 </template>
 
 <style scoped>
+.adv-fold { margin-top: 12px; }
 .tab-content {
   padding: 20px;
   max-width: 1600px;

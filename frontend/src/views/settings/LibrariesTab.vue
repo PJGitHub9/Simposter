@@ -691,13 +691,22 @@ function onPosterGuideClose(saved: boolean) {
       Manage your media servers in <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>.
     </p>
 
-    <div v-if="groupsWithMembers" class="guide-row">
-      <div>
-        <strong>Poster setup guide</strong>
-        <span>A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.</span>
+    <!-- v2.2.0 release 3: each library's "Walk me through it" is the guide; this older one folds under Advanced. -->
+    <details v-if="groupsWithMembers" class="fold adv-fold">
+      <summary>
+        <span class="fold-name">Advanced: poster setup guide for every library</span>
+        <span class="fold-what">Each library's Walk me through it, under Artwork, asks the same questions for one library</span>
+      </summary>
+      <div class="fold-body">
+        <div class="guide-row">
+          <div>
+            <strong>Poster setup guide</strong>
+            <span>A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.</span>
+          </div>
+          <button type="button" class="guide-btn" @click="showPosterGuide = true">Open guide</button>
+        </div>
       </div>
-      <button type="button" class="guide-btn" @click="showPosterGuide = true">Open guide</button>
-    </div>
+    </details>
     <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
 
     <div v-if="plexConfigured" :class="['kometa-row', { 'section-unsaved': changed?.labels }]">

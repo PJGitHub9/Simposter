@@ -248,6 +248,8 @@ const switchHandPicked = computed({
   get: () => !!settingsStore.mediux.value.switchHandPicked,
   set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchHandPicked: v } },
 })
+// v2.2.0 release 3: the Advanced fold starts open when one of its options is on.
+const mdxAdvOpen = retryUnranked.value || switchToRanked.value
 const mdxTest = ref<{ ok: boolean; message: string } | null>(null)
 async function testMediux() {
   mdxTesting.value = true
@@ -679,6 +681,13 @@ const timezones = computed(() => {
           </div>
           <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set.</span>
           <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">MediUX has to come before the other sources for these to be used (Advanced → API Source Priority).</span>
+          <!-- v2.2.0 release 3: folded under Advanced; open when one is on. -->
+          <details class="fold adv-fold" :open="mdxAdvOpen">
+            <summary>
+              <span class="fold-name">Advanced: retrying and switching sets</span>
+              <span class="fold-what">Keep retrying titles without a ranked creator, and move followed sets to a better-ranked creator</span>
+            </summary>
+            <div class="fold-body">
           <label class="mdx-unranked">
             <input v-model="retryUnranked" type="checkbox" />
             Also keep retrying titles that don't have a ranked creator's poster yet, for
@@ -699,6 +708,8 @@ const timezones = computed(() => {
               <span class="help-text">Off: a set you import in a title's window, or with Batch Edit's One creator, stays. Simposter knows a set was picked this way only from this version on.</span>
             </span>
           </label>
+            </div>
+          </details>
           <div class="input-with-button mdx-check">
             <span class="help-text">Followed sets and MediUX titles are checked every night around 4 AM.</span>
             <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
@@ -991,6 +1002,7 @@ const timezones = computed(() => {
 </template>
 
 <style scoped>
+.adv-fold { margin-top: 10px; }
 .connect-box {
   display: flex;
   flex-direction: column;
