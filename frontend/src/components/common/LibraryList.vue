@@ -380,18 +380,24 @@ async function overlayAction(items: T[], action: 'fix-overlays' | 'overlays-fine
     `Send ${list.length === 1 ? 'this poster' : `${list.length} posters`} again with overlays now?`)) return
   busy.value = true
   try {
-    const res = await fetch(`${apiBase}/api/library-list/${action}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...requestBase(), items: list.map(it => ({ key: it.key, tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })) }),
-    })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    const d = await res.json()
+    const d: { fixed: number, dismissed: number, errors: string[] } = { fixed: 0, dismissed: 0, errors: [] }
+    for (let i = 0; i < list.length; i += MAX_SET) {
+      const res = await fetch(`${apiBase}/api/library-list/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...requestBase(), items: list.slice(i, i + MAX_SET).map(it => ({ key: it.key, tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })) }),
+      })
+      if (!res.ok) throw new Error(`API error ${res.status}`)
+      const part = await res.json()
+      d.fixed += part.fixed || 0
+      d.dismissed += part.dismissed || 0
+      d.errors.push(...(part.errors || []))
+    }
     if (action === 'fix-overlays') {
-      const n = d.fixed || 0
-      say(n ? `Sending ${n} poster${n === 1 ? '' : 's'} again with overlays` : (d.errors?.[0] || 'Nothing to fix'))
+      const n = d.fixed
+      say(n ? `Sending ${n} poster${n === 1 ? '' : 's'} again with overlays` : (d.errors[0] || 'Nothing to fix'))
     } else {
-      const n = d.dismissed || 0
+      const n = d.dismissed
       say(n ? `${n} title${n === 1 ? '' : 's'} no longer flagged` : 'Nothing to dismiss')
     }
     await load()

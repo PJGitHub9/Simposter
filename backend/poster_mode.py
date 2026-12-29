@@ -808,8 +808,17 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
     retry-queue rows, Overlay Refresh tracking and drift marks on every member
     server. overlay_only and MediUX first: drop its retry-queue rows and drift
     marks. full: nothing. MediUX first starts (or stops) managing it. Never raises."""
-    from . import mediux_first
+    from . import mediux_first, overlay_check
     mediux_first.on_mode_change(group_id, media_type, id_type, item_id, new_mode)
+    # v2.2.0: a new plan ends a "This is fine" on the title.
+    keys = [f"{id_type}:{item_id}"]
+    try:
+        tmdb = mediux_first._tmdb_for(media_type, id_type, item_id)
+        if tmdb:
+            keys.append(f"tmdb:{tmdb}")
+    except Exception:
+        pass
+    overlay_check.forget(group_id, media_type, keys)
     if new_mode not in ("leave_alone", "overlay_only") + MEDIUX_MODES:
         return
     try:

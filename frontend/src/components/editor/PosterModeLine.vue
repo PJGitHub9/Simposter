@@ -351,8 +351,8 @@ async function onOverlayPick(ev: Event) {
 }
 // "If missing" (v2.2.0): the title's own choice, else the tag rule's or the library's.
 const missingInherited = computed(() => {
-  const d = plan.value?.design_preset?.preset_name
-  return d && !(plan.value as { if_missing_title?: string | null } | null)?.if_missing_title ? `Simposter design: ${d}` : ''
+  const d = (plan.value as { if_missing_inherited?: string | null } | null)?.if_missing_inherited
+  return d ? `Simposter design: ${d}` : ''
 })
 const designList = ref<PosterPreset[]>([])
 getPosterPresets().then(l => { designList.value = l }).catch(() => { designList.value = [] })

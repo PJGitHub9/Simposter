@@ -84,28 +84,40 @@ def test_title_if_missing_wins():
     assert overlay_check.if_missing("gm", "movie", "tmdb:7") is None
 
 
-def _rows(code, mode="mediux_overlay", reason="library default"):
+def _rows(code, mode="mediux_overlay", reason="library default", set_by=None):
     return {"rules": [], "group_id": GID, "rows": {"k1": {
-        "plan": {"mode": mode, "reason": reason},
-        "overlays": {"missing": True, "reason": {"code": code, "text": overlay_check.TEXTS[code]}}}}}
+        "plan": {"mode": mode, "reason": reason, "manual": reason == "manual"},
+        "overlays": {"missing": True, "set_by": set_by, "reason": {"code": code, "text": overlay_check.TEXTS[code]}}}}}
+
+
+class _NowThread:
+    """threading.Thread stand-in: runs the target at start(), so tests see the work."""
+    def __init__(self, target=None, name=None, daemon=None, args=(), kwargs=None):
+        self.t, self.a, self.k = target, args, kwargs or {}
+
+    def start(self):
+        self.t(*self.a, **self.k)
 
 
 def _fix(code, **kw):
     from backend import library_list, mediux_first, mediux_follow, overlay_only
     calls = []
-    real = (library_list.rows_for, mediux_first.queue, mediux_follow.add_overlays, overlay_only.queue_first_draw,
-            poster_mode.group_id_for, poster_mode._member_copies)
+    import threading
+    real = (library_list.rows_for, mediux_first.queue, mediux_follow.add_overlays, overlay_only.on_external_poster,
+            poster_mode.group_id_for, poster_mode._member_copies, poster_mode.set_manual, threading.Thread)
     library_list.rows_for = lambda *a, **k: _rows(code, **kw)
     mediux_first.queue = lambda *a, **k: calls.append(("mediux", k.get("resend"), k.get("sweep", False)))
     mediux_follow.add_overlays = lambda *a, **k: calls.append(("follow",)) or {"status": "ok", "errors": []}
-    overlay_only.queue_first_draw = lambda copies, delay=0: calls.append(("draw", tuple(copies))) or len(copies)
+    overlay_only.on_external_poster = lambda sid, rk, si=None, **k: calls.append(("draw", sid, rk)) or {}
     poster_mode.group_id_for = lambda s, l, m: GID
     poster_mode._member_copies = lambda g, mt, it, iid: [("plex-1", "r1", 1, "2")]
+    poster_mode.set_manual = lambda g, mt, items, mode, **k: calls.append(("plan", mode, k.get("draw_overlays"))) or 1
+    threading.Thread = _NowThread
     try:
         out = library_list.fix_overlays("plex-1", "2", "tv", [{"key": "k1", "tmdb_id": 1, "tvdb_id": 10}])
     finally:
-        (library_list.rows_for, mediux_first.queue, mediux_follow.add_overlays, overlay_only.queue_first_draw,
-         poster_mode.group_id_for, poster_mode._member_copies) = real
+        (library_list.rows_for, mediux_first.queue, mediux_follow.add_overlays, overlay_only.on_external_poster,
+         poster_mode.group_id_for, poster_mode._member_copies, poster_mode.set_manual, threading.Thread) = real
     return out, calls
 
 
@@ -121,7 +133,49 @@ def test_fix_mediux_resends_targeted():
 
 def test_fix_not_drawn_draws():
     out, calls = _fix("not_drawn", mode="overlay_only", reason="plex label X")
-    assert calls == [("draw", (("plex-1", "r1"),))] and out["fixed"] == 1, (out, calls)
+    assert calls == [("draw", "plex-1", "r1")] and out["fixed"] == 1, (out, calls)
+
+
+def test_fix_older_import_goes_back_to_rules():
+    # A plan an older import set, no set followed any more: back to the rule or
+    # library default, with overlays drawn now.
+    out, calls = _fix("not_drawn", mode="leave_alone", reason="manual", set_by="import_legacy")
+    assert calls == [("plan", None, True)] and out["fixed"] == 1, (out, calls)
+
+
+def test_backfill_matches_tv_by_tmdb():
+    # poster_modes keys a show by TVDB id; the follow is keyed by TMDb id.
+    from backend import mediux_first, mediux_follow
+    mediux_follow.ensure_tables()
+    poster_mode.set_manual("gb", "tv", [{"tmdb_id": 55, "tvdb_id": 550}], "leave_alone")
+    with db.get_db() as c:
+        c.execute("INSERT INTO mediux_follows (group_id, media_type, item_key, piece, season_index, status, with_overlays) "
+                  "VALUES ('gb','tv','tmdb:55','poster',-1,'following',0)")
+        c.execute("DELETE FROM applied_migrations WHERE name=?", (overlay_check._BACKFILL,))
+        c.commit()
+    real = mediux_first._tmdb_for
+    mediux_first._tmdb_for = lambda mt, it, iid: 55 if (it, str(iid)) == ("tvdb", "550") else None
+    overlay_check._backfilled = False
+    try:
+        overlay_check.backfill()
+    finally:
+        mediux_first._tmdb_for = real
+    with db.get_db() as c:
+        r = c.execute("SELECT set_by FROM poster_modes WHERE group_id='gb' AND item_id='550'").fetchone()
+    assert r[0] == "import_legacy", tuple(r)
+
+
+def test_plan_change_ends_this_is_fine():
+    overlay_check.dismiss("gf", "movie", ["tmdb:9"], {"tmdb:9": ("overlay_only", "plex label X")})
+    poster_mode.on_mode_change("gf", "movie", "tmdb", "9", "leave_alone", draw_overlays=False)
+    assert "tmdb:9" not in overlay_check.dismissed("gf", "movie")
+
+
+def test_legacy_dismissal_tied_to_rule_plan():
+    k1 = overlay_check.plan_key("leave_alone", "manual", "import_legacy", ("overlay_only", "plex label X"))
+    k2 = overlay_check.plan_key("leave_alone", "manual", "import_legacy", ("mediux_overlay", "library default"))
+    assert k1 != k2
+    assert overlay_check.plan_key("leave_alone", "manual", "editor", ("overlay_only", "x")) == ("leave_alone", "manual")
 
 
 def test_fine_dismisses_flagged_rows():
@@ -161,6 +215,8 @@ def test_if_missing_api():
 TESTS = [test_set_by_is_stored_and_cleared, test_hand_set_no_overlays_not_flagged, test_old_import_flagged_new_import_not,
          test_reasons, test_dismiss_until_plan_changes, test_title_if_missing_wins,
          test_fix_imported_turns_overlays_on, test_fix_mediux_resends_targeted, test_fix_not_drawn_draws,
+         test_fix_older_import_goes_back_to_rules, test_backfill_matches_tv_by_tmdb, test_plan_change_ends_this_is_fine,
+         test_legacy_dismissal_tied_to_rule_plan,
          test_fine_dismisses_flagged_rows, test_if_missing_api]
 
 if __name__ == "__main__":

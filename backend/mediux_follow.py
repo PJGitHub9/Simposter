@@ -769,9 +769,19 @@ def add_overlays(server_id: str, library_id: str, media_type: str, tmdb_id: Opti
                     entries[idx] = e
             if not entries:
                 continue
+            from . import overlay_only
+            from .mediux_first import library_overlay
+            c0 = copies[0]
+            ov = (library_overlay(c0["server_id"], c0.get("library_id"), media_type)
+                  or overlay_only.overlay_design_preset(c0["server_id"], c0.get("library_id"), media_type))
+            # set_mode False: the plan changes only once the overlays are on (below).
             _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id,
                             s.get("creator") or set_rows[0].get("creator") or "", True, title, year,
-                            out["sent"], out["errors"], set_mode=True, set_by="fix")
+                            out["sent"], out["errors"], set_mode=False, overlay_preset=ov)
+        if follows_with_overlays(gid, media_type, item_key):
+            from . import poster_mode
+            poster_mode.set_manual(gid, media_type, [{"tmdb_id": tmdb_id, "tvdb_id": tvdb_id}], "overlay_only",
+                                   set_by="fix")
         out["status"] = "ok" if out["sent"] else "error"
         if out["sent"]:
             logger.info("[MEDIUX_FOLLOW] %s: overlays added to its followed set's posters", title or item_key)

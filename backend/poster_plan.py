@@ -197,6 +197,12 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
         from . import overlay_check
         plan["if_missing_title"] = overlay_check.if_missing(group_id or None, media_type, item_key)
         plan["if_missing_none"] = not (design and design.get("preset_id"))
+        # What "rule or library" gives when the title has no pick of its own.
+        inherited = (design_preset.mediux_fallback(server_id, library_id, media_type, rule)
+                     if plan["if_missing_title"] else design)
+        plan["if_missing_inherited"] = (overlay_only.preset_name(inherited.get("template_id") or "uniformlogo",
+                                                                 inherited["preset_id"])
+                                        if inherited and inherited.get("preset_id") else None)
     elif not design:
         design = overlay_only.overlay_design_preset(server_id, library_id, media_type)
     plan["design_preset"] = ({"template_id": design.get("template_id"), "preset_id": design.get("preset_id"),

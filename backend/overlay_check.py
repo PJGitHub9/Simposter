@@ -16,8 +16,9 @@ from . import database as db
 from .config import logger
 
 OVERLAY_MODES = ("overlay_only", "mediux_overlay")
-# Hand-set plans nobody chose with overlays in mind.
-NOT_CHOSEN = ("import_legacy", "wizard")
+# Hand-set plans nobody chose with overlays in mind (the setup wizard sets
+# "Server's poster + overlays", so its titles are checked against that).
+NOT_CHOSEN = ("import_legacy",)
 
 TEXTS = {
     "imported": "Imported from MediUX without overlays",
@@ -58,7 +59,7 @@ def status(mode: str, reason: str, set_by: Optional[str], rule_plan: Tuple[str, 
     return {"code": code, "text": TEXTS[code]}
 
 
-_BACKFILL = "v2.2.0_set_by"
+_BACKFILL = "v2.2.0_set_by_2"
 _backfilled = False
 
 
@@ -71,30 +72,69 @@ def backfill() -> None:
     """Once: hand-set plans from before set_by existed. "Keep the server's"
     (with or without overlays) on a title whose poster follows a MediUX set
     came from an import; nobody chose no overlays for it ("import_legacy").
-    Never raises."""
+    poster_modes keys a show by its TVDB id, follows by its TMDb id (both are
+    tried). Never raises."""
     global _backfilled
     if _backfilled:
         return
     try:
         from . import mediux_follow
+        from .mediux_first import _tmdb_for
         mediux_follow.ensure_tables()
         with db.get_db() as conn:
             conn.execute("CREATE TABLE IF NOT EXISTS applied_migrations (name TEXT PRIMARY KEY, "
                          "applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
             if not conn.execute("SELECT 1 FROM applied_migrations WHERE name=?", (_BACKFILL,)).fetchone():
-                cur = conn.execute(
-                    "UPDATE poster_modes SET set_by='import_legacy' WHERE set_by IS NULL "
-                    "AND manual_mode IN ('leave_alone','overlay_only') AND EXISTS (SELECT 1 FROM mediux_follows f "
-                    "WHERE f.group_id=poster_modes.group_id AND f.media_type=poster_modes.media_type "
-                    "AND f.item_key=poster_modes.id_type || ':' || poster_modes.item_id "
-                    "AND f.piece='poster' AND f.season_index=-1)")
+                follows = {(r[0], r[1], r[2]) for r in conn.execute(
+                    "SELECT group_id, media_type, item_key FROM mediux_follows WHERE piece='poster' "
+                    "AND season_index=-1 AND status='following'").fetchall()}
+                rows = conn.execute("SELECT group_id, media_type, id_type, item_id FROM poster_modes "
+                                    "WHERE set_by IS NULL AND manual_mode IN ('leave_alone','overlay_only')").fetchall()
+                hits = []
+                for gid, mt, id_type, item_id in rows:
+                    keys = {f"{id_type}:{item_id}"}
+                    if id_type != "tmdb":
+                        try:
+                            tmdb = _tmdb_for(mt, id_type, item_id)
+                        except Exception:
+                            tmdb = None
+                        if tmdb:
+                            keys.add(f"tmdb:{tmdb}")
+                    if any((gid, mt, k) in follows for k in keys):
+                        hits.append((gid, mt, id_type, item_id))
+                # Written after every lookup, so no lookup waits on this write.
+                for h in hits:
+                    conn.execute("UPDATE poster_modes SET set_by='import_legacy' WHERE group_id=? AND media_type=? "
+                                 "AND id_type=? AND item_id=?", h)
+                n = len(hits)
                 conn.execute("INSERT INTO applied_migrations (name) VALUES (?)", (_BACKFILL,))
                 conn.commit()
-                if cur.rowcount:
-                    logger.info("[OVERLAY_CHECK] %d plan(s) set by an older MediUX import noted", cur.rowcount)
+                if n:
+                    logger.info("[OVERLAY_CHECK] %d plan(s) set by an older MediUX import noted", n)
         _backfilled = True
     except Exception as e:
         logger.debug("[OVERLAY_CHECK] set_by backfill failed: %s", e)
+
+
+def plan_key(mode: str, reason: str, set_by: Optional[str], rule_plan: Tuple[str, str]) -> Tuple[str, str]:
+    """What a dismissal is tied to: the plan, and for a plan nobody chose, the
+    rule plan that is checked (so a new rule or library default flags it again)."""
+    if reason == "manual" and set_by in NOT_CHOSEN:
+        return (mode or "", f"{reason}|{rule_plan[0]}|{rule_plan[1]}")
+    return (mode or "", reason or "")
+
+
+def forget(group_id: str, media_type: str, item_keys: Iterable[str]) -> None:
+    """A title's plan changed: its "This is fine" no longer holds. Never raises."""
+    try:
+        with db.get_db() as conn:
+            _ensure(conn)
+            for k in item_keys:
+                conn.execute("DELETE FROM overlay_fine WHERE group_id=? AND media_type=? AND item_key=?",
+                             (group_id, media_type, k))
+            conn.commit()
+    except Exception as e:
+        logger.debug("[OVERLAY_CHECK] Couldn't clear dismissals: %s", e)
 
 
 def dismiss(group_id: str, media_type: str, item_keys: Iterable[str],

@@ -147,8 +147,24 @@ def test_add_overlays_keeps_following_with_overlays():
     assert rows[("poster", -1)]["status"] == "following" and rows[("poster", -1)]["with_overlays"], rows[("poster", -1)]
 
 
+def test_add_overlays_failed_send_keeps_plan():
+    """A Fix whose send fails changes nothing: the title stays flagged."""
+    from backend import overlay_only
+    setup()
+    real = (overlay_only.apply_for_title, custom_posters.store)
+    overlay_only.apply_for_title = lambda *a, **k: {"status": "error", "results": [], "error": "boom"}
+    custom_posters.store = lambda *a, **k: None
+    try:
+        mf.add_overlays("plex-1", "lib-plex-1", "tv", 107113, None)
+    finally:
+        overlay_only.apply_for_title, custom_posters.store = real
+    assert not calls.get("mode"), calls
+    assert not _rows()[("poster", -1)]["with_overlays"]
+
+
 if __name__ == "__main__":
     _harness.run([test_season_6_follows_again_and_sends_only_season_6, test_already_following_sends_nothing,
                   test_never_followed_is_an_error, test_season_missing_from_set_is_an_error,
                   test_backdrop_follows_again, test_failed_send_stays_stopped, test_api_refollow,
-                  test_add_overlays_keeps_following_with_overlays])
+                  test_add_overlays_keeps_following_with_overlays,
+                  test_add_overlays_failed_send_keeps_plan])
