@@ -71,6 +71,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 - **Filter** (the Posters view's **Mode** menu, which in List view also has the list's own choices) lists titles by poster plan or by what Simposter last sent, for example only MediUX + overlays, server posters with overlays, posters sent by hand or shows with no title cards sent. Label and search still apply.
 - **Overlays menu** (above the table): titles with a given overlay preset on any piece, titles with no overlays at all, or titles whose plan adds overlays that aren't drawn yet.
 - **Needs a look** (above the table, with a count) shows only the titles with a badge or **none yet**.
+- **Should have overlays, doesn't**: a title whose plan wants overlays but whose poster has none shows the reason, with **Fix** (sends it again with its overlays, after one confirm) and **This is fine** (stops flagging it while its plan stays the same). Both also work on ticked titles. See [A title that should have overlays but doesn't](poster-plans.md#missing-overlays).
 - **Click a row** to open the title window.
 
 #### Changing plans from the list
