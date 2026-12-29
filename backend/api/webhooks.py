@@ -32,6 +32,7 @@ from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
 from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-exported so old imports keep working)
     _normalize_template_id,
+    webhook_auto_send,
     _webhook_cooldowns,
     _webhook_cooldown_lock,
     WEBHOOK_COOLDOWN_SECONDS,
@@ -1286,7 +1287,7 @@ def radarr_webhook(
         logger.info(f"[RADARR_WEBHOOK{'_TEST' if test else ''}] Processing: {title} ({year}) - TMDb ID: {tmdb_id}")
 
         # Get automation settings
-        auto_send = settings.WEBHOOK_AUTO_SEND
+        auto_send = webhook_auto_send()
         auto_labels = [l.strip() for l in settings.WEBHOOK_AUTO_LABELS.split(",") if l.strip()] if settings.WEBHOOK_AUTO_LABELS else []
 
         if test:
@@ -1580,7 +1581,7 @@ def sonarr_webhook(
             pass
 
         # Get automation settings
-        auto_send = settings.WEBHOOK_AUTO_SEND
+        auto_send = webhook_auto_send()
         auto_labels = [l.strip() for l in settings.WEBHOOK_AUTO_LABELS.split(",") if l.strip()] if settings.WEBHOOK_AUTO_LABELS else []
 
         if test:
@@ -1896,7 +1897,7 @@ def tautulli_webhook(
             return {"status": "ignored", "reason": "Episode events for 'added' category are skipped to avoid duplicates. Configure Tautulli to send show-level events instead."}
 
         # Get automation settings
-        auto_send = settings.WEBHOOK_AUTO_SEND
+        auto_send = webhook_auto_send()
         auto_labels = [l.strip() for l in settings.WEBHOOK_AUTO_LABELS.split(",") if l.strip()] if settings.WEBHOOK_AUTO_LABELS else []
 
         # Test mode - detailed logging

@@ -517,6 +517,21 @@ def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, li
     return True
 
 
+def webhook_auto_send() -> bool:
+    """Settings > Automation, "Send webhook posters to your media servers"
+    (v2.2.0: before, only the WEBHOOK_AUTO_SEND environment variable was read
+    and the switch did nothing). The environment variable still wins when it
+    is set."""
+    import os
+    if "WEBHOOK_AUTO_SEND" in os.environ:
+        return bool(settings.WEBHOOK_AUTO_SEND)
+    try:
+        auto = (db.get_ui_settings() or {}).get("automation") or {}
+        return bool(auto.get("webhookAutoSend", True))
+    except Exception:
+        return True
+
+
 def _get_default_remove_labels(library_id: str) -> List[str]:
     """
     Get the per-library 'Default Labels to Remove' configured in Settings.

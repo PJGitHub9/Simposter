@@ -213,11 +213,42 @@ def test_new_jellyfin_item_uses_rule_overlay():
         overlay_only.apply_for_title, piece_plan.title_rule, db.poster_already_sent, mx.library_overlay = real
 
 
+def test_ui_setting_read():
+    import os
+    from backend.api import webhook_helpers as wh
+    os.environ.pop("WEBHOOK_AUTO_SEND", None)
+    ui = db.get_ui_settings() or {}
+    ui["automation"] = {"webhookAutoSend": False}
+    db.save_ui_settings(ui)
+    assert wh.webhook_auto_send() is False
+    ui["automation"] = {}
+    db.save_ui_settings(ui)
+    assert wh.webhook_auto_send() is True
+
+
+def test_env_wins_over_ui():
+    import os
+    from backend.api import webhook_helpers as wh
+    from backend.config import settings
+    ui = db.get_ui_settings() or {}
+    ui["automation"] = {"webhookAutoSend": True}
+    db.save_ui_settings(ui)
+    real = settings.WEBHOOK_AUTO_SEND
+    os.environ["WEBHOOK_AUTO_SEND"] = "false"
+    settings.WEBHOOK_AUTO_SEND = False
+    try:
+        assert wh.webhook_auto_send() is False
+    finally:
+        os.environ.pop("WEBHOOK_AUTO_SEND", None)
+        settings.WEBHOOK_AUTO_SEND = real
+
+
 TESTS = [test_unset_fallback_uses_design_preset, test_queue_merge_prefers_targeted, test_sweep_keeps_old_fallback,
          test_overlays_missing_still_sends_mediux, test_overlays_missing_sweep_sends_nothing,
          test_keep_server_with_overlays_draws_once, test_keep_server_with_overlays_sweep_draws_nothing,
          test_webhook_overlay_uses_rule_overlay_first, test_webhook_overlay_uses_url_preset_last,
-         test_new_jellyfin_item_uses_rule_overlay, test_sweeps_are_marked]
+         test_new_jellyfin_item_uses_rule_overlay, test_ui_setting_read, test_env_wins_over_ui,
+         test_sweeps_are_marked]
 
 if __name__ == "__main__":
     _harness.run(TESTS)
