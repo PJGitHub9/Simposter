@@ -5,6 +5,7 @@ import { extraArtFor, libraryServerIds } from '@/services/thumbTargets'
 // Runs on the server in the background.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
+import { libraryWantsOverlays } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
 import { newRequestId } from '@/services/batchEdit'
 import { APPLY_LABELS as PIECE_LABELS, getOverlayPreset, getPosterPresets, type ApplyPiece, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
@@ -51,7 +52,8 @@ const fallbackPopular = ref(START.fallbackPopular)
 const before = ref<'skip' | 'replace' | 'startover'>(START.before)
 const skipFollowing = computed(() => before.value === 'skip')
 const creator = ref('')
-const withOverlays = ref(false)
+// v2.2.0: starts on the library's choice (ticked when its default draws overlays).
+const withOverlays = ref(libraryWantsOverlays(settings.libraryGroups.value, props.serverId, props.libraryId))
 // Where "with overlays" gets them: this library's design preset.
 const overlayPreset = ref<OverlayPreset | null>(null)
 // The poster preset whose overlays get drawn (v1.9.14); starts on the one above.

@@ -195,6 +195,7 @@ async function setMode(next: PosterMode | null) {
     await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, false, true)
     await reloadMode()
     await loadPlan()
+    loadCheck()
     saveMsg.value = 'Saved'
   } catch {
     saveMsg.value = 'Could not save'
@@ -348,11 +349,72 @@ async function onOverlayPick(ev: Event) {
   if (!overlaysOn.value) await choose(posterChoice.value, true)
   await pickOverlays(p)
 }
-// "If missing" isn't set per title: the tag rule's or the library's choice applies.
-const missingText = computed(() => {
+// "If missing" (v2.2.0): the title's own choice, else the tag rule's or the library's.
+const missingInherited = computed(() => {
   const d = plan.value?.design_preset?.preset_name
-  return d ? `Simposter design: ${d}` : "Keep the server's"
+  return d && !(plan.value as { if_missing_title?: string | null } | null)?.if_missing_title ? `Simposter design: ${d}` : ''
 })
+const designList = ref<PosterPreset[]>([])
+getPosterPresets().then(l => { designList.value = l }).catch(() => { designList.value = [] })
+const missingValue = computed(() => (plan.value as { if_missing_title?: string | null } | null)?.if_missing_title || '')
+async function onMissingPick(ev: Event) {
+  const v = (ev.target as HTMLSelectElement).value || null
+  saving.value = true
+  saveMsg.value = ''
+  try {
+    const res = await fetch(`${apiBase}/api/poster-plan/if-missing`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group_id: groupId.value, media_type: mediaType.value, items: modeItems.value, value: v }),
+    })
+    if (!res.ok) throw new Error()
+    await loadPlan()
+    saveMsg.value = 'Saved'
+  } catch {
+    saveMsg.value = 'Could not save'
+  } finally {
+    saving.value = false
+    setTimeout(() => { saveMsg.value = '' }, 2500)
+  }
+}
+
+// "Should have overlays" (v2.2.0): the same check as the List view, for this title.
+const check = ref<{ code: string; text: string } | null>(null)
+async function loadCheck() {
+  check.value = null
+  if (!applicable.value || !hasIds.value) return
+  try {
+    const res = await fetch(`${apiBase}/api/library-list`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
+        items: [{ key: String(props.movie.key), tmdb_id: props.movie.tmdb_id ?? null, tvdb_id: props.movie.tvdb_id ?? null }] }),
+    })
+    if (!res.ok) return
+    const row = (await res.json()).rows?.[String(props.movie.key)]
+    check.value = row?.overlays?.missing ? (row.overlays.reason || { code: '', text: 'Should have overlays' }) : null
+  } catch { check.value = null }
+}
+async function checkAction(action: 'fix-overlays' | 'overlays-fine') {
+  if (action === 'fix-overlays' && !confirm('Send this poster again with the overlays its plan wants?')) return
+  saving.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/library-list/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
+        items: [{ key: String(props.movie.key), tmdb_id: props.movie.tmdb_id ?? null, tvdb_id: props.movie.tvdb_id ?? null }] }),
+    })
+    const d = await res.json().catch(() => ({}))
+    saveMsg.value = !res.ok ? 'Could not do that' : action === 'fix-overlays'
+      ? (d.fixed ? 'Sending it again with overlays' : (d.errors?.[0] || 'Nothing to fix'))
+      : 'No longer flagged'
+    await loadCheck()
+    setTimeout(() => { loadPlan(); loadCheck() }, 5000)
+  } catch {
+    saveMsg.value = 'Could not do that'
+  } finally {
+    saving.value = false
+    setTimeout(() => { saveMsg.value = '' }, 4000)
+  }
+}
 async function pickOverlays(p: PosterPreset | null) {
   if (!p || saving.value) return
   saving.value = true
@@ -408,6 +470,7 @@ watch(() => props.movie.key, () => {
   warning.value = props.movie.poster_mode_warning || ''
   loadGroup()
   loadPlan()
+  loadCheck()
 }, { immediate: true })
 </script>
 
@@ -441,7 +504,15 @@ watch(() => props.movie.key, () => {
         </select>
       </label>
       <p v-else-if="posterChoice === 'design'" class="pp-line">Preset: the one picked in the editor, overlays included</p>
-      <p v-if="posterChoice === 'mediux'" class="pp-line pp-sub" title="Set in the tag rule or in Settings, Libraries">If missing: <strong>{{ missingText }}</strong></p>
+      <label v-if="posterChoice === 'mediux'" class="pp-field">
+        <span class="pp-label">If missing</span>
+        <select class="pp-select" :value="missingValue" :disabled="!groupLoaded || saving" aria-label="If missing"
+          title="What this title gets while none of your ranked MediUX creators has its poster" @change="onMissingPick">
+          <option value="">{{ missingInherited ? `${missingInherited} (rule or library)` : "Keep the server's (rule or library)" }}</option>
+          <option value="server">Keep the server's</option>
+          <option v-for="p in designList" :key="keyOfPreset(p)" :value="`preset:${p.template_id || 'uniformlogo'}:${p.preset_id}`">Simposter design: {{ p.preset_name }}</option>
+        </select>
+      </label>
     </div>
 
     <template v-if="plan && (plan.on_change_options?.length || 0) > 1">
@@ -468,6 +539,16 @@ watch(() => props.movie.key, () => {
           @click="pauseAction('resume')">Resume plan</button>
         <button v-if="plan?.paused?.kind === 'set'" type="button" class="pp-btn subtle" :disabled="pauseBusy"
           title="Keep your poster and stop following the set" @click="pauseAction('keep-mine')">Keep mine</button>
+      </div>
+    </div>
+
+    <div v-if="check" class="pp-paused pp-check-line">
+      <span>Should have overlays: {{ check.text }}</span>
+      <div class="pp-paused-actions">
+        <button type="button" class="pp-btn" :disabled="saving" title="Send this poster again with the overlays its plan wants"
+          @click="checkAction('fix-overlays')">Fix</button>
+        <button type="button" class="pp-btn subtle" :disabled="saving" title="Stop flagging it until its plan changes"
+          @click="checkAction('overlays-fine')">This is fine</button>
       </div>
     </div>
 

@@ -22,7 +22,9 @@ type Row = {
   idle?: number[]
   following: { kind: string; label: string; creators: string[]; episodes: number; seasons: number; overlays: boolean } | null
   cards?: { source: string; label: string; creators: string[]; preset: string | null; episodes: number; overlaid: number; overlays: string | null }
-  overlays?: { poster: string | null; missing: boolean; expected: boolean; seasons?: Pieces; cards?: Pieces }
+  // v2.2.0: reason {code, text} when the title should have overlays but has none; dismissed: "This is fine".
+  overlays?: { poster: string | null; missing: boolean; expected: boolean; reason?: { code: string; text: string } | null;
+    dismissed?: boolean; seasons?: Pieces; cards?: Pieces }
   kept_by_hand?: boolean
   conflict?: { kind: 'will' | 'can'; label: string; why: string } | null
 }
@@ -227,7 +229,7 @@ function overlayLines(r: Row): OvLine[] {
   return out
 }
 function overlayTip(r: Row): string {
-  if (r.overlays?.missing) return "The poster plan adds overlays, but none are drawn on this poster yet. They're drawn on the next run, or open the title to draw them now."
+  if (r.overlays?.missing) return `Should have overlays, but has none: ${r.overlays.reason?.text || 'none are drawn yet'}. Fix sends this poster again with them; This is fine stops flagging it until its plan changes.`
   return 'The overlay preset drawn on each piece, from what Simposter last sent'
 }
 
@@ -370,6 +372,37 @@ async function applyPlan(items: T[], mode: PosterMode | null) {
   }
 }
 
+// v2.2.0: titles that should have overlays but don't.
+async function overlayAction(items: T[], action: 'fix-overlays' | 'overlays-fine') {
+  const list = items.filter(it => rows.value[it.key]?.overlays?.missing)
+  if (!list.length) return
+  if (action === 'fix-overlays' && !window.confirm(
+    `Send ${list.length === 1 ? 'this poster' : `${list.length} posters`} again with overlays now?`)) return
+  busy.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/library-list/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...requestBase(), items: list.map(it => ({ key: it.key, tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })) }),
+    })
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    const d = await res.json()
+    if (action === 'fix-overlays') {
+      const n = d.fixed || 0
+      say(n ? `Sending ${n} poster${n === 1 ? '' : 's'} again with overlays` : (d.errors?.[0] || 'Nothing to fix'))
+    } else {
+      const n = d.dismissed || 0
+      say(n ? `${n} title${n === 1 ? '' : 's'} no longer flagged` : 'Nothing to dismiss')
+    }
+    await load()
+  } catch (e) {
+    console.error('[LIST] overlay action failed', e)
+    say("Couldn't do that. The log has the details.")
+  } finally {
+    busy.value = false
+  }
+}
+
 async function keepMine(items: T[]) {
   const list = items.filter(it => rows.value[it.key]?.conflict)
   if (!list.length) return
@@ -413,6 +446,7 @@ function keepTip(r: Row): string {
 const picked = ref<Set<string>>(new Set())
 const pickedItems = computed(() => props.items.filter(it => picked.value.has(it.key)))
 const pickedConflicts = computed(() => pickedItems.value.filter(it => rows.value[it.key]?.conflict).length)
+const pickedMissing = computed(() => pickedItems.value.filter(it => rows.value[it.key]?.overlays?.missing).length)
 const allPicked = computed(() => visible.value.length > 0 && visible.value.every(it => picked.value.has(it.key)))
 const somePicked = computed(() => !allPicked.value && visible.value.some(it => picked.value.has(it.key)))
 function togglePick(key: string) {
@@ -523,7 +557,7 @@ defineExpose({ reload: load })
         <select v-model="overlayFilter" class="bar-select" aria-label="Filter by overlays">
           <option value="">All overlays</option>
           <option value="none">No overlays on any piece</option>
-          <option value="missing">Plan adds overlays, none drawn yet</option>
+          <option value="missing">Should have overlays, doesn't</option>
           <optgroup v-if="overlayPresets.length" label="Overlay preset">
             <option v-for="p in overlayPresets" :key="p.name" :value="`p:${p.name}`">{{ p.name }} ({{ p.n }})</option>
           </optgroup>
@@ -621,6 +655,11 @@ defineExpose({ reload: load })
                     <span class="ov-name" :class="`ov-${l.state}`">{{ l.text }}</span>
                   </template>
                 </div>
+                <span v-if="r.overlays?.missing" class="conflict conflict-can" @click.stop>
+                  <span class="conflict-badge">{{ r.overlays.reason?.text || 'Should have overlays' }}</span>
+                  <button type="button" class="mini-btn" :disabled="busy || !canChange" title="Send this poster again with the overlays its plan wants" @click="overlayAction([it], 'fix-overlays')">Fix</button>
+                  <button type="button" class="mini-btn" :disabled="busy || !canChange" title="Stop flagging it until its plan changes" @click="overlayAction([it], 'overlays-fine')">This is fine</button>
+                </span>
               </td>
               <td :title="rulesTip(r)">
                 <div v-if="r.rules.length" class="rule-list">
@@ -661,6 +700,8 @@ defineExpose({ reload: load })
           <option value="rules">Back to rules</option>
         </select>
         <button v-if="pickedConflicts" type="button" class="list-btn" :disabled="busy" @click="keepMine(pickedItems)">Keep mine ({{ pickedConflicts }})</button>
+        <button v-if="pickedMissing" type="button" class="list-btn" :disabled="busy || !canChange" @click="overlayAction(pickedItems, 'fix-overlays')">Fix overlays ({{ pickedMissing }})</button>
+        <button v-if="pickedMissing" type="button" class="list-btn" :disabled="busy || !canChange" @click="overlayAction(pickedItems, 'overlays-fine')">This is fine ({{ pickedMissing }})</button>
         <button type="button" class="list-btn" :disabled="busy" @click="picked = new Set()">Clear</button>
       </template>
       <span v-if="notice" class="bulk-notice" role="status">{{ notice }}</span>

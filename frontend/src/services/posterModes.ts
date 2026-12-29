@@ -92,6 +92,18 @@ export function groupIdFor(
   return `lib:${server}:${libraryId}`
 }
 
+// v2.2.0: a MediUX import's "Poster overlays" box starts on the library's
+// choice: ticked when the library default draws overlays.
+export function libraryWantsOverlays(
+  groups: { members?: { serverId: string; libraryId: string }[]; posterModeDefault?: string | null }[] | null | undefined,
+  serverId: string,
+  libraryId: string | number | null | undefined,
+): boolean {
+  if (libraryId == null || libraryId === '') return false
+  const g = (groups || []).find(x => (x.members || []).some(m => m.serverId === (serverId || 'plex-1') && String(m.libraryId) === String(libraryId)))
+  return g?.posterModeDefault === 'overlay_only' || g?.posterModeDefault === 'mediux_overlay'
+}
+
 export type ModeItem = { tmdb_id?: number | string | null; tvdb_id?: number | string | null }
 
 /** mode null = clear the manual setting (follow the rules). Returns titles updated. */

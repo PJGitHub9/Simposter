@@ -21,6 +21,7 @@ import SquareArtModal from '../SquareArtModal.vue'
 import ThumbArtModal from '../ThumbArtModal.vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
+import { libraryWantsOverlays } from '@/services/posterModes'
 import { useActivity } from '@/stores/activity'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import type { MovieInput } from '@/services/types'
@@ -492,7 +493,8 @@ const overlayPreset = computed(() => info.value?.overlay_preset ?? null)
 const chosenOverlay = ref<PosterPreset | null>(null)
 // One import button (v1.9.44): "Overlays" is a choice next to it, starting on
 // what the title's poster has now (a followed set with overlays keeps them).
-const withOverlays = ref(false)
+// v2.2.0: a title not following yet starts on the library's choice.
+const withOverlays = ref(libraryWantsOverlays(settings.libraryGroups.value, ownServer.value, props.movie.library_id))
 watch(() => rowFor('poster'), r => { if (r && r.status === 'following') withOverlays.value = !!r.with_overlays })
 const posterTicked = computed(() => importPieces.value.includes('poster') || waitPieces.value.includes('poster'))
 const waitList = computed<(FollowPiece | 'title_card')[]>(() =>
