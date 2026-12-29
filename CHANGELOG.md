@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.22 (2026-12-29)
+
+### Fixed
+- **Preset names fit in the plan box**: the Overlays (and Preset) box beside From in Settings → Libraries and in tag rules was squeezed to half the row and cut off preset names ("simposter-main" showed as "simposter-mair"). It now grows to fit the name and moves under From when the row is too narrow; on phones each box keeps its own line. Pointing at a box shows the full choice, here and in the editor's Poster plan card.
+
 ## v2.1.21 (2026-12-29)
 
 ### Changed

@@ -327,6 +327,9 @@ const overlayExtra = computed(() => {
   const c = ovChoice.value
   return c && !ovList.value.some(p => keyOfPreset(p) === keyOfPreset(c)) ? c : null
 })
+// v2.1.22: the full preset name on hover (the card is narrow).
+const overlayPickTitle = computed(() => !overlaysOn.value ? 'None'
+  : ovChoice.value?.preset_name || 'No preset with overlays yet')
 async function onOverlayPick(ev: Event) {
   const v = (ev.target as HTMLSelectElement).value
   if (v === 'plan') return
@@ -421,7 +424,7 @@ watch(() => props.movie.key, () => {
       <label v-if="showOverlayPick" class="pp-field">
         <span class="pp-label">Overlays</span>
         <select class="pp-select" :value="overlayPickValue" :disabled="!groupLoaded || saving || posterChoice === 'set'"
-          aria-label="Overlays" @change="onOverlayPick">
+          aria-label="Overlays" :title="overlayPickTitle" @change="onOverlayPick">
           <option v-if="posterChoice === 'mediux'" value="">None</option>
           <option v-if="overlaysOn && !ovChoice" value="plan" disabled>No preset with overlays yet</option>
           <option v-if="overlayExtra" :value="keyOfPreset(overlayExtra)">{{ overlayExtra.preset_name }}</option>
