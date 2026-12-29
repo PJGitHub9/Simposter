@@ -26,18 +26,18 @@ flowchart TD
   OVS --> OUT
   MX --> OUT
   click SRV "../servers/index.html" "Media servers"
-  click GRP "../servers/library-groups.html" "Library groups"
-  click LIB "../guide/poster-plans.html#1-set-the-librarys-artwork-plan" "The artwork plan"
-  click TP "../how-it-works/poster-plan.html" "The poster plan gate"
+  click GRP "../servers/index.html#library-groups" "Library groups"
+  click LIB "../guide/poster-plans.html#the-boxes" "The artwork plan"
+  click TP "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
   click RULE "../guide/poster-plans.html#rules" "Poster plan rules"
-  click HAND "../guide/poster-plans.html#poster-plans" "Poster plans"
+  click HAND "../guide/poster-plans.html#the-plan-box" "Poster plans"
   click PRE "../guide/presets.html" "Presets"
-  click SRCS "../how-it-works/simposter-design.html#picking-the-art-and-the-fallbacks" "Picking the art"
+  click SRCS "../how-it-works/triggers.html#picking-the-art-and-the-fallbacks" "Picking the art"
   click OVL "../overlays/index.html" "Overlays"
-  click OVS "../overlays/other-artwork.html#posters-from-another-app" "Posters from another app"
+  click OVS "../guide/poster-plans.html#posters-from-another-app" "Posters from another app"
   click MX "../guide/mediux.html" "MediUX"
-  click KEEP "../how-it-works/skipped.html" "What's never touched"
-  click OUT "../servers/library-groups.html#sending-to-more-than-one-server" "Sending to more than one server"
+  click KEEP "../guide/poster-plans.html#whats-never-touched" "What's never touched"
+  click OUT "../servers/index.html#sending-to-more-than-one-server" "Sending to more than one server"
 ```
 
 <div class="sp-steps" markdown>
@@ -99,11 +99,11 @@ flowchart LR
   click T "../automation/webhooks.html#tautulli" "Tautulli"
   click S "../how-it-works/triggers.html#library-scans" "Library scans"
   click B "../how-it-works/triggers.html#batch-edit" "Batch Edit"
-  click R "../how-it-works/retries-and-upgrades.html#the-retry-queue" "The retry queue"
-  click O "../overlays/refresh.html" "Overlay Refresh"
+  click R "../how-it-works/triggers.html#the-retry-queue" "The retry queue"
+  click O "../overlays/other-artwork.html#overlay-refresh" "Overlay Refresh"
   click E "../how-it-works/triggers.html#the-editor" "The editor"
-  click G "../how-it-works/poster-plan.html" "The poster plan gate"
-  click M "../how-it-works/simposter-design.html" "Making a Simposter design"
+  click G "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
+  click M "../how-it-works/triggers.html#making-a-simposter-design" "Making a Simposter design"
 ```
 
 ## A new movie arrives, step by step
@@ -213,13 +213,13 @@ flowchart LR
   P --> S["4. Send to every server<br/>in the library group"]
   S --> A["5. Afterwards<br/>labels, extras, History,<br/>retry queue"]
   click T "../how-it-works/triggers.html" "Triggers"
-  click G "../how-it-works/poster-plan.html" "The poster plan gate"
-  click O "../overlays/other-artwork.html#how-server-poster--overlays-works" "How Server's poster + overlays works"
-  click M "../how-it-works/mediux.html" "MediUX paths"
-  click P "../how-it-works/simposter-design.html" "Making a Simposter design"
-  click S "../how-it-works/simposter-design.html#sending-and-afterwards" "Sending and afterwards"
-  click A "../how-it-works/retries-and-upgrades.html" "Retries, upgrades and changes"
-  click L "../how-it-works/skipped.html" "What's never touched"
+  click G "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
+  click O "../guide/poster-plans.html#how-server-poster--overlays-works" "How Server's poster + overlays works"
+  click M "../guide/mediux.html#mediux-paths" "MediUX paths"
+  click P "../how-it-works/triggers.html#making-a-simposter-design" "Making a Simposter design"
+  click S "../how-it-works/triggers.html#sending-and-afterwards" "Sending and afterwards"
+  click A "../how-it-works/triggers.html#retries-upgrades-and-changes" "Retries, upgrades and changes"
+  click L "../guide/poster-plans.html#whats-never-touched" "What's never touched"
 ```
 
 Each box is a link to its page. **⤢ Enlarge** opens the diagram full screen.

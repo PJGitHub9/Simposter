@@ -154,6 +154,14 @@ markdown_extensions:
 
 validation:
   nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn
+
+nav:
   - Home: index.md
   - Getting started:
       - The big picture: getting-started/big-picture.md
