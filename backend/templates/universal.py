@@ -1735,6 +1735,8 @@ def _prepare_overlays(
     # Whole-overlay conditions, checked once the context is built: [(conditions, elements, name)]
     gated: list = []
     config_names: list = []
+    # Which overlay each layer comes from (overlay_summary(drawn=...), v2.2.0-beta.31).
+    element_config: dict = {}
     for config_id in config_ids:
         try:
             overlay_config = db.get_overlay_config(config_id)
@@ -1751,6 +1753,8 @@ def _prepare_overlays(
                 logger.debug("[OVERLAY] Overlay '%s': %d layers %s", overlay_config.get("name"), len(elements),
                              [e.get("type", "unknown") for e in elements])
             config_elements = [e for e in elements if isinstance(e, dict)]
+            for e in config_elements:
+                element_config.setdefault(id(e), config_id)
             all_elements.extend(config_elements)
             if overlay_config.get("conditions"):
                 gated.append((overlay_config["conditions"], config_elements, overlay_config.get("name") or config_id))
@@ -1763,6 +1767,7 @@ def _prepare_overlays(
     ctx = overlay_engine.build_context(meta, elements=all_elements + [{"conditions": conds} for conds, _, _ in gated])
     # Every condition the item is checked against (layers and whole overlays), for overlay_summary(facts=...).
     ctx["_condition_elements"] = every_element + [{"conditions": conds} for conds, _, _ in gated]
+    ctx["_element_config"] = element_config
     gated_reasons: dict = {}
     for conds, config_elements, config_name in gated:
         failed = next((c for c in conds if isinstance(c, dict) and not overlay_engine.check_condition(c, ctx)), None)
@@ -1988,7 +1993,7 @@ def element_design(el: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[dict] = None,
-                    designs: Optional[dict] = None) -> list:
+                    designs: Optional[dict] = None, drawn: Optional[list] = None) -> list:
     """What the overlays would draw on this item right now: a list of
     {bucket, label, value, design} (design = short hash of the element's
     look settings, so restyling an element also counts as a change; its
@@ -1998,7 +2003,9 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
     overlays' conditions check (kept out of the summary/signature, so a value
     that changes without changing the poster isn't a change).
     `designs`, when given, is filled with {design hash: look settings}, so a
-    later check can say what was restyled."""
+    later check can say what was restyled.
+    `drawn`, when given, is filled with the ids of the overlays that drew at
+    least one layer (kept out of the summary/signature too; v2.2.0-beta.31)."""
     import hashlib
     import json
     from .. import overlay_engine as _oe
@@ -2017,6 +2024,12 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
         if facts is not None:
             from .. import overlay_engine
             facts.update(overlay_engine.condition_facts(ctx.get("_condition_elements") or [], ctx))
+        if drawn is not None:
+            owners = ctx.get("_element_config") or {}
+            for el in selected:
+                cid = owners.get(id(el))
+                if cid and cid not in drawn:
+                    drawn.append(cid)
         for el in selected:
             look = element_design(el)
             design = hashlib.sha1(json.dumps(look, sort_keys=True, default=str).encode()).hexdigest()[:12]

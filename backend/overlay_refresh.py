@@ -1266,6 +1266,10 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
             raise ValueError("Library group not found")
         restored = {}
         do_posters = scope in ("all", "posters")
+        if only_keys is not None and not any(not str(k).startswith(("card:", "thumb:")) for k in only_keys):
+            # v2.2.0-beta.31: only title cards / thumb art picked (an overlay edit
+            # that touches no poster): skip the group's poster housekeeping.
+            do_posters = False
         if do_posters:
             prune_without_overlays(group_pairs(group))
             restored = {} if remove else restore_parked(group_pairs(group))

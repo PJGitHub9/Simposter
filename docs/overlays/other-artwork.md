@@ -72,6 +72,7 @@ Overlay Refresh redraws their overlays when what they show changes, draws them o
     | The server's own | Reads it again from your server, and checks and draws its overlays when the library draws them. Simposter can't bring in a newer image for a card it didn't send. |
 
 - **Turning it off**: set Overlays back to None (or a rule's Title cards to Don't send or Send them). The next Overlay Refresh run puts each episode's own image back.
+- **After you edit an overlay or a title card preset**: the refresh Simposter offers only lists the shows whose title cards the edit can change: cards that showed that overlay at their last check (restyled, moved, or no longer matching) and cards whose values match the overlay's rules as saved now. The other shows are left out, and the offer says how many. When Simposter can't tell (a rule on a value it didn't note, an overlay with groups or suppress, or cards not checked since v2.2.0-beta.31), those cards are checked as before. A card that gets closer to a date in a rule (a Maintainerr removal date) isn't an edit: the scheduled refresh picks it up.
 - **Results**: the run lists each card as "Show S01E05", and the Overlay Refresh page counts the title cards that have overlays. **Re-send all** draws every card again, and **Refresh these** after a check includes the title cards it found. Re-sending or removing selected posters leaves the title cards alone.
 
 ## Overlays on thumb art

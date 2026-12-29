@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.2.0-beta.31 (2026-12-29)
+
+### Changed
+- **Overlay Refresh after an overlay or title card preset edit only checks the title cards the edit can change.** Each title card record now also keeps which overlays drew on it and the values their rules checked at its last check (new columns `drawn` and `facts` in `title_card_overlays`, kept out of the signature, so nothing is redrawn because of them). After you save an overlay, the refresh offer (`/api/overlay-refresh/by-overlay`) lists only cards that drew it before or whose values pass its rules as saved now; a preset edit (`/by-preset` with the old list) only lists cards that drew an overlay that was taken out, moved or reordered, or that an added overlay's rules match. Cards checked before this version, rules on a value that wasn't noted, and overlays using group/weight or suppress are checked as before. The offer says how many shows were left out. Before, an edit checked every card of the preset (about 50 ms per card, 15 minutes or more on a large library).
+- A refresh started for title cards only skips the library group's poster housekeeping (tracking other servers' copies, bringing back parked posters).
+
+### Fixed
+- A title card whose overlays didn't change is now settled before any image work: no clean copy is read from disk and nothing is downloaded (every scheduled run used to read every card's kept copy). The checked values of unchanged cards are written once per show, only when they moved.
+- A redraw that comes out byte for byte the same as the card Simposter last sent (new column `sent_hash`) isn't uploaded again.
+
 ## v2.2.0-beta.30 (2026-12-29)
 
 Brings over v2.1.24 from dev (PR 130 by Xornop; its notes follow). Where it met this branch's own changes, both were kept:

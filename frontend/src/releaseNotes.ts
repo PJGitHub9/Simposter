@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.31',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'After you edit an overlay or a title card preset, the refresh Simposter offers only checks the title cards the edit can change, instead of every card that uses the preset. The offer says how many shows were left out. Cards not checked since this version are checked once more as before.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Overlay Refresh no longer reads every title card\'s kept copy from disk when nothing changed, and a card that would come out exactly the same isn\'t sent again.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.30',
     date: '2026-12-29',
     sections: [

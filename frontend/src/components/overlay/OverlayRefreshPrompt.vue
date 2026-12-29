@@ -14,6 +14,7 @@ interface PromptGroup {
   running: boolean
   card_shows?: number  // v1.9.128: shows whose title cards have this overlay
   card_presets?: string[]  // the title card presets those cards were drawn with
+  card_skipped?: number  // v2.2.0-beta.31: show copies whose title cards this edit can't change
   thumb_titles?: number  // v1.9.137: titles whose thumb art has this overlay
   thumb_presets?: string[]  // the thumb art presets it was drawn with
 }
@@ -54,11 +55,20 @@ const cardLine = computed(() => {
   if (!n) return ''
   const shows = props.groups.flatMap(g => g.items.filter(i => i.kind === 'card').map(i => i.title))
   const presets = [...new Set(props.groups.flatMap(g => g.card_presets || []))]
-  const who = n === 1 && shows.length === 1 ? shows[0] : `${n} shows`
-  const verb = n === 1 ? 'uses' : 'use'
-  if (!presets.length) return `${who} ${verb} this overlay on their title cards.`
+  // v2.2.0-beta.31: only shows whose title cards this edit can change are counted.
+  const whose = n === 1 && shows.length === 1 ? `${shows[0]}'s title cards` : n === 1 ? "1 show's title cards" : `The title cards of ${n} shows`
+  if (!presets.length) return `${whose} can change with this edit.`
   const via = presets.length === 1 ? `the title card preset ${quoted(presets)[0]}` : `the title card presets ${andList(quoted(presets))}`
-  return `${who} ${verb} this overlay on ${n === 1 ? 'its' : 'their'} title cards, through ${via}.`
+  return `${whose} can change with this edit (through ${via}).`
+})
+
+// v2.2.0-beta.31: only the title cards the edit can change are listed.
+const skippedLine = computed(() => {
+  const n = props.groups.reduce((m, g) => m + (g.card_skipped || 0), 0)
+  if (!n) return ''
+  return n === 1
+    ? "1 other show's title cards can't change with this edit, so they're left out."
+    : `${n} other shows' title cards can't change with this edit, so they're left out.`
 })
 
 const thumbLine = computed(() => {
@@ -120,6 +130,7 @@ async function refreshNow() {
           <p class="hint">
             <template v-if="posterLine">{{ posterLine }} </template>
             <template v-if="cardLine">{{ cardLine }} </template>
+            <template v-if="skippedLine">{{ skippedLine }} </template>
             <template v-if="thumbLine">{{ thumbLine }} </template>
             A refresh checks them again and only re-sends the ones that come out different.
           </p>
