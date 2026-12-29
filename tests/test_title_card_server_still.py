@@ -136,5 +136,24 @@ def test_jellyfin_lookup_prefers_pictures_without_text():
     assert got[0][0].endswith("/Items/e1/RemoteImages") and got[0][1]["type"] == "Primary"
 
 
+def test_a_dead_online_picture_falls_back_to_the_backdrop():
+    from backend import rendering
+    tc = _setup()
+    REMOTE.update(e1=["https://x/gone.jpg"], e2=["https://x/gone.jpg"])
+    fetch = rendering._download_image
+
+    def dead(url):
+        if url == "https://x/gone.jpg":
+            raise RuntimeError("404")
+        return fetch(url)
+    rendering._download_image = dead
+    try:
+        assert _near(tc.preview_card("jf", "L", 77, None, "tc")["image"], BLUE)
+        _make(tc)
+    finally:
+        rendering._download_image = fetch
+    assert _near(SERVER["e1"], BLUE) and _near(SERVER["e2"], BLUE)
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

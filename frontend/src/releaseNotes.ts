@@ -22,6 +22,7 @@ export const releaseNotes: ReleaseNote[] = [
           'Maintainerr leaving dates no longer go missing on title cards and season posters when a show\'s TMDb or TVDB ids differ.',
           'The predicted size of a full backup now comes from your last backup, so it\'s much closer.',
           'A preset with its logo turned off now says No logo instead of Any.',
+          'Thanks to Xornop for these fixes (PR 130).',
         ],
       },
     ],

@@ -1072,13 +1072,36 @@ def preview_card(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     info = _season_episodes(int(tmdb_id), sn).get(en) or {}
     title = copies[0].get("title") or ""
     images = batch_art.title_images(str(copies[0].get("rating_key") or ""), int(tmdb_id), True)
-    bg = (info.get("still") or server_still([(c, ep)], {c["server_id"]: _sent_rows(c["server_id"])})[0]
-          or batch_art._pick(images.get("backdrops") or []))
+    fallback_bg = batch_art._pick(images.get("backdrops") or [])
+    bg = info.get("still")
+    from_server = False
+    if not bg:
+        # Every copy, as render_cards does: the still may be on another server.
+        targets = [(c, ep)]
+        for other in able[1:]:
+            try:
+                match = next((e for e in episodes(other["server_id"], other["rating_key"])
+                              if int(e["season"]) == sn and int(e["episode"]) == en), None)
+            except Exception as e:
+                logger.debug("[TITLE_CARDS] Episodes of %s on %s: %s", title, other["server_id"], e)
+                match = None
+            if match:
+                targets.append((other, match))
+        bg = server_still(targets, {t["server_id"]: _sent_rows(t["server_id"]) for t, _e in targets})[0]
+        from_server = bool(bg)
+    bg = bg or fallback_bg
     if not bg:
         return {"error": "No episode still on TMDb or your media server and no backdrop on TMDb or your media server"}
     ep_title = info.get("name") or ep.get("title") or f"Episode {en}"
-    data = design_card(preset_opts, bg, batch_art.pick_logo_url(images, preset_opts), title, copies[0].get("year"),
-                       sn, en, ep_title)
+    logo_url = batch_art.pick_logo_url(images, preset_opts)
+    try:
+        data = design_card(preset_opts, bg, logo_url, title, copies[0].get("year"), sn, en, ep_title)
+    except Exception as e:
+        if not (from_server and fallback_bg):
+            raise
+        # The server's picture couldn't be read (say a dead online link): the backdrop.
+        logger.info("[TITLE_CARDS] Preview of %s: the server's picture failed (%s), using the backdrop", title, e)
+        data = design_card(preset_opts, fallback_bg, logo_url, title, copies[0].get("year"), sn, en, ep_title)
     from . import title_card_overlays as tco
     ids, below = tco.option_lists(preset_opts)
     if ids:
@@ -1177,7 +1200,18 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             try:
                 data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)
             except Exception as e:
-                out["errors"].append(f"{label}: {e}")
+                if bg_from in ("TMDb", "the show's backdrop") or not fallback_bg:
+                    out["errors"].append(f"{label}: {e}")
+                else:
+                    # The server's picture couldn't be read (say a dead online
+                    # link from Jellyfin's lookup): the backdrop, as before.
+                    logger.info("[TITLE_CARDS] %s %s: %s failed (%s), using the show's backdrop",
+                                title or item_key, label, bg_from, e)
+                    bg, bg_from = fallback_bg, "the show's backdrop"
+                    try:
+                        data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)
+                    except Exception as e2:
+                        out["errors"].append(f"{label}: {e2}")
         ok = False
         for c, ep in targets if data else []:
             try:
