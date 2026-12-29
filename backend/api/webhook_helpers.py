@@ -492,12 +492,24 @@ def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, li
     if not auto_send:
         logger.info("[WEBHOOK] %s is overlay-only and sending is off for this webhook; nothing sent", log_title)
         return True
-    if not preset_id:
+    from .. import overlay_only
+    # v2.2.0: the same overlays as the first draw and drift (the preset last
+    # drawn, the rule's, the last sent, the library's overlay preset); the
+    # preset this webhook came with stands where the design preset stood.
+    try:
+        state = db.get_overlay_state(server_id or "plex-1", str(rating_key), None) or {}
+    except Exception:
+        state = {}
+    chosen = overlay_only.resolve_preset(state, "tv" if is_tv else "movie", tmdb_id, server_id or "plex-1",
+                                         library_id, str(rating_key),
+                                         last_resort={"template_id": template_id, "preset_id": preset_id}
+                                         if preset_id else None)
+    if not chosen or not chosen.get("preset_id"):
         logger.info("[WEBHOOK] %s is overlay-only but no preset is known; nothing sent", log_title)
         return True
-    from .. import overlay_only
-    res = overlay_only.apply_for_title(server_id or "plex-1", rating_key, library_id, is_tv, template_id or "uniformlogo",
-                                       preset_id, source, include_series=True, include_seasons=bool(is_tv and include_seasons),
+    res = overlay_only.apply_for_title(server_id or "plex-1", rating_key, library_id, is_tv,
+                                       chosen.get("template_id") or "uniformlogo", chosen["preset_id"], source,
+                                       include_series=True, include_seasons=bool(is_tv and include_seasons),
                                        affected_seasons=affected_seasons, other_copies=other_copies,
                                        tmdb_id=tmdb_id, tvdb_id=tvdb_id, title_hint=title, year_hint=year)
     logger.info("[WEBHOOK] %s is overlay-only: %s (%d poster%s)", log_title, res["status"], len(res["results"]),

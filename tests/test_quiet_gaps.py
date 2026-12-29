@@ -158,10 +158,66 @@ def test_keep_server_with_overlays_sweep_draws_nothing():
     assert drawn == [], drawn
 
 
+def _webhook_overlay(rule_preset=None, preset_id="pj"):
+    from backend import overlay_only, piece_plan
+    from backend.api import webhook_helpers as wh
+    got = []
+    real = (overlay_only.apply_for_title, piece_plan.title_rule, db.get_last_plex_send_preset,
+            mx.library_overlay, overlay_only.overlay_design_preset)
+    overlay_only.apply_for_title = lambda *a, **k: got.append((a[4], a[5])) or {"status": "ok", "results": [{}]}
+    piece_plan.title_rule = lambda *a, **k: ({"mode": "overlay_only", "overlayPresetId": rule_preset}
+                                             if rule_preset else None)
+    db.get_last_plex_send_preset = lambda *a, **k: None
+    mx.library_overlay = lambda *a, **k: None
+    overlay_only.overlay_design_preset = lambda *a, **k: {"template_id": "uniformlogo", "preset_id": "libdesign"}
+    try:
+        stop = wh._handle_poster_mode("overlay_only", "plex-1", "77", "2", False, "uniformlogo", preset_id, True,
+                                      tmdb_id=5)
+    finally:
+        (overlay_only.apply_for_title, piece_plan.title_rule, db.get_last_plex_send_preset,
+         mx.library_overlay, overlay_only.overlay_design_preset) = real
+    assert stop is True
+    return got
+
+
+def test_webhook_overlay_uses_rule_overlay_first():
+    """The same overlays as the first draw and drift: the rule's overlay preset beats the design preset."""
+    assert _webhook_overlay(rule_preset="ovp") == [("uniformlogo", "ovp")]
+
+
+def test_webhook_overlay_uses_url_preset_last():
+    """Nothing else known: the preset the webhook came with (an old per-preset address, or the design preset)."""
+    assert _webhook_overlay() == [("uniformlogo", "pj")]
+    # No preset with the webhook either: the library's design preset, as the first draw does.
+    assert _webhook_overlay(preset_id=None) == [("uniformlogo", "libdesign")]
+
+
+def test_new_jellyfin_item_uses_rule_overlay():
+    from backend import auto_generate, overlay_only, piece_plan
+    got = []
+    real = (overlay_only.apply_for_title, piece_plan.title_rule, db.poster_already_sent, mx.library_overlay)
+    overlay_only.apply_for_title = lambda *a, **k: got.append(a[5]) or {"status": "ok", "results": []}
+    piece_plan.title_rule = lambda *a, **k: {"mode": "overlay_only", "overlayPresetId": "ovp"}
+    db.poster_already_sent = lambda *a, **k: False
+    results = {"processed": 0, "skipped": 0, "failed": 0}
+    try:
+        auto_generate._overlay_only_new_item("jellyfin-1", "L1", "movie", {"rating_key": "j1", "title": "X", "tmdb_id": 5},
+                                             {"template_id": "uniformlogo", "preset_id": "cfgp"}, results)
+        assert got == ["ovp"], got
+        piece_plan.title_rule = lambda *a, **k: None
+        mx.library_overlay = lambda *a, **k: None
+        auto_generate._overlay_only_new_item("jellyfin-1", "L1", "movie", {"rating_key": "j2", "title": "Y", "tmdb_id": 6},
+                                             {"template_id": "uniformlogo", "preset_id": "cfgp"}, results)
+        assert got == ["ovp", "cfgp"], got
+    finally:
+        overlay_only.apply_for_title, piece_plan.title_rule, db.poster_already_sent, mx.library_overlay = real
+
+
 TESTS = [test_unset_fallback_uses_design_preset, test_queue_merge_prefers_targeted, test_sweep_keeps_old_fallback,
          test_overlays_missing_still_sends_mediux, test_overlays_missing_sweep_sends_nothing,
          test_keep_server_with_overlays_draws_once, test_keep_server_with_overlays_sweep_draws_nothing,
-         test_sweeps_are_marked]
+         test_webhook_overlay_uses_rule_overlay_first, test_webhook_overlay_uses_url_preset_last,
+         test_new_jellyfin_item_uses_rule_overlay, test_sweeps_are_marked]
 
 if __name__ == "__main__":
     _harness.run(TESTS)
