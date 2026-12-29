@@ -33,7 +33,7 @@ def setup(sets):
     mf.schedule_check = lambda: True
     custom_posters._upload_as_is = lambda c, is_tv, si, data, title, year, is_collection=False, source="x": \
         calls.setdefault("poster", []).append(data.decode())
-    poster_mode.set_manual = lambda *a: None
+    poster_mode.set_manual = lambda *a, **k: None
 
     class FakeClient:
         def upload_image(self, item_id, itype, data, ctype, is_collection=False):
