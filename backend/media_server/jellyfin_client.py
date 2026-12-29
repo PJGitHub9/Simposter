@@ -509,6 +509,16 @@ class JellyfinClient(MediaServerClient):
             return None
         raise RuntimeError(f"the server answered {r.status_code}")
 
+    def remote_image_urls(self, item_id: str) -> List[str]:
+        """The pictures the server's own metadata providers have for an item's
+        Primary image (an episode's still), best first, those without text
+        before those with a language. Raises on a failed request."""
+        r = requests.get(f"{self.url}/Items/{item_id}/RemoteImages", headers=self._headers(),
+                         params={"type": "Primary", "limit": 20}, timeout=30)
+        r.raise_for_status()
+        found = [i for i in r.json().get("Images") or [] if str(i.get("Url") or "").startswith(("http://", "https://"))]
+        return [i["Url"] for i in sorted(found, key=lambda i: bool(i.get("Language")))]
+
     def remove_label(self, item_id: str, label: str, content_type: Optional[str] = None) -> bool:
         # Deliberately a no-op -- no Jellyfin/Emby tag-write mechanism is
         # confirmed to exist in practice. Simposter's own dedup doesn't need
