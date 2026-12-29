@@ -26,9 +26,9 @@
         "links": [["The Poster box", "guide/poster-plans.md#the-boxes"], ["Presets", "guide/presets.md"], ["Your first poster", "getting-started/first-poster.md"]]
       },
       "r-overlays": {
-        "r": "Server poster + overlays",
+        "r": "Keep the server's poster, add overlays",
         "d": "Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose, and sends that: no logo, text or effects of its own.",
-        "links": [["Posters from another app", "overlays/other-artwork.md#posters-from-another-app"], ["How Server poster + overlays works", "overlays/other-artwork.md#how-server-poster--overlays-works"]]
+        "links": [["Posters from another app", "overlays/other-artwork.md#posters-from-another-app"], ["How Keep the server's poster, add overlays works", "overlays/other-artwork.md#how-server-poster--overlays-works"]]
       },
       "r-keep": {
         "r": "Keep server poster",
@@ -37,7 +37,7 @@
       },
       "r-mediux": {
         "r": "MediUX",
-        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. Until then says what a title gets while none of them has it: keep the server's poster, or make it with a preset.",
+        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a preset.",
         "links": [["MediUX", "guide/mediux.md"], ["Rank your creators", "guide/mediux.md#turn-it-on-and-rank-your-creators"], ["MediUX paths", "how-it-works/mediux.md"]]
       },
       "r-rules": {
@@ -186,8 +186,8 @@
         "links": [["How overlays fit in", "overlays/index.md#how-overlays-fit-in"], ["Starter overlay gallery", "overlays/gallery.md"]]
       },
       "r-server": {
-        "r": "Server poster + overlays",
-        "d": "Set the titles' poster plan to Server poster + overlays (by hand, in Batch Edit, or with a label or tag rule). Simposter draws only the preset's overlays on the other app's poster.",
+        "r": "Keep the server's poster, add overlays",
+        "d": "Set the titles' poster plan to Keep the server's poster, add overlays (by hand, in Batch Edit, or with a label or tag rule). Simposter draws only the preset's overlays on the other app's poster.",
         "links": [["Posters from another app", "overlays/other-artwork.md#posters-from-another-app"]]
       },
       "r-cards": {
@@ -239,7 +239,7 @@
       "q-hook2": {
         "q": "What comes after it?",
         "a": [
-          {"t": "A [MODE] line: Keep server poster, or Server poster + overlays", "go": "r-plan"},
+          {"t": "A [MODE] line: Keep server poster, or Keep the server's poster, add overlays", "go": "r-plan"},
           {"t": "It couldn't find the title, or had nowhere to look", "go": "r-notfound"},
           {"t": "Something about a preset, or nothing at all", "go": "r-preset"}
         ]

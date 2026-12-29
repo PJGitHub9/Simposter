@@ -6,8 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { thumbSlot } from '@/services/thumbTargets'
 import type { MovieInput } from '@/services/types'
 import { stopFollowing } from '@/services/mediuxFollow'
-import OverlayPresetSelect from '@/components/title/OverlayPresetSelect.vue'
-import type { PosterPreset } from '@/services/titleWindow'
+import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 
 const props = defineProps<{ movie: MovieInput }>()
 
@@ -40,8 +39,15 @@ const modeItems = computed(() => [{ tmdb_id: props.movie.tmdb_id, tvdb_id: props
 const hasIds = computed(() => !!(props.movie.tmdb_id || props.movie.tvdb_id))
 // Where the mode came from: set by hand, the rule that matched, or the default
 // (no stored mode and no rule match is Full).
-const sourceText = computed(() =>
-  modeReasonText(reason.value) || (mode.value === 'full' ? 'default, no rule matches' : 'set by a rule'))
+// v2.1.19: set by hand beats a tag rule, which beats the library default.
+const sourceText = computed(() => {
+  const r = modeReasonText(reason.value)
+  if (r === 'set by hand') return 'Set by hand'
+  if (r === 'library default') return 'Library default'
+  if (r) return `Tag rule: ${r}`
+  return mode.value === 'full' ? 'Library default' : 'Set by a rule'
+})
+const isManual = computed(() => reason.value === 'manual')
 
 async function loadGroup() {
   const seq = ++loadSeq
@@ -137,7 +143,9 @@ async function loadPlan() {
 // The picker's value: MediUX's followed set is its own entry (it is changed from the follow line).
 const posterChoice = computed(() => {
   const p = plan.value
-  if (!p) return mode.value === 'overlay_only' || mode.value === 'leave_alone' ? 'server' : mode.value.startsWith('mediux') ? 'mediux' : 'design'
+  if (mode.value === 'leave_alone') return 'leave'
+  if (!p) return mode.value === 'overlay_only' ? 'server' : mode.value.startsWith('mediux') ? 'mediux' : 'design'
+  if (p.poster === 'server' && !p.overlays) return 'leave'
   return p.poster === 'mediux' && p.mediux?.pick === 'set' ? 'set' : p.poster
 })
 const overlaysOn = computed(() => (plan.value ? !!plan.value.overlays : mode.value === 'overlay_only' || mode.value === 'mediux_overlay'))
@@ -147,6 +155,7 @@ const saveMsg = ref('')
 function modeFor(poster: string, overlays: boolean): PosterMode | null {
   if (poster === 'design') return 'full'
   if (poster === 'server') return overlays ? 'overlay_only' : 'leave_alone'
+  if (poster === 'leave') return 'leave_alone'
   if (poster === 'mediux') return overlays ? 'mediux_overlay' : 'mediux'
   return null // 'set': changed from the follow line
 }
@@ -182,8 +191,8 @@ async function setMode(next: PosterMode | null) {
   saving.value = true
   saveMsg.value = ''
   try {
-    // From the editor a MediUX plan waits for Apply (v1.9.35).
-    await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, true)
+    // v2.1.19: no Apply step. The plan starts at once, and a Simposter design is sent now.
+    await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, false, true)
     await reloadMode()
     await loadPlan()
     saveMsg.value = 'Saved'
@@ -194,6 +203,23 @@ async function setMode(next: PosterMode | null) {
     setTimeout(() => { saveMsg.value = '' }, 2500)
   }
 }
+async function backToRules() {
+  if (!confirm('Go back to the tag rules or the library default for this title? Its poster is sent again by that plan.')) return
+  await setMode(null)
+}
+
+// "Why this poster" (v2.1.19): where the plan comes from, what it does, and
+// when Simposter last sent the poster (shown in your own time).
+const lastSendText = computed(() => {
+  const l = (plan.value as { last_send?: { kind: string; preset_id?: string | null; at?: string | null } | null } | null)?.last_send
+  if (!l || !l.at) return plan.value ? "Simposter hasn't sent this poster yet." : ''
+  const d = new Date(String(l.at).replace(' ', 'T') + (String(l.at).endsWith('Z') ? '' : 'Z'))
+  const when = isNaN(d.getTime()) ? String(l.at) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const what = l.kind === 'overlays' ? 'Overlays last drawn' : 'Poster last sent'
+  return `${what} ${when}${l.preset_id ? ` (${l.preset_id})` : ''}.`
+})
+const whyText = computed(() => (plan.value as { why?: string } | null)?.why || '')
+
 // "If it changes on the server", per title (v1.9.38). '' = the default.
 async function setOnChange(value: string) {
   saving.value = true
@@ -296,6 +322,34 @@ const ovAuto = computed(() => {
   const o = plan.value?.design_preset
   return o?.preset_id ? { template_id: o.template_id || 'uniformlogo', preset_id: o.preset_id, preset_name: o.preset_name || o.preset_id } : null
 })
+// v2.1.21: the plan box's Overlays picker: None (MediUX only) or a preset with overlays.
+const ovList = ref<PosterPreset[]>([])
+getPosterPresets().then(l => { ovList.value = l.filter(p => p.has_overlays) }).catch(() => { ovList.value = [] })
+const keyOfPreset = (p: { template_id?: string; preset_id: string }) => `${p.template_id || 'uniformlogo'}:${p.preset_id}`
+const showOverlayPick = computed(() => posterChoice.value === 'mediux' || posterChoice.value === 'server'
+  || (posterChoice.value === 'set' && overlaysOn.value))
+const overlayPickValue = computed(() => {
+  if (!overlaysOn.value) return ''
+  return ovChoice.value ? keyOfPreset(ovChoice.value) : 'plan'
+})
+const overlayExtra = computed(() => {
+  const c = ovChoice.value
+  return c && !ovList.value.some(p => keyOfPreset(p) === keyOfPreset(c)) ? c : null
+})
+async function onOverlayPick(ev: Event) {
+  const v = (ev.target as HTMLSelectElement).value
+  if (v === 'plan') return
+  if (!v) { await choose(posterChoice.value, false); return }
+  const p = ovList.value.find(x => keyOfPreset(x) === v) || (overlayExtra.value && keyOfPreset(overlayExtra.value) === v ? overlayExtra.value : null)
+  if (!p) return
+  if (!overlaysOn.value) await choose(posterChoice.value, true)
+  await pickOverlays(p)
+}
+// "If missing" isn't set per title: the tag rule's or the library's choice applies.
+const missingText = computed(() => {
+  const d = plan.value?.design_preset?.preset_name
+  return d ? `Simposter design: ${d}` : "Keep the server's"
+})
 async function pickOverlays(p: PosterPreset | null) {
   if (!p || saving.value) return
   saving.value = true
@@ -318,14 +372,6 @@ async function pickOverlays(p: PosterPreset | null) {
     setTimeout(() => { saveMsg.value = '' }, 4000)
   }
 }
-
-const overlayText = computed(() => {
-  const p = plan.value
-  if (posterChoice.value === 'design') return "from the design's own preset"
-  if (!overlaysOn.value || canPickOverlays.value) return ''
-  const name = p?.overlay_preset?.preset_name
-  return name ? `from ${name}` : 'no preset with overlays yet'
-})
 
 // Overlay only: which preset Simposter redraws on its own (v1.9.13).
 const ooPreset = ref<OverlayOnlyPreset | null>(null)
@@ -369,28 +415,31 @@ watch(() => props.movie.key, () => {
       <span class="pp-origin">{{ plan?.origin === 'following' ? 'following a MediUX set' : sourceText }}</span>
     </div>
 
-    <label class="pp-field">
-      <span class="pp-label">Poster from</span>
-      <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving"
-        @change="choose(($event.target as HTMLSelectElement).value, overlaysOn, $event)">
-        <option value="design" title="Simposter makes the poster with one of your poster presets.">Simposter design</option>
-        <option value="mediux" title="Your highest-ranked MediUX creator that has it; if none does, the library's design preset. Upgrades when a better-ranked creator posts.">MediUX</option>
-        <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
-        <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded).">Keep server poster</option>
-      </select>
-    </label>
-
-    <label class="pp-check" :class="{ dim: posterChoice === 'design' || posterChoice === 'set' }">
-      <input type="checkbox" :checked="overlaysOn || posterChoice === 'design'"
-        :disabled="!groupLoaded || saving || posterChoice === 'design' || posterChoice === 'set'"
-        @change="choose(posterChoice, ($event.target as HTMLInputElement).checked)" />
-      <span>Overlays<template v-if="overlayText">: {{ overlayText }}</template></span>
-    </label>
-    <label v-if="canPickOverlays" class="pp-field">
-      <span class="pp-label">Overlays from</span>
-      <OverlayPresetSelect v-model="ovChoice" :auto-preset="ovAuto" :disabled="!groupLoaded || saving" no-default
-        @picked="pickOverlays" />
-    </label>
+    <div class="pp-box">
+      <label class="pp-field">
+        <span class="pp-label">From</span>
+        <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving" aria-label="Poster from"
+          @change="choose(($event.target as HTMLSelectElement).value, ($event.target as HTMLSelectElement).value === 'server' || overlaysOn, $event)">
+          <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
+          <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
+          <option value="design" title="Simposter makes the poster with one of your poster presets, overlays included">Simposter design</option>
+          <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
+          <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
+        </select>
+      </label>
+      <label v-if="showOverlayPick" class="pp-field">
+        <span class="pp-label">Overlays</span>
+        <select class="pp-select" :value="overlayPickValue" :disabled="!groupLoaded || saving || posterChoice === 'set'"
+          aria-label="Overlays" @change="onOverlayPick">
+          <option v-if="posterChoice === 'mediux'" value="">None</option>
+          <option v-if="overlaysOn && !ovChoice" value="plan" disabled>No preset with overlays yet</option>
+          <option v-if="overlayExtra" :value="keyOfPreset(overlayExtra)">{{ overlayExtra.preset_name }}</option>
+          <option v-for="p in ovList" :key="keyOfPreset(p)" :value="keyOfPreset(p)">{{ p.preset_name }}{{ ovAuto && keyOfPreset(ovAuto) === keyOfPreset(p) ? ' (library default)' : '' }}</option>
+        </select>
+      </label>
+      <p v-else-if="posterChoice === 'design'" class="pp-line">Preset: the one picked in the editor, overlays included</p>
+      <p v-if="posterChoice === 'mediux'" class="pp-line pp-sub" title="Set in the tag rule or in Settings, Libraries">If missing: <strong>{{ missingText }}</strong></p>
+    </div>
 
     <template v-if="plan && (plan.on_change_options?.length || 0) > 1">
       <label class="pp-field">
@@ -419,7 +468,10 @@ watch(() => props.movie.key, () => {
       </div>
     </div>
 
-    <p v-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
+    <p v-if="whyText && !pausedText" class="pm-note pp-now"><b>Why this poster:</b> {{ whyText }} {{ lastSendText }}</p>
+    <p v-else-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
+    <button v-if="isManual" type="button" class="pp-btn subtle pp-back" :disabled="saving || !groupLoaded"
+      title="Clear the plan set by hand, so the tag rules or the library default decide again" @click="backToRules">Back to rules</button>
 
     <div v-if="plan?.pieces_plan?.pieces?.length" class="pp-pieces">
       <span class="pp-label">Plan</span>
@@ -437,8 +489,6 @@ watch(() => props.movie.key, () => {
     </div>
 
     <div class="pp-actions">
-      <button v-if="reason === 'manual' && plan?.origin !== 'following'" type="button" class="pp-link" :disabled="saving" title="Clear the choice made here; the library's rules (or Simposter design) apply"
-        @click="setMode(null)">Use library rules</button>
       <span v-if="saveMsg" class="pp-msg">{{ saveMsg }}</span>
     </div>
 
@@ -450,7 +500,7 @@ watch(() => props.movie.key, () => {
     </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this poster alone; sending will still replace it.</p>
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
-      The preview shows what MediUX sends; nothing is sent until you click Apply.
+      Simposter sends MediUX's poster as soon as one of your ranked creators has it.
     </p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}
@@ -517,6 +567,9 @@ watch(() => props.movie.key, () => {
   background: var(--accent); color: #111; font-size: var(--fs-meta); cursor: pointer;
 }
 .pp-btn.subtle { background: transparent; color: var(--text); }
+.pp-back { align-self: flex-start; margin-top: 4px; }
+.pp-box { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.pp-sub { padding-left: 8px; border-left: 2px solid var(--border); }
 .pp-btn:disabled { opacity: 0.6; }
 .poster-mode-line {
   display: flex;

@@ -6,6 +6,7 @@
 // Title cards piece and Title card overlays).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import { newRequestId } from '@/services/batchEdit'
 
 interface Title { key: string; title?: string; tmdb_id?: number | string | null; tvdb_id?: number | string | null }
 type Preset = { id: string; name: string; overlays: boolean }
@@ -100,6 +101,8 @@ async function run() {
     shows,
     preset_id: presetId.value,
     skip_followed: skipFollowed.value,
+    // v2.1.14: one id per press, so a request the browser sends again runs once.
+    request_id: newRequestId(),
   }
   try {
     const res = await fetch(`${apiBase}/api/title-cards/batch`, {

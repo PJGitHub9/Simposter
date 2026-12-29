@@ -1231,13 +1231,26 @@ def api_thumb_art_status(ids: List[str] = Body(..., embed=True)):
 
 @router.post("/movies/labels/bulk")
 def api_movie_labels_bulk(movie_keys: List[str] = Body(...)):
-    """Get labels for multiple movies at once."""
+    """Get labels for multiple movies (or shows: the TV page uses it too) at
+    once. Labels are read from Plex, like /movie/{key}/labels: a Jellyfin,
+    Emby or Silo item has none here (v2.1.17: it was sent to Plex anyway, and
+    on a setup with no Plex every item failed with "Invalid URL"). With no
+    Plex set up, the labels the last scan stored are returned."""
+    from .. import database as db
+    from ..config import plex_is_set_up
     try:
         results = {}
-        
+        plex_ok = plex_is_set_up()
+
         # Batch process the labels to avoid individual API calls
         for movie_key in movie_keys:
             try:
+                if db.get_server_id_for_rating_key(movie_key) != "plex-1":
+                    results[movie_key] = []
+                    continue
+                if not plex_ok:
+                    results[movie_key] = db.get_movie_labels(movie_key) or db.get_tv_labels(movie_key)
+                    continue
                 # Direct label fetching without going through the API endpoint
                 url = f"{settings.PLEX_URL}/library/metadata/{movie_key}"
                 r = plex_session.get(url, headers=plex_headers(), timeout=10)

@@ -162,6 +162,26 @@ function posterBy(r: Row): string {
   return r.poster.creator || r.poster.preset || ''
 }
 
+// v2.1.21: "Why this poster" on hover, like the editor: where the plan comes
+// from, what the poster is now, and when Simposter last sent it.
+function whyTitle(r: Row): string {
+  const p = r.plan
+  const origin = p.follows ? 'Follows a MediUX set' : p.manual ? 'Set by hand' : p.rule ? `Tag rule ${p.rule} (${ruleText(p.rule)})` : 'Library default'
+  const lines = [`Why this poster: ${origin}: ${planMain(r)}.`]
+  const by = posterBy(r)
+  lines.push(`Now: ${r.poster.label}${by ? ` (${by})` : ''}${r.poster.overlays ? `, overlays from ${r.poster.overlays}` : ''}.`)
+  if (r.poster.sent_at) {
+    const d = new Date(String(r.poster.sent_at).replace(' ', 'T') + (String(r.poster.sent_at).endsWith('Z') ? '' : 'Z'))
+    if (!isNaN(d.getTime())) lines.push(`Last sent ${d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`)
+  } else {
+    lines.push("Simposter hasn't sent this poster yet.")
+  }
+  const others = r.rules.filter(n => n !== p.rule)
+  if (p.rule && others.length) lines.push(`Also matches rule ${others.join(', ')}; rule ${p.rule} decides the poster (the more hands-off plan wins, then the higher rule).`)
+  if (p.manual && r.rules.length) lines.push(`Matches rule ${r.rules.join(', ')}, but a plan set by hand beats rules.`)
+  return lines.join('\n')
+}
+
 function planMain(r: Row): string {
   return r.plan.follows ? 'Follows the MediUX set' : r.plan.label
 }
@@ -550,7 +570,7 @@ defineExpose({ reload: load })
               </div>
             </td>
             <template v-if="r">
-              <td>
+              <td :title="whyTitle(r)">
                 <span class="chip" :class="`tone-${tone(r.poster.source)}`"><i class="dot"></i>{{ r.poster.label }}</span>
                 <span v-if="posterBy(r)" class="sub">{{ posterBy(r) }}</span>
                 <span v-if="r.conflict" class="conflict" :class="`conflict-${r.conflict.kind}`" @click.stop>

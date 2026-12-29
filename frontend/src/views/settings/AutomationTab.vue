@@ -462,19 +462,19 @@ const webhookInstructions = computed(() => {
       </label>
       <p class="help-text" style="margin: -8px 0 12px 0;">A manual send stops retries for that title.</p>
 
-      <template v-if="localRetryUntilTemplateMet">
+      <div v-if="localRetryUntilTemplateMet" class="settings-sub">
         <label>
-          <span class="label-text">Retry Interval (hours)</span>
+          <span class="label-text">Retry interval (hours)</span>
           <input type="number" v-model.number="localRetryIntervalHours" min="1" max="720" step="1" style="width:100px" />
           
         </label>
 
         <label>
-          <span class="label-text">Max Retry Attempts (0 = unlimited)</span>
+          <span class="label-text">Max retry attempts (0 = unlimited)</span>
           <input type="number" v-model.number="localRetryMaxAttempts" min="0" max="9999" step="1" style="width:100px" />
           
         </label>
-      </template>
+      </div>
     </div>
 
     <!-- When sending: logos default + Plex label (two one-setting sections merged, v1.9.10) -->

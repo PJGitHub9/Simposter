@@ -66,10 +66,10 @@ CARD_LABELS = {
 }
 MODE_LABELS = {
     "full": "Simposter design",
-    "overlay_only": "Server poster + overlays",
-    "leave_alone": "Keep server poster",
-    "mediux": "MediUX",
-    "mediux_overlay": "MediUX + overlays",
+    "overlay_only": "Keep the server's poster, add overlays",
+    "leave_alone": "Don't touch (keep the server's poster)",
+    "mediux": "MediUX, no overlays",
+    "mediux_overlay": "MediUX, with overlays",
 }
 
 

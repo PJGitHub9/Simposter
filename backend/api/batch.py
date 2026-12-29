@@ -657,14 +657,32 @@ def _run_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], 
     return {"results": results, "_state": "cancelled" if was_cancelled else "done"}
 
 
+def _execute_once(req, is_tv_batch: bool, log_line: Optional[tuple] = None):
+    """v2.1.14: a Make posters press runs once. A browser that slept through the
+    run can send the same request again when it wakes; with the press's
+    request_id that repeat gets the first run's answer (or, while it still runs,
+    "still_running") instead of a whole new run. See backend/request_once.py."""
+    from .. import request_once
+
+    def run():
+        if log_line:
+            logger.info(*log_line)
+        return _execute_batch(req, is_tv_batch)
+
+    def running():
+        return {"results": [], "run_id": batch_status.get("run_id"), "still_running": True, "repeat": True}
+
+    return request_once.run_once("batch-tv" if is_tv_batch else "batch-movies", getattr(req, "request_id", None),
+                                 run, running, label="Make posters")
+
+
 @router.post("/batch-movies")
 def api_batch_movies(req: MovieBatchRequest):
     """
     Batch process multiple movies with the same template and preset.
     This endpoint is specifically for movies only.
     """
-    logger.info("[BATCH MOVIES] Processing %d movies", len(req.rating_keys))
-    return _execute_batch(req, is_tv_batch=False)
+    return _execute_once(req, is_tv_batch=False, log_line=("[BATCH MOVIES] Processing %d movies", len(req.rating_keys)))
 
 
 @router.post("/batch-tv-shows")
@@ -673,8 +691,7 @@ def api_batch_tv_shows(req: TVShowBatchRequest):
     Batch process multiple TV shows with the same template and preset.
     This endpoint handles TV shows and their seasons.
     """
-    logger.info("[BATCH TV SHOWS] Processing %d TV shows", len(req.rating_keys))
-    return _execute_batch(req, is_tv_batch=True)
+    return _execute_once(req, is_tv_batch=True, log_line=("[BATCH TV SHOWS] Processing %d TV shows", len(req.rating_keys)))
 
 
 @router.post("/batch")
@@ -688,7 +705,7 @@ def api_batch(req: BatchRequest):
     is_tv_batch = getattr(req, 'include_seasons', False)
     logger.warning("[BATCH LEGACY] Deprecated /batch endpoint called with %d items (TV: %s). "
                    "Use /batch-movies or /batch-tv-shows instead.", len(req.rating_keys), is_tv_batch)
-    return _execute_batch(req, is_tv_batch=is_tv_batch)
+    return _execute_once(req, is_tv_batch=is_tv_batch)
 
 
 # ==============================================================================

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { afterBatchRun, batchOutcome, plexIsSendTarget } from '@/services/batchEdit'
+import { afterBatchRun, batchOutcome, newRequestId, plexIsSendTarget, repeatState } from '@/services/batchEdit'
 import { thumbSlot } from '@/services/thumbTargets'
 import { loadBackdropPresets } from '@/services/thumbPresets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -590,6 +590,8 @@ const processBatch = async () => {
       send_thumb_art: thumbAvailable.value && selectedTargets.value.size > 0 && sendThumbArt.value,
       thumb_preset_id: thumbPresetId.value || null,
       backdrop_preset_id: (sendBackdrops.value && backdropPresetId.value) || null,
+      // v2.1.14: one id per press, so a request the browser sends again runs once.
+      request_id: newRequestId(),
     }
 
     // Use the global batch progress overlay (polls real backend status, persists across pages)
@@ -610,6 +612,14 @@ const processBatch = async () => {
     }
 
     const data = await response.json()
+    // v2.1.14: the browser sent this press again (it slept through the run)
+    // while the first run is still going: nothing new was started.
+    if (repeatState(data) === 'still_running') {
+      await runSummary.value?.refresh(data.run_id)
+      success('This batch is still running. Batch Results shows it when it is done.')
+      processing.value = false
+      return
+    }
     await runSummary.value?.refresh(data.run_id)
 
     const results: any[] = data.results || []
@@ -1109,6 +1119,7 @@ onMounted(async () => {
             :group-id="modeGroupId"
             media-type="movie"
             :items="selectedModeItems"
+            run-sends
             @changed="onModeChanged"
           />
         </div>

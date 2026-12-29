@@ -591,6 +591,29 @@ def init_database():
             )
             cursor.execute("INSERT INTO applied_migrations (name) VALUES ('api_order_mediux')")
 
+        # v2.1.21: a "keep the server's poster, add overlays" rule can now pick
+        # its own overlay preset. Before, that rule had no overlay picker, so an
+        # overlay preset left on it from an earlier MediUX choice did nothing.
+        # Clear those so no title draws differently after the update.
+        if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'overlay_only_rule_preset_v1'").fetchone():
+            cleared = 0
+            row = cursor.execute("SELECT value FROM settings WHERE key = 'libraryGroups'").fetchone()
+            try:
+                groups = json.loads(row[0]) if row and row[0] else []
+            except (ValueError, TypeError):
+                groups = []
+            if isinstance(groups, list):
+                for g in groups:
+                    for r in (g.get("posterModeRules") or []) if isinstance(g, dict) else []:
+                        if isinstance(r, dict) and r.get("mode") == "overlay_only" and (r.get("overlayPresetId") or r.get("overlayTemplateId")):
+                            r["overlayPresetId"] = None
+                            r["overlayTemplateId"] = None
+                            cleared += 1
+                if cleared:
+                    cursor.execute("UPDATE settings SET value = ? WHERE key = 'libraryGroups'", (json.dumps(groups),))
+                    logger.info("[DB] Cleared an unused overlay preset on %d server-poster rule(s)", cleared)
+            cursor.execute("INSERT INTO applied_migrations (name) VALUES ('overlay_only_rule_preset_v1')")
+
         # Create indexes for better query performance
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_presets_template

@@ -161,7 +161,7 @@ const lines = computed<string[]>(() => {
       </div>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'mediux'" @change="setPoster('mediux')" />
         <span>MediUX (auto pick)<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
-      <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Sources), so every title gets the Until then choice on the next screen.</p>
+      <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Sources), so every title gets the "If missing" choice on the next screen.</p>
       <p v-else-if="p.poster.source === 'mediux' && !ranking.length" class="g-note">No creators are ranked yet (Settings → Sources), so each title takes its most popular MediUX set.</p>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'server'" @change="setPoster('server')" />
         <span>Keep the server's<span class="g-sub">The poster you or another app put there stays. Simposter can still draw overlays on it.</span></span></label>
@@ -173,8 +173,8 @@ const lines = computed<string[]>(() => {
         <h3>While none of your creators has a poster</h3>
         <p>Some titles have no set from your ranked creators yet. Until one posts a poster:</p>
         <div class="g-row">
-          <span>Until then</span>
-          <select :value="waitingValue" aria-label="Until then" @change="setWaiting(val($event))">
+          <span>If missing</span>
+          <select :value="waitingValue" aria-label="If missing" @change="setWaiting(val($event))">
             <option value="server">Keep the server's</option>
             <option v-for="x in posterPresets" :key="x.id" :value="x.id">Make it with {{ x.name || x.id }}</option>
           </select>
@@ -241,7 +241,7 @@ const lines = computed<string[]>(() => {
       </template>
       <template v-if="p.titlecard.source === 'mediux'">
         <div class="g-row">
-          <span>Until then</span>
+          <span>If missing</span>
           <select :value="cardWaiting" aria-label="While no creator has a title card" @change="setCardWaiting(val($event))">
             <option value="">Keep the server's</option>
             <option v-for="x in cardPresets" :key="x.id" :value="x.id">Make it with {{ x.name || x.id }}</option>
@@ -282,7 +282,7 @@ const lines = computed<string[]>(() => {
           </select>
         </div>
         <div v-if="p.backdrop.auto && p.backdrop.source === 'mediux'" class="g-row">
-          <span>Until then</span>
+          <span>If missing</span>
           <select :value="p.backdrop.waiting === 'server' ? 'server' : 'tmdb'" aria-label="While no creator has a backdrop" @change="plan = withPiece(plan, 'backdrop', { waiting: val($event) as 'server' | 'tmdb', presetId: null })">
             <option value="tmdb">Send the TMDb one</option>
             <option value="server">Keep the server's</option>

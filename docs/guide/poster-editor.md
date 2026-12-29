@@ -59,7 +59,7 @@ The **Poster plan** card sets what Simposter does with this title's poster (see 
 
 - **Simposter design** (the default)
 - **MediUX**
-- **Server poster + overlays**: keep another app's poster and only add overlays; the card names the preset it draws them with
+- **Keep the server's poster, add overlays**: keep another app's poster and only add overlays; the card names the preset it draws them with
 - **Keep server poster**
 
 **Right: the preview.** The status shows *Rendering...*, *Not up to date* or *Up to date*. **Boxes** draws the logo box (yellow) and text box (blue) on the preview; drag a box to move it or its corner to resize it. **Guides** shows centre lines and a safe area.

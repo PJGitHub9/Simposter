@@ -1,5 +1,64 @@
 # Changelog
 
+## v2.2.0-beta.20 (2026-12-29)
+
+Brings over v2.1.14 and v2.1.17 to v2.1.21 from dev (their notes follow). Where they met this branch's own changes, this branch's were kept:
+
+- The List view keeps its own ticks, plan menu in each row, overlay filter and Needs a look (beta.16); dev's tick bar isn't added. It gains dev's "Why this poster" when you hover over a title's poster.
+- Reading your own uploads from disk, as this branch does, stays as it is.
+- Seerr requester notes keep this branch's wording.
+
+## v2.1.21 (2026-12-29)
+
+### Changed
+- **One plan box for the poster**: Settings → Libraries (the library default), each tag rule and the editor's Poster plan card now use the same box. **From** picks MediUX, Simposter design, Server's poster or Don't touch; **Overlays** sits beside MediUX or the server's poster (None or a preset; a Simposter design shows its preset instead, since it brings its own overlays); **If missing** sits under MediUX: Simposter design with a preset, or keep the server's. It replaces the five plan names in these places and takes in "While MediUX has none" and, for MediUX libraries, "Fill gaps in followed MediUX sets". On phones, Overlays goes under From. Example: From MediUX, Overlays pj2; If missing Simposter design: pj.
+- **Tag rules for the server's poster pick their overlay preset**: a "Server's poster" rule can name the preset whose overlays are drawn, before the preset last sent and the library's. An overlay preset left on such a rule from an earlier MediUX choice (it did nothing then) is cleared once on update, so nothing draws differently.
+- **Which tag won**: when a title has two labels or tags whose rules want different poster plans, "Why this poster" in the editor names the other rule and says which won and why (the more hands-off plan, or the higher rule).
+- **Why this poster in the List view**: hover over a title's poster or plan to see where its plan comes from, what the poster is now and when Simposter last sent it.
+- **Batch Edit's Set poster plan...** says after a change that Make posters (or Process) sends the Simposter design posters and that the other plans start on their own, so nothing is sent twice.
+- "Until then" and "While MediUX has none" read **If missing** everywhere. The editor no longer says a MediUX plan waits for Apply (it hasn't since v2.1.19).
+
+Nothing you've set changes: every library default, rule and title keeps its plan, overlays and fallback, and nothing is sent again because of the update.
+
+## v2.1.20 (2026-12-29)
+
+### Fixed
+- **Docs and checks for v2.1.19**: the help page link to "How Keep the server's poster, add overlays works" works again after the plan names changed, and the overlay preset tooltip names "this library's MediUX overlay preset" as the rest of the app does. Nothing else changed.
+
+## v2.1.19 (2026-12-29)
+
+### Fixed
+- **Overlays with scans off**: a library with "Also check for new titles when a library scan runs" off ignored its design preset when looking for overlays. Titles set to "Keep the server's poster, add overlays" (for example shows tagged by Aura) got no overlays when another app changed the poster, and MediUX titles no ranked creator had drawn on before stopped with "no overlays to draw", while Settings still showed the preset. Overlays now fall back to the library's overlay preset, else its design preset, whether or not scans make posters.
+
+### Changed
+- **Plans act as soon as they apply**: a title that becomes "Keep the server's poster, add overlays", by hand or through a tag rule, has the overlays drawn on its current poster about a minute later, instead of waiting for another app to change the poster. Once after updating, every such title with no overlays yet gets them (one log line, no notification per title). A poster Simposter sent itself never gets them drawn twice, and imports and Batch Edit still draw their own.
+- **No Apply step in the editor**: a plan changed in the editor's Poster plan card is sent right away. MediUX plans that were waiting for "Apply MediUX now" are sent once after updating.
+- **Why this poster**: the Poster plan card says in one line where the plan comes from (set by hand, a tag rule or the library default), what it does, and when Simposter last sent the poster or drew its overlays. **Back to rules** clears a plan set by hand.
+- **Set a plan from the List view**: tick titles in the library page's List view and pick a plan from **Set poster plan...**. After one question it's sent right away; **Back to rules** hands the titles back to the tag rules and the library default.
+- **Plainer plan names**: "MediUX, with overlays", "MediUX, no overlays", "Keep the server's poster, add overlays" and "Don't touch (keep the server's poster)". Tag rules read as a sentence ("When a title has the Plex label Aura-poster, keep its poster, add overlays") and name the preset their overlays come from.
+
+## v2.1.18 (2026-12-29)
+
+### Changed
+- **Library artwork plan is easier to read** (Settings → Libraries → a library → Artwork): rows that depend on a piece's From choice (Preset, Overlays, and what a title gets while MediUX has nothing) now sit indented under From with a guide line, in every box: Poster, Season posters, Backdrop, Thumb art and Title cards.
+- **"Until then" is now "While MediUX has none"**, in the artwork plan, the setup guide and the label/tag rules, so it says what it waits for.
+- **The design preset has its own part of the Poster box**: when posters come from MediUX or the server, Design preset sits under "Titles set to Simposter design", with a line saying it's for titles you switch to Simposter design by hand or that a rule sends there without its own preset, and for other choices that say "the design preset". It used to look like part of the MediUX rows above it. Nothing about what it does changed.
+- **Other settings that only apply when a box is ticked are indented under it**: the retry interval and attempts (Automation → Retry queue), Scheduled cleanup, Scheduled scans, the Discord and Apprise settings (Notifications, which now use the same guide line as the rest), and the Sync tags buttons on a Radarr/Sonarr card.
+
+## v2.1.17 (2026-12-28)
+
+### Fixed
+- **No Plex calls for Jellyfin/Emby titles on the library page**: the label lookup Batch Edit (movies and TV) makes for the titles on screen sent every title to Plex, even a Jellyfin or Emby one. On a setup with no Plex each failed in the log with "Invalid URL '/library/metadata/...': No scheme supplied". Jellyfin, Emby and Silo titles now get no Plex call (labels are read from Plex only, as the single-title lookup already did), and with no Plex set up a Plex title gets the labels its last scan stored.
+- **"Plex isn't set up"**: any other Plex call made while no Plex address is set now stops at once with that message instead of the "Invalid URL" error.
+
+### Changed
+- **The overlay log says what Seerr matched**: when an overlay uses Seerr (requester text or picture), the Data line now ends with "Seerr: requested by …", "(no picture in Seerr)" when the requester has none, or why nothing matched and which ids were tried (TMDb, IMDb, the title's id on its server). A missing requester picture now shows its cause in the log.
+
+## v2.1.14 (2026-12-28)
+
+### Fixed
+- **A batch no longer runs again when the browser sends it again**: a computer that went to sleep while a long Batch Edit ran never got the answer, and when it woke the browser sent the same request again on its own. Simposter only refused a second batch while one was still running, so each late resend started the whole run again (one 183-movie Make posters run ran four times in a user's log, each a few minutes after the last had ended, with a notification each time). Each Make posters (movies and TV), MediUX Import and Title cards press now sends a one-time id. A request with an id Simposter has already seen isn't run again: if the first run has finished it gets that run's result back, and if it is still running the page says so. The log says when a repeat was turned away. Ids are kept in memory for a day, so a restart forgets them; requests with no id (older pages, scripts) work as before.
+
 ## v2.2.0-beta.19 (2026-12-28)
 
 Brings over v2.1.15 and v2.1.16 from dev.

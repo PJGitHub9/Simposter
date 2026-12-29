@@ -62,7 +62,7 @@ flowchart LR
     - **Follow a set**: one creator's set for a title. Import it in the title's window or with Batch Edit.
     - **Auto pick**: each piece from whichever ranked creator has it, moving up when a better one posts it.
 
-**Set it** per title (**Poster from** in the editor's Poster plan card, or **Set poster plan...** in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag). It uses your creator ranking from Settings → Sources.
+**Set it** per title (**From** in the editor's Poster plan card, or **Set poster plan...** in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag). It uses your creator ranking from Settings → Sources.
 
 ```mermaid
 flowchart TD
@@ -81,11 +81,11 @@ flowchart TD
 
 | Topic | How it works |
 |---|---|
-| **+ overlays** | **MediUX (auto pick) + overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
+| **+ overlays** | **MediUX, with overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
 | **Your changes win** | A poster or season you send yourself is kept and never replaced. Choosing MediUX (auto pick) again takes the whole title back. |
 | **Automatic renders** | Webhooks, auto-generate and retries skip an auto pick title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to your preset; it tries again later. |
 | **Switching to another plan** | Stops following everything MediUX sent, so the new plan applies. |
-| **Set in the editor** | Sends nothing yet: the preview and note show what would go out, and **Apply MediUX now** sends it. Until then the title waits (automatic runs and the nightly check skip it). Set from Batch Edit or a rule, it starts at once. |
+| **Set in the editor** | Starts at once, like Batch Edit and rules (there's no separate Apply step since v2.1.19). |
 | **The editor preview** | Shows the poster MediUX sends (on a show, for the series or the season you're viewing), with a note naming the creator and their place in your ranking. When none of your ranked creators has it, the note names the preset that makes it and the preview is your own render. **Preview my own render** switches to the normal preview; sending that replaces the poster, and MediUX keeps your poster until you choose MediUX again. |
 
 ## Boxsets
@@ -186,7 +186,7 @@ One choice per ticked piece, used by both 3 and 4:
 | Choice | What fills the gap |
 |---|---|
 | **Keep the server's** | The server's own image. Not kept for later, so the library's fallbacks apply as before. |
-| **The rule's or library's choice** | What the title's rule or library sends while no ranked creator has the piece: the MediUX **While no ranked creator has it** preset (poster), the **Season posters** choice (seasons), TMDb or the server's (backdrop), the thumb art choice (thumb art), the title cards' **While no ranked creator has one** preset (cards) |
+| **The rule's or library's choice** | What the title's rule or library sends while no ranked creator has the piece: the MediUX **If missing** preset (poster), the **Season posters** choice (seasons), TMDb or the server's (backdrop), the thumb art choice (thumb art), the title cards' **If missing** preset (cards) |
 | **A preset** | TMDb textless for the backdrop, a thumb art preset for thumb art. Logo and square art keep the server's. |
 
 - **Where pieces go**: thumb art (the wide tile Jellyfin and Emby show in rows) goes to Jellyfin and Emby only, and Silo when it takes thumb art as its backdrop; Plex has none. The backdrop (the wide background) goes to every server.

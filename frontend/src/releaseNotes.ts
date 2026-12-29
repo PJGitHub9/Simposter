@@ -10,6 +10,25 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.20',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Brings over dev\'s v2.1.14 and v2.1.17 to v2.1.21.',
+          'One poster plan box in Settings, Libraries, in each tag rule and in the editor: From (MediUX, Simposter design, Server\'s poster or Don\'t touch), Overlays beside it for MediUX or the server\'s poster, and If missing under MediUX. "While MediUX has none" and "Fill gaps in followed MediUX sets" are now If missing.',
+          'Overlays are drawn with the library\'s design preset even when scans don\'t make posters, and a title set to keep the server\'s poster with overlays gets them drawn about a minute later (once after updating for titles with none yet).',
+          'A plan changed in the editor starts at once, with no Apply step. "Why this poster" says where the plan comes from, which tag won when two disagree, and when Simposter last sent the poster. Hover over a title in the List view to see it too.',
+          'A "Server\'s poster" tag rule can pick which preset\'s overlays are drawn.',
+          'A batch press runs once, even if the browser sends it again.',
+          'Jellyfin-only setups no longer try to add Plex labels; clearer library artwork settings.',
+          'Nothing you\'ve set changes, and nothing is sent again because of the update.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.19',
     date: '2026-12-28',
     sections: [

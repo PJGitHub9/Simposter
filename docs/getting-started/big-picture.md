@@ -19,7 +19,7 @@ flowchart TD
   TP -- Simposter design --> PRE["Preset<br/>the look: art, logo,<br/>text, effects"]
   SRCS["Art sources<br/>TMDb · Fanart.tv · TVDB · MediUX"] --> PRE
   OVL["Overlays<br/>badges, ratings, text"] -- ticked in --> PRE
-  TP -- Server poster + overlays --> OVS["Overlays drawn on<br/>the server's own poster"]
+  TP -- Keep the server's poster, add overlays --> OVS["Overlays drawn on<br/>the server's own poster"]
   OVL -.-> OVS
   TP -- MediUX --> MX["From your ranked<br/>MediUX creators"]
   TP -- Keep server poster --> KEEP["Nothing sent"]
@@ -60,7 +60,7 @@ flowchart TD
 
     Simposter makes the whole poster: art from TMDb, Fanart.tv, TVDB or MediUX, your logo box, text, effects and overlays. The default.
 
--   :material-layers-plus: **[Server poster + overlays](../overlays/other-artwork.md#posters-from-another-app)**
+-   :material-layers-plus: **[Keep the server's poster, add overlays](../overlays/other-artwork.md#posters-from-another-app)**
 
     ---
 

@@ -54,3 +54,27 @@ export function plexIsSendTarget(groupServerIds: string[] | null | undefined, cu
   if (groupServerIds && groupServerIds.length) return groupServerIds.includes('plex-1')
   return (currentServer || 'plex-1') === 'plex-1'
 }
+
+// v2.1.14: a one-time id for each Make posters / Import / Title cards press.
+// A browser that slept through a long batch can send the same request again
+// when it wakes; the server runs a request id once and answers a repeat with
+// the first run's result (backend/request_once.py). crypto.randomUUID needs a
+// secure page (https or localhost), and Simposter is often opened over plain
+// http on the LAN, so the id is built from crypto.getRandomValues instead.
+export function newRequestId(): string {
+  const bytes = new Uint8Array(16)
+  const c = (globalThis as { crypto?: Crypto }).crypto
+  if (c && typeof c.getRandomValues === 'function') {
+    c.getRandomValues(bytes)
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256)
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** What a batch answer that repeated an earlier press means for the page. */
+export function repeatState(data: { repeat?: boolean; still_running?: boolean } | null | undefined):
+  'new' | 'repeat_done' | 'still_running' {
+  if (!data || !data.repeat) return 'new'
+  return data.still_running ? 'still_running' : 'repeat_done'
+}

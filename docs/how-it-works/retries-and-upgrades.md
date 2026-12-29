@@ -48,7 +48,7 @@ flowchart TD
   S[Scan: the server has a new image] --> F{Differs from what<br/>Simposter sent?}
   F -- "no, just re-encoded" --> X[Nothing]
   F -- yes --> P{Title's plan}
-  P -- Server poster + overlays --> C[New image becomes the clean copy,<br/>overlays drawn again]
+  P -- Keep the server's poster, add overlays --> C[New image becomes the clean copy,<br/>overlays drawn again]
   P -- other --> A{Changed Outside Simposter setting<br/>or the title's own choice}
   A -- List --> L[Listed in History]
   A -- Notify --> N[Listed + one summary message per scan]
