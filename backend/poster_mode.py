@@ -155,7 +155,7 @@ def _log_title(rating_key: str) -> str:
 
 def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
          labels: Optional[List[str]] = None, tmdb_id=None, tvdb_id=None, fresh_tags: bool = False,
-         allow_followed: bool = False) -> str:
+         allow_followed: bool = False, targeted: bool = False) -> str:
     """The effective mode for an automatic path (webhook, auto-generate, retry,
     batch, drift, mirror). `labels`: fresh Plex labels (webhooks) -- applied to
     the group's rules first, so a label added a moment ago counts in the same
@@ -163,7 +163,9 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     once a minute) for this title, so a tag added since the last scan counts.
     A title whose poster follows a MediUX set (backend/mediux_follow.py) is
     Leave alone (Overlay only if it follows with overlays) unless
-    `allow_followed` (the follow job itself).
+    `allow_followed` (the follow job itself). `targeted` (v2.2.0): this
+    title's own trigger (a webhook, a new item); else a MediUX title it reaches
+    is nudged as part of a sweep (Overlay Refresh, drift, retries, batches).
     Logs once at INFO for a non-full title. Never raises."""
     server_id = server_id or "plex-1"
     if (labels is not None and server_id == "plex-1") or fresh_tags:
@@ -177,7 +179,7 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         # MediUX first sends this title's pieces itself: an automatic render
         # only prompts it to look (new season, new title), and is skipped.
         from . import mediux_first
-        mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, sweep=not targeted)
     followed = None
     if not allow_followed and mode in ("full",) + MEDIUX_MODES:
         followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)

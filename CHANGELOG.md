@@ -12,7 +12,7 @@ Release 1 of the simpler-setup plan: no more quiet overlay gaps.
 - **The webhook send switch works**: Settings → Automation → "Send webhook posters to your media servers" was saved but never read. It is now; the WEBHOOK_AUTO_SEND environment variable still wins when set.
 
 ### Changed
-- **No catch-up sends**: titles skipped before this update wait for their own webhook, plan change or Fix. Library-wide passes (the daily and weekly MediUX check, the pass after a library scan) keep the older rules, so the update never sends a whole library at once.
+- **No catch-up sends**: titles skipped before this update wait for their own webhook, plan change or Fix. Library-wide passes (the daily and weekly MediUX check, the pass after a library scan, and MediUX titles reached by Overlay Refresh, drift checks, the retry queue, batches and Media Mirror) keep the older rules, so the update never sends a whole library at once. Saving the Settings plan box with "If missing" left on the design preset keeps it unset for the same reason.
 
 ## v2.2.0-beta.22 (2026-12-29)
 

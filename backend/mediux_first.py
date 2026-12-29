@@ -54,6 +54,8 @@ _TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_pieces (group_id TEXT NOT NUL
 _timers: Dict[Tuple[str, str, int], threading.Timer] = {}
 # v2.2.0: whether a waiting run is a library-wide sweep; a targeted call for the same title wins.
 _sweeps: Dict[Tuple[str, str, int], bool] = {}
+# v2.2.0: pieces sent again to add overlays, by preset (see _refresh).
+_ov_tried: Set[Tuple[str, str, int, Optional[str]]] = set()
 _timers_lock = threading.Lock()
 _run_lock = threading.Lock()
 _RETRY_SECONDS = 15 * 60
@@ -361,7 +363,8 @@ def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: flo
                 refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux, resend=resend,
                         applied=applied, sweep=was_sweep)
             if retry:
-                queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False)
+                queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False,
+                      sweep=was_sweep)
 
         t = threading.Timer(delay, run)
         t.daemon = True
@@ -370,9 +373,10 @@ def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: flo
 
 
 def nudge(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
-          tmdb_id=None, tvdb_id=None) -> None:
+          tmdb_id=None, tvdb_id=None, sweep: bool = True) -> None:
     """An automatic render reached a MediUX first title (poster_mode.gate):
-    look again in a minute and 15 minutes later. Never raises."""
+    look again in a minute and 15 minutes later. `sweep` unless the render was
+    this title's own trigger (gate's `targeted`). Never raises."""
     try:
         from . import poster_mode
         res = poster_mode._resolve(server_id or "plex-1", str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
@@ -381,7 +385,8 @@ def nudge(server_id: Optional[str], rating_key: str, library_id: Optional[str], 
         group_id, media_type, (id_type, item_id) = res
         tmdb = _tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
         if tmdb:
-            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=60.0, retry=True)
+            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=60.0, retry=True,
+                  sweep=sweep)
     except Exception as e:
         logger.debug("[MEDIUX_FIRST] nudge failed for %s: %s", rating_key, e)
 
@@ -774,7 +779,11 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         if best:
             # resend: the overlays changed, so the current MediUX pieces go out again.
             add_overlays = (ov_now is not None and sources.get(idx) == MEDIUX and row is not None
-                            and row.get("status") == "following" and not row.get("with_overlays"))
+                            and row.get("status") == "following" and not row.get("with_overlays")
+                            and (group_id, ikey, idx, ov_now.get("preset_id")) not in _ov_tried)
+            if add_overlays:
+                # Tried once per preset (until a restart), so a failed send isn't repeated every run.
+                _ov_tried.add((group_id, ikey, idx, ov_now.get("preset_id")))
             if _better(row, best[0], rk, preferred) or ((resend or add_overlays) and sources.get(idx) == MEDIUX):
                 sid = str(best[0].get("set_id"))
                 send.setdefault(sid, {})[idx] = best[1]
@@ -835,14 +844,22 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             # overlays: draw them on the server's poster (once; marked).
             c0 = copies[0]
             seasons_ov = [i for i in need_template if i >= 0]
-            overlay_only.apply_for_title(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
-                                         ov.get("template_id") or "uniformlogo", ov["preset_id"], SOURCE,
-                                         include_series=-1 in need_template, include_seasons=bool(seasons_ov),
-                                         affected_seasons=seasons_ov or None, tmdb_id=tmdb_id, tvdb_id=tvdb_id,
-                                         title_hint=title, year_hint=year)
-            for idx in need_template:
+            res = overlay_only.apply_for_title(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
+                                               ov.get("template_id") or "uniformlogo", ov["preset_id"], SOURCE,
+                                               include_series=-1 in need_template, include_seasons=bool(seasons_ov),
+                                               affected_seasons=seasons_ov or None, tmdb_id=tmdb_id, tvdb_id=tvdb_id,
+                                               title_hint=title, year_hint=year) or {}
+            # Only pieces that were drawn are marked; the others are tried again next time.
+            ok = {(-1 if r.get("season_index") is None else int(r["season_index"]))
+                  for r in res.get("results") or [] if r.get("status") == "ok"}
+            done = [i for i in need_template if i in ok]
+            for idx in done:
                 _mark(group_id, media_type, ikey, idx, SERVER_OV)
-            out["template"] = [f"{_label(i)} (overlays on the server's poster)" for i in need_template]
+            if done:
+                out["template"] = [f"{_label(i)} (overlays on the server's poster)" for i in done]
+            if len(done) < len(need_template):
+                out["errors"].append("couldn't draw the overlays on the server's "
+                                     + ", ".join(_label(i) for i in need_template if i not in done))
         elif not preset or not preset.get("preset_id"):
             out["errors"].append("no auto-generate preset for this library, so there's no preset to fall back to")
         else:

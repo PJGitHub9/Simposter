@@ -13,7 +13,8 @@ from backend import art_plan, design_preset
 from backend import mediux_first as mx
 import test_mediux_first as tmx
 
-REAL = {"queue": mx.queue, "refresh": mx.refresh, "mediux_fallback": design_preset.mediux_fallback}
+REAL = {"queue": mx.queue, "refresh": mx.refresh, "mediux_fallback": design_preset.mediux_fallback,
+        "nudge": mx.nudge}
 
 
 def setup(**group):
@@ -96,6 +97,7 @@ def test_sweeps_are_marked():
 
 
 def _mediux_overlay_title(sets, seasons=()):
+    mx._ov_tried.clear()
     tmx.setup(sets, seasons=seasons, mode="mediux_overlay")
 
 
@@ -129,8 +131,8 @@ def _keep_server_run(sweep, times=1):
     mx.overlay_preset = lambda *a, **k: {"template_id": "uniformlogo", "preset_id": "ovp", "preset_name": "ovp",
                                          "source": "library"}
     overlay_only.apply_for_title = lambda *a, **k: drawn.append((a[4], a[5], k.get("include_series"),
-                                                                 k.get("include_seasons"))) or {"status": "ok",
-                                                                                                "results": []}
+                                                                 k.get("include_seasons"))) or {
+        "status": "ok", "results": [{"status": "ok", "season_index": None}]}
     design_preset.mediux_fallback = lambda *a, **k: None   # "Keep the server's"
     outs = []
     try:
@@ -243,11 +245,85 @@ def test_env_wins_over_ui():
         settings.WEBHOOK_AUTO_SEND = real
 
 
+def test_gate_nudges_are_sweeps_unless_targeted():
+    """Overlay Refresh, drift, the retry queue and batches reach MediUX titles
+    through gate(); those are sweeps. A webhook or a new item is targeted."""
+    from backend import poster_mode
+    tmx.setup([tmx.show_set("w", "willtong93")], seasons=())
+    queued = []
+    mx.queue = lambda *a, **k: queued.append(k.get("sweep"))
+    mx.nudge = REAL["nudge"]
+    try:
+        poster_mode.gate("plex-1", "tv-p", "2", True)
+        poster_mode.gate("plex-1", "tv-p", "2", True, targeted=True)
+        assert queued == [True, False], queued
+    finally:
+        mx.queue = REAL["queue"]
+
+
+def test_saving_the_plan_box_keeps_unset_fallback_unset():
+    """Shown as the design preset, but saved back as unset, so sweeps keep the older rule."""
+    g = {"id": "g", "mediaType": "tv", "members": [], "posterModeDefault": "mediux_overlay",
+         "autoGenerateEnabled": False, "autoGenerateTemplateId": "uniformlogo", "autoGeneratePresetId": "pj",
+         "mediuxFallbackPresetId": None}
+    plan = art_plan.from_legacy(g, {})
+    art_plan.apply(g, {}, plan)
+    assert g["mediuxFallbackPresetId"] is None, g
+    # Picking another preset (or Keep the server's) is stored.
+    plan["poster"]["waitingPresetId"] = "other"
+    art_plan.apply(g, {}, plan)
+    assert g["mediuxFallbackPresetId"] == "other"
+    plan["poster"]["waiting"] = "server"
+    art_plan.apply(g, {}, plan)
+    assert g["mediuxFallbackPresetId"] == "none"
+
+
+def test_failed_server_overlay_draw_is_not_marked():
+    from backend import overlay_only
+    _mediux_overlay_title([tmx.show_set("w", "willtong93", poster=False)])
+    calls = []
+    real = (mx.overlay_preset, overlay_only.apply_for_title)
+    mx.overlay_preset = lambda *a, **k: {"template_id": "uniformlogo", "preset_id": "ovp"}
+    overlay_only.apply_for_title = lambda *a, **k: calls.append(1) or {
+        "status": "error", "results": [{"status": "error", "season_index": None}]}
+    design_preset.mediux_fallback = lambda *a, **k: None
+    try:
+        out = mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True)
+        assert -1 not in mx._pieces(tmx.GID, "tv", "tmdb:1399"), mx._pieces(tmx.GID, "tv", "tmdb:1399")
+        assert not out["template"] and out["errors"], out
+        mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True)
+        assert len(calls) == 2   # tried again on the next targeted run
+    finally:
+        mx.overlay_preset, overlay_only.apply_for_title = real
+        design_preset.mediux_fallback = REAL["mediux_fallback"]
+
+
+def test_add_overlays_resend_tried_once_per_preset():
+    """A piece sent without overlays is sent again with them once; a failed try isn't repeated for the same preset."""
+    _mediux_overlay_title([tmx.show_set("w", "willtong93")])
+    real = mx.overlay_preset
+    mx.overlay_preset = lambda *a, **k: None
+    mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True)          # sent bare
+    tmx.SENT.clear()
+    import backend.mediux_follow as mf
+    real_import = mf._import_posters
+    mf._import_posters = lambda *a, **k: tmx.SENT.append("try")       # fails: follows nothing new
+    mx.overlay_preset = lambda *a, **k: {"template_id": "uniformlogo", "preset_id": "ovp"}
+    try:
+        mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True)
+        mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True)
+        assert tmx.SENT == ["try"], tmx.SENT
+    finally:
+        mx.overlay_preset, mf._import_posters = real, real_import
+
+
 TESTS = [test_unset_fallback_uses_design_preset, test_queue_merge_prefers_targeted, test_sweep_keeps_old_fallback,
          test_overlays_missing_still_sends_mediux, test_overlays_missing_sweep_sends_nothing,
          test_keep_server_with_overlays_draws_once, test_keep_server_with_overlays_sweep_draws_nothing,
          test_webhook_overlay_uses_rule_overlay_first, test_webhook_overlay_uses_url_preset_last,
          test_new_jellyfin_item_uses_rule_overlay, test_ui_setting_read, test_env_wins_over_ui,
+         test_gate_nudges_are_sweeps_unless_targeted, test_saving_the_plan_box_keeps_unset_fallback_unset,
+         test_failed_server_overlay_draw_is_not_marked, test_add_overlays_resend_tried_once_per_preset,
          test_sweeps_are_marked]
 
 if __name__ == "__main__":

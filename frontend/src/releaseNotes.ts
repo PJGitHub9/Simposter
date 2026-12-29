@@ -21,7 +21,7 @@ export const releaseNotes: ReleaseNote[] = [
           '"If missing: Keep the server\'s" with overlays on now draws the plan\'s overlays on the server\'s poster, once.',
           'Webhooks and new Jellyfin or Emby items for "Server\'s poster + overlays" titles draw the same overlays as the first draw and Overlay Refresh: the preset last drawn, the tag rule\'s, the last one sent, then the library\'s. Before, they used the design preset.',
           'The "Send webhook posters to your media servers" switch in Settings, Automation now works. Before, only the WEBHOOK_AUTO_SEND environment variable counted, and it still wins when it\'s set.',
-          'Titles that were skipped before this update wait for their own webhook or a plan change. The daily MediUX check and library scans keep the older rules, so nothing is sent to a whole library at once.',
+          'Titles that were skipped before this update wait for their own webhook or a plan change. The daily MediUX check, library scans, Overlay Refresh and the retry queue keep the older rules, so nothing is sent to a whole library at once.',
         ],
       },
     ],
