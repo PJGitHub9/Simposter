@@ -316,7 +316,8 @@ def shrink_sent_copies(force: bool = False) -> dict:
 # kept once for every server
 # ---------------------------------------------------------------------------
 
-_RENDERS_MARKER = "render_cache_q90_links_v1"
+_RENDERS_MARKER = "render_cache_q90_links_v1"   # re-encoded at 90 (and linked, if links work)
+_RENDER_LINKS_MARKER = "render_cache_links_v1"   # identical copies linked (only where links work)
 _CARD_BASE_MARKER = "title_card_base_shared_v1"
 
 
@@ -374,11 +375,17 @@ def _replace_checked(path: Path, st: os.stat_result, make_tmp) -> bool:
 def shrink_and_link_renders(force: bool = False) -> dict:
     """Once: re-encode the resend copies (cache/poster_renders and
     cache/poster_renders_by_tmdb) at quality 90, and make identical copies one
-    file. A copy a send replaces while this runs is left alone."""
+    file. A copy a send replaces while this runs is left alone. Where the disk
+    can't make hard links, every copy is re-encoded on its own and the linking
+    is tried again on a later start (links_work), in case they are turned on."""
     import hashlib
-    if not force and _done(_RENDERS_MARKER):
-        return {"skipped": True}
+    from . import shared_files
     root = _cache_root()
+    links = shared_files.links_work(root / "poster_renders", root / "poster_renders_by_tmdb")
+    reencode = force or not _done(_RENDERS_MARKER)
+    link = links and (force or not _done(_RENDER_LINKS_MARKER))
+    if not reencode and not link:
+        return {"skipped": True}
     groups: dict = {}
     seen = set()
     before = 0
@@ -401,26 +408,36 @@ def shrink_and_link_renders(force: bool = False) -> dict:
             except OSError:
                 continue
     linked = reencoded = 0
+
+    def _reencode(path: Path, st: os.stat_result) -> os.stat_result:
+        try:
+            content = path.read_bytes()
+        except OSError:
+            return st
+        data = shrink_render(content)
+        if len(data) >= len(content):
+            return st
+        nonlocal reencoded
+        if _replace_checked(path, st, lambda tmp, data=data: tmp.write_bytes(data)):
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+            reencoded += 1
+            try:
+                return path.stat()
+            except OSError:
+                return st
+        return st
+
     for items in groups.values():
         keeper, kst = items[0]
-        try:
-            content = keeper.read_bytes()
-        except OSError:
-            continue
-        data = shrink_render(content)
-        if len(data) < len(content):
-            def _write(tmp, data=data):
-                tmp.write_bytes(data)
-            if _replace_checked(keeper, kst, _write):
-                os.utime(keeper, ns=(kst.st_atime_ns, kst.st_mtime_ns))
-                reencoded += 1
-                try:
-                    kst = keeper.stat()
-                except OSError:
-                    continue
-        for other, ost in items[1:]:
-            if _replace_checked(other, ost, lambda tmp: os.link(keeper, tmp)):
-                linked += 1
+        if reencode:
+            kst = _reencode(keeper, kst)
+        if link:
+            for other, ost in items[1:]:
+                if _replace_checked(other, ost, lambda tmp: os.link(keeper, tmp)):
+                    linked += 1
+        elif reencode:
+            for other, ost in items[1:]:
+                _reencode(other, ost)
     after = 0
     seen.clear()
     for name in ("poster_renders", "poster_renders_by_tmdb"):
@@ -436,8 +453,11 @@ def shrink_and_link_renders(force: bool = False) -> dict:
             except OSError:
                 pass
     _mark(_RENDERS_MARKER)
-    logger.info("[CACHE] Resend copies: %d re-encoded at quality %d, %d identical copies now share one file: "
-                "%.2f GB -> %.2f GB", reencoded, _RENDER_QUALITY, linked, before / 1e9, after / 1e9)
+    if links:
+        _mark(_RENDER_LINKS_MARKER)
+    logger.info("[CACHE] Resend copies: %d re-encoded at quality %d, %d identical copies now share one file%s: "
+                "%.2f GB -> %.2f GB", reencoded, _RENDER_QUALITY, linked,
+                "" if links else " (hard links don't work on this disk)", before / 1e9, after / 1e9)
     return {"reencoded": reencoded, "linked": linked, "before": before, "after": after}
 
 
@@ -448,13 +468,22 @@ def share_title_card_bases(force: bool = False) -> dict:
     if not force and _done(_CARD_BASE_MARKER):
         return {"skipped": True}
     total_n = total_freed = 0
+    no_links = False
     for name in ("title_card_base", "thumb_base"):
-        n, freed = shared_files.share_existing(_cache_root() / name)
+        folder = _cache_root() / name
+        if not folder.is_dir():
+            continue
+        result = shared_files.share_existing(folder)
+        if result is None:
+            no_links = True  # tried again next start, in case hard links are turned on
+            continue
+        n, freed = result
         total_n += n
         total_freed += freed
-        if n:
-            logger.info("[CACHE] %d file(s) in cache/%s now share an identical copy: %.2f GB freed",
-                        n, name, freed / 1e9)
+        logger.info("[CACHE] cache/%s: %d file(s) now share an identical copy, %.2f GB freed",
+                    name, n, freed / 1e9)
+    if no_links:
+        return {"files": total_n, "freed": total_freed, "no_links": True}
     _mark(_CARD_BASE_MARKER)
     return {"files": total_n, "freed": total_freed}
 

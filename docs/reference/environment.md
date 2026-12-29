@@ -48,7 +48,8 @@ config/
 ├── logs/
 │   └── simposter.log      # Application logs
 ├── cache/
-│   └── poster_renders/    # Cached rendered posters for resend mode
+│   ├── poster_renders/    # Cached rendered posters for resend mode
+│   └── title_card_base/   # Clean copies of the server's title cards (overlays are drawn on these)
 ├── overlays/              # Pre-rendered effect layers (matte/fade/vignette), rebuilt automatically
 ├── assets/                # Overlay images (uploaded or imported from Kometa files)
 ├── fonts/                 # Your own fonts, and fonts added with Kometa imports
@@ -59,6 +60,15 @@ config/
 ```
 
 Legacy `presets.json` and `ui_settings.json` migrate automatically to SQLite on first run. A database backup is created automatically on version upgrades.
+
+### How much space the cache really takes {#cache-size}
+
+Since 2.2.0-beta.27, identical images in `config/cache` are kept once: the same title card on two servers (`title_card_base/`) and the two resend copies of a poster (`poster_renders/` and `poster_renders_by_tmdb/`) are **hard links** to one file. That needs a disk that can make hard links. Most can: ext4, XFS, btrfs and ZFS on Linux, Synology and other NAS volumes, and NFS. Some can't, for example a Windows folder or an SMB share mounted into Docker.
+
+- **Simposter checks this itself** for each folder when it starts. Where hard links don't work, the log says `Hard links don't work in …`, and the copies are kept as separate files, as before. Nothing breaks or is lost; it only takes more space. Simposter checks again on the next start, so turning hard links on later still saves the space.
+- **Check the real size** with `du -sh /path/to/config/cache` on the host, which counts a shared file once. File managers and some NAS screens add up every name, so they can show the old size.
+- **Unraid:** turn on **Support Hard Links** in Settings → Global Share Settings, and run `du` on the pool path (for example `/mnt/cache/appdata/...`) rather than `/mnt/user/...`.
+- Search the Logs page for `[CACHE]` to see what was saved on the first start.
 
 ## Fonts
 

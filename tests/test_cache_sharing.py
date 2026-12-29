@@ -116,6 +116,46 @@ def test_no_library_scanned_lists_only_copies_without_records():
     assert tco.leftover_bases() == []
 
 
+def test_no_hard_links_keeps_plain_copies_and_tries_again_later():
+    """A disk that can't make hard links (SMB, a Windows folder): copies stay
+    separate files, nothing breaks, and the one-time pass runs again on a
+    later start (hard links may have been turned on)."""
+    from unittest import mock
+    from backend import cache_images, shared_files
+    from backend import title_card_overlays as tco
+    d = _cache("title_card_base")
+    a = _jpg((3, 3, 3))
+    shared_files._LINKS.clear()
+
+    def no_link(*_a, **_k):
+        raise OSError(95, "Operation not supported")
+
+    with mock.patch.object(os, "link", side_effect=no_link):
+        tco._save_clean("plex-1", "1", a)
+        tco._save_clean("jellyfin-x", "1", a)
+        assert tco._read_clean("plex-1", "1") == a and tco._read_clean("jellyfin-x", "1") == a
+        assert (d / "plex-1__1.jpg").stat().st_nlink == 1
+        assert not [f for f in (d / "_shared").iterdir()] if (d / "_shared").exists() else True
+        out = cache_images.share_title_card_bases()
+        assert out.get("no_links") is True, out
+        r1, r2 = _cache("poster_renders"), _cache("poster_renders_by_tmdb")
+        big = _jpg((90, 40, 60), size=(1000, 1500))
+        (r1 / "100.jpg").write_bytes(big)
+        (r2 / "movie_5.jpg").write_bytes(big)
+        out = cache_images.shrink_and_link_renders()
+        assert out["reencoded"] == 2 and out["linked"] == 0, out
+        tco._delete("plex-1", "1")
+        assert tco.clean_path("plex-1", "1") is None and tco._read_clean("jellyfin-x", "1") == a
+    # Hard links work on a later start: the passes run again and share the copies.
+    shared_files._LINKS.clear()
+    tco._save_clean("plex-1", "1", a)
+    out = cache_images.share_title_card_bases()
+    assert out["files"] == 1, out
+    out = cache_images.shrink_and_link_renders()
+    assert out["linked"] == 1 and out["reencoded"] == 0, out
+    assert cache_images.shrink_and_link_renders() == {"skipped": True}
+
+
 if __name__ == "__main__":
     _harness.run([
         test_same_card_on_two_servers_is_one_file,
@@ -124,4 +164,5 @@ if __name__ == "__main__":
         test_quality_90_render_is_never_re_encoded,
         test_leftover_bases_are_shows_no_longer_in_the_library,
         test_no_library_scanned_lists_only_copies_without_records,
+        test_no_hard_links_keeps_plain_copies_and_tries_again_later,
     ])

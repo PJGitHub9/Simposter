@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.0-beta.29 (2026-12-29)
+
+### Fixed
+- **Disks that can't make hard links** (a Windows folder or SMB share mounted into Docker, an Unraid share with Support Hard Links off): beta.27's shared copies now check each folder once per start with two small test files (shared_files.links_work) instead of finding out on the first failed write. Where links don't work, copies are written as plain files as before, the log says `Hard links don't work in …` once, and the one-time passes don't mark themselves done: resend copies are still re-encoded at quality 90 (each copy on its own), and the linking runs on a later start if hard links are turned on. A disk that "links" by copying counts as not working.
+- The title card base pass now logs a `[CACHE]` line for each folder even when nothing was identical, so the log always says it ran.
+
+### Docs
+- Reference → Files and folders: **How much space the cache really takes**, with how to check the real size (`du -sh`, which counts a shared file once), which disks can make hard links, and Unraid's setting as one example.
+
 ## v2.2.0-beta.28 (2026-12-29)
 
 ### Added

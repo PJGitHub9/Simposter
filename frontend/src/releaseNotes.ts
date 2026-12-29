@@ -10,6 +10,24 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.29',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'On a disk that can\'t make hard links (for example a Windows folder or an SMB share), cached copies are kept as separate files, as before. Nothing breaks, the log says so, and Simposter tries again on a later start in case you turn hard links on.',
+        ],
+      },
+      {
+        title: 'Docs',
+        items: [
+          'Files and folders explains how to check how much space the cache really takes, and what to do when hard links aren\'t supported.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.28',
     date: '2026-12-29',
     sections: [

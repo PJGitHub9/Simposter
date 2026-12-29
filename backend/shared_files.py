@@ -12,8 +12,13 @@ Every reader keeps reading the per-episode name, as before. Writers always
 replace a file (never write into one), so changing one episode's copy never
 changes another's. A file in _shared/ that no episode links to any more (link
 count 1) is removed when its last episode copy goes (release()), or by
-prune(). On a disk that can't make hard links the copies are written as
-plain files, as before.
+prune().
+
+Not every disk can make hard links (a Windows or SMB share, a FUSE mount, an
+Unraid share with "Support Hard Links" off). links_work() tries once per
+folder and start, with two small test files; where it fails, every copy is
+written as a plain file, as before 2.2.0-beta.27, and nothing is shared.
+Nothing is lost either way: a reader only ever opens the per-episode name.
 
 Note: file managers that add up file sizes count every link, so a folder can
 look as big as before; `du` counts each file once.
@@ -29,8 +34,43 @@ from typing import Dict, Optional, Tuple
 from .config import logger
 
 SHARED = "_shared"
-_NO_LINKS: Dict[str, bool] = {}  # folder -> hard links failed there once
+_LINKS: Dict[str, bool] = {}  # folder -> hard links work there (tried once per start)
 _lock = threading.Lock()
+
+
+def links_work(folder: Path, other: Optional[Path] = None) -> bool:
+    """Can this disk make hard links in `folder` (and from it into `other`,
+    another folder on the same disk)? Tried once per start with two small
+    test files, which are removed again."""
+    folder = Path(folder)
+    target_dir = Path(other) if other is not None else folder
+    key = f"{folder}|{target_dir}"
+    hit = _LINKS.get(key)
+    if hit is not None:
+        return hit
+    ok = False
+    a = folder / f".linktest-{os.getpid()}-{threading.get_ident()}"
+    b = target_dir / f"{a.name}.2"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        a.write_bytes(b"simposter")
+        os.link(a, b)
+        # A disk that "links" by copying would show one link each.
+        ok = a.stat().st_nlink == 2 and b.read_bytes() == b"simposter"
+    except OSError:
+        ok = False
+    finally:
+        for p in (b, a):
+            try:
+                p.unlink()
+            except OSError:
+                pass
+    if not ok:
+        logger.info("[CACHE] Hard links don't work in %s: identical copies there stay separate files "
+                    "(nothing is lost, they just take more space)", folder)
+    _LINKS[key] = ok
+    return ok
 
 
 def shared_dir(folder: Path) -> Path:
@@ -111,7 +151,7 @@ def write(path: Path, data: bytes) -> None:
     folder = path.parent
     folder.mkdir(parents=True, exist_ok=True)
     old_twin = _shared_twin(path) if path.exists() else None
-    if _NO_LINKS.get(str(folder)):
+    if not links_work(folder, folder / SHARED):
         _plain_write(path, data)
         _drop_if_unused(old_twin)
         return
@@ -127,8 +167,7 @@ def write(path: Path, data: bytes) -> None:
             os.link(blob, tmp)
         os.replace(tmp, path)
     except OSError as e:
-        logger.info("[CACHE] Hard links don't work in %s (%s); its copies are kept as separate files", folder, e)
-        _NO_LINKS[str(folder)] = True
+        logger.info("[CACHE] A hard link failed in %s (%s); this copy is a separate file", folder, e)
         _plain_write(path, data)
         _drop_if_unused(blob)
     if old_twin is not None and old_twin != blob:
@@ -151,13 +190,16 @@ def prune(folder: Path) -> int:
     return n
 
 
-def share_existing(folder: Path) -> Tuple[int, int]:
+def share_existing(folder: Path) -> Optional[Tuple[int, int]]:
     """Turn identical files already in `folder` into links to one shared file.
-    Returns (files that now share another's file, bytes freed). Safe to stop
-    half way: already-shared files are skipped next time."""
+    Returns (files that now share another's file, bytes freed), or None when
+    the disk can't make hard links (nothing is changed). Safe to stop half
+    way: already-shared files are skipped next time."""
     folder = Path(folder)
     if not folder.is_dir():
         return 0, 0
+    if not links_work(folder, folder / SHARED):
+        return None
     shared_n = freed = 0
     sd = shared_dir(folder)
     for path in list(folder.iterdir()):
