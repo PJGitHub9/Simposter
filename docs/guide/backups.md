@@ -15,7 +15,7 @@ On a new install, the setup wizard's **Your existing titles** step has **Back up
 - square art (Plex) and thumb art (Jellyfin, Emby),
 - with **Include episode title cards**, every episode's title card.
 
-The step shows a rough size (about 2 MB per movie or show, 0.6 MB per season poster and 0.3 MB per title card) and the free space where Simposter keeps its settings. Once a library has a full backup, the size shown under **Full backups** comes from the real files in its newest one.
+The step shows a rough size (about 2 MB per movie or show, 0.6 MB per season poster and 0.3 MB per title card) and the free space where Simposter keeps its settings. Once a library has a full backup, the size shown under **Full backups** comes from the real files in its newest one: the average per title, season poster and title card, times what the library has now. The image quality in Settings plays no part, because a backup keeps the files as the media server has them.
 
 The backup runs in the background after **Finish**, four titles at a time. A library group's existing-titles run waits until its libraries are backed up, so nothing is changed without a copy:
 

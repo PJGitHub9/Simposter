@@ -159,37 +159,40 @@ def _items(lib: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 @lru_cache(maxsize=64)
-def _manifest_bytes(path: str, _mtime: float) -> Tuple[int, int]:
-    """(bytes of title cards, bytes of all other art) in one library of a copy."""
-    cards = other = 0
+def _manifest_sizes(path: str, _mtime: float) -> Dict[str, Tuple[int, int]]:
+    """What one library of a copy holds: kind -> (bytes, how many). "title" is a
+    title's own art, counted per title; "season" its season posters, counted per
+    season; "cards" its title cards, counted per season that has them."""
+    size = {"title": 0, "season": 0, "cards": 0}
+    seen: Dict[str, set] = {k: set() for k in size}
     for e in (_read_json(Path(path)).get("files") or {}).values():
-        if e.get("asset_type") == "title_card":
-            cards += int(e.get("size") or 0)
-        else:
-            other += int(e.get("size") or 0)
-    return cards, other
+        kind = {"season": "season", "title_card": "cards"}.get(str(e.get("asset_type")), "title")
+        size[kind] += int(e.get("size") or 0)
+        seen[kind].add((str(e.get("show_key") or e.get("rating_key")),
+                        e.get("season_index") if kind != "title" else None))
+    return {k: (size[k], len(seen[k])) for k in size}
 
 
 def _measured() -> Dict[str, Dict[str, float]]:
-    """Library key -> MB per title ("art", and "cards" when a copy has them) in
-    the newest copy that finished the library. Real art differs too much
-    between servers for fixed sizes: posters with overlays are often PNGs."""
+    """Library key -> MB per title, per season poster and of title cards per
+    season, each from the newest copy that has them. Sizes per piece, so a copy
+    of 2 shows also tells what 40 take. The files are measured because a copy
+    takes them as the server has them: Settings' image quality is only for
+    files saved locally, while posters Simposter sends are lossless PNGs."""
     out: Dict[str, Dict[str, float]] = {}
     for info in list_copies():  # newest first
         for row in info.get("libraries") or []:
-            got = out.setdefault(str(row.get("key")), {})
-            n = int(row.get("titles") or 0)
-            want_cards = bool(info.get("title_cards")) and "cards" not in got
-            if row.get("state") != "done" or n <= 0 or ("art" in got and not want_cards):
+            if row.get("state") != "done":
                 continue
             path = copy_dir(info["id"]) / str(row.get("folder") or "") / "manifest.json"
             try:
-                cards, other = _manifest_bytes(str(path), path.stat().st_mtime)
+                sizes = _manifest_sizes(str(path), path.stat().st_mtime)
             except OSError:
                 continue
-            got.setdefault("art", other / 1048576 / n)
-            if want_cards:
-                got["cards"] = cards / 1048576 / n
+            got = out.setdefault(str(row.get("key")), {})
+            for kind, (size, n) in sizes.items():
+                if n:
+                    got.setdefault(kind, size / 1048576 / n)
     return out
 
 
@@ -206,13 +209,10 @@ def estimate(include_title_cards: bool = True) -> Dict[str, Any]:
     for lib in libraries():
         items = _items(lib)
         seasons = sum(len(i.get("seasons") or []) for i in items) if lib["media_type"] == "tv" else 0
-        mb = len(items) * EST_MB["movie" if lib["media_type"] == "movie" else "show"] + seasons * EST_MB["season"]
-        cards_mb = seasons * EST_EPISODES_PER_SEASON * EST_MB["episode"] if lib["media_type"] == "tv" else 0.0
         real = measured.get(lib_key(lib["server_id"], lib["library_id"])) or {}
-        if "art" in real:
-            mb = len(items) * real["art"]
-        if "cards" in real:
-            cards_mb = len(items) * real["cards"]
+        mb = (len(items) * real.get("title", EST_MB["movie" if lib["media_type"] == "movie" else "show"])
+              + seasons * real.get("season", EST_MB["season"]))
+        cards_mb = seasons * real.get("cards", EST_EPISODES_PER_SEASON * EST_MB["episode"])
         if include_title_cards:
             mb += cards_mb
         total_mb += mb
