@@ -343,7 +343,8 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
                     if not _preset_overlay_count(template_id, preset_id):
                         _set(i, state="skipped", error="The preset has no overlays, so there is nothing to draw.")
                         continue
-                    n = poster_mode.set_manual(group["id"], group.get("mediaType") or "movie", titles, "overlay_only")
+                    n = poster_mode.set_manual(group["id"], group.get("mediaType") or "movie", titles, "overlay_only",
+                                               set_by="wizard")
                     logger.info("[FIRST_RUN] %s: %d title(s) set to Overlay only", group.get("name"), n)
                 req, is_tv = _build_request(group, preset_id, template_id, keys)
                 _set(i, state="running", total=len(keys))

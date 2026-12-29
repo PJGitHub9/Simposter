@@ -499,7 +499,7 @@ def keep_mine(server_id: str, library_id: Optional[str], media_type: str,
         else:
             to_leave.append({"tmdb_id": it.get("tmdb_id"), "tvdb_id": it.get("tvdb_id")})
     if to_leave:
-        plan_set = poster_mode.set_manual(gid, media_type, to_leave, "leave_alone")
+        plan_set = poster_mode.set_manual(gid, media_type, to_leave, "leave_alone", set_by="list")
         skipped += len(to_leave) - plan_set
     logger.info("[LIST] Keep mine: %d kept in MediUX, %d set to Keep server poster, %d skipped",
                 kept, plan_set, skipped)

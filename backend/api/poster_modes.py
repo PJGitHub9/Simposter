@@ -21,6 +21,8 @@ class PosterModeSetRequest(BaseModel):
     wait_for_apply: bool = False
     # v2.1.19: also make the Simposter design posters now (the other plans start on their own).
     send_now: bool = False
+    # v2.2.0: who sets it ("editor", "list", "batch"), for the overlay check.
+    set_by: Optional[str] = None
 
 
 class PosterModeReevaluateRequest(BaseModel):
@@ -60,9 +62,11 @@ def api_set_poster_modes(req: PosterModeSetRequest):
         if req.wait_for_apply:
             from .. import mediux_first
             with mediux_first.deferring():
-                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True)
+                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True,
+                                                     set_by=(req.set_by or "editor")[:20])
         else:
-            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True)
+            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True,
+                                                     set_by=(req.set_by or "editor")[:20])
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     logger.info("[MODE] %s: %d title(s) set to %s by hand", req.group_id, updated, req.mode or "rule/default")

@@ -122,7 +122,8 @@ def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str]
 
 
 def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
-                    rule: Optional[Dict[str, Any]] = None, legacy_unset: bool = False) -> Optional[Dict[str, str]]:
+                    rule: Optional[Dict[str, Any]] = None, legacy_unset: bool = False,
+                    group_id: Optional[str] = None, item_key: Optional[str] = None) -> Optional[Dict[str, str]]:
     """The preset a MediUX title gets when no ranked creator has the piece
     (v1.9.90, LibraryGroup.mediuxFallbackPresetId). Unset: the library's design
     preset, whether or not scans make posters (v2.2.0 release 1; before, only
@@ -130,10 +131,21 @@ def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
     nothing). `legacy_unset`: the older rule, for library-wide sweeps, so
     titles skipped before wait for their own trigger. "none": no fallback.
     `rule` (v1.9.105): the title's MediUX rule; its pieces.poster.waiting
-    ("server" or "design" with presetId, else the design preset) wins."""
+    ("server" or "design" with presetId, else the design preset) wins.
+    `group_id`/`item_key` (v2.2.0): the title's own choice beats both."""
     from . import overlay_only
     if not library_id:
         return None
+    if group_id and item_key:
+        from . import overlay_check
+        own = overlay_check.if_missing(group_id, media_type, item_key)
+        if own == "server":
+            return None
+        if own and own.startswith("preset:"):
+            _p, t, p = (own.split(":", 2) + ["", ""])[:3]
+            if p and _exists(t or "uniformlogo", p):
+                return {"template_id": t or "uniformlogo", "preset_id": p}
+            logger.warning("[DESIGN_PRESET] The title's own MediUX fallback preset %s no longer exists", p)
     w = ((rule or {}).get("pieces") or {}).get("poster") or {}
     if w.get("waiting") == "server":
         return None

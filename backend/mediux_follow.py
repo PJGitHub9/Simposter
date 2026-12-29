@@ -820,7 +820,8 @@ def _send_bare(copies, bare, images, is_tv, title, year, errors) -> bool:
 
 def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
                     with_overlays, title, year, sent, errors, set_mode: bool = True,
-                    overlay_preset: Optional[Dict[str, str]] = None, done_out: Optional[Set[int]] = None) -> None:
+                    overlay_preset: Optional[Dict[str, str]] = None, done_out: Optional[Set[int]] = None,
+                    set_by: str = "import") -> None:
     """Send the show/movie poster (-1) and season posters in `entries`, then
     follow each one that went out. `set_mode` False (the follow job) leaves
     the title's poster mode as the user has it.
@@ -847,7 +848,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
             custom_posters.store(media_type, tmdb_id, tvdb_id, None if idx < 0 else idx,
                                  entries[idx]["url"], title, SOURCE)
         if set_mode:
-            poster_mode.set_manual(gid, media_type, ids, "overlay_only")
+            poster_mode.set_manual(gid, media_type, ids, "overlay_only", set_by=set_by)
         c0 = copies[0]
         if overlay_preset and overlay_preset.get("preset_id"):
             cfg = dict(overlay_preset)
@@ -879,7 +880,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
             done = set(images)
     else:
         if set_mode:
-            poster_mode.set_manual(gid, media_type, ids, "leave_alone")
+            poster_mode.set_manual(gid, media_type, ids, "leave_alone", set_by=set_by)
         def one(c):
             season_keys: Dict[int, str] = {}
             if any(k >= 0 for k in images):

@@ -49,6 +49,23 @@ def item_key(media_type: str, tmdb_id, tvdb_id) -> Optional[Tuple[str, str]]:
     return None
 
 
+def _col(row, name: str):
+    """A column that older databases (or test rows) may not have yet."""
+    try:
+        return row[name]
+    except (IndexError, KeyError):
+        return None
+
+
+def rule_plan(row, group_id: str) -> Tuple[str, str]:
+    """The plan a title would have without its hand-set one (v2.2.0): its
+    rule's, else the library default, else Simposter design."""
+    if row is not None and row["rule_mode"]:
+        return (row["rule_mode"], row["rule_reason"] or "")
+    d = default_for(group_id)
+    return (d, DEFAULT_REASON) if d else ("full", "")
+
+
 def _eff(row) -> Tuple[str, str]:
     if row is None:
         return ("full", "")
@@ -882,11 +899,13 @@ def _poster_follows(server_id: str, library_id: Optional[str], media_type: str) 
 
 
 def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str],
-               draw_overlays: bool = False) -> int:
+               draw_overlays: bool = False, set_by: Optional[str] = None) -> int:
     """Set (mode None: clear) the plan by hand. draw_overlays (v2.1.19, the
     Poster plan menu and the editor): a title that becomes "keep the server's
     poster, add overlays" gets them drawn on its current poster. Imports and
-    Batch Edit leave it False because they draw the overlays themselves."""
+    Batch Edit leave it False because they draw the overlays themselves.
+    `set_by` (v2.2.0): who set it (editor, list, import, wizard,
+    poster_import, fix); overlay_check reads it. Cleared with the plan."""
     if mode is not None and mode not in MODES:
         raise ValueError(f"Invalid poster mode: {mode!r}")
     changes: List[Tuple[str, str, str]] = []
@@ -903,17 +922,20 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
                 if mode is None:
                     continue
                 conn.execute(
-                    "INSERT INTO poster_modes (group_id, media_type, id_type, item_id, manual_mode) VALUES (?,?,?,?,?)",
-                    args + (mode,))
+                    "INSERT INTO poster_modes (group_id, media_type, id_type, item_id, manual_mode, set_by) "
+                    "VALUES (?,?,?,?,?,?)", args + (mode, set_by))
             else:
                 if row["manual_mode"] == mode and not row["lost_mode"]:
+                    if mode is not None and set_by and _col(row, "set_by") != set_by:
+                        conn.execute(f"UPDATE poster_modes SET set_by=? WHERE {_WHERE}", (set_by,) + args)
                     continue
                 if mode is None and not row["rule_mode"]:
                     conn.execute(f"DELETE FROM poster_modes WHERE {_WHERE}", args)
                 else:
                     # Setting a mode by hand also answers a "lost its rule" heads-up.
-                    conn.execute(f"UPDATE poster_modes SET manual_mode=?, lost_mode=NULL, lost_reason=NULL, "
-                                 f"lost_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}", (mode,) + args)
+                    conn.execute(f"UPDATE poster_modes SET manual_mode=?, set_by=?, lost_mode=NULL, lost_reason=NULL, "
+                                 f"lost_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}",
+                                 (mode, set_by if mode is not None else None) + args)
             count += 1
             after = _eff_d(_row(conn, group_id, media_type, key), group_id)[0]
             if after != before:
@@ -1096,7 +1118,8 @@ def modes_for_group(group_id: str, media_type: str) -> Dict[Tuple[str, str], Dic
                               (group_id, media_type)).fetchall():
             mode, reason = _eff(r)
             out[(r["id_type"], r["item_id"])] = {"mode": mode, "reason": reason, "manual": r["manual_mode"],
-                                                 "warning": warning_text(r)}
+                                                 "warning": warning_text(r), "set_by": _col(r, "set_by"),
+                                                 "rule_plan": rule_plan(r, group_id)}
     return out
 
 

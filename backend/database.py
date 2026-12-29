@@ -1485,7 +1485,8 @@ def init_database():
         # "Lost its rule" heads-up (poster_mode.warning_text()).
         cursor.execute("PRAGMA table_info(poster_modes)")
         _pm_cols = {r[1] for r in cursor.fetchall()}
-        for _col in ("lost_mode", "lost_reason", "lost_at", "tag_mode", "tag_reason"):
+        # set_by (v2.2.0): who set a hand-set plan (editor, list, import, wizard, poster_import, fix).
+        for _col in ("lost_mode", "lost_reason", "lost_at", "tag_mode", "tag_reason", "set_by"):
             if _col not in _pm_cols:
                 cursor.execute(f"ALTER TABLE poster_modes ADD COLUMN {_col} TEXT")
         # v1.9.121: every rule a title matches, so their pieces stack (poster_mode.py).

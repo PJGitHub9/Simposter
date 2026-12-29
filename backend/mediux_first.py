@@ -734,7 +734,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     _title_rule = piece_plan._rule_for_key(group_id, media_type, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
     season_pick = (piece_plan.season_for_key(group_id, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)),
                                              member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type, _title_rule,
-                                                                                         legacy_unset=sweep))
+                                                                                         legacy_unset=sweep, group_id=group_id,
+                                                                                         item_key=ikey))
                    if is_tv else {"source": "series"})
     design_seasons: List[int] = []
     wanted = [-1]
@@ -792,7 +793,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             need_template.append(idx)
 
     from . import design_preset
-    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule, legacy_unset=sweep)
+    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule, legacy_unset=sweep,
+                                           group_id=group_id, item_key=ikey)
     ov = None
     send_overlays = with_overlays
     if ov_now is not None:
@@ -1512,9 +1514,16 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
     from . import custom_posters, overlay_only
     idx = -1 if season_index is None else int(season_index)
     from . import design_preset, piece_plan
+    try:
+        from . import poster_mode as _pm
+        _gid = _pm.group_id_for(server_id or "plex-1", str(library_id), media_type) if library_id else None
+    except Exception:
+        _gid = None
     preset = design_preset.mediux_fallback(server_id, library_id, media_type,
                                            piece_plan.title_rule(server_id, rating_key, library_id, media_type == "tv",
-                                                                 tmdb_id, tvdb_id)) or {}
+                                                                 tmdb_id, tvdb_id),
+                                           group_id=_gid,
+                                           item_key=custom_posters._item_key(media_type, tmdb_id, tvdb_id)) or {}
     preset_info = {"template_id": preset.get("template_id") or "", "preset_id": preset.get("preset_id") or "",
                    "preset_name": overlay_only.preset_name(preset.get("template_id") or "uniformlogo",
                                                            preset["preset_id"]) if preset.get("preset_id") else ""}
